@@ -1,3 +1,58 @@
+# Archive record — 2026-12-27T03:18:37Z
+
+- **Source branch:** `release/rusty-v451-event-id-reconciliation-20261227` (original ref retained; no deletion).
+- **Exact archived commit:** `a471e37eaf68abba3a2a6f37fa29ebfc126c98a8` (exact merged PR #1440 head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-release-rusty-v451-event-id-reconciliation-20261227-a471e37e`.
+- **Related PR:** #1440 merged as `9e3bf90e1e4a370251e1dcdb458c07f791f16298`.
+- **Content:** documentation-only release marker, decision-log reconciliation and release-runbook update for the guarded v451 release retry.
+- **Disposition:** exact merged PR-head snapshot preserved and archive ref independently read back at the identical SHA. Original branch remains intact; no production resource changed by this archive operation.
+
+---
+
+# Archive record — 2026-12-27T03:18:37Z
+
+- **Source branch:** `fix/rusty-reuse-profile-check-on-follow-on-20261227` (original ref retained; no deletion).
+- **Exact archived commit:** `1eb252a40041f831876edf2a658320eab28f4bc8` (exact closed-unmerged PR #1444 head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-reuse-profile-check-on-follow-on-20261227-1eb252a4`.
+- **Related PR:** #1444 explicitly closed as a duplicate of merged PR #1443.
+- **Content:** small follow-on profile-check summary carry correction and regression fixture adjustment.
+- **Disposition:** duplicate candidate snapshot preserved; authoritative PR #1443 is merged and separately archived. Exact archive SHA verified; original branch retained unchanged.
+
+---
+
+# Archive record — 2026-12-27T03:18:37Z
+
+- **Source branch:** `fix/rusty-consolidated-heartbeat-report-notification-cap-20261227` (original ref retained; no deletion).
+- **Exact archived commit:** `9cd47896eb032cc493c0a2d0c1a8f4b9d4a450a6` (exact closed-unmerged PR #1446 head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-consolidated-heartbeat-report-notification-cap-20261227-9cd47896`.
+- **Related PR:** #1446 superseded by the later v2/v3 consolidated candidates and final merged PR #1456.
+- **Content:** same-wake profile-check reuse, public-action history reporting, 15/day notification sub-cap and RSS deferral preservation.
+- **Disposition:** intermediate consolidated candidate preserved at exact SHA; production release contains the successor behaviour. Original branch retained unchanged; archive SHA verified.
+
+---
+
+# Archive record — 2026-12-27T03:18:37Z
+
+- **Source branch:** `fix/rusty-consolidated-heartbeat-report-notification-cap-20261227-v2` (original ref retained; no deletion).
+- **Exact archived commit:** `a152fe2e4a941eb2a48965c7ab8afa43d93e2f5e` (exact closed-unmerged PR #1448 head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-consolidated-heartbeat-report-notification-cap-20261227-v2-a152fe2e`.
+- **Related PR:** #1448 is an intermediate v2 of the consolidated candidate; superseded by v3 and final merged PR #1456.
+- **Content:** same-wake profile-check reuse, public-action history reporting, notification sub-cap and RSS deferral safeguards.
+- **Disposition:** exact candidate head preserved for audit; final release contains the successor implementation. Original branch retained unchanged; archive SHA verified.
+
+---
+
+# Archive record — 2026-12-27T03:18:37Z
+
+- **Source branch:** `fix/rusty-consolidated-heartbeat-report-notification-cap-20261227-v3` (original ref retained; no deletion).
+- **Exact archived commit:** `e46a2f0f81108f93bc9f6d5896ff009c5667696f` (exact closed-unmerged PR #1449 head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-consolidated-heartbeat-report-notification-cap-20261227-v3-e46a2f0f`.
+- **Related PR:** #1449 is the final pre-consolidation v3 candidate; superseded by merged PR #1456.
+- **Content:** exact scheduled wake-slot handoff, public-action history reporting and associated regression coverage.
+- **Disposition:** exact PR-head snapshot preserved. The production tree includes wake-slot propagation and stronger full-history Map deduplication without the candidate's four-item truncation; production tests assert both actions and report counters. Original branch retained unchanged; archive SHA verified.
+
+---
+
 # Archive record — 2026-12-27T03:16:53Z
 
 - **Source branch:** `fix/rusty-public-queue-notification-reporting-20261227` (original ref retained; no deletion).
