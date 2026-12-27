@@ -7069,3 +7069,11 @@ All eleven current/historical archive refs checked in this batch passed exact co
 - Existing archive/source comparisons passed for #948 evidence continuity, #1382 evolution README-link, and #1094 session-resilience (3/3 exact SHA matches). #1382's live branch is identical to its merged PR head and exact archive, correcting the earlier stale note that claimed a unique README tail. #948 is merged and exact-snapshotted.
 - Preserve all five closed-unmerged branches and all three no-PR branches; they contain active evidence-contract/intake/import design or unmerged work. Do not archive or retire them merely because a related PR exists. #1094 also remains protected despite its exact snapshot because its PR did not merge.
 - No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:44:17.516Z UTC — docs/ recycle-bin index audit, batch 14 (10 branches)
+
+- Ten docs recycle-bin index branches screened. PRs #1184, #1185, #1186, #1187, #1188/#1189 (same branch and same head), #1190, #1191 and #1192 were found. #1185/#1187/#1188/#1190/#1191 are merged; #1184/#1186/#1189/#1192 are closed-unmerged. Two branches have no exact PR association.
+- All ten current source/archive comparisons passed exact identity (**10/10, zero SHA mismatches**). No new archive refs.
+- Preserve closed-unmerged originals #1184, #1186 and #1192. #1189 shares the exact same branch/head as merged #1188; no unique code/content difference is evidenced, but retain the original ref under archive-only policy. The two unmatched index branches remain retained. Merged snapshots are exact.
+- No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
