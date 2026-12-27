@@ -1633,7 +1633,7 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
 });
 
 
-test('partitions scheduled Cron CPU history into two complete 24-hour queries when combined analytics is partial', async () => {
+test('partitions scheduled Cron CPU history and retries only incomplete 24-hour windows', async () => {
   const now = new Date('2026-12-27T08:50:00.000Z');
   const cpuStart = '2026-12-25T08:40:00.000Z';
   const midpoint = '2026-12-26T08:40:00.000Z';
@@ -1641,21 +1641,35 @@ test('partitions scheduled Cron CPU history into two complete 24-hour queries wh
   const workflowCpuStart = '2026-12-27T02:40:00.000Z';
   const completeAnalytics = graphqlResponse({ cpuStart, cpuUntil, workflowCpuStart });
   const fullCpuGroups = completeAnalytics.data.viewer.accounts[0].workersInvocationsScheduled;
+  const firstHalf = fullCpuGroups.slice(0, 48);
+  const secondHalf = fullCpuGroups.slice(48, 96);
   const partialAnalytics = structuredClone(completeAnalytics);
   partialAnalytics.data.viewer.accounts[0].workersInvocationsScheduled = fullCpuGroups.slice(0, 55);
   const graphqlQueries = [];
+  const retryDelays = [];
+  const scheduledAttemptCounts = [0, 0];
 
-  const makeFetch = ({ cpuGroups = fullCpuGroups, scheduledErrors = null } = {}) => async (url, options) => {
+  const makeFetch = ({
+    cpuGroups = fullCpuGroups,
+    cpuGroupsByWindowAttempt = null,
+    scheduledErrorsByWindow = null
+  } = {}) => async (url, options) => {
     const urlText = String(url);
     if (urlText.endsWith('/graphql')) {
       const body = JSON.parse(options.body);
       graphqlQueries.push(body);
       if (body.query.includes('workersInvocationsScheduled')) {
-        const firstWindow = body.variables.cpuStart === cpuStart;
-        const windowGroups = firstWindow ? cpuGroups.slice(0, 48) : cpuGroups.slice(48, 96);
+        const windowIndex = body.variables.cpuStart === cpuStart ? 0 : 1;
+        const attempt = scheduledAttemptCounts[windowIndex]++;
+        const attempts = cpuGroupsByWindowAttempt?.[windowIndex];
+        const defaultGroups = windowIndex === 0 ? cpuGroups.slice(0, 48) : cpuGroups.slice(48, 96);
+        const responseGroups = Array.isArray(attempts)
+          ? attempts[Math.min(attempt, attempts.length - 1)]
+          : defaultGroups;
+        const errors = scheduledErrorsByWindow?.[windowIndex] ?? null;
         return new Response(JSON.stringify({
-          errors: scheduledErrors,
-          data: { viewer: { accounts: [{ workersInvocationsScheduled: windowGroups }] } }
+          errors,
+          data: { viewer: { accounts: [{ workersInvocationsScheduled: responseGroups }] } }
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
       return new Response(JSON.stringify(partialAnalytics), {
@@ -1685,7 +1699,8 @@ test('partitions scheduled Cron CPU history into two complete 24-hour queries wh
     token: 'test-token',
     accountId: 'test-account',
     fetchImpl: makeFetch(),
-    now
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
   });
 
   assert.equal(graphqlQueries.length, 3);
@@ -1697,26 +1712,72 @@ test('partitions scheduled Cron CPU history into two complete 24-hour queries wh
     [cpuStart, midpoint],
     [midpoint, cpuUntil]
   ]);
+  assert.deepEqual(retryDelays, []);
   assert.equal(result.scheduledCpuSampleCount, 96);
   assert.equal(result.scheduledCpuBaselineSampleCount, 96);
 
   graphqlQueries.length = 0;
-  await assert.rejects(() => runCloudflareFreeReserveCheck({
+  retryDelays.length = 0;
+  scheduledAttemptCounts[0] = 0;
+  scheduledAttemptCounts[1] = 0;
+  const recovered = await runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
-    fetchImpl: makeFetch({ cpuGroups: fullCpuGroups.slice(0, 95) }),
-    now
-  }), /window 2 returned 47 of 48 expected natural Cron rows/u);
+    fetchImpl: makeFetch({
+      cpuGroupsByWindowAttempt: [
+        [firstHalf],
+        [secondHalf.slice(0, 47), secondHalf]
+      ]
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  });
+  assert.equal(recovered.scheduledCpuSampleCount, 96);
+  assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 3);
+  assert.deepEqual(retryDelays, [30_000]);
 
   graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  scheduledAttemptCounts[0] = 0;
+  scheduledAttemptCounts[1] = 0;
+  const missingSlot = new Date(
+    Math.floor(Date.parse(secondHalf[47].scheduledDatetime) / 60_000) * 60_000
+  ).toISOString();
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
     fetchImpl: makeFetch({
-      scheduledErrors: [{ message: 'partial scheduled CPU response' }]
+      cpuGroupsByWindowAttempt: [
+        [firstHalf],
+        [secondHalf.slice(0, 47)]
+      ]
     }),
-    now
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), error => {
+    assert.match(error.message, /window 2 returned 47 of 48 expected natural Cron rows/u);
+    assert.ok(error.message.includes(missingSlot), `missing slot diagnostic should include ${missingSlot}`);
+    assert.ok(error.message.includes(`window [${midpoint}, ${cpuUntil})`));
+    return true;
+  });
+  assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 6);
+  assert.deepEqual(retryDelays, [30_000, 30_000, 30_000, 30_000]);
+
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  scheduledAttemptCounts[0] = 0;
+  scheduledAttemptCounts[1] = 0;
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      scheduledErrorsByWindow: [[{ message: 'partial scheduled CPU response' }], null]
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
   }), /scheduled CPU analytics returned GraphQL errors/u);
+  assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 5);
+  assert.deepEqual(retryDelays, [30_000, 30_000, 30_000, 30_000]);
 });
 
 test('runCloudflareFreeReserveCheck verifies every retained historical error and tolerates expired allowlist entries', async () => {
