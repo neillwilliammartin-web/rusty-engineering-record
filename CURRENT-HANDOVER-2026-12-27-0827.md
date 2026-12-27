@@ -20,7 +20,7 @@
 - Final result has `activeRun=null` and matching `lastRun.runId`; saved heartbeat status is partial / completed-with-holds.
 - **PR #1460 final-state fix: PASS.** Refreshed final state is returned; stale activeRun snapshot did not recur.
 - Public writes: **0**. Ten notifications persisted (9 reply, 1 follower); cursor committed. One first-pass notification reply draft accepted and queued; seven reply work items pending.
-- New reply job: `notification-reply:3f1e19a6-31e4-4e06-a34e-f9669a30fa55`.
+- New notification-reply draft job: `notification-reply:87d14a8b-f060-4477-b677-20027f3031e6`. Separate public-action preparation job: `notification-reply:3f1e19a6-31e4-4e06-a34e-f9669a30fa55` (held; no public write).
 - Authoritative readback: 5/7 used; two remain, while five are required for a new public POST. New action safely held.
 - Older reply `a3edc03f-993c-4677-98d6-acc61be90a55` was visible in anonymous thread read but not profile listing; rendered green Verified badge not found. Keep quarantined; do not resend.
 - Research ran one step and ended incomplete without checkpoint. Deferred candidate: `discussion-candidate:a265aaf7-aace-4d68-876a-1873d9a15060`, reason `public-action-after-research`.
