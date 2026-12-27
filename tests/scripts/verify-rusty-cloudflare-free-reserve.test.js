@@ -1648,7 +1648,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   const observabilityQueries = [];
   const observabilityFixture = scheduledAt => {
     const heartbeatId = 'rusty-online-' + new Date(scheduledAt).toISOString()
-      .replace(/[-:T]/gu, '').replace(/\\.\\d{3}Z$/u, '000');
+      .slice(0, 16).replace(/[-:T]/gu, '') + '00000';
     const scheduledTimeMs = scheduledAt + 46_000;
     const timestamp = scheduledAt + 49_358;
     const cron = '15,45 * * * *';
