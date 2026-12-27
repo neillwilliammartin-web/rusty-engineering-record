@@ -7316,3 +7316,11 @@ Correct the earlier 2026-12-27T21:19:37Z register statement that described fix/c
 - Nine other branches were matched to PRs #919, #269, #1464, #1485, #1501, #1037, #1036, #1440 and #915. Nine existing source/archive comparisons passed exact identity (9/9, zero mismatches). No new archive refs.
 - #919/#269/#1501/#1037/#1440/#915 are merged. #1464 and #1485 are closed-unmerged marker-only retries superseded by merged #1462 and #1486 respectively; exact snapshots exist. #1036 is closed-unmerged; preserve the historical consolidated-candidate trigger branch. All originals remain untouched.
 - No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity. No release action was taken.
+
+
+## 2026-12-27T22:52:25.839Z UTC — fix/ branch audit, batch 4 (10 branches)
+
+- Ten comment/Gemma/recovery fix branches screened. Nine existing source/archive pairs matched exactly; one (`fix/rusty-comment-continuation-verification-20261226`) has a live branch tip three commits ahead of its existing PR #1421 archive snapshot and two commits ahead of closed-unmerged PR #1423's head. Preserve the unique tail; do not replace the earlier snapshots.
+- PR associations: #451, #454, #1423/#1421 (same branch, two closed-unmerged PRs), #1299 (merged), #1298, #437, #446, #442, #465 and #464. Only #1299 is merged; all other associated PRs are closed-unmerged and remain protected.
+- Existing exact snapshots already cover the nine matching branches. No new archive refs, no original-ref changes/deletions/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+- A prior note described five unique commits on the #1299 branch beyond its merged PR; current live PR head and source/archive comparison now show the branch identical to the merged PR head. Treat the earlier unique-tail statement as stale pending any independent evidence; do not delete or rewrite the original.
