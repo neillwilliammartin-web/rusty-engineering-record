@@ -1886,11 +1886,18 @@ async function runWorkflowHeartbeatReportStep({
     const at = current.scheduledAt;
     const reportAtRaw = runtime.ports?.clock?.now?.() ?? completionFinishedAt ?? current.scheduledAt;
     const reportAt = new Date(Date.parse(reportAtRaw)).toISOString();
-    const publicActionEvidenceItems = [
+    const publicActionEvidenceCandidates = [
+      ...(Array.isArray(result?.publicActionEvidenceHistory) ? result.publicActionEvidenceHistory : []),
       ...(result?.publicActionEvidence ? [result.publicActionEvidence] : []),
       ...(Array.isArray(result?.publicActionRecoveryEvidence)
         ? result.publicActionRecoveryEvidence : [])
     ];
+    const publicActionEvidenceItems = publicActionEvidenceCandidates
+      .filter((evidence, index, items) => {
+        const actionId = typeof evidence?.actionId === 'string' ? evidence.actionId : null;
+        return actionId === null || items.findIndex(candidate => candidate?.actionId === actionId) === index;
+      })
+      .slice(0, 4);
     const publicActionEvents = publicActionEvidenceItems.map(evidence =>
       createWorkflowPublicActionEvent({ heartbeatId: current.heartbeatId, at, evidence })
     ).filter(Boolean);
