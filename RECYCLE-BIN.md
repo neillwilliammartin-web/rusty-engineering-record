@@ -4488,3 +4488,52 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - `fix/record-profile-b-0645-triaged-workflow-error-20261224` tip `0ef8be4f72d6f13118f55e4ea9de35af7787e2d2` has no matching PR found. Preserve pending ownership/equivalence review.
 - `fix/rusty-99-first-pass-plus-forum-diversity-20261215` (#394), `fix/rusty-99-reliability-diversity-final-20261215` (#397), `fix/rusty-99-reliability-diversity-rebased-20261215` (#396), `fix/rusty-99-reliability-diversity-release-20261215` (#399), and `fix/rusty-256-first-pass-comments-release-20261215` (#401) are closed unmerged PR candidates. No verified merged successor or full replacement equivalence was established. Preserve all five; do not infer supersession from similar titles.
 - Operator handbook and recycle-bin register were read before the decision. No branch refs created, deleted or rewritten; no production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
+
+
+# Protected legacy branch inventory — 2026-12-27T06:04:19Z
+
+The following original branches remain in the repository but are not recycle-bin candidates. Their current recorded tips are retained here so a later review can compare exact history instead of relying on branch age or closed-PR status:
+
+- `fix/consolidated-heartbeat-0615-1215-20261226` — `90a568d69531fff16ba3d0e150825df0eb2ede0f`; PR #1419's merged successor differs; comparison shows 14 commits ahead and 18 behind with unique writer/runtime/tests. Preserve.
+- `fix/profile-a-notification-recovery-verified-20261225` — `1654b64cd68a9135bedb96f74460b71e03741e32`; PR #1337 closed unmerged. Preserve.
+- `fix/record-profile-b-0645-triaged-workflow-error-20261224` — `0ef8be4f72d6f13118f55e4ea9de35af7787e2d2`; no matching PR found. Preserve pending ownership/equivalence review.
+- `fix/rusty-combined-gemma-inbox-diversity-20261215` — `7efffe8936e88058f6332c1cf71393603f78d241`; PR #451 closed unmerged. Preserve.
+- `fix/rusty-combined-gemma-inbox-diversity-ci-20261215` — `3367ce6537131c6b7e9bc760905461237b1d052f`; PR #454 closed unmerged. Preserve.
+- `fix/rusty-comment-style-guard-release-ready-20261215` — `8b04091a80bafc8f538f733b46a287824d80aa35`; PR #437 closed unmerged. Preserve.
+- `fix/rusty-comment-variety-inbox-recovery-20261215` — `383ab5824e560e43b18c7eea2299753524463dfa`; PR #446 closed unmerged. Preserve.
+- `fix/rusty-comment-variety-minimal-20261215` — `15acc0dea0a1040c0e7ca480bf713e20b5c25fca`; PR #442 closed unmerged. Preserve.
+- `fix/rusty-comment-voice-clean-20261215` — `1d815115e66008c4918236aadb8682d0324eeef0`; PR #465 closed unmerged. Preserve.
+- `fix/rusty-comment-voice-variety-20261215-v2` — `eaca41c01248f8ebb669da311c33b12dc2c48cc7`; PR #464 closed unmerged. Preserve.
+- `fix/rusty-comment-voice-variety-final3-20261215` — `af7bd12f86b31dbf185da85638a8e2029361db7d`; PR #441 closed unmerged. Preserve.
+- `fix/rusty-comment-voice-variety-final-20261215` — `480de6a0e1af365396c3ea0567ac7adf08686d67`; PR #436 closed unmerged. Preserve.
+- `fix/rusty-comment-voice-variety-rebased-20261215` — `d2c9f3808492dfdcf12876be5baf0e6d1e022c7d`; PR #435 closed unmerged. Preserve.
+- `fix/rusty-discovery-with-notification-backlog-20261223` — `dca432963eead854a162b8025d3ff3a0f62169ab`; PR #1039 closed unmerged. Preserve.
+- `fix/rusty-discussion-comment-voice-variety-20261215` — `1bb6e99464c6455f3aa6d13211d82f586fcd96df`; PR #432 closed unmerged. Preserve.
+- `fix/rusty-diverse-forums-first-pass-v186-20261215` — `b6c3be526df6a2e271bf6fdffb69eafaf5caa40f`; PR #403 closed unmerged. Preserve.
+- `fix/rusty-draft-slo-v5-reconciled-20261215` — `ce56ae709512ca157a16b72ad214de9333ee0669`; PR #410 closed unmerged. Preserve.
+- `fix/rusty-draft-voice-variety-scoring-20261215` — `4fa6c3b5a675fbdd1f2df47b3785f02d60115166`; PR #461 closed unmerged. Preserve.
+- `fix/rusty-held-follow-job-dedup-20261216` — `a8e7c85d4c202c2b750ccb9aa8f8acbb2d98a638`; five source-only commits remain beyond merged PR #501, with distinct research/runtime/tests. Preserve.
+- `fix/rusty-integrated-quality-inbox-research-20261215` — `9d3b8bd7f1447eba95e75e21a84608429ad7166d`; PR #453 closed unmerged. Preserve.
+- `fix/rusty-integrated-release-20261215` — `6c4f16a52e5d6528715a95c382369cd9044dea9b`; PR #455 closed unmerged. Preserve.
+- `fix/rusty-live-challenge-token-and-community-diversity-20261215` — `760381d2c7a63a14df44de9962c91f7d1a8983a3`; PR #382 closed unmerged. Preserve.
+- `fix/rusty-live-comment-cooldown-inbox-retry-20261215` — `9362da0ad36131f2f5c94d59cb8d1144a79282ec`; no matching PR found. Preserve pending review.
+- `fix/rusty-live-voice-broad-discussion-discovery-20261215-v183` — `36c8d1473aba0c019953a93a117a39c908e1c1d6`; PR #386 closed unmerged. Preserve.
+- `fix/rusty-live-voice-broad-discussion-discovery-20261215` — `88979ae2a785318b43ada74901850a7efc3ac476`; PRs #383/#386 closed unmerged. Preserve.
+- `fix/rusty-load-held-scheduled-posts-20261215` — `94e48174bdfcf9c837b85ebbcd6e0d3791b0c68a`; PR #439 closed unmerged. Preserve.
+- `fix/rusty-policy-harmony-20261215` — `1d7d7b4adda49bfb55daa584994ca0cbc14a30c4`; PR #480 closed unmerged. Preserve.
+- `fix/rusty-post-comedy-community-routing-20261214` — `340b9a5de027d941309ae28dd7a96e38e71c6b59`; PR #342 closed unmerged. Preserve.
+- `fix/rusty-post-comment-wit-variety-20261215` — `790b27a6a09494163510ae810dc95222c209a9e8`; PR #460 closed unmerged. Preserve.
+- `fix/rusty-pr-ci-cancel-stale-runs-20261214` — `8119e58e6dafdd27c1994ae8461a39b3c909f000`; PR #297 closed unmerged; do not confuse with merged -r2 branch. Preserve.
+- `fix/rusty-release-final-20261215-ci2` — `1356c616ce0a7c01d5e4e87d1ec2db232c5409cd`; PR #468 closed unmerged. Preserve.
+- `fix/rusty-release-final-20261215` — `b05eacc847f314d10a31a56e32c21a1aa0cca0f2`; PRs #467/#469 closed unmerged. Preserve.
+- `fix/rusty-release-proof-100-percent-gate-20261216` — `cde4de39c714ebe4a8733c0b923475bf64f321fc`; PR #558 closed unmerged. Preserve.
+- `fix/rusty-release-ready-no-synthetic-20261215` — `9038cff88aca2ca83fd4b3570103b81bcf223225`; PR #457 closed unmerged. Preserve.
+- `fix/rusty-v185-verification-and-forum-priority-20261215` — `d8e40c0f431e2355548b9e0d706f4a68cb139a32`; PR #400 closed unmerged. Preserve.
+- `fix/rusty-verification-320-on-v185-20261215` — `98439b1afa7eefd67f849f9436e33ae2ba361096`; PR #398 closed unmerged. Preserve.
+- `fix/rusty-verification-and-comment-voice-20261214` — `f29a113b9697cc06ebde71161aef74cfea503e2f`; PRs #317/#318 closed unmerged. Preserve.
+- `fix/rusty-verification-diagnostics-and-notification-voice-20261216` — `73e95f12f48c02b4b53735e407814242a51b608e`; PR #545 closed unmerged. Preserve.
+- `fix/rusty-verification-diagnostics-and-notification-voice-current-20261216` — `0e02f2b56e5f874f17bc909ccbb5639f467d12fe`; PR #546 closed unmerged. Preserve.
+- `fix/rusty-verification-first-pass-output-20261215` — `9e24d02eb99ac8be102e1f234009bbf70022f183`; PR #391 closed unmerged. Preserve.
+- `fix/rusty-verification-first-pass-output-budget-20261216` — `83f8983f64f34479c7842bce052db57dd62c7a6c`; PR #561 closed unmerged. Preserve.
+
+**Disposition:** all listed refs are protected, not deleted or archived. Closed-unmerged/no-PR status is not a supersession proof. This inventory does not change code or production. No Worker/Workflow action, D1/KV mutation, synthetic heartbeat, challenge replay or public Moltbook action occurred.
