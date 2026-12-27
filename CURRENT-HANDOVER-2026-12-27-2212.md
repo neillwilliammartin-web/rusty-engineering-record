@@ -1982,3 +1982,11 @@ Continue with the next branch family after release/: classify any remaining orig
 ## Next safe step
 
 Continue docs/ page 2 after docs/index-246-pr1268-head-20261224 on cursor MjAw. Preserve closed-unmerged index PRs and no-PR archival documentation until exact successor is established.
+
+
+## 2026-12-27T23:28:04.245Z UTC — branch cleanup continuation checkpoint (batch 25)
+
+- Screened ten branches across unavailable-readback isolation, UTC post-attempt reconciliation, usage-model wording, v323/v359 reporting, and verification/notification reliability.
+- Independently re-read three existing archive refs at exact source SHAs (#933, #1000, #734). Kept closed-unmerged and unique-tail work protected, including #1325, #1118, #1123, #321, the two decimal-diagnostics branches, and the 122-commit post-merge tail beyond #319.
+- Full timestamped detail recorded in `RECYCLE-BIN.md` batch 25. No new archive refs or original-ref changes; no production/runtime/Cloudflare/D1/KV/Workflow/Moltbook action.
+- Next: continue remaining `fix/v`, `fix/w`, and other residual prefixes; reconcile branch inventory and the current handover when complete. Keep PR #1503 midnight D1 gate separate.
