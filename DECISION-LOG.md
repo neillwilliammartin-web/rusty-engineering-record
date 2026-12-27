@@ -1,3 +1,12 @@
+## 2026-12-27T08:55:39Z — implement the scheduled Cron CPU GraphQL split
+
+- Implemented in source commit `9a2cef4aea50d9bdc88e5211c50acf633ebae56e`: the account-wide GraphQL query no longer requests `workersInvocationsScheduled`; a second dedicated query fetches that field and merges it only after both responses are error-free and each identifies exactly one account.
+- Regression test added in commit `442df099c257a11ba5058bc1c7bb1156764c8ccb`: the combined response is intentionally truncated to 55 rows while the dedicated query supplies 96; evaluation must use all 96. The same test verifies 95 rows and GraphQL errors still fail closed.
+- No CPU thresholds, 48-hour window, expected 96 slots, account-wide Free/D1 reserve limits or production safety checks were changed.
+- Validation is pending exact-branch Source CI and offline CPU profile. This is release-preflight tooling only; no production Worker action has been taken.
+
+---
+
 ## 2026-12-27T08:54:34Z — split the Cloudflare scheduled-CPU analytics request after a fail-closed release check
 
 - Evidence: controlled release run #52083672803 passed the exact-head, source, first-pass, offline CPU, dry-run and D1 reserve gates, then failed the Cloudflare Free reserve check because its combined GraphQL response did not contain all 96 expected scheduled Cron samples.
