@@ -546,3 +546,14 @@ Continue the `docs/` family from the next page, preserving documentation index h
 ## Next safe step
 
 Continue the docs/ family from cursor MTQw in a ten-branch batch. Preserve all unique docs, owner handovers, evidence records, unmatched branches and closed-unmerged work.
+
+
+## 2026-12-27T22:34:47.119Z UTC — docs/ branch audit, batch 3
+
+- Ten branches screened; eight PR associations (#1075, #1199, #268, #682, #1253, #380, #379, #693) and two no-PR branches.
+- All ten existing source/archive pairs matched exactly. #1075, #1199, #268, #1253 and #380 are merged; #682, #379 and #693 are closed-unmerged and remain protected. Keep paired #379/#380 behaviour-release history; #693 is historical v262 evidence only.
+- No new archive refs or original-ref changes. No production/public activity.
+
+## Next safe step
+
+Continue the `docs/` family with the next ten branches. Keep release, watchdog, held-intent and notification-budget documentation as historical evidence unless a verified successor and no unique content are established.
