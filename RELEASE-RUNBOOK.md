@@ -1,3 +1,13 @@
+## 2026-12-27T09:17:38.538Z — one missing sample in second 24-hour CPU window
+
+- Controlled release #52086531698 passed merge-SHA Source CI, first-pass writing, offline CPU profile, dry-run, no-migration/no-production-D1-write and D1 reserve, then stopped before upload because window 2 returned 47/48 expected scheduled Cron samples. Production remains v471.
+- Independent read-only Cloudflare query returned 48/48 in each half of the same 48-hour window. The release-token second half was short by one; missing UTC slot was not logged.
+- Next candidate keeps the same 48-hour window, two non-overlapping 24-hour queries, existing 10-minute ingestion buffer, 48/48 per-half and 96/96 total requirements. Retry only an incomplete half up to three times with 20-second waits and log missing UTC slots. No 47/48 tolerance or sample substitution.
+- No CPU thresholds, Cloudflare Free/D1 reserves, Cron, Worker runtime, Workflow binding, model, secret or public-action safeguards change. No manual upload or bypass.
+- Exact base for next candidate: `76ea89e67ec19f9ac869e97dc2b8f9b1d1360ca9` (PR #1476 merge).
+
+---
+
 ## 2026-12-27T09:06:53.384Z — second query-split release attempt blocked; bounded CPU-window query candidate
 
 - PR #1466 correctly separates scheduled CPU analytics from the combined account analytics, but controlled release #52084881598 attempt 2 still failed the unchanged 96-slot completeness check before upload. Actual received count was not logged; do not claim whether it was 55, 95 or another value. D1 reserve passed; production remains v471.
