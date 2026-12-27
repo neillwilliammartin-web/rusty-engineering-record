@@ -7122,3 +7122,11 @@ All ten existing archive/source comparisons passed: **10/10 identical, zero mism
 - PR associations: #739, #346, #1438, #1074, #910, #405, #486, #855, #1133 and #1411. Nine are merged; #405 (v186 live-acceptance record) is closed-unmerged and remains protected despite its exact archive snapshot.
 - The remaining nine are merged and exact-snapshotted. #1438 public-action event identity is archived at exact source SHA c97c1155; #1411 v430 RSS/writing release is archived at exact source SHA 3df0092e. Old v186/v209/v300/v364 records are historical evidence only, not current production instructions.
 - No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:46:19.870Z UTC — docs/ branch audit, batch 10 (10 branches)
+
+- Ten release, evidence and operations documentation branches screened. All ten existing source/archive pairs matched exactly (10/10, zero SHA mismatches).
+- PR associations: #1429, #295, #1096, #916, #920, #195, #201, #747, #753 and #1080. Seven are merged; #916 (Social Pulse deployment readback), #201 (v138 platform access) and #1080 (v350 handover) are closed-unmerged and remain protected despite exact archive snapshots.
+- The seven merged branches are exact-snapshotted. The v446 release handover (#1429) is preserved at exact SHA e9c16ba2; older v135/v138/v278/v280 release notes are historical evidence only. No new archive refs or original-ref changes.
+- No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
