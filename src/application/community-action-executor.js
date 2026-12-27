@@ -370,7 +370,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   const requiredMethods = ['saveIntent', 'recordOutcome', 'updateJob', 'reserveCommunityAction',
     'markCommunityActionUncertain', 'settleCommunityAction', 'releaseCommunityAction'];
   if (job.kind === 'thread-participation') {
-    requiredMethods.push('getCommunityActionReservation', 'getBudgetSnapshot', 'getCommunityActionBudgetSnapshot', 'getResearchRecord');
+    requiredMethods.push('getCommunityActionReservation', 'getBudgetSnapshot', 'getCommunityActionBudgetSnapshot');
   } else if (readbackOnly && job.kind === 'follow-agent') {
     requiredMethods.push('getCommunityActionReservation', 'saveResearchRecord');
   }
