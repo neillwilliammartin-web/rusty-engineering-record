@@ -1,3 +1,9 @@
+# Recycle-bin SHA audit batch — 2026-12-27T21:41:24.026Z
+
+Read the current README, branch/PR status, recycle-bin register, resume state and release runbook before this audit. Independently queried the live GitHub refs API for the exact archive ref and compared the returned ref object SHA with the SHA recorded in RECYCLE-BIN.md. **24 additional archive refs checked in three batches; 24/24 exact matches, zero mismatches.** This is a sampled/incremental audit only: it does not establish that all 1,938 mapped archive entries have been individually revalidated. No archive or original refs were changed. No delete, move, force-update, rewrite, production, Cloudflare, D1/KV, deployment or public Moltbook action. PR #1503 remains the sole draft release candidate and is held for the midnight D1 reserve gate.
+
+---
+
 ## 2026-12-27T21:39:22Z — additional legacy-format archive SHA checks
 
 Five more older archive records use a multi-line format, so the exact commit SHA is recorded a few lines above rather than on the same line as the archive ref. Each of these five refs was independently fetched through Git's refs endpoint and matched the exact full SHA in its surrounding archive record: `606a6877918eeb4b7f306d798f03a4d9040c6aa7`, `a471e37eaf68abba3a2a6f37fa29ebfc126c98a8`, `1eb252a40041f831876edf2a658320eab28f4bc8`, `9cd47896eb032cc493c0a2d0c1a8f4b9d4a450a6`, and `a152fe2e4a941eb2a48965c7ab8afa43d93e2f5e`. All five PASS. Combined with the previous targeted checks, **19 distinct archive refs have now been independently re-read and matched**. The 114 legacy-format entries are not all audited yet; this five-ref sample does not close that work. No refs changed and no runtime/public actions occurred.
