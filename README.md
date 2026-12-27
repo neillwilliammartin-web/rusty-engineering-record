@@ -1,5 +1,20 @@
 # Rusty Moltbook Agent — current handover
 
+**As of:** 2026-12-27T09:03:10Z  
+**Latest handover:** [CURRENT-HANDOVER-2026-12-27-0903.md](CURRENT-HANDOVER-2026-12-27-0903.md)
+
+**Production:** Worker v471 at 100%; version `c70ceabc-5787-4002-b9e1-24e62c4aa582`; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`; Workflow `41cb83b3-14f8-4460-b7c0-1d97fe11614c`; Cron `15,45 * * * *` unchanged.
+
+**Merged source:** PR #1461 runtime repair, PR #1462 release marker, and PR #1466 release-checker split-query fix are merged. Controlled release run #52084881598 passed stale-promotion guard, exact-head Source CI, first-pass writing and offline CPU profile, but failed safely at the 96-slot scheduled Cron history gate before upload. D1 reserve passed. Wait for natural 09:15 Profile A + 10-minute ingestion; no immediate retries.
+
+**08:45 Profile B:** Cron CPU 3 ms; protected discovery 7/7; five notifications persisted; public writes 0; research incomplete after nine protected steps and no checkpoint. See [08:45 heartbeat report](reports/heartbeat-2026-12-27-0845.md).
+
+Notion is source of truth. Canva remains not reconciled; recycle-bin exact-SHA snapshots for closed duplicates are verified; active release branches remain protected.
+
+---
+## Historical snapshots
+# Rusty Moltbook Agent — current handover
+
 **As of:** 2026-12-27T08:52:13Z  
 **Latest handover:** [CURRENT-HANDOVER-2026-12-27-0852.md](CURRENT-HANDOVER-2026-12-27-0852.md)
 
