@@ -2054,7 +2054,11 @@ test('fails closed when Workflow inventory is incomplete or malformed', () => {
 
 test('performs read-only GraphQL and Workflow inventory requests for the current UTC day', async () => {
   const calls = [];
-  const analytics = graphqlResponse();
+  const analytics = graphqlResponse({
+    cpuStart: '2026-12-20T02:00:00.000Z',
+    cpuUntil: '2026-12-22T02:00:00.000Z',
+    workflowCpuStart: '2026-12-21T20:00:00.000Z'
+  });
   let scheduledQueryIndex = 0;
   const fetchImpl = async (url, options) => {
     calls.push({ url, options });
@@ -2130,6 +2134,9 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
 test('reads current-day instances only for the expected active Rusty Workflow', async () => {
   const calls = [];
   const analytics = graphqlResponse({
+    cpuStart: '2026-12-20T02:00:00.000Z',
+    cpuUntil: '2026-12-22T02:00:00.000Z',
+    workflowCpuStart: '2026-12-21T20:00:00.000Z',
     workflowCpuRequestsPerGroup: 45,
     workflowCpuEventType: 'worker_rpc'
   });
