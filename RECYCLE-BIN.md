@@ -5474,3 +5474,10 @@ Read-only checks of the latest closed PR inventory confirm PRs #1500 and #1498 a
 | #1498 | `fix/public-readback-recovery-lane-and-post-titles-20261227` | `6a79ae372775969325f238781db4a1b2ad461c19` | `archive/recycle-bin/2026-12/branch-fix-public-readback-recovery-lane-and-post-titles-20261227-6a79ae37` |
 
 PR #1501's release-marker branch is already registered with its archive snapshot and is not duplicated here. PR #1497 is excluded because its original branch has one substantive commit beyond the merged PR head. No source refs have been changed; archive creation and independent readback follow this decision record.
+
+
+## 2026-12-27T21:31:52Z — archive decision for merged PR #1461
+
+PR #1461 is closed/merged. The original branch `fix/profile-a-research-candidate-checkpoint-20261227` independently reads back to the exact merged PR head SHA `7d52b4053a468d825131eb6d47482f09fd94855c`; no later branch-only commits exist. The latest 100-item PR inventory shows no other PR using this branch. Safe disposition: create an archive-only snapshot at the exact SHA and retain the original source ref unchanged.
+
+Planned archive ref: `archive/recycle-bin/2026-12/branch-fix-profile-a-research-candidate-checkpoint-20261227-7d52b405`. Independent archive/source readback follows. No delete, move, rewrite, force-update or production action.
