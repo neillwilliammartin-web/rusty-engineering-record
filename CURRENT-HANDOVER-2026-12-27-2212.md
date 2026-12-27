@@ -989,3 +989,15 @@ Continue the docs/ recycle-bin branch family from cursor Mjcw in another ten-bra
 ## Next safe step
 
 Begin a new read-only branch-family scan (for example, `fix/` and `ops/`) from fresh search results. Continue small batches; keep unique or closed-unmerged work protected and create only exact-SHA recovery snapshots when justified.
+
+
+## 2026-12-27T22:49:46.462Z UTC — docs/ branch audit batch 9
+
+- Ten more docs/archive-index branches screened; all ten existing archive/source comparisons passed exact SHA verification (10/10).
+- Preserve closed-unmerged #1184, #1186 and #1192; each live branch still equals its exact PR head and archive snapshot. #1188/#1189 share the same exact head; #1188 merged and #1189 closed-unmerged. The remaining branches are merged or no-PR index snapshots.
+- Findings appended to RECYCLE-BIN.md and read back. No new archive refs or original-ref changes.
+- PR #1503 remains open, draft and unmerged at exact head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action.
+
+## Next safe step
+
+Continue docs/ from cursor MjQw in another bounded ten-branch batch. Keep closed-unmerged index snapshots and originals intact.
