@@ -6945,3 +6945,23 @@ All ten existing archive/source comparisons passed: **10/10 identical, zero mism
 - Nine historical branches independently matched their existing exact-SHA archive refs (9/9, zero mismatches). The remaining branch, release/after-d1-reset-20261228, is the sole active draft candidate for PR #1503 at exact head a8342528e35d63c305a106224c3dc1de90bf5ebf; it remains protected and untouched.
 - #919, #269, #1501, #1037, #1440 and #915 are merged. #1464 and #1485 are closed-unmerged marker/retry branches already superseded by merged release triggers; their exact snapshots are verified. #1036 is closed-unmerged and remains preserved as historical release-candidate evidence. The 55-action cap in #919 is historical and does not supersede the current shared 50/day cap.
 - No new archive refs, no original refs changed/deleted/rewritten, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:39:35.697Z UTC — fix/* branch audit, page 1 batch 1
+
+Ten early fix/ branches were screened against exact PR-head searches and archive records:
+
+| Branch | Evidence | Decision |
+|---|---|---|
+| fix/active-cpu-watchdog-scheduled-time-20261219 | PR #891 merged; exact existing archive/source SHA 7786b10bc210003d43909b881bb5333a3e405c88. | Already archived. |
+| fix/adaptive-writing-length-20261219 | PR #815 closed unmerged; exact archive/source SHA b634f474ab93c67e33ea22d3d4031c138cd4ba54. | Preserve closed-unmerged branch. |
+| fix/adaptive-writing-length-candidate-20261219 | PR #829 closed unmerged; exact archive/source SHA e38a93342c91cc9076cadb7e69d42cf01df4897a. | Preserve closed-unmerged branch. |
+| fix/adaptive-writing-length-clean-20261219 | PR #832 closed unmerged; exact archive/source SHA fc3934caf4792879373fe2fdb319f01c18a5e68f. | Preserve closed-unmerged branch. |
+| fix/adaptive-writing-length-current-20261219 | PR #817 merged; exact archive/source SHA ff3d4a35071074e45b0346cebac937a09a7075cf. | Already archived. |
+| fix/adaptive-writing-length-v280-20261219 | No matching PR; exact existing archive/source SHA 123b2932f4e9fb0834bee4660e321253de228c93. | Retain original; no retirement inference. |
+| fix/allow-known-historical-rusty-workflow-error-20261223 | No matching PR; exact existing archive/source SHA 3134ee2e3e9ffce73a1f041fed1183b28fe9673d. | Retain original; no retirement inference. |
+| fix/allowlist-known-v399-heartbeat-errors-20261225 | PR #1348 merged; exact archive/source SHA ab3f17e02bb1c1dbfc12554d5b7aebcda5a404ff. | Already archived. |
+| fix/allowlist-profile-b-safety-incidents-20261224 | PR #1308 closed unmerged as duplicate; exact archive/source SHA 08e9e83088df1e9bac1ebce0710d307769e89fb0. | Preserve closed-unmerged safety evidence. |
+| fix/always-run-first-pass-release-gate | PR #759 closed unmerged; exact archive/source SHA f289a1cf5f798795a623a13f4c98dd947debc064. | Preserve closed-unmerged gate history. |
+
+All ten existing archive refs matched their registered source SHAs (10/10, zero mismatches). All eight PR-associated source branches match their exact PR heads. Closed-unmerged branches remain protected even where snapshots exist; no-PR branches remain unclassified. No new archive refs or original-ref changes/deletions.
