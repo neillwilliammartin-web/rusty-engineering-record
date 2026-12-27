@@ -4793,3 +4793,12 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - `fix/rusty-postdeploy-workflow-cpu-acceptance-v2` — `dbd30b8275f8d815879acd36eb7e30cd7b14924e`; exact merge commit of PR #973. Existing archive ref and register entry verified.
 - `fix/rusty-post-slot-source-link-20261216` — `97fdf8b18fdd4ef04e5ec29ff829cac3ad87bbf8`; PR #568 merged, but branch tip has 2 commits ahead / 14 behind with D1 repository and test changes. Preserve.
 - No new archive ref or source-ref change was needed. No deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+
+# Candidate-branch reconciliation audit — 2026-12-27T06:18:20Z
+
+- Reviewed all 107 `candidate/` refs. Four were not previously indexed; one is an exact merged successor and has now been archived, while three remain protected.
+- **Archived:** `candidate/rusty-consolidated-full-20261224`, exact tip `372ecb28aeff924313db285b2b72f795ac68dc55`; PR #1330 merged as `b9834037b46d3009fe9a756f68e1dc89cdf8ed24`; source is 0 commits ahead / 4 behind. Archive: `archive/recycle-bin/2026-12/branch-candidate-rusty-consolidated-full-20261224-372ecb28`. Source and archive refs both independently read back at the exact SHA; source retained unchanged.
+- **Protected:** `candidate/rusty-consolidated-final-rebased-20261224` has 2 source-only Workflow/runtime-test commits beyond PR #1327; `candidate/rusty-final-safe-readback-20261224` and `candidate/rusty-historical-workflow-attestations-20261224` have no matching PR. Preserve all three.
+- Prefix sweep also checked `ci/` (1), `perf/` (7), `backup/` (3), `ops/` (1), `revert/` (2), `work/`, `maintenance/`, `build/`, `experiment/`, `dependabot/`, `security/`, `urgent/`, `rollback/`, `wip/` and `pr/`. No unregistered refs were found in those groups.
+- No source refs deleted or rewritten. No production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service, secret change or model change occurred.
