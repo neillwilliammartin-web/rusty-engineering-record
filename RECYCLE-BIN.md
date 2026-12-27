@@ -8281,3 +8281,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Current source/archive snapshots match exactly for nine branches. The allowance-lock-reset-hardening branch is a shared-head alias group and is 3,123 commits ahead of the old PR #176 head; do not treat that old PR as describing its current history. Preserve the shared-head group.
 - Preserve candidate work according to register: public readback/recovery, cache/benchmark, visible-but-unverified tests, manual-resume allowance, consolidated CPU/writing, post reliability/comment variety, scheduler/capacity and CPU tokenisation are not automatically retired by exact archive snapshots. Closed-unmerged #955/#958/#1055/#952 remain protected. No new archive refs.
 - No original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:31:25.000Z UTC — original-post comedy, post-slot source, CPU gate and CI cancellation branch audit, batch 31 (10 branches)
+
+- Ten original refs screened. Six existing archive snapshots independently read back at exact SHAs: merged #737 `fix/rusty-original-post-comedy-20261218` current tip; merged #568 `fix/rusty-post-slot-source-link-20261216`; merged #974 `fix/rusty-postactivation-cpu-gate-20261222`; merged #972 `fix/rusty-postdeploy-workflow-cpu-acceptance`; merged #973 `fix/rusty-postdeploy-workflow-cpu-acceptance-v2`; and merged #298 `fix/rusty-pr-ci-cancel-stale-runs-20261214-r2`.
+- Preserve no-PR `fix/rusty-notification-reply-prompt-budget-20261215`; closed-unmerged #480 `fix/rusty-policy-harmony-20261215`, #342 `fix/rusty-post-comedy-community-routing-20261214`, and #460 `fix/rusty-post-comment-wit-variety-20261215`.
+- Preserve unique post-merge tails: #737's current branch tip adds two documentation commits beyond its merged PR head; #568 has two source-only commits beyond its merge; #298 has a source-only workflow change beyond its merge. Exact archive snapshots exist for these tips, but the original branches remain protected pending equivalence review. The #974/#972/#973 branches point to their exact verified merge commits and have no extra source work.
+- No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
