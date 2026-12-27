@@ -6804,3 +6804,8 @@ Both existing archive refs independently matched their source SHAs (2/2, zero mi
 - Existing archive/source pairs for #948 and #1094 matched exactly (2/2). Closed-unmerged #1381, #1397, #1094, #1383 and #1385 remain protected; #948 is merged and already archived.
 - #1382 is merged. Its live source branch exactly matches its merged PR head (zero ahead/behind), despite an earlier handover note claiming a unique README tail. A new exact archive ref was created at SHA `bbfa00ef85b41347a9000dd12f541e528961ed85`: `archive/recycle-bin/2026-12/branch-docs-rusty-evolution-readme-link-20261226-bbfa00ef`. Independent comparison confirmed identical source/archive SHA.
 - No original refs changed/deleted/rewritten and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:35:57.580Z UTC — correction to docs/ batch 4 counts
+
+The preceding batch-4 entry contains a counting typo: it says “Eight PR associations” but lists **seven** PRs (#948, #1381, #1397, #1382, #1094, #1383 and #1385). Correct count is **7 PR-associated branches and 3 branches without matching PRs**, totalling 10 screened branches. No branch classifications or archive decisions change.
