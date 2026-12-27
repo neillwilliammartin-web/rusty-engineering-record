@@ -2891,6 +2891,49 @@ test('terminal held notification replies remain visible but do not block active 
   assert.equal(repository.notifications.size, 1, 'the notification is durably saved before the reply is drafted');
 });
 
+test('notification reply drafting fails closed when the outstanding queue cannot be checked', async () => {
+  const repository = makeRepository();
+  repository.listOpenJobs = async () => { throw new Error('queue read unavailable'); };
+  let draftCalls = 0;
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() {
+        return {
+          notifications: [
+            { id: 'queue-check-notification-1', type: 'comment', post_id: 'queue-check-post-1',
+              comment_id: 'queue-check-comment-1', author_name: 'Ada', content: 'A useful point.' },
+            { id: 'queue-check-notification-2', type: 'comment', post_id: 'queue-check-post-2',
+              comment_id: 'queue-check-comment-2', author_name: 'Grace', content: 'A second useful point.' }
+          ],
+          has_more: false
+        };
+      },
+      async getPostComments() {
+        return { comments: [] };
+      }
+    },
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => '2026-12-11T20:15:00.000Z' },
+    async draftReply() {
+      draftCalls += 1;
+      return { accepted: true, text: 'A thoughtful reply.' };
+    },
+    maxDraftsPerSync: 3,
+    maxPendingReplyJobs: 5,
+    maxOutstandingReplyJobs: 15
+  });
+
+  const result = await synchronizer.sync();
+  assert.equal(result.notificationReplyDraftBudget, 0);
+  assert.equal(result.draftingPausedByBacklog, true);
+  assert.equal(result.postsChecked, 2, 'inbox scanning must continue while reply drafting is paused');
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(draftCalls, 0);
+  assert.ok(result.warnings.some(warning => warning.includes('queue could not be checked')));
+});
+
+
 test('four due deferred replies leave bounded room for one new notification draft', async () => {
   const repository = makeRepository();
   for (let index = 0; index < 4; index += 1) {
