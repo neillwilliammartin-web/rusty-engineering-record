@@ -6187,3 +6187,25 @@ Ten more fix/ branches were checked:
 | fix/verification-comment-notification-flow-20261214 | PR #321 closed unmerged; current branch is one commit ahead of its PR head. | Protect unique follow-up; no archive. |
 
 Three existing archive refs were independently compared with their recorded SHAs: 3/3 identical, zero mismatches. No new archive refs were created and no original refs changed. Closed-unmerged branches and branches with unique post-PR work remain protected. This is a targeted sample, not completion of the page or full inventory.
+
+
+## 2026-12-27T22:19:41.617Z UTC — page-6 branch audit sample 4 (read-only; no new archive refs)
+
+Ten further page-6 branches were reviewed:
+
+| Original branch | PR / comparison evidence | Decision |
+|---|---|---|
+| fix/verification-ocr-and-notification-backlog-20261214 | PR #320 merged; current source and existing archive match exact SHA 86048c9e486d49dae3e98820055dee79305a9407. Register records 11 commits beyond the merge history. | Keep original protected pending explicit equivalence review; snapshot already exists. |
+| fix/verification-precision-diagnostic-20261223 | PR #1100 closed unmerged. | Protect; closure is not merge approval. |
+| fix/verified-public-outcome-reporting | PR #757 merged; current source and existing archive match exact SHA 6f7a845fad4179c878dc27c15de9d7e9504260f4. | Already archived; retain original ref unchanged. |
+| fix/verified-visible-comment-recovery-isolation-20261226 | PR #1371 closed unmerged; existing archive snapshots match the tested head and later source tip. Compared with merged PR #1372, current tip is diverged (7 ahead / 4 behind). | Protect unique/divergent work; do not archive as retired. |
+| fix/verified-workflow-incidents-20261225 | PR #1347 closed unmerged; register records distinct failed-step/CPU evidence validation beyond the later merged incident-list update. | Protect unique safety evidence. |
+| fix/visible-comment-recovery-final-20261226 | PR #1373 closed unmerged; current tip matches an existing exact archive snapshot. Compared with merged PR #1372, current tip is diverged (7 ahead / 4 behind). | Protect unique/divergent work; do not archive as retired. |
+| fix/wake-readback-not-attempt-20261225 | PR #1343 merged; current source and existing archive match exact PR-head SHA 9b84c5b76978ff7de873b0e8024c30be13fcaf07. Register flags post-merge history for equivalence review. | Keep original protected pending review; snapshot already exists. |
+| fix/wire-daily-post-slot-scheduler-20261225 | PR #1354 merged; current source and existing archive match exact PR-head SHA 2dfa2a0348cf3c240fc26b2b3d04d6200cda7d2f. Register flags distinct later Workflow/runtime test history. | Keep original protected pending review; snapshot already exists. |
+| fix/worker-usage-model-plan-clarity-20261222 | PR #999 merged; current source and existing archive match exact PR-head SHA 06a08f14daf152b8761be8e370a46ed04e1869f4. Register identifies a distinct deploy-live-release workflow change beyond the merged change. | Keep original protected; snapshot already exists. |
+| fix/workflow-analytics-ingestion-buffer-20261223 | PR #1005 closed unmerged; current source and existing archive match exact SHA 9b7b49e36dd0c19b7602c59ede567ca8502ad829. | Preserve as closed-unmerged work; no merged successor established in this sample. |
+
+Eight existing archive/source comparisons passed: **8/8 identical, zero mismatches**. Branches with unique/divergent tails and closed-unmerged safety evidence remain protected. No new archive refs were created and no original refs changed.
+
+This is a targeted sample, not a complete page audit. PR #1503 was re-read at 2026-12-27T22:19:41.617Z: still open, draft and unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
