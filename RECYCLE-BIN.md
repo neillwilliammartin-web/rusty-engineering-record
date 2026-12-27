@@ -6965,3 +6965,11 @@ Ten early fix/ branches were screened against exact PR-head searches and archive
 | fix/always-run-first-pass-release-gate | PR #759 closed unmerged; exact archive/source SHA f289a1cf5f798795a623a13f4c98dd947debc064. | Preserve closed-unmerged gate history. |
 
 All ten existing archive refs matched their registered source SHAs (10/10, zero mismatches). All eight PR-associated source branches match their exact PR heads. Closed-unmerged branches remain protected even where snapshots exist; no-PR branches remain unclassified. No new archive refs or original-ref changes/deletions.
+
+
+## 2026-12-27T22:40:13.802Z UTC — docs/ live archive-index audit, batch 10 (10 branches)
+
+- Ten docs archive-index branches screened. PR #1285 is closed-unmerged; #1286 and #1294 are merged; #1291 is closed-unmerged. Remaining branches have no exact PR association.
+- Exact current/source snapshot checks: #399 and #399th are exact; #451 matches its later f5a8c67c21 snapshot exactly (an older archive copy is nine commits behind); #640, #707 archive refs, #707 live index, #718 and #722 are exact. Two important current-tip exceptions: `docs/reconcile-634-live-archive-index-20261224` is 25 commits ahead of its f9a075... snapshot/closed-unmerged PR head, and `docs/reconcile-696-live-archive-index-20261224` is three commits ahead of its existing snapshot. Preserve both live tails; do not rely on older archive aliases.
+- No new archive refs. Closed-unmerged #1285/#1291 originals remain protected; merged #1286/#1294 already have snapshots. Unmatched docs branches remain retained as evidence.
+- No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
