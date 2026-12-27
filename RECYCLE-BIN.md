@@ -7460,3 +7460,23 @@ Nine existing archive refs matched their live source branches (9/9, zero mismatc
 - Preserve the unique two-commit tail on #737's original-post-comedy branch (current source is 2 ahead / 0 behind its merged PR head). Keep #480/#342/#460 closed-unmerged originals and the no-PR notification-budget branch protected. The remaining merged branches match their PR heads/merge commits exactly.
 - Correction to older register notes: #568 post-slot-source-link and #298 PR-CI cancellation branches currently match their merged PR heads exactly; previously noted +2 and +1 source-only tails are stale. #974 postactivation CPU gate is also exactly archived at its current source tip. No ref changed.
 - No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:59:21.598Z UTC — fix/* branch audit, page 1 batch 7
+
+Ten comment/recovery branches screened against PR lifecycle and exact current-source archive refs:
+
+| Branch | Evidence | Decision |
+|---|---|---|
+| fix/comment-queue-continuation-20261224 | PR #1310 closed unmerged; same exact head as merged #1311; exact archive/source SHA 960d32668e4966fe425b27d30bb51821fe189ed7. | Preserve original identity; superseded by merged v2. |
+| fix/comment-queue-continuation-v2-20261224 | PR #1311 merged; exact archive/source SHA 960d32668e4966fe425b27d30bb51821fe189ed7. | Already archived. |
+| fix/comment-readback-consistency-20261218 | PR #710 merged; current source is one commit beyond PR head, but exact archive/current-source SHA is 86bbe70510c54c0521ac44244c11fdd855229d59. | Preserve current post-PR tail; exact current snapshot exists. |
+| fix/comment-starvation-legacy-candidate-and-readback-20261224 | PR #1296 merged; current source is one commit beyond PR head; exact current-tip archive SHA 608a9bf3bd0c281a49d511bfac1ef550015805f0. | Preserve current tail; both PR-head and current-tip snapshots remain. |
+| fix/comment-usage-settlement-on-public-readback-20261220 | PR #930 merged; exact archive/source SHA 78fcbc19fd22ed84b32e663780a06791de52351d. | Already archived. |
+| fix/comment-verification-badge-20261218 | PR #712 merged; exact archive/source SHA fe810bc8c66f9f89710334f99df89e8b93c1ed43. | Already archived. |
+| fix/compact-discussion-repair-context-20261218 | PR #733 closed unmerged; exact archive/source SHA 0fcd4d1c6879fa656e783152b9b9cbc72665c2af. | Preserve closed-unmerged work. |
+| fix/confirmed-readback-job-completion-20261213 | PR #282 closed unmerged; exact archive/source SHA f75e676aed46a0a98424ad7a3a80b6ef12109e04. | Preserve closed-unmerged work. |
+| fix/consolidated-heartbeat-0615-1215-20261226-v2 | PR #1417 closed unmerged; superseded by merged #1419; exact archive/source SHA 545268acd197a73d5d834860cdfa79cdacaa2f6b. | Preserve intermediate candidate snapshot and original. |
+| fix/consolidated-heartbeat-0615-1215-20261226-v3 | PR #1419 merged; exact archive/source SHA cb6304da7970fe5443858bc5a3b0da84ac02d935. | Already archived. |
+
+All ten existing current-tip archive refs matched their original branches (10/10, zero mismatches). #710 and #1296 current branches have post-PR commits but each has a separate exact current-tip snapshot. Closed-unmerged #733 and #282 remain protected; #1310/#1417 retain their original identities as superseded candidates. No new archive refs or original-ref changes/deletions.
