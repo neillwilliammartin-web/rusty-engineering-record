@@ -294,3 +294,15 @@ Continue candidate/ screening in small batches. Preserve all unique candidate wo
 ## Next safe step
 
 Continue with the `feat/` family using bounded read-only batches. Match exact PR heads, check merge state and existing recycle-bin SHA records, and retain anything closed-unmerged, unmatched, or containing unique commits. Archive only when exact source/archive SHA evidence and supersession are both established.
+
+
+## 2026-12-27T22:26:37.559Z UTC — candidate/ branch audit sample 2
+
+- Ten more candidate branches screened; ten existing source/archive comparisons passed exact SHA verification (10/10).
+- Protect the two-commit tail on candidate/durable-notification-comment-retries-20261213. Retain closed-unmerged first-pass question-answering work, the shared-head D1 replay alias group, and all merged branches carrying unique quota, editorial, deferred-post, offline replay, release-validator or diagnostics value.
+- Findings appended to RECYCLE-BIN.md and read back. No new archive refs or original-ref changes.
+- PR #1503 remains open, draft and unmerged at exact head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action.
+
+## Next safe step
+
+Continue candidate/ screening in another ten-branch batch. Keep unique work protected and verify each existing archive ref before making any retirement decision.
