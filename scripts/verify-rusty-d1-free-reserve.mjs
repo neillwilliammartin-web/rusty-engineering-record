@@ -746,8 +746,9 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   // account-wide Free reserve checks mandatory. When complete unsampled
   // STEP_SUCCESS samples exist, readWorkflowStepCpu still enforces the
   // existing per-step p95 and max thresholds.
-  requireCondition(Array.isArray(cpuGroups) && cpuGroups.length === expectedCronSlots.size,
-    `Cloudflare Rusty Worker CPU history must contain all ${expectedCronSlots.size} expected natural Cron invocations; Free CPU compliance cannot be verified.`);
+  const actualScheduledCpuCount = Array.isArray(cpuGroups) ? cpuGroups.length : null;
+  requireCondition(actualScheduledCpuCount === expectedCronSlots.size,
+    `Cloudflare Rusty Worker CPU history must contain all ${expectedCronSlots.size} expected natural Cron invocations; received ${actualScheduledCpuCount ?? 'unavailable'} after bounded read-only retries, so Free CPU compliance cannot be verified.`);
   const aiNeurons = aiGroups.reduce((total, group) =>
     total + safeAnalyticsNumber(group?.sum?.totalNeurons, 'account-wide Workers AI neurons'), 0);
   const workerRequests = requestGroups.reduce((total, group) =>
@@ -1225,6 +1226,36 @@ export function evaluateCloudflareFreeReserve({
   };
 }
 
+export async function requestAccountAnalyticsWithCpuHistory(fetchImpl, url, options, {
+  cpuStart,
+  cpuUntil,
+  maxAttempts = 3,
+  retryDelayMs = 20_000,
+  sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
+} = {}) {
+  requireCondition(typeof fetchImpl === 'function', 'fetch implementation is required.');
+  requireCondition(Number.isSafeInteger(maxAttempts) && maxAttempts > 0,
+    'account analytics retry attempts must be a positive integer.');
+  requireCondition(Number.isSafeInteger(retryDelayMs) && retryDelayMs >= 0,
+    'account analytics retry delay must be a non-negative integer.');
+  const expectedCount = expectedNaturalCronSlots(cpuStart, cpuUntil).size;
+  let response = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    response = await requestCloudflareJson(fetchImpl, url, options, 'account analytics');
+    const groups = response?.data?.viewer?.accounts?.[0]?.workersInvocationsScheduled;
+    const actualCount = Array.isArray(groups) ? groups.length : null;
+    if (actualCount === expectedCount || (actualCount !== null && actualCount > expectedCount)) {
+      return response;
+    }
+    if (attempt < maxAttempts) {
+      await sleep(retryDelayMs);
+    }
+  }
+  // Return the final response to the strict validator. It fails closed with
+  // the observed count; retries never fabricate or fill missing Cron samples.
+  return response;
+}
+
 export async function runCloudflareFreeReserveCheck({
   token,
   accountId,
@@ -1250,14 +1281,19 @@ export async function runCloudflareFreeReserveCheck({
     Authorization: 'Bearer ' + token.trim(),
     'Content-Type': 'application/json'
   };
-  const graphqlResponse = await requestCloudflareJson(fetchImpl, CLOUDFLARE_API_BASE + '/graphql', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      query: ACCOUNT_ANALYTICS_QUERY,
-      variables: { accountTag: accountId.trim(), start: since, end: until, cpuStart, cpuUntil, workflowCpuStart }
-    })
-  }, 'account analytics');
+  const graphqlResponse = await requestAccountAnalyticsWithCpuHistory(
+    fetchImpl,
+    CLOUDFLARE_API_BASE + '/graphql',
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        query: ACCOUNT_ANALYTICS_QUERY,
+        variables: { accountTag: accountId.trim(), start: since, end: until, cpuStart, cpuUntil, workflowCpuStart }
+      })
+    },
+    { cpuStart, cpuUntil }
+  );
   const workerSettingsResponse = await requestCloudflareJson(fetchImpl,
     CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
       '/workers/scripts/rusty-moltbook-live/settings',
