@@ -1,3 +1,8 @@
+## RUSTY-20261227-022 — 2026-12-27T02:46:10Z — assert notification replay drafts after queue drain
+
+- **CI finding:** once the test explicitly freed both queue slots, the correct behaviour is to draft and save both pending replies. The prior assertions still expected zero draft attempts and zero created jobs, contradicting the scenario's stated purpose.
+- **Decision:** assert two draft attempts and two durable reply jobs after the queue is drained; keep the first two full-queue wakes at zero drafts.
+- **Safety:** test-only correction; queue caps and production behaviour unchanged. No D1 writes, public activity, or deployment.
 ## RUSTY-20261227-021 — 2026-12-27T02:45:10Z — make notification replay test release queue capacity explicitly
 
 - **CI finding:** the backlog regression test expected two new drafts while both of its configured pending-reply slots were still occupied. The implementation correctly kept drafting paused; the fixture never modelled either queued job finishing.
