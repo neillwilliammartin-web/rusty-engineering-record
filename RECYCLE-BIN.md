@@ -1,3 +1,14 @@
+# Archive record — 2026-12-27T01:34:30Z
+
+- **Source branch:** `fix/rusty-report-evidence-and-notification-cap-20261227` (original ref retained; no deletion).
+- **Exact archived commit:** `735654c147704ab1ba88df8de9625bf7e6f74544` (exact tested PR #1445 head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-report-evidence-and-notification-cap-20261227-735654c1`.
+- **Related PR:** #1445 merged as `33f5efb27132e0e12398b6c49c9f7a605f16e5a9`; controlled release #52038488574 deployed Worker v459 at 100%.
+- **Content:** preserves full public-action evidence history in heartbeat report events; restores 15/day notification-reply sub-cap inside the shared 50/day comment/reply ceiling; adds bounded sanitized challenge local-check failure codes to the safe submission receipt, with regression tests.
+- **Disposition:** merged and deployed. Exact tested PR-head snapshot retained for audit/recovery. Original source branch and commit remain intact. No production D1 writes/migration, public activity, challenge replay, synthetic heartbeat, or protected evidence resource was altered by this archive action.
+
+---
+
 # Archive record — 2026-12-27T01:33:00Z
 
 - **Source branch:** `fix/rusty-reuse-profile-check-same-wake-final-20261227` (original ref retained; no deletion).
