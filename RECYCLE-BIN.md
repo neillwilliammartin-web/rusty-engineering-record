@@ -8638,3 +8638,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Merged/current-head checks include #1146, #1022, #1330, #1327, #1069, #1335, #141, #191, #135, #153/#152, #140 and #148. Merge commits were not substituted for PR heads when assessing unique tails; squash-merge comparisons were treated cautiously.
 - Concurrency: the previous update returned 409 because the register advanced. Refetched the latest version and appended against the current SHA without replacing concurrent content.
 - No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:54:56.322Z UTC — root-level `rusty-` CPU, D1, verification and discussion audit, batch 10 (10 branches)
+
+- Ten source/archive pairs independently re-read; all ten current tips match the existing archive refs exactly and match the register SHAs.
+- PRs #678, #665, #48, #80, #6 and #625 are merged. #1044 is closed unmerged, and its current source tip is two commits ahead of its PR head (CPU policy correction plus regression evidence); preserve that unique tail. #80 is merged, but the current source tip is also two commits beyond the merged PR head; preserve its post-merge verification-wrapper tail rather than treating the branch as a plain merged duplicate.
+- No matching PR for `rusty-cpu-preflight-20261210`, `rusty-d1-migration-20261215` or `rusty-deterministic-verification-fallback-20261212`; preserve all three pending content/supersession review.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow, synthetic heartbeat, challenge replay or public Moltbook activity.
