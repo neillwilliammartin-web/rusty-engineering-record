@@ -1,3 +1,13 @@
+## Controlled release retry after CPU-history ingestion delay — 2026-12-27T08:52:13Z
+
+- PR #1461 runtime fix is merged; PR #1462 release-marker PR is merged. Current exact release-branch tip resolves to `2cad7cfc4912d0b7a4bbd414989b347a1d6a16f3`; no open PRs.
+- Controlled release run #52083672803 passed stale-promotion guard, offline CPU profile and exact merge-SHA first-pass writing, but stopped in the account-wide Cloudflare Free reserve step because the scheduled CPU query did not yet return all 96 expected natural Cron slots.
+- Read-only re-query of the same 48-hour scheduled CPU window now returns exactly 96 rows, 96 unique expected minute slots, no duplicates, all successful on Cron `15,45 * * * *`. The latest missing sample appears to have arrived after the release check; do not create synthetic invocations.
+- The same 96-sample baseline has p95 8.55 ms and max 13.802 ms. Per the prior accepted CPU decision, the pre-activation 48-hour baseline is evidence/monitoring only; post-activation measured p95 **and** max must both remain below 10 ms. The release script enforces this post-activation, not against the legacy baseline.
+- D1 reserve from the failed run: 3,043,392 rows read / 5,629 written; protected reserve headroom 1,250,000 reads / 25,000 writes. No D1 row read/write or migration was performed by the release workflow; only account telemetry/inventory was read.
+- **Decision:** rerun only the failed `validate-and-deploy` job in the same controlled release run #52083672803. The exact release head remains unchanged, the successful guard/CPU jobs are preserved, and the failed job will recheck exact head, immutable artifact, D1/Cloudflare Free reserves, no-write/migration rules, safe Cron gap, and final promotion. No direct upload, manual dispatch, branch update, or gate bypass.
+- Production remains Worker v471 until Cloudflare readback proves otherwise. First natural post-release heartbeat is a separate acceptance gate.
+
 ## Correction — 2026-12-27T00:36:00Z: direct cause of the 00:15 D1 event-ID collision confirmed; v453 released
 
 **Supersedes the 00:21 root-cause analysis below.** The earlier analysis incorrectly identified repeated profile-check/inbox diagnostic events as the direct source. Exact Workflow evidence and the deployed source diff show the direct collision was in public-action persistence: two distinct public actions in one logical Worker run shared the event key `${runId}:public-action`. The second action attempted to save different event content under the same D1 ID.
