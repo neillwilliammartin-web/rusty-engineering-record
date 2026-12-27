@@ -8245,3 +8245,8 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Preserve no-PR `fix/rusty-live-comment-cooldown-inbox-retry-20261215`; closed-unmerged #386/#383 live-voice discovery branches; closed-unmerged #439 `fix/rusty-load-held-scheduled-posts-20261215`; and closed-unmerged #566 `fix/rusty-moltbook-recovery-discovery-20261216` (the unsuffixed recovery branch has nine unique commits and distinct D1/research changes beyond merged #567).
 - Preserve post-merge tails despite exact snapshots: #381's current branch tip adds two test-fixture commits beyond its merged PR head; #536's current tip adds two code/test commits beyond its merged PR head. Later #564 supersedes the parser variant, but does not prove the entire tail is obsolete. Original refs remain intact.
 - No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:30:21.997Z UTC — audit correction: duplicate batch-30 entry
+
+- Correction: the preceding batch-30 heading repeats the same ten source refs already screened and recorded in batch 29. Its exact-SHA readbacks and dispositions are valid corroboration, but it is not an additional ten-branch tranche. Count the source refs once only. No new branch decision or archive operation resulted from the repeated pass.
