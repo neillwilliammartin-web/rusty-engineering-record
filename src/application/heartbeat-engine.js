@@ -869,8 +869,10 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     const recoveryAttempts = Number(payload.postSlotRecoveryAttemptCount ?? 0);
     const originalFailureReason = payload.postDraftFailureReason ?? candidate?.reason;
     const editorialRecovery = originalFailureReason === 'ai-post-writing-quality-rejected';
-    const maxDraftAttempts = editorialRecovery
-      ? 48 : EDITORIAL_SCORE_RULES.rewriteLimit;
+    // Editorially rejected public posts are terminal; technical recovery below
+    // remains limited to failures that produced no draft artifact.
+    if (editorialRecovery) continue;
+    const maxDraftAttempts = EDITORIAL_SCORE_RULES.rewriteLimit;
     const recoveryLimitReached = editorialRecovery ? recoveryAttempts >= 48
       : recoveryAttempts >= 2 && !(originalFailureReason === 'ai-post-ai-response-output-limited' &&
         payload.postDraftRecoveryVersion !== POST_DRAFT_RECOVERY_VERSION &&
