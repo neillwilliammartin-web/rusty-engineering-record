@@ -6457,3 +6457,25 @@ PR #1503 was re-read at 2026-12-27T22:25:19.505Z: still open, draft and unmerged
 - `feature/rusty-heartbeat-import-validator-hardening-20261226` has no matching PR and remains protected. Learning-ledger validator branch is shared by closed-unmerged PRs #1378 and #1376; retain it. No unique or closed-unmerged work was newly archived.
 - **Archive verification:** six existing source/archive pairs checked in this pass; all six identical, zero SHA mismatches. No new archive refs. Original refs untouched.
 - No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action. PR #1503 remains protected under the previously recorded midnight D1 gate; this audit did not modify it.
+
+
+## 2026-12-27T22:26:37.559Z UTC — candidate/ branch audit sample 2 (read-only)
+
+Ten further candidate/ branches were screened:
+
+| Branch | PR / current disposition |
+|---|---|
+| candidate/durable-ai-quota-lock-20261212 | PR #150 merged; exact archive verified. Retain unique quota/allowance-lock work. |
+| candidate/durable-notification-comment-retries-20261213 | PR #179 merged; current branch is two commits ahead of the PR head; existing archive matches the later source tip. Protect the unique retry/status tail. |
+| candidate/editorial-repair-feedback-20261213 | PR #202 merged; exact archive verified. Retain unique editorial repair-feedback work. |
+| candidate/engineering-workflow-timestamps-20261213 | PR #187 merged; exact archive verified. Documentation-only; retain the engineering handover history. |
+| candidate/first-pass-question-answering-20261221 | PR #956 closed unmerged; exact archive verified. Retain unique first-pass question-answering behaviour. |
+| candidate/fix-d1-replay-validation-order-20261212 | No matching PR by exact head search; this is one of the 15 original aliases in the shared-head group at SHA aec42a6051f34acd5301b09cd53d8746d163d618. Exact archive verified; retain all aliases. |
+| candidate/fix-deferred-post-retry-state-20261212 | PR #151 merged; exact archive verified. Retain distinct deferred-post requeue/retry handling. |
+| candidate/fix-frozen-runtime-test-ports-20261221 | PR #954 merged; exact archive verified. Retain unique offline replay regression coverage. |
+| candidate/fix-manual-release-validator-main-20261212 | PR #138 merged; exact archive verified. Retain substantial exact-SHA release-validator history. |
+| candidate/fix-research-profile-log-nesting-20261218 | Exact archive verified; retain unique diagnostics work. |
+
+All ten existing archive/source comparisons passed: **10/10 identical, zero mismatches**. No new archive refs were created, and no original refs changed. Closed-unmerged and unique-tail work remains preserved.
+
+PR #1503 was re-read at 2026-12-27T22:26:37.559Z: still open, draft and unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
