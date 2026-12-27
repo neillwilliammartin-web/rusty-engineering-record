@@ -5944,3 +5944,21 @@ The following nine PRs are closed/merged. Each original source branch tip indepe
 | #1278 | `docs/index-251-pr1274-1276-heads-20261224` | `bb0866998e801dd53d631d02e374b05b6cc6600b` | `archive/recycle-bin/2026-12/branch-docs-index-251-pr1274-1276-heads-20261224-bb086699` |
 
 No deletion, move, rewrite, force-update or runtime action.
+
+
+## 2026-12-27T21:54:00Z UTC — incremental archive-ref SHA verification (batch 4)
+
+Eight further archive refs were independently read from GitHub and compared with their register SHAs: **8/8 exact matches; zero mismatches**. Confirmed incremental audit total is now **72 archive refs** (48 + 8 + 8 + 8), all matching. This remains a sample, not a full audit of the archive inventory.
+
+| Archive ref | SHA | Result |
+|---|---|---|
+| `archive/recycle-bin/2026-12/branch-fix-cloudflare-scheduled-cpu-analytics-retry-20261227-11021bc1` | `11021bc17bf4eca0d5f6c603c9799bc5a02768e7` | PASS |
+| `archive/recycle-bin/2026-12/branch-fix-cloudflare-partitioned-cpu-window-retry-20261227-4c66eb7c` | `4c66eb7ceb7ebad8ac20cf9f25a6bc71ba572a0e` | PASS |
+| `archive/recycle-bin/2026-12/branch-fix-cloudflare-cpu-partitioned-buffer-diagnostics-20261227-038c53e5` | `038c53e5a69f3970334589d0a061c3e4c1d54bdd` | PASS |
+| `archive/recycle-bin/2026-12/branch-fix-cloudflare-partitioned-cpu-window-retry-20261227-3a4ce8c0` | `3a4ce8c0867b404408075d45e61a18de4752c388` | PASS |
+| `archive/recycle-bin/2026-12/branch-release-marker-targeted-cpu-recovery-20261227-221d6b9e` | `221d6b9ed33a71b7e893382d5d812e97b79eecab` | PASS |
+| `archive/recycle-bin/2026-12/branch-release-marker-targeted-cpu-readback-20261227-f73c7c39` | `f73c7c39d20a4591d0d8ad14fa98d0ed30ccddd8` | PASS |
+| `archive/recycle-bin/2026-12/branch-fix-retry-targeted-cpu-slot-read-20261227-5beac6d3` | `5beac6d3537e62b1c5a81dffb91abe1a791e61a3` | PASS |
+| `archive/recycle-bin/2026-12/branch-fix-narrow-targeted-cpu-window-20261227-0df9200e` | `0df9200ea8456ad23729bbdcb3c021fbf6b44dbb` | PASS |
+
+No refs changed. No original refs deleted, moved, rewritten or force-updated; no production or public Moltbook action.
