@@ -447,3 +447,12 @@ Continue the candidate/ family in bounded batches. Keep all unique historical an
 ## Next safe step
 
 The `test/` and `perf/` families are screened. Continue the `docs/` family in small, carefully bounded batches; documentation branches can contain handovers, audit evidence and unique release history, so do not classify from names alone.
+
+
+## 2026-12-27T22:31:08.474Z UTC — docs/* branch audit, batch 1
+
+- Ten docs/ branches screened. All ten existing archive refs matched exact SHAs (10/10, zero mismatches).
+- Protected unique tails: docs/archive-325-candidate-refs (+3 commits beyond PR #1283) and docs/close-out-paperwork-pr-status (+1 beyond PR #1083). Closed-unmerged #1227 and #1104 preserved. Two unmatched/no-PR documentation branches retain exact archive snapshots but remain on original refs.
+- Merged #743, #1312, #1287 and #338 are already snapshotted exactly. No new archive refs or original-ref mutations.
+- RECYCLE-BIN.md was updated and read back. No production or public activity.
+- Continue docs/ in the next small batch; do not confuse existing archive snapshots with permission to remove original refs.
