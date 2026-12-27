@@ -3805,3 +3805,13 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Related PR:** #525 merged.
 - **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-handoff-parity-release-retry-20261216-5f44590c`.
 - **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:09:43.434Z
+
+- **Source branch:** `fix/rusty-learning-ledger-secret-assignment-20261226` (original ref retained; no deletion).
+- **Exact archived commit:** `83a84a7f2b190de425cbac88f19dc0f98b7fcc7e` (exact merged PR #1380 head).
+- **Related PR:** #1380 — fix: detect prefixed secret assignments in learning ledger; merged as `b97649a0179e564da6952c688a4c03fa7dab0276`.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-learning-ledger-secret-assignment-20261226-83a84a7f`.
+- **Content:** narrow offline validator fix ensuring prefixed environment-variable secret assignments such as `MOLTBOOK_API_KEY=...` are detected; includes regression coverage. No secret values are included in this record.
+- **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource, D1 data, credentials or live Moltbook activity changed by this archive operation.
