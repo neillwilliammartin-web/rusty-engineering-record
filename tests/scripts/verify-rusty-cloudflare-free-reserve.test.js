@@ -1510,6 +1510,7 @@ test('the Free-reserve gate permits only the exact reconciled 01:45 D1-limit Wor
     cpuStart: window.cpuStart,
     cpuUntil: window.cpuUntil,
     cpuSamples: Array.from({ length: 48 }, () => 1_000),
+    workflowCpuSamples: Array.from({ length: 5 }, () => ({ p95: 1_000, p999: 1_000 })),
     workflowCpuStart: window.workflowCpuStart,
     workflowCpuRequestsPerGroup: 45,
     workflowCpuEventType: 'worker_rpc',
