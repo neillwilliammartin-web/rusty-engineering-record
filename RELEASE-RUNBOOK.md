@@ -1,3 +1,16 @@
+## 2026-12-27T08:47:27Z — PR #1461 release retry after exact-head supersession
+
+- PR #1461 is merged as `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6`; tested head `7d52b4053a468d825131eb6d47482f09fd94855c`, based on v471 source `b75a21a8870481b2482b6af759d88792117f3cc1`.
+- Candidate-head Source CI (full 2,500 tests, exact-SHA proof, reproducible and isolated builds), offline CPU profile, offline verification and first-pass writing all passed.
+- Controlled release run #52083229829 passed the supersession guard, offline CPU profile and owner-merged PR authorization, then failed safely at the final exact-current-release-head check. The release branch advanced after the merge push because of a documentation-only commit (`34195c1bb5e2339ad56126e89a9c8908719223d1)); latest head is `16e87643301b35427510ff60f8ba20a95087e68f`, also documentation-only.
+- No candidate upload, staging promotion, Workflow resource change, production traffic change, D1/KV write/migration or Cron change occurred. Production remains v471 pending Cloudflare readback.
+- The repository's documented release-marker mechanism is being used in one owner-merged marker PR to trigger the full controlled release again on a new exact merge SHA. This does not bypass or weaken any gate; exact Source CI, first-pass, CPU, Cloudflare Free/D1 reserve, artifact, no-write, idle, Cron and 100% traffic checks must all rerun.
+- If the branch advances again, the exact-head guard must stop promotion. Do not manually upload, dispatch a synthetic heartbeat, weaken exact-SHA checks or bypass account-wide reserve gates.
+- PR #1461 behaviour remains unchanged: bounded no-progress retry, durable candidate checkpoint, end research for that wake to avoid same-heartbeat spinning, safe report diagnostics, existing budgets and green Verified badge safeguards. Historical precise 07:15/08:15 trigger remains unproven.
+- Automatic rollback remains disabled. Operational acceptance is pending until the new release is independently confirmed and natural post-activation heartbeats are inspected.
+
+---
+
 ## 2026-12-27T08:44Z — PR #1461 merged; controlled release pending
 
 - PR #1461 fixes Profile A's no-progress discussion-candidate checkpoint gap. Merge commit: `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6`; tested head: `7d52b4053a468d825131eb6d47482f09fd94855c`; base: v471 source `b75a21a8870481b2482b6af759d88792117f3cc1`.
