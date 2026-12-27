@@ -3540,6 +3540,7 @@ test('a rejected scheduled post is terminal after its first editorial review and
   const { ideaCards } = await import('../../src/content/idea-cards.js');
   const now = '2026-12-11T09:00:00.000Z';
   const h = createHarness({ now, visibleIds: ['post-editorial-rewrite'] });
+  h.ports.firstPassOnly = true;
   const slot = createDailyPostSlots('2026-12-11')[0];
   const post = createJob({ id: 'post-editorial-rewrite', idempotencyKey: 'moltbook:editorial-rewrite', priority: 1,
     reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
