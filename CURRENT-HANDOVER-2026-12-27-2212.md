@@ -754,3 +754,14 @@ The release/ branch family is fully screened: 17 branches across two batches. Co
 ## Next safe step
 
 Continue docs/ from cursor MjEw in another bounded ten-branch batch. Protect the unique three-commit #1290 tail and all closed-unmerged/unmatched documentation records.
+
+
+## 2026-12-27T22:41:24.158Z UTC — docs/ branch audit, batch 5
+
+- Ten archive-reconciliation documentation branches rechecked; all ten selected current-tip archive snapshots matched exactly.
+- PR #1082 and #1289 are closed-unmerged; #1290 and #1072 are merged. Six branches had no exact PR association confirmed in this pass. Multiple historical aliases were distinguished; no older snapshot was substituted for the current tip.
+- No new archive refs or original-ref mutations. No production/public activity.
+
+## Next safe step
+
+Continue the docs/ family with the next ten branches returned by the docs search cursor Mzc0. Treat release handovers, evidence ledgers and branch inventories as protected unless their unique content and exact successors are established.
