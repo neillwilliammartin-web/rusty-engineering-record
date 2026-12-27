@@ -459,7 +459,7 @@ function summarizeTargetedScheduledSlots(groups) {
   return slots.length > 4 ? `${shown}, +${slots.length - 4} more` : shown;
 }
 
-async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountId, window, windowNumber, response, {
+async function recoverMissingScheduledCpuSlots(fetchImpl, url, analyticsHeaders, accountId, window, windowNumber, response, {
   sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)),
   maxTargetedAttempts = 3,
   targetedRetryDelayMs = 20_000
@@ -1393,6 +1393,7 @@ export function evaluateCloudflareFreeReserve({
 
 export async function runCloudflareFreeReserveCheck({
   token,
+  analyticsToken = token,
   accountId,
   fetchImpl = fetch,
   now = new Date(),
@@ -1413,13 +1414,18 @@ export async function runCloudflareFreeReserveCheck({
   const { cpuStart, cpuUntil } = minuteAlignedCpuWindow(date);
   const workflowCpuStart = new Date(Date.parse(cpuUntil) -
     FREE_PLAN_LIMITS.workflowCpuLookbackHours * 60 * 60 * 1000).toISOString();
+  requireCondition(typeof analyticsToken === 'string' && analyticsToken.trim(), 'CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN is required.');
   const headers = {
     Authorization: 'Bearer ' + token.trim(),
     'Content-Type': 'application/json'
   };
+  const analyticsHeaders = {
+    Authorization: 'Bearer ' + analyticsToken.trim(),
+    'Content-Type': 'application/json'
+  };
   const accountAnalyticsResponse = await requestCloudflareJson(fetchImpl, CLOUDFLARE_API_BASE + '/graphql', {
     method: 'POST',
-    headers,
+    headers: analyticsHeaders,
     body: JSON.stringify({
       query: ACCOUNT_ANALYTICS_QUERY,
       variables: { accountTag: accountId.trim(), start: since, end: until, cpuUntil, workflowCpuStart }
@@ -1438,7 +1444,7 @@ export async function runCloudflareFreeReserveCheck({
   for (const [index, window] of scheduledCpuWindows.entries()) {
     const response = await requestCloudflareJson(fetchImpl, CLOUDFLARE_API_BASE + '/graphql', {
       method: 'POST',
-      headers,
+      headers: analyticsHeaders,
       body: JSON.stringify({
         query: SCHEDULED_CPU_ANALYTICS_QUERY,
         variables: { accountTag: accountId.trim(), cpuStart: window.from, cpuUntil: window.to }
