@@ -8433,3 +8433,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Five final feature/ refs screened. Four existing archive refs independently read back at exact source SHAs: Moltbook improvement council, skills registry, verification specialist team and Social Pulse error coverage.
 - Preserve `feature/rusty-learning-ledger-validator-20261226`: PRs #1378/#1376 are closed unmerged; keep this validator work protected until a clearly merged successor and equivalence are demonstrated.
 - No new archive refs. No original refs changed. Feature/ prefix inventory is now exhausted (25 refs across three batches).
+
+
+## 2026-12-27T23:41:53.896Z UTC — feature/ heartbeat evidence and PostHog audit, batches 1–2 (15 branches)
+
+- Fifteen original feature/ refs screened. Four existing archive refs independently read back at exact source SHAs: PostHog telemetry #922, its dated telemetry branch, heartbeat-import-hardening-v3 #1396, and heartbeat-scorecard-reason-hardening #1399. Their current source tips equal the recorded PR heads where a PR exists; #922 merge comparison is 0 ahead / 1 behind.
+- Preserve closed-unmerged evidence-intake #1391/#1386/#1390, import-clean #1395, import-hardening #1389, mandatory-failure #1398 and packet-importer #1387. Preserve no-PR heartbeat-evidence-import, import-hardening-final, import-hardening-v2 and validator-hardening branches. None has been retired or newly archived.
+- Existing register already records the protected branches and exact snapshot aliases. No new archive refs. No original refs deleted, moved, rewritten or force-updated.
