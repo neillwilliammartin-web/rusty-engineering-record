@@ -3523,16 +3523,22 @@ export function createMoltbookNotificationSynchronizer({
           .filter(job => job.state === 'queued' || job.state === 'deferred').length;
         summary.outstandingNotificationReplyJobs = outstandingNotificationJobs.length;
         summary.notificationReplyQueueChecked = true;
-        // Queue depth is diagnostic, not a veto on sociability. Draft throughput
-        // stays bounded per wake; the shared free-resource ledger is the only
-        // condition allowed to deny an AI draft.
-        summary.notificationReplyDraftBudget = Math.min(3, maxDraftsPerSync);
-        summary.draftingPausedByBacklog = false;
+        // Do not create reply drafts faster than the bounded queue can publish
+        // them. Old queued jobs otherwise accumulate behind the 15/day sub-cap.
+        const pendingRoom = Math.max(0, maxPendingReplyJobs - summary.pendingNotificationReplyJobs);
+        const outstandingRoom = Math.max(0, maxOutstandingReplyJobs - summary.outstandingNotificationReplyJobs);
+        summary.notificationReplyDraftBudget = Math.max(0, Math.min(
+          3, maxDraftsPerSync, pendingRoom, outstandingRoom
+        ));
+        summary.draftingPausedByBacklog = summary.notificationReplyDraftBudget === 0 &&
+          (pendingRoom === 0 || outstandingRoom === 0);
       } catch (error) {
           if (isD1DailyResourceLimitError(error)) throw error;
-        summary.notificationReplyDraftBudget = Math.min(3, maxDraftsPerSync);
-        summary.draftingPausedByBacklog = false;
-        summary.warnings.push('The open notification reply queue could not be checked; continuing with the three-draft per-wake limit.');
+        // Fail closed when queue depth cannot be verified; scanning and
+        // persisting inbox events continues, but no new reply drafts are added.
+        summary.notificationReplyDraftBudget = 0;
+        summary.draftingPausedByBacklog = true;
+        summary.warnings.push('The open notification reply queue could not be checked; new reply drafts are safely paused.');
       }
       if (pendingNotificationReadFailed) {
         summary.warnings.push('Previously saved pending notifications could not be read; new inbox items will still be handled with idempotent persistence checks.');
