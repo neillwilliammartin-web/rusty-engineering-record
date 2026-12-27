@@ -6545,3 +6545,16 @@ PR #1503 was re-read at 2026-12-27T22:27:51.222Z: still open, draft and unmerged
 - Seven existing archive/source pairs independently matched exactly (7/7, zero SHA mismatches): live-evidence consolidated #384, live-evidence final #385, live-evidence release-rebased #393, one-candidate voice/variety #370, personality-variety release #365, personality-variety reliability #360/#358, and post-variety CI #348.
 - Only #370 is merged. #384, #385, #393, #365, #360/#358 and #348 are closed-unmerged and remain protected, even though archive snapshots exist. #360/#358 share a branch with distinct PR heads; preserve the branch.
 - No new archive refs, no original-ref changes/deletions, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:28:47.310Z UTC — chore/* branch-family audit
+
+All three chore/ branches were matched to PR records and their existing archive refs:
+
+| Branch | Evidence | Decision |
+|---|---|---|
+| chore/d1-read-efficiency-migrations-source-20261215 | PR #477 closed unmerged at current source tip 6ec4cab81fd849c4c8f6345720e1fbc4cf930ce3; earlier PR #476 closed unmerged at b1c387a51042e47c00aa7657becb76ed05d28c6e, one commit behind the current source. Existing archive snapshot matches current source tip exactly. | Protect D1 migration/source work; retain exact historical snapshot and original. Do not merge or apply migrations under current production constraints. |
+| chore/streamlined-timestamped-ops-20261213 | PR #186 merged; existing archive matches source SHA 10b98db66b02cb57611d1c39b435936319b5885b. | Already archived; exact match. |
+| chore/sync-controlled-rusty-release-workflow-20261223 | PR #1016 merged; existing archive matches source SHA c235351700a559563a34bfda55b65075c120d848. | Already archived; exact match. |
+
+All three existing archive refs passed exact-SHA comparison (3/3, zero mismatches). The D1 source branch remains protected because its PRs are closed unmerged and its current tip includes one commit beyond #476. No new archive refs or original-ref changes/deletions.
