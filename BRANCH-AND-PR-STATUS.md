@@ -21,7 +21,7 @@
 | `fix/targeted-cron-cpu-latest-slot-query-20261227` | `ddeb8e1196c8084366bcea2547a98c2f557d214e` | 7 |
 
 - The CPU-history and Observability branches overlap the later bounded exact-slot release work, but no complete branch-to-PR supersession proof was established for these unassociated refs. The post-readback diversity and heartbeat-finalization branches contain separate source/test/incident changes. Do not archive on naming or apparent overlap alone.
-- Other reviewed families: all 25 returned `feature/` refs and all 4 `test/` refs are explicitly protected/registered; all 17 `release/` results are accounted for, with release dependencies still protected pending deployment and natural acceptance. The first 200 `docs/` results were all present in the register; further docs pages remain to be reconciled.
+- Other reviewed families: all 25 returned `feature/` refs and all 4 `test/` refs are explicitly protected/registered; all 17 `release/` results are accounted for, with release dependencies still protected pending deployment and natural acceptance. All 374 paginated `docs/` results were present in the register; the docs-family search completed with no unregistered names.
 - No new archive ref was created in this pass. No original ref was deleted, moved, force-updated or rewritten. PR #1503 remains the sole open candidate and must stay unmerged until the 2026-12-28T00:00:00Z D1 reserve gate.
 
 ---
