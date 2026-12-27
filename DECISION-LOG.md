@@ -1580,3 +1580,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - The release verifier now computes the exact missing expected scheduled minute from the 47 actual rows. It may issue one narrow read-only Cloudflare query around that missing slot (±30 minutes), capped at four missing slots per partition. It accepts only exactly one actual record whose scheduled minute matches the missing slot; that row must still pass the original full-window datetime, script name, success status, exact Cron and CPU-value checks.
 - Zero or multiple targeted matches, ambiguous missing slots, GraphQL errors, overfull rows, duplicates or any final 96/96 mismatch still fail closed. No synthetic data, tolerance, alternate token/source, wider accepted window, threshold change or deployment bypass.
 - Offline regression covers one-row recovery, zero-match failure, duplicate-match failure and GraphQL-error stop. Production remains v471 / 100%; no live mutation.
+
+
+## 2026-12-27T09:24:22.481Z — trigger guarded release for exact targeted Cron-slot recovery
+
+- PR #1483 merged as exact code commit `6629fc50a9785158324e4a4f2a6d948589ffa283`. Exact-merge Source CI passed 2,501/2,501 tests; targeted checks passed 192/192 and release-validator fixtures 11/11; exact-SHA offline proof generated. First-pass writing passed.
+- The verifier preserves the 24-hour partitions and strict 48/48 per-half plus 96/96 overall requirement. When a chunk is short, it performs at most four narrow read-only lookups (±30 minutes around each uniquely identified missing scheduled minute) and accepts only exactly one actual matching record. The recovered row is still checked against the original window and all Worker/status/Cron/timestamp/CPU requirements.
+- Decision: use a minimal owner-merged RELEASE-MARKER PR to trigger the existing controlled release. The marker does not bypass any gate; the release workflow must validate this exact new merge SHA, source artifact/proof, offline CPU profile, Free/D1 reserves, no-write/migration, idle, staging, promotion and final readback.
+- No Worker upload, staging, promotion, production D1/KV write/migration, Cron/Workflow/model/secret change, public Moltbook action, synthetic heartbeat, challenge replay, restart or pause has occurred. Production remains v471 at 100%.
