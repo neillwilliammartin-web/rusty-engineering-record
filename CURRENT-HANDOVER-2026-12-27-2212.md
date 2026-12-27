@@ -1387,3 +1387,14 @@ Continue original fix/ branches from cursor NTY1, after fix/verification-learnin
 ## Next safe step
 
 Continue fix/ after fix/rusty-seven-source-first-pass-20261221 on cursor NTEw. Preserve closed-unmerged release proof, no-synthetic, safe-stack, same-wake and seven-source evidence; do not treat existing snapshots as retirement approval.
+
+
+## 2026-12-27T23:05:25.959Z UTC — fix/ first-attempt SLO and first-pass reliability audit, batch 10
+
+- Ten fix branches screened. #411/#415/#395/#517/#424 merged; #408/#413/#414/#392/#423/#422 closed-unmerged. #423/#422 share one head.
+- Current branch tips: nine match PR heads; #424 first-pass flat-verification branch is four commits ahead and remains protected.
+- Corrected stale register claims: #395, #411 and #415 now match their PR heads; #424 is +4, not +12. RECYCLE-BIN.md updated and read back. No production/public activity.
+
+## Next safe step
+
+Continue fix/ from cursor MzYw in another ten-branch batch. Preserve closed-unmerged SLO work and the four-commit #424 tail.
