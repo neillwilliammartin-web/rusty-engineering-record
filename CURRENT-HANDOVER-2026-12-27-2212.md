@@ -176,3 +176,12 @@ Continue the remaining page-6 candidates. The four targeted batches now cover 39
 ## Next safe step
 
 Move to the next branch-search page using the saved cursor. Continue with small batches, preserving unique tails and closed-unmerged work. The recycle-bin archive refs themselves still require separate reconciliation; do not publish full counts from this targeted branch screening.
+
+
+## 2026-12-27T22:21:09.624Z UTC — Workflow branch audit continuation
+
+- Five page-6 Workflow fix/ branches screened. Four existing archive refs passed exact-SHA comparison (4/4, zero mismatches).
+- #1005 and #1111 remain closed-unmerged historical work, with exact existing snapshots. #1003 is merged and exactly archived. The no-PR workflow-completion branch has an exact existing snapshot. workflow-failure-ledger remains protected because it contains four unique commits.
+- RECYCLE-BIN.md updated and read back. No new archive refs or original-ref changes/deletions.
+- This completes the targeted review of the remaining five fix/ names in this page sample only; it does not establish a full branch inventory or global archive reconciliation.
+- No production, Worker, Workflow, Cloudflare, D1/KV or public Moltbook action occurred. PR #1503 remains untouched pending the midnight D1 reserve gate.
