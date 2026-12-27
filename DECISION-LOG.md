@@ -1,3 +1,13 @@
+## 2026-12-27T09:22:44.410Z UTC — align GraphQL-error regression with immediate retry exhaustion
+
+- Reviewed the retry-exhaustion correction in `requestScheduledCpuWindowWithRetry`: after five incomplete attempts in a partition, it now throws that partition's exact diagnostics immediately and does not query the next partition. This avoids unnecessary Cloudflare reads while preserving fail-closed behaviour.
+- Therefore the GraphQL-error regression must expect five scheduled-history reads (the incomplete first window only), not six. The separate persistent-missing-second-window scenario correctly expects six (one complete first-window read plus five second-window attempts).
+- Corrected only the GraphQL-error test count back to 5. The previous test-count adjustment to 6 was superseded by this immediate-stop code correction. No production code, retry cap, interval, strict slot count, CPU/reserve threshold or deployment gate changed.
+- Re-run complete Source CI and fast feedback on the final PR head before merge. No production action; release remains held.
+- Recorded at 2026-12-27T09:22:44.410Z.
+
+---
+
 ## 2026-12-27T09:20:32.181Z UTC — correct bounded retry test query count
 
 - PR #1481's exact-head Source CI and fast feedback both found the same single regression-test assertion: the GraphQL error-path case expected five scheduled-history queries, but the correct count is six (five attempts for the incomplete first window plus one successful read of the second window). The separate adaptive query is not included in that filtered count.
