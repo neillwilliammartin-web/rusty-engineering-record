@@ -8725,3 +8725,12 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - `rusty-first-pass-writing-quality-final-v2-20261217` (#599) shares exact head with merged #600 and is explicitly superseded; preserve original/history and shared exact snapshot, no extra archive. #597 is closed unmerged; current branch tip `cfb19408f08075a0c41feabdddefee3d66596798` is one commit beyond PR head `f44166ab3a69ec878e62e5159839dbb461b00f64`, changing runtime-factory tests. #640 is closed unmerged; current tip `4e8880546da586a2e74a37a78d76c8ca162d1f9e` is two commits beyond PR head `123311bb537914ecbdb3ed5579c13461b4e3fbb1`, changing writing-service code/tests. Preserve both unique tails.
 - #595 and #615 are closed unmerged; preserve their first-pass writing histories. No branch in this batch is retired.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:59:26.783Z UTC — pre-action review: CPU diagnostics, watchdog and cross-day reservation (five refs)
+
+- Independently re-read all five current source/archive pairs; each exact SHA matches its existing archive alias.
+- `rusty-cpu-diagnostics-main-20261223` is closed-unmerged PR #1045; preserve. `rusty-cpu-policy-correction-20261223` is closed-unmerged #1044, and its current source tip is two commits beyond the PR head (D1 free-reserve verifier and regression test); preserve the unique tail.
+- `rusty-cpu-preflight-20261210` has no matching PR; comparisons to the later CPU diagnostics/policy branches return no common ancestor, so do not infer it is superseded; preserve as independent preflight history.
+- `rusty-cron-watchdog-20261217` is merged PR #678 and `rusty-cross-day-thread-readback-reservation-20261217` is merged #665; each current tip equals its exact PR head and archive SHA.
+- No new archive refs proposed; no source refs changed. No Cloudflare runtime query, Worker/Workflow action or public Moltbook activity.
