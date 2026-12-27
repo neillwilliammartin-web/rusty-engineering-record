@@ -1869,3 +1869,13 @@ Continue sync/ after sync/rusty-staged-release-current-20261222 at index 30 onwa
 ## Next safe step
 
 Continue with the next ten original fix/ refs after fix/rusty-second-comment-pass-20261226, beginning with fix/rusty-seven-source-first-pass-20261221. Re-read RECYCLE-BIN.md and this handover before further decisions; keep closed-unmerged and unique-tail branches protected and independently verify archive aliases before any retirement classification.
+
+
+## 2026-12-27T23:22:39.433Z UTC — sync/ release workflow parity and staged-release audit
+
+- Ten branches screened. #524/#975/#1021/#995/#989/#983/#982/#981 merged; #1019/#987 closed-unmerged. #995 is +1 over its PR head; other nine exact. Existing snapshots cover all; no new refs.
+- Preserve #1019/#987 and #995's one-commit tail pending diff review. No original-ref changes or production/public activity.
+
+## Next safe step
+
+Continue sync/ from the next ten original branches after sync/rusty-staged-release-workflow-20261222. Ignore archive/recycle-bin refs and preserve closed-unmerged workflow candidates.
