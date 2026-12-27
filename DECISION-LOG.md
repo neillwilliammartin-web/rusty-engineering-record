@@ -2170,3 +2170,11 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - **PR #1446, #1448 and #1449:** three successive closed-unmerged versions of the same consolidated heartbeat/publishing/reporting/notification candidate, exact heads `9cd47896eb032cc493c0a2d0c1a8f4b9d4a450a6`, `a152fe2e4a941eb2a48965c7ab8afa43d93e2f5e` and `e46a2f0f81108f93bc9f6d5896ff009c5667696f`. PR #1456 is the consolidated successor. Exact production-tree comparison confirms the wake-slot handoff and public-action history are present in stronger form: production uses exact wake-slot propagation and Map-based per-action deduplication without the candidate's four-item truncation; production tests assert both actions and report counters through the durable report repository. Earlier candidate versions are therefore superseded.
 - **Decision:** preserve each exact reviewed PR head in a separately named recycle-bin ref. Keep every original branch unchanged. No deletion, movement, rewrite or force-update.
 - **Safety:** archive-only Git operations. No production source edit/deployment, D1 mutation, Worker/Workflow/Cron change, public Moltbook action, secret/model/budget change or paid service.
+
+
+## 2026-12-27T03:19:39Z — housekeeping decision: preserve exact merged PR #1434 candidate head
+
+- **Evidence:** PR #1434 is merged to `rusty-production-release-20261211` as `5ed85eee4a2c30ef33a7d02902270b5d61c4a1d2`, from exact tested head `606a6877918eeb4b7f306d798f03a4d9040c6aa7`. It is not yet indexed in `RECYCLE-BIN.md`, and its canonical archive ref is absent.
+- **Content:** bounded additional comment-only continuation after successful new public write following GET-only recovery; exact same-heartbeat lease/deadline and step-budget checks; strict pending-action exclusion; inbox failure diagnostic preservation; existing public-action, challenge, spacing, and rate safeguards.
+- **Decision:** archive the exact merged PR head as a historical source snapshot. The later post-merge documentation tails are separate and remain preserved. Original source branch remains untouched.
+- **Safety:** archive-only; no branch deletion/movement/rewrite, production source change, deployment, D1 write/migration, Worker/Workflow/Cron change, public Moltbook activity, secret/model/budget change or paid service.
