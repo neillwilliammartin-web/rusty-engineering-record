@@ -2287,7 +2287,14 @@ test('runtime automatically records each step in one logical heartbeat report ac
   const stored = await runtime.repository.getHeartbeatReport('logical-heartbeat-15-15');
   const events = await runtime.repository.listHeartbeatEvents('logical-heartbeat-15-15');
   assert.equal(stored.status, 'completed');
-  assert.equal(events.filter((event) => event.type === 'public-action-confirmed').length, 2);
+  const actionEvents = events.filter((event) => event.type === 'public-action-confirmed');
+  assert.equal(actionEvents.length, 2);
+  assert.deepEqual(actionEvents.map(event => event.id).sort(), [
+    'worker-run-one:public-action:comment-one',
+    'worker-run-two:public-action:comment-two'
+  ]);
+  assert.equal(new Set(actionEvents.map(event => event.id)).size, 2,
+    'each durable job must have an independent public-action event key');
   assert.equal(events.filter((event) => event.type === 'worker-step-finished').length, 2);
 });
 
