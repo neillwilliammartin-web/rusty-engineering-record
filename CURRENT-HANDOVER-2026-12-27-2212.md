@@ -2301,3 +2301,14 @@ Continue the 62 unsnapshotted refs by reviewing the 13 feature/ branches already
 ## Next safe step
 
 Continue root-level `rusty-` from `rusty-capacity-readback-rss-20261217-v4` with the next five names in the live branch search. Reconcile reused branch names and compare current tips against exact PR heads, not merge commits alone.
+
+
+## 2026-12-27T23:48:14.380Z UTC — root-level `rusty-` cleanup batch 5
+
+- Five branches screened; all five current source/archive pairs exact. The capacity-readback-RSS source name maps to four distinct closed-unmerged PR heads (#585/#589/#590/#591); all four exact snapshots retained. #805 closed-unmerged challenge audit fix preserved; CI assertions cleanup has no PR and remains protected. #296 merged exact snapshot. The contrast-checker branch is shared by two merged PRs (#633/#635) but is one source head and one exact archive.
+- RECYCLE-BIN.md batch-5 record committed/read back: 22d5e815647128d7d16d435a47d9f25ff0da3d15.
+- No new archive refs or original-ref changes; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Continue root-level `rusty-` from `rusty-ci-parallel-commit-tests-20261214`; screen the next five refs and verify each exact current tip against its archive and PR head.
