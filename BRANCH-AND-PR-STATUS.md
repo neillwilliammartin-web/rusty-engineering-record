@@ -1,3 +1,12 @@
+# Branch hygiene — 2026-12-27T21:16:30Z UTC
+
+- Thirteen merged PR branches (#1502, #1499, #1495, #1494, #1492, #1490, #1486, #1476, #1473, #1466, #1462, #1460, #1459) now have archive-only refs at exact merged PR-head SHAs. Every archive and original source ref was independently read back and matched. Register: `RECYCLE-BIN.md`, section 21:16:30Z.
+- Protected exceptions: PR #1503 sole open draft release candidate; PR #1497 branch has one substantive commit after its merged PR head (retain for review); PR #1483 branch has two unique decision-log/release-marker evidence corrections after its merged head (retain as evidence). Neither is archived as obsolete.
+- PR #1501's marker branch archive remains verified. PR #1497's historical PR-head snapshot remains quarantined as historical-only, not a complete branch archive.
+- Original branch refs remain unchanged. No delete/move/force-update/rewrite. No production, Cloudflare, D1/KV, deployment or public Moltbook action. Canva remains UNVERIFIED.
+
+---
+
 # Branch hygiene correction — 2026-12-27T21:31:00Z UTC
 
 - Full paginated `archive/` search returned **2,016 archive refs** (20 pages of 100 plus 16; the following page was empty). Three refs were absent from the recycle-bin register; all three are now indexed in `RECYCLE-BIN.md` with exact SHA and provenance. The archive refs and their original source refs were independently read back and matched. Register update commit: `ebab24670a69cdb7cc77fe685f2a1a46b3700ff6`.
