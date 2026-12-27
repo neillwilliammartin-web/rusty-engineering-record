@@ -8314,3 +8314,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Ten original refs screened. Six existing archive snapshots independently read back at exact SHAs: merged #1459 `fix/rusty-preserve-completion-on-readback-deferral-20261227`; merged #932 `fix/rusty-profile-b-visibility-and-budget-reporting-20261220`; the exact #1438 merge-commit snapshot `fix/rusty-profile-check-summary-carry-forward-20261227`; #1451 `fix/rusty-profile-check-wake-slot-20261227`; merged #1435 `fix/rusty-public-action-event-identity-20261227`; and the exact #1434 merge-commit snapshot `fix/rusty-public-action-event-ids-20261227`.
 - Preserve closed-unmerged #297 `fix/rusty-pr-ci-cancel-stale-runs-20261214`; #445/#448/#447 profile-read/inspiration cooldown branches; and the unique tail on #1451, which has five commits beyond its merged PR and includes heartbeat-engine/coordinator/test changes. The exact #1451 snapshot exists, but its original branch remains protected.
 - No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:32:25.288Z UTC — feat/ discussion, reliability and heartbeat-evidence audit, batch 2 (10 branches)
+
+- Ten feat/ refs after the first personality/evidence batch screened. Five existing archive refs independently read back at exact current source SHAs: discussion-variety fairness, final one-candidate current-base, first-pass 99% reliability, full-voice variety reliability, and heartbeat-import-v1 current-main (merged PR #1394).
+- Preserve five protected branches: evidence-packet-hardening-main and heartbeat-evidence-hardening (no matching PR); heartbeat-import-v1 #1392 and heartbeat-import-v1-review #1393 (closed unmerged); heartbeat-packet-validator (no matching PR). Existing record also identifies a related #1388 validator PR as closed unmerged and not the same source branch. No unmerged/no-PR branch is treated as retired.
+- No new archive refs; no original refs changed.
