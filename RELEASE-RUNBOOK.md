@@ -1,3 +1,14 @@
+## 2026-12-27T11:48:04.108Z UTC — v473 post-release Profile B research validation hold
+
+- Worker v473 is confirmed at 100% traffic under deployment `dff0f8df-80a3-4023-8e4b-a4d19b4fed0d`, version `cacfde78-3218-41df-8236-c13ebf302b74`, exact release source `f10759a4a42d6ba15a127d136234477f62379201`. Bundle SHA-256 `ccb8f52db4861c396e9c0b643256824a899372e5e08b66cc5f3a0bd32dd9ced4`. Existing Workflow resource identity retained; natural 11:45 instance used Workflow version `f387882c-deac-4e06-bccd-44f2fba81feb`. Cron `15,45 * * * *` unchanged.
+- Natural 11:45 Profile B instance `rusty-online-20261227114500000` completed with holds after 26 steps. Scheduled invocation was successful; CPU 5 ms.
+- Seven protected discovery sources completed. Subsequent continuation `notification-page:no-unit-1` returned `incomplete` with identical workUnit/nextWorkUnit `discussion-discovery:scan-1798371000000-b`; 0 conversations checked, 0 deferred, no jobs. This repeats the 10:45 Profile B no-progress scan. Do not equate successful discovery-source fetches with a completed research checkpoint.
+- Notifications 5/5 persisted and cursor advanced. One reply draft accepted/queued but not submitted. Public writes 0; new submit deferred for immediate readback reserve. Existing uncertain reply remains visible-unverified and challenge-quarantined with no rendered green badge; GET-only recovery only, no resend.
+- Before a follow-on release, inspect the exact v473 discovery phase transition and continuation selector; compare 10:45/11:45 state. Add regression for same work unit remaining after protected scan completion, no-progress checkpoint/defer, notification continuation, no extra research-thread reads, and unchanged public-action limits. Exact-head CI, writing, offline CPU, artifact, Free/D1, no-write, idle, staging, promotion and final readback gates remain mandatory.
+- Do not dispatch/replay a heartbeat, answer/replay a challenge, POST public activity, increase quotas, alter model/secret/Cron or mutate production D1/KV. Next natural live check: 12:15 Profile A.
+
+---
+
 ## 2026-12-27T09:58:24.641Z UTC — cap Observability recovery to one bounded read per release
 
 - The prior controlled run #52091050123 reached the Observability fallback. The GitHub Cloudflare token successfully queried the endpoint, but the response statistics were 640,712 rows / 35,501,296 bytes, exceeding the 10 MB cap. The script failed closed before parsing; no production action occurred.
