@@ -1,3 +1,12 @@
+# Branch hygiene audit — 2026-12-27T21:01:00Z UTC
+
+- Current GitHub inventory: 1 open PR (#1503 only); no competing open candidates. Several thousand refs exist, including a large exact-SHA recycle-bin archive and retained original historical refs.
+- Current protected work: `main`, `rusty-production-release-20261211`, PR #1503 branch `release/after-d1-reset-20261228` at `a8342528e35d63c305a106224c3dc1de90bf5ebf`, parked owner-review PR #1493 branch, production/release evidence and unfinished/unique diagnostics.
+- Three closed unmerged candidates selected for archive after review: PR #1489 (empty targeted-slot retry superseded by PR #1490), PR #1464 (stale release-marker retry superseded by merged #1462), and PR #1463 (stale promotion retry superseded by merged/deployed #1461). Exact PR-head SHAs captured from GitHub closed-PR metadata. Original refs remain intact. No deletions or force updates.
+- Archive refs are created below only at these exact SHAs; independently verify each ref before recording completion. If verification fails, leave original branch untouched and report the failure.
+
+---
+
 # Recycle-bin status correction — 2026-12-27T13:41:31Z UTC
 
 **Correction to the earlier PR #1500 entry below:** PR #1500 was merged to `rusty-production-release-20261211` at 2026-12-27T13:38:16Z, merge commit `4ec31a19f63404185f979da28bb44beea29d490b`, by a concurrent repository action after the close request. It was not deployed: no controlled release run was triggered by that merge, and Cloudflare production remains v477 at 100% traffic.
