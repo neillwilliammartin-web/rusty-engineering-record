@@ -1,3 +1,15 @@
+## 2026-12-27T01:34:10Z — resume from v459 production release
+
+- Production Worker v459 is live at 100%: version `ad17592f-fb70-4820-8c32-6ee567b5ca70`; deployment `976f72cf-0c3d-40ea-85de-6ba8c4b150dc`; bundle SHA-256 `ec7ba0e6c641482e10b2546ff329714db1d2b819bb98234e97ee4c2e40580925`; index.js SHA-256 `16fc09b8d2bd4fb45a1ddd1e8fcad94c4032e77d675c365b40f127e27af3d694`.
+- PR #1445 merged as `33f5efb27132e0e12398b6c49c9f7a605f16e5a9`; controlled release run #52038488574 succeeded at 01:34:08Z. Cron `15,45 * * * *` unchanged; Workflow binding enabled; live-test mode false; no D1 migration/write. Automatic rollback remains disabled.
+- PR #1441 (RSS deferral cursor fix), #1443 (reuse latest profile-check summary within a wake), and #1445 (report evidence history, 15/day notification cap, safe challenge failure codes) are merged and included.
+- Exact source CI: 2,471/2,471 passed. Fast feedback, first-pass writing, offline CPU profile and controlled release gates all passed.
+- Latest heartbeat: `rusty-online-20261227011500000`, Profile A, completed 01:18:00Z. One new comment was accepted and visible but challenge local checks failed after four attempts; remote comment `381acc2a-459a-4446-bbcc-9b54d219af28` remains visible-unverified, no repost/replay. The report previously undercounted this action; v459 fixes event aggregation.
+- Profile B RSS cursor still points to `federal-reserve-press`, after `bank-of-england-news`; no production D1 cursor write.
+- **Next resume point: 01:45 Profile B natural heartbeat.** Confirm v459, same Federal Reserve feed retried, no SEC cursor mismatch, queued Profile B comments progress, report counters correctly include all actions, and GET-only notification readback if due. Do not replay challenges or duplicate public writes. No manual heartbeat, no synthetic test, no Worker restart, no paid service, no model change. Respect 15/day notification sub-cap inside shared 50/day total and max3 actions/heartbeat.
+
+---
+
 ## 2026-12-23T19:26:10Z — resume after PR #1073 deployment
 
 - Current production Worker version: `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; deployment `5a9a6c98-531f-456d-b713-e64fe9791436`; 100% traffic; Cron `15,45 * * * *`.
