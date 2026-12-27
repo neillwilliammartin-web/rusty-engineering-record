@@ -8646,3 +8646,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - PRs #678, #665, #48, #80, #6 and #625 are merged. #1044 is closed unmerged, and its current source tip is two commits ahead of its PR head (CPU policy correction plus regression evidence); preserve that unique tail. #80 is merged, but the current source tip is also two commits beyond the merged PR head; preserve its post-merge verification-wrapper tail rather than treating the branch as a plain merged duplicate.
 - No matching PR for `rusty-cpu-preflight-20261210`, `rusty-d1-migration-20261215` or `rusty-deterministic-verification-fallback-20261212`; preserve all three pending content/supersession review.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow, synthetic heartbeat, challenge replay or public Moltbook activity.
+
+
+## 2026-12-27T23:55:05.565Z UTC — root-level `rusty-` branch audit, batch 12 (5 branches)
+
+- Five first-pass/notification branches screened; all five existing archive refs independently re-read at exact current source SHAs.
+- #627 checker-aligned final brief is merged and source equals exact PR head/archive. Preserve closed-unmerged #649 public-verification, #642 notification-writing, #645 writing/readback-CI and #516 first-pass-release candidates. Their exact snapshots preserve history but do not make the PRs merged or release-approved.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
