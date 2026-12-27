@@ -5757,3 +5757,20 @@ Forty additional archived Git refs were independently read through GitHub's Git 
 | `archive/recycle-bin/2026-12/branch-fix-notification-defence-evidence-v300-20261219` | `ac3e0502d475f9b6ace4f732c07b73dd71117f96` | PASS — exact Git ref SHA |
 
 No refs changed. No original refs deleted, moved, force-updated or rewritten. No production, Cloudflare, D1/KV, deployment or public Moltbook action.
+
+
+## 2026-12-27T21:40:05Z — archive decision for seven more merged PR branches
+
+The seven PRs below are closed/merged. Each current source branch tip exactly matches the merged PR head SHA; the 200-item closed PR inventory shows one PR per source branch. No later unique branch-only commits exist. Safe to create archive-only snapshots at these exact SHAs and retain original source refs. PR #1314 and PR #1304 are excluded because their source branches have advanced beyond the merged PR head; they remain protected pending review.
+
+| PR | Source branch | Exact source / PR-head SHA | Planned archive ref |
+|---|---|---|---|
+| #1317 | `fix/release-gate-known-reservation-errors-20261224` | `8a5c1c98605d299aae52264fcafdb9ec8571ed2d` | `archive/recycle-bin/2026-12/branch-fix-release-gate-known-reservation-errors-20261224-8a5c1c98` |
+| #1316 | `candidate/release-marker-workflow-report-20261224` | `0963fa587ba59af9e15500f9304327bd080eb2a3` | `archive/recycle-bin/2026-12/branch-candidate-release-marker-workflow-report-20261224-0963fa58` |
+| #1313 | `fix/heartbeat-ledger-reporting-20261224` | `c4a04e1efbeac6a8b06f814409edfc3a491c324e` | `archive/recycle-bin/2026-12/branch-fix-heartbeat-ledger-reporting-20261224-c4a04e1e` |
+| #1312 | `docs/archive-closed-prs-1296-1309-20261224` | `444176ad1b0fd8dc20a7b9978b6c3b9e0bea4364` | `archive/recycle-bin/2026-12/branch-docs-archive-closed-prs-1296-1309-20261224-444176ad` |
+| #1311 | `fix/comment-queue-continuation-v2-20261224` | `960d32668e4966fe425b27d30bb51821fe189ed7` | `archive/recycle-bin/2026-12/branch-fix-comment-queue-continuation-v2-20261224-960d3266` |
+| #1306 | `release/trigger-comment-fairness-and-profile-b-fix` | `478f14f0092bfaccdf427dfef7cf54fc1b94deaf` | `archive/recycle-bin/2026-12/branch-release-trigger-comment-fairness-and-profile-b-fix-478f14f0` |
+| #1303 | `fix/register-resolved-profile-b-workflow-errors` | `c92b8ae50d7d1faf4039f1d231436f5477d0aeb8` | `archive/recycle-bin/2026-12/branch-fix-register-resolved-profile-b-workflow-errors-c92b8ae5` |
+
+No deletion, move, rewrite, force-update or runtime action.
