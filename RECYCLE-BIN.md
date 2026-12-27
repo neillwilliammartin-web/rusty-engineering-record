@@ -5362,3 +5362,11 @@ Decision: archive an exact snapshot of the current branch tip; preserve the orig
 - **Independent verification:** archive ref and original source ref both read back to exact SHA `70c14dd0a554adba2af7364570ea7e60f085a48c`; PASS.
 - The earlier historical PR #1483-head snapshot remains distinct and is not used as the full branch snapshot. No original ref deleted, moved, rewritten or force-updated.
 - No production/runtime, Cloudflare, D1/KV, deployment or public Moltbook action.
+
+
+## 2026-12-27T21:31:00Z — broad branch-index reconciliation
+
+- GitHub branch search returned 2,031 refs under `archive/recycle-bin/` across 21 pages (20 full pages plus 31 on the final page). Every returned archive ref name is present in `RECYCLE-BIN.md`; no missing archive-ref names were found. This is a name/index reconciliation, not a fresh per-ref SHA audit of all 2,031 entries.
+- The first 100 `fix/` refs were reconciled against the register; all are now represented, including five explicitly protected CPU refs. Pages 2–6 of `fix/` (465 refs) were already represented. Pages 2–4 of `docs/` (274 refs) were represented; first page also represented. `feature/`, `release/`, `test/`, `chore/` and `diagnose` first-page results were represented, with archive refs included in the archive inventory.
+- The five CPU branches remain protected/unarchived; PR #1503 remains sole open draft candidate. Original refs remain untouched.
+- This inventory does not claim that all repository refs have been classified or that all historical archive SHAs have been freshly re-read. Continue with non-prefixed/other branch families and exact-SHA audits selectively.
