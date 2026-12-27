@@ -2117,9 +2117,7 @@ export async function runResearchWorkflowInstance(input = {}) {
       heartbeatReportStatus: finalization.reportStatus,
       heartbeatCompletionStatus: finalization.heartbeatCompletionStatus,
       heartbeatState: finalization.heartbeatState ?? result.heartbeatState ?? null,
-      pendingHeartbeatCompletion: finalization.heartbeatCompletionStatus === 'completed'
-        ? null
-        : result.pendingHeartbeatCompletion ?? null,
+      pendingHeartbeatCompletion: result.pendingHeartbeatCompletion ?? null,
       heartbeatReport: finalization.heartbeatReport,
       envelope: finalization.envelope,
       executedSteps: result.executedSteps + 1

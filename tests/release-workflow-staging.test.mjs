@@ -199,7 +199,7 @@ test('pre-existing Workflow resources are updated in place only after an exact i
   assert.match(registration, /"limits":\{"steps":1024\}/);
   assert.match(registration, /"success_retention":259200000/);
   assert.match(registration, /"error_retention":259200000/);
-  assert.match(registration, /workflow_id != \$EXISTING_WORKFLOW_ID/);
+  assert.ok(registration.includes('"$workflow_id" != "$EXISTING_WORKFLOW_ID"'));
 });
 
 // Owner-approved lifecycle exception: the controlled release must refresh an existing Workflow version in place.

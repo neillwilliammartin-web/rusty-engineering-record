@@ -2001,8 +2001,9 @@ test('Workflow heartbeat report preserves durable counters and separates complet
 
   const reportEvent = runtime.repository.events.find(event => event.type === 'heartbeat-report-updated');
   assert.equal(workflowOutcome.heartbeatCompletionStatus, 'completed');
-  assert.equal(workflowOutcome.pendingHeartbeatCompletion, null,
-    'the final Workflow result must not retain a completion record after the report step finalises it');
+  assert.equal(workflowOutcome.pendingHeartbeatCompletion?.finishedAt, actualWorkflowFinish,
+    'the final Workflow result retains the completion record as evidence after finalisation');
+  assert.equal(workflowOutcome.pendingHeartbeatCompletion?.finalStatus, 'idle');
   assert.equal(workflowOutcome.heartbeatState.activeRun, null,
     'the final Workflow result must expose the persisted post-finalisation lease state');
   assert.equal(workflowOutcome.heartbeatState.lastRun?.runId, runId);
