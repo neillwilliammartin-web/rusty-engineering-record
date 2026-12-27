@@ -7684,3 +7684,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - #1361 no-comment-backlog is already exactly snapshotted and documented as superseded by #1363. #1367 notification-attempt-accounting-hardening is already exactly snapshotted and consolidated into #1366. #1365 notification-total-inference-cap is already exactly snapshotted and superseded by #1364. #1359 and #1366 are merged and already archived.
 - Preserve #1360's closed-unmerged 55/day proposal as historical evidence only; it conflicts with the current shared 50/day publishing ceiling and must not be revived. Keep the no-PR notification-inference-attempt-budget branch pending independent supersession proof; its existing exact snapshot is retained. No new archive refs.
 - No original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:09:34.733Z UTC — fix/ Gemma and handover-validation audit, batch 12 (10 branches)
+
+- Ten fix branches screened. PRs #450, #462, #429, #430, #489, #490, #532, #533 and #528 were matched; `fix/rusty-gemma-live-editorial-alignment-20261215` has no PR.
+- All nine PR-associated current branches match their recorded PR heads exactly (9/9, zero commits ahead). #429/#430/#489/#490/#533/#528 are merged; #450/#462/#532 are closed-unmerged. Preserve the closed-unmerged originals; the unmatched live-editorial-alignment branch remains retained.
+- **Corrections:** prior notes claiming #429 has 24 commits ahead, #430 has one ahead/three behind, and #490 has eight ahead/14 behind are stale; all three now match their PR heads exactly. #489, #533 and #528 are also exact. Do not describe these as unique current tails.
+- No new archive refs or original-ref changes/deletions. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
