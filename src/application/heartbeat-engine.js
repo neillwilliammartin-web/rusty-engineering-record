@@ -2464,8 +2464,9 @@ export async function runHeartbeat(input, ports) {
       const sourceCreatedAt = candidate.payload?.sourceCreatedAt ??
         candidateRecord?.sourceCreatedAt ?? candidate.scheduledAt ?? candidate.createdAt;
       const sourceCreatedAtMs = Date.parse(sourceCreatedAt ?? '');
-      if (!Number.isFinite(sourceCreatedAtMs) || sourceCreatedAtMs > nowMs) continue;
-      if (nowMs - sourceCreatedAtMs > DISCUSSION_MAX_AGE_HOURS * 60 * 60_000) stale.push(candidate);
+      const currentNowMs = Date.parse(now);
+      if (!Number.isFinite(sourceCreatedAtMs) || !Number.isFinite(currentNowMs) || sourceCreatedAtMs > currentNowMs) continue;
+      if (currentNowMs - sourceCreatedAtMs > DISCUSSION_MAX_AGE_HOURS * 60 * 60_000) stale.push(candidate);
     }
     if (!stale.length) return;
     let states;
@@ -2484,7 +2485,8 @@ export async function runHeartbeat(input, ports) {
         nextAttemptAt: null,
         updatedAt: now
       });
-      await ports.storage.updateJob(expired);
+      const saved = await ports.storage.updateJob(expired);
+      if (saved === false) continue;
       const index = input.jobs.findIndex(item => item.id === candidate.id);
       if (index >= 0) input.jobs[index] = expired;
       staleDiscussionJobsExpired += 1;
