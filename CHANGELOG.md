@@ -1,3 +1,10 @@
+## RUSTY-20261227-026 — 2026-12-27T03:03:39Z — consolidated candidate released to production
+
+- **Release:** PR #1456 merged as `1f1061d656f4a5cfc387ca26c67801ae04670972`; controlled production release run #52047585029 completed successfully.
+- **Production:** Worker version `c5d5c7d6-9fa9-41e0-83ee-5f0ff3289fb2`, deployment `00cd539c-c560-4281-9111-255d7ae17fbe`, 100% traffic, bundle SHA-256 `651d2258d60cec7b5278e230aaddc6b8cea468d63a0c08c16baab5f0d84e54cc`.
+- **Safety evidence:** exact-source CI, first-pass writing, offline verification, fast feedback, CPU profile, account-wide D1 trust and Cloudflare Free reserve all passed. No production D1 migration/write. Existing Cron remains `15,45 * * * *`; Workflow binding and public-action settings verified; live-test mode remains off.
+- **Operational status:** RELEASED; post-release operational validation remains pending the next natural heartbeat(s). No synthetic heartbeat, manual trigger, challenge replay, public POST or automatic rollback was used.
+- **Superseded candidates:** PRs #1452, #1454 and #1455 closed as superseded by #1456. Exact source-head archive refs created under `archive/recycle-bin/2026-12/`; original refs remain intact and no branch was deleted.
 ## RUSTY-20261227-025 — 2026-12-27T02:56:58Z — enable the intended public-submit paths in unit fixtures
 
 - **CI finding:** the Profile B and Workflow handoff tests used the harness default that deliberately refuses intent persistence, so they stopped before reaching the public-submit/readback behaviour they were meant to exercise.
