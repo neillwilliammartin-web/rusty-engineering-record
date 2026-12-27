@@ -2029,3 +2029,13 @@ Continue the remaining original branch families after test/: inspect the next pr
 ## Next safe step
 
 Continue docs/ page 2 from cursor Mzc0 with the next ten original branches. Continue read-only classification first; preserve no-PR, closed-unmerged, evidence, release, owner-review and unique-tail work. Keep PR #1503's midnight D1 reserve gate entirely separate. Re-read RECYCLE-BIN.md and this handover before the next material decision.
+
+
+## 2026-12-27T23:31:07.139Z UTC — candidate/ public accounting, recovery and CPU audit
+
+- Ten candidate branches screened. Merged #957/#176/#149/#130/#144/#1131; closed-unmerged #955/#958/#1055/#952. Nine current tips match exact snapshots; allowance-lock-reset is a shared-head alias group +3,123 over old PR #176 head and remains protected.
+- Retain unique public recovery, cache/benchmark, pending-verification, manual-resume, CPU/writing, scheduler and tokenisation work; exact snapshots are not a retirement decision. No new refs or original-ref changes; no production/public activity.
+
+## Next safe step
+
+Continue candidate/ from the next ten original branches after candidate/cpu-reduce-draft-tokenisation-20261221. Ignore archive/recycle-bin refs; preserve unique candidate work and shared-head aliases pending exact ancestry/content review.
