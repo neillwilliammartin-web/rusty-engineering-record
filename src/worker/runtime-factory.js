@@ -1567,8 +1567,10 @@ function actionableWritingLessonReasons(reasons, contentType) {
     modelForPurpose: aiWriting.modelForPurpose,
     reservationEstimate: aiWriting.reservationEstimate,
     reservationEstimateFor: aiWriting.reservationEstimateFor,
-    draftPost: (input) => draftWithSharedWritingMaterials(input, 'post', 'scheduled-post'),
-    draftComment: (input) => draftWithSharedWritingMaterials(input, 'comment', 'community-comment'),
+    // Public posts and comments are one-shot drafts. The editorial review
+    // must pass on the first returned draft; do not invoke repair inference.
+    draftPost: (input) => draftWithSharedWritingMaterials({ ...input, maxRewriteAttempts: 0 }, 'post', 'scheduled-post'),
+    draftComment: (input) => draftWithSharedWritingMaterials({ ...input, maxRewriteAttempts: 0 }, 'comment', 'community-comment'),
     draftNotificationReply: (input = {}) => notificationWriter({
       notification: { authorName: 'Isolated test participant', receivedAt: input.receivedAt ?? clock.now() },
       currentPostId: 'isolated-test-post',
