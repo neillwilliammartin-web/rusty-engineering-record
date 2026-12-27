@@ -614,7 +614,8 @@ export function createRustyWorkerRuntime(env, {
     researchSources,
     maxJobs: 100,
     liveStartedAt: env.RUSTY_LIVE_STARTED_AT ?? null,
-  });  runtime.ports.firstPassOnly = firstPassOnly;
+  });
+  runtime.ports.firstPassOnly = firstPassOnly;
 
 
 
@@ -1390,7 +1391,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
           ? (Number.isInteger(maxInitialCommentsPerCycle) ? Math.max(0, Math.min(2, maxInitialCommentsPerCycle)) : 2)
           : (Number.isInteger(maxInitialCommentsPerCycle) ? Math.max(0, maxInitialCommentsPerCycle) : 3),
         maxCommentActionSlotsPerHeartbeat: Number.isInteger(maxCommentActionSlotsPerHeartbeat)
-          ? Math.max(0, Math.min(3, maxCommentActionSlotsPerHeartbeat)) : 3,
+          ? Math.max(0, Math.min(2, maxCommentActionSlotsPerHeartbeat)) : 2,
         sharedCommentReplyBudget
       },
       sources: researchSources,
