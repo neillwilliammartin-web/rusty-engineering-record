@@ -6678,3 +6678,11 @@ Ten docs/ branches screened against exact PR-head searches and the recycle-bin r
 | docs/close-out-paperwork-pr-status-2026-12-23 | PR #1083 merged; current source is one commit ahead of PR head. Existing archive matches current source tip 3a1ef302ac08e4f1eb4858b1d9b11be735b80232. | Protect unique documentation tail; keep exact snapshot. |
 
 All ten existing archive refs were independently compared with their registered SHAs: 10/10 identical, zero mismatches. Unique post-PR documentation tails remain protected; closed-unmerged #1227 and #1104 remain preserved. No new archive refs or original-ref changes/deletions.
+
+
+## 2026-12-27T22:31:55.826Z UTC — docs/ archive-index audit, batch 1 (10 branches)
+
+- Ten documentation archive-index branches screened. Exact PR matches: #1268 and #1269 merged; #1270 and #1272 closed-unmerged. Six other branch names have no exact matching PR in this lookup; do not infer they are obsolete.
+- All ten existing source/archive comparisons passed exact identity (**10/10, zero SHA mismatches**). No new archive refs.
+- Preserve #1270 and #1272 originals because both PRs closed unmerged. Preserve unmatched branches until exact successor/equivalence and documentation-history checks are complete. Merged #1268/#1269 branches are already snapshotted; no further archive action needed.
+- No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
