@@ -477,6 +477,40 @@ function mergeScheduledCpuAnalytics(accountAnalyticsResponse, scheduledCpuRespon
   };
 }
 
+export async function requestScheduledCpuAnalyticsWithRetry(fetchImpl, url, options, {
+  cpuStart,
+  cpuUntil,
+  maxAttempts = 3,
+  retryDelayMs = 30_000,
+  sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
+} = {}) {
+  requireCondition(typeof fetchImpl === 'function', 'fetch implementation is required.');
+  requireCondition(Number.isSafeInteger(maxAttempts) && maxAttempts > 0,
+    'scheduled CPU retry attempts must be a positive integer.');
+  requireCondition(Number.isSafeInteger(retryDelayMs) && retryDelayMs >= 0,
+    'scheduled CPU retry delay must be a non-negative integer.');
+  const expectedCount = expectedNaturalCronSlots(cpuStart, cpuUntil).size;
+  let response = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    response = await requestCloudflareJson(fetchImpl, url, options, 'scheduled Worker CPU analytics');
+    const errors = response?.errors;
+    // GraphQL errors and malformed error envelopes are not transient row gaps.
+    // Let the existing merger reject them immediately without retrying.
+    if (errors != null && (!Array.isArray(errors) || errors.length > 0)) return response;
+    const accounts = response?.data?.viewer?.accounts;
+    const groups = Array.isArray(accounts) && accounts.length === 1
+      ? accounts[0]?.workersInvocationsScheduled : null;
+    const actualCount = Array.isArray(groups) ? groups.length : null;
+    if (actualCount === expectedCount || (actualCount !== null && actualCount > expectedCount)) {
+      return response;
+    }
+    if (attempt < maxAttempts) await sleep(retryDelayMs);
+  }
+  // Return the final response unchanged; the strict evaluator reports its
+  // actual count and still fails closed if all expected natural slots are absent.
+  return response;
+}
+
 function percentile(values, percentileValue) {
   const sorted = [...values].sort((left, right) => left - right);
   return sorted[Math.max(0, Math.ceil(percentileValue * sorted.length) - 1)];
@@ -1303,14 +1337,19 @@ export async function runCloudflareFreeReserveCheck({
   // combined with other analytics datasets. Fetch the 96-slot Cron history
   // separately, then merge only that field; the evaluator still verifies
   // every expected slot and fails closed on any incomplete response.
-  const scheduledCpuResponse = await requestCloudflareJson(fetchImpl, CLOUDFLARE_API_BASE + '/graphql', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      query: SCHEDULED_CPU_ANALYTICS_QUERY,
-      variables: { accountTag: accountId.trim(), cpuStart, cpuUntil }
-    })
-  }, 'scheduled Worker CPU analytics');
+  const scheduledCpuResponse = await requestScheduledCpuAnalyticsWithRetry(
+    fetchImpl,
+    CLOUDFLARE_API_BASE + '/graphql',
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        query: SCHEDULED_CPU_ANALYTICS_QUERY,
+        variables: { accountTag: accountId.trim(), cpuStart, cpuUntil }
+      })
+    },
+    { cpuStart, cpuUntil }
+  );
   const graphqlResponse = mergeScheduledCpuAnalytics(accountAnalyticsResponse, scheduledCpuResponse);
   const workerSettingsResponse = await requestCloudflareJson(fetchImpl,
     CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
