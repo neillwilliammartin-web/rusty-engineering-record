@@ -1,3 +1,12 @@
+## 2026-12-27T03:21:26Z — PR #1426 remains protected; parser guard is not in production
+
+- PR #1426 closed-unmerged source branch `fix/rusty-ambiguous-force-operand-guard-20261226`, exact head `544df3a8b11a19008167f73aa74d29709fa020d5`.
+- Exact comparison against current production-release head `3cd2bfe70b909d22d572c3c294cd802d51f30756` confirms the raw force-unit boundary parsing and unconsumed-number rejection for explicit other-claw operands are absent from production. The candidate's regression proving “twenty two one” is quarantined before solver interpretation and before answer submission is also absent.
+- **Disposition:** preserve this branch as unique safety work. Do not archive, delete, rewrite, merge or deploy it during housekeeping. It requires a separate current-base review and exact-head validation before any future release decision.
+- Decision recorded in `DECISION-LOG.md` commit `381b9bcdf133b6cc97ceef217a6c9cd4ac35c1c3`. No runtime/production change or public action.
+ 
+---
+
 ## 2026-12-27T03:20:27Z — merged PR #1434 exact tested head archived
 
 - **PR #1434:** merged as `5ed85eee4a2c30ef33a7d02902270b5d61c4a1d2` from exact tested head `606a6877918eeb4b7f306d798f03a4d9040c6aa7`.
