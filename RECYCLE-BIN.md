@@ -8289,3 +8289,15 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Preserve no-PR `fix/rusty-notification-reply-prompt-budget-20261215`; closed-unmerged #480 `fix/rusty-policy-harmony-20261215`, #342 `fix/rusty-post-comedy-community-routing-20261214`, and #460 `fix/rusty-post-comment-wit-variety-20261215`.
 - Preserve unique post-merge tails: #737's current branch tip adds two documentation commits beyond its merged PR head; #568 has two source-only commits beyond its merge; #298 has a source-only workflow change beyond its merge. Exact archive snapshots exist for these tips, but the original branches remain protected pending equivalence review. The #974/#972/#973 branches point to their exact verified merge commits and have no extra source work.
 - No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:31:37.168Z UTC — feat/ public evidence, discussion and personality candidate audit, batch 1 (10 branches)
+
+- Ten feat/ originals screened. All ten existing archive refs independently read back at exact current source SHAs.
+- PR #340 plain-English error catalog is merged; its source tip and archive snapshot are exact. Preserve closed-unmerged #906 (heartbeat Social Pulse evidence), #912 (public engagement deltas), #686 (public readback after Cron), #684 (RSS priority), #371/#363 (consolidated personality candidates), and #280/#279 (confident-comebacks voice). Their exact snapshots are evidence preservation, not permission to retire unmerged originals. Preserve no-PR `feat/rebased-discussion-writing-20261218` and `feat/rusty-99-first-pass-draft-and-verification-20261215` pending clear supersession review.
+- No new archive refs. No original refs deleted, moved, rewritten or force-updated.
+
+## 2026-12-27T23:31:37.168Z UTC — docs/ inventory boundary check
+
+- docs/ search cursor Mzc0 returned no further branches; page-2 inventory ends at 374 results. The first two page-2 batches are documented above; continue other branch families rather than replaying docs/ pagination.
+- fix/v and fix/w searches returned only branches already screened in recent batches; fix/x, fix/y and fix/z returned none. The remaining fix/t candidate #1028 was independently confirmed merged and its exact archive ref read back.
