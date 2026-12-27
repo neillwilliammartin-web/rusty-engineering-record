@@ -6650,3 +6650,11 @@ Ten further candidate/ branches were screened:
 All ten existing archive/source comparisons passed: **10/10 identical, zero mismatches**. No new archive refs were created and no original refs changed. Closed-unmerged and distinct historical work remains preserved.
 
 PR #1503 was re-read at 2026-12-27T22:30:19.010Z: still open, draft and unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
+
+
+## 2026-12-27T22:31:08.474Z UTC — perf/ branch audit (7 branches)
+
+- All seven `perf/` branches were matched to PRs or existing archive evidence. Six existing archive/source pairs independently matched exactly (6/6, zero SHA mismatches); the seventh branch, `perf/parallel-offline-tests-20261214`, also matched its existing archive exactly (1/1).
+- #898 and #869 are merged and already exactly archived. #324, #909 and #704 are closed-unmerged; preserve their offline test/profile/cache evidence. `perf/parallel-offline-tests-20261214` has no matching PR but is already exactly snapshotted; retain the original pending proof of supersession.
+- Important exception: #700 is merged, but its current branch tip is heavily divergent from the merged PR head (604 ahead / 5 behind). Preserve the branch and its exact archive snapshot; do not treat the merged PR as proof that the current branch tip is obsolete.
+- No new archive refs, no original-ref changes/deletions, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
