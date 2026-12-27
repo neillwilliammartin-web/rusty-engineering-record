@@ -6989,3 +6989,11 @@ All ten existing archive refs matched their registered source SHAs (10/10, zero 
 - All ten current source/archive comparisons passed exact identity (**10/10, zero SHA mismatches**). No new archive refs.
 - Preserve closed-unmerged #1082 and #1289. Important exception: `docs/reconcile-archive-live-635-20261224` is three commits ahead of merged PR #1290's head; its current tip matches a later exact archive alias, so protect the three-commit documentation tail. #1072 is merged and exact to its current snapshot. Six unmatched archive-index/operator-record branches remain retained.
 - No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
+
+
+## 2026-12-27T22:41:24.158Z UTC — docs/ branch audit, batch 5 (10 branches)
+
+- Ten archive-reconciliation documentation branches rechecked. All ten current source tips matched their selected existing archive snapshots exactly (10/10, zero SHA differences).
+- PR associations: #1082 (closed-unmerged), #1289 (closed-unmerged), #1290 (merged), and #1072 (merged). The remaining six had no exact PR association confirmed in this pass.
+- Several branches have multiple historical archive aliases. The selected current-tip snapshots were checked explicitly; older historical snapshots were not substituted for current heads. Original branches remain untouched.
+- No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
