@@ -1,3 +1,12 @@
+## 2026-12-27 01:39 UTC — RSS same-wake repair confirmed in deployed ancestry
+
+- **Correction to prior RSS status:** the 00:45 Profile B cursor/work-unit mismatch was already fixed by PR #1441, merged as `fc5bcd5c9fefda55cd96e1f1d65f33697f432231` and deployed as Worker v455 at 01:02:58Z (version `88939618-362e-4d36-917c-218e575643a7`). The v459 release commit `33f5efb27132e0e12398b6c49c9f7a605f16e5a9` descends from that merge.
+- **Root cause:** before PR #1441, a budget-deferred RSS unit was represented as a completed step, and Profile B's instance treated only `incomplete` as protected-incomplete. After notifications, the same wake could run the research selector again and choose the next feed (SEC) while the durable cursor still pointed at Federal Reserve.
+- **Repair:** PR #1441 makes a budget-deferred RSS step return explicit `deferred`, preserves that status through the research loop, and makes Profile B treat `incomplete` and `deferred` alike for the same-wake stop. Notifications still run; the next natural heartbeat reselects the durable cursor. No extra request or cursor advance.
+- **Verification status:** fixed in code and included in v459; not yet naturally exercised on v459. 01:45 Profile B heartbeat is the first post-v459 RSS proof. PASS only if Federal Reserve remains/retries as next cursor and no SEC mismatch warning appears.
+
+---
+
 # Resume checkpoint — 2026-12-27 01:38 UTC
 
 **Production:** v459 at 100%, Cloudflare deployment `976f72cf-0c3d-40ea-85de-6ba8c4b150dc`, Worker version `ad17592f-fb70-4820-8c32-6ee567b5ca70`, bundle ETag `d7b950b254e5cc885a6380a836cffdaae4bd9833d0791cdd16cf65b3b6f28edf`, merge commit `33f5efb27132e0e12398b6c49c9f7a605f16e5a9`. Controlled release run #52038488574 succeeded. Cron `15,45 * * * *`; Workflow, D1, AI bindings present; live-test false; public actions enabled.
