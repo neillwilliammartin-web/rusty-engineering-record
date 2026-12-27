@@ -1298,3 +1298,15 @@ Continue fix/ from cursor MzQw in another ten-branch batch. Preserve closed-unme
 ## Next safe step
 
 Continue fix/ from the next original branch after fix/20261225-restore-approved-55-15-cap using cursor NTY1. Ignore archive/recycle-bin refs returned by the broad fix/ prefix search; only classify original fix/ refs. Preserve divergent notification-history branches pending diff review.
+
+
+## 2026-12-27T23:02:00.000Z UTC — fix/ branch audit, batch 10
+
+- Ten exact-CPU/writing/lease/pacing branches screened; all ten source/archive comparisons identical.
+- Merged: #1492, #763, #1329, #271, #1413, #572, #1356, #1143, #708. Closed-unmerged: #569, #570, #571 (older GPT-OSS attempts on the same branch) and #929. #1329 has a two-commit post-PR tail with exact current archive; #explicit-verified-post-reporting has no PR and two unique commits. Preserve both.
+- Historical GPT-OSS and automatic-promotion work does not change Gemma 4 26B or manual-only release policy. Full checkpoint saved and verified in BRANCH-CLEANUP-CHECKPOINT-2026-12-27-2302.md.
+- No production/public activity.
+
+## Next safe step
+
+Continue the fix/ family with the next ten branches after heartbeat-comment-reliability. Preserve unique tails and keep historical GPT-OSS/automatic-promotion work inert.
