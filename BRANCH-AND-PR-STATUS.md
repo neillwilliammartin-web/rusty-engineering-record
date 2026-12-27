@@ -1,3 +1,12 @@
+## Additional branch-family inventory — 2026-12-27T21:22:00Z UTC
+
+- Completed paginated searches for candidate/ (107), feature/ (25), test/ (4), release/ (17), docs/ (374), fix/ (565), diagnose- (3), chore/ (3), ci/ (1), perf/ (7), ops/ (1), backup/ (3), and automation/ (2): 1,112 named results across these family searches. All returned names were found in RECYCLE-BIN.md or in the explicit protected-work records; the 11 unresolved fix/ refs are individually documented above and intentionally preserved because each is ahead of the current release branch.
+- The small ancillary families chore/, ci/, perf/, ops/, backup/ and automation/ were each paginated to an empty final page. Candidate/, release/ and diagnose- were also paginated to an empty final page. The docs/ family completed at 374 results with no unregistered names.
+- Also searched bugfix/, hotfix/, refactor/, experiment/, spike/, maintenance/ and wip/: no matching branches were returned.
+- This is a prefix-family inventory, not a claim that every repository ref has been classified; the archive/recycle-bin namespace and any other naming families still require their own full pagination/reconciliation.
+
+---
+
 # Branch / PR status — 2026-12-27T21:16:00Z UTC
 
 ## Fix-family reconciliation — preserve unresolved unique work
