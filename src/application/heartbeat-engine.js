@@ -2327,7 +2327,10 @@ export async function runHeartbeat(input, ports) {
       return;
     }
     const hold = input.heartbeatState?.notificationReplyDailyLimitHold;
-    if (!hold) return;
+    if (!hold) {
+      if (input.heartbeatState) input.heartbeatState.notificationReplyDailyLimitHold = null;
+      return;
+    }
     const currentNowMs = Date.parse(now);
     const storedResetAt = typeof hold.resetAt === 'string' ? hold.resetAt : null;
     const storedResetMs = Date.parse(storedResetAt ?? '');
