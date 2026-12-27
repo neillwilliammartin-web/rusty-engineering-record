@@ -127,7 +127,7 @@ function createSubmittedContinuationOutcome({
   };
 }
 
-function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, incompleteResearch = false, deferredRssFeedId = null, includePostScheduling = false, now = scheduledAt, researchMetrics = null, inboxReadError = null } = {}) {
+function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, incompleteResearch = false, deferredRssFeedId = null, deferredDiscoveryScanId = null, includePostScheduling = false, now = scheduledAt, researchMetrics = null, inboxReadError = null } = {}) {
   const calls = [];
   calls.inboxLimits = [];
   calls.postQueueLimits = [];
@@ -246,6 +246,9 @@ function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, i
                 completed: !incompleteResearch,
                 ...(deferredRssFeedId && workUnit.kind === 'rss-feed'
                   ? { deferredRssFeedId: workUnit.recordId.slice(workUnit.recordId.indexOf(':') + 1) }
+                  : {}),
+                ...(deferredDiscoveryScanId && workUnit.kind === 'discussion-source'
+                  ? { completed: true, deferredDiscoveryScanId }
                   : {})
               },
               subrequestBudgetSnapshot: currentSnapshot,
@@ -3508,6 +3511,37 @@ test('a budget-deferred Profile B RSS feed stops same-wake research but does not
   assert.equal(outcome.envelope.phase, 'complete');
   assert.ok(outcome.envelope.completedWorkUnitKeys.includes('rss-feed:b:federal-reserve-press'));
   assert.equal(outcome.envelope.completedWorkUnitKeys.includes('rss-feed:b:sec-press-releases'), false);
+  assert.equal(workflowHeartbeatReportStatus(outcome, outcome.envelope, outcome.heartbeatCompletionStatus), 'completed-with-holds');
+});
+
+
+test('a budget-deferred Profile B discovery source stops same-wake research but does not starve notifications', async () => {
+  const calls = runtimeFactoryCalls({
+    discoveryDue: true,
+    deferredDiscoveryScanId: heartbeatId
+  });
+  const step = durableStepStore();
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory: calls.factory
+  });
+
+  assert.equal(outcome.status, 'incomplete');
+  assert.equal(outcome.protectedResearchStatus, 'deferred');
+  assert.deepEqual(calls.calls.researchUnits, ['discussion-source'],
+    'the post-notification loop must not attempt discovery finalisation after the search budget was deferred');
+  assert.equal(calls.calls.events.includes('notification-inbox'), true,
+    'independent notification processing must still run');
+  assert.equal(outcome.researchPhaseCheckpointed, false);
+  assert.equal(outcome.envelope.phase, 'complete');
+  assert.ok(outcome.envelope.completedWorkUnitKeys.includes(
+    'discussion-source:' + heartbeatId + ':posts:new'
+  ));
+  assert.equal(outcome.envelope.completedWorkUnitKeys.includes(
+    'discussion-discovery:discussion-discovery:' + heartbeatId
+  ), false, 'the deferred discovery scan must not be finalised in the same heartbeat');
   assert.equal(workflowHeartbeatReportStatus(outcome, outcome.envelope, outcome.heartbeatCompletionStatus), 'completed-with-holds');
 });
 
