@@ -1,3 +1,15 @@
+# Recycle-bin archive entry — 2026-12-27T12:00:26Z
+
+The closed, superseded PR #1496 candidate has been snapshotted at its exact PR-head SHA. The original source branch is retained unchanged; no deletion, movement, force-update or rewrite was performed.
+
+| PR | Original source branch | Exact archived SHA | Archive ref | Disposition |
+|---|---|---|---|---|
+| #1496 | `fix/profile-b-deferred-discovery-status-20261227` | `c2aaee5067a016e0fbaf82132422c6271e829a93` | `archive/recycle-bin/2026-12/pr-1496-profile-b-deferred-discovery-status-c2aaee50` | Closed unmerged when its replacement PR #1497 was recreated on the current release base. The replacement was exact-head tested, merged and deployed in v475. Preserve #1496's original branch/ref as historical candidate evidence. |
+
+Archive-ref verification: `refs/heads/archive/recycle-bin/2026-12/pr-1496-profile-b-deferred-discovery-status-c2aaee50` independently resolves to the exact SHA above. Original source ref still resolves to the same exact SHA. No production Worker/Workflow/Cron/D1/KV resource or public Moltbook activity was changed by this archive action.
+
+---
+
 # Recycle-bin archive entries — 2026-12-27T11:48:30Z
 
 The following closed, superseded CPU-history candidates and one duplicate working branch have been snapshotted at their exact PR-head commits. Each archive ref was independently read back at the exact SHA. **All original source refs are retained; no deletion, movement, force-update or rewrite was performed.** Where an original source branch had advanced or was reused, the archive preserves the exact PR head separately and leaves the current source ref untouched.
