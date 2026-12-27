@@ -6628,3 +6628,25 @@ Both existing archive refs passed exact-SHA comparisons (2/2, zero mismatches). 
 - `chore/d1-read-efficiency-migrations-source-20261215` has two closed-unmerged PRs (#476 and #477); #476's head is one commit behind the current source tip. Preserve the branch and archive; do not merge or apply D1 migrations under the current production constraints.
 - #186 (`chore/streamlined-timestamped-ops`), #1016 (`chore/sync-controlled-rusty-release-workflow`) and #192 (`ops/streamlined-timestamps`) are merged and their exact archive snapshots are verified.
 - No new archive refs, no original-ref changes/deletions, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:30:19.010Z UTC — candidate/ branch audit sample 5 (read-only)
+
+Ten further candidate/ branches were screened:
+
+| Branch | PR / current disposition |
+|---|---|
+| candidate/reset-isolated-d1-before-replay-20261212 | PR #153 merged; exact archive verified. Retain distinct isolated-D1 replay proof. |
+| candidate/reset-isolated-d1-before-scheduled-proof-20261212 | PR #152 merged; exact archive verified. Retain divergent scheduled-proof reset history. |
+| candidate/restore-approved-55-15-comment-limits-20261223 | PR #1135 merged; exact archive verified. Retain substantial historical limit/accounting changes as evidence; current 50/day policy supersedes the 55/day proposal. |
+| candidate/restore-json-config-validation-20261212 | PR #142 closed unmerged; exact archive verified. Retain unique isolated-config validation fix. |
+| candidate/retrigger-release-validation-20261212 | PR #140 merged; exact archive verified. Retain distinct release-validation regression coverage. |
+| candidate/retry-queue-read-failure-guard-20261213 | PR #180 closed unmerged; exact archive verified. Retain unique notification failure-path guard. |
+| candidate/revalidate-legacy-post-drafts-20261212 | No matching PR; current tip is part of the 15-alias shared-head group at SHA aec42a6051f34acd5301b09cd53d8746d163d618. Exact shared archive verified; retain all aliases. |
+| candidate/revalidate-saved-ai-drafts-20261212 | No matching PR; exact archive verified. Retain distinct saved-draft revalidation path. |
+| candidate/revalidate-saved-ai-drafts-v2-20261212 | PR #148 merged; exact archive verified. Retain divergent follow-up; not a simple alias of the earlier saved-draft branch. |
+| candidate/rusty-0045-boundary-and-notification-retry-20261224 | PR #1146 merged; exact archive verified. Source head is already behind production; existing snapshot is retained under the archive-only owner direction. |
+
+All ten existing archive/source comparisons passed: **10/10 identical, zero mismatches**. No new archive refs were created and no original refs changed. Closed-unmerged and distinct historical work remains preserved.
+
+PR #1503 was re-read at 2026-12-27T22:30:19.010Z: still open, draft and unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
