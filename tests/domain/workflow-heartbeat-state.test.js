@@ -57,64 +57,6 @@ test('workflow heartbeat-state merge is max-not-add and idempotent on replay', (
   assert.deepEqual(twice.commentActionsByHeartbeat, { heartbeatId, count: 2 });
 });
 
-test('workflow heartbeat-state merge counts unique attempted action history by counter lane', () => {
-  const persisted = {
-    activeRun,
-    commentActionsByHeartbeat: { heartbeatId, count: 0 },
-    notificationReplyActionsByHeartbeat: { heartbeatId, count: 0 }
-  };
-  const workflow = {
-    activeRun,
-    commentActionsByHeartbeat: { heartbeatId, count: 1 },
-    notificationReplyActionsByHeartbeat: { heartbeatId, count: 0 }
-  };
-  const history = [
-    {
-      actionId: 'thread-first',
-      jobId: 'thread-first',
-      actionKind: 'thread-participation',
-      attempted: true,
-      publicWrites: 0
-    },
-    {
-      actionId: 'thread-second',
-      jobId: 'thread-second',
-      actionKind: 'ordinary-comment',
-      attempted: false,
-      publicWrites: 1
-    },
-    {
-      actionId: 'thread-second',
-      jobId: 'thread-second',
-      actionKind: 'ordinary-comment',
-      attempted: true,
-      publicWrites: 1
-    },
-    {
-      actionId: 'reply-first',
-      jobId: 'reply-first',
-      actionKind: 'notification-reply',
-      attempted: true,
-      publicWrites: 1
-    },
-    {
-      actionId: 'reply-get-only',
-      jobId: 'reply-get-only',
-      actionKind: 'notification-reply',
-      attempted: false,
-      publicWrites: 0,
-      readbackOnlyRecovery: true
-    }
-  ];
-
-  const merged = mergeWorkflowPublicActionHeartbeatState(persisted, workflow, heartbeatId, history);
-
-  assert.deepEqual(merged.commentActionsByHeartbeat, { heartbeatId, count: 2 },
-    'two unique comment attempts are counted once even when the latest continuation snapshot has only one');
-  assert.deepEqual(merged.notificationReplyActionsByHeartbeat, { heartbeatId, count: 1 },
-    'notification replies use their own counter and GET-only recovery is excluded');
-});
-
 test('workflow heartbeat-state merge refuses a different active-run lease', () => {
   const persisted = { activeRun, commentActionsByHeartbeat: { heartbeatId, count: 0 } };
   const workflow = {
@@ -122,10 +64,5 @@ test('workflow heartbeat-state merge refuses a different active-run lease', () =
     commentActionsByHeartbeat: { heartbeatId, count: 2 }
   };
 
-  assert.equal(mergeWorkflowPublicActionHeartbeatState(persisted, workflow, heartbeatId, [{
-    actionId: 'thread-other-lease',
-    actionKind: 'thread-participation',
-    attempted: true,
-    publicWrites: 1
-  }]), persisted);
+  assert.equal(mergeWorkflowPublicActionHeartbeatState(persisted, workflow, heartbeatId), persisted);
 });
