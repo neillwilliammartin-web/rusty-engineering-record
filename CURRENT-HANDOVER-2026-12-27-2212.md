@@ -413,3 +413,14 @@ After GitHub access is healthy, resume the `feat/` branch family from the next c
 - #1407 remains closed-unmerged and protected. #1377's source has 11 unique commits beyond its merged PR commit, so preserve the current tip. #267 and #845 are merged and already exactly archived.
 - RECYCLE-BIN.md updated and read back. No new archive refs or original-ref mutations; no production or public activity.
 - Continue broader docs/ and candidate/ families only in small batches; protect unique test evidence and owner-review work.
+
+
+## 2026-12-27T22:30:10.789Z UTC — chore/ and ops/ branch audit
+
+- Four branches reconciled with PR records; all four existing archive/source pairs matched exactly.
+- #186, #1016 and #192 are merged; the D1 migration source branch has closed-unmerged #476/#477 and remains protected. Do not apply its migrations in production.
+- No new archive refs or original-ref mutations. No production or public activity.
+
+## Next safe step
+
+Continue with the `perf/` family in small batches after finishing the already-screened `test/` family. Preserve offline evidence and any in-flight diagnostics.
