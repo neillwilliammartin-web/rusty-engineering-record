@@ -1649,3 +1649,14 @@ Continue the fix/ family with the next ten branches after observability-exact-sl
 ## Next safe step
 
 Continue with release/ branches next. Preserve D1 migration source; do not apply or merge it under current production constraints. Keep release workflow changes on controlled PR path only.
+
+
+## 2026-12-27T23:13:28.017Z UTC — feat/ live-evidence and one-candidate voice audit
+
+- Ten branches screened; #370 merged, #384/#385/#393/#365/#360/#358/#348 closed-unmerged, and three no-PR branches remain protected. All ten current tips match their selected PR/archive SHA exactly.
+- Existing exact snapshots cover all ten; no new archive refs. #348/#347 are documented as superseded by merged #350. Keep other closed-unmerged and no-PR candidates inert pending proof.
+- No original-ref changes or production/public activity.
+
+## Next safe step
+
+Continue feat/ from the next ten original branches after feat/rusty-post-variety-ci-final-20261214. Ignore archive/recycle-bin refs; retain closed-unmerged and no-PR candidates until replacement is independently proven.
