@@ -5492,3 +5492,13 @@ Evidence: GitHub reports PR #1458 merged, with the same exact head SHA. A compar
 Planned archive ref: `archive/recycle-bin/2026-12/pr-1458-fix-rusty-public-readback-reserve-preflight-20261227-ee37bf03`. After creation, independently read back both source and archive and require exact equality with the SHA above. Original branch ref must remain unchanged. No deletion, move, force-update or rewrite.
 
 Other reviewed PRs remain protected: #1461's current branch tip is 30 commits ahead of the current release base despite the PR's merged flag; #1483 has an additional two-commit branch tail; #1501 is a controlled-release marker and remains protected until its deployment/release evidence is reconciled.
+
+
+## 2026-12-27T21:31:52Z — merged PR #1461 branch archived and verified
+
+- Original branch: `fix/profile-a-research-candidate-checkpoint-20261227`.
+- Exact merged PR-head/source SHA: `7d52b4053a468d825131eb6d47482f09fd94855c`.
+- Archive ref: `archive/recycle-bin/2026-12/branch-fix-profile-a-research-candidate-checkpoint-20261227-7d52b405`.
+- Verification: archive ref and original source ref independently read back to the exact same SHA; PASS. No later branch-only commits; PR #1461 is merged and no other PR in the latest 100-item inventory uses the branch.
+- Original source ref retained unchanged. One archive ref added: repository branch count rises from 3,767 to **3,768**, archive namespace from 2,033 to **2,034**. This is an exact increment from create/readback, not a fresh full pagination pass.
+- No deletion, move, rewrite, force-update, production, Cloudflare, D1/KV, deployment or public Moltbook action.
