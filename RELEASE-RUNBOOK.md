@@ -1,3 +1,13 @@
+## 2026-12-27T09:12:08.028Z — 95/96 CPU-history response; retry-plus-chunk candidate
+
+- Controlled release #52085762355 attempt 1 stopped at the 96-sample completeness gate. The bounded retry from PR #1473 repeated the same dedicated 48-hour query three times and reported 95 valid samples / 96 expected each time. D1 reserve passed; production remains v471.
+- The exact missing slot was not logged in that run. The next candidate keeps the 48-hour window and splits it into two non-overlapping 24-hour scheduled CPU queries (48 slots each), retains the bounded retry per chunk, and increases ingestion delay from 10 to 30 minutes. It reports actual count and up to six missing slots.
+- The final combined set must still contain exactly 96 unique successful natural Cron samples on `15,45 * * * *`. No CPU thresholds, D1/AI reserves, Cron, runtime code or public-action safeguards change.
+- Base is current release head `3d451796e474f1812b3db93db5235e8f0dfbd30e`. Only merge the next PR after exact-head Source CI passes. The owner-merged controlled release must re-run every gate. Keep v471 live if any gate fails.
+- No manual upload, D1/KV write, migration, synthetic heartbeat, public action, challenge replay, Worker restart or Workflow experiment.
+
+---
+
 ## 2026-12-27T09:04:21Z — bounded retry for incomplete scheduled Cron CPU history
 
 - PR #1466 merged the dedicated scheduled-CPU GraphQL query split, but controlled release run #52084881598 still stopped before upload because the GitHub runner's dedicated response was incomplete or invalid. The run did not log the actual received row count.
