@@ -1257,7 +1257,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
               json_extract(outcome.payload_json,'$.resolution.state') IN ('visible','not-visible'))
           )
           AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','thread-participation')
-        ORDER BY submission.created_at ASC,submission.record_id ASC
+        ORDER BY COALESCE(CAST(json_extract(job.payload_json,'$.priority') AS INTEGER), 999) ASC,
+          submission.created_at ASC,submission.record_id ASC
         LIMIT ?`, timestamp, bounded);
       return rows.map(row => ({
         submission: parse({ payload_json: row.submission_json }),

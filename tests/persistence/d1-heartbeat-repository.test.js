@@ -760,6 +760,76 @@ test('public action intents require a saved job and retry only after verified ab
   assert.equal((await repository.getPublicOutcomeHistory('action-1')).length, 1);
 });
 
+test('pending public submissions follow job priority so older replies cannot starve prepared original posts', async () => {
+  const f = fixture();
+  const entries = [
+    {
+      id: 'older-notification-reply',
+      kind: 'notification-reply',
+      priority: 3,
+      preparedAt: '2026-12-06T07:17:04.928Z',
+      payload: { postId: 'post-1', parentCommentId: 'parent-1', text: 'An older saved reply.' }
+    },
+    {
+      id: 'middle-thread-participation',
+      kind: 'thread-participation',
+      priority: 2,
+      preparedAt: '2026-12-07T08:17:00.000Z',
+      payload: { threadId: 'thread-1', commentText: 'A saved discussion comment.' }
+    },
+    {
+      id: 'newer-original-post',
+      kind: 'post',
+      priority: 1,
+      preparedAt: '2026-12-07T09:16:00.000Z',
+      payload: { text: 'The saved original post.', submolt: 'general' }
+    }
+  ];
+
+  for (const entry of entries) {
+    const owner = createJob({
+      ...job(entry.id, entry.kind, entry.priority),
+      state: 'running',
+      createdAt: entry.preparedAt,
+      scheduledAt: entry.preparedAt
+    });
+    await f.repository.saveJob(owner);
+    f.setNow(entry.preparedAt);
+    const intent = {
+      id: `action-${entry.id}`,
+      idempotencyKey: owner.idempotencyKey,
+      kind: entry.kind,
+      sourceId: owner.sourceId,
+      payload: entry.payload
+    };
+    await f.repository.savePublicActionIntent(intent, owner.id, 1);
+    let reservationId = null;
+    if (entry.kind === 'notification-reply') {
+      const reservation = await f.repository.reserveUsage(
+        'notificationReplies', 1, owner.id, entry.preparedAt
+      );
+      assert.equal(reservation.ok, true);
+      reservationId = reservation.reservation.id;
+    }
+    const prepared = await f.repository.savePublicActionPreparation(
+      intent.id, entry.preparedAt, reservationId
+    );
+    assert.equal(prepared.status, 'prepared');
+    assert.equal(prepared.submission.state, 'prepared');
+  }
+
+  const pending = await f.repository.listPendingPublicActionSubmissions(
+    10, '2026-12-07T13:15:00.000Z'
+  );
+  assert.deepEqual(
+    pending.map(item => item.job.id),
+    ['newer-original-post', 'middle-thread-participation', 'older-notification-reply'],
+    'priority-1 scheduled posts must be selected before older priority-2/3 comment work'
+  );
+  assert.ok(pending.every(item => item.submission.state === 'prepared'),
+    'priority ordering must not change the durable prepared marker state');
+});
+
 test('public submission marker is atomic, receipt-bounded and replay-safe across repository instances', async () => {
   const f = fixture();
   const other = createD1HeartbeatRepository(f.db, {
