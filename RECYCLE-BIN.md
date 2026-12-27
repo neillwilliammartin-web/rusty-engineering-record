@@ -3477,3 +3477,13 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Disposition:** Closed unmerged as superseded by #1409; the PR explicitly says duplicate RSS and first-pass prompt changes were superseded, while the remaining telemetry allow-list issue was handled in the subsequent question-context work.
 - **Verification:** source and archive refs independently read back at exact SHA; verified.
 - **Safety:** no deletion, movement, rewrite or force-update of source refs; no production resources, D1 data, or live Moltbook activity changed.
+
+
+## Archive record — 2026-12-27T03:25:06Z — superseded PR #1349
+
+- **Source branch:** `fix/reconcile-20261225-known-workflow-errors` (original ref retained; no deletion).
+- **Exact archived commit:** `e5bda5c4ef933756f9f2183182f40694f3d7ae0c` (exact closed-unmerged PR head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-reconcile-20261225-known-workflow-errors-e5bda5c4`.
+- **Disposition:** duplicate release-evidence reconciliation for the same six exact 25 December Profile A continuation failures already handled by merged PR #1348. PR #1348 added the same six individually verified incidents to the strict historical-error register; unknown or mismatched errors remain blockers. This snapshot is retained for audit, not release use.
+- **Verification:** source SHA `e5bda5c4ef933756f9f2183182f40694f3d7ae0c`; archive SHA `e5bda5c4ef933756f9f2183182f40694f3d7ae0c`; exact SHA verified.
+- **Safety:** no deletion, movement, rewrite or force-update of source branch; no production resource, D1 data, or live Moltbook activity changed.
