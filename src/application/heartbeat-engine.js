@@ -2867,7 +2867,8 @@ export async function runHeartbeat(input, ports) {
       Number(job.payload?.postDraftRecoveryPreviousAttemptCount ?? 0) > 0;
     if (ports.firstPassOnly && hasPriorEditorialRejection && !savedSlotDraftIsApproved) {
       const base = job.state === 'deferred' ? transitionJob(job, 'queued') : job;
-      const held = transitionJob(base, 'held', {
+      const held = recreateJob(base, {
+        state: 'held',
         reason: 'ai-post-writing-quality-rejected-terminal',
         nextAttemptAt: null,
         payload: {
@@ -3247,7 +3248,7 @@ export async function runHeartbeat(input, ports) {
               reason: draft.reason,
               payload: {
                 ...job.payload,
-                postDraftAttemptCount: repairsUsed,
+                postDraftAttemptCount: draftAttemptCount,
                 postDraftQaFeedback: { errors: validationErrors },
                 postDraftModel: draft.aiModel ?? draft.responseDiagnostics?.providerModel ?? null,
                 postDraftModelSource: (draft.aiModel ?? draft.responseDiagnostics?.providerModel)
