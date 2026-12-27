@@ -1,3 +1,15 @@
+# Recycle-bin archive entry — 2026-12-27T12:41:50.973Z UTC
+
+PR #1498 is merged and its release is live. Its exact tested PR-head SHA is snapshotted at the archive ref below. The original source branch remains unchanged; no deletion, movement, force-update or rewrite was performed.
+
+| PR | Original source branch | Exact archived SHA | Archive ref | Disposition |
+|---|---|---|---|---|
+| #1498 | `fix/public-readback-recovery-lane-and-post-titles-20261227` | `6a79ae372775969325f238781db4a1b2ad461c19` | `archive/recycle-bin/2026-12/pr-1498-public-readback-title-fix-6a79ae37` | Merged and deployed in Worker version `fcb82935-5c09-46a4-a92e-ee68d69c2a08` (100%). Exact candidate retained for audit; original branch preserved. |
+
+Archive-ref verification: both the original source ref and the archive ref independently resolve to `6a79ae372775969325f238781db4a1b2ad461c19`. No production resource or public Moltbook activity was changed by this archive action.
+
+---
+
 # Recycle-bin archive entry — 2026-12-27T12:00:26Z
 
 The closed, superseded PR #1496 candidate has been snapshotted at its exact PR-head SHA. The original source branch is retained unchanged; no deletion, movement, force-update or rewrite was performed.
