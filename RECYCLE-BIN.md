@@ -4342,3 +4342,9 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - **Disposition:** both existing exact archive snapshots registered; original source refs retained unchanged.
 - **Protected:** `fix/rusty-verification-ocr-force-increase-20261215` has two source-only commits beyond PR #426; `fix/rusty-workflow-activation-cutover-20261223` has closed-unmerged PR #1027; `fix/rusty-workflow-call-input-type-20261216` has no matching PR. Preserve.
 - No source deletion/rewriting, production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action.
+
+
+# Branch reconciliation — 2026-12-27T05:57:10Z
+
+- **Protected, no matching PR found:** `fix/rusty-lazy-community-provenance-20261215`, exact tip `bbf3b2455c788e8958bd1d590e0e6cad2789bced`. Comparison with the production release branch shows one source-only commit after its common base, changing `src/research/research-cycle.js` and its tests. Preserve for content-level review; do not archive as a duplicate.
+- Original source ref remains unchanged. No deletion, rewrite, deployment, D1 change or public Moltbook action.
