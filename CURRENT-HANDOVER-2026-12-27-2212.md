@@ -781,3 +781,14 @@ Check any remaining branch prefixes and the unfinished fix/ family in bounded pa
 ## 2026-12-27T22:41:55.038Z UTC — correction to test/* learning-ledger audit
 
 Correction: test/rusty-learning-ledger-offline-20261226 is identical to merged PR #1377's PR-head SHA 32c2fe7d58e65638d03263daadbd50e5a112ee25. The earlier +11 figure was based on comparison with the merge commit, not unique source-only work. An exact source-tip archive snapshot now exists at archive/recycle-bin/2026-12/test-rusty-learning-ledger-offline-20261226-32c2fe7d and has been read back as identical. Original branch retained. This supersedes the earlier protected-11-commit claim.
+
+
+## 2026-12-27T22:42:08.921Z UTC — docs/ release-record and retained-candidate audit, batch 12
+
+- Ten docs branches screened; ten source/archive comparisons passed exact identity. No new archive refs.
+- #1075/#1199/#268/#1253/#380 merged. #682/#379/#693 closed-unmerged; preserve originals. Two unmatched candidate/notification record branches remain retained.
+- RECYCLE-BIN.md updated and read back. No original-ref changes or production/public actions.
+
+## Next safe step
+
+Continue docs/ from cursor MjIw in another ten-branch batch. Preserve closed-unmerged release evidence and unmatched candidate/notification records.
