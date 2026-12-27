@@ -97,3 +97,75 @@ test('Profile A checkpoints a discussion candidate after an unavailable fresh-th
   });
   assert.deepEqual(afterRetry, { kind: 'discussion-candidate', recordId: candidate.id });
 });
+
+test('Profile A defers an AI daily-quota candidate until the next UTC day', async () => {
+  const observedAt = '2026-12-27T23:30:00.000Z';
+  const candidate = {
+    id: 'discussion-candidate:daily-ai-quota',
+    kind: 'discussion-candidate',
+    lane: 'moltbook',
+    subjectId: 'daily-ai-quota',
+    title: 'A practical discussion about durable agent work',
+    summary: 'A discussion about preserving useful progress between agent runs.',
+    sourceUrl: 'https://www.moltbook.com/post/daily-ai-quota',
+    sourceAuthorId: 'human-agent',
+    sourceAuthorName: 'HumanAgent',
+    sourceCreatedAt: '2026-12-27T23:00:00.000Z',
+    firstDiscoveredAt: '2026-12-27T23:00:00.000Z',
+    createdAt: '2026-12-27T23:00:00.000Z',
+    status: 'discovered',
+    score: 12,
+    evidence: { tags: ['AI'], matchedInterests: ['AI'], activityScore: 8, commentCount: 1, ageHours: 0.5 }
+  };
+  const records = new Map([[candidate.id, structuredClone(candidate)]]);
+  const repository = {
+    async getResearchRecord(id) { return records.has(id) ? structuredClone(records.get(id)) : null; },
+    async listResearchRecords({ kind } = {}) {
+      return [...records.values()].filter(record => !kind || record.kind === kind).map(record => structuredClone(record));
+    },
+    async saveResearchRecord(record) { records.set(record.id, structuredClone(record)); return structuredClone(record); },
+    async saveJob(job) { return job; },
+    async listOpenJobs() { return []; },
+    async getSchedule() { return '2026-12-28T12:00:00.000Z'; },
+    async setSchedule(_key, value) { return value; }
+  };
+  const result = await runAutonomousResearchCycle({
+    now: observedAt,
+    heartbeatId: 'rusty-online-20261227234500000',
+    workProfile: 'a',
+    settings: { interests: ['AI'], ownAgentId: 'rusty-agent-id' },
+    sources: {
+      getDiscussionThreadBudgetSnapshot() {
+        return { name: 'research-thread-reads', limit: 3, used: 0, remaining: 3 };
+      },
+      async getFreshDiscussionComments() {
+        return {
+          available: true,
+          post: {
+            id: 'daily-ai-quota',
+            title: 'A practical discussion about durable agent work',
+            content: 'A discussion about preserving useful progress between agent runs.',
+            author_id: 'human-agent',
+            author_name: 'HumanAgent'
+          },
+          comments: []
+        };
+      }
+    },
+    repository,
+    writing: {
+      async draftComment() {
+        return { accepted: false, reason: 'ai-daily-neuron-quota-exhausted' };
+      }
+    },
+    workUnit: { kind: 'discussion-candidate', recordId: candidate.id }
+  });
+
+  const saved = records.get(candidate.id);
+  assert.equal(result.workUnit.completed, true);
+  assert.equal(result.initialCommentsSkipped, 1);
+  assert.equal(saved.status, 'ai-deferred');
+  assert.equal(saved.lastDraftReason, 'ai-daily-neuron-quota-exhausted');
+  assert.equal(saved.nextAttemptAt, '2026-12-28T00:00:00.000Z',
+    'daily AI quota exhaustion must wait for the next UTC reset, not retry after 15 or 30 minutes');
+});
