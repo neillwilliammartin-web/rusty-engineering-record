@@ -2223,3 +2223,12 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Read-only Worker deployment GET confirms v471 version `c70ceabc-5787-4002-b9e1-24e62c4aa582`, deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`, 100% traffic. Release branch exact head remains `2cad7cfc4912d0b7a4bbd414989b347a1d6a16f3`.
 - Decision: rerun only the failed controlled `validate-and-deploy` job on the same approved merge SHA, causing every gate to be rechecked. No manual upload, quota/threshold change, synthetic sample, public action, heartbeat replay, D1/KV write, Cron change or gate bypass. If 96-sample gate does not pass again, keep v471 live and investigate the telemetry gap.
 - Recorded at `2026-12-27T08:52:52.894Z`.
+
+
+## 2026-12-27T08:57:36.076Z — second exact-SHA release reserve check still returned incomplete CPU history
+
+- Controlled release run #52083672803 attempt 3 again stopped at the same account-wide Free CPU-history completeness check; no upload or production mutation. D1 reserve passed again.
+- The run's read-only Cloudflare GraphQL request returned fewer than 96 scheduled Cron groups. The Cloudflare-connected read-only query of the exact same 48-hour slot window returns 96/96 successful natural Cron records, zero missing/duplicate. The connector readback is independent but does not prove the GitHub workflow token saw the same dataset. A transient analytics-ingestion race is plausible but not yet proven.
+- The last successful controlled release run #52076112026, at 07:39Z, reported 96 samples from the same verifier and Cloudflare token. The current failure is therefore a new incomplete analytics response, not a permanently missing analytics permission.
+- Decision: add a bounded read-only retry (three total queries, 20 seconds between attempts) only when scheduled CPU history is incomplete, and include the actual received count in the fail-closed diagnostic. Do not change the 48-hour window, 96-slot requirement, Cron schedule, CPU thresholds, quota reserves or any production runtime behaviour. If all attempts remain incomplete, the gate still fails closed.
+- New branch: `fix/cloudflare-cron-analytics-retry-20261227`, based on exact release head `2cad7cfc4912d0b7a4bbd414989b347a1d6a16f3`. This is release-gate reliability only; the already-tested Rusty runtime fix is unchanged.
