@@ -876,3 +876,15 @@ Continue docs/ from cursor MjQw in another bounded ten-branch batch. Preserve cl
 ## Next safe step
 
 Continue the docs/ family with the next ten branches after docs/rusty-post-comedy-standard-20261218 on the 74-result page at cursor MzAw. Preserve historical runtime and operating-state records; never treat old Worker versions as current production instructions.
+
+
+## 2026-12-27T22:44:37.069Z UTC — docs/ branch audit batch 7
+
+- Ten more docs branches screened; all ten existing archive/source comparisons passed exact SHA verification (10/10).
+- #1075, #1199, #268, #1253 and #380 are merged. #682, #379 and #693 are closed-unmerged; each current source still equals its exact PR head and archive snapshot, so preserve all three originals. Two no-PR branches retain exact archive snapshots.
+- Findings appended to RECYCLE-BIN.md and read back. No new archive refs or original-ref changes.
+- PR #1503 remains open, draft and unmerged at exact head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action.
+
+## Next safe step
+
+Continue docs/ from cursor MjIw in another bounded ten-branch batch. Preserve closed-unmerged documentation and release-history records.
