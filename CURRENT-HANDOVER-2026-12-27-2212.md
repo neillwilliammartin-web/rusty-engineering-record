@@ -1276,3 +1276,14 @@ Continue fix/ after fix/rusty-recover-held-and-deferred-posts-20261215 using cur
 ## Next safe step
 
 Continue the fix/ family with the next ten branches after exact Cron observability. Keep all current diagnostic evidence and historical challenge/automatic-release work offline only.
+
+
+## 2026-12-27T23:01:18.589Z UTC — fix/ discussion recovery and editorial SLO audit, batch 8
+
+- Ten fix branches screened; all ten current tips match their PR heads exactly. #491/#494 merged; #1039/#432/#1430/#403/#404/#407/#410/#461 closed-unmerged. #404/#407 share a head.
+- Corrected stale register wording: fix/rusty-editorial-score-guard-20261216 now matches merged #494 exactly; no two-commit unique tail. #1430 remains historical closed-unmerged evidence despite later #1431 supersession.
+- RECYCLE-BIN.md updated and read back. No original-ref changes or production/public actions.
+
+## Next safe step
+
+Continue fix/ from cursor MzQw in another ten-branch batch. Preserve closed-unmerged SLO/discussion evidence and revalidate any older unique-tail claims against current refs.
