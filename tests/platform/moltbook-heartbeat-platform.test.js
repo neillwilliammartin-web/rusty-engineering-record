@@ -507,6 +507,55 @@ test('original posts and comments both complete Moltbook challenges through the 
   assert.equal(fake.calls.length, 2);
 });
 
+test('comment submission retains bounded local challenge failure codes without challenge text or answers', async () => {
+  const challenge = {
+    verification_code: 'moltbook_verify_diagnostics',
+    challenge_text: 'A lobster has twenty apples and adds five apples.',
+    expires_at: '2026-12-08T03:00:00Z'
+  };
+  const fake = fakeFetch([
+    response({ success: true, data: { comment: { id: 'comment-local-failure', verification: challenge } } })
+  ]);
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret-key', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient(), fetchImpl: fake.fetchImpl,
+    verificationHandler: async () => ({
+      status: 'quarantined',
+      verified: false,
+      verificationRequired: true,
+      reason: 'challenge-solution-failed-local-checks',
+      verificationAttemptCount: 4,
+      answerSubmissionAttempted: false,
+      contentId: 'comment-local-failure',
+      verificationAttempts: [
+        { pass: 1, localCheckFailures: ['operand-dimensions-conflict'] },
+        { pass: 2, localCheckFailures: ['force-direction-ambiguous'] },
+        { pass: 3, localCheckFailures: ['operand-dimensions-conflict'] },
+        { pass: 4, localCheckFailures: ['missing-operand-evidence'] }
+      ]
+    })
+  });
+  const result = await platform.submit({
+    id: 'comment-local-failure-action',
+    idempotencyKey: 'comment-local-failure-key',
+    kind: 'ordinary-comment',
+    sourceId: 'post-1',
+    payload: {
+      text: 'A useful source-grounded comment.',
+      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
+        neurons: 12, reservationId: 'test-reservation', usageVerified: true }
+    }
+  });
+  assert.equal(result.accepted, true);
+  assert.equal(result.remoteId, 'comment-local-failure');
+  assert.equal(result.verificationAttemptCount, 4);
+  assert.deepEqual(result.verificationFailureCodes, [
+    'operand-dimensions-conflict', 'force-direction-ambiguous', 'missing-operand-evidence'
+  ]);
+  assert.equal(result.answerSubmissionAttempted, false);
+  assert.equal(fake.calls.length, 1);
+});
+
 test('post readback falls back to the exact unauthenticated public post when authenticated read is geo blocked', async () => {
   const client = readClient({
     async getPost() {
