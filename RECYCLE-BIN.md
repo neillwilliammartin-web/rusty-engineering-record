@@ -8389,3 +8389,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Keep `chore/d1-read-efficiency-migrations-source-20261215` protected because it carries D1 migration-source work; keep `chore/sync-controlled-rusty-release-workflow-20261223` protected as release-workflow material. The timestamped-ops branch also remains unchanged pending merge/supersession proof.
 - All seven perf branches have exact archive snapshots. Preserve the CPU-bound joined-conversation profile and current-release profiling history for offline evidence; retain offline-test, research-cache, JSON-equality and London-time-format originals until merge/successor status is independently established. No original refs changed.
 - No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:37:24.414Z UTC — fix/ Observability, offline-gate and post-recovery audit (10 branches)
+
+- #1500/#270/#518/#852/#1499/#339/#1112 merged; #373/#323 closed-unmerged and retained. All nine PR-associated branches match their PR heads and existing snapshots exactly. (PR #1500 live status confirms merged; older register text describing it as unmerged is stale.)
+- No-PR branch post-readback-reserve-and-post-diversity retains nine unique commits across scheduling/writing/tests and remains protected for content review. No new archive ref.
+- No heartbeat replay, public post, Cloudflare API experiment, D1/KV write, Worker or Workflow activity. No original-ref changes.
