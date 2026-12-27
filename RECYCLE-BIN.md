@@ -1,3 +1,14 @@
+# Archive record — 2026-12-27T01:05:00Z
+
+- **Source branch:** `fix/rusty-deferred-rss-workflow-stop-20261227` (original ref retained; no deletion).
+- **Exact archived commit:** `b7b99575192c5d26ea7e96b229b08ff5d629c7f4` (exact tested PR head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-deferred-rss-workflow-stop-20261227-b7b99575`.
+- **Related PR:** #1441 merged as `fc5bcd5c9fefda55cd96e1f1d65f33697f432231`; controlled release #52035160104 deployed Worker v455 at 100%.
+- **Content:** budget-deferred RSS work now has an explicit deferred outcome; the Profile B research loop stops for that wake after the saved feed cursor is checkpointed, then continues independent notifications without selecting a later feed in the same wake. Regression tests cover the coordinator and full Workflow-instance path.
+- **Disposition:** merged and deployed. Exact tested PR-head snapshot retained for audit/recovery. Original source branch and commit remain intact. No production D1 writes/migration, feed cursor mutation, public activity, synthetic heartbeat or protected evidence resource was altered by this archive action.
+
+---
+
 # Archive record — 2026-12-27T00:36:00Z
 
 - **Source branch:** `fix/rusty-heartbeat-event-scope-20261227` (original ref retained; no deletion).
