@@ -3244,3 +3244,34 @@ All three original source refs remain present. No deletion, movement, rewrite or
 - **Related PR:** #1456 merged as `1f1061d656f4a5cfc387ca26c67801ae04670972`; production release recorded as Worker v463 at 100% traffic.
 - **Content:** consolidated queue progression and source freshness, notification expiry batching and bounded backlog handling, RSS deferred-cursor safeguards, shared comment/reply accounting, complete public-action report history, and strict rendered green-badge verification requirements.
 - **Disposition:** exact PR-head snapshot preserved from the merged candidate. The original source branch and commit remain intact; no branch deletion, movement, rewrite or force-update. No production resources or D1 data were changed by this archive operation.
+
+
+## Archive record — 2026-12-27T03:18:41Z — merged PR #1435
+
+- **Source branch:** `fix/rusty-public-action-event-identity-20261227` (original ref retained; no deletion).
+- **Exact archived commit:** `920814c54d8777ae24b0667b527359bad0a379ae` (exact merged PR head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-public-action-event-identity-20261227-920814c5`.
+- **Related PR:** #1435 — Fix duplicate public-action heartbeat event IDs; merged as `fa7697a5f5540a461b3def16c248accd8a74a72b`.
+- **Content:** durable job ID in public-action event identity, preventing collisions across different jobs while retaining same-job retry idempotency.
+- **Verification:** source and archive refs independently read back at the exact same SHA; verified.
+- **Disposition:** historical merged source snapshot preserved for audit/recovery. No branch deletion, movement, rewrite or force-update. No production resources, D1 data, or live Moltbook activity changed by this archive operation.
+
+## Archive record — 2026-12-27T03:18:41Z — merged PR #1437
+
+- **Source branch:** `fix/rusty-release-allowlist-202612270015-incident` (original ref retained; no deletion).
+- **Exact archived commit:** `c916f920bf0b2368426081e5836f3a437ced27e1` (exact merged PR head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-release-allowlist-202612270015-incident-c916f920`.
+- **Related PR:** #1437 — Record exact 00:15 Workflow failure in release gate; merged as `89897fb521ee8c595fe5af0e1cab68fa8118b5bb`.
+- **Content:** narrow historical incident record for the exact 00:15 Workflow failure; unknown or mismatched errors remain release blockers.
+- **Verification:** source and archive refs independently read back at the exact same SHA; verified.
+- **Disposition:** historical merged source snapshot preserved for audit/recovery. No branch deletion, movement, rewrite or force-update. No production resources, D1 data, or live Moltbook activity changed by this archive operation.
+
+## Archive record — 2026-12-27T03:18:41Z — merged PR #1438
+
+- **Source branch:** `docs/rusty-public-action-event-key-20261227` (original ref retained; no deletion).
+- **Exact archived commit:** `c97c115559c8eb6212db95eb278038120124773a` (exact merged PR head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-docs-rusty-public-action-event-key-20261227-c97c1155`.
+- **Related PR:** #1438 — Document durable job-scoped public-action event identity; merged as `019fe46cb4f50ed53f3946cdb7e0956d02bff693`.
+- **Content:** documentation explaining the durable job-scoped public-action event identity and retry behaviour.
+- **Verification:** source and archive refs independently read back at the exact same SHA; verified.
+- **Disposition:** historical merged source snapshot preserved for audit/recovery. No branch deletion, movement, rewrite or force-update. No production resources, D1 data, or live Moltbook activity changed by this archive operation.
