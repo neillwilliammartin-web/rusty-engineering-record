@@ -2222,3 +2222,11 @@ Continue feature/ from the next branch after feature/rusty-heartbeat-scorecard-r
 ## Next safe step
 
 Individually triage the 63 unsnapshotted tips, beginning with the 28 fix/ branches and 13 feature/ branches already marked protected in the register. For each, prove whether it is active, closed-unmerged, superseded, merged, or unique-tail before creating any archive snapshot. Keep all production and release protections intact.
+
+
+## 2026-12-27T23:43:51.690Z UTC — root-level diagnostics follow-up recorded
+
+- RECYCLE-BIN.md follow-up committed and read back: a4e6130fa88a32af22b414a8bdd5384442f0c76b.
+- Corrected `diagnose-cloudflare-scheduled-cpu-count-20261227`: current tip d3798f6047604d0c10380ca99c4f48849673bcd0 is two commits ahead of the older archived PR #1472 head 5d2421e7aa9d9089633eb989bb451f89cb6806bd; #1472 closed unmerged and superseded by #1473. Keep the diagnostic branch protected.
+- Confirmed #587 and #510 are closed-unmerged and preserved; #285 is merged and already has an exact archive snapshot.
+- Next: continue root-level `rusty-` branch inventory in batches of ten, checking source SHA, PR state/head, archive alias and unique tails before any retirement or new snapshot.
