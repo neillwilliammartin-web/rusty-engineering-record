@@ -6809,3 +6809,11 @@ Both existing archive refs independently matched their source SHAs (2/2, zero mi
 ## 2026-12-27T22:35:57.580Z UTC — correction to docs/ batch 4 counts
 
 The preceding batch-4 entry contains a counting typo: it says “Eight PR associations” but lists **seven** PRs (#948, #1381, #1397, #1382, #1094, #1383 and #1385). Correct count is **7 PR-associated branches and 3 branches without matching PRs**, totalling 10 screened branches. No branch classifications or archive decisions change.
+
+
+## 2026-12-27T22:36:06.911Z UTC — docs/ archive reconciliation audit, batch 6 (10 branches)
+
+- Ten further docs reconciliation/index branches screened. PRs matched: #1211 (closed-unmerged), #1222 (merged) and #1224 (merged). Seven branches have no exact matching PR.
+- All ten existing source/archive comparisons passed exact identity (**10/10, zero SHA mismatches**). No new archive refs.
+- Preserve #1211's closed-unmerged original. #1222 and #1224 are merged and already have exact snapshots. The seven unmatched documentation/index branches remain retained pending exact successor/equivalence proof; their exact archive snapshots are evidence, not a deletion instruction.
+- No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
