@@ -1242,3 +1242,14 @@ Continue the fix/ family after fix/rusty-deferred-rss-workflow-stop-20261227 usi
 ## Next safe step
 
 Continue the fix/ family with the next ten branches after the discussion-fairness/RSS checkpoint. Keep unique heartbeat, accounting and readback work protected.
+
+
+## 2026-12-27T23:00:17.984Z UTC — fix/ profile, readback and public-event audit
+
+- Ten branches screened; all ten source/archive pairs match exactly. #1459/#932/#1451/#1435 merged; #297/#445/#448/#447 closed-unmerged; profile-check summary has no PR. Event-IDs branch points to merged #1434.
+- Corrected stale protected-tail note: profile-check wake-slot now equals merged #1451 head exactly; no five-commit tail. No new archive refs or original-ref mutations.
+- No production/public activity.
+
+## Next safe step
+
+Continue fix/ after fix/rusty-public-action-event-ids-20261227, starting with the next unreviewed branches on cursor NTEw. Preserve closed-unmerged and no-PR work; check exact ancestry before changing any protected classification.
