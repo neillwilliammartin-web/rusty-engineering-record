@@ -3982,3 +3982,26 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Protected candidate:** `fix/rusty-workflow-continuation-event-idempotency-20261227`, exact tip `6db76ab50b367c580b57c488ad1e712fffd007ca`. PR #1439 was closed unmerged. Its profile-check evidence propagation and event-key changes are not equivalent to merged PR #1458: comparison against #1458 shows five commits ahead and distinct changes in `heartbeat-engine.js`, `research-workflow-instance.js`, and regression tests. Preserve pending a careful merge-equivalence review; do not archive as a duplicate.
 - **Protected candidate:** `fix/rusty-seven-source-first-pass-20261221`, exact tip `fa5e30efce7b2267e9b902709cc03c0876472933`. PR #945 closed unmerged with an explicit hold: seven-source discovery, prompt and notification changes were not to be merged/deployed until the 1,386 ms CPU issue was attributed and brought within the Cloudflare Free limit. No evidence found in this pass that the full change was later merged. Preserve for review; do not treat the PR's closure as approval.
 - **Disposition:** both original refs remain unchanged. No archive snapshot, production release, D1 write, synthetic heartbeat or public Moltbook action.
+
+
+# Archive record — 2026-12-27T05:42:12Z
+
+- **Source branch:** `fix/rusty-workflow-registration-cleanup-20261222` (original ref retained).
+- **Exact archived branch-tip commit:** `1552f6be4a5f948c233649b14424fac9c2a0455d`.
+- **Related PR:** #972 merged. Branch tip is an ancestor of merge commit `d69d6116dcc584e2b198eddfe3b0189343d94000` (zero commits ahead, one merge commit behind); no branch-only changes.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-workflow-registration-cleanup-20261222-1552f6be`.
+- **Disposition:** exact branch-tip snapshot preserved and verified. Original branch retained; no deletion or rewrite.
+
+- **Source branch:** `fix/workflow-cpu-telemetry-status-20261222` (original ref retained).
+- **Exact archived branch-tip commit:** `f98aff55f0576a156c2d69b31b5bf6f9c3d9da24`.
+- **Related PR:** #1003 merged as `ff85ed5a865ac4309984a30279235c52f747acbf`; branch tip is the exact reviewed PR commit. The telemetry wording is present in the merged release workflow.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-workflow-cpu-telemetry-status-20261222-f98aff55`.
+- **Disposition:** exact branch-tip snapshot preserved and verified. Original branch retained; no deletion or rewrite.
+
+- **Source branch:** `fix/workflow-analytics-ingestion-buffer-20261223` (original ref retained).
+- **Exact archived branch-tip commit:** `9b7b49e36dd0c19b7602c59ede567ca8502ad829`.
+- **Related PR:** #1005 closed as duplicate/superseded; its one-file workflow change was merged through PR #1007 as `40b773b453e66b2006c85177be50bb051b416342`. Branch tip is an ancestor of that merge (zero commits ahead, one merge commit behind).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-workflow-analytics-ingestion-buffer-20261223-9b7b49e3`.
+- **Disposition:** exact branch-tip snapshot preserved and verified. Original branch retained; no deletion or rewrite.
+
+- **Safety:** These are repository-history-only operations. No Worker deployment, D1/KV changes, live Workflow action, synthetic heartbeat, Moltbook public action, paid service or secret change.
