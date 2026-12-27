@@ -2443,6 +2443,7 @@ export async function runHeartbeat(input, ports) {
     return selected;
   };
   const staleCommentJobIdsChecked = new Set();
+  let staleCommentInventoryLoaded = false;
   const expireStaleDiscussionJobs = async () => {
     if (staleCommentJobIdsChecked.size >= MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN ||
         typeof ports.storage.listPublicActionStatesForJobs !== 'function') return;
@@ -2492,10 +2493,19 @@ export async function runHeartbeat(input, ports) {
     }
   };
   const refreshOpenJobs = async () => {
-    const refreshed = typeof ports.storage.listOpenJobs === 'function'
+    // Load the full bounded open-job inventory once so stale, future-deferred
+    // comment work can be expired. Later refreshes use the due-only selector;
+    // repeating the broad recovery query several times in one heartbeat burns
+    // D1 reads without improving the 50-job expiry bound.
+    const loadStaleInventory = !staleCommentInventoryLoaded &&
+      typeof ports.storage.listOpenJobs === 'function';
+    const refreshed = loadStaleInventory
       ? await ports.storage.listOpenJobs(500)
       : typeof ports.storage.listDueJobs === 'function'
-        ? await ports.storage.listDueJobs(refreshClock(), 500) : null;
+        ? await ports.storage.listDueJobs(refreshClock(), 500)
+        : !staleCommentInventoryLoaded && typeof ports.storage.listOpenJobs === 'function'
+          ? await ports.storage.listOpenJobs(500) : null;
+    if (loadStaleInventory || Array.isArray(refreshed)) staleCommentInventoryLoaded = true;
     if (refreshed) input.jobs.splice(0, input.jobs.length, ...refreshed);
     now = refreshClock();
     await expireStaleDiscussionJobs();
