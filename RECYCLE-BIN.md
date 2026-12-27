@@ -7547,3 +7547,12 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Preserve #459/#467/#468 and no-PR refresh-workflow-version. Exact snapshots exist for the other nine; no new archive refs.
 - Correction to older register notes: recover-held-scheduled-posts (#433) now equals its merged PR head exactly (the older +2 unique-tail claim is stale); release-gate-activation-contract (#1038) also equals its merged PR head exactly (older +1 claim stale). Release handoff policy/workflow branches #523/#522 and held-post durable-store #438 are exact merged heads.
 - No original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:03:31.663Z UTC — fix/ final quality, release and Workflow-binding audit, batch 9 (10 branches)
+
+- Ten fix branches screened. PRs #456, #466/#463 (same branch family), #470, #471/#469 (same release branch family), #1034/#1031 (same Workflow-binding branch), #1035, #1032 and #1460 were matched.
+- Current branch-to-PR-head deltas: quality/voice branch is 19 commits ahead of #463 and 22 ahead of #466; final release branch is 7 ahead of #469 and diverges 18 ahead / 12 behind #470 and 18 ahead / 118 behind #471; ci3 release branch is 7 ahead of #470; Workflow-binding branch equals #1034 and is 1 ahead of #1031. Preserve all these unique tails.
+- Exact-to-head branches: #456, #466-ci, #471-ci4, #1034, #1035, #1032 and #1460. #456 and #471/#1460 are merged; other associated PRs are closed-unmerged. #469/#470/#471 all map to the same main release branch history; do not retire it by relying on a sibling CI marker.
+- **Correction:** earlier register text claiming `fix/rusty-final-gemma-inbox-variety-ci-20261215` has 31 additional commits beyond merged #456 is not supported by current live refs; the branch equals #456 PR head exactly. Preserve the source ref, but remove that stale unique-tail claim.
+- No new archive refs or original-ref changes/deletions. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
