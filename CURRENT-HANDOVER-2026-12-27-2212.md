@@ -1778,3 +1778,9 @@ Continue with sync/ branches next, using small batches and exact PR/archive comp
 ## Next safe step
 
 Continue after `fix/rusty-public-action-event-ids-20261227` in the current fix/ page.
+
+
+## 2026-12-27T23:25:00Z UTC — chore/ branch cross-check
+
+- Three chore/ branches screened: D1 read-efficiency source #477/#476 closed-unmerged; streamlined timestamped ops #186 and controlled-release workflow #1016 merged. D1 source equals #477 and is +1 over #476; other two exact to merged heads. All three already have exact archive snapshots.
+- Preserve D1 migration/source work; do not merge or apply migrations. No new archive refs or original-ref changes. No production/public activity.
