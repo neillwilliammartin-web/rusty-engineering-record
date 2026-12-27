@@ -7973,3 +7973,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Ten branches screened. #1483 is merged but targeted-slot-recovery retains two unique audit commits beyond the PR head; exact current-tip archive snapshot exists, but keep the original protected. #485 closed-unmerged; retain. #188 merged and exact. #1346 merged and exact. #1297 closed-unmerged/superseded by #1296 and exact-snapshotted; retain original ref.
 - No-PR branches: combine-isolated-runtime-restart-proof-release, comment fairness 50-cap/post-recovery, comment-grounding-quality and comment-grounding-readback have exact existing archive snapshots; retain originals. comment-editorial-floor has nine unique commits and no PR; protect. No archive or source-ref mutation.
 - Five PR-associated comparisons: targeted-slot-recovery +2; the other four exact. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:19:50.138Z UTC — sync/ CPU and release-workflow parity audit, batch 2 (10 branches)
+
+- Ten sync branches screened. All ten current source tips match their existing exact-SHA archive snapshots and PR heads (10/10).
+- PR associations: #965/#977/#1020 closed-unmerged; #986/#529/#979/#1015/#526/#527/#966 merged. Preserve closed-unmerged CPU-profile, postactivation CPU gate and parity-v2 work; exact snapshots exist but closure is not retirement approval.
+- Merged branches are exact to their PR heads and archive snapshots. No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
