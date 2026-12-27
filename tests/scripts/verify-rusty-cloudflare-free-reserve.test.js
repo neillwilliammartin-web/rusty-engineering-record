@@ -1214,10 +1214,10 @@ test('accepts the exact natural Cron slot count for a non-aligned 48-hour lookba
 test('fails closed when scheduled CPU history is too short or incomplete', () => {
   assert.throws(() => evaluate({
     graphqlResponse: graphqlResponse({ cpuSamples: Array.from({ length: 95 }, () => 1_000) })
-  }), /returned 95 of 96 expected natural Cron invocations/);
+  }), /all 96 expected natural Cron invocations/);
   assert.throws(() => evaluate({
     graphqlResponse: graphqlResponse({ cpuSamples: Array.from({ length: 47 }, () => 1_000) })
-  }), /returned 47 of 96 expected natural Cron invocations/);
+  }), /all 96 expected natural Cron invocations/);
   assert.throws(() => evaluate({
     graphqlResponse: graphqlResponse({ cpuStatus: 'error' })
   }), /did not complete successfully/);
@@ -1633,10 +1633,9 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
 });
 
 
-test('partitions scheduled Cron CPU history into two complete 24-hour queries when combined analytics is partial', async () => {
+test('fetches the 96 scheduled Cron CPU samples separately when combined analytics is partial', async () => {
   const now = new Date('2026-12-27T08:50:00.000Z');
   const cpuStart = '2026-12-25T08:40:00.000Z';
-  const midpoint = '2026-12-26T08:40:00.000Z';
   const cpuUntil = '2026-12-27T08:40:00.000Z';
   const workflowCpuStart = '2026-12-27T02:40:00.000Z';
   const completeAnalytics = graphqlResponse({ cpuStart, cpuUntil, workflowCpuStart });
@@ -1644,18 +1643,21 @@ test('partitions scheduled Cron CPU history into two complete 24-hour queries wh
   const partialAnalytics = structuredClone(completeAnalytics);
   partialAnalytics.data.viewer.accounts[0].workersInvocationsScheduled = fullCpuGroups.slice(0, 55);
   const graphqlQueries = [];
+  let scheduledAttempt = 0;
 
-  const makeFetch = ({ cpuGroups = fullCpuGroups, scheduledErrors = null } = {}) => async (url, options) => {
+  const makeFetch = ({ cpuGroups = fullCpuGroups, cpuGroupsByAttempt = null, scheduledErrors = null } = {}) => async (url, options) => {
     const urlText = String(url);
     if (urlText.endsWith('/graphql')) {
       const body = JSON.parse(options.body);
-      graphqlQueries.push(body);
+      graphqlQueries.push(body.query);
       if (body.query.includes('workersInvocationsScheduled')) {
-        const firstWindow = body.variables.cpuStart === cpuStart;
-        const windowGroups = firstWindow ? cpuGroups.slice(0, 48) : cpuGroups.slice(48, 96);
+        const responseGroups = Array.isArray(cpuGroupsByAttempt)
+          ? cpuGroupsByAttempt[Math.min(scheduledAttempt, cpuGroupsByAttempt.length - 1)]
+          : cpuGroups;
+        scheduledAttempt += 1;
         return new Response(JSON.stringify({
           errors: scheduledErrors,
-          data: { viewer: { accounts: [{ workersInvocationsScheduled: windowGroups }] } }
+          data: { viewer: { accounts: [{ workersInvocationsScheduled: responseGroups }] } }
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
       return new Response(JSON.stringify(partialAnalytics), {
@@ -1681,42 +1683,57 @@ test('partitions scheduled Cron CPU history into two complete 24-hour queries wh
     throw new Error('unexpected Cloudflare request: ' + urlText);
   };
 
+  const retryDelays = [];
   const result = await runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
-    fetchImpl: makeFetch(),
-    now
+    fetchImpl: makeFetch({ cpuGroupsByAttempt: [fullCpuGroups.slice(0, 55), fullCpuGroups] }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
   });
 
   assert.equal(graphqlQueries.length, 3);
-  assert.match(graphqlQueries[0].query, /workersInvocationsAdaptive/u);
-  assert.doesNotMatch(graphqlQueries[0].query, /workersInvocationsScheduled/u);
-  assert.match(graphqlQueries[1].query, /workersInvocationsScheduled/u);
-  assert.match(graphqlQueries[2].query, /workersInvocationsScheduled/u);
-  assert.deepEqual(graphqlQueries.slice(1).map(x => [x.variables.cpuStart, x.variables.cpuUntil]), [
-    [cpuStart, midpoint],
-    [midpoint, cpuUntil]
-  ]);
+  assert.match(graphqlQueries[0], /workersInvocationsAdaptive/u);
+  assert.doesNotMatch(graphqlQueries[0], /workersInvocationsScheduled/u);
+  assert.match(graphqlQueries[1], /workersInvocationsScheduled/u);
+  assert.match(graphqlQueries[2], /workersInvocationsScheduled/u);
+  assert.deepEqual(retryDelays, [30_000]);
   assert.equal(result.scheduledCpuSampleCount, 96);
   assert.equal(result.scheduledCpuBaselineSampleCount, 96);
 
   graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  const missingSlot = new Date(
+    Math.floor(Date.parse(fullCpuGroups[95].scheduledDatetime) / 60_000) * 60_000
+  ).toISOString();
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
     fetchImpl: makeFetch({ cpuGroups: fullCpuGroups.slice(0, 95) }),
-    now
-  }), /window 2 returned 47 of 48 expected natural Cron rows/u);
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), error => {
+    assert.match(error.message, /received 95 rows \(95 valid\)/u);
+    assert.ok(error.message.includes(missingSlot), `missing slot diagnostic should include ${missingSlot}`);
+    assert.ok(error.message.includes(`window [${cpuStart}, ${cpuUntil})`));
+    return true;
+  });
+  assert.equal(graphqlQueries.filter(query => query.includes('workersInvocationsScheduled')).length, 5);
+  assert.deepEqual(retryDelays, [30_000, 30_000, 30_000, 30_000]);
 
   graphqlQueries.length = 0;
+  retryDelays.length = 0;
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
     fetchImpl: makeFetch({
       scheduledErrors: [{ message: 'partial scheduled CPU response' }]
     }),
-    now
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
   }), /scheduled CPU analytics returned GraphQL errors/u);
+  assert.equal(graphqlQueries.filter(query => query.includes('workersInvocationsScheduled')).length, 5);
+  assert.deepEqual(retryDelays, [30_000, 30_000, 30_000, 30_000]);
 });
 
 test('runCloudflareFreeReserveCheck verifies every retained historical error and tolerates expired allowlist entries', async () => {
@@ -1760,51 +1777,34 @@ test('runCloudflareFreeReserveCheck verifies every retained historical error and
     reservationRecoveryErroredInstance(),
     ...publicActionContinuationErroredFixtures.map(publicActionContinuationErroredInstance)
   ];
-  let scheduledQueryIndex = 0;
-  const historicalAnalytics = graphqlResponse({ cpuStart, cpuUntil, workflowCpuStart });
   const fetchImpl = async (url, options) => {
     calls.push({ url: String(url), method: options?.method });
-    const urlText = String(url);
-    if (urlText.endsWith('/graphql')) {
-      const request = JSON.parse(options.body);
-      if (request.query.includes('workersInvocationsScheduled')) {
-        if (scheduledQueryIndex === 2) scheduledQueryIndex = 0;
-        const allGroups = historicalAnalytics.data.viewer.accounts[0].workersInvocationsScheduled;
-        const groups = allGroups.slice(scheduledQueryIndex * 48, (scheduledQueryIndex + 1) * 48);
-        scheduledQueryIndex += 1;
-        return new Response(JSON.stringify({
-          errors: null,
-          data: { viewer: { accounts: [{ workersInvocationsScheduled: groups }] } }
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
-      }
-      return new Response(JSON.stringify(historicalAnalytics), {
-        status: 200, headers: { 'content-type': 'application/json' }
-      });
-    }
     const continuationFailure = publicActionContinuationErroredFixtures.find(expected =>
-      urlText.endsWith('/instances/' + expected.id)
+      String(url).endsWith('/instances/' + expected.id)
     );
-    const body = urlText.endsWith('/settings')
-      ? workerSettingsResponse()
-      : urlText.includes('status=errored')
-        ? erroredWorkflowInstancesResponse(retainedHistoricalErrors)
-        : urlText.includes('/instances?')
-          ? workflowInstancesResponse(currentDayInstances)
-          : urlText.endsWith('/instances/' + knownPreparedActionErroredInstanceId)
-            ? preparedActionErroredWorkflowDetails()
-            : urlText.endsWith('/instances/' + knownCompletedKeyLimitErroredInstanceId)
-              ? completedKeyLimitErroredWorkflowDetails()
-              : urlText.endsWith('/instances/' + knownProfileB0645ErroredInstanceId)
-                ? profileB0645ErroredWorkflowDetails()
-                : urlText.endsWith('/instances/' + knownProfileB0845ErroredInstanceId)
-                  ? profileB0845ErroredWorkflowDetails()
-                  : urlText.endsWith('/instances/' + knownReservationRecovery1345ErroredInstanceId)
-                    ? reservationRecovery1345ErroredWorkflowDetails()
-                    : urlText.endsWith('/instances/' + knownReservationRecoveryErroredInstanceId)
-                      ? reservationRecoveryErroredWorkflowDetails()
-                      : continuationFailure
-                        ? publicActionContinuationErroredWorkflowDetails(continuationFailure)
-                        : workflowWithTwelveErrors;
+    const body = String(url).endsWith('/graphql')
+      ? graphqlResponse({ cpuStart, cpuUntil, workflowCpuStart })
+      : String(url).endsWith('/settings')
+        ? workerSettingsResponse()
+        : String(url).includes('status=errored')
+          ? erroredWorkflowInstancesResponse(retainedHistoricalErrors)
+          : String(url).includes('/instances?')
+            ? workflowInstancesResponse(currentDayInstances)
+            : String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)
+              ? preparedActionErroredWorkflowDetails()
+              : String(url).endsWith('/instances/' + knownCompletedKeyLimitErroredInstanceId)
+                ? completedKeyLimitErroredWorkflowDetails()
+                : String(url).endsWith('/instances/' + knownProfileB0645ErroredInstanceId)
+                  ? profileB0645ErroredWorkflowDetails()
+                  : String(url).endsWith('/instances/' + knownProfileB0845ErroredInstanceId)
+                    ? profileB0845ErroredWorkflowDetails()
+                    : String(url).endsWith('/instances/' + knownReservationRecovery1345ErroredInstanceId)
+                      ? reservationRecovery1345ErroredWorkflowDetails()
+                      : String(url).endsWith('/instances/' + knownReservationRecoveryErroredInstanceId)
+                        ? reservationRecoveryErroredWorkflowDetails()
+                        : continuationFailure
+                          ? publicActionContinuationErroredWorkflowDetails(continuationFailure)
+                          : workflowWithTwelveErrors;
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -1997,26 +1997,75 @@ test('fails closed when Workflow inventory is incomplete or malformed', () => {
 
 test('performs read-only GraphQL and Workflow inventory requests for the current UTC day', async () => {
   const calls = [];
-  const analytics = graphqlResponse();
-  let scheduledQueryIndex = 0;
   const fetchImpl = async (url, options) => {
     calls.push({ url, options });
-    if (url.endsWith('/graphql')) {
-      const request = JSON.parse(options.body);
-      if (request.query.includes('workersInvocationsScheduled')) {
-        const allGroups = analytics.data.viewer.accounts[0].workersInvocationsScheduled;
-        const groups = allGroups.slice(scheduledQueryIndex * 48, (scheduledQueryIndex + 1) * 48);
-        scheduledQueryIndex += 1;
-        return new Response(JSON.stringify({
-          errors: null,
-          data: { viewer: { accounts: [{ workersInvocationsScheduled: groups }] } }
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
-      }
-      return new Response(JSON.stringify(analytics), {
-        status: 200, headers: { 'content-type': 'application/json' }
-      });
-    }
-    const body = url.endsWith('/settings') ? workerSettingsResponse() : workflowResponse();
+    const body = url.endsWith('/graphql') ? graphqlResponse()
+      : url.endsWith('/settings') ? workerSettingsResponse()
+        : workflowResponse();
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+  const result = await runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl,
+    now: new Date(until)
+  });
+  assert.equal(calls.length, 4);
+  assert.equal(calls[0].url, 'https://api.cloudflare.com/client/v4/graphql');
+  assert.equal(calls[0].options.method, 'POST');
+  assert.equal(calls[0].options.headers.Authorization, 'Bearer test-token');
+  const graphBody = JSON.parse(calls[0].options.body);
+  assert.doesNotMatch(graphBody.query, /workflowsAdaptiveGroups/);
+  assert.doesNotMatch(graphBody.query, /workersInvocationsScheduled/);
+  assert.match(graphBody.query, /rustyWorkerInvocationsAdaptive/);
+  assert.match(graphBody.query, /cpuTimeP95/);
+  assert.match(graphBody.query, /cpuTimeP999/);
+  assert.match(graphBody.query, /eventType/);
+  assert.match(graphBody.query, /rustyWorkflowEvents: workflowsAdaptive/);
+  assert.match(graphBody.query, /eventType/);
+  assert.doesNotMatch(graphBody.query, /eventType:\\s*\"STEP_SUCCESS\"/);
+  assert.match(graphBody.query, /cpuTime/);
+  assert.match(graphBody.query, /sampleInterval/);
+  assert.equal(graphBody.variables.accountTag, 'test-account');
+  assert.equal(graphBody.variables.start, since);
+  assert.equal(graphBody.variables.end, until);
+  assert.equal(graphBody.variables.cpuUntil, '2026-12-22T02:20:00.000Z');
+  assert.equal(graphBody.variables.workflowCpuStart, '2026-12-21T20:20:00.000Z');
+  assert.equal(Date.parse(graphBody.variables.cpuUntil) - Date.parse(graphBody.variables.workflowCpuStart), 6 * 60 * 60 * 1000);
+  const scheduledBody = JSON.parse(calls[1].options.body);
+  assert.equal(calls[1].options.method, 'POST');
+  assert.match(scheduledBody.query, /workersInvocationsScheduled/);
+  assert.match(scheduledBody.query, /scheduledDatetime/);
+  assert.match(scheduledBody.query, /cpuTimeUs/);
+  assert.equal(scheduledBody.variables.accountTag, 'test-account');
+  assert.equal(scheduledBody.variables.cpuStart, '2026-12-20T02:20:00.000Z');
+  assert.equal(scheduledBody.variables.cpuUntil, '2026-12-22T02:20:00.000Z');
+  assert.equal(Date.parse(scheduledBody.variables.cpuUntil) - Date.parse(scheduledBody.variables.cpuStart), 48 * 60 * 60 * 1000);
+  assert.equal(calls[2].options.method, 'GET');
+  assert.match(calls[2].url, /\/accounts\/test-account\/workers\/scripts\/rusty-moltbook-live\/settings$/);
+  assert.equal(calls[3].options.method, 'GET');
+  assert.match(calls[3].url, /\/accounts\/test-account\/workflows\?per_page=100$/);
+  assert.equal(result.workerUsageModel, 'standard');
+  assert.equal(result.plannedStepsPerDay, 2_352);
+});
+
+test('reads current-day instances only for the expected active Rusty Workflow', async () => {
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url, options });
+    const body = url.endsWith('/graphql')
+      ? graphqlResponse({
+        workflowCpuRequestsPerGroup: 45,
+        workflowCpuEventType: 'worker_rpc'
+      })
+      : url.endsWith('/settings')
+        ? workerSettingsResponse()
+        : url.includes('/instances?')
+          ? workflowInstancesResponse([completeInstance(1)])
+          : activeRustyWorkflow();
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -2029,91 +2078,9 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
     now: new Date(until)
   });
   assert.equal(calls.length, 5);
-  assert.equal(calls[0].url, 'https://api.cloudflare.com/client/v4/graphql');
-  assert.equal(calls[0].options.method, 'POST');
-  assert.equal(calls[0].options.headers.Authorization, 'Bearer test-token');
-  const graphBody = JSON.parse(calls[0].options.body);
-  assert.doesNotMatch(graphBody.query, /workflowsAdaptiveGroups/);
-  assert.doesNotMatch(graphBody.query, /workersInvocationsScheduled/);
-  assert.match(graphBody.query, /rustyWorkerInvocationsAdaptive/);
-  assert.match(graphBody.query, /cpuTimeP95/);
-  assert.match(graphBody.query, /cpuTimeP999/);
-  assert.match(graphBody.query, /eventType/);
-  assert.match(graphBody.query, /rustyWorkflowEvents: workflowsAdaptive/);
-  assert.match(graphBody.query, /cpuTime/);
-  assert.match(graphBody.query, /sampleInterval/);
-  assert.equal(graphBody.variables.accountTag, 'test-account');
-  assert.equal(graphBody.variables.start, since);
-  assert.equal(graphBody.variables.end, until);
-  assert.equal(graphBody.variables.cpuUntil, '2026-12-22T02:20:00.000Z');
-  assert.equal(graphBody.variables.workflowCpuStart, '2026-12-21T20:20:00.000Z');
-  assert.equal(Date.parse(graphBody.variables.cpuUntil) - Date.parse(graphBody.variables.workflowCpuStart), 6 * 60 * 60 * 1000);
-
-  const scheduledBodies = calls.slice(1, 3).map(call => JSON.parse(call.options.body));
-  assert.ok(scheduledBodies.every((body, index) =>
-    calls[index + 1].options.method === 'POST' &&
-    /workersInvocationsScheduled/u.test(body.query) &&
-    /scheduledDatetime/u.test(body.query) &&
-    /cpuTimeUs/u.test(body.query)));
-  assert.deepEqual(scheduledBodies.map(body => [body.variables.cpuStart, body.variables.cpuUntil]), [
-    ['2026-12-20T02:20:00.000Z', '2026-12-21T02:20:00.000Z'],
-    ['2026-12-21T02:20:00.000Z', '2026-12-22T02:20:00.000Z']
-  ]);
-  assert.ok(scheduledBodies.every(body => body.variables.accountTag === 'test-account'));
-  assert.equal(Date.parse(scheduledBodies[0].variables.cpuUntil) - Date.parse(scheduledBodies[0].variables.cpuStart), 24 * 60 * 60 * 1000);
-  assert.equal(Date.parse(scheduledBodies[1].variables.cpuUntil) - Date.parse(scheduledBodies[1].variables.cpuStart), 24 * 60 * 60 * 1000);
-  assert.equal(calls[3].options.method, 'GET');
-  assert.match(calls[3].url, /\/accounts\/test-account\/workers\/scripts\/rusty-moltbook-live\/settings$/);
-  assert.equal(calls[4].options.method, 'GET');
-  assert.match(calls[4].url, /\/accounts\/test-account\/workflows\?per_page=100$/);
-  assert.equal(result.workerUsageModel, 'standard');
-  assert.equal(result.plannedStepsPerDay, 2_352);
-});
-
-test('reads current-day instances only for the expected active Rusty Workflow', async () => {
-  const calls = [];
-  const analytics = graphqlResponse({
-    workflowCpuRequestsPerGroup: 45,
-    workflowCpuEventType: 'worker_rpc'
-  });
-  let scheduledQueryIndex = 0;
-  const fetchImpl = async (url, options) => {
-    calls.push({ url, options });
-    if (url.endsWith('/graphql')) {
-      const request = JSON.parse(options.body);
-      if (request.query.includes('workersInvocationsScheduled')) {
-        const allGroups = analytics.data.viewer.accounts[0].workersInvocationsScheduled;
-        const groups = allGroups.slice(scheduledQueryIndex * 48, (scheduledQueryIndex + 1) * 48);
-        scheduledQueryIndex += 1;
-        return new Response(JSON.stringify({
-          errors: null,
-          data: { viewer: { accounts: [{ workersInvocationsScheduled: groups }] } }
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
-      }
-      return new Response(JSON.stringify(analytics), {
-        status: 200, headers: { 'content-type': 'application/json' }
-      });
-    }
-    const body = url.endsWith('/settings')
-      ? workerSettingsResponse()
-      : url.includes('/instances?')
-        ? workflowInstancesResponse([completeInstance(1)])
-        : activeRustyWorkflow();
-    return new Response(JSON.stringify(body), {
-      status: 200,
-      headers: { 'content-type': 'application/json' }
-    });
-  };
-  const result = await runCloudflareFreeReserveCheck({
-    token: 'test-token',
-    accountId: 'test-account',
-    fetchImpl,
-    now: new Date(until)
-  });
-  assert.equal(calls.length, 6);
-  assert.match(calls[5].url, /\/workflows\/rusty-research-workflow\/instances\?per_page=100/);
-  assert.match(calls[5].url, /date_start=2026-12-22/);
-  assert.match(calls[5].url, /date_end=2026-12-22/);
+  assert.match(calls[4].url, /\/workflows\/rusty-research-workflow\/instances\?per_page=100/);
+  assert.match(calls[4].url, /date_start=2026-12-22/);
+  assert.match(calls[4].url, /date_end=2026-12-22/);
   assert.equal(result.accountWideWorkflowInstancesToday, 1);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 49);
   assert.equal(result.scheduledCpuBaselineOnly, true);
