@@ -7521,3 +7521,12 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - All ten current branch tips match their recorded PR heads exactly (**10/10, zero unique commits ahead**). The two SLO aliases #404/#407 share the same head. #1430 was superseded by merged #1431, but its closed PR-head evidence remains retained.
 - **Correction:** the older register statement that `fix/rusty-editorial-score-guard-20261216` has two commits ahead / one behind merged #494 is not supported by the current live comparison; it now equals #494's PR head exactly. Preserve as merged-source evidence, but do not describe a unique current tail. #491 is also exact to its merged PR head.
 - Preserve all closed-unmerged branches and shared-head SLO evidence. No new archive refs or original-ref changes/deletions. No production/Cloudflare/D1/KV/Worker/Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:02:26.548Z UTC — fix/ notification accounting and comment-flow audit (7 branches)
+
+- Seven original fix branches screened; six have exact current-tip archive snapshots. No new archive refs were created. The seventh, fix/20261225-restore-approved-55-15-cap, remains protected as a closed-unmerged historical proposal; no matching exact archive snapshot was confirmed in this pass.
+- PR associations: #1361 closed-unmerged; #1367 closed-unmerged; notification-inference-attempt-budget has no PR association; #1365 closed-unmerged; #1359 merged; #1366 merged; #1360 closed-unmerged.
+- The six archived current tips match exactly: #1361 ea599058, #1367 82b6d63c, no-PR inference budget d1b9e559, #1365 29d6dd89, #1359 04239558 and #1366 4726175e. #1360 remains unarchived/protected; its 55/day proposal conflicts with the current shared 50/day ceiling.
+- Important ancestry check: #1361 is 16 ahead / 51 behind merged #1363; #1367 is 1 ahead / 13 behind merged #1366; #1365 is 7 ahead / 15 behind merged #1364. Despite earlier register labels calling these duplicate/superseded candidates, their original refs contain divergent branch-only history. Preserve originals and snapshots until the unique tails are reviewed; do not assume full equivalence from PR closure or matching file fragments. #1359 and #1366 match their merged PR heads exactly. #1362 has no PR but its exact archived snapshot remains available.
+- No original-ref changes/deletions/rewrites, no new archive refs, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
