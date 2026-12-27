@@ -217,6 +217,8 @@ test('public-action preparation defers before POST when five immediate readback 
   assert.equal(result.publicWrites, 0);
   assert.equal(heartbeatRunnerCalls, 0);
   assert.equal(result.job.id, threadJob.id, 'the due job remains available for a later natural wake');
+  assert.equal(result.envelope.phase, 'notification-page');
+  assert.equal(result.envelope.workUnit, null);
 });
 
 test('public-submit leaves a prepared action untouched when immediate readback reserve is exhausted', async () => {
