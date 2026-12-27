@@ -1584,7 +1584,8 @@ async function pendingNotificationsNeedingRecovery(records, repository, checkedA
   ]);
   const result = [];
   for (const notification of records) {
-    if (!notification || notification.acknowledgedAt) continue;
+    if (!notification || notification.acknowledgedAt ||
+        isNotificationReplyExpired(notification.receivedAt, checkedAt)) continue;
     if (!notification.replyJobId) {
       result.push(notification);
       continue;
