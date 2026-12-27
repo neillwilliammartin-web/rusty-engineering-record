@@ -2545,6 +2545,14 @@ test('first-pass-only mode skips a legacy editorial rejection after the prompt v
     draftPromptVersion: 'rusty-final-v2-initial-comment-2026-12-16',
     draftQaAttemptCount: 1,
     draftQaFeedback: { reasons: ['editorial-personality-needs-improvement', 'editorial-wit-and-edge-below-minimum'] },
+    firstDraftEditorialReview: {
+      scores: { originality: 2, specificity: 1, personality: 1, readerValue: 1, witAndEdge: 1 },
+      total: 6, passed: false, failedCategories: ['personality', 'witAndEdge'],
+      questionAlignment: {
+        required: true, passed: false, matchedTokens: ['queue'], questionTokenCount: 6,
+        requiredMatches: 2, failure: 'direct-question-not-answered'
+      }
+    },
     summary: 'A queue that repeats work should verify the result before moving on.',
     sourceAuthorId: 'human',
     sourceAuthorName: 'Human',
