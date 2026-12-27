@@ -8417,3 +8417,12 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Ten feature/ refs screened. Six existing archive refs independently read back at exact source SHAs: merged #1396 import-hardening-v3; merged #1399 heartbeat-scorecard-reason-hardening; and four independent-writing-critic variants (base, clean, current-release and releasebase).
 - Preserve four branches: heartbeat-import-mandatory-failure #1398 and heartbeat-packet-importer #1387 (closed unmerged); heartbeat-import-validator-hardening (no PR); learning-ledger-tests #1379 (closed unmerged). No unmerged/no-PR branch is retired based on an archive snapshot.
 - No new archive refs. No original refs changed; no offline tests or validation jobs were run against production.
+
+
+## 2026-12-27T23:39:53.506Z UTC — migration, diagnostics, CI, process and test audit, batch 1 (11 branches)
+
+- Eleven original refs screened. Ten existing archive refs independently re-read and matched exact live source SHAs: migration #921; offline CPU diagnostics #697/#698/#699; CI safeguard #416; process/session continuity #1054; test branches #267/#1377/#845. No archive snapshot exists for closed-unmerged #1407 packet-validation; retain it without creating a snapshot.
+- PR #921, #697/#698/#699, #1054, #267, #1377 and #845 are merged; each current source tip is exactly the recorded PR head. #416 and #1407 are closed-unmerged and remain protected. `diagnostics/cloudflare-release-token-20261227` has no PR and is protected as read-only credential-investigation/decision-log evidence.
+- Merge commits are not interchangeable with PR heads, especially for squash merges. The 11-commit count when comparing #1377 merge commit to source is PR-head history, not 11 post-PR commits; source equals PR head. #267/#845 also compare differently to merge commits, but source equals the exact merged PR head. Do not infer unique post-merge work from merge-commit comparisons alone.
+- Concurrency: the first update returned 409 because the register advanced. Refetched the latest file and appended against its current SHA; no concurrent content was overwritten.
+- No new archive refs. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
