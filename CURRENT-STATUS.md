@@ -1,3 +1,15 @@
+## 2026-12-27 02:06 UTC — clean D1 query-batching candidate PR #1454
+
+- Created PR #1454 from clean branch `fix/rusty-d1-query-batching-queue-safety-20261227`, based on release head `f83e6a272d6eafd11e9f1586e3a3f74980941e78`. Current release base has since advanced by two commits; GitHub reports PR mergeable, no file conflicts.
+- PR #1454 adds a shared bulk cache for public-action intent/outcome state across stale scheduled-post expiry, held-post recovery and readback-recovery selection. It removes repeated per-job D1 reads and invalidates cache after readback outcomes change.
+- It adds explicit detection of D1's per-Worker-invocation query ceiling and includes it in existing fail-closed resource-limit handling.
+- Regression tests cover the D1 invocation-limit error and a 20-job stale-post case that must use one bulk lookup and zero individual intent reads.
+- Exact-head CI is running: Source CI and fast feedback in progress; first-pass writing and isolated CPU profile have passed. Do not merge/deploy until all gates finish successfully.
+- Stale PR #1450 is now closed unmerged; its branch remains intact. PR #1454 is the only active code candidate. No production changes.
+- This candidate does not yet prove the live D1 query count stays below 50, nor does it prove a natural publication, RSS retry or green Verified badge. Those remain release/operational gates.
+
+---
+
 ## 2026-12-27 02:00 UTC — D1 per-invocation limit root cause and patch plan
 
 - Cloudflare's current D1 Free limit is 50 D1 queries per Worker invocation; D1 batch counts as one query. The 01:45 public-action step and failure-report step both failed with `Too many API requests by single Worker invocation`. This is a D1 query-count ceiling, not a Moltbook rejection or public-action response.
