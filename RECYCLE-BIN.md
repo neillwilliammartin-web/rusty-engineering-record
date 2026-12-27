@@ -8495,3 +8495,27 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Preserve #67 (closed-unmerged Neuron protected-reserve test), #581 (closed-unmerged research/readback protection), and #582 (closed-unmerged draft 48-wake proof candidate). Preserve no-PR `rusty-candidate-integration-20261219-1945` until its integration history is reconciled.
 - #580 is merged, but current branch tip `87207fc8a50c57006bdc539a2674d082e953409c` is one commit ahead of PR head `6d5940c6c7c3922718f9305ab741dc96db8bf108`; the unique tail changes `RUSTY-COMPLETION-REGISTER.md`. Keep that original branch and exact archive snapshot as a distinct documentation recovery point.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:46:37.521Z UTC — post-action archive verification and unsnapshotted fix/ triage, batches 1–3
+
+### Superseded 55/15 cap snapshot completed
+- Pre-action decision was recorded above. Created `archive/recycle-bin/2026-12/branch-fix-20261225-restore-approved-55-15-cap-58c9dfd2` at exact SHA `58c9dfd22676340b7738218d939cd2f7351558e9`.
+- Independently re-read source and archive refs; both resolve to that exact SHA. PR #1360 is closed unmerged and its title explicitly states the 50/15 platform cap is current. Original source ref remains unchanged; the snapshot is historical only.
+
+### fix/ batch 1 — Cloudflare CPU variants (10 refs)
+- Nine current tips remain protected: `fix/cloudflare-cpu-history-24h-chunks-20261227` has a substantial 73-commit unique tail and no PR; `fix/cloudflare-cpu-partitioned-buffer-diagnostics-20261227` is 2 commits beyond #1482; `fix/cloudflare-cron-cpu-24h-retry-20261227` is 2 beyond closed #1478; `fix/cloudflare-cron-cpu-window-partition-20261227` is 1 beyond closed #1474; `fix/cloudflare-cron-cpu-window-partition-20261227-v2`, `...-current` and `...-retry` have no PR; `fix/cloudflare-partitioned-cpu-window-retry-20261227` has a 10-commit current tail beyond #1481 and a 2-commit tail beyond #1484; and `fix/cloudflare-scheduled-cpu-count-diagnostics-20261227` is 8 commits beyond closed #1471.
+- The only safe archive addition in this slice is the superseded 55/15 cap branch recorded above. All other CPU variants carry unique diagnostics, decision-log, release-verifier or test changes and remain protected. No live Cloudflare query or Worker action was run.
+
+### fix/ batch 2 — comment, heartbeat and recovery tails (10 refs)
+- Preserve `fix/cloudflare-scheduled-cpu-retry-diagnostics-20261227` (5 commits beyond closed #1479 across decision log, marker/runbook and reserve-verifier script/tests); `fix/comment-editorial-floor-20261225` (no PR); `fix/consolidated-heartbeat-0615-1215-20261226` (diverged from merged #1419, 14 commits unique on this branch); `fix/post-readback-reserve-and-post-diversity-20261227` (protected/no PR); `fix/profile-comment-25-25-and-cpu-window-20261225` (13 commits beyond merged #1355); `fix/record-profile-b-0645-triaged-workflow-error-20261224` (no PR); `fix/retry-targeted-cpu-slot-read-20261227` (2 commits beyond closed #1488); `fix/rusty-ambiguous-force-operand-guard-20261226` (closed-unmerged #1426; safety guard not contained by #1427); `fix/rusty-comment-continuation-verification-20261226` (3 commits beyond closed #1421); and `fix/rusty-consolidated-recovery-20261227` (3 commits beyond merged #1456, including research-cycle tests). Preserve all current tips.
+
+### fix/ batch 3 — fairness, import chronology and release evidence (8 refs)
+- Preserve `fix/rusty-heartbeat-fairness-rss-badge-20261226` because the current source tip is beyond the archived #1422 PR head; preserve unsuffixed import-policy alignment (no PR), v2 import-policy alignment (closed #1401), unsuffixed timestamp-order branch (separate from archived v3/v4), and v2 timestamp-order (closed #1402).
+- Preserve `fix/rusty-refresh-workflow-version-20261227` (8 unique commits ahead of release, no PR); `fix/verified-workflow-incidents-20261225` (closed #1347, additional failed-step/CPU evidence checks); and `fix/workflow-failure-ledger-20261224` (4 unique commits ahead of release, no PR).
+- No further archive refs created in batches 1–3. All original refs remain unchanged.
+
+### Inventory correction
+- The docs/ prefix search returned 374 branches in total, but only the first 20 from its final 74-result page were individually screened in this session. Search pagination is exhausted; the remaining docs/ refs still require reconciliation. Eight docs/ tips currently lack exact recycle-bin snapshots and are listed in the full inventory report. Do not describe docs/ as fully screened.
+- After the one superseded 55/15 snapshot, live point-in-time counts are 1,733 source branches, 2,071 recycle-bin refs, 1,671 source tips with exact snapshots and 62 without (96.4%).
+- No production, Cloudflare, D1/KV, Worker, Workflow, synthetic heartbeat, challenge replay or public Moltbook action.
