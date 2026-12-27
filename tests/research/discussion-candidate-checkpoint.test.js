@@ -163,9 +163,31 @@ test('Profile A defers an AI daily-quota candidate until the next UTC day', asyn
 
   const saved = records.get(candidate.id);
   assert.equal(result.workUnit.completed, true);
+  assert.equal(result.workUnit.deferred, true);
+  assert.equal(result.workUnit.deferredReason, 'ai-budget-unavailable');
+  assert.equal(result.discussionCandidatesDeferred, 1);
+  assert.equal(result.discussionCandidateDeferredReason, 'ai-budget-unavailable');
   assert.equal(result.initialCommentsSkipped, 1);
   assert.equal(saved.status, 'ai-deferred');
   assert.equal(saved.lastDraftReason, 'ai-daily-neuron-quota-exhausted');
   assert.equal(saved.nextAttemptAt, '2026-12-28T00:00:00.000Z',
     'daily AI quota exhaustion must wait for the next UTC reset, not retry after 15 or 30 minutes');
+
+  const beforeReset = selectNextResearchWorkUnit({
+    now: '2026-12-27T23:59:59.000Z',
+    heartbeatId: 'rusty-online-20261227234500000',
+    workProfile: 'a',
+    candidates: [saved],
+    discoveryDue: false
+  });
+  assert.equal(beforeReset, null, 'an AI-quota-deferred candidate must not be selected before midnight UTC');
+
+  const afterReset = selectNextResearchWorkUnit({
+    now: '2026-12-28T00:00:01.000Z',
+    heartbeatId: 'rusty-online-20261228001500000',
+    workProfile: 'a',
+    candidates: [saved],
+    discoveryDue: false
+  });
+  assert.deepEqual(afterReset, { kind: 'discussion-candidate', recordId: candidate.id });
 });
