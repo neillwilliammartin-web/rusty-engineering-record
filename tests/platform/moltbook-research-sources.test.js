@@ -1168,8 +1168,8 @@ test('discussion discovery source plan preserves Profile B seven-source order an
   assert.deepEqual(profileB.slice(0, 3).map(item => item.sourceId), [
     'posts:new', 'posts:hot', 'posts:rising'
   ]);
-  assert.deepEqual(profileB.slice(3, 5).map(item => item.type), ['search', 'search']);
-  assert.deepEqual(profileB.slice(5).map(item => item.type), ['submolt', 'submolt']);
+  assert.deepEqual(profileB.slice(3, 5).map(item => item.type), ['submolt', 'submolt']);
+  assert.deepEqual(profileB.slice(5).map(item => item.type), ['search', 'search']);
   assert.equal(new Set(profileB.map(item => item.sourceId)).size, 7);
   assert.ok(Object.isFrozen(profileB));
   assert.ok(profileB.every(Object.isFrozen));
@@ -1232,20 +1232,20 @@ test('one discussion discovery source work unit performs one selected public rea
   assert.equal(global.posts[0].id, 'global-1');
   assert.deepEqual(calls.map(call => call.method), ['getPublicPosts']);
 
-  const search = await sources.readDiscussionDiscoverySourceWorkUnit({
+  const community = await sources.readDiscussionDiscoverySourceWorkUnit({
     source: plan[3], workProfile: 'b', limit: 5
+  });
+  assert.equal(community.status, 'available');
+  assert.equal(community.posts[0].submolt_name, plan[3].submolt);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].options.submolt, plan[3].submolt);
+
+  const search = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source: plan[5], workProfile: 'b', limit: 5
   });
   assert.equal(search.status, 'available');
   assert.equal(search.posts[0].id, 'search-1');
-  assert.deepEqual(calls.map(call => call.method), ['getPublicPosts', 'search']);
-
-  const community = await sources.readDiscussionDiscoverySourceWorkUnit({
-    source: plan[5], workProfile: 'b', limit: 5
-  });
-  assert.equal(community.status, 'available');
-  assert.equal(community.posts[0].submolt_name, plan[5].submolt);
-  assert.equal(calls.length, 3);
-  assert.equal(calls[2].options.submolt, plan[5].submolt);
+  assert.deepEqual(calls.map(call => call.method), ['getPublicPosts', 'getPublicPosts', 'search']);
 });
 
 test('discussion search work unit can be held before transport when the protected supplementary reserve is unavailable', async () => {
@@ -1260,7 +1260,7 @@ test('discussion search work unit can be held before transport when the protecte
   const sources = createMoltbookResearchSources({ client });
   const source = planDiscussionDiscoverySources({
     now: '2026-12-21T20:45:00.000Z', workProfile: 'b'
-  })[3];
+  })[5];
   const result = await sources.readDiscussionDiscoverySourceWorkUnit({
     source, workProfile: 'b', allowSearches: false
   });
@@ -1367,7 +1367,7 @@ test('combines durable per-source results with community priority, deduplication
 test('Profile B rotates to two new communities on each consecutive 30-minute wake', () => {
   const first = planDiscussionDiscoverySources({
     now: '2026-12-21T20:15:00.000Z', workProfile: 'b'
-  }).slice(5).map(item => item.submolt);
+  }).slice(3, 5).map(item => item.submolt);
   const next = planDiscussionDiscoverySources({
     now: '2026-12-21T20:45:00.000Z', workProfile: 'b'
   }).slice(5).map(item => item.submolt);
