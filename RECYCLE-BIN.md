@@ -4784,3 +4784,12 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - `archive/2026-12/pr-1365-duplicate-29d6dd89` — `29d6dd89d6db2922278fe14c5b5c1f133e0ce544`.
 - This is an index reconciliation only. The presence of an archive snapshot does not by itself authorise deleting or changing its source branch; original refs remain protected unless a separate exact source/merge equivalence check says otherwise.
 - No production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service, secret change or model change occurred.
+
+
+# Post-slot and post-deploy CPU branch review — 2026-12-27T06:53:00Z
+
+- `fix/rusty-postactivation-cpu-gate-20261222` — `ec5b91635e45f61b5a59b144d2fcb5c6ac2b677b`; PR #974 merged, tip contained in merge (0 ahead / 3 behind). Existing exact archive snapshot and register entry verified; original branch retained.
+- `fix/rusty-postdeploy-workflow-cpu-acceptance` — `d69d6116dcc584e2b198eddfe3b0189343d94000`; exact merge commit of PR #972. Existing archive ref and register entry verified.
+- `fix/rusty-postdeploy-workflow-cpu-acceptance-v2` — `dbd30b8275f8d815879acd36eb7e30cd7b14924e`; exact merge commit of PR #973. Existing archive ref and register entry verified.
+- `fix/rusty-post-slot-source-link-20261216` — `97fdf8b18fdd4ef04e5ec29ff829cac3ad87bbf8`; PR #568 merged, but branch tip has 2 commits ahead / 14 behind with D1 repository and test changes. Preserve.
+- No new archive ref or source-ref change was needed. No deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
