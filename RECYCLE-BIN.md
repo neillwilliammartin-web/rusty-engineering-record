@@ -6507,3 +6507,11 @@ No new archive refs were created. No original refs were deleted, moved, force-up
 - Eight existing archive refs were independently compared with their source branches: **8/8 identical, zero SHA mismatches**. This includes the social-pulse evidence branch (#906), plain-English error catalogue (#340), public-engagement deltas (#912), public-readback (#686), RSS priority (#684), the two consolidated candidate branches (#371/#363), and Cockney comebacks (#279/#280).
 - Only #340 is merged. The remaining matched PRs (#906, #912, #686, #684, #371, #363, #280 and #279) are closed-unmerged; keep their original refs protected despite existing archive snapshots. #279/#280 point to the same branch/head. Do not treat archive existence as permission to retire unique or unmerged work.
 - No new archive refs, no original-ref changes/deletions, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:27:47.903Z UTC — feat/ branch audit, batch 2 (10 branches)
+
+- Ten `feat/` branches screened. Eight PR records were found across six branches; four branches have no matching PR and remain protected pending proof of supersession: `feat/rusty-evidence-packet-hardening-main-20261226`, `feat/rusty-full-voice-variety-reliability-20261214`, `feat/rusty-heartbeat-evidence-hardening-20261226`, and `feat/rusty-heartbeat-packet-validator-20261226`.
+- Four existing archive/source pairs independently matched exactly (4/4, zero SHA mismatches): discussion-variety #357; consolidated candidate branch #369/#367; first-pass reliability #387; and heartbeat-import current-main #1394.
+- #357 and #1394 are merged. #369/#367, #387, #1392/#1388 and #1393 are closed-unmerged; preserve all originals. Similar heartbeat-import branches are not assumed equivalent. The #1392/#1388 pair shares one source branch but has distinct PR heads; retain it for its unmerged evidence.
+- No new archive refs, no original-ref changes/deletions, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
