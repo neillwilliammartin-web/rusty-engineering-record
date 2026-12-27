@@ -7530,3 +7530,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - The six archived current tips match exactly: #1361 ea599058, #1367 82b6d63c, no-PR inference budget d1b9e559, #1365 29d6dd89, #1359 04239558 and #1366 4726175e. #1360 remains unarchived/protected; its 55/day proposal conflicts with the current shared 50/day ceiling.
 - Important ancestry check: #1361 is 16 ahead / 51 behind merged #1363; #1367 is 1 ahead / 13 behind merged #1366; #1365 is 7 ahead / 15 behind merged #1364. Despite earlier register labels calling these duplicate/superseded candidates, their original refs contain divergent branch-only history. Preserve originals and snapshots until the unique tails are reviewed; do not assume full equivalence from PR closure or matching file fragments. #1359 and #1366 match their merged PR heads exactly. #1362 has no PR but its exact archived snapshot remains available.
 - No original-ref changes/deletions/rewrites, no new archive refs, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:02:53.887Z UTC — fix/ public-readback and queue audit (10 branches)
+
+- Ten public-action handoff, profile/readback, queue-reporting, fallback, write-diagnostics, QA/RSS and deferred-post branches screened. All ten current branch tips match their associated PR heads exactly (10/10; zero ahead/behind).
+- Merged PRs: #1428, #493, #497, #1458, #1457, #492 and #434. Closed-unmerged PRs: #1450, #444, #935 and #488. The readback-reserve branch is associated with both #1457 and #1458; its current tip matches #1458's merged head, while #1457's distinct earlier head remains separately snapshotted.
+- Preserve all four closed-unmerged branches (#1450, #444, #935, #488) despite exact archive snapshots or matching PR heads; closure is not proof of supersession. The merged public-write-diagnostics branch #492 has known unique executor/test follow-up commits beyond its merged PR and remains protected; no new archive snapshot of its current branch tip is authorised by this batch. Other merged tips are already represented by their exact archive snapshots in the register.
+- No new archive refs; no original branch ref changes, deletions, moves or rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
