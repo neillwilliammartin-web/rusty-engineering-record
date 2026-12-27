@@ -1,3 +1,11 @@
+# Branch hygiene update — 2026-12-27T21:18:30Z UTC
+
+- PR #1493 was closed unmerged as superseded; its protected-workflow edit was rejected by the source-CI guard and no secret was created or changed. Source branch compared identical to PR head. Exact archive snapshot created and both archive/original refs read back to expected SHA `ed952e725b6b13c6f127389cf5aaeb5721ab8eb6`. Original ref retained; no workflow bypass or secret action.
+- Recent merged PR inventory (last 100) now has no unarchived merged branches except #1483, deliberately protected for its two unique audit/evidence commits. Recent closed-unmerged inventory has no unarchived branches except PR #1496/#1493? #1496 is superseded by #1497 and remains in existing recycle register; #1493 now archived.
+- #1503 remains the sole open draft candidate and protected. #1497 substantive follow-up branch remains protected. #1483 evidence tail remains protected. Canva UNVERIFIED.
+
+---
+
 # Branch hygiene — 2026-12-27T21:16:30Z UTC
 
 - Thirteen merged PR branches (#1502, #1499, #1495, #1494, #1492, #1490, #1486, #1476, #1473, #1466, #1462, #1460, #1459) now have archive-only refs at exact merged PR-head SHAs. Every archive and original source ref was independently read back and matched. Register: `RECYCLE-BIN.md`, section 21:16:30Z.
