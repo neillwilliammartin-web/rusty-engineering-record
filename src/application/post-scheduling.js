@@ -120,6 +120,9 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
           marker?.state === 'prepared' &&
           marker?.startedAt === null &&
           marker?.receipt === null &&
+          (marker?.receiptSavedAt === null || marker?.receiptSavedAt === undefined) &&
+          (marker?.resolutionState === null || marker?.resolutionState === undefined) &&
+          (marker?.completedAt === null || marker?.completedAt === undefined) &&
           (marker?.usageReservationId === null || marker?.usageReservationId === undefined);
         const submission = outcome?.submissionEvidence ?? {};
         const verificationStatus = submission.verificationStatus ??
