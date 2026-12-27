@@ -379,3 +379,8 @@ No manual heartbeat, Worker restart, lease mutation, synthetic heartbeat, challe
 ## 2026-12-27T09:12:09.129Z — partition scheduled Cron CPU evidence into two 24-hour windows
 
 PR #1473's bounded retry release attempt returned 95/96 valid rows on all three reads with zero GraphQL errors. The existing strict gate correctly held deployment. Independent GET-only Cloudflare queries returned 48/48 unique successful natural Cron slots in each adjacent 24-hour half. This follow-up replaces the ineffective full-48-hour retry with two separate 24-hour reads, requiring 48/48 in each half before the existing 96-slot evaluator. No threshold, 48-hour lookback, sample count, Cron/status/time validation, account reserve or deployment safety gate is relaxed. No samples are fabricated or substituted.
+
+
+## 2026-12-27T09:17:42.943Z — follow-up release preflight: 30-minute buffer and missing-slot diagnostics
+
+The partitioned 48-hour scheduled Cron CPU check still returned 47/48 in its second 24-hour query under the controlled release credential. Independent GET-only Cloudflare reads returned 48/48 for both halves using both the 10-minute and 30-minute windows. The precise missing row and cause remain unproven. This candidate adds a conservative 30-minute ingestion buffer and logs exact query bounds, row/valid counts and missing UTC slot timestamps. It retains 48/48 per half and 96/96 overall; no threshold, sample count, reserve, production setting or public-activity limit is relaxed. Any incomplete or duplicate history still blocks deployment.
