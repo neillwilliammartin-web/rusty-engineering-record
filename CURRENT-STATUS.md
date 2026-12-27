@@ -1,3 +1,18 @@
+## 2026-12-27 01:32 UTC — v457 baseline; consolidated follow-up PR #1445 under validation
+
+- **Production:** Worker v457 remains at 100% under deployment `c8e5d6a9-ebed-4e91-beb9-b4fde0d3a454`; version `a6cedfaa-a291-40b3-98e3-bed0a1455756`. Controlled release #52037535132 succeeded. No natural heartbeat has run on v457 yet: latest natural instance remains 01:15 Profile A (pre-v457). Next Profile B wake is 01:45 UTC.
+- **Release/candidate hygiene:** PR #1443 is merged and deployed. Stale duplicate PR #1442 is closed unmerged; the second stale duplicate #1447 is also closed unmerged. Both branches retained. PR #1445 is the sole active code-fix candidate on the current release base, head `735654c147704ab1ba88df8de9625bf7e6f74544`, 14 commits ahead, zero behind, mergeable. It has first-pass writing and isolated CPU profile successful; Source CI and fast feedback still running. No merge until exact-head gates pass.
+- **New reporting defect:** D1/Workflow evidence from 01:15 proves one accepted public write, but the saved heartbeat report said zero public actions and omitted action evidence arrays. Root cause: report construction used only the final continuation's evidence instead of the accumulated `publicActionEvidenceHistory`. PR #1445 includes all distinct action evidence and tests that multiple actions are counted once.
+- **Notification limit defect:** source had notification replies allowed up to 50/day, contrary to the 15/day notification sub-cap inside the shared 50/day ceiling. PR #1445 restores the 15/day sub-cap and tests that the 16th notification reply is held while ordinary comments can use remaining shared capacity. This is a safety/cap correction, not a throughput increase.
+- **Verification diagnostics:** PR #1445 persists at most eight sanitized local-check failure codes in the submission receipt; challenge text, answers, raw solver attempts, response bodies and secrets remain excluded.
+- **Current D1 read-only baseline:** 8 discussion candidates are `join-queued`, 11 are `discovered`, 1 is `ai-skipped` across records updated since 23:00Z. The latest Profile A queued candidate remains pending. The 01:15 comment `381acc2a-459a-4446-bbcc-9b54d219af28` is quarantined/visible-unverified; four solver attempts failed local checks and zero answers were submitted.
+- **RSS:** Profile B durable cursor is still `nextFeedId=federal-reserve-press`, `lastScannedFeedId=bank-of-england-news`; last cycle warning was `rss-work-unit-cursor-mismatch`. Cursor has not advanced past the deferred feed. Verify the 01:45 natural Profile B run retries it and resolves the selector mismatch.
+- **Notification:** pending Profile B reply still needs GET-only readback around 01:46:03.922Z; do not POST or answer challenge unless exact state is safely reconciled.
+- **Rendered verification:** no green Moltbook Verified badge proof yet. The 01:15 challenge is physically inconsistent (impulse requested with distance and force only, no time evidence); fail-closed quarantine is correct. No guessing/replay.
+- **Safety:** all production D1 queries read-only; no manual/synthetic heartbeat, public replay, challenge replay, paid service, Worker restart/pause, automatic rollback, Cron/binding/model/secret changes, or Firecrawl/TinyFish metered verification.
+
+---
+
 ## 2026-12-27 01:28 UTC — profile-check continuation fix confirmed live
 
 - **Release:** PR #1443 merged as `01fbfa3fc048552ac9cc93ced71c58d97cbee7fb`. Controlled release run #52037535132 passed its staging/supersede, isolated CPU-profile and validate/deploy jobs. Cloudflare read-only verification confirms Worker v457 (`a6cedfaa-a291-40b3-98e3-bed0a1455756`) at 100%; deployment `c8e5d6a9-ebed-4e91-beb9-b4fde0d3a454`, created 01:24:52Z.
