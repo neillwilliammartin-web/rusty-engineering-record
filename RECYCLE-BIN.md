@@ -8573,3 +8573,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - #65 comment-repair release-base and #63 community calibration release are closed unmerged; preserve. `rusty-community-comment-calibration-20261212` and `...-final` have no matching PR; preserve pending source/equivalence review.
 - #70 reserve323 repair PR is closed unmerged. Current source tip `74203d167f957a9e7e4bccf93b6aad68652437ef` is two commits ahead of its PR head `ec49477fb75619aaf0b60d66ba141e0a3f1222dc`, changing writing-service code and tests; retain unique tail and exact snapshot.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:51:42.154Z UTC — root-level `rusty-` community-comment repair audit, batches 7–8 (20 branches)
+
+- Individually re-read source and archive Git refs for all 20 branches in two ten-branch batches. All 20 source tips match their existing archive refs exactly, and every pair also matches the SHA already recorded in this register.
+- Batch 7: `rusty-comment-repair-context-fix`, `current-head`, `final-safe`, `output-limit-fix`, `quality`, `release-base`, `reserve323`, and three `community-comment-calibration` variants. Four have no matching PR (context-fix, output-limit-fix, calibration base and calibration-final); six have closed PR records. Preserve all originals. In particular, retain the known four-commit unique writing-service/test tail on `rusty-comment-repair-final-safe` (#69); do not flatten it into the closed PR head.
+- Batch 8: `rusty-community-comment-output-repair`, three `community-comment-readback` variants, three `community-comment-repair` variants, `community-repair-512-release-candidate`, `community-repair-budget-safe`, and `community-repair-current`. All ten exact archive pairs verified; no source refs changed.
+- No new archive refs created. Existing originals remain intact. No production, Cloudflare, D1/KV, Worker, Workflow, synthetic heartbeat, challenge replay or public Moltbook activity.
