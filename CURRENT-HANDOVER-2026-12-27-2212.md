@@ -1310,3 +1310,14 @@ Continue fix/ from the next original branch after fix/20261225-restore-approved-
 ## Next safe step
 
 Continue the fix/ family with the next ten branches after heartbeat-comment-reliability. Preserve unique tails and keep historical GPT-OSS/automatic-promotion work inert.
+
+
+## 2026-12-27T23:07:00Z UTC — fix/ public-readback and queue audit
+
+- Ten public-action/readback/queue/fallback/diagnostic branches screened; all ten current tips match their associated PR heads exactly.
+- Merged #1428/#493/#497/#1458/#1457/#492/#434. Closed-unmerged #1450/#444/#935/#488 remain protected. #492 also has known unique executor/test follow-up commits; keep its current source branch protected. #1457/#1458 are separate PR heads on the same source branch; both snapshots remain distinct.
+- No new archive refs or original-ref mutations. No production/public activity.
+
+## Next safe step
+
+Continue fix/ from cursor NTEw after fix/rusty-recover-held-and-deferred-posts-20261215. Preserve all closed-unmerged branches and the unique #492 follow-up tail. Reconcile later branches against current PR heads and the register before any archive-only action.
