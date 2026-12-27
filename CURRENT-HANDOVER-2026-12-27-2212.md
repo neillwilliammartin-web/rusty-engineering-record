@@ -1768,3 +1768,13 @@ Continue after `fix/rusty-preserve-completion-on-readback-deferral-20261227` in 
 ## Next safe step
 
 Continue with sync/ branches next, using small batches and exact PR/archive comparisons. Preserve #700 divergent history and closed-unmerged performance work.
+
+
+## 2026-12-27T23:17:09.120Z UTC — branch cleanup continuation: Profile B and public-action batch
+
+- Eight branches screened. Summary-carry-forward archive alias exact readback PASS. PR #932 and #1451 merged, but their aliases were not independently resolved in this pass; #1451 also has five unique commits beyond its merge and stays protected. Cooldown #445/#447/#448 are closed-unmerged. Public-action identity has no established PR/supersession. Public-action event-ids source equals merged PR #1434 merge commit; archive alias readback remains outstanding. All originals retained.
+- RECYCLE-BIN.md updated. No new archive refs or original-ref mutations; no runtime/public activity.
+
+## Next safe step
+
+Continue after `fix/rusty-public-action-event-ids-20261227` in the current fix/ page.
