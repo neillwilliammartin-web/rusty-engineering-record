@@ -410,6 +410,7 @@ export function createMoltbookHeartbeatPlatform({
   defaultSubmolt,
   readClient,
   readbackClient = readClient,
+  readbackRecoveryClient = readbackClient,
   verificationHandler = null,
   loadPendingChallenge = null,
   fetchImpl = globalThis.fetch,
@@ -569,9 +570,14 @@ export function createMoltbookHeartbeatPlatform({
     if (kind === 'post') {
       const content = text(payload.text ?? payload.content, 'post content', 10_000);
       const postSubmolt = text(payload.submolt ?? submolt, 'post submolt', 80);
-      const fallbackTitle = (typeof payload.ideaPremise === 'string' && payload.ideaPremise.trim()
-        ? payload.ideaPremise.trim()
-        : content.split(/[.!?\n]/u).map((part) => part.trim()).find(Boolean) ?? content).slice(0, 300);
+      const firstLine = content.split(/\r?\n/u).map(part => part.trim()).find(Boolean) ?? content;
+      const boldHeading = firstLine.match(/^\*\*(.{3,180}?)\*\*(?:\s|$)/u)?.[1] ?? null;
+      const fallbackTitle = (boldHeading ?? firstLine.split(/[.!?]/u).map(part => part.trim()).find(Boolean) ?? firstLine)
+        .replace(/^#{1,6}\s*/u, '')
+        .replace(/[*_\x60~]/gu, '')
+        .replace(/\s+/gu, ' ')
+        .trim()
+        .slice(0, 300);
       const postTitle = text(payload.title ?? fallbackTitle, 'post title', 300);
       body = {
         submolt_name: postSubmolt,
@@ -730,8 +736,8 @@ export function createMoltbookHeartbeatPlatform({
           reason: ownId ? 'profile-id-does-not-match-configured-rusty-account' : 'own-profile-response-had-no-agent-id',
           expectedId: expectedAgentId, actualId: ownId === null ? null : String(ownId) };
       }
-      if (typeof readbackClient.getPublicAgentProfile !== 'function' ||
-          typeof readbackClient.getPublicPosts !== 'function' ||
+      if (typeof client.getPublicAgentProfile !== 'function' ||
+          typeof client.getPublicPosts !== 'function' ||
           typeof readbackClient.getPublicAgentComments !== 'function') {
         return { available: false, reason: 'anonymous-public-profile-read-capabilities-incomplete' };
       }
@@ -743,8 +749,8 @@ export function createMoltbookHeartbeatPlatform({
       // rendered cards remain an optional extra cross-check when available.
       publicReadBatchStarted = true;
       const [publicResponse, postsResponse, commentsResponse] = await Promise.all([
-        readbackClient.getPublicAgentProfile(expectedAgent),
-        readbackClient.getPublicPosts({ author: expectedAgent, sort: 'new', limit: 20 }),
+        client.getPublicAgentProfile(expectedAgent),
+        client.getPublicPosts({ author: expectedAgent, sort: 'new', limit: 20 }),
         readbackClient.getPublicAgentComments(expectedAgent, { limit: 50 })
       ]);
       const publicRoot = rootData(publicResponse);
@@ -924,13 +930,13 @@ export function createMoltbookHeartbeatPlatform({
     }
   }
 
-  async function readPostById(postId) {
-    if (typeof readbackClient.getPublicPost !== 'function') {
+  async function readPostById(postId, client = readbackClient) {
+    if (typeof client.getPublicPost !== 'function') {
       return { available: false, visible: false, evidence: 'anonymous-public-individual-post-read-not-supported', readbackSource: 'anonymous-public-individual-post-api' };
     }
     let response;
     try {
-      response = await readbackClient.getPublicPost(postId);
+      response = await client.getPublicPost(postId);
     } catch (error) {
       return { available: false, visible: false, evidence: 'anonymous-public-individual-post-read-failed',
         readbackSource: 'anonymous-public-individual-post-api', readbackError: platformErrorDiagnostics(error) };
@@ -945,7 +951,7 @@ export function createMoltbookHeartbeatPlatform({
     }
     return { available: true, post, readbackSource: 'anonymous-public-individual-post-api' };
   }
-  async function readProfileRecentPosts() {
+  async function readProfileRecentPosts(client = readbackClient) {
     if (typeof readbackClient.getPublicAgentProfile !== 'function' ||
         typeof readbackClient.getPublicPosts !== 'function') {
       return { available: false, posts: null, evidence: 'anonymous-public-profile-read-capabilities-incomplete' };
@@ -966,8 +972,8 @@ export function createMoltbookHeartbeatPlatform({
     }
 
     let renderedProfile = null;
-    const profilePageCapabilityAvailable = typeof readbackClient.getPublicAgentProfilePage === 'function';
-    const optionalPageReadAllowed = profilePageCapabilityAvailable && canSpendOptionalRead(readbackClient);
+    const profilePageCapabilityAvailable = typeof client.getPublicAgentProfilePage === 'function';
+    const optionalPageReadAllowed = profilePageCapabilityAvailable && canSpendOptionalRead(client);
     let renderedProfileReadback = renderedProfileReadbackDiagnostic({
       reason: !profilePageCapabilityAvailable
         ? 'profile-page-read-capability-unavailable'
@@ -975,7 +981,7 @@ export function createMoltbookHeartbeatPlatform({
     });
     if (optionalPageReadAllowed) {
       try {
-        const page = await readbackClient.getPublicAgentProfilePage(expectedAgent);
+        const page = await client.getPublicAgentProfilePage(expectedAgent);
         const candidate = parseMoltbookPublicProfilePosts(page?.html, expectedAgent);
         renderedProfileReadback = renderedProfileReadbackDiagnostic({
           attempted: true,
@@ -1006,12 +1012,12 @@ export function createMoltbookHeartbeatPlatform({
       apiPosts: listRoot.posts
     };
   }
-  async function verifyProfilePost(postId, intent) {
+  async function verifyProfilePost(postId, intent, client = readbackClient) {
     // The individual post endpoint is the authoritative readback when a
     // submission response supplied its remote ID. Profile tabs are bounded
     // and can lag; absence from that list must not turn a visible post into
     // an uncertain action or invite a duplicate submission.
-    const result = await readPostById(String(postId));
+    const result = await readPostById(String(postId), client);
     if (!result.available) {
       return { ...result, verificationStatus: 'unknown' };
     }
@@ -1039,7 +1045,7 @@ export function createMoltbookHeartbeatPlatform({
     // If Moltbook returns rendered Posts cards, the exact card must also match. When
     // the page is only an app shell, the author-filtered API list is the explicit fallback.
     let profile = null;
-    try { profile = await readProfileRecentPosts(); } catch { profile = null; }
+    try { profile = await readProfileRecentPosts(client); } catch { profile = null; }
     const listed = profile?.available && Array.isArray(profile.posts)
       ? profile.posts.filter(item => String(idOf(item) ?? item?.id ?? '') === String(postId))
       : [];
@@ -1114,10 +1120,10 @@ export function createMoltbookHeartbeatPlatform({
     };
   }
 
-  async function readPostByContent(intent) {
+  async function readPostByContent(intent, client = readbackClient) {
     const expectedText = intent.payload?.text ?? intent.payload?.content ?? intent.payload?.commentText;
     const expectedTitle = intent.payload?.title ?? intent.payload?.postTitle ?? null;
-    const profile = await readProfileRecentPosts();
+    const profile = await readProfileRecentPosts(client);
     if (!profile.available) {
       return { available: false, visible: false, verificationStatus: 'unknown', evidence: profile.evidence };
     }
@@ -1146,13 +1152,13 @@ export function createMoltbookHeartbeatPlatform({
     }
     return verifyProfilePost(String(remoteId), intent);
   }
-  async function readRenderedCommentEvidence(postId, commentId, commentText) {
-    if (typeof readbackClient.getPublicPostPage !== 'function' || !canSpendOptionalRead(readbackClient)) {
+  async function readRenderedCommentEvidence(postId, commentId, commentText, client = readbackClient) {
+    if (typeof client.getPublicPostPage !== 'function' || !canSpendOptionalRead(client)) {
       return { available: false, found: false, verified: false,
         evidence: 'rendered-public-post-page-read-unavailable' };
     }
     try {
-      const page = await readbackClient.getPublicPostPage(postId);
+      const page = await client.getPublicPostPage(postId);
       const match = findPublicPostComment(page?.html, commentText, expectedAgent, String(commentId ?? ''));
       return {
         available: true,
@@ -1169,12 +1175,12 @@ export function createMoltbookHeartbeatPlatform({
     }
   }
 
-  async function readComment(intent, submission = null) {
+  async function readComment(intent, submission = null, client = readbackClient) {
     const expectedPostId = intent.payload?.postId ?? intent.payload?.post_id ?? intent.payload?.threadId ?? intent.sourceId;
     if (typeof expectedPostId !== 'string' || !/^[A-Za-z0-9_-]+$/u.test(expectedPostId)) {
       return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'comment-post-id-missing-or-invalid' };
     }
-    if (typeof readbackClient.getPublicPostComments !== 'function') {
+    if (typeof client.getPublicPostComments !== 'function') {
       return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'anonymous-public-thread-comment-read-not-supported' };
     }
 
@@ -1203,7 +1209,7 @@ export function createMoltbookHeartbeatPlatform({
     let matches = [];
     try {
       for (let pageIndex = 0; pageIndex < MAX_PUBLIC_COMMENT_READBACK_PAGES; pageIndex += 1) {
-        const page = await readbackClient.getPublicPostComments(expectedPostId, {
+        const page = await client.getPublicPostComments(expectedPostId, {
           sort: 'new',
           limit: PUBLIC_COMMENT_READBACK_PAGE_SIZE,
           ...(cursor ? { cursor } : {})
@@ -1242,14 +1248,14 @@ export function createMoltbookHeartbeatPlatform({
     const pagesRead = Math.min(MAX_PUBLIC_COMMENT_READBACK_PAGES, seenCursors.size + 1);
     if (matches.length !== 1) {
       if (matches.length === 0 && expectedCommentId &&
-          typeof readbackClient.getPublicAgentComments === 'function') {
+          typeof client.getPublicAgentComments === 'function') {
         // Deeply nested replies can be omitted by Moltbook's exact-thread
         // comments endpoint while still appearing in the anonymous agent-comments
         // list with their exact ID, post, author, text and verification badge.
         // Use that public list as positive evidence only; absence never proves
         // that a write failed and never authorises a duplicate submission.
         try {
-          const profileResponse = await readbackClient.getPublicAgentComments(expectedAgent, { limit: 100 });
+          const profileResponse = await client.getPublicAgentComments(expectedAgent, { limit: 100 });
           const profileRows = rowsOf(profileResponse, 'comments');
           if (profileRows) {
             const profileMatch = flattenComments(profileRows).filter(item => {
@@ -1330,7 +1336,7 @@ export function createMoltbookHeartbeatPlatform({
     const comment = matches[0];
     const remoteId = idOf(comment);
     const apiVerificationStatus = verificationStatusOf(comment);
-    const rendered = await readRenderedCommentEvidence(expectedPostId, remoteId, expectedText);
+    const rendered = await readRenderedCommentEvidence(expectedPostId, remoteId, expectedText, client);
     const statusConflict = ['pending', 'quarantined', 'rejected', 'failed', 'invalid', 'blocked', 'unverified'].includes(apiVerificationStatus);
     const verified = rendered.verified && rendered.commentId === String(remoteId) && !statusConflict;
     return {
@@ -1345,23 +1351,24 @@ export function createMoltbookHeartbeatPlatform({
       pagesRead
     };
   }
-  async function readPublic(actionId, intent, submission = null) {
+  async function readPublic(actionId, intent, submission = null, { recovery = false } = {}) {
     if (typeof actionId !== 'string' || !actionId.trim() || !object(intent)) {
       return { available: false, visible: false, evidence: 'saved-action-intent-is-required-for-public-readback' };
     }
     if (intent.id !== actionId) {
       return { available: false, visible: false, evidence: 'action-id-does-not-match-saved-intent' };
     }
+    const client = recovery ? readbackRecoveryClient : readbackClient;
     try {
       if (intent.kind === 'post') {
         const remoteId = submission?.remoteId;
         if (remoteId) {
-          return await verifyProfilePost(safeSegment(remoteId, 'remotePostId'), intent, submission);
+          return await verifyProfilePost(safeSegment(remoteId, 'remotePostId'), intent, client);
         }
-        return await readPostByContent(intent);
+        return await readPostByContent(intent, client);
       }
       if (intent.kind === 'ordinary-comment' || intent.kind === 'notification-reply' || intent.kind === 'thread-participation') {
-        return await readComment(intent, submission);
+        return await readComment(intent, submission, client);
       }
       return { available: false, visible: false, evidence: 'unsupported-public-readback-kind' };
     } catch (error) {
