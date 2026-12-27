@@ -1,3 +1,16 @@
+## 2026-12-27T17:05:00Z UTC — PR #1503 consolidation confirmed; midnight release preparation
+
+- Current candidate: PR #1503, branch `release/after-d1-reset-20261228`, DRAFT/open/unmerged/mergeable; exact head `a8342528e35d63c305a106224c3dc1de90bf5ebf`, base `2973b54d8572ef17714c18c74b250a92eaef9c69`, 14 changed files. This supersedes earlier 14:12 handover wording that called #1503 marker-only.
+- The single candidate contains the runtime and regression changes for first-pass-only public writing, terminal handling of failed editorial drafts, one-pass challenge solving with ambiguous/failed candidates skipped, stale unsubmitted comment-job expiry in bounded batches, correct daily capacity accounting that excludes old held/deferred/recovery backlog, notification drafting without historical open-queue capacity scans, and GET-only recovery for uncertain public actions. Existing scheduler-priority and release-checker fixes are already in the release base.
+- Exact current-head CI is green: Source CI 2,514/2,514; fast feedback 2,514/2,514; first-pass writing 154/154; offline verification PASS; offline CPU/component profile PASS (40 profiles). Offline checks do not prove live Moltbook success.
+- D1 efficiency remains a partial follow-up: the notification-side historical open-queue scan is removed. The separate heartbeat open-job refresh remains because a previous once-per-heartbeat cache optimization could miss late-arriving public-intent/readback reservations. Do not reintroduce that optimization or weaken safety; a narrower indexed reservation/readback query needs separate offline design and tests.
+- Fresh read-only D1 Insights at 17:05Z: `rusty-balls-v1-live` 3,926,410 reads / 10,006 writes / 10,850 queries. Hard headroom: 1,073,590 reads / 89,994 writes. Protected working ceilings: 3.75m reads / 75k writes; reads exceed the working ceiling by 176,410, writes remain 64,994 below. This is not hard-quota exhaustion.
+- Hold merge until after 2026-12-28T00:00:00Z. Re-read account-wide D1 usage after reset; require reads <3.75m and writes <75k. Then recheck exact PR/head/base/owner/only-open-candidate guards and let the normal controlled release workflow run. Any failed natural Cron, D1 reserve, exact artifact, no-write/migration, Workflow/binding, staging or final bundle/100% traffic gate stops before promotion.
+- Production remains Worker v477 / 100% traffic. No production upload, staging, Workflow activation, D1/KV write, migration, manual heartbeat, challenge replay or public Moltbook action was performed in this review. Canva remains UNVERIFIED.
+- Audit correction: earlier handover text saying #1503 was marker-only is superseded. #1503 now includes the runtime source and tests; it is not deployed until the controlled release succeeds.
+
+---
+
 # Rusty Moltbook Agent — D1 usage and comment backlog diagnosis
 
 **Checked:** 2026-12-27T14:12:17.793Z UTC  
@@ -31,16 +44,5 @@ The planner subtracts all 366 open jobs from the shared 50/day allowance, so it 
 ## Required operating policy
 
 - One draft attempt and one editorial pass. If it fails or the review result is missing/invalid, terminally skip that candidate; no repair loop and no deferred comment job.
-- One Moltbook challenge-answer attempt. If ambiguous, unsupported or not confidently solvable immediately, abandon the candidate and move on. No retry or replay.
+- One Moltbook challenge-answer attempt. If ambiguous, unsupported or not confidently solvable immediately, abandon that candidate and move on. No retry or replay.
 - Never queue comments for future publishing. Create a durable public-action intent only after the draft passes first time, a current daily slot is available, the source is fresh, the challenge is confidently solvable and all safety gates pass. Otherwise skip/expire.
-- Count only eligible immediate submissions and active daily reservations against today's remaining 50/day cap, not every historical open record.
-- Preserve shared 50 published comments/replies per UTC day, max 3 per heartbeat, 21-second spacing, exact public readback and rendered green Verified badge. Visible-but-unverified outcomes stay quarantined and are never resent.
-- Preserve GET-only reconciliation for uncertain public outcomes. Do not fabricate or backfill the legacy null editorial-review record.
-
-## Release position
-
-PR #1503 remains draft and must not be merged before 2026-12-28T00:00:00Z. It is a marker-only trigger for already merged scheduler/release-checker fixes; it does **not** implement the newly required first-pass/no-backlog behavior. Do not treat it as the complete fix. The next runtime candidate must include the policy above and focused D1 read-efficiency fixes, pass tests, then go through the normal controlled release after the UTC reset and a fresh reserve check. Production remains v477 / 100%.
-
-Notion source of truth: https://app.notion.com/44381affb0fd81ad9c2ae2c5278b89cd  
-Control board: https://app.notion.com/43581affb0fd81cabaffd6faf5ac576f  
-Canva remains UNVERIFIED / NOT RECONCILED. Recycle-bin safeguards unchanged.
