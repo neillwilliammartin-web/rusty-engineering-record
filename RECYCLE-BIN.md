@@ -6788,3 +6788,11 @@ Both existing archive refs independently matched their source SHAs (2/2, zero mi
 - All ten existing source/archive pairs independently matched exactly (10/10, zero SHA mismatches).
 - #1075, #1199, #268, #1253 and #380 are merged. #682, #379 and #693 are closed-unmerged; preserve their original branches and history. #379 and #380 are paired behaviour-release records; do not remove either merely because the v2 PR merged. #693 is an old version-262 deployment/watchdog record and is historical evidence, not a current release instruction.
 - No new archive refs, no original refs changed/deleted/rewritten, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:35:07.754Z UTC — docs/ operational and lifecycle audit, batch 5 (10 branches)
+
+- Ten docs branches screened. PRs matched: #1240 (closed-unmerged), #1239 (merged), #193/#266/#265/#752/#1292/#1204 (merged), and #1206 (closed-unmerged). `docs/readme-branch-status-20261223` has no matching PR and is already fully reachable from main; `docs/index-documentation-344-refs-20261224`, `docs/index-final-227-archive-refs-20261224`, `docs/index-pr1251-archive-head-20261224`, and `docs/lifecycle-readiness-audit-20261224` have no matching PRs.
+- All ten selected existing source/archive comparisons passed exact identity (**10/10, zero SHA mismatches**). No new archive refs.
+- Preserve closed-unmerged lifecycle review #1240 and archive reconciliation #1206 originals. Merged #1239/#193/#266/#265/#752/#1292/#1204 already have exact snapshots. The unmatched operational docs, documentation indexes and lifecycle-readiness record remain retained; no retirement inferred from age or names. The readme status branch is fully reachable from main and has an exact archive snapshot, but original ref is retained under archive-only policy.
+- No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
