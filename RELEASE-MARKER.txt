@@ -1,3 +1,17 @@
+## 2026-12-27T08:55:39Z — Cloudflare scheduled-CPU analytics query repair in progress
+
+**Release attempt:** controlled run #52083672803 passed exact-commit/source/first-pass checks, offline CPU profile, dry-run, no-migration, production D1 no-write and D1 reserve gates. It stopped at the Cloudflare Free reserve check before any Worker upload or activation.
+
+**Finding:** the combined Cloudflare GraphQL account-analytics response returned only 55 of 96 expected scheduled Cron rows (with null entries), while a separate read-only `workersInvocationsScheduled` query for the exact same 48-hour window returned all 96 expected natural :15/:45 slots, all successful, with no missing or duplicate slots. The observed Cron CPU baseline was median 4.423 ms, p95 8.55 ms and max 13.802 ms. This is pre-activation baseline data; the post-activation CPU thresholds remain enforced after the exact promotion timestamp.
+
+**Repair:** PR for the release-preflight script separates the scheduled Cron CPU query from the account-wide AI/Worker/Workflow analytics query and merges only the dedicated CPU field. The 96-slot completeness check, all status/Cron/time checks, account-wide Free/D1 reserves and post-activation CPU thresholds remain unchanged. Regression tests simulate the partial combined response and require the dedicated query to return all 96; 95 or fewer and GraphQL errors still fail closed.
+
+**Production impact:** none. No Worker upload, staging promotion, Workflow change, traffic change, D1/KV write, migration or Cron change occurred in run #52083672803. Production remains v471 pending independent readback.
+
+This marker is not evidence of deployment. The new PR must pass exact-merge-SHA Source CI, first-pass, offline CPU profile, artifact/build checks, account-wide Free/D1 reserves, no-write/migration checks, heartbeat-idle checks, unchanged Cron and final 100% Worker/binding readback. Any release-head advance stops promotion again.
+
+---
+
 ## 27 December 2026 08:47 UTC — guarded retry for Profile A research checkpoint repair
 
 **Current production baseline:** Worker `rusty-moltbook-live` v471, version `c70ceabc-5787-4002-b9e1-24e62c4aa582`, deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`, 100% traffic. Existing Cron remains `15,45 * * * *` UTC. Existing Workflow resource `rusty-research-workflow` remains in place. This is the last independently verified production state; do not assume the new fix is live.

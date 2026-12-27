@@ -362,7 +362,7 @@ export const FREE_PLAN_LIMITS = Object.freeze({
 });
 
 const ACCOUNT_ANALYTICS_QUERY = `
-query($accountTag: String!, $start: Time!, $end: Time!, $cpuStart: Time!, $cpuUntil: Time!, $workflowCpuStart: Time!) {
+query($accountTag: String!, $start: Time!, $end: Time!, $cpuUntil: Time!, $workflowCpuStart: Time!) {
   viewer {
     accounts(filter: { accountTag: $accountTag }) {
       aiInferenceAdaptiveGroups(
@@ -401,6 +401,14 @@ query($accountTag: String!, $start: Time!, $end: Time!, $cpuStart: Time!, $cpuUn
         sampleInterval
         workflowName
       }
+    }
+  }
+}`;
+
+const SCHEDULED_CPU_ANALYTICS_QUERY = `
+query($accountTag: String!, $cpuStart: Time!, $cpuUntil: Time!) {
+  viewer {
+    accounts(filter: { accountTag: $accountTag }) {
       workersInvocationsScheduled(
         limit: 1000,
         filter: {
@@ -437,6 +445,36 @@ async function requestCloudflareJson(fetchImpl, url, options, label) {
   requireCondition(response && response.ok === true,
     `Cloudflare ${label} request failed (HTTP ${response?.status ?? 'unknown'}); Free-reserve check fails closed.`);
   return response.json();
+}
+
+function mergeScheduledCpuAnalytics(accountAnalyticsResponse, scheduledCpuResponse) {
+  const accountErrors = accountAnalyticsResponse?.errors;
+  const scheduledErrors = scheduledCpuResponse?.errors;
+  requireCondition(accountErrors == null || (Array.isArray(accountErrors) && accountErrors.length === 0),
+    'Cloudflare account analytics returned GraphQL errors; Free-reserve check fails closed.');
+  requireCondition(scheduledErrors == null || (Array.isArray(scheduledErrors) && scheduledErrors.length === 0),
+    'Cloudflare scheduled CPU analytics returned GraphQL errors; Free-reserve check fails closed.');
+  const accounts = accountAnalyticsResponse?.data?.viewer?.accounts;
+  const scheduledAccounts = scheduledCpuResponse?.data?.viewer?.accounts;
+  requireCondition(Array.isArray(accounts) && accounts.length === 1 &&
+    Array.isArray(scheduledAccounts) && scheduledAccounts.length === 1,
+  'Cloudflare scheduled CPU analytics did not return exactly one account; Free-reserve check fails closed.');
+  const scheduledCpuGroups = scheduledAccounts[0]?.workersInvocationsScheduled;
+  requireCondition(Array.isArray(scheduledCpuGroups),
+    'Cloudflare scheduled CPU analytics omitted the Cron history; Free-reserve check fails closed.');
+  return {
+    ...accountAnalyticsResponse,
+    data: {
+      ...accountAnalyticsResponse.data,
+      viewer: {
+        ...accountAnalyticsResponse.data.viewer,
+        accounts: accounts.map((account, index) => ({
+          ...account,
+          workersInvocationsScheduled: scheduledAccounts[index].workersInvocationsScheduled
+        }))
+      }
+    }
+  };
 }
 
 function percentile(values, percentileValue) {
@@ -1250,14 +1288,27 @@ export async function runCloudflareFreeReserveCheck({
     Authorization: 'Bearer ' + token.trim(),
     'Content-Type': 'application/json'
   };
-  const graphqlResponse = await requestCloudflareJson(fetchImpl, CLOUDFLARE_API_BASE + '/graphql', {
+  const accountAnalyticsResponse = await requestCloudflareJson(fetchImpl, CLOUDFLARE_API_BASE + '/graphql', {
     method: 'POST',
     headers,
     body: JSON.stringify({
       query: ACCOUNT_ANALYTICS_QUERY,
-      variables: { accountTag: accountId.trim(), start: since, end: until, cpuStart, cpuUntil, workflowCpuStart }
+      variables: { accountTag: accountId.trim(), start: since, end: until, cpuUntil, workflowCpuStart }
     })
   }, 'account analytics');
+  // Cloudflare can return a partial scheduled-invocation field when it is
+  // combined with other analytics datasets. Fetch the 96-slot Cron history
+  // separately, then merge only that field; the evaluator still verifies
+  // every expected slot and fails closed on any incomplete response.
+  const scheduledCpuResponse = await requestCloudflareJson(fetchImpl, CLOUDFLARE_API_BASE + '/graphql', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      query: SCHEDULED_CPU_ANALYTICS_QUERY,
+      variables: { accountTag: accountId.trim(), cpuStart, cpuUntil }
+    })
+  }, 'scheduled Worker CPU analytics');
+  const graphqlResponse = mergeScheduledCpuAnalytics(accountAnalyticsResponse, scheduledCpuResponse);
   const workerSettingsResponse = await requestCloudflareJson(fetchImpl,
     CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
       '/workers/scripts/rusty-moltbook-live/settings',

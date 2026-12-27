@@ -1,3 +1,15 @@
+## 2026-12-27T08:55:39Z — Cloudflare Free reserve query repair after run #52083672803
+
+- Run #52083672803 passed exact-head, Source CI/first-pass, offline CPU profile, dry-run, no-migration, production D1 no-write and D1 reserve gates.
+- It stopped before upload at the Cloudflare Free reserve check because the combined GraphQL response returned only 55 of 96 expected scheduled Cron rows (including null entries).
+- A separate read-only `workersInvocationsScheduled` query for the exact same 48-hour window returned all 96 expected natural :15/:45 slots, all successful, no missing/duplicate slots. The history exists; the combined query response was partial.
+- The observed pre-activation Cron baseline was median 4.423 ms, p95 8.55 ms and max 13.802 ms. This remains a baseline report; post-activation CPU thresholds are still enforced after the exact Worker promotion timestamp.
+- The fix branch separates scheduled Cron CPU analytics from the combined account-wide AI/Worker/Workflow query, validates both GraphQL responses, and merges only the dedicated CPU field. The 96-slot requirement and every CPU/resource threshold remain unchanged. Incomplete rows or GraphQL errors still fail closed.
+- No Worker upload, staging promotion, Workflow change, production D1/KV write, migration, traffic change or Cron change occurred. Production remains v471.
+- Release only through the owner-merged PR and existing controlled workflow on its exact merge SHA. No manual upload, synthetic heartbeat, reserve/threshold reduction or gate bypass.
+
+---
+
 ## 2026-12-27T08:46Z — controlled release safely held at exact-head guard; marker retry prepared
 
 - Release run #52083229829 verified the owner-merged PR #1461 and its exact approved merge SHA, then correctly stopped because two audit-only documentation commits had moved the release branch after that merge. This was an operator sequencing error, not a code/test or resource failure. No upload/promotion/production mutation occurred.
