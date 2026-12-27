@@ -1,3 +1,21 @@
+## 2026-12-27T21:19:37Z UTC — protected-original inventory correction
+
+This section supersedes the 21:48 protected-original table below. The current protected/unarchived original branches are **7**, not 8. The earlier table still listed `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227`, but that branch's complete current tip `70c14dd0a554adba2af7364570ea7e60f085a48c` was subsequently proven to be contained in merged PR #1476 and archived at `archive/recycle-bin/2026-12/branch-fix-cloudflare-scheduled-cpu-targeted-slot-recovery-20261227-70c14dd0`; archive and original ref matched exactly. Its original ref remains intact.
+
+| Current protected original branch | Exact current head SHA | Why it remains protected |
+|---|---|---|
+| `fix/cloudflare-cpu-history-24h-chunks-20261227` | `2c0dfc63f16ca91a6c158e760c0d2d3b12d60fd1` | Divergent Source CI workflow, reserve-verifier and CPU-window regression work; not proven merged. |
+| `fix/cloudflare-cron-cpu-window-partition-20261227-v2` | `318da41ff5bd262fd61d1ea854501494ae8a4b37` | Divergent release-gate/runbook and reserve-verifier history. |
+| `fix/cloudflare-cron-cpu-window-partition-current-20261227` | `fb5277327f1cd4b4919fdee985d430fd2fda3fcf` | Unique decision-log, release-marker and runbook evidence; diverged from retry alternative. |
+| `fix/cloudflare-cron-cpu-window-partition-retry-20261227` | `6f8c32e1523ae40fcd7231b5aa83d2acbef4c5dc` | Distinct retry implementation and regression history; diverged from other alternatives. |
+| `fix/post-readback-reserve-and-post-diversity-20261227` | `c5fbb7b4fb97047aa5404aa22a7633005d29c80e` | Nine commits across scheduling, writing and platform tests; content/style review remains unfinished. |
+| `fix/exact-cron-observability-window-20261227` | `bbdaf883881ab8a790d99e1d748eeb42417b39ba` | Six unique commits; forensic snapshot exists but no PR lifecycle/supersession proof. |
+| `fix/profile-b-deferred-discovery-status-20261227-r2` | `0f265dc6909168000d7cf9973105a1962354897b` | PR #1497 merged at earlier head; one substantive test commit remains beyond it. |
+
+The two diagnostic credential-investigation branches have exact-SHA archive snapshots and their original refs remain intact; evidence is preserved. The archive-only policy does not delete original refs. Four CPU alternatives remain protected; the post-readback/style branch, exact-observability original branch and Profile B test tail also remain protected. No original ref was changed in this correction.
+
+---
+
 ## 2026-12-27T21:48:00Z UTC — current protected-original list (supersedes 21:38 table)
 
 The following **8 original branches remain protected and are not recycled**. This list supersedes the historical 21:38 table below. Other branches in that earlier table have since been proven contained in merged PR #1476 or otherwise archived at exact SHA; their archive records and verification results remain below.
