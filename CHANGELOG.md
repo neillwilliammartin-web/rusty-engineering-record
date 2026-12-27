@@ -1,3 +1,11 @@
+## RUSTY-20261227-001 — 2026-12-27T00:56:00Z — stop research after a budget-deferred RSS feed
+
+- **Evidence:** Natural Profile B heartbeat `rusty-online-20261227004500000` completed its Bank of England feed unit, then correctly deferred Federal Reserve because the protected discovery (7/7), thread-read (3/3), and optional (1/1) budgets were exhausted. The durable feed cursor remained at Federal Reserve. However, the research unit checkpoint marked the deferred feed as completed; after notification work, the same heartbeat's final research loop selected SEC and emitted `rss-work-unit-cursor-mismatch`. No Federal Reserve or SEC feed request was made in the deferred continuation.
+- **Decision:** Preserve the durable cursor and the completed step checkpoint, but expose a distinct `deferred` outcome to the research loop. Profile B must stop its research phase for that wake after a budget-deferred feed, continue independent notification processing, and skip the later same-wake research continuation. The next natural heartbeat starts with a fresh envelope and retries the cursor's same feed.
+- **Scope:** source and offline regression tests only. No production D1 writes/migrations, no feed cursor mutation, no added requests, no budget/cap changes, no public activity, no synthetic heartbeat, no challenge replay, and no Worker/Workflow restart.
+- **Validation plan:** exact-commit targeted research-coordinator and Workflow-instance tests, then full Source CI and the existing controlled release gates. Release only through the established workflow if every gate passes.
+- **Release status at decision time:** Worker v453 remains live at 100%; no candidate code has been merged or deployed.
+
 ## 2026-12-23 — consolidated reliability candidate (PR #1050, not yet deployed)
 
 - Repair-forward release policy: automatic Worker rollback and Workflow termination/deletion removed from the live release workflow; emergency rollback retained only in a separate owner-triggered manual workflow with exact-version confirmation.
