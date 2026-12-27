@@ -6597,3 +6597,12 @@ PR #1503 was re-read at 2026-12-27T22:29:00.620Z: still open, draft and unmerged
 - Eight existing archive/source pairs independently matched exactly (8/8, zero SHA mismatches): specialist mix rebased #534, specialist routing #520, specialist model routing #519, voice quality #364/#368, voice verification #361, shared comment/reply cap #918, and Social Pulse heartbeat report #904.
 - #534 and #519 are merged. #520, #364, #368, #361, #918 and #904 are closed-unmerged; preserve their originals. The #918 branch is historical only: its 55-action ceiling conflicts with the current shared maximum of 50 and must not be revived. Do not treat the archived specialist-routing experiments as permission to change Rusty's Gemma 4 26B default.
 - No new archive refs, no original-ref changes/deletions, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:29:39.147Z UTC — feat/ branch audit, batch 2 (10 branches)
+
+- Ten `feat/` branches screened. PRs found for #357, #369/#367 (same branch), #387, #1392/#1388 (same branch), #1394 and #1393. Three branches have no matching PR: `feat/rusty-evidence-packet-hardening-main-20261226`, `feat/rusty-full-voice-variety-reliability-20261214`, and `feat/rusty-heartbeat-evidence-hardening-20261226`; retain pending proof of supersession.
+- Four existing archive/source pairs independently compared: **4/4 identical, zero SHA mismatches** (#357 discussion variety, #369 final candidate, #387 first-pass reliability, #1394 heartbeat packet v1 current-main). No new archive refs.
+- #357 and #1394 are merged; the other matched PRs (#369/#367, #387, #1392/#1388, #1393) are closed-unmerged and their original branches remain protected. The heartbeat packet importer current-main branch is already archived with an exact snapshot; originals remain untouched. Similar names do not establish equivalence for the unmatched branches.
+- Attempt to fetch the next `feat/` page failed with a generic GitHub tool error. No inference made about remaining branches; pause further GitHub requests until a later minimal read-only probe.
+- No ref mutation/deletion, no production/Cloudflare/D1/KV/Worker/Workflow action, and no public Moltbook activity.
