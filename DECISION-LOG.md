@@ -2178,3 +2178,12 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - **Content:** bounded additional comment-only continuation after successful new public write following GET-only recovery; exact same-heartbeat lease/deadline and step-budget checks; strict pending-action exclusion; inbox failure diagnostic preservation; existing public-action, challenge, spacing, and rate safeguards.
 - **Decision:** archive the exact merged PR head as a historical source snapshot. The later post-merge documentation tails are separate and remain preserved. Original source branch remains untouched.
 - **Safety:** archive-only; no branch deletion/movement/rewrite, production source change, deployment, D1 write/migration, Worker/Workflow/Cron change, public Moltbook activity, secret/model/budget change or paid service.
+
+
+## 2026-12-27T03:21:17Z — PR #1426 explicitly protected: ambiguous-force parser guard is absent from current production
+
+- **Candidate:** closed-unmerged PR #1426, source branch `fix/rusty-ambiguous-force-operand-guard-20261226`, exact head `544df3a8b11a19008167f73aa74d29709fa020d5`.
+- **Production comparison:** current production-release head observed as `3cd2bfe70b909d22d572c3c294cd802d51f30756`. The PR branch diverges (4 commits ahead / 138 behind); exact source diff was inspected.
+- **Finding:** the production `src/platform/moltbook-verification.js` does not contain PR #1426's raw-unit-boundary parsing and unconsumed-number rejection for explicit other-claw operands. The candidate's regression test proving that the ambiguous “twenty two one” phrase is quarantined before solver interpretation and before any answer submission is also absent from the production test file.
+- **Decision:** do not archive, close further, alter or delete this source branch. Keep it protected as unique safety work pending a separate current-base review and exact-head validation. Do not merge or deploy it merely as part of housekeeping.
+- **Safety:** no branch or runtime changes made; no production deployment, D1 mutation, public action, challenge replay, model/secret/budget change or paid service.
