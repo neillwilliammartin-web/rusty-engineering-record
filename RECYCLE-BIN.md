@@ -5988,3 +5988,21 @@ Eight further archived refs were independently read from GitHub and matched thei
 | `archive/recycle-bin/2026-12/branch-fix-consolidated-heartbeat-0615-1215-20261226-v2-545268ac` | `545268acd197a73d5d834860cdfa79cdacaa2f6b` | PASS |
 
 No refs changed and no originals were modified. No production, Cloudflare, D1/KV or public Moltbook action.
+
+
+## 2026-12-27T21:54:00Z — exact archive SHA readback, named tranche (8 refs)
+
+Each live Git ref was independently fetched and matched the exact SHA recorded in the register: **8/8 PASS, zero mismatches**. These are the eight refs in the earlier 21:45:47Z summary, now explicitly named so repeated checks can be excluded from later unique totals.
+
+| Archive ref | Verified SHA | Result |
+|---|---|---|
+| `archive/recycle-bin/2026-12/pr-1458-fix-rusty-public-readback-reserve-preflight-20261227-ee37bf03` | `ee37bf03f72fef43e3200af2db305cdc7749b103` | PASS |
+| `archive/recycle-bin/2026-12/branch-fix-observability-exact-slot-read-budget-20261227-91061d93` | `91061d93ea087b06d32812f4f84ccd5a218333b9` | PASS |
+| `archive/recycle-bin/2026-12/branch-fix-public-readback-recovery-lane-and-post-titles-20261227-6a79ae37` | `6a79ae372775969325f238781db4a1b2ad461c19` | PASS |
+| `archive/recycle-bin/2026-12/branch-fix-cloudflare-scheduled-cpu-targeted-slot-recovery-20261227-70c14dd0` | `70c14dd0a554adba2af7364570ea7e60f085a48c` | PASS |
+| `archive/recycle-bin/2026-12/pr-1493-fix-separate-cloudflare-analytics-token-20261227-ed952e72` | `ed952e725b6b13c6f127389cf5aaeb5721ab8eb6` | PASS |
+| `archive/recycle-bin/2026-12/exact-cron-observability-v1-bbdaf883` | `bbdaf883881ab8a790d99e1d748eeb42417b39ba` | PASS |
+| `archive/recycle-bin/2026-12/pr-1489-targeted-cron-empty-slot-retry-f39c6a9a` | `f39c6a9abf06c07e69153ce5429218eaf3314e85` | PASS |
+| `archive/recycle-bin/2026-12/pr-1464-profile-a-release-marker-retry-4f6f2acb` | `4f6f2acb54c94d8a0bdb9acd3dc74f658ad06315` | PASS |
+
+No refs changed. Original refs remain untouched. This is incremental verification only.
