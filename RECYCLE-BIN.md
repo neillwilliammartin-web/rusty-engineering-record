@@ -6305,3 +6305,18 @@ A final targeted check of three earlier fix/ branches was reconciled with the ex
 | fix/0945-readback-independence-and-post-output-limit-20261216 | PR #551 merged; source and archive match SHA dc78d6a4505d47882b84544c9519cf4dd2464e44. | Already archived; exact snapshot verified. |
 
 All three existing archive refs were identical to their registered SHAs. This check creates no archive refs and changes no original branch. The earlier page-6 reconciliation already records all 46 fix/ branch names and all 18 archive refs surfaced on that page as screened/verified; this note adds the focused rationale for the three older branches.
+
+
+## 2026-12-27T22:22:34.401Z UTC — historical editorial/readback branch reconciliation
+
+Three older fix/ branches were cross-checked against exact PR and archive evidence:
+
+| Branch | Evidence | Decision |
+|---|---|---|
+| fix/8-of-10-editorial-fairness-post-safety-20261213-r2 | PR #273 merged at head 4f20d30da7f9c26f97e40965841def0d633e567b. Current original tip and archive snapshot both equal 83cd6aa07409d3e25822dcc6abd27403f95ed662, exactly one commit ahead of merged PR head. | Protect unique post-merge commit; archive snapshot is exact but not a reason to retire original. |
+| fix/8-of-10-editorial-fairness-post-safety-20261213 | PR #272 closed unmerged; source tip and archive snapshot both equal 962156d3a27b0f8c00a0396b5a81b1c3d721d3e8. | Preserve closed-unmerged work; exact snapshot verified. |
+| fix/0945-readback-independence-and-post-output-limit-20261216 | PR #551 merged; source tip and archive snapshot both equal dc78d6a4505d47882b84544c9519cf4dd2464e44. | Already archived; exact snapshot verified. |
+
+All three archive comparisons passed (3/3 identical, zero mismatches). The r2 original has one unique commit beyond its merged PR head and remains protected. No new archive refs created and no original refs changed or deleted.
+
+The adjacent 2026-12-25 branch family was also rechecked against PR metadata: #1359 and #1366 merged and exact existing snapshots are registered; #1361, #1362, #1365 and #1367 closed unmerged as superseded/duplicate and their exact snapshots are registered; #1363 remains protected for unique post-merge work; #1360 remains historical evidence for the rejected 55/day proposal; the no-PR notification-inference-attempt-budget branch remains retained pending proof. Existing archive snapshots for that family were verified in the earlier 22:16 UTC checkpoint; this paragraph records the reconciliation, not a new ref mutation.
