@@ -1,3 +1,29 @@
+## 2026-12-27T21:38:00Z UTC — current full-inventory protected-ref register
+
+The repository-wide paginated branch search returned **3,762 refs** (37 pages of 100 plus 62 on page 38; page 39 empty). The following 13 original branches are not archived because they contain unresolved, unique, owner-review or post-PR work. They are recorded here as **protected — not recycled** so the inventory is complete. Exact branch heads were read from GitHub; ahead counts are relative to `rusty-production-release-20261211`, except where explicitly stated.
+
+| Protected original branch | Exact current head SHA | Evidence / reason to retain |
+|---|---|---|
+| `diagnostics/cloudflare-release-token-20261227` | `6180f5dd9ad1d3a1de9ced1eae4ebb10f50ba22d` | One unique decision-log commit ahead; preserve read-only credential investigation. |
+| `diagnostics-cloudflare-release-token-20261227` | `95733f823ea4de5bd83d728221f85b9f52d2dfeb` | Four unique commits ahead; workflow/script diagnostic branch, no PR lifecycle proof. |
+| `fix/cloudflare-cpu-history-24h-chunks-20261227` | `2c0dfc63f16ca91a6c158e760c0d2d3b12d60fd1` | Five commits ahead; older CPU-history approach, no PR lifecycle proof. |
+| `fix/cloudflare-cron-cpu-per-window-retry-20261227` | `932e74bb9d62002b5dd10e5ae979c8d29d8257c6` | Six commits ahead; retry alternative, no PR lifecycle proof. |
+| `fix/cloudflare-cron-cpu-window-partition-20261227-v2` | `318da41ff5bd262fd61d1ea854501494ae8a4b37` | Five commits ahead; partition alternative, no PR lifecycle proof. |
+| `fix/cloudflare-cron-cpu-window-partition-current-20261227` | `fb5277327f1cd4b4919fdee985d430fd2fda3fcf` | One commit ahead; documentation/marker candidate, no PR lifecycle proof. |
+| `fix/cloudflare-cron-cpu-window-partition-retry-20261227` | `6f8c32e1523ae40fcd7231b5aa83d2acbef4c5dc` | Ten commits ahead; partition retry alternative, no PR lifecycle proof. |
+| `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` | `70c14dd0a554adba2af7364570ea7e60f085a48c` | PR #1483 merged at `c785e2b23639c9cd61bc684b30c03a4bc389eaf0`; this original branch has two additional unique commits in DECISION-LOG.md and RELEASE-MARKER.txt. Preserve the tail. |
+| `fix/exact-cron-observability-window-20261227-v2` | `03a9c23091186e60fdf497157edc2ced044b81e3` | Three commits ahead; alternative read-budget implementation, no PR lifecycle proof. |
+| `fix/post-readback-reserve-and-post-diversity-20261227` | `c5fbb7b4fb97047aa5404aa22a7633005d29c80e` | Nine commits ahead across post scheduling, writing and platform tests; preserve pending content-level review. |
+| `fix/separate-cloudflare-analytics-token-20261227` | `ed952e725b6b13c6f127389cf5aaeb5721ab8eb6` | PR #1493 is parked for owner review; preserve the separate read-only Account Analytics credential alternative. |
+| `fix/targeted-cron-cpu-latest-slot-query-20261227` | `ddeb8e1196c8084366bcea2547a98c2f557d214e` | Seven commits ahead; older targeted-slot query approach, no PR lifecycle proof. |
+| `release-marker/targeted-cpu-slot-recovery-20261227` | `d356577bc457870907250f477d609d7aaf03bac1` | Three commits ahead; release-marker/decision-log alternative, no PR lifecycle proof. |
+
+The earlier 21:16 note listed two additional branches as unassociated: `fix/rusty-preserve-completion-on-readback-deferral-20261227` and `fix/rusty-finalized-heartbeat-result-state-20261227`. That classification is superseded: PRs #1459 and #1460 are merged and their exact PR-head snapshots are now registered above. Their original refs remain retained. The existing forensic snapshot of `fix/exact-cron-observability-window-20261227` is also registered; its original branch remains protected/unclassified.
+
+No original branch was deleted, moved, force-updated or rewritten. No new archive ref was created in this inventory pass.
+
+---
+
 ## 2026-12-27T21:27:00Z UTC — archive namespace reconciliation: three unindexed refs
 
 The complete paginated `archive/` branch search returned **2,016 refs** (20 full pages plus 16 on page 21; page 22 empty). Three archive refs were not previously named in this register. All three were read back and their exact SHAs confirmed against their source refs:
