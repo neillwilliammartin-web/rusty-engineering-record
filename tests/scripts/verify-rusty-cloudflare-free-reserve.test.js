@@ -1633,87 +1633,109 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
 });
 
 
-test('fetches the 96 scheduled Cron CPU samples separately when combined analytics is partial', async () => {
+test('partitions scheduled Cron CPU history into two 24-hour windows and retries an incomplete half', async () => {
   const now = new Date('2026-12-27T08:50:00.000Z');
   const cpuStart = '2026-12-25T08:40:00.000Z';
+  const midpoint = '2026-12-26T08:40:00.000Z';
   const cpuUntil = '2026-12-27T08:40:00.000Z';
   const workflowCpuStart = '2026-12-27T02:40:00.000Z';
   const completeAnalytics = graphqlResponse({ cpuStart, cpuUntil, workflowCpuStart });
-  const fullCpuGroups = completeAnalytics.data.viewer.accounts[0].workersInvocationsScheduled;
+  const allCpuGroups = completeAnalytics.data.viewer.accounts[0].workersInvocationsScheduled;
+  const firstHalf = allCpuGroups.slice(0, 48);
+  const secondHalf = allCpuGroups.slice(48, 96);
   const partialAnalytics = structuredClone(completeAnalytics);
-  partialAnalytics.data.viewer.accounts[0].workersInvocationsScheduled = fullCpuGroups.slice(0, 55);
-  const graphqlQueries = [];
-  let scheduledAttempt = 0;
+  partialAnalytics.data.viewer.accounts[0].workersInvocationsScheduled = allCpuGroups.slice(0, 55);
+  const graphqlRequests = [];
+  const retryDelays = [];
 
-  const makeFetch = ({ cpuGroups = fullCpuGroups, cpuGroupsByAttempt = null, scheduledErrors = null } = {}) => async (url, options) => {
-    const urlText = String(url);
-    if (urlText.endsWith('/graphql')) {
-      const body = JSON.parse(options.body);
-      graphqlQueries.push(body.query);
-      if (body.query.includes('workersInvocationsScheduled')) {
-        const responseGroups = Array.isArray(cpuGroupsByAttempt)
-          ? cpuGroupsByAttempt[Math.min(scheduledAttempt, cpuGroupsByAttempt.length - 1)]
-          : cpuGroups;
-        scheduledAttempt += 1;
-        return new Response(JSON.stringify({
-          errors: scheduledErrors,
-          data: { viewer: { accounts: [{ workersInvocationsScheduled: responseGroups }] } }
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
+  const makeFetch = ({ windowGroupsByAttempt = null, scheduledErrors = null } = {}) => {
+    const attempts = [0, 0];
+    return async (url, options) => {
+      const urlText = String(url);
+      if (urlText.endsWith('/graphql')) {
+        const body = JSON.parse(options.body);
+        graphqlRequests.push(body);
+        if (body.query.includes('workersInvocationsScheduled')) {
+          const windowIndex = body.variables.cpuStart === cpuStart ? 0 : 1;
+          const attempt = attempts[windowIndex]++;
+          const sequences = windowGroupsByAttempt?.[windowIndex];
+          const defaultGroups = windowIndex === 0 ? firstHalf : secondHalf;
+          const responseGroups = Array.isArray(sequences)
+            ? sequences[Math.min(attempt, sequences.length - 1)]
+            : defaultGroups;
+          return new Response(JSON.stringify({
+            errors: scheduledErrors,
+            data: { viewer: { accounts: [{ workersInvocationsScheduled: responseGroups }] } }
+          }), { status: 200, headers: { 'content-type': 'application/json' } });
+        }
+        return new Response(JSON.stringify(partialAnalytics), {
+          status: 200, headers: { 'content-type': 'application/json' }
+        });
       }
-      return new Response(JSON.stringify(partialAnalytics), {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      });
-    }
-    if (urlText.endsWith('/settings')) {
-      return new Response(JSON.stringify(workerSettingsResponse()), {
-        status: 200, headers: { 'content-type': 'application/json' }
-      });
-    }
-    if (urlText.includes('/workflows?per_page=100')) {
-      return new Response(JSON.stringify(activeRustyWorkflow()), {
-        status: 200, headers: { 'content-type': 'application/json' }
-      });
-    }
-    if (urlText.includes('/instances?')) {
-      return new Response(JSON.stringify(workflowInstancesResponse([])), {
-        status: 200, headers: { 'content-type': 'application/json' }
-      });
-    }
-    throw new Error('unexpected Cloudflare request: ' + urlText);
+      if (urlText.endsWith('/settings')) {
+        return new Response(JSON.stringify(workerSettingsResponse()), {
+          status: 200, headers: { 'content-type': 'application/json' }
+        });
+      }
+      if (urlText.includes('/workflows?per_page=100')) {
+        return new Response(JSON.stringify(activeRustyWorkflow()), {
+          status: 200, headers: { 'content-type': 'application/json' }
+        });
+      }
+      if (urlText.includes('/instances?')) {
+        return new Response(JSON.stringify(workflowInstancesResponse([])), {
+          status: 200, headers: { 'content-type': 'application/json' }
+        });
+      }
+      throw new Error('unexpected Cloudflare request: ' + urlText);
+    };
   };
 
-  const retryDelays = [];
   const result = await runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
-    fetchImpl: makeFetch({ cpuGroupsByAttempt: [fullCpuGroups.slice(0, 55), fullCpuGroups] }),
+    fetchImpl: makeFetch({
+      windowGroupsByAttempt: [
+        [firstHalf.slice(0, 47), firstHalf],
+        [secondHalf]
+      ]
+    }),
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
   });
 
-  assert.equal(graphqlQueries.length, 3);
-  assert.match(graphqlQueries[0], /workersInvocationsAdaptive/u);
-  assert.doesNotMatch(graphqlQueries[0], /workersInvocationsScheduled/u);
-  assert.match(graphqlQueries[1], /workersInvocationsScheduled/u);
-  assert.match(graphqlQueries[2], /workersInvocationsScheduled/u);
+  assert.equal(graphqlRequests.length, 4);
+  assert.doesNotMatch(graphqlRequests[0].query, /workersInvocationsScheduled/u);
+  assert.deepEqual(graphqlRequests.slice(1).map(request => [
+    request.variables.cpuStart,
+    request.variables.cpuUntil
+  ]), [
+    [cpuStart, midpoint],
+    [cpuStart, midpoint],
+    [midpoint, cpuUntil]
+  ]);
   assert.deepEqual(retryDelays, [20_000]);
   assert.equal(result.scheduledCpuSampleCount, 96);
   assert.equal(result.scheduledCpuBaselineSampleCount, 96);
 
-  graphqlQueries.length = 0;
+  graphqlRequests.length = 0;
   retryDelays.length = 0;
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
-    fetchImpl: makeFetch({ cpuGroups: fullCpuGroups.slice(0, 95) }),
+    fetchImpl: makeFetch({
+      windowGroupsByAttempt: [
+        [firstHalf],
+        [secondHalf.slice(0, 47)]
+      ]
+    }),
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
-  }), /received 95 rows \(95 valid\)/u);
-  assert.equal(graphqlQueries.filter(query => query.includes('workersInvocationsScheduled')).length, 3);
+  }), /window 2 returned 47 valid of 48 expected natural Cron rows/u);
+  assert.equal(graphqlRequests.filter(request => request.query.includes('workersInvocationsScheduled')).length, 4);
   assert.deepEqual(retryDelays, [20_000, 20_000]);
 
-  graphqlQueries.length = 0;
+  graphqlRequests.length = 0;
   retryDelays.length = 0;
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
@@ -1723,8 +1745,8 @@ test('fetches the 96 scheduled Cron CPU samples separately when combined analyti
     }),
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
-  }), /scheduled CPU analytics returned GraphQL errors/u);
-  assert.equal(graphqlQueries.filter(query => query.includes('workersInvocationsScheduled')).length, 3);
+  }), /window 1 returned GraphQL errors/u);
+  assert.equal(graphqlRequests.filter(request => request.query.includes('workersInvocationsScheduled')).length, 3);
   assert.deepEqual(retryDelays, [20_000, 20_000]);
 });
 
