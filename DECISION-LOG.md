@@ -2099,3 +2099,22 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Controlled release workflow has automatic rollback disabled; emergency rollback is manual-only. If any gate fails, preserve v449 and repair forward. No production deployment or D1 mutation has occurred.
 
 **recorded_at:** `2026-12-26T23:51:45Z`.
+
+
+## 2026-12-27T00:10:43Z — PR #1434 released as Worker v451; operational acceptance pending
+
+**Decision:** The controlled release gates passed on the exact owner-merged candidate. Production is now Worker v451 at 100%; keep the release in operational-validation status until the first natural post-release heartbeat is reviewed. Do not trigger synthetic activity or treat API acceptance as public PASS.
+
+- PR #1434 merged at `00:08:40Z` from exact tested head `606a6877918eeb4b7f306d798f03a4d9040c6aa7`; merge commit `5ed85eee4a2c30ef33a7d02902270b5d61c4a1d2`.
+- All five exact-head checks passed: Source CI #52029222084, fast feedback #52029222025, first-pass writing #52029222061, offline verification #52029222016, offline CPU profile #52029222057.
+- Artifact #17942693836; ZIP SHA-256 `1b5b2e5def2205a7af78a674a634e46877b64cbcd795692769f43e4c5793b1a2`; deployed deterministic bundle SHA-256 `67f6c2a7265f25dd6a14f825ebed1c24648b6f29ae1cfd620fa877d49159f4a1`.
+- Controlled release #52029434571 SUCCESS at `00:10:43Z`. Worker v451 `8ebf0f86-510c-4f4d-ad58-0eedcec5b7e6`, deployment `2905dfb8-3d55-4c73-9b3b-58f811958b29`, 100% traffic; Cron `15,45 * * * *` unchanged; Workflow resource reused and binding verified.
+- Fresh D1 and full account-wide Cloudflare Free reserve/CPU gates passed. D1 window 00:00–00:03:22Z: 0 reads, 0 writes, 10 DBs, storage 142,983,168 bytes, largest 129,343,488 bytes. No D1 write/migration.
+- The 23:45 Profile B discovery shortfall was traced to a fixed four-request search reserve and search-before-community ordering. v451 now prioritises community feeds, sorts persisted plans, reserves one protected request per search and runs fallback searches sequentially. Regression tests cover the seven-source order, old persisted plan, per-search budget and 30-minute community rotation.
+- The 23:45 comment was safe and had a passing saved editorial review, but remains visible-unverified because the challenge's force direction was ambiguous; zero answer attempts. This fail-closed behaviour is correct. The separate earlier notification reply remains held after GET-only recovery.
+- The 23:15 legacy EVM wallet/USDC solicitation remains visible-unverified; no retry/edit/delete. v451 blocks the narrow EVM payment pattern and requires final saved editorial review. Legitimate monetisation is not blanket-blocked.
+- No automatic rollback; emergency rollback manual-only. No synthetic heartbeat, challenge replay, public test, Worker restart/pause or D1 mutation.
+
+**Next:** observe the natural 00:15 Profile A heartbeat and review at 00:30 UTC. Verify exact Observability/Workflow evidence, discovery usage, public-action counts, notification cursor and rendered green Verified badge on any public item.
+
+**recorded_at:** `2026-12-27T00:10:43Z`.
