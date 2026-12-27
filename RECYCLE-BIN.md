@@ -7661,3 +7661,10 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Evidence-intake PRs #1391/#1386/#1390 and heartbeat-import PRs #1395/#1389 are closed-unmerged. #1391 current branch is two commits ahead of its closed PR head; preserve that unique tail. The other four current tips equal their PR heads exactly but remain protected because their PRs are closed-unmerged.
 - No-PR branches rusty-heartbeat-evidence-import, heartbeat-import-hardening-final and heartbeat-import-hardening-v2 remain protected pending scope/equivalence review. No branch retired or changed.
 - No original-ref changes/deletions/rewrites, no new archive refs, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:08:31.781Z UTC — fix/ Workflow, editorial and comment-throughput audit (10 branches)
+
+- Ten branches screened. Nine current source/archive comparisons are exact; `fix/workflow-failure-ledger-20261224` has no PR association and its four unique failure-reporting/lease-preservation commits remain protected (no archive ref).
+- PR #1005/#1111/#272/#1362 closed-unmerged; #1003/#273/#551/#1363 merged. Closed-unmerged work remains protected. #273 r2 has a one-commit post-merge tail, although its current tip is already exactly snapshotted. #1362 is explicitly superseded by #1363 and has an exact snapshot. #1363 current tip matches the separate post-merge follow-up snapshot `b36c8fb2`; preserve that original because its follow-up diverges from merged #1363 and is not retired. #1003/#551 are exact-archived merged tips.
+- Workflow-completion-cap source matches the previously archived consolidated candidate commit exactly. No new archive refs, no original-ref changes/deletions/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
