@@ -5055,3 +5055,13 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - All three original branch refs remain unchanged. Archive refs were independently read back and match the exact source SHAs. No branch was deleted, force-updated or rewritten.
 - **Protected, not archived:** PR #1476's merged partitioned-read branch remains protected until controlled release #52086531698 and the first natural post-release heartbeat acceptance complete. PR #1461 runtime fix and PR #1473 release-verifier evidence branches remain protected for release/recovery.
 - No production Worker/Workflow action, D1/KV write, migration, Cron/model/secret/plan change, public Moltbook action, synthetic heartbeat or challenge replay occurred during this archive action.
+
+
+## 2026-12-27T21:06:32Z — PR #1501 merged marker-trigger branch archived
+
+- **Original branch retained:** `release/marker-trigger-pr1499-pr1500-20261227`.
+- **Lifecycle evidence:** PR #1501, “Trigger controlled release for merged scheduler fixes”, closed as merged at 2026-12-27T13:44:21Z.
+- **Exact source / PR-head SHA:** `eb5939fe6771e2894d157ce14f7827e02eb9f4cc`.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-release-marker-trigger-pr1499-pr1500-20261227-eb5939fe`.
+- **Independent verification:** archive ref and original source ref both read back to `eb5939fe6771e2894d157ce14f7827e02eb9f4cc`; exact match confirmed.
+- **Disposition:** archive snapshot only. No original ref deleted, moved, rewritten, or force-updated. No production/runtime action.
