@@ -1,3 +1,32 @@
+# Recycle-bin archive entries — 2026-12-27T11:48:30Z
+
+The following closed, superseded CPU-history candidates and one duplicate working branch have been snapshotted at their exact PR-head commits. Each archive ref was independently read back at the exact SHA. **All original source refs are retained; no deletion, movement, force-update or rewrite was performed.** Where an original source branch had advanced or was reused, the archive preserves the exact PR head separately and leaves the current source ref untouched.
+
+| PR / item | Original source branch | Exact archived SHA | Archive ref | Disposition |
+|---|---|---|---|---|
+| #1471 | `fix/cloudflare-scheduled-cpu-count-diagnostics-20261227` | `56a5947537d6fe26f7753ee7e1ff4a766175061d` | `archive/recycle-bin/2026-12/branch-fix-cloudflare-scheduled-cpu-count-diagnostics-20261227-56a59475` | Superseded diagnostics-only candidate; later exact CPU query/recovery is deployed. |
+| #1472 | `diagnose-cloudflare-scheduled-cpu-count-20261227` | `5d2421e7aa9d9089633eb989bb451f89cb6806bd` | `archive/recycle-bin/2026-12/branch-diagnose-cloudflare-scheduled-cpu-count-20261227-5d2421e7` | Superseded count-diagnostics candidate; later release verifier records expected/received/valid counts. |
+| #1474 | `fix/cloudflare-cron-cpu-window-partition-20261227` | `3d784d3eee0c35f4a0ed547674ffc96b0d02226b` | `archive/recycle-bin/2026-12/branch-fix-cloudflare-cron-cpu-window-partition-20261227-3d784d3e` | Competing partition approach superseded by exact-slot recovery. |
+| #1479 | `fix/cloudflare-scheduled-cpu-retry-diagnostics-20261227` | `52378e9e31ce0f94331bb69e480b4d7a6b513e02` | `archive/recycle-bin/2026-12/branch-fix-cloudflare-scheduled-cpu-retry-diagnostics-20261227-52378e9e` | Retry/diagnostics alternative superseded by exact missing-slot recovery. |
+| #1480 | `fix/cloudflare-scheduled-cpu-analytics-retry-20261227` | `11021bc17bf4eca0d5f6c603c9799bc5a02768e7` | `archive/recycle-bin/2026-12/branch-fix-cloudflare-scheduled-cpu-analytics-retry-20261227-11021bc1` | Analytics retry alternative superseded by bounded exact-slot recovery. |
+| #1481 | `fix/cloudflare-partitioned-cpu-window-retry-20261227` | `4c66eb7ceb7ebad8ac20cf9f25a6bc71ba572a0e` | `archive/recycle-bin/2026-12/branch-fix-cloudflare-partitioned-cpu-window-retry-20261227-4c66eb7c` | Earlier PR head on a reused source branch; exact snapshot preserved. |
+| #1482 | `fix/cloudflare-cpu-partitioned-buffer-diagnostics-20261227` | `038c53e5a69f3970334589d0a061c3e4c1d54bdd` | `archive/recycle-bin/2026-12/branch-fix-cloudflare-cpu-partitioned-buffer-diagnostics-20261227-038c53e5` | Existing exact-SHA archive ref independently verified; now registered. |
+| #1484 | `fix/cloudflare-partitioned-cpu-window-retry-20261227` | `3a4ce8c0867b404408075d45e61a18de4752c388` | `archive/recycle-bin/2026-12/branch-fix-cloudflare-partitioned-cpu-window-retry-20261227-3a4ce8c0` | Later PR head on the reused source branch; superseded by exact Observability recovery. |
+| #1485 | `release/marker-targeted-cpu-recovery-20261227` | `221d6b9ed33a71b7e893382d5d812e97b79eecab` | `archive/recycle-bin/2026-12/branch-release-marker-targeted-cpu-recovery-20261227-221d6b9e` | Superseded marker-only trigger; PR #1486 is the merged trigger. |
+| #1487 | `release-marker/targeted-cpu-readback-20261227` | `f73c7c39d20a4591d0d8ad14fa98d0ed30ccddd8` | `archive/recycle-bin/2026-12/branch-release-marker-targeted-cpu-readback-20261227-f73c7c39` | Superseded marker-only trigger; PR #1486 is the merged trigger. |
+| #1488 | `fix/retry-targeted-cpu-slot-read-20261227` | `5beac6d3537e62b1c5a81dffb91abe1a791e61a3` | `archive/recycle-bin/2026-12/branch-fix-retry-targeted-cpu-slot-read-20261227-5beac6d3` | Earlier targeted-slot retry candidate superseded by exact-minute/Observability recovery. |
+| #1491 | `fix/narrow-targeted-cpu-window-20261227` | `0df9200ea8456ad23729bbdcb3c021fbf6b44dbb` | `archive/recycle-bin/2026-12/branch-fix-narrow-targeted-cpu-window-20261227-0df9200e` | Narrow GraphQL alternative superseded by exact Workers Observability recovery. |
+| duplicate working branch | `fix/cloudflare-scheduled-cpu-graphql-ordering-20261227` | `55e6498d355aa841123b38f1fde53fd8b6e773c1` | `archive/recycle-bin/2026-12/branch-fix-cloudflare-scheduled-cpu-graphql-ordering-20261227-55e6498d` | Duplicate chronological-ordering branch; same change is included in merged PR #1490 and deployed in v473. |
+
+## Protection after this archive
+
+- PR #1493's separate Account Analytics token path remains parked and protected for owner review; it was not archived because it is a distinct credential alternative.
+- Merged release/recovery source branches #1483, #1490, #1492, #1494 and #1495 remain protected as deployed release evidence. The release branch itself is protected.
+- Original source refs for every entry above remain intact, including refs whose current head had advanced beyond the archived PR head. PR #1481 and #1484 reused the same original source ref; both exact PR heads are preserved separately.
+- No permanent deletion, source-ref movement, force-update or rewrite was performed. No production Worker/Workflow/Cron/D1/KV resource or public Moltbook activity was changed by this archive operation.
+
+---
+
 # Recycle-bin archive entries — 2026-12-27T09:01:30Z
 
 The following closed PR heads have been snapshotted to archive refs and independently read back at the exact same SHA. **Original source refs are retained; no deletion, movement, force-update or rewrite was performed.**
