@@ -1905,6 +1905,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     expectedHeartbeatId + '?simple=true');
   assert.equal(observabilityQueries[0].view, 'invocations');
   assert.equal(observabilityQueries[0].limit, 10);
+  assert.equal(observabilityQueries[0].dry, true);
   assert.deepEqual(observabilityQueries[0].parameters.filters, [
     { key: '$metadata.service', operation: 'eq', type: 'string', value: 'rusty-moltbook-live' },
     { key: '$metadata.origin', operation: 'eq', type: 'string', value: 'scheduled' },
