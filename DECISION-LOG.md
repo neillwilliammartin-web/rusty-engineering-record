@@ -1,3 +1,15 @@
+## 2026-12-27T11:48:04.108Z UTC — Profile B discovery-scan no-progress defect reproduced on v473
+
+- Natural Profile B instance `rusty-online-20261227114500000` completed on Worker v473 / version `cacfde78-3218-41df-8236-c13ebf302b74`, Workflow version `f387882c-deac-4e06-bccd-44f2fba81feb`. Final status `completed-with-holds`; 26 steps; `lastRun.status=partial`; `activeRun=null`.
+- Protected discussion discovery completed 7/7 sources. Later research continuation `rusty-online-20261227114500000:23:notification-page:no-unit-1` returned `incomplete` with work unit and next work unit both `discussion-discovery:scan-1798371000000-b`; 0 conversations checked, 0 deferred, no jobs or draft outcomes. Final reason `workflow-research-phase-not-checkpointed`.
+- This is the second consecutive natural Profile B instance with the same no-progress discovery-scan symptom (10:45 and 11:45). It is distinct from Profile A's discussion-candidate no-progress path, which now has one natural checkpoint success at 11:15.
+- Scheduled invocation independently verified by a narrow Workers Observability query: exact heartbeat ID, Cron `15,45 * * * *`, scheduled event, outcome `ok`, Worker v473, CPU 5 ms. Notifications persisted 5/5 and cursor advanced; one reply draft accepted/queued; public writes 0.
+- Existing uncertain reply was only read back. It remains visible-unverified, challenge-quarantined (`challenge-solution-failed-local-checks`, three local checks, no answer submission), with no rendered green badge. New public submit was safely deferred for insufficient immediate readback reserve. No resend.
+- **Decision:** investigate the discovery-scan phase/continuation state transition in the exact deployed v473 source before patching. Build a single focused candidate only after the root cause is established and a regression can prove: after all 7 protected discovery sources complete, no-progress work is checkpointed/deferred safely; notifications continue; no same-wake duplicate scan or fourth thread read; budget limits and public-action gates remain unchanged. Do not mark the existing research fix as covering this separate path.
+- No production change, D1/KV mutation, manual/synthetic heartbeat, public POST, challenge replay, model/secret/Cron/resource-limit change. Next natural live observation is 12:15 Profile A.
+
+---
+
 ## 2026-12-27T09:58:24.641Z UTC — one bounded Observability read per release
 
 - Controlled release #52091050123 reached the exact Workers Observability fallback after GraphQL's three zero-match retries. The runner's Observability request succeeded, proving the existing GitHub Cloudflare token has the required read access, but the query reported 640,712 rows / 35,501,296 bytes and exceeded the candidate's 10,000,000-byte cap. It failed closed before record parsing; no upload or promotion occurred.
