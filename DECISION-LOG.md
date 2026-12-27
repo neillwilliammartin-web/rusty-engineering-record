@@ -1,3 +1,10 @@
+## 2026-12-27T09:05:44.980Z — correct closing-parenthesis escapes in CPU count assertions
+
+- PR #1472's diagnostic test was reviewed before its full Source CI completed. Both new regexes escaped the opening parenthesis correctly but double-escaped the closing parenthesis. Corrected both to match the actual diagnostic text.
+- This is test syntax only. The production release guard still requires exactly 96 expected Cron samples and continues to fail closed on incomplete data.
+
+---
+
 ## 2026-12-27T08:55:39Z — implement the scheduled Cron CPU GraphQL split
 
 - Implemented in source commit `9a2cef4aea50d9bdc88e5211c50acf633ebae56e`: the account-wide GraphQL query no longer requests `workersInvocationsScheduled`; a second dedicated query fetches that field and merges it only after both responses are error-free and each identifies exactly one account.
