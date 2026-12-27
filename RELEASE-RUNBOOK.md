@@ -379,3 +379,8 @@ This is not an isolated-success auto-promotion shortcut. Production still requir
 
 ### Partitioned scheduled CPU history — 27 December 2026
 The 48-hour natural Cron baseline is read as two adjacent, non-overlapping 24-hour windows. Each window must independently contain all 48 expected :15/:45 slots. The two sets are then combined and the existing evaluator still verifies 96 total unique slots, exact Worker, successful status, correct Cron, timestamps and CPU thresholds. Any incomplete half fails closed; never treat 47/48 as acceptable or fill a missing sample.
+
+
+## 27 December 2026 — targeted readback for missing scheduled CPU rows
+
+When a 24-hour scheduled Cron query returns fewer rows than its exact expected :15/:45 slots, the verifier calculates the missing slot(s) from the actual returned records. It may perform a bounded read-only query for each uniquely identified missing slot using a narrow ±30-minute window (maximum four missing slots per 24-hour partition). It must receive exactly one actual record matching the scheduled minute. That record is then subjected to the same original 48-hour datetime bounds, script identity, successful status, exact Cron and CPU-value validation as every other row. No synthetic row or partial acceptance is permitted; zero or multiple matches, ambiguous slots, GraphQL errors or any final total below 96/96 stop the release.
