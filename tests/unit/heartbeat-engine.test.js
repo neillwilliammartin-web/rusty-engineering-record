@@ -5354,6 +5354,7 @@ test('a failed scheduled-post first pass is terminal and yields to a notificatio
   await Promise.all([post, notification].map(item => h.ports.storage.saveJob(item)));
   const ports = {
     ...h.ports,
+    firstPassOnly: true,
     ideaRepository,
     ideaCards,
     writing,
