@@ -5065,3 +5065,11 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - **Archive ref:** `archive/recycle-bin/2026-12/branch-release-marker-trigger-pr1499-pr1500-20261227-eb5939fe`.
 - **Independent verification:** archive ref and original source ref both read back to `eb5939fe6771e2894d157ce14f7827e02eb9f4cc`; exact match confirmed.
 - **Disposition:** archive snapshot only. No original ref deleted, moved, rewritten, or force-updated. No production/runtime action.
+
+
+## 2026-12-27T21:07:12Z — PR #1497 head snapshot retained; branch-ref mismatch (NOT certified archive)
+
+- PR #1497 (“Defer Profile B discovery continuation cleanly”) is closed and merged (2026-12-27T11:55:38Z). PR-head SHA: `f7d4785fd6e5148c70647a18c2550373b8220d04`.
+- A snapshot ref was created at that exact PR-head SHA: `archive/recycle-bin/2026-12/branch-pr1497-profile-b-deferred-discovery-status-20261227-f7d4785f`.
+- **Verification exception:** the current original branch `fix/profile-b-deferred-discovery-status-20261227-r2` now resolves to `0f265dc6909168000d7cf9973105a1962354897b`, not the PR-head SHA. The archive snapshot itself resolves correctly to the PR-head SHA, but the required archive/original/PR-head three-way match failed.
+- **Disposition:** keep this snapshot clearly marked unverified/quarantined; do not count it as a certified recycle-bin archive until the ref history/lifecycle discrepancy is explained. Original branch was not changed. No deletion, move, force-update, or rewrite.
