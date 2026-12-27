@@ -1199,6 +1199,14 @@ test('does not create new discussion jobs when the shared comment queue already 
     ownAgentName: 'Rusty',
     repository: {
       ...repository,
+      async getBudgetSnapshot() {
+        return { status: 'available', committed: 0, pending: 0, uncertain: 0, limit: 50, remaining: 50 };
+      },
+      async getCommunityActionBudgetSnapshot() {
+        return { status: 'available', buckets: { ordinary_comment: {
+          committed: 0, pending: 0, uncertain: 0
+        } } };
+      },
       async listOpenJobs() {
         return Array.from({ length: 50 }, (_, index) => ({
           id: 'queued-comment-' + index,
