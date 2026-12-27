@@ -7513,3 +7513,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - PR associations: #1428 merged; #493 merged; #1450 closed-unmerged; #444 closed-unmerged; #497 merged; #1458 and #1457 both merged on the shared public-readback-reserve branch; #492 merged; #935 closed-unmerged; #488 closed-unmerged; #434 merged.
 - Preserve closed-unmerged originals #1450/#444/#935/#488 despite exact snapshots. Current public-readback-reserve branch equals later merged #1458 head ee37bf03; it is 16 commits ahead of older merged #1457 head aec14368, with no unmerged tail beyond #1458. The #492 public-write-diagnostics branch equals its merged PR head and archive exactly; this corrects older register statements claiming two unique source-only commits. #1428/#493/#497/#434 are also exact current-tip snapshots.
 - No original-ref changes/deletions/rewrites, no new archive refs, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:01:18.589Z UTC — fix/ discussion recovery and editorial SLO audit, batch 8 (10 branches)
+
+- Ten fix branches screened. PRs #1039, #432, #1430, #403, #404/#407 (shared head), #410, #461, #491 and #494 were matched. #491/#494 are merged; the other PRs are closed-unmerged.
+- All ten current branch tips match their recorded PR heads exactly (**10/10, zero unique commits ahead**). The two SLO aliases #404/#407 share the same head. #1430 was superseded by merged #1431, but its closed PR-head evidence remains retained.
+- **Correction:** the older register statement that `fix/rusty-editorial-score-guard-20261216` has two commits ahead / one behind merged #494 is not supported by the current live comparison; it now equals #494's PR head exactly. Preserve as merged-source evidence, but do not describe a unique current tail. #491 is also exact to its merged PR head.
+- Preserve all closed-unmerged branches and shared-head SLO evidence. No new archive refs or original-ref changes/deletions. No production/Cloudflare/D1/KV/Worker/Workflow or public Moltbook activity.
