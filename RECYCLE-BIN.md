@@ -7894,3 +7894,18 @@ Continue with the next original `fix/` branches after `fix/rusty-preserve-comple
 - Preserve the three unique tails (#1470, #1478, #1474); do not replace them with PR-head snapshots or revive their retry/partition alternatives. Closed-unmerged branches remain protected as historical evidence even where superseded.
 - No-PR branches #fix/cloudflare-cron-cpu-per-window-retry-20261227 and #fix/cloudflare-cron-cpu-window-partition-20261227-v2 remain protected for distinct six-commit retry and five-commit release-gate/runbook/reserve-verifier histories. No new archive refs or source-ref changes.
 - No Cloudflare API experiments, Worker/runtime changes, D1/KV changes, Workflow dispatch, production activity or public Moltbook activity.
+
+
+## 2026-12-27T23:17:09.120Z UTC — fix/ Profile B, profile-check and public-action identity audit (8 branches)
+
+- Eight live refs screened after the post-slot/CI batch. `fix/rusty-profile-b-visibility-and-budget-reporting-20261220` (`8373df71cda00eaaa9246dc698c8f65301caeb3d`) is merged PR #932; register says prior exact archive verification, but this pass did not locate the alias for a fresh readback. Retain original.
+- `fix/rusty-profile-check-summary-carry-forward-20261227` (`019fe46cb4f50ed53f3946cdb7e0956d02bff693`) has an existing archive ref independently re-read at exact SHA. Retain original.
+- `fix/rusty-profile-check-wake-slot-20261227` (`7a4d1ba848b27846ffe2bc30a53b27a87fb86a0e`) is merged PR #1451 but has five source-only commits and distinct heartbeat/coordinator/test changes; preserve tail. Register records archive PASS, but alias was not resolved in this pass.
+- Preserve cooldown branches: #445, #447 and #448 are all closed-unmerged; no archival.
+- `fix/rusty-public-action-event-identity-20261227` (`920814c54d8777ae24b0667b527359bad0a379ae`) has only a source-retained register entry and no established PR/supersession in this pass; preserve.
+- `fix/rusty-public-action-event-ids-20261227` (`5ed85eee4a2c30ef33a7d02902270b5d61c4a1d2`) equals merged PR #1434's merge commit (PR head is the distinct two-comment-continuations-v2 branch). Register says its archive is exact, but alias not located for a fresh readback; preserve original.
+- No new archive refs. No original branch refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
+
+## Next safe step
+
+Continue after `fix/rusty-public-action-event-ids-20261227` with the next original refs. Keep unresolved archive aliases and no-PR candidates protected until independent proof is obtained.
