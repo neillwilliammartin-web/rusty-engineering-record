@@ -1,3 +1,8 @@
+## RUSTY-20261227-009 — 2026-12-27T02:32:30Z — constrain CPU fixture to the requested 24-hour interval
+
+- **CI finding:** the explicit Workflow event fixture is now present, but the GraphQL test helper still emits its default 96 half-hour CPU samples (48 hours) while the reserve-gate request covers exactly 24 hours (48 samples). The production verifier correctly rejects the extra rows.
+- **Decision:** provide exactly 48 Worker CPU samples for the 24-hour baseline. Keep the real 48 natural Cron slots and all Workflow execution evidence requirements.
+- **Safety:** test-only adjustment; no production changes, D1 writes, public activity, or deployment.
 ## RUSTY-20261227-008 — 2026-12-27T02:31:00Z — provide explicit Workflow analytics events in reserve-gate fixture
 
 - **CI finding:** the exact-date fixture reached the Workflow CPU check, but the helper supplied no Workflow execution events for the selected window. The production verifier correctly refuses to accept an errored Workflow without complete execution-event evidence.
