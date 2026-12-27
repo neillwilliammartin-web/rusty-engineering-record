@@ -108,7 +108,7 @@ const EXPECTED_WORKFLOW_NAME = 'rusty-research-workflow';
 const EXPECTED_WORKER_SCRIPT_NAME = 'rusty-moltbook-live';
 const EXPECTED_CRON_SCHEDULE = '15,45 * * * *';
 const MAX_OBSERVABILITY_RECOVERIES_PER_RELEASE = 1;
-const MAX_OBSERVABILITY_QUERY_ROWS = 1_250_000;
+const MAX_OBSERVABILITY_QUERY_ROWS = 1_000_000;
 const MAX_OBSERVABILITY_QUERY_BYTES = 50_000_000;
 export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
   Object.freeze({
@@ -484,7 +484,35 @@ function expectedRustyHeartbeatId(scheduledAt) {
 async function recoverScheduledCpuSlotFromObservability(fetchImpl, headers, accountId, scheduledAt) {
   const expectedSlot = Math.floor(scheduledAt / 60_000);
   const heartbeatId = expectedRustyHeartbeatId(scheduledAt);
-  const lookupUntil = scheduledAt + 60_000;
+  const workflowInstanceUrl = CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
+    '/workflows/' + encodeURIComponent(EXPECTED_WORKFLOW_NAME) + '/instances/' +
+    encodeURIComponent(heartbeatId) + '?simple=true';
+  let workflowInstance;
+  try {
+    workflowInstance = await requestCloudflareJson(fetchImpl, workflowInstanceUrl, {
+      method: 'GET',
+      headers
+    }, 'exact Workflow instance start lookup');
+  } catch (error) {
+    throw new Error(
+      'Cloudflare Workflow exact-instance lookup for ' + heartbeatId +
+      ' failed; the GitHub Cloudflare API token may require Workflows Read permission. ' +
+      error.message
+    );
+  }
+  const workflowInstanceStartMs = Date.parse(workflowInstance?.result?.start ?? '');
+  const workflowInstanceScheduledAt = Date.parse(workflowInstance?.result?.params?.scheduledAt ?? '');
+  requireCondition(
+    workflowInstance?.success === true &&
+    workflowInstance?.result?.params?.heartbeatId === heartbeatId &&
+    workflowInstanceScheduledAt === scheduledAt &&
+    Number.isFinite(workflowInstanceStartMs) &&
+    workflowInstanceStartMs >= scheduledAt &&
+    workflowInstanceStartMs < scheduledAt + 60_000,
+    'Cloudflare Workflow instance start did not match exact Rusty heartbeat ' + heartbeatId + '.'
+  );
+  const lookupFrom = workflowInstanceStartMs - 1_000;
+  const lookupUntil = workflowInstanceStartMs;
   const url = CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
     '/workers/observability/telemetry/query';
   let response;
@@ -494,16 +522,16 @@ async function recoverScheduledCpuSlotFromObservability(fetchImpl, headers, acco
       headers,
       body: JSON.stringify({
         queryId: 'rusty-scheduled-cpu-' + heartbeatId,
-        timeframe: { from: scheduledAt, to: lookupUntil },
+        timeframe: { from: lookupFrom, to: lookupUntil },
         view: 'invocations',
-        limit: 50,
+        limit: 10,
         dry: true,
         parameters: {
           datasets: ['cloudflare-workers'],
           filters: [
             { key: '$metadata.service', operation: 'eq', type: 'string', value: EXPECTED_WORKER_SCRIPT_NAME },
             { key: '$metadata.origin', operation: 'eq', type: 'string', value: 'scheduled' },
-            { key: 'heartbeatId', operation: 'eq', type: 'string', value: heartbeatId }
+            { key: '$metadata.message', operation: 'eq', type: 'string', value: EXPECTED_CRON_SCHEDULE }
           ],
           filterCombination: 'and'
         }
@@ -567,7 +595,8 @@ async function recoverScheduledCpuSlotFromObservability(fetchImpl, headers, acco
   requireCondition(
     Math.floor(invocationTimestamp / 60_000) === expectedSlot &&
     Math.floor(scheduledTimeSeconds / 60) === expectedSlot &&
-    Math.floor(workflowScheduledTime / 60_000) === expectedSlot,
+    Math.floor(workflowScheduledTime / 60_000) === expectedSlot &&
+    Math.abs(workflowInstanceStartMs - invocationTimestamp) <= 1_000,
     'Workers Observability timestamps did not match exact scheduled minute ' + heartbeatId + '.'
   );
   requireCondition(typeof scriptVersionId === 'string' && scriptVersionId.length > 0 && cpuTimeMs < 10,
