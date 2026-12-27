@@ -1581,3 +1581,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Independent GET-only Cloudflare queries returned 48/48 in both exact 10-minute-buffer windows and both 30-minute-buffer windows. This shows the connected read context has complete rows but does not prove why the GitHub release credential returns one fewer row.
 - Decision: use a 30-minute ingestion buffer and add exact per-window bounds, received/valid counts and missing-slot diagnostics. Keep the 48-hour window, 96 required slots, 48/48 per chunk, final uniqueness/status/script/Cron/timestamp/CPU checks and all resource/deployment gates unchanged. No retry loop, substitution, tolerance or CPU threshold change.
 - No Worker runtime/configuration, production D1/KV, Workflow, Cron, model, secret, plan or public-action policy changes. No heartbeat replay, public action, direct upload, restart or pause.
+
+
+## 2026-12-27T09:19:46.072Z — bounded per-window retries added to the 30-minute buffered CPU check
+
+- The partitioned release run returned 47/48 rows in its second 24-hour window and stopped before upload. The exact missing slot was not exposed by the prior gate.
+- The follow-up now combines the 30-minute ingestion buffer with up to five read-only attempts per 24-hour chunk, 30 seconds apart. Each attempt logs sanitized exact window bounds, received/valid/unique counts, missing slots, duplicate slots and GraphQL-error count.
+- Both halves must independently return 48/48 expected slots. The combined 96 slots still pass the existing exact Worker identity, successful status, :15/:45 Cron, timestamp, uniqueness and CPU-threshold checks. Persistent gaps fail closed after the fifth read of the affected half.
+- Retries apply only to the dedicated read-only Cloudflare GraphQL query in release preflight. They do not apply to Moltbook public POSTs, challenge submissions or any Worker runtime operation. No sample substitution, threshold change, production write, migration, Cron/Workflow/model/secret change or public-action policy change.
+- The 30-minute buffer is a conservative safeguard, not a proven root cause. Independent connected Cloudflare reads returned complete 48/48 windows, while the release runner saw 47/48; exact discrepancy remains under investigation.
