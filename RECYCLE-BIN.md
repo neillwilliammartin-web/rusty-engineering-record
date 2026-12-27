@@ -7813,3 +7813,17 @@ Continue the next original `fix/` branches after `fix/rusty-heartbeat-import-tim
 - Current source versus PR heads: #349 exact; #347 exact to its own head and one commit ahead of older #345; #343 is six commits ahead of its merged head; #344/#350/#351/#680 exact; #366 is three commits ahead; #521/#530 exact. Existing archive snapshots already cover the checked source tips; no new archive refs created.
 - Preserve #343's six-commit post-merge tail and #366's three-commit closed-unmerged tail. Keep all other closed-unmerged branches protected unless independently proven superseded. #344/#347/#345 work is documented as superseded by merged #350; #351 is retained as closed-unmerged evidence. Specialist-AI #521/#530 remains inert historical work because it conflicts with the standing Gemma 4 26B default; do not reactivate it. #680 and #350 are merged and exact-snapshotted.
 - No original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:15:11.995Z UTC — fix/ recovery, held-follow and integrated-candidate audit (6 branches)
+
+- `fix/rusty-heartbeat-recovery-20261214-clean` current tip `06261df09e9161e87f453819640fe0c5a992fe80` is 28 commits ahead / 1 behind merged PR #322 and includes unique workflow, verification, notification and replay-test changes. Preserve; its existing historical archive does not cover the live tail.
+- `fix/rusty-held-follow-job-dedup-20261216b` current tip `37c54f835a88d55e6009d2da0af6977bfca30b6e` matches both existing archive aliases exactly; both refs independently read back at that SHA. PR #501 is merged. Original retained.
+- `fix/rusty-held-follow-job-dedup-20261216` current tip `a8e7c85d4c202c2b750ccb9aa8f8acbb2d98a638` matches closed-unmerged PR #500 and has five source-only commits relative to merged #501; preserve.
+- `fix/rusty-independent-challenge-parses-20261216` current tip `75485fc7c9fd635aaeec2e13c2c315a20d78eedd` matches both existing archive aliases exactly; both refs independently read back at that SHA. PR #560 is merged. Original retained.
+- `fix/rusty-integrated-quality-inbox-research-20261215` (`9d3b8bd7f1447eba95e75e21a84608429ad7166d`, PR #453) and `fix/rusty-integrated-release-20261215` (`6c4f16a52e5d6528715a95c382369cd9044dea9b`, PR #455) are closed-unmerged; preserve both.
+- No new archive refs. No original branch refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
+
+## Next safe step
+
+Continue from `fix/rusty-integrated-release-20261215` through the next original branch names in the same cursor page. Keep unique recovery tails and closed-unmerged candidates protected; do not treat a historical snapshot as retirement approval.
