@@ -1,3 +1,16 @@
+## 2026-12-27T11:59:53.650Z UTC — Profile B deferred-discovery fix released as Worker v475; live acceptance pending
+
+- PR #1497 merged exact tested head `f7d4785fd6e5148c70647a18c2550373b8220d04` into base `6974238b2d28caf36392071fc5241946db68dda9`; merge commit `05dcd3dd38d692b0ad52c4a201b2c78a957639e4`. PR #1496 was closed unmerged and preserved; no open PRs remain.
+- Controlled release #52104751457 (run 733) succeeded. Source CI #52104751423, first-pass writing #52104751422, offline CPU profile, exact owner/head authorization, immutable artifact, offline proof, production/staging dry-runs, no-D1-write/migration, Free/D1 reserve, idle, staging and final deployment gates passed.
+- Cloudflare confirms Worker **v475**, version `b58e18ad-4122-42a9-9d68-ff1a5e728f1e`, deployment `0d2ba2db-a4af-48e0-8fac-9020634ede0c`, **100% traffic**. Version tag/annotation matches exact merge SHA. Deployed `index.js` SHA-256 `93706a10da5e5da057a484c26ab128e1ee1b1837b18bf9a6a81b8fa82e368d28`, matching the approved artifact. Source map SHA-256 `13d501050a27ef232e1f791a106a1fa4dc025bfa39bff64ecc4f20ec14828898`; archive SHA-256 `38a2e4c5e7d94d34140784e4aae039f1139b28527de4a794515266f02684ce91`.
+- Existing Workflow resource ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8` preserved; new version `a643acb7-50fa-4ebd-bc63-e904bbdb60c5`; class `RustyResearchWorkflow`; 1,024-step limit and three-day success/error retention preserved. Worker bindings and settings unchanged, test mode false. Cron remains `15,45 * * * *`.
+- Free reserve at release: Workers AI 373.09 / 10,000 neurons (estimated 9,626.91 remaining; protected reserve 3,179); requests 70 / 100,000 (estimated 99,930 remaining; protected reserve 25,000); projected Workflow steps 2,352 / 3,000 with 48-step working headroom. Planned 50 subrequests/instance uses the full 50-request ceiling; do not add retries or extra calls.
+- Strict 48-hour scheduled CPU baseline passed 96/96; median 4.423 ms, p95 8.55 ms, max 13.802 ms. The missing 07:45 slot was recovered by one bounded Observability query: exact heartbeat, 4 ms CPU, 924,244 rows / 38,178,248 bytes (under 50 MB). This is pre-activation baseline only; post-v475 Cron CPU must be observed naturally.
+- The code fix changes only the coordinator's status classification: a budget-deferred discovery search now remains `deferred`, so the same-wake post-notification research finalizer is skipped while notifications still run. Profile B's 7 protected sources, optional budget, 3 fresh-thread reads, public-action limits, readback reserve and all challenge safeguards are unchanged.
+- **Operational validation is pending.** Next natural checks: 12:15 Profile A, then 12:45 Profile B. Verify actual Worker version on each. At 12:45 confirm the final search can remain deferred without same-wake finalisation, notifications still process, `activeRun=null`, and no fabricated checkpoint or public write occurs.
+- No production D1/KV row write or migration, no manual/synthetic heartbeat, no public POST, no challenge replay, no direct upload or automatic rollback. Canva dashboard remains UNVERIFIED pending all-nine-page reconciliation and preview; recycle bin unchanged.
+
+---
 # Current production and public-readback note — 27 December 2026, 09:58 UTC
 
 ## 2026-12-27T09:58:29.241Z — current checkpoint: production v471, analytics credential gate held
