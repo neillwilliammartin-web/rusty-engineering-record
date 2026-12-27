@@ -1576,7 +1576,7 @@ async function expireNotificationReplyWorkBatch(repository, notifications, check
   return result;
 }
 
-function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null) {
+function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null, firstPassOnly = false) {
   if (isNotificationReplyExpired(
     notificationReceivedAt ?? job?.payload?.notificationReceivedAt,
     checkedAt
@@ -1588,16 +1588,98 @@ function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null
     };
   }
   if (!['held', 'deferred'].includes(job?.state)) return null;
-  // Public reply drafts are first-pass-only. A saved failed/in-progress draft
-  // is never regenerated on a later heartbeat or after a UTC reset.
-  return {
-    allowed: false,
-    reason: 'draft-first-pass-only-terminal',
-    attemptsToday: Number(job?.payload?.draftAttemptCount ?? 0)
-  };
+  if (firstPassOnly) {
+    return {
+      allowed: false,
+      reason: 'draft-first-pass-only-terminal',
+      attemptsToday: Number(job?.payload?.draftAttemptCount ?? 0)
+    };
+  }
+  const attemptsRecorded = Number(job?.payload?.draftAttemptCount ?? 0);
+  const currentDay = checkedAt.slice(0, 10);
+  const recordedDay = job?.payload?.draftDayUtc;
+  if (job?.payload?.draftOutcome === 'attempt-started') {
+    const startedAt = Date.parse(job.payload?.draftAttemptStartedAt ?? '');
+    const checkedMs = Date.parse(checkedAt);
+    const startedDay = typeof recordedDay === 'string'
+      ? recordedDay
+      : Number.isFinite(startedAt) ? new Date(startedAt).toISOString().slice(0, 10) : null;
+    if (startedDay === currentDay) {
+      if (!Number.isFinite(startedAt) || !Number.isFinite(checkedMs) || checkedMs - startedAt < 25 * 60 * 1000) {
+        return { allowed: false, reason: 'draft-attempt-in-progress', attemptsToday: attemptsRecorded };
+      }
+      // The prior Worker may have crashed during one of its repairs. Its exact
+      // inference count is unknown, so do not risk exceeding today's three-call
+      // budget; the saved notification becomes retryable after UTC reset.
+      return { allowed: false, reason: 'draft-attempt-outcome-unknown-until-next-utc-day', attemptsToday: attemptsRecorded };
+    }
+  }
+  // Older releases mislabelled resource exhaustion and output truncation as
+  // content rejection. These failures were pre-publication and can be retried
+  // after the UTC day changes, but never repeatedly during the exhausted day.
+  const legacyMissingProof = job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
+    job.payload?.draftFailureReason === 'ai-writing-proof-missing';
+  const legacyResourceFailure = job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
+    job.payload?.draftOutcome === 'content-rejected' &&
+    ['ai-daily-neuron-quota-exhausted', 'neuron-budget-reservation-denied', 'exhausted'].includes(job.payload?.draftFailureReason);
+  const legacyOutputLimited = job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
+    job.payload?.draftOutcome === 'content-rejected' &&
+    job.payload?.draftFailureReason === 'ai-response-output-limited';
+  const resourceExhausted = job.reason === NOTIFICATION_DRAFT_RESOURCE_EXHAUSTED_REASON || legacyResourceFailure;
+  const safelyRejectedDraft = job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
+    job.payload?.draftOutcome === 'content-rejected' &&
+    ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'reply-format-check-failed', 'notification-reply-incomplete-or-too-long', 'writing-quality-rejected'].includes(job.payload?.draftFailureReason);
+  // A single migration retry is allowed for v3 saved drafts after the Gemma
+  // provider contract and editorial policy changed. This is not a general
+  // retry: resource exhaustion and deliberate skips remain deferred until safe.
+  const policyUpgradeFailure =
+    (job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
+      job.payload?.draftOutcome === 'content-rejected' &&
+      ['writing-quality-rejected', 'notification-reply-incomplete-or-too-long'].includes(job.payload?.draftFailureReason)) ||
+    (job.reason === NOTIFICATION_DRAFT_RETRYABLE_REASON &&
+      job.payload?.draftOutcome === 'transient-failure' &&
+      ['writing-quality-rejected', 'notification-reply-incomplete-or-too-long'].includes(job.payload?.draftFailureReason)) ||
+    (job.reason === NOTIFICATION_DRAFT_DAILY_CAP_REASON &&
+      ['ai-provider-error', 'TypeError', 'ai-request-failed'].includes(job.payload?.draftFailureReason));
+  // Keep the one-time v5 upgrade narrow: known quality/format failures only,
+  // including the explicitly retryable state; never migrate arbitrary transient
+  // failures, resource exhaustion, expired notifications or uncertain writes.
+  const policyUpgradeRecovery = POLICY_UPGRADE_FROM_VERSIONS.has(job.payload?.draftPolicyVersion) &&
+    job.payload?.draftPolicyRecoveryVersion !== CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION &&
+    policyUpgradeFailure;
+  if (policyUpgradeRecovery) {
+    const attemptsToday = recordedDay === currentDay
+      ? Number(job.payload?.draftAttemptCount ?? 0) : 0;
+    if (!Number.isInteger(attemptsToday) || attemptsToday < 0 ||
+        attemptsToday >= MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY) {
+      return { allowed: false, reason: 'daily-draft-attempt-limit-reached', attemptsToday };
+    }
+    return { allowed: true, reason: 'draft-policy-upgrade-recovery', attemptsToday };
+  }
+  if (job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
+      !legacyMissingProof && !legacyResourceFailure && !legacyOutputLimited && !safelyRejectedDraft) {
+    return { allowed: false, reason: 'draft-content-rejected-terminal', attemptsToday: Number(job.payload?.draftAttemptCount ?? 0) };
+  }
+  if (![NOTIFICATION_DRAFT_RETRYABLE_REASON, NOTIFICATION_DRAFT_DAILY_CAP_REASON].includes(job.reason) &&
+      !legacyMissingProof && !legacyResourceFailure && !legacyOutputLimited &&
+      !resourceExhausted && !safelyRejectedDraft) return null;
+  if (resourceExhausted || legacyOutputLimited) {
+    if (!recordedDay || recordedDay === currentDay) {
+      return { allowed: false,
+        reason: resourceExhausted ? 'resource-exhausted-until-next-utc-day' : 'output-limited-until-next-utc-day',
+        attemptsToday: Number(job.payload?.draftAttemptCount ?? 0) };
+    }
+  }
+  const attemptsToday = recordedDay === currentDay
+    ? Number(job.payload?.draftAttemptCount ?? 0) : 0;
+  if (!Number.isInteger(attemptsToday) || attemptsToday < 0 ||
+      attemptsToday >= MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY) {
+    return { allowed: false, reason: 'daily-draft-attempt-limit-reached', attemptsToday };
+  }
+  return { allowed: true, attemptsToday };
 }
 
-async function pendingNotificationsNeedingRecovery(records, repository, checkedAt) {
+async function pendingNotificationsNeedingRecovery(records, repository, checkedAt, firstPassOnly = false) {
   const recoverableReplacementReasons = new Set([
     'replaced-by-short-comment-draft',
     'replaced-by-incomplete-short-comment-draft'
@@ -1625,7 +1707,7 @@ async function pendingNotificationsNeedingRecovery(records, repository, checkedA
       result.push(notification);
       continue;
     }
-    const retry = inspectRejectedDraftRetry(linkedJob, checkedAt, notification.receivedAt);
+    const retry = inspectRejectedDraftRetry(linkedJob, checkedAt, notification.receivedAt, firstPassOnly);
     if (retry?.allowed === true && !['draft-content-rejected-terminal', 'notification-reply-expired'].includes(retry.reason)) {
       result.push(notification);
       continue;
@@ -1753,7 +1835,7 @@ async function saveRejectedDraftMarker({
   repository, previousJob, jobId, notificationId, currentPostId,
   notification, author, commentText, receivedAt, checkedAt,
   failureKind = 'transient', failureReason = 'draft-generation-failed', failureDiagnostics = null,
-  attemptAlreadyReserved = false, additionalAttempts = 0
+  attemptAlreadyReserved = false, additionalAttempts = 0, firstPassOnly = false
 }) {
   const currentDay = checkedAt.slice(0, 10);
   const attemptsBefore = previousJob?.payload?.draftDayUtc === currentDay
@@ -1765,16 +1847,22 @@ async function saveRejectedDraftMarker({
   const contentRejected = failureKind === 'content';
   const resourceExhausted = failureKind === 'resource';
   const attemptInProgress = failureReason === 'draft-generation-in-progress';
-  const finalForDay = !attemptInProgress;
-  // Keep a deferred marker only while this invocation is actively drafting.
-  // Every failed first-pass result is terminal and cannot become queue backlog.
-  const nextAttemptAt = attemptInProgress ? checkedAt : null;
+  const finalForDay = firstPassOnly
+    ? !attemptInProgress
+    : !attemptInProgress && (resourceExhausted || attemptCount >= MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY);
+  const nextUtcMidnight = new Date(Date.parse(`${currentDay}T00:00:00.000Z`) + 24 * 60 * 60 * 1000).toISOString();
+  const nextAttemptAt = firstPassOnly
+    ? (attemptInProgress ? checkedAt : null)
+    : finalForDay ? nextUtcMidnight : checkedAt;
   const marker = createJob({
     id: jobId,
     idempotencyKey: jobId,
     priority: 3,
-    state: attemptInProgress ? 'deferred' : 'failed',
-    reason: attemptInProgress ? NOTIFICATION_DRAFT_RETRYABLE_REASON : 'notification-draft-first-pass-only',
+    state: firstPassOnly && !attemptInProgress ? 'failed' : 'deferred',
+    reason: firstPassOnly && !attemptInProgress ? 'notification-draft-first-pass-only' :
+      resourceExhausted ? NOTIFICATION_DRAFT_RESOURCE_EXHAUSTED_REASON :
+        contentRejected ? NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON :
+          finalForDay ? NOTIFICATION_DRAFT_DAILY_CAP_REASON : NOTIFICATION_DRAFT_RETRYABLE_REASON,
     nextAttemptAt,
     kind: 'notification-reply',
     sourceId: currentPostId,
@@ -1859,7 +1947,8 @@ async function draftNotificationReplyWorkUnit({
   pendingRecord = null,
   expiredReplyJobIds = new Set(),
   summary,
-  getNotificationWritingContext
+  getNotificationWritingContext,
+  firstPassOnly = false
 } = {}) {
   if (!repository || typeof draftReply !== 'function' || !clock || typeof clock.now !== 'function' ||
       !notification || typeof notification !== 'object' || !summary ||
@@ -1890,7 +1979,7 @@ async function draftNotificationReplyWorkUnit({
   const replacementReasons = ['replaced-by-short-comment-draft', 'replaced-by-incomplete-short-comment-draft'];
   if (existingJob) {
     const retryCheckedAt = iso(clock.now()) ?? checkedAt;
-    const rejectedRetry = inspectRejectedDraftRetry(existingJob, retryCheckedAt, notification.receivedAt ?? receivedAt);
+    const rejectedRetry = inspectRejectedDraftRetry(existingJob, retryCheckedAt, notification.receivedAt ?? receivedAt, firstPassOnly);
     if (rejectedRetry) {
       if (!rejectedRetry.allowed) {
         if (rejectedRetry.reason === 'draft-first-pass-only-terminal' &&
@@ -2029,7 +2118,8 @@ async function draftNotificationReplyWorkUnit({
       draftAttemptsUsedBefore >= MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY) {
     throw new Error('notification-draft-attempt-budget-inconsistent');
   }
-  const maxRewriteAttempts = 0; // First-pass-only public reply drafting.
+  const remainingDraftAttempts = MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY - draftAttemptsUsedBefore;
+  const maxRewriteAttempts = firstPassOnly ? 0 : Math.max(0, remainingDraftAttempts - 1);
   // Preserve the previous QA result before the in-progress marker is
   // written. The next draft receives only structured diagnostics,
   // never the rejected draft text.
@@ -2050,7 +2140,7 @@ async function draftNotificationReplyWorkUnit({
     attemptMarker = await saveRejectedDraftMarker({
       repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
       notification, author, commentText: content.trim(), receivedAt, checkedAt: draftCheckedAt,
-      failureKind: 'transient', failureReason: 'draft-generation-in-progress'
+      failureKind: 'transient', failureReason: 'draft-generation-in-progress', firstPassOnly
     });
   } catch (error) {
   if (isD1DailyResourceLimitError(error)) throw error;
@@ -2352,6 +2442,7 @@ export function createMoltbookNotificationSynchronizer({
   maxCommentsPerPost = 100,
   maxNotificationItemsPerPost = maxCommentsPerPost,
   maxDraftsPerSync = 5,
+  firstPassOnly = false,
   // Queue-depth fields are report-only diagnostics, never drafting or publishing gates.
   maxPendingReplyJobs = maxDraftsPerSync,
   maxOutstandingReplyJobs = 15
@@ -2422,7 +2513,7 @@ export function createMoltbookNotificationSynchronizer({
       if (!listPending) throw new TypeError('notification post selection cannot read saved notification records');
       const pendingRecords = await listPending(500);
       if (!Array.isArray(pendingRecords)) throw new TypeError('saved notification records are invalid');
-      const recoverable = await pendingNotificationsNeedingRecovery(pendingRecords, repository, checkedAt);
+      const recoverable = await pendingNotificationsNeedingRecovery(pendingRecords, repository, checkedAt, firstPassOnly);
       const activePending = recoverable.filter(item =>
         !isNotificationReplyExpired(item?.receivedAt, checkedAt)
       );
@@ -2868,7 +2959,8 @@ export function createMoltbookNotificationSynchronizer({
         pendingRecord: notification,
         expiredReplyJobIds: new Set(),
         summary,
-        getNotificationWritingContext
+        getNotificationWritingContext,
+        firstPassOnly
       });
       const jobId = summary.replyJobIds.at(-1) ?? notification.replyJobId ?? null;
       const status = summary.replyJobsCreated > 0 ? 'queued'
@@ -3540,38 +3632,78 @@ export function createMoltbookNotificationSynchronizer({
         summary.pendingWork.push(`${summary.expiredNotifications} mentions older than 72 hours were expired without a reply.`);
       }
 
-      // Queue depth is diagnostic only: stale held/deferred work must never
-      // block current eligible inbox items. Reserve only against today's
-      // authoritative shared and notification-specific daily ledgers.
-      summary.notificationReplyQueueChecked = false;
-      summary.draftingPausedByBacklog = false;
-      summary.notificationReplyDraftBudget = 0;
-      try {
-        const sharedBudget = await getSharedCommentReplyBudget(repository, checkedAt);
-        const notificationBudget = await repository.getBudgetSnapshot('notificationReplies', checkedAt);
-        const notificationRemaining = Number(notificationBudget?.remaining);
-        if (sharedBudget.ok && Number.isSafeInteger(notificationRemaining) &&
-            notificationRemaining >= 0 && notificationBudget.status !== 'unknown' &&
-            notificationBudget.status !== 'temporarily-held') {
-          summary.notificationReplyDraftBudget = Math.max(0, Math.min(
-            3, maxDraftsPerSync, sharedBudget.remaining, notificationRemaining
-          ));
-        } else {
-          summary.warnings.push('A current public-action reservation could not be confirmed; notification replies were skipped for this wake.');
+      if (firstPassOnly) {
+        // Stale held/deferred work must never block current eligible inbox items.
+        // Reserve only against today's authoritative shared and notification-specific daily ledgers.
+        summary.notificationReplyQueueChecked = false;
+        summary.draftingPausedByBacklog = false;
+        summary.notificationReplyDraftBudget = 0;
+        try {
+          const sharedBudget = await getSharedCommentReplyBudget(repository, checkedAt);
+          const notificationBudget = await repository.getBudgetSnapshot('notificationReplies', checkedAt);
+          const notificationRemaining = Number(notificationBudget?.remaining);
+          if (sharedBudget.ok && Number.isSafeInteger(notificationRemaining) &&
+              notificationRemaining >= 0 && notificationBudget.status !== 'unknown' &&
+              notificationBudget.status !== 'temporarily-held') {
+            summary.notificationReplyDraftBudget = Math.max(0, Math.min(
+              1, maxDraftsPerSync, sharedBudget.remaining, notificationRemaining
+            ));
+          } else {
+            summary.warnings.push('A current public-action reservation could not be confirmed; notification replies were skipped for this wake.');
+          }
+        } catch (error) {
+          if (isD1DailyResourceLimitError(error)) throw error;
+          summary.warnings.push('The current public-action reservation could not be checked; notification replies were skipped for this wake.');
         }
-      } catch (error) {
-        if (isD1DailyResourceLimitError(error)) throw error;
-        summary.warnings.push('The current public-action reservation could not be checked; notification replies were skipped for this wake.');
+      } else {
+        // Compatibility mode for non-production harnesses. The live Worker
+        // always sets firstPassOnly=true and never performs this queue scan.
+        try {
+          if (typeof repository.listOutstandingJobs !== 'function') throw new Error('outstanding-job-list-unavailable');
+          const outstandingJobs = await repository.listOutstandingJobs(500);
+          const allNotificationJobs = (Array.isArray(outstandingJobs) ? outstandingJobs : [])
+            .filter(job => job?.kind === 'notification-reply' &&
+              ['queued', 'deferred', 'running', 'held'].includes(job.state));
+          const outstandingNotificationJobs = allNotificationJobs
+            .filter(job => ['queued', 'deferred', 'running'].includes(job.state));
+          summary.heldNotificationReplyJobs = allNotificationJobs.filter(job => job.state === 'held').length;
+          summary.pendingNotificationReplyJobs = outstandingNotificationJobs
+            .filter(job => job.state === 'queued' || job.state === 'deferred').length;
+          summary.outstandingNotificationReplyJobs = outstandingNotificationJobs.length;
+          summary.notificationReplyQueueChecked = true;
+          const pendingRoom = Math.max(0, maxPendingReplyJobs - summary.pendingNotificationReplyJobs);
+          const outstandingRoom = Math.max(0, maxOutstandingReplyJobs - summary.outstandingNotificationReplyJobs);
+          summary.notificationReplyDraftBudget = Math.max(0, Math.min(
+            3, maxDraftsPerSync, pendingRoom, outstandingRoom
+          ));
+          summary.draftingPausedByBacklog = summary.notificationReplyDraftBudget === 0 &&
+            (pendingRoom === 0 || outstandingRoom === 0);
+        } catch (error) {
+          if (isD1DailyResourceLimitError(error)) throw error;
+          summary.notificationReplyDraftBudget = 0;
+          summary.draftingPausedByBacklog = true;
+          summary.warnings.push('The open notification reply queue could not be checked; new reply drafts are safely paused.');
+        }
+        if (summary.draftingPausedByBacklog) {
+          const savedPendingPostIds = new Set(pendingNotificationScanRecords
+            .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
+            .filter(Boolean));
+          const persistedRetryPostIds = new Set(persistedRetryStates
+            .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
+            .filter(Boolean));
+          const shouldPauseSavedReplyRetry = id => savedPendingPostIds.has(id) &&
+            !currentPagePostIdSet.has(id) && !homePriority.has(id) && !persistedRetryPostIds.has(id);
+          retryPostIds = retryPostIds.filter(id => !shouldPauseSavedReplyRetry(id));
+          postIds = postIds.filter(id => !shouldPauseSavedReplyRetry(id));
+          orderedPostIds = postIds.slice().sort((a, b) =>
+            Number(homePriority.has(b)) - Number(homePriority.has(a))
+          );
+        }
       }
       if (pendingNotificationReadFailed) {
         summary.warnings.push('Previously saved pending notifications could not be read; new inbox items will still be handled with idempotent persistence checks.');
       }
-
-      // Stale saved jobs cannot suppress current inbox discovery.
-      // A bounded per-wake draft budget controls throughput. Durable pacing
-      // markers are advisory only and must never make Rusty go quiet: only the
-      // actual shared free-resource ledger may deny an AI draft.
-      summary.notificationReplyDraftBudget = Math.min(3, summary.notificationReplyDraftBudget);
+      summary.notificationReplyDraftBudget = Math.min(firstPassOnly ? 1 : 3, summary.notificationReplyDraftBudget);
       summary.notificationDraftPacingAvailable = summary.notificationReplyDraftBudget > 0;
 
       if (homeReadStatus === 'failed') {
