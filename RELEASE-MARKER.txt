@@ -393,3 +393,10 @@ No manual heartbeat, Worker restart, lease mutation, synthetic heartbeat, challe
 ## 2026-12-27T09:12:09.129Z — partition scheduled Cron CPU evidence into two 24-hour windows
 
 PR #1473's bounded retry release attempt returned 95/96 valid rows on all three reads with zero GraphQL errors. The existing strict gate correctly held deployment. Independent GET-only Cloudflare queries returned 48/48 unique successful natural Cron slots in each adjacent 24-hour half. This follow-up replaces the ineffective full-48-hour retry with two separate 24-hour reads, requiring 48/48 in each half before the existing 96-slot evaluator. No threshold, 48-hour lookback, sample count, Cron/status/time validation, account reserve or deployment safety gate is relaxed. No samples are fabricated or substituted.
+
+
+## 2026-12-27T09:30:38.953Z — guarded release trigger for bounded exact-slot lookup retry
+
+The previous controlled release run #52087921196 passed exact source/artifact/proof, offline CPU profile, dry-runs and D1 reserve, then stopped before upload because the targeted read-only lookup for missing natural Cron slot `2026-12-27T07:45:00Z` returned zero matches. An independent connected Cloudflare read-only query showed the actual record exists in the same ±30-minute window, but that result is not substituted for the GitHub release credential's evidence.
+
+This follow-up retries only the exact targeted read-only lookup up to three total attempts, 20 seconds apart, when zero matching records are returned. GraphQL errors, malformed responses and duplicate matches still fail immediately; a persistent zero still holds release. It preserves the 10-minute ingestion boundary, two 24-hour partitions, 48/48 per half, 96/96 overall, exact Worker/status/Cron/time/CPU checks and every Cloudflare Free/D1, no-write, idle, staging, promotion and final readback gate. No public POST, challenge submission, synthetic sample, alternate token/source, tolerance, threshold change or production write is authorised.
