@@ -1,5 +1,24 @@
 # Current Status
 
+## 2026-12-27T11:55:40Z UTC — PR #1497 merged; controlled release running, v473 still live
+
+- Production Worker remains **v473**, version `cacfde78-3218-41df-8236-c13ebf302b74`, deployment `dff0f8df-80a3-4023-8e4b-a4d19b4fed0d`, 100% traffic. Deployed source `f10759a4a42d6ba15a127d136234477f62379201`; bundle SHA-256 `ccb8f52db4861c396e9c0b643256824a899372e5e08b66cc5f3a0bd32dd9ced4`.
+- PR #1497 merged at exact tested head `f7d4785fd6e5148c70647a18c2550373b8220d04`, merge commit `05dcd3dd38d692b0ad52c4a201b2c78a957639e4`. It corrects the Profile B budget-deferred discovery status so the same heartbeat does not retry the finaliser after notifications.
+- Exact-head checks passed: Source CI #52104543418 (2,502/2,502 full offline tests; focused regressions 192/192; release fixtures 11/11); fast feedback #52104543416; first-pass writing #52104543404; offline CPU profile #52104543402.
+- Controlled release run #52104751457 is in progress on the exact merge SHA. Stale-promotion/current-head guard passed. Merge-SHA writing #52104751422 passed; merge-SHA Source CI #52104751423 and release offline CPU profile are running. No production upload/staging/promotion has started.
+- Release branch head is `05dcd3dd38d692b0ad52c4a201b2c78a957639e4`; production is still v473 until independent Cloudflare readback confirms a new version. Do not call the fix live early.
+- Workflow and expected bindings remain live; Cron unchanged `15,45 * * * *`. No D1/KV write/migration or public Moltbook write.
+- PR #1496 is closed unmerged and retained until #1497 is deployed and naturally validated; PR #1493 remains parked. Open PRs: 0.
+- Twelve natural heartbeats 06:15–11:45 remain 12/12 complete; 90 notifications persisted; zero public writes. Profile A checkpoint improvement confirmed at 10:15 and 11:15. Profile B 11:45 discovery plan is durably retained; the merged fix targets the same-wake finaliser re-selection.
+- All uncertain public comments/replies remain held without rendered green Verified badge. No blind resend.
+- Next: let the existing controlled release finish; if successful, independently verify version/100% traffic/bundle/bindings/Cron, then use natural 12:45 Profile B wake to verify the fix. Also inspect 12:15 Profile A. Canva remains unchanged and UNVERIFIED / NOT RECONCILED.
+
+Full handover: `CURRENT-HANDOVER-2026-12-27-1155.md`.
+
+---
+
+# Current Status
+
 ## 2026-12-27T11:54:30Z UTC — v473 remains live; Profile B continuation fix in PR #1497
 
 - Production Worker remains v473, version `cacfde78-3218-41df-8236-c13ebf302b74`, deployment `dff0f8df-80a3-4023-8e4b-a4d19b4fed0d`, 100% traffic. Deployed source `f10759a4a42d6ba15a127d136234477f62379201`; bundle SHA-256 `ccb8f52db4861c396e9c0b643256824a899372e5e08b66cc5f3a0bd32dd9ced4`.
