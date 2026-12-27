@@ -1,3 +1,9 @@
+## 2026-12-27T09:23:33.183Z UTC — exact-head validation handoff
+
+PR #1481's reported head/ref did not advance with the candidate branch after later commits. Its successful checks were on an earlier commit and do not validate the final immediate-stop retry logic and test assertions. It will be closed unmerged with the branch preserved, and a replacement PR opened from the exact current branch head. No merge or release is permitted until the replacement's exact-head Source CI, fast feedback and writing regression pass. Production remains v471 at 100%; no production action has occurred.
+
+---
+
 ## 2026-12-27T09:22:44.410Z UTC — immediate-stop retry diagnostic test aligned
 
 The retry helper now stops at once when either 24-hour partition exhausts its five reads, emitting exact diagnostics and avoiding a read of the next partition. The persistent-missing-second-window test expects six scheduled reads (one complete first half plus five attempts in the second); the GraphQL-error-on-first-window test expects five because the helper now throws before querying the second half. Only that test expectation was corrected. All strict 48/48 and 96/96 gates, five-attempt/30-second cap, Cloudflare Free/D1 reserves, CPU limits and deployment safeguards remain unchanged. Final exact-head Source CI and fast feedback are required before merge. Production remains unchanged.
