@@ -394,3 +394,14 @@ Continue the candidate/ family with the next bounded batch. Keep release-marker 
 ## Next safe step
 
 The `feat/` audit is complete. Verify the branch-search continuation is empty, then select the next branch family and continue in bounded batches. Do not alter protected work or PR #1503.
+
+
+## 2026-12-27T22:29:39.147Z UTC — feat/ branch audit, batch 2
+
+- Ten branches screened. Four existing archive/source pairs independently compared and identical (4/4). #357 and #1394 merged; closed-unmerged PR work remains protected. Three unmatched branches remain protected pending proof of supersession.
+- The next `feat/` page request failed with a generic GitHub tool error. Stop requests for now; resume later with a minimal read-only probe. No assumptions about unseen branches.
+- No new archive refs, no original ref changes/deletions, and no production or public activity.
+
+## Next safe step
+
+After GitHub access is healthy, resume the `feat/` branch family from the next cursor page. Reconcile each branch to PR head/merge state and existing exact-SHA archive records. Keep all closed-unmerged, unmatched, or unique work protected.
