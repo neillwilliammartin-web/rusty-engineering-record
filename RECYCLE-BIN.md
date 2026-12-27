@@ -4162,3 +4162,12 @@ All listed original refs remain untouched. No branch deletion, force-update, pro
 - `fix/rusty-d1-hot-path-indexes-20261215` — `0f3231f459c433890daf517d6339e2225167cf53`; PR #474 closed unmerged; tip differs from the PR head and requires exact change reconciliation.
 - The comment-voice-variety family and `fix/rusty-99-*` / `fix/rusty-256-*` candidates were also reviewed at PR-state level; their PRs are closed-unmerged or contain branch-only changes. They remain protected and are not archived in this pass.
 - No branch deletion, rewrite, production deployment, D1/KV change, live Worker action, synthetic heartbeat, challenge replay, public Moltbook action, paid service, secret or model change occurred.
+
+
+# Branch reconciliation and archive audit — 2026-12-27T05:50:57Z
+
+- Extended the unregistered-branch review by a further 16 branches (69 source branches checked in this continuation overall). Closed-unmerged and no-PR branches remain protected; reviewed post-merge tails with unique commits/files were not archived.
+- **Safe archive completed:** `fix/rusty-postdeploy-workflow-cpu-acceptance`, exact source tip `d69d6116dcc584e2b198eddfe3b0189343d94000`. This ref points exactly to the verified merge commit of PR #972; it contains no source-only work beyond the merged release commit.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-postdeploy-workflow-cpu-acceptance-d69d6116`. Source and archive refs were independently read back and match the exact SHA. Original source ref retained unchanged.
+- Additional review findings kept protected: `fix/rusty-post-slot-source-link-20261216` has two source-only commits beyond PR #568; `fix/rusty-pr-ci-cancel-stale-runs-20261214-r2` has a source-only workflow change beyond PR #298; `fix/rusty-moltbook-recovery-discovery-20261216` has nine source-only commits and distinct D1/research changes beyond PR #567.
+- No source refs deleted or rewritten. No production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
