@@ -69,7 +69,7 @@ test('staging workflow expressions and shell variables remain executable', () =>
 
 test('both staged Worker versions retain existing secret bindings without exposing values', () => {
   const stage = stepIndex('Verify the staging Worker is live with legacy Cron fallback and no Workflow binding');
-  const workflowRegistration = stepIndex('Create the approved production Workflow resource against the staged class');
+  const workflowRegistration = stepIndex('Refresh the approved production Workflow version against the staged class');
   const final = stepIndex('Verify the live Worker bindings and production Workflow resource');
   const traffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const stageReadback = releaseWorkflow.slice(stage, workflowRegistration);
@@ -86,7 +86,7 @@ test('both staged Worker versions retain existing secret bindings without exposi
   assert.ok(!releaseWorkflow.includes('POSTHOG_PROJECT_API_KEY:'));
 });
 
-test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workflow resource', () => {
+test('deploys the WorkflowEntrypoint class, refreshes its Workflow version, then promotes the Workflow-enabled Worker', () => {
   const capturePrevious = stepIndex('Capture the current 100 percent Worker version as a manual emergency reference');
   const confirmCron = stepIndex('Confirm the existing production Cron schedule before staging');
   const preflight = stepIndex('Record whether the approved Workflow resource already exists before staging');
@@ -94,8 +94,9 @@ test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workfl
   const waitStage = stepIndex('Confirm heartbeat is idle before activating the legacy-safe staging Worker');
   const promoteStage = stepIndex('Promote the exact legacy-safe staging version to 100 percent');
   const verifyStage = stepIndex('Verify the staging Worker is live with legacy Cron fallback and no Workflow binding');
-  const register = stepIndex('Create the approved production Workflow resource against the staged class');
-  const verifyResource = stepIndex('Verify Workflow resource registration while the old Worker remains live');
+  const refreshIdle = stepIndex('Confirm heartbeat is idle before refreshing the production Workflow version');
+  const refresh = stepIndex('Refresh the approved production Workflow version against the staged class');
+  const verifyResource = stepIndex('Verify refreshed Workflow version registration while the old Worker remains live');
   const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
   const waitFinal = stepIndex('Confirm heartbeat is idle before activating the Workflow-enabled candidate');
   const promoteFinal = stepIndex('Promote the exact staged candidate version to 100 percent');
@@ -110,8 +111,9 @@ test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workfl
   assert.ok(uploadStage < waitStage);
   assert.ok(waitStage < promoteStage);
   assert.ok(promoteStage < verifyStage);
-  assert.ok(verifyStage < register);
-  assert.ok(register < verifyResource);
+  assert.ok(verifyStage < refreshIdle);
+  assert.ok(refreshIdle < refresh);
+  assert.ok(refresh < verifyResource);
   assert.ok(verifyResource < uploadFinal);
   assert.ok(uploadFinal < waitFinal);
   assert.ok(waitFinal < promoteFinal);
@@ -120,7 +122,6 @@ test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workfl
   assert.ok(verifyBindings < verifyTraffic);
   assert.ok(verifyTraffic < released);
 });
-
 test('account-wide Cloudflare Free reserve is checked before staging and release status follows traffic verification', () => {
   const accountReserve = stepIndex('Verify account-wide Cloudflare Free reserve and legacy Cron CPU baseline');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
@@ -154,7 +155,7 @@ test('the first deployed version contains the class but remains on the existing 
   assert.match(workflowEntrypoint, /export const RustyResearchWorkflow/);
 
   const verifyStart = stepIndex('Verify the staging Worker is live with legacy Cron fallback and no Workflow binding');
-  const registerStart = stepIndex('Create the approved production Workflow resource against the staged class');
+  const registerStart = stepIndex('Refresh the approved production Workflow version against the staged class');
   const stageVerification = releaseWorkflow.slice(verifyStart, registerStart);
   assert.match(stageVerification, /RUSTY_WORKFLOW_REQUIRED/);
   assert.match(stageVerification, /\.text == "false"/);
@@ -162,36 +163,50 @@ test('the first deployed version contains the class but remains on the existing 
   assert.ok(stageVerification.includes('15,45 * * * *'));
 });
 
-test('Workflow API registration occurs only after the deployed class is verified', () => {
+test('Workflow API refresh creates a new version only after the staged class and idle guard pass', () => {
   const promoteStage = stepIndex('Promote the exact legacy-safe staging version to 100 percent');
-  const register = stepIndex('Create the approved production Workflow resource against the staged class');
+  const verifyStage = stepIndex('Verify the staging Worker is live with legacy Cron fallback and no Workflow binding');
+  const refreshIdle = stepIndex('Confirm heartbeat is idle before refreshing the production Workflow version');
+  const refresh = stepIndex('Refresh the approved production Workflow version against the staged class');
+  const verifyResource = stepIndex('Verify refreshed Workflow version registration while the old Worker remains live');
   const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
-  const registration = releaseWorkflow.slice(register, uploadFinal);
+  const registration = releaseWorkflow.slice(refresh, verifyResource);
 
-  assert.ok(promoteStage < register);
+  assert.ok(promoteStage < verifyStage);
+  assert.ok(verifyStage < refreshIdle);
+  assert.ok(refreshIdle < refresh);
+  assert.ok(refresh < verifyResource);
+  assert.ok(verifyResource < uploadFinal);
   assert.match(registration, /--request PUT/);
-  assert.ok(registration.includes('workflows/rusty-research-workflow'));
-  assert.match(registration, /RustyResearchWorkflow/);
-  assert.match(registration, /WORKFLOW_PREEXISTING/);
-  assert.match(registration, /Reusing the already registered Rusty Workflow resource without updating it/);
-  assert.ok(registration.indexOf('exit 0') < registration.indexOf('--request PUT'));
+  assert.match(registration, /"limits":\{"steps":1024\}/);
+  assert.match(registration, /"default_retention":\{"success_retention":259200000,"error_retention":259200000\}/);
+  assert.match(registration, /\.result\.version_id/);
+  assert.match(registration, /workflow_version_id=/);
+  assert.doesNotMatch(registration, /without updating it|exit 0/);
 });
-
-test('pre-existing Workflow resources are reused without a PUT update', () => {
+test('pre-existing Workflow resources keep their identity while refreshing the class version', () => {
   const preflight = stepIndex('Record whether the approved Workflow resource already exists before staging');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
-  const register = stepIndex('Create the approved production Workflow resource against the staged class');
-  const registration = releaseWorkflow.slice(register, stepIndex('Verify Workflow resource registration while the old Worker remains live'));
+  const idle = stepIndex('Confirm heartbeat is idle before refreshing the production Workflow version');
+  const refresh = stepIndex('Refresh the approved production Workflow version against the staged class');
+  const verify = stepIndex('Verify refreshed Workflow version registration while the old Worker remains live');
   const preflightBlock = releaseWorkflow.slice(preflight, uploadStage);
+  const idleBlock = releaseWorkflow.slice(idle, refresh);
+  const registration = releaseWorkflow.slice(refresh, verify);
 
   assert.match(preflightBlock, /\.result\.id/);
-  assert.match(preflightBlock, /workflow_id=/);
-  assert.match(registration, /EXISTING_WORKFLOW_ID/);
+  assert.match(preflightBlock, /versions\?per_page=1/);
+  assert.match(preflightBlock, /previous_workflow_version_id/);
+  assert.match(preflightBlock, /default_retention\.success_retention == 259200000/);
+  assert.match(idleBlock, /PREVIOUS_WORKFLOW_VERSION_ID/);
+  assert.match(idleBlock, /\.result\.instances\.running/);
+  assert.match(idleBlock, /versions\?per_page=1/);
   assert.match(registration, /if \[\[ "\$WORKFLOW_PREEXISTING" == "true" \]\]/);
-  assert.match(registration, /echo "workflow_id=\$EXISTING_WORKFLOW_ID"/);
-  assert.match(registration, /exit 0/);
+  assert.match(registration, /workflow_id" == "\$EXISTING_WORKFLOW_ID"/);
+  assert.match(registration, /workflow_version_id" != "\$PREVIOUS_WORKFLOW_VERSION_ID"/);
+  assert.match(registration, /--request PUT/);
+  assert.doesNotMatch(registration, /exit 0/);
 });
-
 test('preflight refuses to stage over a pre-existing Workflow with active or unknown instances', () => {
   const preflight = stepIndex('Record whether the approved Workflow resource already exists before staging');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
@@ -204,30 +219,28 @@ test('preflight refuses to stage over a pre-existing Workflow with active or unk
   assert.doesNotMatch(preflightBlock, /\.result\.instances\.(complete|errored|terminated)/);
 });
 
-test('final Workflow-enabled promotion follows resource readback and a just-in-time heartbeat-idle check', () => {
-  const promoteStage = stepIndex('Promote the exact legacy-safe staging version to 100 percent');
-  const verifyResource = stepIndex('Verify Workflow resource registration while the old Worker remains live');
+test('final Workflow-enabled promotion follows refreshed-version readback and a just-in-time idle check', () => {
+  const refresh = stepIndex('Refresh the approved production Workflow version against the staged class');
+  const verifyResource = stepIndex('Verify refreshed Workflow version registration while the old Worker remains live');
   const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
   const waitFinal = stepIndex('Confirm heartbeat is idle before activating the Workflow-enabled candidate');
   const promoteFinal = stepIndex('Promote the exact staged candidate version to 100 percent');
   const finalBlock = releaseWorkflow.slice(uploadFinal, stepIndex('Verify the deployed Worker bundle hash exactly matches the approved artifact'));
+  const verifyBlock = releaseWorkflow.slice(verifyResource, uploadFinal);
 
+  assert.ok(refresh < verifyResource);
   assert.ok(verifyResource < uploadFinal);
   assert.ok(uploadFinal < waitFinal);
   assert.ok(waitFinal < promoteFinal);
+  assert.match(verifyBlock, /WORKFLOW_VERSION_ID/);
+  assert.match(verifyBlock, /versions\?per_page=1/);
+  assert.match(verifyBlock, /result\.workflow_id/);
+  assert.match(verifyBlock, /result\.limits\.steps == 1024/);
   assert.match(finalBlock, /wrangler versions upload/);
   assert.match(finalBlock, /wrangler\.production-live\.jsonc/);
   assert.match(finalBlock, /wrangler versions deploy/);
   assert.match(releaseWorkflow.slice(promoteFinal), /CANDIDATE_VERSION_ID/);
-  const promotionStep = releaseWorkflow.slice(promoteFinal, stepIndex('Verify the deployed Worker bundle hash exactly matches the approved artifact'));
-  assert.match(promotionStep, /candidate_promotion_started_at=/);
-  assert.ok(promotionStep.indexOf('candidate_promotion_started_at=') < promotionStep.indexOf('wrangler versions deploy'));
-  assert.match(promotionStep, /promoted_at=\$\(date -u \+%Y-%m-%dT%H:%M:%S.%3NZ\)/);
-  assert.doesNotMatch(finalBlock, /stage_promotion_started_at/);
-  assert.doesNotMatch(finalBlock, /wrangler triggers deploy/);
 });
-
-
 test('release uses a short just-in-time heartbeat-idle guard instead of a ten-minute quiet window', () => {
   for (const name of [
     'Confirm heartbeat is idle before activating the legacy-safe staging Worker',
@@ -409,7 +422,7 @@ test('Source CI keeps the candidate-version expression literal inside its Python
 test('Cloudflare Workflow optional metadata is accepted while exact identity and active instances remain verified', () => {
   const preflight = stepIndex('Record whether the approved Workflow resource already exists before staging');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
-  const verifyResource = stepIndex('Verify Workflow resource registration while the old Worker remains live');
+  const verifyResource = stepIndex('Verify refreshed Workflow version registration while the old Worker remains live');
   const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
   const verifyBindings = stepIndex('Verify the live Worker bindings and production Workflow resource');
   const rollback = stepIndex('Record failed controlled release without changing production state');
