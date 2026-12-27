@@ -1099,7 +1099,7 @@ export function createD1HeartbeatRuntime({
           'thread-participation': 'discussion reply'
         })[result.job.kind] ?? 'public action';
         const actionEvent = {
-          id: `${runId}:public-action`,
+          id: `${runId}:public-action:${result.job.id}`,
           heartbeatId: logicalHeartbeatId,
           at: finishedAt,
           type: visibleUnverified ? 'public-action-held'
