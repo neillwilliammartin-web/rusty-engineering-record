@@ -5907,3 +5907,22 @@ Eight additional archive refs were independently read from GitHub's Git Referenc
 | `archive/recycle-bin/2026-12/branch-fix-cloudflare-scheduled-cpu-retry-diagnostics-20261227-52378e9e` | `52378e9e31ce0f94331bb69e480b4d7a6b513e02` | PASS |
 
 No refs changed; original refs remain untouched. No production, Cloudflare, D1/KV or public Moltbook action.
+
+
+## 2026-12-27T21:46:49Z — archive decision for nine older merged PR branches
+
+The following nine PRs are closed/merged. Each original source branch tip independently reads back to the exact merged PR head SHA. The 400-item closed-PR inventory shows one PR per source branch. No later unique branch-only commits exist. They are safe for archive-only snapshots at the exact SHAs, preserving every original source ref unchanged. PR #1296, #1290, #1284 and #1283 are excluded because their source branches have advanced beyond their merged PR heads; keep those tails protected for separate review.
+
+| PR | Source branch | Exact source / PR-head SHA | Planned archive ref |
+|---|---|---|---|
+| #1299 | `fix/rusty-comment-lane-isolation-20261224` | `f06e095074d26ec2dc90c15dfb27c80e9df46df7` | `archive/recycle-bin/2026-12/branch-fix-rusty-comment-lane-isolation-20261224-f06e0950` |
+| #1295 | `archive-register/index-all-1091-refs-20261224` | `09c9a8553aeb18b4bf4f85ba11fdda94cc54ae69` | `archive/recycle-bin/2026-12/branch-archive-register-index-all-1091-refs-20261224-09c9a855` |
+| #1294 | `docs/reconcile-707-live-archive-index-20261224` | `2b1447ff396ba7f3213bca0e533185613fe01729` | `archive/recycle-bin/2026-12/branch-docs-reconcile-707-live-archive-index-20261224-2b1447ff` |
+| #1292 | `docs/postmerge-archive-reconcile-696-20261224` | `1f5a04657992f8c2c78f2e058223f0e8d587b062` | `archive/recycle-bin/2026-12/branch-docs-postmerge-archive-reconcile-696-20261224-1f5a0465` |
+| #1287 | `docs/archive-only-wording-20261224` | `da3c1e1e4f6fc815c693e32e72b97c7bf46dd1a7` | `archive/recycle-bin/2026-12/branch-docs-archive-only-wording-20261224-da3c1e1e` |
+| #1286 | `docs/reconcile-399th-self-archive-20261224` | `0660f45b28791064611820caff611ed8babad94c` | `archive/recycle-bin/2026-12/branch-docs-reconcile-399th-self-archive-20261224-0660f45b` |
+| #1282 | `docs/index-253-pr1280-head-20261224` | `a03c29449cf2c988b8de890ee632b5cad6d6f7ee` | `archive/recycle-bin/2026-12/branch-docs-index-253-pr1280-head-20261224-a03c2944` |
+| #1279 | `docs/index-252-pr1277-head-20261224` | `d89fba39f8fafd930fee5fc2e7c87e010d024810` | `archive/recycle-bin/2026-12/branch-docs-index-252-pr1277-head-20261224-d89fba39` |
+| #1278 | `docs/index-251-pr1274-1276-heads-20261224` | `bb0866998e801dd53d631d02e374b05b6cc6600b` | `archive/recycle-bin/2026-12/branch-docs-index-251-pr1274-1276-heads-20261224-bb086699` |
+
+No deletion, move, rewrite, force-update or runtime action.
