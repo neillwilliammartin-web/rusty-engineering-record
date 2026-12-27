@@ -1409,3 +1409,15 @@ Continue fix/ from cursor MzYw in another ten-branch batch. Preserve closed-unme
 ## Next safe step
 
 Continue the fix/ family with the next ten branches after isolate-legacy-accepted-readbacks. Preserve the three-commit #1324 tail and keep old held-post recovery variants as historical evidence only.
+
+
+## 2026-12-27T23:05:52Z UTC — fix/ verified-outcome and visible-comment recovery audit
+
+- Ten branches screened; nine exact current-tip archive snapshots. #1347 workflow-incident evidence has no verified archive and remains protected.
+- #1100 closed-unmerged with +1 tail; #1371/#1373 closed-unmerged and both diverge from merged #1372 by 7 ahead / 4 behind; preserve. #1347 closed-unmerged, preserve. #734/#320/#757/#1343/#1354/#999 merged and current tips exactly match PR heads.
+- Corrected stale unique-tail claims for #320/#1343/#1354/#999 (all exact to PR heads). No new archive refs or original-ref mutations.
+- No production/public activity.
+
+## Next safe step
+
+Continue fix/ after fix/worker-usage-model-plan-clarity-20261222 at cursor NTEw index 20 onward. Keep #1100/#1371/#1373/#1347 protected; do not reintroduce retries or treat archived public-outcome fixes as proof of live production behaviour.
