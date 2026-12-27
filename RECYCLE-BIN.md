@@ -6320,3 +6320,23 @@ Three older fix/ branches were cross-checked against exact PR and archive eviden
 All three archive comparisons passed (3/3 identical, zero mismatches). The r2 original has one unique commit beyond its merged PR head and remains protected. No new archive refs created and no original refs changed or deleted.
 
 The adjacent 2026-12-25 branch family was also rechecked against PR metadata: #1359 and #1366 merged and exact existing snapshots are registered; #1361, #1362, #1365 and #1367 closed unmerged as superseded/duplicate and their exact snapshots are registered; #1363 remains protected for unique post-merge work; #1360 remains historical evidence for the rejected 55/day proposal; the no-PR notification-inference-attempt-budget branch remains retained pending proof. Existing archive snapshots for that family were verified in the earlier 22:16 UTC checkpoint; this paragraph records the reconciliation, not a new ref mutation.
+
+
+## 2026-12-27T22:23:22.522Z UTC — page-6 heartbeat/reporting branch batch
+
+Ten heartbeat/reporting fix/ branches were checked against exact PR metadata and registered archive refs:
+
+| Branch | PR status | Decision |
+|---|---|---|
+| fix/heartbeat-ledger-reporting-20261224 | #1313 merged | Existing archive exact; retained. |
+| fix/heartbeat-limit-reporting-20261214 | #316 merged | Existing archive exact; retained. |
+| fix/heartbeat-public-verification-counts | #758 merged | Existing archive exact; retained. |
+| fix/heartbeat-readback-capacity-and-force-vector-preflight-20261218 | #731 merged | Existing archive exact; retained. |
+| fix/heartbeat-report-final-rebuild-20261218 | #681 merged | Existing archive exact; retained. |
+| fix/heartbeat-report-nested-public-evidence-20261225 | #1341 closed unmerged | Existing exact snapshot retained; preserve closed-unmerged source. |
+| fix/heartbeat-report-release-proof-20261218 | #683 merged | Existing archive exact; retained. |
+| fix/heartbeat-report-visibility-20261220 | #917 closed unmerged | Existing exact snapshot retained; preserve closed-unmerged source. |
+| fix/heartbeat-wake-public-action-report-20261225 | #1342 merged | Existing archive exact; retained. |
+| fix/heartbeat-workflow-evidence-reporting-20261224 | #1331 closed unmerged, superseded by #1327 per register | Existing exact snapshot retained as duplicate/test-only audit evidence; preserve source. |
+
+All ten existing archive refs compared identical to their registered source SHAs: 10/10 PASS, zero mismatches. No new archive refs created; no original refs altered, moved, deleted or force-updated. This is one targeted batch from page 2 of the fix/ branch search, not a complete inventory.
