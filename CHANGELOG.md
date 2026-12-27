@@ -1,3 +1,8 @@
+## RUSTY-20261227-023 — 2026-12-27T02:50:30Z — align action fixtures with fail-closed budget and freshness contracts
+
+- **CI finding:** several action tests were stopping before the public-action/readback path because their fake budget snapshots omitted pending/uncertain counts. The application test wrapper also silently filled an explicitly missing source timestamp, invalidating its negative freshness case.
+- **Decision:** make budget fixtures complete, preserve explicitly supplied null freshness evidence, and set stale source evidence explicitly so tests exercise the intended checks.
+- **Safety:** test-only fixture corrections; production freshness and badge verification rules remain unchanged. No D1 writes, public activity, or deployment.
 ## RUSTY-20261227-023 — 2026-12-27T02:52:00Z — retain bounded saved-reply replay policy under full queue
 
 - **Review correction:** the full-queue regression distinguishes new inbox scanning from repeated saved-only reply-post reads. New/current inbox pages must still be read and durably saved while drafting is paused; replaying saved-only reply posts is deliberately deferred until the outstanding reply queue has room, preventing repeated reads from crowding out other work.
