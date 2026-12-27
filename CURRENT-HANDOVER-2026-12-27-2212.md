@@ -2264,3 +2264,15 @@ Continue root-level `rusty-` refs from `rusty-budget-test-alignment-20261212`, i
 ## Next safe step
 
 Continue candidate/ from the next branch after candidate/notification-retry-marker-regression-20261213, beginning with candidate/notification-retry-priority-20261213. Keep shared-head groups and later branch tips protected. Do not mix this with PR #1503's D1 gate.
+
+
+## 2026-12-27T23:46:26.251Z UTC — root-level `rusty-` cleanup batch 3
+
+- Five branches screened; all five current source tips have exact existing archive refs independently verified.
+- Preserve closed-unmerged #67/#581/#582 and no-PR candidate-integration branch. #580 merged, but current source tip is one unique documentation commit beyond its PR head; retain that tail.
+- RECYCLE-BIN.md batch-3 record committed/read back: 88cae4a212717fe3db2acd55ade644c60d71f971.
+- No new archive refs or original-ref changes; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Continue root-level `rusty-` from `rusty-capacity-fairness-clean-20261217`, preserving closed-unmerged and unique-tail branches. Re-read register/handover before any material write.
