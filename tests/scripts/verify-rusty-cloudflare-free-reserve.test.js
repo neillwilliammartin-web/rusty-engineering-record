@@ -1257,6 +1257,37 @@ test('retries an incomplete scheduled CPU response until all 96 natural slots ar
   assert.equal(result.data.viewer.accounts[0].workersInvocationsScheduled.length, 96);
 });
 
+test('retries a full-length scheduled CPU response containing a null row', async () => {
+  const cpuStart = '2026-12-25T08:40:00.000Z';
+  const cpuUntil = '2026-12-27T08:40:00.000Z';
+  const slots = naturalCronSlots(cpuStart, cpuUntil);
+  const makeResponse = nullRow => ({
+    errors: null,
+    data: { viewer: { accounts: [{
+      workersInvocationsScheduled: slots.map((scheduledDatetime, index) =>
+        nullRow && index === 7 ? null : ({
+          scheduledDatetime,
+          scriptName: 'rusty-moltbook-live',
+          status: 'success',
+          cron: '15,45 * * * *',
+          cpuTimeUs: 4_000
+        }))
+    }] } }
+  });
+  const responses = [makeResponse(true), makeResponse(false)];
+  const waits = [];
+  let calls = 0;
+  const result = await requestScheduledCpuAnalyticsWithRetry(
+    async () => ({ ok: true, async json() { return responses[calls++]; } }),
+    'https://api.cloudflare.com/client/v4/graphql',
+    { method: 'POST', body: '{}' },
+    { cpuStart, cpuUntil, retryDelayMs: 30_000, sleep: async ms => waits.push(ms) }
+  );
+  assert.equal(calls, 2);
+  assert.deepEqual(waits, [30_000]);
+  assert.equal(result.data.viewer.accounts[0].workersInvocationsScheduled.every(Boolean), true);
+});
+
 test('persistent incomplete scheduled CPU responses remain unchanged after three read-only attempts', async () => {
   const cpuStart = '2026-12-25T08:40:00.000Z';
   const cpuUntil = '2026-12-27T08:40:00.000Z';
