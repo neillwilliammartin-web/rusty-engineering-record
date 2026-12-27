@@ -6558,3 +6558,12 @@ All three chore/ branches were matched to PR records and their existing archive 
 | chore/sync-controlled-rusty-release-workflow-20261223 | PR #1016 merged; existing archive matches source SHA c235351700a559563a34bfda55b65075c120d848. | Already archived; exact match. |
 
 All three existing archive refs passed exact-SHA comparison (3/3, zero mismatches). The D1 source branch remains protected because its PRs are closed unmerged and its current tip includes one commit beyond #476. No new archive refs or original-ref changes/deletions.
+
+
+## 2026-12-27T22:28:58.512Z UTC — feat/ branch audit, batch 4 (10 branches)
+
+- Ten `feat/` branches screened; eleven PR records were found across all ten branches.
+- Eight existing archive/source pairs independently matched exactly (8/8, zero SHA mismatches): post-variety final CI #349, reconciled #347/#345, humour-routing-final #344, latest-release #350, release-ready #351, public-activity watchdog #680, single consolidated candidate #366, and specialist-AI-mix #521/#530.
+- #350, #343 and #680 are merged; #349, #347/#345, #344, #351, #366 and #521/#530 are closed-unmerged. Keep closed-unmerged originals protected. The specialist-AI-mix archive is historical only and conflicts with the current Gemma 4 26B default; do not revive it as a release recommendation.
+- Important exception: `feat/rusty-post-variety-humour-routing-20261214` (#343) is six commits ahead of the merged PR head. Its live tail is unique and is **protected**, not archived. Similar branch names do not override that comparison.
+- No new archive refs, no original-ref changes/deletions, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
