@@ -2098,3 +2098,14 @@ Continue candidate/ from the next ten original branches after candidate/fix-rese
 ## Next safe step
 
 Continue feat/ from the next ten branches after feat/rusty-post-variety-ci-final-20261214. Preserve unmerged/no-PR branches and any ancestry anomalies. Keep PR #1503's D1 gate separate.
+
+
+## 2026-12-27T23:34:31.927Z UTC — feat/ cleanup checkpoint, batch 4
+
+- Ten feat/ refs screened. All ten existing archive refs independently read back at exact source SHAs. Shared exact snapshots confirmed for post-variety CI (#347/#348 history), humour-routing (#344/#345 history), and specialist-AI-mix (#521/#530 history).
+- Preserve all originals. The CI and humour-routing pairs are documented as superseded by merged #350; specialist AI mix is closed-unmerged and conflicts with Gemma 4 26B default (GPT-OSS/GLM routing), so historical archive only, never a release recommendation.
+- RECYCLE-BIN.md batch-4 record committed and read back: 5d085df5cd04dca3e66664277050c7649ddead82. No new archive refs or original-ref changes.
+
+## Next safe step
+
+Continue feat/ from the next ten refs after feat/rusty-specialist-ai-mix-final-20261216. Keep historical candidates protected; do not promote old model-routing or unmerged writing branches.
