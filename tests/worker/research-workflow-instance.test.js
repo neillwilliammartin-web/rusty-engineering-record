@@ -1834,7 +1834,15 @@ test('Workflow heartbeat report preserves safe notification inbox read diagnosti
 
 test('Workflow heartbeat report preserves durable counters and separates completion from report-update time', async () => {
   const step = durableStepStore();
-  const runtime = runtimeFactoryCalls();
+  const runtime = runtimeFactoryCalls({
+    researchMetrics: {
+      discussionCandidatesDeferred: 2,
+      discussionCandidateDeferredReasons: {
+        'thread-read-unavailable': 1,
+        'draft-capacity-unavailable': 1
+      }
+    }
+  });
   const runId = 'rusty-online-20261221201500000';
   const slot = '2026-12-21T20:15:00.000Z';
   const publicWriteAt = '2026-12-21T20:15:10.000Z';
@@ -2037,6 +2045,11 @@ test('Workflow heartbeat report preserves durable counters and separates complet
   assert.equal(workflowSummary.notificationReadAttempts, 1);
   assert.equal(workflowSummary.notificationPagePostCount, 0);
   assert.equal(typeof workflowSummary.postQueueStatus, 'string');
+  assert.equal(workflowSummary.discussionCandidatesDeferred, 2);
+  assert.deepEqual(workflowSummary.discussionCandidateDeferredReasons, {
+    'thread-read-unavailable': 1,
+    'draft-capacity-unavailable': 1
+  });
   assert.equal(runtime.repository.reports[0].counts.workflowSteps, workflowSummary.workflowStepCount);
 });
 
