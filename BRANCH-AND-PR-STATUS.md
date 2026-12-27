@@ -1,3 +1,11 @@
+# Complete branch-name inventory — 2026-12-27T21:30:00Z UTC
+
+A full paginated GitHub branch-name inventory was completed using 38 pages (37 full pages of 100 plus a final page of 70? Correction: 37 full pages of 100 plus a final page of 70 gives 3,770 total). The API returned **3,770 branch refs**, comprising **2,038** under `archive/recycle-bin/` and **1,732** original/non-archive refs. Every returned branch name was found in `RECYCLE-BIN.md`: **zero unregistered branch names**. This is a complete name/index reconciliation only; it does not claim every archive ref's commit SHA was independently fetched and verified. The seven protected originals remain separately exact-SHA checked (7/7 at 21:25:26Z). Open PR inventory remains one: #1503, draft, head `a8342528e35d63c305a106224c3dc1de90bf5ebf`, held for the 2026-12-28T00:00:00Z D1 reserve gate.
+
+No branch refs were created or changed in this inventory pass. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, deployment or public Moltbook actions. The weekly branch hygiene automation is enabled for Sundays at 19:00 Europe/London from 2027-01-03 and its prompt now derives the archive month dynamically as UTC YYYY-MM.
+
+---
+
 # Branch hygiene verification — 2026-12-27T21:25:26Z UTC
 
 - Re-read the current branch policy, status, recycle register, resume state, README and release runbook before this check.
