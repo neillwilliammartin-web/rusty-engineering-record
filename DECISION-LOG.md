@@ -1,3 +1,14 @@
+## 2026-12-27T09:30:59.645Z UTC — retry only the exact missing-slot read once
+
+- Controlled release #52087921196 identified missing slot `2026-12-27T07:45:00.000Z` in the second 24-hour partition. The release runner's exact ±30-minute targeted lookup returned zero matches, so the gate stopped before upload.
+- An independent read-only Cloudflare query of the same second-half and the same ±30-minute target window returned the actual row: scheduled and actual datetime `2026-12-27T07:45:46Z`, successful status, exact Cron `15,45 * * * *`, script `rusty-moltbook-live`, CPU 4.576 ms. The two read contexts disagree; no token fault is proven.
+- This candidate adds one retry (two total reads, 20 seconds apart) only when the exact targeted lookup returns zero matching records. GraphQL errors, malformed account/results, or multiple matches still stop immediately. The same token, same ±30-minute window and exact scheduled-minute match are retained.
+- Accept only exactly one actual record after at most two reads. Persistent zero or multiple matches fail closed. No alternate token/source, wider window, synthetic/substituted row, threshold change, 10-minute buffer change, 48/48-per-half or 96/96 overall relaxation.
+- No production runtime or configuration change. Controlled release only after exact-head checks and a new marker-only PR; no manual rerun, direct upload, production write or public action.
+- Timestamp: 2026-12-27T09:30:59.645Z.
+
+---
+
 ## 2026-12-27T09:05:20Z — implement and test bounded scheduled-CPU history retries
 
 - Implemented the dedicated-query retry helper in the release preflight script. It performs at most three read-only attempts, waits 20 seconds only after incomplete rows/GraphQL errors, logs expected/received/valid/error counts, and returns the final response to the unchanged strict evaluator.
