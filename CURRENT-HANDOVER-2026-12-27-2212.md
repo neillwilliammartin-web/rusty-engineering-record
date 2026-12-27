@@ -1454,3 +1454,14 @@ Continue the remaining original fix/ names after fix/worker-usage-model-plan-cla
 ## Next safe step
 
 Continue fix/ at cursor NTEw index 30 onward. Ignore archive refs in the remaining page results. Keep workflow-failure-ledger and unique #273/#1363 tails protected; do not deploy historical Workflow candidates.
+
+
+## 2026-12-27T23:08:00.000Z UTC — fix/ branch audit, batch 13
+
+- Ten public-verification/isolated-route branches screened; all ten source/archive comparisons identical.
+- #362, #359, #355, #473, #356 and #327 merged; #1300/#1301 and #353/#354 closed-unmerged. Preserve both visible-unverified isolation branches because their changes are not proven contained in merged #1311; retain the closed-unmerged propagation retries as history.
+- Detailed checkpoint saved and verified in BRANCH-CLEANUP-CHECKPOINT-2026-12-27-2308.md. No production/public activity.
+
+## Next safe step
+
+Continue the fix/ family with the next ten branches after isolated-workers-dev-request-headers. Keep historical D1/route diagnostics offline; do not run production D1 writes or live Worker experiments.
