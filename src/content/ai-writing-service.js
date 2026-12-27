@@ -1227,12 +1227,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           requestedRewriteAttempts > COMMENT_REWRITE_LIMIT)) {
       throw new TypeError('maxRewriteAttempts must be from 0 to ' + COMMENT_REWRITE_LIMIT);
     }
-    // Public comments and scheduled posts are one-shot drafts. A failed
-    // editorial review ends this candidate; do not spend extra AI calls
-    // rewriting the same public contribution or leave it queued for repair.
-    const rewriteLimitForDraft = kind === 'comment' || purpose === 'scheduled-post'
-      ? 0
-      : EDITORIAL_SCORE_RULES.rewriteLimit;
+    const rewriteLimitForDraft = kind === 'comment'
+      ? (requestedRewriteAttempts ?? COMMENT_REWRITE_LIMIT)
+      : purpose === 'scheduled-post' ? 1 : EDITORIAL_SCORE_RULES.rewriteLimit;
     let dailyQuotaLocked;
     try {
       dailyQuotaLocked = await hasDailyAiQuotaLock(repository, clock.now());
