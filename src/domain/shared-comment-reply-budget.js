@@ -3,8 +3,9 @@ import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js
 
 /**
  * The ordinary/notification ledger and joined-discussion reservation store are
- * durable but separate. The heartbeat lease serialises public actions, so this
- * read-before-reserve check safely combines their committed totals.
+ * durable but separate. Each ledger's committed total already includes pending
+ * and uncertain reservations; keep those amounts as diagnostics, not a second
+ * deduction from remaining capacity.
  */
 export async function getSharedCommentReplyBudget(storage, now) {
   if (typeof storage?.getBudgetSnapshot !== 'function' ||
@@ -51,7 +52,7 @@ export async function getSharedCommentReplyBudget(storage, now) {
         joinedPending,
         joinedUncertain,
         limit: COMMENT_POLICY.PER_DAY,
-        remaining: Math.max(0, COMMENT_POLICY.PER_DAY - committed - reserved),
+        remaining: Math.max(0, COMMENT_POLICY.PER_DAY - committed),
         parentStatus: typeof shared?.status === 'string' ? shared.status : null,
         parentReason: typeof shared?.reason === 'string' ? shared.reason : null,
         parentRetryAt: typeof shared?.retryAt === 'string' ? shared.retryAt : null,
@@ -98,7 +99,7 @@ export async function getSharedCommentReplyBudget(storage, now) {
       joinedPending,
       joinedUncertain,
       limit: COMMENT_POLICY.PER_DAY,
-      remaining: Math.max(0, COMMENT_POLICY.PER_DAY - committed - reserved),
+      remaining: Math.max(0, COMMENT_POLICY.PER_DAY - committed),
       parentStatus: typeof shared?.status === 'string' ? shared.status : null,
       parentReason: typeof shared?.reason === 'string' ? shared.reason : null,
       parentRetryAt: typeof shared?.retryAt === 'string' ? shared.retryAt : null
