@@ -669,3 +669,14 @@ Continue the docs/ family from the next page cursor (MzAw) in another ten-branch
 ## Next safe step
 
 Continue docs/ from cursor MTYw in another bounded ten-branch batch. Preserve unmatched archive-index history and closed-unmerged PR heads.
+
+
+## 2026-12-27T22:38:19.343Z UTC — docs/ archive reconciliation audit, batch 8
+
+- Ten docs branches screened; ten source/archive comparisons passed exact identity. No new archive refs.
+- #1249/#1251 merged. #1252/#1256/#1263 closed-unmerged; preserve originals. #1248 belongs to sibling branch ending in 20261224b, not the non-b branch in this batch. Other unmatched docs/index/held-intent branches remain retained.
+- RECYCLE-BIN.md updated and read back. No original-ref changes or production/public actions.
+
+## Next safe step
+
+Continue docs/ from cursor MTgw in a bounded ten-branch batch. Keep closed-unmerged and unmatched evidence branches protected.
