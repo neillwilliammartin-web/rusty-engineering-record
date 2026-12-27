@@ -1,3 +1,11 @@
+# Protected-branch inventory correction — 2026-12-27T21:48:49.331Z
+
+The later seven-branch review at 21:47:48Z omitted one still-active protected original. The correct total remains **8 protected original branches**. The omitted branch is `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227`, exact head `70c14dd0a554adba2af7364570ea7e60f085a48c`. Live comparison shows it is 7 commits ahead / 0 behind merged PR #1476, 2 ahead / 0 behind merged PR #1483, and 2 commits ahead of the current PR #1503 candidate. It therefore has two unique commits not present in the sole release candidate and must remain protected. Its archive ref at the same SHA is a forensic snapshot only, not a retirement decision. Original branch remains unchanged.
+
+The other seven protected branches were rechecked in the 21:47:48Z review and still match their exact recorded SHAs; the targeted-slot branch was independently re-read and also matches. **8/8 live protected heads match.** This entry supersedes the 21:47:48Z statement that seven was the complete protected set. Do not archive any of these eight until their unique work is merged or otherwise explicitly resolved. No refs changed, no originals deleted/moved/force-updated/rewritten, and no production, Cloudflare, D1/KV, deployment or public Moltbook action.
+
+---
+
 # Protected-branch correction — 2026-12-27T21:46:52.443Z
 
 A live recheck confirms **8 protected original branches**, not 7. The previous 21:19:37Z correction that removed `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` is withdrawn: its live head is `70c14dd0a554adba2af7364570ea7e60f085a48c`; GitHub comparison shows it is **7 commits ahead / 0 behind** merged PR #1476 head `6ef31a58305229643adb32c43afacbb09c2861f3`, and **2 commits ahead / 0 behind** merged PR #1483 head `c785e2b23639c9cd61bc684b30c03a4bc389eaf0`. The existing archive snapshot at the same SHA is a forensic copy only; it does not establish retirement. Keep the original branch protected and unchanged.
