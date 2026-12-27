@@ -1,3 +1,9 @@
+## PR #1461 test-fixture correction — 2026-12-27T08:39:52Z
+
+- Review of the new durable-report test found its fixture supplied an already-aggregated plural reason map to a single research-cycle result. The Workflow coordinator intentionally compacts one safe singular reason per unit and aggregates those across outcomes.
+- Correct the fixture to supply one `discussionCandidateDeferredReason`; multi-reason aggregation remains covered by the coordinator regression using separate outcomes.
+- This is test-only alignment with the implemented data contract. No runtime behaviour or production state changes.
+
 ## PR #1461 — persist deferral diagnostics into the durable heartbeat report — 2026-12-27T08:38:34Z
 
 - Further source review found the new candidate deferral count/reason were aggregated by the Workflow coordinator but not copied into `workflowSummary` in `research-workflow-instance.js`, nor into the heartbeat report's `counts` in `heartbeat-reporting.js`.
