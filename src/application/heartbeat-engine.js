@@ -1891,10 +1891,14 @@ export async function runHeartbeat(input, ports) {
 
     if (typeof ports.storage.recordHeartbeatEvent === 'function' && input.logicalHeartbeatId) {
       const verified = input.profileCheckSummary.available;
+      const profileCheckEventAt = input.profileCheckSummary.checkedAt ?? now;
+      const profileCheckEventTimestamp = Date.parse(profileCheckEventAt);
+      const profileCheckEventKey = Number.isFinite(profileCheckEventTimestamp)
+        ? profileCheckEventTimestamp : Date.parse(now);
       await ports.storage.recordHeartbeatEvent({
-        id: `${input.runId}:profile-check`,
+        id: `${input.runId}:profile-check:${profileCheckEventKey}`,
         heartbeatId: input.logicalHeartbeatId,
-        at: now,
+        at: profileCheckEventAt,
         type: verified ? 'profile-check-completed' : 'profile-check-unavailable',
         description: verified
           ? 'Rusty checked his public Moltbook profile and saved the returned post/comment lists. Exact individual-item readback separately confirms owner visibility; platform challenge status is recorded independently and does not gate unrelated heartbeat work.'
@@ -2187,7 +2191,7 @@ export async function runHeartbeat(input, ports) {
       };
       if (typeof ports.storage.recordHeartbeatEvent === 'function' && input.logicalHeartbeatId) {
         await ports.storage.recordHeartbeatEvent({
-          id: `${input.runId}:notification-inbox-unavailable`,
+          id: `${input.runId}:notification-inbox-unavailable:sync:${Date.parse(now)}`,
           heartbeatId: input.logicalHeartbeatId,
           at: now,
           type: 'notification-inbox-unavailable',
@@ -2241,7 +2245,7 @@ export async function runHeartbeat(input, ports) {
   if (partialInboxSync?.available === true && partialInboxSync.notificationInboxReadFailed === true &&
       typeof ports.storage.recordHeartbeatEvent === 'function' && input.logicalHeartbeatId) {
     await ports.storage.recordHeartbeatEvent({
-      id: `${input.runId}:notification-inbox-unavailable`,
+      id: `${input.runId}:notification-inbox-unavailable:partial:${Date.parse(now)}`,
       heartbeatId: input.logicalHeartbeatId,
       at: now,
       type: 'notification-inbox-unavailable',
