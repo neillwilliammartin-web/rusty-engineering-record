@@ -467,3 +467,10 @@ The `test/` and `perf/` families are screened. Continue the `docs/` family in sm
 ## Next safe step
 
 Continue the docs/ family from cursor MTEw with another bounded batch. For each branch, inspect exact PR association, merged/closed status, unique history and existing archive SHA; preserve handovers, evidence, unique docs and closed-unmerged work.
+
+
+## 2026-12-27T22:32:09.534Z UTC — docs/ branch audit, batch 1 supplemental PR reconciliation
+
+- Supplemental PR mapping for the ten-branch batch: #743, #1283, #1312, #1227, #1287, #1104, #338 and #1083. Eight source/archive pairs matched exactly.
+- #1227 and #1104 are closed-unmerged. #1283 and #1083 have unique current documentation tails of three and one commits beyond their PR heads respectively; protect both. The two branches without PRs remain protected.
+- Full details are in the timestamped RECYCLE-BIN.md entry. No new archive refs or original-ref changes.
