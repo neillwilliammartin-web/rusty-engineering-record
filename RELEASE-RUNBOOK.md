@@ -1,3 +1,9 @@
+## 27 December 2026 — target the latest scheduled CPU row explicitly
+
+The targeted read for one missing natural :15/:45 slot keeps the narrow ±30-minute time bounds, but uses a dedicated raw GraphQL query with `limit: 1` and `orderBy: [datetime_DESC]`. This selects the latest actual invocation in the window, which is the target slot rather than the previous slot. The returned row must still match the missing scheduled minute exactly and pass the unchanged full 48-hour evaluator. Zero rows, a wrong slot, multiple rows, malformed response, GraphQL/HTTP errors or any final count below 96/96 fail closed. No repeated identical reads, sample substitution or wider acceptance window.
+
+---
+
 ## 27 December 2026 — deterministic scheduled CPU analytics ordering
 
 The shared raw `workersInvocationsScheduled` query uses `orderBy: [datetime_ASC]` for both 24-hour partitions and every targeted missing-slot read. Cloudflare's sorting guidance explains that an explicit sort includes the dataset primary key in the ordering key, helping results remain consistent for pagination. This ordering is not a substitute for completeness: 48/48 per partition and 96/96 overall remain mandatory.
