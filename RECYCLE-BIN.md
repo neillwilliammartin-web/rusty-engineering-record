@@ -7950,3 +7950,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Ten scheduled-CPU branches screened. Merged #484/#1466/#1473 are exact to their existing snapshots. Closed-unmerged #1484/#1481 share one source branch; current tip is +2 from later PR #1484 and +10 from earlier #1481. Preserve both PR-head snapshots and the unique current tail. #1480 is closed-unmerged and exact; #1471 is closed-unmerged with an eight-commit current tail; #1479 is closed-unmerged with a five-commit current tail. Preserve all unique tails; existing archive snapshots are historical PR-head records only where stated.
 - No-PR branches: cloudflare-cron-cpu-window-partition-current (one unique decision/marker/runbook commit) and cloudflare-cron-cpu-window-partition-retry (ten unique retry/test commits) remain protected. cloudflare-scheduled-cpu-graphql-ordering is handled in a later inventory batch; no status inferred here.
 - No new archive refs, original-ref changes, Cloudflare API experiments, Worker/runtime changes, D1/KV changes, Workflow dispatch, production activity or public Moltbook activity.
+
+
+## 2026-12-27T23:18:10Z UTC — sync/ release policy and workflow audit, batch 1 (10 branches)
+
+- Ten sync/ branches screened. All ten current source tips match their existing exact-SHA archive snapshots; no new archive refs created.
+- PR associations: #1007/#1051/#328 merged; #1012 closed-unmerged; manual-only-rollback-policy has #1048 merged and #1053 closed-unmerged on the same branch; production-release-workflows-main-v2 has no PR; #557/#756/#1001/#540 merged.
+- Preserve #1012 closed-unmerged rollback-safety work. The manual-only rollback branch is at closed #1053 head and is three commits ahead of merged #1048; preserve the unique tail and closed-unmerged evidence. The no-PR production-release-workflows-main-v2 branch remains retained. Other merged branches match their PR heads exactly.
+- No original-ref changes/deletions/rewrites, no new archive refs, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
