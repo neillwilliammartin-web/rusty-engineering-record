@@ -7279,3 +7279,11 @@ All ten existing archive/source comparisons passed: **10/10 identical, zero mism
 - Ten heartbeat reporting/verification fix branches screened. All ten existing source/archive pairs matched exactly (10/10, zero SHA mismatches).
 - PR associations: #1313, #316, #758, #731, #681, #1341, #683, #917, #1342 and #1331. Seven merged (#1313, #316, #758, #731, #681, #683, #1342); three closed-unmerged (#1341, #917, #1331) remain protected. #1331 is marked superseded by #1327 in the register, but is retained as test-only audit evidence; #1341 and #917 are retained pending separate supersession proof.
 - No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:50:46.487Z UTC — fix/ branch audit, batch 1 (10 branches)
+
+- Ten fix branches screened. All ten selected source/archive pairs matched exactly (10/10, zero SHA mismatches); the #1348 archive uses the full suffix path ending ab3f17e0.
+- PR associations: #891 (merged), #815 (closed-unmerged), #829 (closed-unmerged), #832 (closed-unmerged), #817 (merged), #1348 (merged), #1308 (closed-unmerged duplicate) and #759 (closed-unmerged). Two branches have no matching PR association: adaptive-writing-length-v280 and allow-known-historical-rusty-workflow-error.
+- Preserve the four closed-unmerged writing/gate branches and the #1308 Profile B safety-incident evidence; retain both no-PR branches pending verified supersession. Three merged branches are exact-snapshotted. No new archive refs or original-ref changes.
+- No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
