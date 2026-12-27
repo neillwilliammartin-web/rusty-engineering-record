@@ -1541,3 +1541,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: keep the production branch untouched while a single marker PR is prepared from the current exact head. It includes the honest audit record and a new RELEASE-MARKER entry; the owner-approved merge will provide a new exact head and trigger all controlled gates again. No manual dispatch, force-push, rollback, upload or gate bypass.
 - Candidate validation remains PASS on tested head `7d52b4053a468d825131eb6d47482f09fd94855c`: full 2,500-test Source CI, offline CPU profile, offline verification and first-pass writing. Merge-SHA Source CI/first-pass writing passed. Production release remains NOT DEPLOYED; last verified production is v471.
 - Recorded at `2026-12-27T08:46:41.794Z`.
+
+
+## 2026-12-27T09:08:51.314Z — split CPU analytics into 24-hour chunks and increase ingestion buffer
+
+- PR #1466's query separation passed full Source CI and release-owned offline CPU profiling, but controlled release #52084881598 still stopped at the strict 96-slot scheduled Cron completeness check. The actual received count was not present in the release log; do not guess it.
+- Cloudflare GraphQL documentation confirms per-dataset limits on query time range and maximum returned records. A 48-hour dedicated CPU query may still return partial results. The 08:45 natural Cron was also only 16–19 minutes old at the failed release checks, so the 10-minute ingestion buffer was insufficiently conservative.
+- Decision: query the same 48-hour CPU history as two non-overlapping 24-hour chunks (48 natural Cron slots each), and increase only the analytics ingestion delay from 10 to 30 minutes. Merge the two result arrays and continue requiring exactly 96 unique, successful natural Cron slots on `15,45 * * * *`. Add actual received-count and missing-slot diagnostics. No CPU threshold, expected sample count, D1/AI reserve, Cron schedule, or runtime behaviour is changed.
+- This is release-preflight-only; no Worker code, production resource, D1/KV, Workflow, model, secret, plan or public-action policy change. It is based on exact release head `df669551d83d832c65f47ee2b245aa59a53780ba` (PR #1466 merge). If any chunk is incomplete or duplicates a slot, the gate fails closed.
+- Recorded at `2026-12-27T09:08:51.314Z`.
