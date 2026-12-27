@@ -8663,3 +8663,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - `rusty-compact-first-pass-guidance-20261219` is merged PR #854, with branch tip equal to exact PR head and archive SHA; classify as merged history.
 - `rusty-compact-unit-evidence-20261214` (#311) is closed unmerged; preserve. Do not mistake its historical merge_commit_sha field for a merged PR; GitHub reports merged=false.
 - No new archive refs proposed. No source refs changed; no production/runtime/public action.
+
+
+## 2026-12-27T23:55:50.280Z UTC — post-action classification: community-writing and compact-guidance lineage
+
+- Marked `rusty-community-repair-release-current-20261212` superseded by merged PR #72: 11 commits behind the merged head, 0 ahead, no unique tail. Existing exact-SHA archive alias remains the recovery snapshot.
+- Recorded `rusty-compact-first-pass-guidance-20261219` as merged PR #854; source tip, PR head and archive SHA all match exactly.
+- Preserved closed-unmerged PR #62 (`rusty-community-writing-repair-20261212`), #64 (`rusty-community-writing-repair-clean-20261212`) and #311 (`rusty-compact-unit-evidence-20261214`). Each retains its exact archive alias; no new archive refs created.
+- All five original source refs remain unchanged. No deletion, move, rewrite or force-update; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
