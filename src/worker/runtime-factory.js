@@ -622,12 +622,14 @@ export function createRustyWorkerRuntime(env, {
   }) : null;
   const challengeSolver = createWorkersAiChallengeSolver(accountedChallengeAi, {
     model: AI_MODEL_ASSIGNMENTS.verificationSolver,
-    fallbackModel: AI_MODEL_ASSIGNMENTS.verificationReader
+    fallbackModel: AI_MODEL_ASSIGNMENTS.verificationReader,
+    firstPassOnly: true
   });
   verificationHandler = createMoltbookVerificationHandler({
     apiKey,
     fetchImpl: publicActionFetch,
     solveChallenge: challengeSolver,
+    firstPassOnly: true,
     clock: () => Date.parse(clock.now()),
     loadLearning: async () => {
       if (typeof researchRepository?.listResearchRecords !== 'function') return [];
@@ -1290,6 +1292,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       drafted = await aiWriting.draft({
       ...draftInput,
       kind,
+      maxRewriteAttempts: ['post', 'comment'].includes(kind) ? 0 : input.maxRewriteAttempts,
       context: JSON.stringify({
         taskContext: precomputedContext ? null : input.context ?? null,
         ...(includeSharedBrief ? {} : { sharedCreativeContext: sharedCreativeContextForWriting })
@@ -1362,7 +1365,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       if (requestedWorkProfile !== workProfile) {
         throw new TypeError('research work profile must match the runtime subrequest budget profile');
       }
-      const { now, publicActionState = null, workUnit = null } = input;
+      const { now, publicActionState = null, workUnit = null, maxInitialCommentsPerCycle = null, maxCommentActionSlotsPerHeartbeat = null, sharedCommentReplyBudget = null } = input;
       if (workUnit && (typeof budgetScopeId !== 'string' || !budgetScopeId.trim())) {
         throw new TypeError('resumable research work requires a stable heartbeat budget scope');
       }
@@ -1377,7 +1380,15 @@ function actionableWritingLessonReasons(reasons, contentType) {
       workUnit,
       heartbeatId: requestHeartbeatId,
       getSubrequestBudgetSnapshot,
-      settings: researchSettings,
+      settings: {
+        ...researchSettings,
+        firstPassOnly: true,
+        maxInitialCommentsPerCycle: Number.isInteger(maxInitialCommentsPerCycle)
+          ? Math.max(0, Math.min(2, maxInitialCommentsPerCycle)) : 2,
+        maxCommentActionSlotsPerHeartbeat: Number.isInteger(maxCommentActionSlotsPerHeartbeat)
+          ? Math.max(0, Math.min(3, maxCommentActionSlotsPerHeartbeat)) : 3,
+        sharedCommentReplyBudget
+      },
       sources: researchSources,
       repository: { ...researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs, listOutstandingJobs: runtime.repository.listOutstandingJobs, getCommunityActionBudgetSnapshot: runtime.repository.getCommunityActionBudgetSnapshot, getBudgetSnapshot: runtime.repository.getBudgetSnapshot, listRecentPublicComments: runtime.repository.listRecentPublicComments },
       writing: aiWriting ? {
@@ -1529,7 +1540,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     repository: runtime.repository,
     agentName,
     agentId,
-    draftReply: createMoltbookCommentDraftAdapter(notificationWriter),
+    draftReply: createMoltbookCommentDraftAdapter(notificationWriter, { firstPassOnly: true }),
     clock,
     // Ten calls cover one inbox page and nine post-comment pages. Do not
     // add a supplementary /home read until the primary inbox is drained.
@@ -1539,6 +1550,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     // checkpoints its processed ID before a later natural continuation.
     maxNotificationItemsPerPost: 1,
     maxDraftsPerSync: 1,
+    firstPassOnly: true,
     // One notification AI draft per natural heartbeat is the existing drafting pace.
     // The six/15 queue-depth fields below are report-only diagnostics, not active-job
     // or daily publishing caps. Public submissions use the shared 50/day ledger and

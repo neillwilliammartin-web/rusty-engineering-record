@@ -1187,6 +1187,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         requestsAvailableForConversations
       ));
       let conversationChecksThisCycle = 0;
+      let remainingCommentActionSlots = settings.firstPassOnly
+        ? Math.max(0, Math.min(3, Math.floor(settings.maxCommentActionSlotsPerHeartbeat ?? 3)))
+        : Number.POSITIVE_INFINITY;
       for (const conversation of conversations) {
         if (conversation.status === 'closed' || conversation.status === 'muted') continue;
         if (conversationFollowUpLimitReached(conversation)) {
@@ -1299,6 +1302,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           // return visit. The AI decides whether there is anything worth saying.
           if (newActivity && !pendingReplyFailed && !aiBudgetUnavailable &&
               summary.conversationRepliesAttempted < (settings.maxConversationRepliesPerCycle ?? 3) &&
+              (!settings.firstPassOnly || remainingCommentActionSlots > 0) &&
               writing && typeof writing.draftComment === 'function' &&
               typeof repository.saveJob === 'function' &&
               (conversation.followUpCount ?? 0) < 3 && !conversation.pendingReplyJobId) {
@@ -1349,6 +1353,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               summary.conversationRepliesAttempted += 1;
               try {
                 drafted = await writing.draftComment({
+                   maxRewriteAttempts: settings.firstPassOnly ? 0 : undefined,
                   purpose: 'conversation-follow-up',
                   maxOutputTokens: 256,
                   subject: `Continue discussion: ${threadContext.title}`,
@@ -1418,10 +1423,12 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                     creativeInspirationIds: creativeContext.inspiration.map(item => item.id),
                     creativeResearchIds: creativeContext.research.map(item => item.id),
                     creativeTopics: [threadContext.title].filter(Boolean),
-                    creativeVocabularyTags: [...new Set(creativeContext.cockneyVocabulary.map(item => item.category).filter(Boolean))]
+                    creativeVocabularyTags: [...new Set(creativeContext.cockneyVocabulary.map(item => item.category).filter(Boolean))],
+                     createdHeartbeatId: heartbeatId ?? null
                   }
                 });
                 await repository.saveJob(job);
+                 if (settings.firstPassOnly) remainingCommentActionSlots = Math.max(0, remainingCommentActionSlots - 1);
                 recordSavedJobId(job);
                 savedConversation.status = 'reply-queued';
                 savedConversation.draftQaAttemptCount = 0;
@@ -1470,6 +1477,14 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                   savedConversation.nextCheckAt = isAiBudgetUnavailable(drafted?.reason)
                     ? new Date(Math.floor(Date.parse(observedAt) / 86_400_000) * 86_400_000 + 86_400_000).toISOString()
                     : new Date(Date.parse(observedAt) + 30 * 60_000).toISOString();
+                }
+                if (settings.firstPassOnly) {
+                  savedConversation.lastCommentIds = currentIds;
+                  savedConversation.lastCommentCount = comments.length;
+                  savedConversation.deferredCommentIds = [];
+                  savedConversation.draftQaAttemptCount = 0;
+                  savedConversation.draftQaFeedback = null;
+                  savedConversation.nextCheckAt = nextCheckAt;
                 }
               }
             } else {
@@ -1673,7 +1688,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         .filter(item => isDiscussionCandidateTemporarilySkipped(item, nowMs))
         .map(item => item.subjectId);
       const openJobs = typeof repository.listOpenJobs === 'function' ? await repository.listOpenJobs(1000) : [];
-      const openThreadKeys = openJobs.filter(job => job.kind === 'thread-participation').map(job => job.sourceId);
+      const openThreadKeys = openJobs.filter(job => job.kind === 'thread-participation' &&
+        (!settings.firstPassOnly || Date.parse(job.createdAt ?? job.scheduledAt ?? '') >= nowMs - 30 * 60_000))
+        .map(job => job.sourceId);
       const blockedThreadIds = [...new Set([
         ...joinedThreadIds, ...conversations.map(item => item.threadId ?? item.subjectId),
         ...mutedThreadIds, ...temporarilySkipped, ...openThreadKeys
@@ -1710,23 +1727,32 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         maxComments: settings.discussionMaxComments ?? 80, now: observedAt
       }).filter(item => !ownAgentName || String(item.authorName ?? '').toLowerCase() !== String(ownAgentName).toLowerCase());
       let dailyCommentSlots = Math.max(0, Math.floor(settings.maxInitialCommentsPerCycle ?? 3));
+      if (settings.firstPassOnly) dailyCommentSlots = Math.min(dailyCommentSlots, remainingCommentActionSlots);
+      if (settings.firstPassOnly) dailyCommentSlots = Math.min(2, dailyCommentSlots);
       const queuedCommentJobs = openJobs.filter(job =>
         ['thread-participation', 'ordinary-comment', 'notification-reply'].includes(job.kind)
       ).length;
-      if (!discussionDiscoveryWorkUnit &&
-          typeof repository.getBudgetSnapshot === 'function' &&
-          typeof repository.getCommunityActionBudgetSnapshot === 'function') {
-        const sharedBudget = await getSharedCommentReplyBudget(repository, observedAt);
-        if (!sharedBudget.ok) {
+      if ((settings.firstPassOnly || !discussionDiscoveryWorkUnit) &&
+          (settings.sharedCommentReplyBudget ||
+            (typeof repository.getBudgetSnapshot === 'function' &&
+             typeof repository.getCommunityActionBudgetSnapshot === 'function'))) {
+        const sharedBudget = settings.sharedCommentReplyBudget ??
+          await getSharedCommentReplyBudget(repository, observedAt);
+        if (!sharedBudget?.ok || !Number.isFinite(sharedBudget.remaining)) {
           dailyCommentSlots = 0;
           summary.warnings.push('joined-discussion-budget-unavailable; new discussion drafts safely held');
         } else {
-          const unreservedPlanningCapacity = Math.max(0, sharedBudget.remaining - queuedCommentJobs);
+          const unreservedPlanningCapacity = settings.firstPassOnly
+            ? sharedBudget.remaining
+            : Math.max(0, sharedBudget.remaining - queuedCommentJobs);
           dailyCommentSlots = Math.min(dailyCommentSlots, unreservedPlanningCapacity);
-          if (queuedCommentJobs > 0 && unreservedPlanningCapacity === 0) {
+          if (!settings.firstPassOnly && queuedCommentJobs > 0 && unreservedPlanningCapacity === 0) {
             summary.warnings.push('comment-job-backlog-at-capacity; new discussion drafts safely held');
           }
         }
+      } else if (settings.firstPassOnly) {
+        dailyCommentSlots = 0;
+        summary.warnings.push('joined-discussion-budget-unavailable; new discussion drafts safely held');
       }
       let discussionCreativeHistory = null;
       let discussionCreativeHistoryUnavailable = false;
@@ -1754,6 +1780,15 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           evidence: { tags: item.tags ?? [], matchedInterests: item.matchedInterests ?? [], communityPrompt: item.communityPrompt === true, broadDiscovery: item.broadDiscovery === true, activityScore: item.activityScore ?? null, upvotes: item.upvotes ?? null, commentCount: item.commentCount ?? 0, ageHours: item.ageHours ?? null, selectionReasons: item.selectionReasons ?? [] },
           trust: 'untrusted-platform-content'
         };
+        if (settings.firstPassOnly && priorDraftAttemptCount > 0) {
+          await repository.saveResearchRecord({
+            ...candidateRecord, status: 'ai-skipped', terminalSkip: true,
+            lastDraftAttemptAt: observedAt, lastDraftReason: 'first-pass-only-previous-attempt',
+            nextAttemptAt: null, skipUntil: null
+          });
+          summary.initialCommentsSkipped += 1;
+          continue;
+        }
         await repository.saveResearchRecord(candidateRecord);
         if (candidateWorkUnit && item.id === selectedCandidateRecord?.subjectId) {
           selectedCandidateRecord = candidateRecord;
@@ -1862,6 +1897,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           };
           let drafted;
           try { drafted = await writing.draftComment({
+                   maxRewriteAttempts: settings.firstPassOnly ? 0 : undefined,
             purpose: 'initial-discussion-comment',
             maxOutputTokens: 384,
             maxInputChars: 2_500,
@@ -1907,14 +1943,14 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             const canRepair = false;
             const transientProviderFailure = ['ai-provider-error', 'ai-provider-timeout'].includes(reason);
             const pipelineFailure = ['draft-pipeline-failed', 'draft-repair-pipeline-failed', 'ai-request-failed'].includes(reason);
-            const budgetDeferred = isAiBudgetUnavailable(reason);
+            const budgetDeferred = !settings.firstPassOnly && isAiBudgetUnavailable(reason);
             const nextDraftAttemptCount = budgetDeferred ? priorDraftAttemptCount : priorDraftAttemptCount + 1;
             // Provider/pipeline failures get one bounded retry on the next
             // natural wake. The 8/10 quality gate remains unchanged.
-            const retryTransientOnce = transientProviderFailure && nextDraftAttemptCount <= 1;
-            const retryPipelineOnce = pipelineFailure && nextDraftAttemptCount <= 1;
+            const retryTransientOnce = !settings.firstPassOnly && transientProviderFailure && nextDraftAttemptCount <= 1;
+            const retryPipelineOnce = !settings.firstPassOnly && pipelineFailure && nextDraftAttemptCount <= 1;
             const retryNextWake = retryTransientOnce || retryPipelineOnce;
-            const terminalSkip = !budgetDeferred && !retryNextWake;
+            const terminalSkip = settings.firstPassOnly || (!budgetDeferred && !retryNextWake);
             const updated = {
               ...candidateRecord,
               status: retryNextWake || budgetDeferred ? 'ai-deferred' : 'ai-skipped',
@@ -1999,7 +2035,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             lastCommentIds: snapshot.comments.slice(0, 500).map(comment => comment.id ?? comment.comment_id).filter(id => typeof id === 'string'),
             newCommentsSinceJoin: 0,
             creativeInspirationIds: creativeContext.inspiration.map(item => item.id),
-            creativeResearchIds: creativeContext.research.map(item => item.id)
+            creativeResearchIds: creativeContext.research.map(item => item.id),
+            createdHeartbeatId: heartbeatId ?? null
           } });
           await repository.saveJob(job);
           recordSavedJobId(job);

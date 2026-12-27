@@ -144,10 +144,10 @@ function describePreviousDraftFeedback(value) {
 }
 
 /** Wrap a notification-comment drafting callback with the agreed writing brief. */
-export function createMoltbookCommentDraftAdapter(draftReply) {
+export function createMoltbookCommentDraftAdapter(draftReply, { firstPassOnly = false } = {}) {
   if (typeof draftReply !== 'function') throw new TypeError('comment draft callback is required');
   return async (input) => {
-    const retryAttempt = Number.isInteger(input.retryAttempt) && input.retryAttempt > 0
+    const retryAttempt = !firstPassOnly && Number.isInteger(input.retryAttempt) && input.retryAttempt > 0
       ? Math.min(1, input.retryAttempt) : 0;
     const retrying = retryAttempt > 0;
     const previousFeedbackInstruction = retrying
@@ -174,6 +174,9 @@ export function createMoltbookCommentDraftAdapter(draftReply) {
       : 'Reply directly to the last message, not the whole thread. Use one precise detail and add a useful reason, counterpoint or sharp question. No empty thanks or bland agreement or unfinished fragments. Vary the opening; use a dry British aside or fair comeback only when natural.';
     const draft = await draftReply({
       ...input,
+      retryAttempt: firstPassOnly ? 0 : retryAttempt,
+      maxRewriteAttempts: firstPassOnly ? 0 : input.maxRewriteAttempts,
+      previousDraftFeedback: firstPassOnly ? null : input.previousDraftFeedback,
       // Keep the source and relevant context available while allowing the model
       // enough output room for a genuinely useful answer.
       maxInputChars: input.maxInputChars ?? 1_800,

@@ -28,8 +28,9 @@ const NOTIFICATION_REPLY_FAIRNESS_DELAY_MS = 30 * 60_000;
 // Keep a missed scheduled slot recoverable through the same-day window and
 // for less than 24 hours into the next London day; never publish stale slots.
 const POST_RECOVERY_WINDOW_MS = 24 * 60 * 60_000;
-const SCHEDULED_POST_REPAIR_LIMIT = 1;
-const MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN = 10;
+const SCHEDULED_POST_REPAIR_LIMIT = 0;
+const MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN = 50;
+const COMMENT_JOB_IMMEDIATE_WINDOW_MS = 30 * 60_000;
 const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
 const READBACK_HELD_POST_EXPIRY_REASONS = new Set([
   'public-readback-not-confirmed',
@@ -2439,36 +2440,32 @@ export async function runHeartbeat(input, ports) {
     }
     return selected;
   };
-  const staleDiscussionJobIdsChecked = new Set();
+  const staleCommentJobIdsChecked = new Set();
   const expireStaleDiscussionJobs = async () => {
-    if (staleDiscussionJobIdsChecked.size >= MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN ||
+    if (staleCommentJobIdsChecked.size >= MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN ||
         typeof ports.storage.listPublicActionStatesForJobs !== 'function') return;
     const candidates = input.jobs
-      .filter(candidate => candidate?.kind === 'thread-participation' &&
+      .filter(candidate =>
+        ['thread-participation', 'ordinary-comment', 'notification-reply'].includes(candidate?.kind) &&
         ['queued', 'deferred'].includes(candidate.state) &&
         !candidate.payload?.communityReservationKey &&
-        !staleDiscussionJobIdsChecked.has(candidate.id))
-      .sort((a, b) => (Date.parse(a.scheduledAt ?? a.createdAt ?? '') || 0) -
-        (Date.parse(b.scheduledAt ?? b.createdAt ?? '') || 0))
-      .slice(0, MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN - staleDiscussionJobIdsChecked.size);
+        !staleCommentJobIdsChecked.has(candidate.id))
+      .sort((a, b) => (Date.parse(a.createdAt ?? a.scheduledAt ?? '') || 0) -
+        (Date.parse(b.createdAt ?? b.scheduledAt ?? '') || 0))
+      .slice(0, MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN - staleCommentJobIdsChecked.size);
     const stale = [];
+    const currentNowMs = Date.parse(now);
     for (const candidate of candidates) {
-      staleDiscussionJobIdsChecked.add(candidate.id);
-      let candidateRecord = null;
-      if (!candidate.payload?.sourceCreatedAt && typeof ports.storage.getResearchRecord === 'function') {
-        try {
-          candidateRecord = await ports.storage.getResearchRecord('discussion-candidate:' + candidate.sourceId);
-        } catch (error) {
-          if (isD1DailyResourceLimitError(error)) throw error;
-          continue;
-        }
-      }
-      const sourceCreatedAt = candidate.payload?.sourceCreatedAt ??
-        candidateRecord?.sourceCreatedAt ?? null;
-      const sourceCreatedAtMs = Date.parse(sourceCreatedAt ?? '');
-      const currentNowMs = Date.parse(now);
-      if (!Number.isFinite(sourceCreatedAtMs) || !Number.isFinite(currentNowMs) || sourceCreatedAtMs > currentNowMs) continue;
-      if (currentNowMs - sourceCreatedAtMs > DISCUSSION_MAX_AGE_HOURS * 60 * 60_000) stale.push(candidate);
+      staleCommentJobIdsChecked.add(candidate.id);
+      const createdAtMs = Date.parse(candidate.createdAt ?? candidate.scheduledAt ?? '');
+      const sourceCreatedAtMs = Date.parse(candidate.payload?.sourceCreatedAt ?? '');
+      const jobExpired = Number.isFinite(createdAtMs) && Number.isFinite(currentNowMs) &&
+        currentNowMs - createdAtMs >= COMMENT_JOB_IMMEDIATE_WINDOW_MS;
+      const sourceExpired = candidate.kind === 'thread-participation' &&
+        Number.isFinite(sourceCreatedAtMs) && Number.isFinite(currentNowMs) &&
+        sourceCreatedAtMs <= currentNowMs &&
+        currentNowMs - sourceCreatedAtMs > DISCUSSION_MAX_AGE_HOURS * 60 * 60_000;
+      if (jobExpired || sourceExpired) stale.push(candidate);
     }
     if (!stale.length) return;
     let states;
@@ -2483,9 +2480,8 @@ export async function runHeartbeat(input, ports) {
     for (const candidate of stale) {
       if (jobsWithPublicIntent.has(candidate.id) || candidate.payload?.communityReservationKey) continue;
       const expired = transitionJob(candidate, 'failed', {
-        reason: 'discussion-expired',
-        nextAttemptAt: null,
-        updatedAt: now
+        reason: 'comment-expired-before-immediate-publish',
+        nextAttemptAt: null
       });
       const saved = await ports.storage.updateJob(expired);
       if (saved === false) continue;
@@ -2494,10 +2490,10 @@ export async function runHeartbeat(input, ports) {
     }
   };
   const refreshOpenJobs = async () => {
-    const refreshed = typeof ports.storage.listDueJobs === 'function'
-      ? await ports.storage.listDueJobs(refreshClock(), 500)
-      : typeof ports.storage.listOpenJobs === 'function'
-        ? await ports.storage.listOpenJobs(500) : null;
+    const refreshed = typeof ports.storage.listOpenJobs === 'function'
+      ? await ports.storage.listOpenJobs(500)
+      : typeof ports.storage.listDueJobs === 'function'
+        ? await ports.storage.listDueJobs(refreshClock(), 500) : null;
     if (refreshed) input.jobs.splice(0, input.jobs.length, ...refreshed);
     now = refreshClock();
     await expireStaleDiscussionJobs();
