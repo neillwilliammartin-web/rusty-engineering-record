@@ -8449,3 +8449,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Matching current source tips against all live recycle-bin archive SHAs found exact snapshots for 1,670/1,733 source branches (96.4%). The remaining 63 current tips have no exact recycle-bin SHA snapshot: fix/ 28, feature/ 13, docs/ 8, feat/ 5, root-level 3, candidate/ 2, plus one each in evidence/, release-marker/, release/ and test/.
 - Notable unsnapshotted refs include main, rusty-production-release-20261211 and release/after-d1-reset-20261228 (all protected); diagnose-cloudflare-scheduled-cpu-count-20261227; active evidence/import work; and current CPU-window/heartbeat fixes. Do not create archive refs for protected active, release, evidence, diagnostic or owner-review work merely to raise the percentage. The 63 require individual disposition review, not bulk archiving.
 - This is a live point-in-time inventory; source/archive refs may move while concurrent maintenance continues. No source refs or archive refs were modified by this reconciliation.
+
+
+## 2026-12-27T23:43:17.622Z UTC — pre-action decision: archive superseded 55/15 cap snapshot
+
+- Candidate: `fix/20261225-restore-approved-55-15-cap`, current tip `58c9dfd22676340b7738218d939cd2f7351558e9`, PR #1360 closed unmerged. PR title explicitly records that the 50/15 platform cap is the current operating policy; this branch proposes the superseded 55/15 cap.
+- Compared current branch tip with PR #1360 head: identical (0 ahead / 0 behind). No unique tail exists. Existing archive ref check returned 404; no exact snapshot currently exists.
+- Decision: create one archive-only recovery snapshot at the exact verified SHA, retain the original source ref unchanged, and register/read back the new archive ref. This is a clearly superseded policy proposal, not an active candidate. No production or runtime action.
