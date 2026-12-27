@@ -1757,3 +1757,14 @@ The 49 original feat/ branches on this search page have now been screened. Next,
 ## Next safe step
 
 Continue after `fix/rusty-preserve-completion-on-readback-deferral-20261227` in the current fix/ page; resolve outstanding aliases separately.
+
+
+## 2026-12-27T23:16:45Z UTC — monitor/ and perf/ branch audit
+
+- Ten monitor/perf branches screened. Nine exact archive/source matches; perf/parallel-offline-tests-main #324 closed-unmerged with no verified archive. #701/#695/#898/#869/#700 merged; #324/#909/#704 closed-unmerged; parallel-offline-tests and known-schedule monitor have no PR.
+- #700 JSON-equality branch matches its current archive but diverges 604 ahead / 5 behind merged PR head; preserve for diff review. Other closed-unmerged branches remain protected. No new archive refs or original-ref mutations.
+- No production/public activity.
+
+## Next safe step
+
+Continue with sync/ branches next, using small batches and exact PR/archive comparisons. Preserve #700 divergent history and closed-unmerged performance work.
