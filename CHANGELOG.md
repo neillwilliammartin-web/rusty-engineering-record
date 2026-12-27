@@ -1,3 +1,10 @@
+## RUSTY-20261227-002 — 2026-12-27T01:20:31Z — reuse profile-check evidence across public-action continuations
+
+- **Evidence:** Natural Profile A heartbeat `rusty-online-20261227011500000` completed with holds. The initial readback-only public-action step returned no reusable profile summary. The first post-research public-action continuation successfully checked the profile and returned an available summary. The later same-heartbeat continuation was still passed `initialPublicActionOutcome.profileCheckSummary` (null) instead of the refreshed summary; it repeated `GET /api/v1/agents/profile` and hit `WORKER_SUBREQUEST_BUDGET_EXHAUSTED`. The job itself remained held for missing/invalid editorial review; no second public write occurred.
+- **Decision:** Carry the most recent `profileCheckSummary` forward after each continuation and pass that exact result into the next continuation. Preserve the existing per-wake cache and request limits; do not add budget, retries or requests. A valid summary (including an unavailable result) is reused only within the same wake slot.
+- **Scope:** Workflow-instance orchestration and offline regression tests only. No production D1 changes, no public action or challenge replay, no manual heartbeat, no Worker restart, no cap changes, and no paid services.
+- **Validation plan:** exact-head instance/coordinator tests, full Source CI, fast feedback, first-pass writing and isolated CPU profile; merge and deploy only through the controlled release workflow if all gates pass.
+
 ## RUSTY-20261227-003 — 2026-12-27T00:59:00Z — preserve existing discovery-scan semantics
 
 - **Evidence:** Follow-up CI on the corrected test exposed that the pre-existing budget-held Profile B discovery-search case returns `completed` for its durable source-step checkpoint while deliberately leaving the overall discovery scan unfinalised. The RSS fix must not change that established contract.
