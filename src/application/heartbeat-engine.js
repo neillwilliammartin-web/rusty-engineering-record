@@ -2032,48 +2032,29 @@ export async function runHeartbeat(input, ports) {
       isDue({ ...candidate, state: 'queued' }, nowMs));
     const unchecked = candidates.filter(candidate => !readbackRecoveryCheckCache.has(candidate.id));
     if (unchecked.length) {
-      if (typeof ports.storage.listPublicActionStatesForJobs === 'function') {
-        try {
-          const states = await ports.storage.listPublicActionStatesForJobs(unchecked.map(candidate => candidate.id));
-          if (!Array.isArray(states)) throw new Error('public-action-state-bulk-read-invalid');
-          const byJobId = new Map(states.map(state => [state.jobId, state]));
-          for (const candidate of unchecked) {
-            const state = byJobId.get(candidate.id);
-            if (!state?.intent) {
-              readbackRecoveryCheckCache.set(candidate.id, false);
-              continue;
-            }
-            const outcome = state.outcome ?? null;
-            const outcomeAllowsReadback = !outcome || outcome.publicReadback === 'visible-unverified' ||
-              (['accepted', 'timeout', 'unknown-before-recovery'].includes(outcome.transportOutcome) &&
-                !['visible', 'not-visible'].includes(outcome.resolution?.state));
-            readbackRecoveryCheckCache.set(candidate.id, outcomeAllowsReadback);
-          }
-        } catch (error) {
-          if (isD1DailyResourceLimitError(error)) throw error;
-          // A failed bulk lookup is not evidence that an intent is absent.
-          for (const candidate of unchecked) readbackRecoveryCheckCache.set(candidate.id, true);
-        }
-      } else if (typeof ports.storage.getPublicActionIntent === 'function') {
+      try {
+        await publicActionStateLookup.load(unchecked.map(candidate => candidate.id));
         for (const candidate of unchecked) {
-          try {
-            const savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
-            if (!savedIntent) {
-              readbackRecoveryCheckCache.set(candidate.id, false);
-              continue;
-            }
-            const outcome = typeof ports.storage.getPublicOutcome === 'function'
-              ? await ports.storage.getPublicOutcome(candidate.id) : null;
-            const outcomeAllowsReadback = !outcome || outcome.publicReadback === 'visible-unverified' ||
-              (['accepted', 'timeout', 'unknown-before-recovery'].includes(outcome.transportOutcome) &&
-                !['visible', 'not-visible'].includes(outcome.resolution?.state));
-            readbackRecoveryCheckCache.set(candidate.id, outcomeAllowsReadback);
-          } catch (error) {
-            if (isD1DailyResourceLimitError(error)) throw error;
-            // An unreadable intent/outcome remains held; never guess and never submit.
+          const state = await publicActionStateLookup.get(candidate.id);
+          if (!state.available) {
+            // A failed bulk lookup is not evidence that an intent is absent.
             readbackRecoveryCheckCache.set(candidate.id, true);
+            continue;
           }
+          if (!state.intent) {
+            readbackRecoveryCheckCache.set(candidate.id, false);
+            continue;
+          }
+          const outcome = state.outcome ?? null;
+          const outcomeAllowsReadback = !outcome || outcome.publicReadback === 'visible-unverified' ||
+            (['accepted', 'timeout', 'unknown-before-recovery'].includes(outcome.transportOutcome) &&
+              !['visible', 'not-visible'].includes(outcome.resolution?.state));
+          readbackRecoveryCheckCache.set(candidate.id, outcomeAllowsReadback);
         }
+      } catch (error) {
+        if (isD1DailyResourceLimitError(error)) throw error;
+        // A failed bulk lookup is not evidence that an intent is absent.
+        for (const candidate of unchecked) readbackRecoveryCheckCache.set(candidate.id, true);
       }
     }
     for (const candidate of candidates) {
@@ -2115,6 +2096,8 @@ export async function runHeartbeat(input, ports) {
         if (isD1DailyResourceLimitError(error)) throw error;
         continue;
       }
+      publicActionStateLookup.invalidate(candidate.id);
+      readbackRecoveryCheckCache.delete(candidate.id);
       if (result?.readbackRequestUsed === true) threadRecoveryJobsRemaining -= 1;
       if (result?.readbackOnlyRecovery !== true) continue;
       heldReadbackRecoveryIds.delete(candidate.id);
