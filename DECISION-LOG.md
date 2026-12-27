@@ -1,3 +1,14 @@
+## 2026-12-27T09:32:30.740Z UTC — add chronological ordering to scheduled CPU analytics
+
+- Controlled release #52087921196 failed safely because the targeted lookup for missing slot `2026-12-27T07:45:00Z` returned zero matching records under the GitHub release credential after the second 24-hour partition returned 47/48.
+- Independent read-only Cloudflare GraphQL query for `2026-12-27T07:15:00Z`–`08:15:00Z` returned the actual successful 07:45:46 invocation (4.576 ms CPU). Repeating the same query with `orderBy: [datetime_ASC]` returned the same record. Two adjacent 24-hour windows over the exact 10-minute-buffered 48-hour interval also returned 48/48 each with explicit chronological ordering.
+- Cloudflare Analytics guidance recommends explicit sorting for more consistent GraphQL results. Add `orderBy: [datetime_ASC]` to the shared scheduled CPU query used by both partition reads and each targeted retry. Regression tests assert the sort is present on all scheduled queries.
+- This complements, but does not replace, the exact-slot retry: zero-match targeted reads are retried up to three times, 20 seconds apart; GraphQL errors, malformed responses and multiple matches still fail immediately; persistent zero still fails closed.
+- Preserve the 10-minute ingestion boundary, exact 48-hour lookback, two 24-hour partitions, 48/48 per half, 96/96 overall, max four targeted recoveries per partition, CPU thresholds, Free/D1 reserves and every no-write/idle/traffic gate. No synthetic or substituted evidence.
+- No Worker runtime/configuration, D1/KV, Workflow, Cron, model, secret, plan, budget or public-action change. The marker is in this same PR to trigger the existing controlled release on its exact merge SHA.
+
+---
+
 ## 2026-12-27T09:05:20Z — implement and test bounded scheduled-CPU history retries
 
 - Implemented the dedicated-query retry helper in the release preflight script. It performs at most three read-only attempts, waits 20 seconds only after incomplete rows/GraphQL errors, logs expected/received/valid/error counts, and returns the final response to the unchanged strict evaluator.
