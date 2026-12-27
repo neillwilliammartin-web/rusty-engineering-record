@@ -1649,8 +1649,11 @@ test('partitions scheduled Cron CPU history and recovers only exact missing slot
     cpuGroups = fullCpuGroups,
     scheduledErrors = null,
     omitSlotMinute = null,
-    duplicateTarget = false
-  } = {}) => async (url, options) => {
+    duplicateTarget = false,
+    targetedAttempts = null
+  } = {}) => {
+    let targetedAttempt = 0;
+    return async (url, options) => {
     const urlText = String(url);
     if (urlText.endsWith('/graphql')) {
       const body = JSON.parse(options.body);
@@ -1667,6 +1670,9 @@ test('partitions scheduled Cron CPU history and recovers only exact missing slot
           const targetSlot = Math.floor((Date.parse(body.variables.cpuStart) + 30 * 60_000) / 60_000);
           windowGroups = cpuGroups.filter(group =>
             Math.floor(Date.parse(group?.scheduledDatetime ?? '') / 60_000) === targetSlot);
+          if (targetedAttempts) {
+            windowGroups = targetedAttempts[Math.min(targetedAttempt++, targetedAttempts.length - 1)];
+          }
           if (duplicateTarget && windowGroups.length === 1) {
             windowGroups = [...windowGroups, windowGroups[0]];
           }
@@ -1697,6 +1703,7 @@ test('partitions scheduled Cron CPU history and recovers only exact missing slot
       });
     }
     throw new Error('unexpected Cloudflare request: ' + urlText);
+    };
   };
 
   const result = await runCloudflareFreeReserveCheck({
@@ -1719,27 +1726,46 @@ test('partitions scheduled Cron CPU history and recovers only exact missing slot
 
   const missingSlotMinute = Math.floor(Date.parse(fullCpuGroups[7].scheduledDatetime) / 60_000);
   graphqlQueries.length = 0;
+  const retryDelays = [];
+  const matchingRecord = fullCpuGroups.find(group =>
+    Math.floor(Date.parse(group.scheduledDatetime) / 60_000) === missingSlotMinute
+  );
   const recovered = await runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
-    fetchImpl: makeFetch({ omitSlotMinute: missingSlotMinute }),
-    now
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedAttempts: [[], [matchingRecord]]
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
   });
-  assert.equal(graphqlQueries.length, 4);
+  assert.equal(graphqlQueries.length, 5);
+  assert.deepEqual(retryDelays, [20_000]);
   assert.equal(result.scheduledCpuSampleCount, 96);
   assert.equal(recovered.scheduledCpuSampleCount, 96);
   assert.equal(graphqlQueries[2].variables.cpuStart,
     new Date(missingSlotMinute * 60_000 - 30 * 60_000).toISOString());
   assert.equal(graphqlQueries[2].variables.cpuUntil,
     new Date(missingSlotMinute * 60_000 + 30 * 60_000).toISOString());
+  assert.equal(graphqlQueries[3].variables.cpuStart, graphqlQueries[2].variables.cpuStart);
+  assert.equal(graphqlQueries[3].variables.cpuUntil, graphqlQueries[2].variables.cpuUntil);
 
   graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  const missingSlotFailureQueries = [];
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
-    fetchImpl: makeFetch({ cpuGroups: fullCpuGroups.slice(0, 95) }),
-    now
-  }), /Targeted Cloudflare CPU lookup for missing slot .* returned 0 matching actual records/u);
+    fetchImpl: async (url, options) => {
+      missingSlotFailureQueries.push(JSON.parse(options.body));
+      return makeFetch({ cpuGroups: fullCpuGroups.slice(0, 95) })(url, options);
+    },
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), /returned 0 matching actual records after 3 read-only attempts/u);
+  assert.deepEqual(retryDelays, [20_000, 20_000]);
+  assert.equal(missingSlotFailureQueries.filter(body => body.query.includes('workersInvocationsScheduled')).length, 5);
 
   graphqlQueries.length = 0;
   await assert.rejects(() => runCloudflareFreeReserveCheck({
