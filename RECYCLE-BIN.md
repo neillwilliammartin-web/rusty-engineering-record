@@ -6620,3 +6620,11 @@ All four test/ branches returned by GitHub search were matched to PR records:
 | test/04-45-dominant-submissive-force-hold-20261219 | PR #845 merged; source and existing archive both match d2c5bf4af90fcfee0c3f8e874a43ee42f106aecb. | Already archived; exact snapshot PASS. |
 
 Both existing archive refs passed exact-SHA comparisons (2/2, zero mismatches). The #1377 source tip matches its PR head but is 11 commits ahead of the merge commit, so its unique tail remains protected. No new archive refs or original-ref changes/deletions.
+
+
+## 2026-12-27T22:30:10.789Z UTC — chore/ and ops/ branch audit (4 branches)
+
+- All three `chore/` branches and the one `ops/` branch were matched to PR records. Four existing archive/source pairs independently matched exactly (4/4, zero SHA mismatches).
+- `chore/d1-read-efficiency-migrations-source-20261215` has two closed-unmerged PRs (#476 and #477); #476's head is one commit behind the current source tip. Preserve the branch and archive; do not merge or apply D1 migrations under the current production constraints.
+- #186 (`chore/streamlined-timestamped-ops`), #1016 (`chore/sync-controlled-rusty-release-workflow`) and #192 (`ops/streamlined-timestamps`) are merged and their exact archive snapshots are verified.
+- No new archive refs, no original-ref changes/deletions, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
