@@ -1,3 +1,13 @@
+# Branch hygiene checkpoint — 2026-12-27T21:23:00Z UTC
+
+- One open PR: #1503, draft consolidated release candidate; exact head `a8342528e35d63c305a106224c3dc1de90bf5ebf`; remains protected until midnight D1 gate.
+- Since the previous checkpoint, 13 merged PR branches and two superseded CPU evidence branches have been archived as exact-SHA snapshots; every archive and source ref independently read back to the expected SHA. Original refs retained.
+- PR #1497 has a substantive one-commit test follow-up beyond its merged PR head; keep protected. PR #1483 branch has additional unique evidence/marker commits beyond its merged PR head; keep protected.
+- Four other divergent CPU candidate branches and one CPU branch with an extra unique commit remain unclassified/protected; do not archive until their unique changes are reconciled.
+- No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Workflow or public Moltbook actions. Canva remains UNVERIFIED.
+
+---
+
 # Branch hygiene update — 2026-12-27T21:18:30Z UTC
 
 - PR #1493 was closed unmerged as superseded; its protected-workflow edit was rejected by the source-CI guard and no secret was created or changed. Source branch compared identical to PR head. Exact archive snapshot created and both archive/original refs read back to expected SHA `ed952e725b6b13c6f127389cf5aaeb5721ab8eb6`. Original ref retained; no workflow bypass or secret action.
