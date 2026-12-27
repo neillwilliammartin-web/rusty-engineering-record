@@ -1573,3 +1573,14 @@ Continue feature/ at index 20 onward in the 25-branch result. Preserve #1387/#53
 ## Next safe step
 
 The remaining original fix/ item on the page is fix/20261225-restore-approved-55-15-cap, now screened. Next reconcile archive aliases in the result set and perform a fresh open-PR/protected-branch check before declaring cleanup complete.
+
+
+## 2026-12-27T23:10:28.297Z UTC — feat/ evidence, public-readback and voice-candidate audit
+
+- Ten feat/ branches screened. #340 merged; #906/#912/#686/#684/#371/#363/#280/#279 closed-unmerged. Rebased-discussion and 99%-first-pass have no PR association.
+- Source deltas: #906 +11, #371 +4, #363 +24; remaining PR-associated branches exact. No-PR branches match registered snapshots. Existing snapshots cover current tips; no new archive refs.
+- Preserve all closed-unmerged branches and no-PR branches pending proof; especially protect the three unique tails. No original-ref changes or production/public activity.
+
+## Next safe step
+
+Continue feat/ from the next ten original branches after feat/rusty-confident-comebacks-adult-voice-20261213. Ignore archive/recycle-bin refs in branch results; protect all closed-unmerged candidates and any unique tails.
