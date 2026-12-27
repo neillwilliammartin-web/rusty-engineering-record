@@ -646,3 +646,14 @@ Continue docs/ from cursor MTcw in a bounded ten-branch batch. Preserve unmatche
 - Preserve closed-unmerged work: evidence intake (#1391/#1386/#1390), heartbeat import (#1395/#1389/#1398/#1387), learning ledger (#1379/#1378/#1376), independent critic (#537/#542/#538) and skills registry (#846). Unique tails include #1391 (+2), #1387 (+9) and #538 (+1).
 - Four no-PR branches remain unclassified and untouched: evidence-import, import-hardening-final, import-hardening-v2 and import-validator-hardening. Dated PostHog and Social Pulse branches have exact existing snapshots. Merged branches #922, #1396, #1399, #541, #550 and #547 are already snapshotted.
 - RECYCLE-BIN.md updated and read back. No new archive refs or original-ref mutations; no production or public activity.
+
+
+## 2026-12-27T22:37:51.552Z UTC — docs/ branch audit, batch 5
+
+- Ten branches screened; four PR associations (#1082, #1289, #1290, #1072), six no-PR. All ten current tips matched existing exact-SHA archive/checkpoint refs.
+- #1072 merged with source at PR head. #1290 merged but source has a three-commit unique tail; protect it. #1082 and #1289 are closed-unmerged and remain protected. No-PR documentation index branches remain retained.
+- No new archive refs or original-ref changes. No production/public activity.
+
+## Next safe step
+
+Continue the docs/ family from the next page cursor (MzAw) in another ten-branch batch. Preserve closed-unmerged branches and merged branches with unique post-PR tails.
