@@ -8396,3 +8396,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - #1500/#270/#518/#852/#1499/#339/#1112 merged; #373/#323 closed-unmerged and retained. All nine PR-associated branches match their PR heads and existing snapshots exactly. (PR #1500 live status confirms merged; older register text describing it as unmerged is stale.)
 - No-PR branch post-readback-reserve-and-post-diversity retains nine unique commits across scheduling/writing/tests and remains protected for content review. No new archive ref.
 - No heartbeat replay, public post, Cloudflare API experiment, D1/KV write, Worker or Workflow activity. No original-ref changes.
+
+
+## 2026-12-27T23:38:02.665Z UTC — migration, monitoring, diagnostics and release-support audit (11 branches)
+
+- Screened migration/ (1), monitor/ (3), diagnostics/ (4), ci/ (1), process/ (1) and workflow-sync/ (1). Ten existing archive refs independently read back at exact source SHAs: migration #0009 review; all three monitoring branches; all three offline CPU profiling branches; CI heartbeat-replay exclusion; session-continuity release test; and rollback-cleanup workflow-sync.
+- Preserve `diagnostics/cloudflare-release-token-20261227` separately: it has one unique decision-log commit and is a read-only credential investigation. No archive snapshot was used to infer that it is safe to retire.
+- Keep migration and monitoring/CPU evidence originals unchanged; no new archive refs. No original refs deleted, moved, rewritten or force-updated. No Cloudflare secret access/change, Worker, Workflow, D1/KV, production or public Moltbook action.
