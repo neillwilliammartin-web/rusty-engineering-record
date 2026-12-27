@@ -115,6 +115,39 @@ test('an exact prepared scheduled post with no start or receipt is safely requeu
   assert.equal(repository.submissions.get(jobId).startedAt, null);
 });
 
+test('a queued prepared post is promoted to running so the durable submission selector can claim it', async () => {
+  const localDate = '2026-12-27';
+  const slot = createDailyPostSlots(localDate).find(item => item.name === 'provocative-opinion');
+  const jobId = 'scheduled-post:' + slot.key;
+  const job = createJob({
+    id: jobId, idempotencyKey: 'post-slot:' + slot.key, priority: 1,
+    state: 'queued', reason: 'prepared-action-not-started-retry', kind: 'post',
+    sourceId: slot.key, payload: { postSlotKey: slot.key, text: 'The same prepared post.' },
+    scheduledAt: slot.scheduledAtUtc, createdAt: '2026-12-27T12:16:00.000Z'
+  });
+  const savedIntent = {
+    id: jobId, idempotencyKey: job.idempotencyKey, kind: 'post',
+    sourceId: slot.key, payload: job.payload, createdAt: job.createdAt
+  };
+  const repository = createRepository({
+    existingSlots: [{ ...slot, state: 'queued' }],
+    existingJobs: [job],
+    existingIntents: [savedIntent],
+    existingSubmissions: [{
+      actionId: jobId, jobId, idempotencyKey: job.idempotencyKey,
+      state: 'prepared', startedAt: null, receipt: null, usageReservationId: null
+    }]
+  });
+
+  await ensureDailyPostJobs({
+    repository, at: '2026-12-27T12:45:00.000Z',
+    liveStartedAt: '2026-12-27T00:00:00.000Z'
+  });
+
+  assert.equal(repository.jobs.get(jobId).state, 'running');
+  assert.equal(repository.slots.get(slot.key).state, 'running');
+});
+
 test('a started public-action marker is never requeued by scheduled-post recovery', async () => {
   const localDate = '2026-12-27';
   const slot = createDailyPostSlots(localDate).find(item => item.name === 'participation');
