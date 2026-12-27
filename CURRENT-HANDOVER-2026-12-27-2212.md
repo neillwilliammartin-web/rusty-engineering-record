@@ -1695,3 +1695,13 @@ Continue the next `fix/` cursor page after timestamp-order v4; independently res
 ## Next safe step
 
 Continue feat/ from the next original branches after feat/rusty-specialist-ai-mix-final-20261216. Ignore archive/recycle-bin refs; keep unique tails, closed-unmerged work and GPT-OSS/specialist-AI experiments inert.
+
+
+## 2026-12-27T23:15:11.995Z UTC — fix/ recovery and integrated-candidate continuation
+
+- Six additional live source branches screened. `fix/rusty-held-follow-job-dedup-20261216b` and `fix/rusty-independent-challenge-parses-20261216` each have two independently read exact-SHA archive aliases. `fix/rusty-heartbeat-recovery-20261214-clean` has a 28-commit unique tail beyond merged PR #322 and stays protected. `fix/rusty-held-follow-job-dedup-20261216` has five source-only commits beyond merged #501 and matches closed-unmerged #500; protected. Integrated quality inbox (#453) and integrated release (#455) remain closed-unmerged and protected.
+- RECYCLE-BIN.md updated. No new archive refs, no original-ref mutation and no runtime/public activity.
+
+## Next safe step
+
+Continue the next original `fix/` branches after `fix/rusty-integrated-release-20261215` in the current cursor page.
