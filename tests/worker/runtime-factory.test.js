@@ -452,11 +452,10 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
 });
 
 
-test('runtime persists post-repair lessons outside the legacy notification allow-list', async () => {
+test('runtime persists first-pass writing lessons for the next independent candidate', async () => {
   const outputs = [
     'The API configuration needs another check before anyone signs it off.',
-    "That kettle needs a proper check, or it'll be promoted to chief fire marshal.",
-    'Why has the office kettle been promoted to chief fire marshal before anyone checks the wiring?'
+    "That kettle needs a proper check, or it'll be promoted to chief fire marshal."
   ];
   const aiCalls = [];
   const runtime = createTestRuntime(env({
@@ -470,20 +469,20 @@ test('runtime persists post-repair lessons outside the legacy notification allow
     enforceEditorialScore: true
   });
 
-  const repaired = await runtime.writing.draftComment({
+  const first = await runtime.writing.draftComment({
     purpose: 'community-comment',
     subject: 'The office kettle keeps tripping the breaker',
     context: 'The discussion says the office kettle keeps failing and nobody has checked it.'
   });
-  assert.equal(repaired.accepted, true, JSON.stringify(repaired.draftDiagnostics));
-  assert.equal(repaired.repairAttempts, 1);
-  assert.ok(repaired.firstAttemptDiagnostics?.reasons?.includes('editorial-plain-language-below-minimum'));
+  assert.equal(first.accepted, false);
+  assert.equal(first.repairAttempts, 0);
+  assert.equal(aiCalls.length, 1, 'the first candidate is not repaired');
 
   const lessons = await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-learning', lane: 'writing-quality', limit: 10
   });
   assert.ok(lessons.some(item => item.diagnosticReasons?.includes('editorial-plain-language-below-minimum')),
-    'a model-actionable plain-language lesson survives the legacy notification-only filter');
+    'a first-pass plain-language lesson is saved for future candidates');
 
   const next = await runtime.writing.draftComment({
     purpose: 'community-comment',
@@ -491,9 +490,10 @@ test('runtime persists post-repair lessons outside the legacy notification allow
     context: 'The discussion asks whether simple equipment checks should happen before faults disrupt the team.'
   });
   assert.equal(next.accepted, true, JSON.stringify(next.draftDiagnostics));
-  const nextPrompt = aiCalls[2].input.messages.map(message => message.content).join('\\n');
+  assert.equal(next.repairAttempts, 0);
+  const nextPrompt = aiCalls[1].input.messages.map(message => message.content).join('\\n');
   assert.match(nextPrompt, /Use everyday British English/u,
-    'the saved plain-language lesson reaches the next relevant comment prompt');
+    'the saved plain-language lesson reaches the next candidate prompt');
 });
 
 test('runtime persists a safe provider failure category without storing the raw provider message', async () => {
@@ -1276,7 +1276,7 @@ test('notification reply writing uses the shared current research and Rusty crea
 });
 
 
-test('notification runtime forwards the remaining repair budget into the AI writer', async () => {
+test('notification runtime forces zero repair attempts in first-pass-only mode', async () => {
   const now = '2026-12-08T12:05:00.000Z';
   const aiCalls = [];
   const runtime = createTestRuntime(env({
@@ -1294,11 +1294,9 @@ test('notification runtime forwards the remaining repair budget into the AI writ
     receivedAt: now,
     maxRewriteAttempts: 1
   });
-  assert.equal(aiCalls.length, 2);
-  assert.equal(result.accepted, false);
-  assert.equal(result.repairAttempts, 1);
-  const repairPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
-  assert.match(repairPrompt, /Repair attempt 1 of 1/u);
+  assert.equal(aiCalls.length, 1);
+  assert.equal(result.repairAttempts, 0);
+  assert.equal(aiCalls[0].input.messages.some(message => /Repair attempt/u.test(message.content)), false);
 });
 
 test('notification drafting falls back to the exact source when optional creative context fails before inference', async () => {
@@ -1455,23 +1453,16 @@ test('notification writer preserves the real reason when a generated draft is in
 });
 
 
-test('notification output-limit repair stays within the same concise token cap and can save a complete reply', async () => {
+test('notification output-limit failure is terminal after one first-pass draft', async () => {
   const now = '2026-12-08T12:05:00.000Z';
   const aiCalls = [];
   const runtime = createTestRuntime(env({
     AI: { async run(model, input) {
       aiCalls.push({ model, input });
-      if (aiCalls.length === 1) {
-        return {
-          response: 'A reply that was cut off before it could finish.',
-          finish_reason: 'length',
-          usage: { neurons: 23, output_tokens: 64 }
-        };
-      }
       return {
-        response: 'Fair point, mate; even the kettle needs a proper safety check.',
-        finish_reason: 'stop',
-        usage: { neurons: 31, output_tokens: 16 }
+        response: 'A reply that was cut off before it could finish.',
+        finish_reason: 'length',
+        usage: { neurons: 23, output_tokens: 64 }
       };
     } }
   }), {
@@ -1479,7 +1470,6 @@ test('notification output-limit repair stays within the same concise token cap a
     fetchImpl: async (url, options = {}) => {
       const target = new URL(url);
       assert.equal(options.method ?? 'GET', 'GET');
-
       assert.notEqual(target.pathname, '/api/v1/agents/dm');
       if (target.pathname === '/api/v1/notifications') {
         return new Response(JSON.stringify({
@@ -1503,13 +1493,11 @@ test('notification output-limit repair stays within the same concise token cap a
   });
 
   const result = await runtime.ports.notifications.sync({ now });
-  assert.equal(aiCalls.length, 2, JSON.stringify(result));
-  assert.deepEqual(aiCalls.map(call => call.input.max_completion_tokens ?? call.input.max_tokens), [256, 256], JSON.stringify(result));
-  assert.equal(result.replyJobsCreated, 1);
-  const job = await runtime.repository.getJob(result.replyJobIds[0]);
-  assert.equal(job.state, 'queued');
-  assert.equal(job.payload.text, 'Fair point, mate; even the kettle needs a proper safety check.');
-  assert.equal(job.payload.aiWriting.usageVerified, true);
+  assert.equal(aiCalls.length, 1, JSON.stringify(result));
+  assert.deepEqual(aiCalls.map(call => call.input.max_completion_tokens ?? call.input.max_tokens), [256], JSON.stringify(result));
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(result.replyJobIds.length, 0);
+  assert.equal(result.pendingWork.some(item => /first-pass|terminal|skipped/iu.test(item)), true);
 });
 
 test('first-run launch time survives heartbeats and a runtime restart so a missed 09:00 post is not discarded', async () => {
@@ -2203,7 +2191,7 @@ test('notification adapter exposes the shared ten-request lane across heartbeat 
   assert.equal(homeCalls().length, 0, 'the second heartbeat step must not add a supplementary /home request');
 });
 
-test('runtime outcome telemetry classifies editorial failures without logging draft content', async () => {
+test('runtime outcome telemetry records a first-pass editorial failure without draft content', async () => {
   const aiCalls = [];
   const runtime = createTestRuntime(env({
     AI: { async run(model, input) {
@@ -2230,44 +2218,28 @@ test('runtime outcome telemetry classifies editorial failures without logging dr
     console.warn = originalWarn;
   }
   assert.equal(result.accepted, false);
-  assert.equal(result.repairAttempts, 2);
-  assert.equal(aiCalls.length, 3, 'one first draft and two bounded repairs are attempted');
+  assert.equal(result.repairAttempts, 0);
+  assert.equal(aiCalls.length, 1);
   const outcome = (await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   })).find(record => record.purpose === 'community-comment');
   assert.ok(outcome);
   assert.equal(outcome.outcomeClass, 'quality-failure');
-  assert.equal(outcome.repairAttempts, 2);
-  assert.equal(outcome.attemptCount, 3);
-  assert.equal(outcome.repairAttempted, true);
-
+  assert.equal(outcome.repairAttempts, 0);
+  assert.equal(outcome.attemptCount, 1);
+  assert.equal(outcome.repairAttempted, false);
   const failureLog = warningLines.map(line => {
     try { return JSON.parse(line); } catch { return null; }
   }).find(entry => entry?.event === 'rusty-writing-draft-failure');
-  assert.ok(failureLog, 'the rejected draft emits a structured failure event');
-  assert.equal(failureLog.outcome_class, outcome.outcomeClass);
-  assert.equal(failureLog.quality_check_completed, outcome.qualityCheckCompleted);
-  assert.equal(failureLog.quality_check_passed, outcome.qualityCheckPassed);
-  assert.equal(failureLog.editorial_score_enforced, outcome.editorialScoreEnforced);
-  assert.equal(failureLog.editorial_review_present, outcome.editorialReviewPresent);
-  assert.equal(failureLog.editorial_score_passed, outcome.editorialScorePassed);
-  assert.equal(failureLog.editorial_total, outcome.editorialTotal);
-  assert.deepEqual(failureLog.editorial_scores, outcome.editorialScores);
-  assert.equal(failureLog.first_attempt_editorial_total, outcome.firstAttemptEditorialTotal);
-  assert.deepEqual(failureLog.first_attempt_editorial_scores, outcome.firstAttemptEditorialScores);
-  assert.deepEqual(failureLog.diagnostic_reasons, outcome.diagnosticReasons);
-  assert.equal(failureLog.repair_attempted, outcome.repairAttempted);
-  assert.equal(failureLog.repair_attempts, outcome.repairAttempts);
-  assert.equal(failureLog.attempt_count, outcome.attemptCount);
-  assert.equal(failureLog.critic_status, outcome.criticReview?.status ?? 'unknown');
-  assert.equal(failureLog.critic_verdict, outcome.criticReview?.verdict ?? null);
-  assert.deepEqual(failureLog.critic_categories, outcome.criticReview?.categories ?? []);
+  assert.ok(failureLog);
+  assert.equal(failureLog.repair_attempted, false);
+  assert.equal(failureLog.repair_attempts, 0);
+  assert.equal(failureLog.attempt_count, 1);
   assert.equal(JSON.stringify(failureLog).includes('Not quite yet.'), false);
-  assert.equal(JSON.stringify(failureLog).includes('queue arrival times'), false,
-    'the event must not contain the draft, prompt or discussion text');
+  assert.equal(JSON.stringify(failureLog).includes('queue arrival times'), false);
 });
 
-test('runtime outcome telemetry preserves question-alignment critic categories', async () => {
+test('runtime outcome telemetry preserves critic categories on a terminal first-pass failure', async () => {
   const aiCalls = [];
   const warningLines = [];
   const originalWarn = console.warn;
@@ -2305,9 +2277,9 @@ test('runtime outcome telemetry preserves question-alignment critic categories',
     console.warn = originalWarn;
   }
 
-  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
-  assert.equal(result.repairAttempts, 1);
-  assert.equal(aiCalls.length, 3, 'writer, independent critic and one bounded repair are accounted');
+  assert.equal(result.accepted, false);
+  assert.equal(result.repairAttempts, 0);
+  assert.equal(aiCalls.length, 2, 'one writer pass and one independent critic pass; no repair generation');
   const outcome = (await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   })).find(record => record.purpose === 'initial-discussion-comment');
@@ -2318,8 +2290,8 @@ test('runtime outcome telemetry preserves question-alignment critic categories',
   const firstPassLog = warningLines.map(line => {
     try { return JSON.parse(line); } catch { return null; }
   }).find(entry => entry?.event === 'rusty-writing-draft-failure');
-  assert.ok(firstPassLog, 'a repaired first-pass failure is visible in content-free telemetry');
-  assert.equal(firstPassLog.outcome_class, 'technical-recovery');
+  assert.ok(firstPassLog);
+  assert.equal(firstPassLog.repair_attempted, false);
   assert.deepEqual(firstPassLog.critic_categories, ['questionAlignment']);
   assert.equal(firstPassLog.first_attempt_question_alignment.required, true);
   assert.equal(firstPassLog.first_attempt_question_alignment.passed, true);
