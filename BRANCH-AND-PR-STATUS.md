@@ -1,3 +1,9 @@
+# Branch classification checkpoint — 2026-12-27T21:27:00Z UTC
+
+Five CPU-related refs remain explicitly protected and unarchived: `fix/cloudflare-cpu-history-24h-chunks-20261227` (`2c0dfc63f16ca91a6c158e760c0d2d3b12d60fd1`), `fix/cloudflare-cron-cpu-window-partition-20261227-v2` (`318da41ff5bd262fd61d1ea854501494ae8a4b37`), `fix/cloudflare-cron-cpu-window-partition-current-20261227` (`fb5277327f1cd4b4919fdee985d430fd2fda3fcf`), `fix/cloudflare-cron-cpu-window-partition-retry-20261227` (`6f8c32e1523ae40fcd7231b5aa83d2acbef4c5dc`), and `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` (`70c14dd0a554adba2af7364570ea7e60f085a48c`). The first four contain divergent implementation, test, or release-evidence work not proven merged; the last has two later audit commits beyond PR #1483's merged head. All five remain untouched pending reconciliation.
+
+---
+
 # Protected branch divergence check — 2026-12-27T21:24:00Z UTC
 
 The eight protected refs listed in the 21:22Z inventory were compared with current release head `2973b54d8572ef17714c18c74b250a92eaef9c69`. All eight are diverged and contain branch-only commits not in current release (branch-only counts range 1–10). This confirms they must not be archived or rewritten until each unique commit is reconciled and its evidence/tests are preserved. Detailed ahead/behind values are in RECYCLE-BIN.md. No refs changed.
