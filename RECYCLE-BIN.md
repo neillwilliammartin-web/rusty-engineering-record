@@ -4186,3 +4186,19 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - **Source branch:** `candidate/rusty-final-workflow-report-20261224`; current tip `74b0af6026a32c0b45a4b0df7e5a637b51aeafbe`. **Archive ref:** `archive/recycle-bin/2026-12/branch-candidate-rusty-final-workflow-report-20261224-head-74b0af6026`. This is the exact source tip and is associated with closed-unmerged PR #1326. Original source ref remains intact.
 - **Earlier candidate snapshot:** exact commit `209bce6929f39dd6a15135f278b6ba39700bf7e2`, three commits behind the current source tip. **Archive ref:** `archive/recycle-bin/2026-12/branch-candidate-rusty-final-workflow-report-20261224`. Retained as the earlier candidate state, not as the current source tip.
 - **Verification:** both archive refs were read directly from GitHub; the current source branch exactly matches the `head-74b0af6026` snapshot. No source ref was changed or deleted.
+
+
+# Branch reconciliation — 2026-12-27T05:52:05Z
+
+- Continued read-only review of the next release/quality candidate group. Exact tips and matching PRs were checked. The closed-unmerged branches remain protected; where a PR had merged, the branch tip diverged from the merge or contained unique later changes. No archive refs created in this batch.
+- `fix/rusty-final-quality-voice-gemma-inbox-20261215-ci` — `c87ce01519ec8a9674ae00ba326033e3d531c18b`; PR #466 closed unmerged.
+- `fix/rusty-final-quality-voice-gemma-inbox-20261215` — `ba134a96f9909621285e875ff1d92e24ca543888`; PRs #466/#463 closed unmerged.
+- `fix/rusty-final-release-20261215-ci3` — `ae4ba7125e4595d7d7a2735d9004d9564d44d3ee`; PR #470 closed unmerged.
+- `fix/rusty-final-release-20261215` — `f8110064d972fad1092e412d2f79682df51f6c25`; PR #471 merged, but branch tip diverges (18 ahead / 126 behind relative to merge) with distinct content and test changes; preserve.
+- `fix/rusty-final-workflow-binding-jq-20261223` — `6d8a0a3905e0f1259cb07aa62be2ccd848f2debe`; PR #1034 closed unmerged; PR #1031 closed unmerged and branch tip diverges by a distinct staging-test change; preserve.
+- `fix/rusty-final-workflow-binding-jq-main-20261223` — `69b036946da6998ab158ea837b86491afb09e233`; PR #1035 closed unmerged.
+- `fix/rusty-final-workflow-inventory-jq-20261223` — `53b8865143b4f2a98927bbbf7651da4480c88894`; PR #1032 closed unmerged.
+- `fix/rusty-first-pass-99pct-drafts-verification-20261215` — `92d3812bf8556c0b3340fa22ad404fcc6007c7c9`; PR #392 closed unmerged.
+- `fix/rusty-first-pass-neuron-efficiency-20261215` — `795c3be161a48ce872cc5bb4d2adeca05ba0b7eb`; PRs #423/#422 closed unmerged.
+- `fix/rusty-first-pass-neuron-efficiency-v191-20261215` — `35144508856c8172470ab24bef6d70573d87feab`; no matching PR found; preserve pending exact scope review.
+- No source refs deleted or rewritten; no deployment, production data change, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service, secret or model change.
