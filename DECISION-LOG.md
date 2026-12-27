@@ -1572,3 +1572,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: replace the full-48-hour retry path with two adjacent 24-hour scheduled CPU queries. Require exactly 48/48 in each half before merging, then retain the original 96-slot uniqueness, Worker identity, success status, Cron schedule, timestamp and CPU threshold checks. The 48-hour lookback and all 96 natural slots remain mandatory. No retry loop or sample substitution.
 - The first PR #1474 attempt failed one stale test assertion (2,500/2,501 passed); the branch's latest follow-up commit corrected the expected error wording. This clean PR is based on the current release head and carries that corrected regression.
 - No Worker runtime code, D1/KV schema or data, Cron/Workflow, model, secret, account plan, public action or research budget changes. No direct upload, synthetic heartbeat, restart or pause. Controlled release must rerun every exact-SHA, artifact, offline CPU, Free/D1, no-write, idle, staging, promotion and final readback gate.
+
+
+## 2026-12-27T09:18:22.796Z — retry each incomplete 24-hour CPU window independently
+
+- Controlled release #52086531698 on PR #1476 merge `76ea89e67ec19f9ac869e97dc2b8f9b1d1360ca9` passed Source CI, first-pass writing, offline CPU profile, dry-run, no-migration/no-production-D1-write and D1 reserve, then stopped before upload because the second 24-hour CPU window returned 47/48 rows.
+- Independent read-only Cloudflare checks of the same 48-hour period returned 48/48 in both halves, zero missing/duplicates. The release token's second-half read is still short by one; the failed run did not expose the missing UTC slot.
+- Decision: retain PR #1476's two 24-hour queries and the existing 10-minute ingestion buffer; retry only an incomplete half up to three times with 20-second waits. Log each attempt's received/valid count, GraphQL errors and missing UTC slot timestamps. Still require exactly 48/48 per half and 96/96 overall; fail closed if any slot remains missing or duplicated. No threshold, reserve, Cron, runtime or public-safety change.
+- Regression correction: when both windows return GraphQL errors, the test must expect six scheduled-CPU requests (three per half) and four waits (two per half). All other incomplete-window and duplicate-recovery assertions remain strict.
+- Exact base: `76ea89e67ec19f9ac869e97dc2b8f9b1d1360ca9`. Recorded at `2026-12-27T09:18:22.796Z`.
