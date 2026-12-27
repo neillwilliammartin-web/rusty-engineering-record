@@ -44,6 +44,11 @@ export function safePublicSubmissionResult(value) {
   if (Number.isInteger(value.verificationAttemptCount) && value.verificationAttemptCount >= 0) {
     safe.verificationAttemptCount = Math.min(20, value.verificationAttemptCount);
   }
+  if (Array.isArray(value.verificationFailureCodes)) {
+    const codes = [...new Set(value.verificationFailureCodes.filter(code =>
+      typeof code === 'string' && /^[a-z0-9][a-z0-9_-]{0,63}$/u.test(code)))].slice(0, 8);
+    if (codes.length) safe.verificationFailureCodes = codes;
+  }
   if (typeof value.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(value.remoteId)) {
     safe.remoteId = value.remoteId;
   }
@@ -68,8 +73,8 @@ export function safePublicSubmissionResult(value) {
 
 /**
  * Whitelist the small transport receipt that may cross a durable Workflow
- * boundary. Challenge text, solver attempts, response bodies and arbitrary
- * platform fields are intentionally discarded.
+ * boundary. Challenge text, answers, solver attempts, response bodies and arbitrary
+ * platform fields are discarded; only bounded local-check failure codes may be retained.
  */
 export function createPublicActionSubmissionReceipt({ transportOutcome, submissionResult = null } = {}) {
   if (!transportOutcomes.has(transportOutcome)) {

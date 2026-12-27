@@ -1,5 +1,6 @@
 import { createFakeClock, createFakePlatform, createFakeStorage } from './fakes.js';
 import { createLimitTable } from '../../src/domain/limits.js';
+import { COMMENT_POLICY } from '../../src/domain/comment-policy.js';
 import { createResourceLedger, getBudgetDecision } from '../../src/domain/resource-ledger.js';
 
 export function createHarness({ now, visibleIds = [], apiOnlyPostIds = [], saveIntent = true } = {}) {
@@ -76,12 +77,12 @@ export function createHarness({ now, visibleIds = [], apiOnlyPostIds = [], saveI
     aiNeurons: { dailyLimit: 10_000, workingLimit: 8_659, emergencyReserve: 1_341 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: COMMENT_POLICY.NOTIFICATION_PER_DAY, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 50 }
   });
   const ledger = createResourceLedger(limits, { clock });
-  // The heartbeat now checks the durable shared 50-action budget before any
-  // comment/reply. Unit harnesses model the ordinary/notification ledger and
+  // The heartbeat checks the durable shared 50-action budget and the separate
+  // notification-reply sub-cap before any comment/reply. Unit harnesses model both ledgers and
   // an empty joined-discussion reservation bucket unless a test overrides it.
   storage.getBudgetSnapshot = async (bucket, at) => getBudgetDecision(ledger, bucket, at);
   storage.getCommunityActionBudgetSnapshot = async () => ({

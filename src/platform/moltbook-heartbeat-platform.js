@@ -31,6 +31,15 @@ function object(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
 }
 
+function verificationFailureCodes(result) {
+  const raw = Array.isArray(result?.verificationAttempts)
+    ? result.verificationAttempts.flatMap(attempt =>
+      Array.isArray(attempt?.localCheckFailures) ? attempt.localCheckFailures : [])
+    : [];
+  return [...new Set(raw.filter(code =>
+    typeof code === 'string' && /^[a-z0-9][a-z0-9_-]{0,63}$/u.test(code)))].slice(0, 8);
+}
+
 function rootData(response) {
   const value = object(response);
   if (!value) return null;
@@ -531,6 +540,7 @@ export function createMoltbookHeartbeatPlatform({
             })
           : { status: 'unresolved', verified: false, verificationRequired: true,
               reason: 'challenge-solver-unavailable' };
+        const failureCodes = verificationFailureCodes(verification);
         return {
           accepted: true,
           actionId,
@@ -546,6 +556,7 @@ export function createMoltbookHeartbeatPlatform({
           ...(verification.reason ? { verificationReason: verification.reason } : {}),
           ...(Number.isInteger(verification.verificationAttemptCount)
             ? { verificationAttemptCount: verification.verificationAttemptCount } : {}),
+          ...(failureCodes.length ? { verificationFailureCodes: failureCodes } : {}),
           answerSubmissionAttempted: verification.answerSubmissionAttempted === true,
           ...(typeof verification.verificationAnswerSubmitted === 'string'
             ? { verificationAnswerSubmitted: verification.verificationAnswerSubmitted } : {})
@@ -638,6 +649,7 @@ export function createMoltbookHeartbeatPlatform({
           verificationRequired: challengeRequired,
           reason: challengeRequired ? 'challenge-solver-unavailable' : null
         };
+    const failureCodes = verificationFailureCodes(verification);
     const remoteId = kind === 'post'
       ? responsePostId(result.data)
       : responseCommentId(result.data);
@@ -654,6 +666,7 @@ export function createMoltbookHeartbeatPlatform({
       ...(verification.reason ? { verificationReason: verification.reason } : {}),
       ...(Number.isInteger(verification.verificationAttemptCount)
         ? { verificationAttemptCount: verification.verificationAttemptCount } : {}),
+      ...(failureCodes.length ? { verificationFailureCodes: failureCodes } : {}),
       answerSubmissionAttempted: verification.answerSubmissionAttempted === true,
       ...(typeof verification.verificationAnswerSubmitted === 'string'
         ? { verificationAnswerSubmitted: verification.verificationAnswerSubmitted } : {}),

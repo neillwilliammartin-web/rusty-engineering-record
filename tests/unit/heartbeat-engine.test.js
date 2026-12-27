@@ -2038,7 +2038,7 @@ test('post heartbeat holds a legacy saved AI draft below the current editorial g
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
@@ -2110,7 +2110,7 @@ test('post heartbeat holds safely when no fresh theme-matched idea exists', asyn
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 50 },
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
@@ -2143,7 +2143,7 @@ test('failed idea learning storage never repeats an already visible public post'
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 50 },
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
@@ -2371,7 +2371,7 @@ test('scheduled post is held rather than publishing a deterministic draft when t
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const result = await engine.runHeartbeat({ runId: 'run-post-no-ai-writer', leaseMs: 60_000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0 },
@@ -2448,11 +2448,11 @@ test('notification replies cannot exceed the shared three-comment heartbeat cap'
   assert.equal(h.heartbeatState.notificationReplyActionsByHeartbeat?.count ?? 0, 0);
 });
 
-test('notification replies and ordinary comments share the full 50/day pool', async () => {
+test('notification replies are capped at 15/day inside the shared 50/day pool', async () => {
   const now = '2026-12-19T20:15:00.000Z';
   const h = createHarness({
     now,
-    visibleIds: ['notification-after-former-subcap', 'ordinary-after-notification']
+    visibleIds: ['notification-after-subcap', 'ordinary-within-shared-cap']
   });
   for (let index = 0; index < 15; index += 1) {
     const reservation = reserveUsage(h.ledger, 'notificationReplies', 1, 'prior-notification-' + index, now);
@@ -2460,26 +2460,25 @@ test('notification replies and ordinary comments share the full 50/day pool', as
     settleUsage(h.ledger, reservation.reservation.id, 1);
   }
 
-  const notification = job('notification-after-former-subcap', 'notification-reply', 3, now);
-  const result = await engine.runHeartbeat({
-    runId: 'notification-shared-pool',
-    logicalHeartbeatId: 'notification-shared-pool',
+  const notification = job('notification-after-subcap', 'notification-reply', 3, now);
+  const blocked = await engine.runHeartbeat({
+    runId: 'notification-subcap-reached',
+    logicalHeartbeatId: 'notification-subcap-reached',
     leaseMs: 60_000,
     jobs: [notification],
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.status, 'processed');
-  assert.equal(result.job.kind, 'notification-reply');
-  assert.equal(result.publicWrites, 1);
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, null);
-  assert.equal(h.platform.writes.length, 1);
+  assert.equal(blocked.job.state, 'deferred');
+  assert.equal(blocked.job.reason, 'notification-reply-daily-limit');
+  assert.equal(blocked.publicWrites ?? 0, 0);
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.reason, 'notification-reply-daily-limit');
 
-  h.clock.advanceBy(21_000);
-  const ordinary = job('ordinary-after-notification', 'ordinary-comment', 2, h.clock.now());
+  const ordinary = job('ordinary-within-shared-cap', 'ordinary-comment', 2, now);
   const spillover = await engine.runHeartbeat({
-    runId: 'ordinary-shared-pool-spillover',
-    logicalHeartbeatId: 'ordinary-shared-pool-spillover',
+    runId: 'ordinary-uses-remaining-shared-capacity',
+    logicalHeartbeatId: 'ordinary-uses-remaining-shared-capacity',
     leaseMs: 60_000,
     jobs: [ordinary],
     heartbeatState: h.heartbeatState
@@ -2487,13 +2486,14 @@ test('notification replies and ordinary comments share the full 50/day pool', as
 
   assert.equal(spillover.status, 'processed');
   assert.equal(spillover.publicWrites, 1);
-  assert.equal(h.platform.writes.length, 2);
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, null);
+  assert.equal(h.platform.writes.length, 1);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.reason, 'notification-reply-daily-limit',
+    'the notification-only hold must not block ordinary comments');
 });
 
-test('a legacy 15/day notification-only hold is cleared so replies use the shared pool', async () => {
+test('notification-only hold stays enforced until UTC reset without blocking ordinary comments', async () => {
   const now = '2026-12-19T20:15:00.000Z';
-  const h = createHarness({ now, visibleIds: ['legacy-notification-subcap'] });
+  const h = createHarness({ now, visibleIds: ['ordinary-during-notification-hold', 'notification-after-utc-reset'] });
   h.heartbeatState.notificationReplyDailyLimitHold = {
     status: 'exhausted',
     resetAt: '2026-12-20T00:00:00.000Z',
@@ -2501,19 +2501,42 @@ test('a legacy 15/day notification-only hold is cleared so replies use the share
     limitingBuckets: ['notificationReplies'],
     snapshot: { status: 'exhausted', committed: 15, dailyLimit: 15, workingLimit: 15, remaining: 0 }
   };
-  const notification = job('legacy-notification-subcap', 'notification-reply', 3, now);
-  const result = await engine.runHeartbeat({
-    runId: 'legacy-notification-subcap-recovery',
-    logicalHeartbeatId: 'legacy-notification-subcap-heartbeat',
+
+  const notification = job('notification-at-subcap', 'notification-reply', 3, now);
+  await engine.runHeartbeat({
+    runId: 'notification-hold-remains-active',
+    logicalHeartbeatId: 'notification-hold-remains-active',
     leaseMs: 60_000,
     jobs: [notification],
     heartbeatState: h.heartbeatState
   }, h.ports);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.reason, 'notification-reply-daily-limit');
+  assert.equal(h.platform.writes.length, 0);
 
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, null);
-  assert.equal(result.job.kind, 'notification-reply');
-  assert.equal(result.status, 'processed');
+  const ordinary = job('ordinary-during-notification-hold', 'ordinary-comment', 2, now);
+  const ordinaryResult = await engine.runHeartbeat({
+    runId: 'ordinary-during-notification-hold',
+    logicalHeartbeatId: 'ordinary-during-notification-hold',
+    leaseMs: 60_000,
+    jobs: [ordinary],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(ordinaryResult.publicWrites, 1);
   assert.equal(h.platform.writes.length, 1);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.reason, 'notification-reply-daily-limit');
+
+  h.clock.set('2026-12-20T00:00:00.000Z');
+  const afterReset = job('notification-after-utc-reset', 'notification-reply', 3, h.clock.now(), h.clock.now());
+  const resetResult = await engine.runHeartbeat({
+    runId: 'notification-subcap-reset',
+    logicalHeartbeatId: 'notification-subcap-reset',
+    leaseMs: 60_000,
+    jobs: [afterReset],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(resetResult.publicWrites, 1);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, null);
+  assert.equal(h.platform.writes.length, 2);
 });
 
 test('shared 50-per-day exhaustion is identified as Rusty internal policy with its exact counters', async () => {
@@ -3226,7 +3249,7 @@ test('daily AI quota exhaustion defers post drafting to midnight without spendin
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const records = [];
@@ -3278,7 +3301,7 @@ test('heartbeat keeps output-limit failures technical, defers once and never att
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const records = [];
@@ -3339,7 +3362,7 @@ test('scheduled post prompt selects the three newest approved writing examples',
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits: createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
   }) });
   const publicEvidence = (id, verificationStatus = 'verified') => ({
     available: true,
@@ -3486,7 +3509,7 @@ test('heartbeat performs one controlled editorial rewrite and stores a successfu
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const records = [];
@@ -3669,7 +3692,7 @@ test('scheduled post quality allows one bounded repair across the AI writer and 
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 50 }
   });
 
@@ -3821,7 +3844,7 @@ test('a due deferred post can be retried and deferred again without an invalid s
     aiNeurons: { dailyLimit: 10_000, workingLimit: 4_058, emergencyReserve: 5_942 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
@@ -3876,7 +3899,7 @@ test('technical empty AI post response is persisted and deferred without editori
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
@@ -4727,7 +4750,7 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
       aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
       aiCalls: { dailyLimit: null },
       ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-      notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+      notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
       commentReplyAttempts: { dailyLimit: 50 }
     });
     const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
@@ -4817,7 +4840,7 @@ test('a new Gemma 4 recovery version allows one extra no-draft output-limit atte
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
@@ -5035,7 +5058,7 @@ test('same-day scheduled-post recovery includes the 09:45 retry for a 09:00 slot
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
@@ -5094,7 +5117,7 @@ test('same-day editorially rejected post remains recoverable beyond the former s
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
@@ -5180,7 +5203,7 @@ test('previous-day editorial rejection gets one fresh draft within the daily pos
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   let draftCalls = 0;
@@ -5266,7 +5289,7 @@ test('a failed scheduled-post first pass defers its one repair so a notification
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 50 }
   }) });
   const records = [];
@@ -5370,8 +5393,8 @@ test('parent comment-reply temporary hold remains separate from the shared daily
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentReason, 'parent-storage-contention');
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentRetryAt, retryAt);
   assert.equal(result.resourceBudgetDiagnostics.resetAt, retryAt);
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, null,
-    'the explicit clear marker must survive in memory for the durable Workflow handoff');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold ?? null, null,
+    'a parent shared-budget hold must not be misclassified as a notification-only hold');
 
   // A later wake re-reads the shared parent budget. It must not reuse an old
   // shared snapshot as a notification-only hold.

@@ -2312,8 +2312,8 @@ export async function runHeartbeat(input, ports) {
           input.notificationSyncSummary?.notificationInboxReadDeferredForBudget === true) &&
          input.notificationSyncSummary?.durableBacklogAvailable !== true)));
   const applyPersistedNotificationReplyBudgetHold = () => {
-    // Clear legacy notification-only holds: notification replies now draw from
-    // the same shared 50/day comment ledger as ordinary and joined comments.
+    // Enforce the separate 15/day notification-reply sub-cap inside the shared
+    // 50/day comment ledger; ordinary and joined comments retain the remaining capacity.
     if (COMMENT_POLICY.NOTIFICATION_PER_DAY >= COMMENT_POLICY.PER_DAY) {
       if (input.heartbeatState) input.heartbeatState.notificationReplyDailyLimitHold = null;
       delete input.notificationReplyBudgetHold;
