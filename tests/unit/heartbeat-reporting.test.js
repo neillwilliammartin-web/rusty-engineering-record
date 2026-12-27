@@ -3149,7 +3149,12 @@ test('report distinguishes a committed notification page from queued follow-up w
         postQueueStatus: 'more-pending',
         notificationPostsChecked: 1,
         notificationCommentWorkUnitsProcessed: 1,
-        replyWorkPendingCount: 3
+        replyWorkPendingCount: 3,
+        discussionSourceDiagnostics: [
+          { source: 'posts:new', status: 'available', itemCount: 40 },
+          { source: 'search:broad', status: 'deferred', itemCount: 0, reason: 'discovery-request-budget-exhausted' },
+          { source: 'submolt:technology', status: 'unavailable', itemCount: 0, errorCode: 'HTTP_ERROR', errorStatus: 503 }
+        ]
       }
     }
   });
@@ -3159,7 +3164,8 @@ test('report distinguishes a committed notification page from queued follow-up w
     updatedAt: '2026-12-26T17:47:00.000Z',
     finishedAt: '2026-12-26T17:47:00.000Z',
     status: 'completed-with-holds',
-    events: [event]
+    events: [event],
+    problems: ['Notification scanning is incomplete; the current page or post must be completed before advancing the saved cursor.']
   });
 
   assert.equal(report.counts.notificationPageContinuations, 1);
@@ -3168,4 +3174,6 @@ test('report distinguishes a committed notification page from queued follow-up w
     problem.includes('current notification page was fully processed and its cursor was committed')));
   assert.ok(report.problems.every(problem =>
     !problem.includes('before advancing the saved cursor')));
+  const formatted = formatHeartbeatReport(report);
+  assert.match(formatted, /Protected discussion discovery sources: posts:new=available \(40\); search:broad=deferred \(0\) \[discovery-request-budget-exhausted\]; submolt:technology=unavailable \(0\) \[HTTP_ERROR 503\]/u);
 });

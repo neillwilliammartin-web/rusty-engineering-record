@@ -625,7 +625,24 @@ test('held inbox page keeps the consumed request budget while leaving the durabl
         ports: {
           notifications: {
             async readInboxPageWorkUnit() {
-              return { status: 'failed', reason: 'notification-inbox-read-failed' };
+              return {
+                status: 'failed',
+                reason: 'notification-inbox-read-failed',
+                error: {
+                  name: 'MoltbookApiError',
+                  code: 'GEO_BLOCKED',
+                  endpoint: '/api/v1/notifications?cursor=private-cursor',
+                  status: 403,
+                  platformError: 'geo_blocked',
+                  platformHint: 'PRIVATE_HINT_MUST_NOT_BE_RECORDED',
+                  transportErrorName: 'FetchError',
+                  transportErrorCode: 'HTTP_403',
+                  transportErrorFingerprint: 'abcdef0123456789',
+                  fallbackHostTried: true,
+                  retryAttempts: 1,
+                  message: 'PRIVATE_NOTIFICATION_TEXT_MUST_NOT_BE_RECORDED'
+                }
+              };
             },
             async persistInboxItemWorkUnit() { persisted += 1; return { status: 'persisted' }; },
             async commitInboxPageWorkUnit() { committed += 1; return { status: 'committed' }; }
@@ -636,6 +653,23 @@ test('held inbox page keeps the consumed request budget while leaving the durabl
   });
   assert.equal(outcome.status, 'failed');
   assert.equal(outcome.pageReadStatus, 'failed');
+  assert.deepEqual(outcome.error, {
+    name: 'MoltbookApiError',
+    code: 'GEO_BLOCKED',
+    endpoint: '/api/v1/notifications',
+    status: 403,
+    platformError: 'geo_blocked',
+    transportErrorName: 'FetchError',
+    transportErrorCode: 'HTTP_403',
+    transportErrorFingerprint: 'abcdef0123456789',
+    fallbackHostTried: true,
+    retryAttempts: 1
+  });
+  assert.equal(outcome.error.platformHint, undefined);
+  assert.equal(outcome.error.message, undefined);
+  assert.equal(JSON.stringify(outcome).includes('private-cursor'), false);
+  assert.equal(JSON.stringify(outcome).includes('PRIVATE_NOTIFICATION_TEXT'), false);
+  assert.equal(JSON.stringify(outcome).includes('PRIVATE_HINT'), false);
   assert.equal(outcome.pageItemCount, 0);
   assert.equal(outcome.pageHasMore, null);
   assert.equal(outcome.pageFullyProcessed, null);

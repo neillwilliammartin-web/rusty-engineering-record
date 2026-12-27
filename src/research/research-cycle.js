@@ -9,7 +9,7 @@ import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budg
 import { buildInspirationContext, buildRecentStyleGuard } from '../content/inspiration-context.js';
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
-import { sanitiseWritingExampleReview } from '../content/writing-quality-spec.js';
+import { sanitiseCommentDraftEditorialReview } from '../content/writing-quality-spec.js';
 import { containsMoltbookSecret } from '../content/moltbook-comment-draft.js';
 import { PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { buildRecommendationRecord, parseStructuredRecommendation, selectRecommendationSources } from './recommendation-engine.js';
@@ -876,7 +876,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           ? sources.getDiscussionDiscoveryBudgetSnapshot()
           : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
         const planProfile = planCheckpoint?.workProfile ?? workProfile;
-        const required = planProfile === 'b' ? 4 : 1;
+        // Each search is a single protected request. Reserve only one slot
+        // here; the per-source reservation below prevents a second search
+        // from exceeding the remaining discovery budget.
+        const required = 1;
         allowSearches = !budget || !Number.isFinite(budget.remaining) || budget.remaining >= required;
         planCheckpoint = await repository.saveResearchRecord({
           ...(planCheckpoint ?? {}),
@@ -932,11 +935,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           ? 'supplementary-search-budget-reserved'
           : 'discovery-request-budget-exhausted'
       };
-      // A search that cannot reserve its protected budget is skipped only for
-      // this heartbeat. Mark the discovery finalization key complete in the
-      // Workflow envelope so remaining sources and unrelated work can proceed.
-      // The schedule anchor and plan checkpoint stay due, so the search is
-      // retried on the next natural heartbeat without consuming a request.
+      // Profile B community feeds are ordered before searches. If a search
+      // cannot reserve its protected budget, stop the discovery phase only
+      // after those feeds have had their chance; keep the schedule anchor and
+      // plan checkpoint due so the search is retried next natural heartbeat.
       const snapshot = currentBudgetSnapshot();
       const deferredSearch = source.type === 'search';
       return {
@@ -1396,7 +1398,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                     threadId,
                     commentText: drafted.text.trim().slice(0, 2000),
                     aiWriting: drafted.aiWriting,
-                    commentDraftEditorialReview: sanitiseWritingExampleReview(drafted),
+                    commentDraftEditorialReview: sanitiseCommentDraftEditorialReview(drafted),
                     parentCommentId: replyToId,
                     budgetClass: 'ordinary-comment',
                     relevanceScore: 5,
@@ -1954,7 +1956,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         recordInitialDiscussionEditorialScores(summary, draftDiagnostics);
           const baseJob = createThreadParticipationJob({
             discussion, ownAgentId: settings.ownAgentId ?? null,
-            commentDraft: commentText, draftSelfChecked: true, aiWriting: drafted.aiWriting, now: observedAt
+            commentDraft: commentText, commentDraftEditorialReview: drafted,
+            draftSelfChecked: true, aiWriting: drafted.aiWriting, now: observedAt
           });
           const job = createJob({ ...baseJob, payload: {
             ...baseJob.payload,
@@ -1962,8 +1965,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             lastCommentIds: snapshot.comments.slice(0, 500).map(comment => comment.id ?? comment.comment_id).filter(id => typeof id === 'string'),
             newCommentsSinceJoin: 0,
             creativeInspirationIds: creativeContext.inspiration.map(item => item.id),
-            creativeResearchIds: creativeContext.research.map(item => item.id),
-            commentDraftEditorialReview: sanitiseWritingExampleReview(drafted)
+            creativeResearchIds: creativeContext.research.map(item => item.id)
           } });
           await repository.saveJob(job);
           recordSavedJobId(job);

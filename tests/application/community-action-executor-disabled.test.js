@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createJob } from '../../src/domain/jobs.js';
 import { executeCommunityActionJob } from '../../src/application/community-action-executor.js';
 
+const validCommentEditorialReview = { passed: true, tier: 'bronze', total: 6, scores: { originality: 1, specificity: 2, personality: 0, readerValue: 2, witAndEdge: 1 } };
+
 test('disabled community action is a no-send and does not count as a public write', async () => {
   const released = [];
   const outcomes = [];
@@ -17,7 +19,7 @@ test('disabled community action is a no-send and does not count as a public writ
     reason: 'isolated regression test',
     kind: 'thread-participation',
     sourceId: 'isolated-thread',
-    payload: { threadId: 'isolated-thread' },
+    payload: { threadId: 'isolated-thread', commentText: 'A useful contribution.', commentDraftEditorialReview: validCommentEditorialReview },
     createdAt: now,
     scheduledAt: now
   });

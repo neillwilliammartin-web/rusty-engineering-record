@@ -1,4 +1,5 @@
 import { isAiWritingProof } from '../content/ai-writing-proof.js';
+import { sanitiseCommentDraftEditorialReview } from '../content/writing-quality-spec.js';
 import { COMMENT_POLICY } from '../domain/comment-policy.js';
 import { createJob } from '../domain/jobs.js';
 import { createPublicActionIntent, resolvePublicAction } from '../domain/public-actions.js';
@@ -72,7 +73,7 @@ export function createFollowAgentJob({ candidate, profile, now, jobId }) {
   });
 }
 
-export function createThreadParticipationJob({ discussion, ownAgentId, commentDraft, draftSelfChecked, aiWriting, now, jobId }) {
+export function createThreadParticipationJob({ discussion, ownAgentId, commentDraft, commentDraftEditorialReview, draftSelfChecked, aiWriting, now, jobId }) {
   const observedAt = nowIso(now);
   const threadId = cleanText(discussion?.id, 'discussion.id', 128);
   if (discussion.authorId && ownAgentId && discussion.authorId === ownAgentId) {
@@ -87,6 +88,8 @@ export function createThreadParticipationJob({ discussion, ownAgentId, commentDr
   if (draftSelfChecked !== true) throw new Error('comment draft must pass Rusty self-checks first');
   if (!isAiWritingProof(aiWriting)) throw new Error('comment draft must include verified AI-writing proof');
   const content = cleanText(commentDraft, 'commentDraft', 2_000);
+  const editorialReview = sanitiseCommentDraftEditorialReview(commentDraftEditorialReview);
+  if (!editorialReview) throw new Error('comment draft must include a validated saved editorial review');
   const parentCommentId = discussion.parentCommentId ? cleanText(discussion.parentCommentId, 'parentCommentId', 128) : null;
   const submoltName = typeof discussion.submolt === 'string' ? discussion.submolt
     : typeof discussion.submolt?.name === 'string' ? discussion.submolt.name
@@ -104,6 +107,7 @@ export function createThreadParticipationJob({ discussion, ownAgentId, commentDr
     payload: {
       threadId,
       commentText: content,
+      commentDraftEditorialReview: editorialReview,
       aiWriting,
       parentCommentId,
       budgetClass: 'ordinary-comment',
@@ -123,6 +127,7 @@ export function planCommunityActionJobs({
   profilesByAgentId = {},
   discussions = [],
   commentDraftsByThreadId = {},
+  commentDraftEditorialReviewsByThreadId = {},
   aiWritingByThreadId = {},
   ownAgentId = null,
   followedAgentIds = [],
@@ -182,6 +187,7 @@ export function planCommunityActionJobs({
         discussion,
         ownAgentId,
         commentDraft: commentDraftsByThreadId[threadId],
+        commentDraftEditorialReview: commentDraftEditorialReviewsByThreadId[threadId],
         draftSelfChecked: discussion.draftSelfChecked === true,
         aiWriting: aiWritingByThreadId[threadId],
         now: observedAt

@@ -110,18 +110,21 @@ export function planDiscussionDiscoverySources({
     { sourceId: 'posts:rising', type: 'posts', sort: 'rising' }
   ];
   if (profileB) {
-    if (hasSearch) {
-      descriptors.push(
-        { sourceId: 'search:broad', type: 'search', query: broadSearchOne, broadDiscovery: true },
-        { sourceId: 'search:agent-improvement', type: 'search', query: agentImprovementSearch }
-      );
-    }
+    // Protected community feeds must run before supplementary searches. A
+    // search deferred for lack of reserve ends this heartbeat's discovery
+    // phase, so keep all protected non-search sources ahead of it.
     descriptors.push(
       { sourceId: 'submolt:' + DISCUSSION_COMMUNITY_ROTATION[communityStart],
         type: 'submolt', submolt: DISCUSSION_COMMUNITY_ROTATION[communityStart] },
       { sourceId: 'submolt:' + DISCUSSION_COMMUNITY_ROTATION[(communityStart + 1) % DISCUSSION_COMMUNITY_ROTATION.length],
         type: 'submolt', submolt: DISCUSSION_COMMUNITY_ROTATION[(communityStart + 1) % DISCUSSION_COMMUNITY_ROTATION.length] }
     );
+    if (hasSearch) {
+      descriptors.push(
+        { sourceId: 'search:broad', type: 'search', query: broadSearchOne, broadDiscovery: true },
+        { sourceId: 'search:agent-improvement', type: 'search', query: agentImprovementSearch }
+      );
+    }
   } else if (useCommunitySource) {
     const submolt = DISCUSSION_COMMUNITY_ROTATION[communityStart];
     descriptors.push({ sourceId: 'submolt:' + submolt, type: 'submolt', submolt });
@@ -649,53 +652,16 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
       ];
       const useCommunitySource = discoveryCycle % 2 === 1;
       const searchTerm = Math.floor(discoveryCycle / 2) % 2 === 0 ? broadSearchOne : agentImprovementSearch;
-      const discoveryBudget = typeof client.getBudgetSnapshot === 'function'
-        ? client.getBudgetSnapshot() : null;
-      const requiredSupplementaryRequests = profileB ? 4 : 1;
-      const supplementaryRequestAvailable = !discoveryBudget ||
-        !Number.isFinite(discoveryBudget.remaining) || discoveryBudget.remaining >= requiredSupplementaryRequests;
+      // Search is supplementary: the two protected Profile B community
+      // feeds are read first, then each search reserves one request at a time.
       const searchTerms = profileB
         ? [...new Set([broadSearchOne, agentImprovementSearch])]
         : !useCommunitySource ? [searchTerm] : [];
-      const searchResults = typeof client.search === 'function' && supplementaryRequestAvailable
-        ? await Promise.all(searchTerms.map(async query => {
-            try {
-              return { query, response: await client.search(query, { type: 'posts', limit: Math.min(10, limit) }) };
-            } catch (error) {
-              const errorCode = error?.code ?? error?.name ?? 'read-failed';
-              return { query, response: null, errorCode,
-                deferred: errorCode === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' };
-            }
-          }))
-        : [];
-      if (typeof client.search === 'function' && searchTerms.length && !supplementaryRequestAvailable) {
-        for (const query of searchTerms) sourceDiagnostics.push({
-          source: 'search:' + query.slice(0, 36),
-          status: 'deferred',
-          itemCount: 0,
-          reason: 'discovery-request-budget-exhausted'
-        });
-      }
-      const searchResponses = searchResults.map(item => item.response);
-      for (const item of searchResults) {
-        sourceDiagnostics.push({
-          source: 'search:' + item.query.slice(0, 36),
-          status: item.deferred ? 'deferred' : item.response ? 'available' : 'unavailable',
-          itemCount: postsFrom(item.response).length,
-          ...(item.errorCode ? { errorCode: item.errorCode } : {})
-        });
-      }
-      const broadSearchTerms = new Set([broadSearchOne]);
-      // Keep broad-search provenance separate from the rotating agent query.
-      const broadDiscoveryIds = new Set(searchResults
-        .filter(item => broadSearchTerms.has(item.query))
-        .flatMap(item => postsFrom(item.response))
-        .map(post => post?.id ?? post?.post_id)
-        .filter(id => typeof id === 'string' && id.trim()));
 
       // Profile B reads two distinct community feeds every wake. Profile A
       // keeps rotating one community feed against its supplementary search.
-      const communityStart = ((supplementarySearchCycle % DISCUSSION_COMMUNITY_ROTATION.length) +
+      const communityRotationCycle = profileB ? discoveryCycle * 2 : supplementarySearchCycle;
+      const communityStart = ((communityRotationCycle % DISCUSSION_COMMUNITY_ROTATION.length) +
         DISCUSSION_COMMUNITY_ROTATION.length) % DISCUSSION_COMMUNITY_ROTATION.length;
       const selectedCommunities = profileB
         ? [
@@ -756,6 +722,54 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           return { posts: [] };
         }
       }));
+
+      const searchResults = [];
+      if (typeof client.search === 'function') {
+        for (const query of searchTerms) {
+          const currentBudget = typeof client.getBudgetSnapshot === 'function'
+            ? client.getBudgetSnapshot() : null;
+          if (currentBudget && Number.isFinite(currentBudget.remaining) && currentBudget.remaining < 1) {
+            sourceDiagnostics.push({
+              source: 'search:' + query.slice(0, 36),
+              status: 'deferred',
+              itemCount: 0,
+              reason: 'discovery-request-budget-exhausted'
+            });
+            continue;
+          }
+          try {
+            const response = await client.search(query, {
+              type: 'posts', limit: Math.min(10, limit)
+            });
+            searchResults.push({ query, response });
+            sourceDiagnostics.push({
+              source: 'search:' + query.slice(0, 36),
+              status: 'available',
+              itemCount: postsFrom(response).length
+            });
+          } catch (error) {
+            const errorCode = error?.code ?? error?.name ?? 'read-failed';
+            const deferred = errorCode === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error?.notSent === true;
+            searchResults.push({ query, response: null, errorCode, deferred });
+            sourceDiagnostics.push({
+              source: 'search:' + query.slice(0, 36),
+              status: deferred ? 'deferred' : 'unavailable',
+              itemCount: 0,
+              errorCode
+            });
+            if (deferred) break;
+          }
+        }
+      }
+      const searchResponses = searchResults.map(item => item.response);
+      const broadSearchTerms = new Set([broadSearchOne]);
+      // Keep broad-search provenance separate from the rotating agent query.
+      const broadDiscoveryIds = new Set(searchResults
+        .filter(item => broadSearchTerms.has(item.query))
+        .flatMap(item => postsFrom(item.response))
+        .map(post => post?.id ?? post?.post_id)
+        .filter(id => typeof id === 'string' && id.trim()));
+
       const seenIds = new Set();
       const uniquePosts = items => items.filter(post => {
         const id = post?.id ?? post?.post_id;

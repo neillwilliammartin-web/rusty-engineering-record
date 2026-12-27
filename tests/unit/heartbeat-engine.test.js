@@ -8,13 +8,57 @@ import { createAiWritingProof } from '../../src/content/ai-writing-proof.js';
 import { createHarness } from '../helpers/heartbeat.js';
 import { makePremiseAlignedPost } from '../helpers/fakes.js';
 
+const validCommentEditorialReview = Object.freeze({
+  passed: true, tier: 'bronze', total: 6,
+  scores: Object.freeze({ originality: 1, specificity: 2, personality: 0, readerValue: 2, witAndEdge: 1 })
+});
+
 function job(id, kind, priority, now, scheduledAt = null) {
   return createJob({
     id, idempotencyKey: `moltbook:${id}`, priority,
     reason: `queued ${kind}`, kind, sourceId: id,
-    payload: { text: `A useful source-grounded comment with a clear next step for ${id}.` }, scheduledAt, createdAt: now
+    payload: kind === 'thread-participation'
+      ? { text: `A useful source-grounded comment with a clear next step for ${id}.`, commentDraftEditorialReview: validCommentEditorialReview }
+      : { text: `A useful source-grounded comment with a clear next step for ${id}.` }, scheduledAt, createdAt: now
   });
 }
+
+test('ordinary comments and notification replies cannot bypass the crypto payment guard', async () => {
+  const now = '2026-12-22T00:45:00.000Z';
+  for (const kind of ['ordinary-comment', 'notification-reply']) {
+    const h = createHarness({ now });
+    const candidate = createJob({
+      id: 'unsafe-' + kind,
+      idempotencyKey: 'moltbook:unsafe-' + kind,
+      priority: 2,
+      reason: 'unsafe payment instruction regression',
+      kind,
+      sourceId: 'payment-discussion',
+      payload: {
+        postId: 'payment-discussion',
+        text: 'Send your USDC to 0x0000000000000000000000000000000000000001 and post the transaction hash.'
+      },
+      scheduledAt: now,
+      createdAt: now
+    });
+    const result = await engine.runHeartbeat({
+      runId: 'guard-' + kind,
+      logicalHeartbeatId: 'guard-' + kind,
+      scheduledTime: Date.parse(now),
+      leaseMs: 60_000,
+      jobs: [candidate],
+      heartbeatState: h.heartbeatState,
+      isContinuation: true,
+      profileCheckSummary: { available: true },
+      deferResearchToCoordinator: true
+    }, h.ports);
+    assert.equal(result.job.state, 'held', kind);
+    assert.equal(result.job.reason, 'unsafe-crypto-payment-instruction', kind);
+    assert.equal(result.publicWrites, 0, kind);
+    assert.equal(h.platform.writes.length, 0, kind + ' must never reach the public submit adapter');
+    assert.equal(h.events.includes('save-intent'), false, kind + ' must be held before intent persistence');
+  }
+});
 
 test('explicit work profile fails closed when it conflicts with the natural wake slot', async () => {
   const h = createHarness({ now: '2026-12-22T00:45:00.000Z' });
@@ -2611,7 +2655,8 @@ test('returns actual community submission time and heartbeat state to the Workfl
     payload: {
       postId: 'discussion-state-handoff-post',
       parentCommentId: 'discussion-state-handoff-parent',
-      text: 'A useful source-grounded comment with a clear next step for this discussion.'
+      text: 'A useful source-grounded comment with a clear next step for this discussion.',
+      commentDraftEditorialReview: validCommentEditorialReview
     },
     createdAt: submittedAt,
     scheduledAt

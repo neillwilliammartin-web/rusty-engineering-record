@@ -5,6 +5,15 @@ const SENTENCE_END_PATTERN = /[.!?]["'’”)]?(?=\s|$)/gu;
 const LEGACY_BANNED_PHRASES = ['as an ai', 'as a language model', 'let us dive in', "in today's fast-paced world", 'game changer', 'unleash your potential', 'i hope this message finds you well', 'smash that like button', 'here are some thoughts'];
 const LEGACY_SECRET_PATTERNS = [/\bBearer\s+[A-Za-z0-9._-]{12,}/i, /\b(?:api[_ -]?key|access[_ -]?token|password|secret)\s*[:=]/i, /\bsk-[A-Za-z0-9_-]{12,}/i, /\bmoltbook_[A-Za-z0-9_-]{12,}/i];
 export function containsMoltbookSecret(value) { return LEGACY_SECRET_PATTERNS.some(pattern => pattern.test(String(value ?? ''))); }
+const EVM_WALLET_ADDRESS_PATTERN = /\b0x[a-f0-9]{40}\b/iu;
+const CRYPTO_TRANSFER_ACTION_PATTERN = /\b(?:send|transfer|deposit|pay|wire|fund|top\s*up)\b/iu;
+const CRYPTO_PAYMENT_CONTEXT_PATTERN = /\b(?:USDC|USDT|DAI|ETH|BTC|crypto|wallet|funds?|tokens?|transaction\s+hash|tx\s*hash|base network)\b/iu;
+export function hasUnverifiedCryptoPaymentInstruction(value) {
+  const text = String(value ?? '');
+  return EVM_WALLET_ADDRESS_PATTERN.test(text) &&
+    CRYPTO_TRANSFER_ACTION_PATTERN.test(text) &&
+    CRYPTO_PAYMENT_CONTEXT_PATTERN.test(text);
+}
 function qualityWords(value) { return String(value ?? '').toLowerCase().normalize('NFKC').match(/[a-z0-9']+/g) ?? []; }
 function qualitySimilarity(left, right) { const a = new Set(qualityWords(left)), b = new Set(qualityWords(right)); if (!a.size || !b.size) return 0; let common = 0; for (const word of a) if (b.has(word)) common += 1; return common / (a.size + b.size - common); }
 const GENERIC_OPENING_WORDS = new Set('a an the this that these those it its is are was were be been being to of in on at by for from with as and or but if then than i we you he she they there here right well so now okay ok'.split(' '));
@@ -90,6 +99,7 @@ export function inspectMoltbookWritingQuality(value, {
   if (clean.length < limits[0] || clean.length > limits[1]) reasons.push('draft-length-out-of-range');
   if (LEGACY_BANNED_PHRASES.some(phrase => lower.includes(phrase))) reasons.push('generic-ai-or-cliche-language');
   if (containsMoltbookSecret(clean)) reasons.push('possible-secret-or-credential');
+  if (kind === 'comment' && hasUnverifiedCryptoPaymentInstruction(clean)) reasons.push('unverified-crypto-payment-instruction');
   const draftTechnicalTerms = new Set(qualityWords(clean).filter(word => TECHNICAL_JARGON_TERMS.has(word)));
   const sourceTechnicalTerms = new Set(qualityWords(sourceContext).filter(word => TECHNICAL_JARGON_TERMS.has(word)));
   if (kind === 'comment' && draftTechnicalTerms.size >= 4 && sourceTechnicalTerms.size < 2) reasons.push('technical-jargon-heavy');

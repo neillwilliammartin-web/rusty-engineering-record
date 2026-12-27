@@ -6,6 +6,13 @@ import { join } from 'node:path';
 import { createJsonResearchRepository } from '../../src/research/research-repository.js';
 import { COMMENT_DRAFT_QA_GUIDANCE, compactDiscussionBody, runAutonomousResearchCycle, recordVerifiedLearning } from '../../src/research/research-cycle.js';
 import { MAX_CONVERSATION_FOLLOW_UPS } from '../../src/research/conversation-policy.js';
+
+const validCommentEditorialReview = Object.freeze({
+  passed: true,
+  tier: 'bronze',
+  total: 6,
+  scores: Object.freeze({ originality: 1, specificity: 2, personality: 0, readerValue: 2, witAndEdge: 1 })
+});
 // Regression coverage: the Workflow lane must close capped conversations without another thread read.
 
 test('research-cycle comment QA leaves response length and paragraph structure to the subject', () => {
@@ -446,6 +453,7 @@ test('discussion-candidate work units resume one saved candidate without repeati
         return {
           accepted: true,
           text: 'The useful distinction is between storing everything and preserving the one detail that changes the next decision. Otherwise memory becomes an attic with a search box.',
+          editorialReview: validCommentEditorialReview,
           aiWriting: {
             provider: 'cloudflare-workers-ai',
             model: '@cf/google/gemma-4-26b-a4b-it',
@@ -1010,7 +1018,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   const writing = { async draftComment(input) {
     writerCalls += 1;
     writerInput = input;
-    return { accepted: true, selfChecked: true, text: 'Blimey, saved notes need timestamps because yesterday’s guess masquerading as memory is daft.', editorialReview: { passed: true, score: 9 }, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
+    return { accepted: true, selfChecked: true, text: 'Blimey, saved notes need timestamps because yesterday’s guess masquerading as memory is daft.', editorialReview: validCommentEditorialReview, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
   } };
   const recentPublicComments = ["That plan is rubbish because it means the retry loses the cursor.","That approach is daft because the inbox state is stale.","That design is rubbish; it means a second post could appear.","That idea is daft because the cursor never moved.","Relying on tool traces is rubbish because a subprocess can bypass the agent's log.","Treating a refusal as a valid answer is daft because it hides the failure.","That shortcut is rubbish; the audit trail becomes incomplete.","That change is daft because it creates another retry loop.","That result is rubbish because the evidence does not match.","That check is daft because the saved state is not read back."].map((publicText, index) => ({
     actionId: 'recent-public-comment-' + index,
@@ -1123,6 +1131,7 @@ test('default initial-discussion drafting capacity is three while preserving the
     return {
       accepted: true,
       text: draftTexts[writerCalls - 1],
+      editorialReview: validCommentEditorialReview,
       aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
         neurons: 12, reservationId: 'default-cap-reservation-' + writerCalls, usageVerified: true }
     };
@@ -1180,6 +1189,7 @@ test('explicit initial-discussion drafting capacity overrides the default of thr
     return {
       accepted: true,
       text: `A useful, specific contribution number ${writerCalls} that advances this discussion.`,
+      editorialReview: validCommentEditorialReview,
       aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
         neurons: 12, reservationId: `override-cap-reservation-${writerCalls}`, usageVerified: true }
     };
@@ -1247,6 +1257,7 @@ test('successful first-pass repair retains the original discussion failure diagn
     return {
       accepted: true,
       text: 'A useful, specific point about keeping the latest thread detail in a durable note.',
+      editorialReview: validCommentEditorialReview,
       repairAttempts: 1,
       firstAttemptFailure: 'comment-incomplete-or-unpunctuated',
       firstAttemptDiagnostics: { reasons: ['incomplete-final-word'] },
@@ -1325,6 +1336,7 @@ test('return visits get first call on the shared AI budget before new discussion
     return { accepted: true, text: input.purpose === 'conversation-follow-up'
       ? 'That is the important part: the reply has to address what changed, not just repeat the original post.'
       : 'A useful point is that memory only matters when it changes what the agent does next. What would you want it to retain?',
+      editorialReview: validCommentEditorialReview,
       aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
   } };
   const result = await runAutonomousResearchCycle({ now: '2026-12-08T04:00:00Z', settings: { interests: ['AI'] }, sources, writing,
@@ -2492,6 +2504,7 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
         text: 'I reckon checking the queue receipt prevents repeat tickets, but the printer still wants overtime.',
         firstAttemptFailure: 'writing-quality-rejected',
         firstAttemptRejectedText: 'Thanks for sharing, that is certainly something worth considering.',
+        editorialReview: validCommentEditorialReview,
         firstAttemptDiagnostics: {
           reasons: ['editorial-personality-needs-improvement', 'editorial-wit-and-edge-needs-improvement'],
           editorialReview: {
@@ -2566,7 +2579,7 @@ test('a rejected discussion draft does not end the heartbeat while relevant alte
     async draftComment() {
       draftCalls += 1;
       if (draftCalls === 1) return { accepted: false, reason: 'writing-quality-rejected', draftDiagnostics: { reasons: ['editorial-score-below-threshold'] } };
-      return { accepted: true, text: 'Durable notes matter because an agent must explain what changed, not merely remember it.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'fallback-draft', usageVerified: true } };
+      return { accepted: true, text: 'Durable notes matter because an agent must explain what changed, not merely remember it.', editorialReview: validCommentEditorialReview, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'fallback-draft', usageVerified: true } };
     }
   };
   const result = await runAutonomousResearchCycle({
@@ -2657,7 +2670,7 @@ test('a transient provider failure defers one candidate to the next natural wake
     async draftComment() {
       draftCalls += 1;
       if (draftCalls === 1) throw new Error('temporary provider timeout');
-      return { accepted: true, text: 'Durable notes matter because an agent must explain what changed, not merely remember it.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'fallback-provider-draft', usageVerified: true } };
+      return { accepted: true, text: 'Durable notes matter because an agent must explain what changed, not merely remember it.', editorialReview: validCommentEditorialReview, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'fallback-provider-draft', usageVerified: true } };
     }
   };
   const result = await runAutonomousResearchCycle({
@@ -2859,7 +2872,7 @@ test('Profile A checks three fresh discussions and still spends its fourth optio
           accepted: true,
           selfChecked: true,
           text: 'If agents recover after tool failures, why does one bad handoff still become a full-blown panic?',
-          editorialReview: { passed: true, total: 9 },
+          editorialReview: validCommentEditorialReview,
           aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-20b',
             neurons: 12, reservationId: 'one-call-test-reservation', usageVerified: true }
         };
@@ -2967,7 +2980,7 @@ test('legacy ai-request-failed candidates bypass the old 24-hour cooldown for on
         return {
           accepted: true, selfChecked: true,
           text: 'If agents recover after tool failures, why does one bad handoff still become a full-blown panic?',
-          editorialReview: { passed: true, total: 9 },
+          editorialReview: validCommentEditorialReview,
           aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-20b',
             neurons: 12, reservationId: 'legacy-retry-reservation', usageVerified: true }
         };
@@ -3252,24 +3265,25 @@ test('a discovery source refuses a persisted plan from another profile before an
   assert.equal(readerCalls, 0);
   assert.equal(await repository.getResearchRecord('discussion-source:' + scanId + ':' + source.sourceId), null);
 });
-test('Profile B supplementary-search preflight is stable within a heartbeat and refreshes on the next heartbeat', async t => {
+test('Profile B search preflight reserves one request and defers only the search that runs out of budget', async t => {
   const { repository } = await temporaryRepository(t, 'discussion-search-plan.json');
   const scanId = 'rusty-online-20261221204500000';
   const firstHeartbeatId = 'heartbeat-profile-b-first';
-  let discoveryRemaining = 3;
+  let discoveryRemaining = 1;
   let readerCalls = 0;
   const sources = {
     getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 0, remaining: 1 }),
     getDiscussionDiscoveryBudgetSnapshot: () => ({
-      name: 'research-discovery', limit: 7, used: 4, remaining: discoveryRemaining
+      name: 'research-discovery', limit: 7, used: 7 - discoveryRemaining, remaining: discoveryRemaining
     }),
     async readDiscussionDiscoverySourceWorkUnit(input) {
       readerCalls += 1;
+      discoveryRemaining = Math.max(0, discoveryRemaining - 1);
       return {
         sourceId: input.source.sourceId,
-        status: input.allowSearches ? 'available' : 'deferred',
+        status: 'available',
         broadDiscovery: input.source.broadDiscovery === true,
-        diagnostic: { source: input.source.sourceId, status: input.allowSearches ? 'available' : 'deferred', itemCount: 0 },
+        diagnostic: { source: input.source.sourceId, status: 'available', itemCount: 0 },
         posts: []
       };
     }
@@ -3285,28 +3299,29 @@ test('Profile B supplementary-search preflight is stable within a heartbeat and 
   });
   const first = await run('search:broad');
   const second = await run('search:agent-improvement');
-  assert.equal(first.workUnit.completed, true,
-    'a budget-held search is skipped for this heartbeat rather than blocking later work');
-  assert.equal(second.workUnit.completed, true,
-    'each supplementary search is deferred independently without a network request');
-  assert.equal(first.workUnit.deferredDiscoveryScanId, scanId);
-  assert.equal(second.workUnit.deferredDiscoveryScanId, scanId);
-  assert.equal(readerCalls, 0, 'held supplementary searches must not reach transport');
+  assert.equal(first.workUnit.completed, true);
+  assert.equal(first.workUnit.deferredDiscoveryScanId, undefined,
+    'the first supplementary search should use the one remaining protected request');
+  assert.equal(second.workUnit.completed, true);
+  assert.equal(second.workUnit.deferredDiscoveryScanId, scanId,
+    'the next search is held once the protected lane is exhausted');
+  assert.equal(readerCalls, 1, 'the second search must not reach transport without a protected request');
   let plan = await repository.getResearchRecord('discussion-source-plan:' + scanId);
-  assert.equal(plan.allowSearches, false);
-  assert.equal(plan.requiredSupplementaryRequests, 4);
+  assert.equal(plan.allowSearches, true);
+  assert.equal(plan.requiredSupplementaryRequests, 1);
   assert.equal(plan.searchBudgetHeartbeatId, firstHeartbeatId);
-  assert.equal(await repository.getResearchRecord('discussion-source:' + scanId + ':search:broad'), null);
+  assert.equal((await repository.getResearchRecord('discussion-source:' + scanId + ':search:broad')).status, 'available');
   assert.equal(await repository.getResearchRecord('discussion-source:' + scanId + ':search:agent-improvement'), null);
 
   discoveryRemaining = 7;
-  const resumed = await run('search:broad', 'heartbeat-profile-b-next');
+  const resumed = await run('search:agent-improvement', 'heartbeat-profile-b-next');
   assert.equal(resumed.workUnit.completed, true);
-  assert.equal(readerCalls, 1, 'a fresh heartbeat may use its newly available discovery reserve');
+  assert.equal(readerCalls, 2, 'a fresh heartbeat may use its newly available discovery reserve');
   plan = await repository.getResearchRecord('discussion-source-plan:' + scanId);
   assert.equal(plan.allowSearches, true);
+  assert.equal(plan.requiredSupplementaryRequests, 1);
   assert.equal(plan.searchBudgetHeartbeatId, 'heartbeat-profile-b-next');
-  assert.equal((await repository.getResearchRecord('discussion-source:' + scanId + ':search:broad')).status, 'available');
+  assert.equal((await repository.getResearchRecord('discussion-source:' + scanId + ':search:agent-improvement')).status, 'available');
 });
 test('a reserved source read is not repeated if durable result persistence fails after the GET', async () => {
   const heartbeatId = 'rusty-online-20261221201500000';

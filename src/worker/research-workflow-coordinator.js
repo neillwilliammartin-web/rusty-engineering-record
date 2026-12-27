@@ -59,6 +59,35 @@ function compactResearchWarning(value) {
   return 'research-warning';
 }
 
+function compactDiscussionSourceDiagnostics(value) {
+  if (!Array.isArray(value)) return null;
+  const result = [];
+  for (const item of value.slice(0, 7)) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const source = typeof item.source === 'string' ? item.source.trim() : '';
+    if (!/^(?:posts:(?:new|hot|rising)|search:[a-z0-9-]{1,36}|submolt:[a-z0-9-]{1,80})$/iu.test(source)) continue;
+    const status = ['available', 'deferred', 'unavailable', 'pending', 'failed'].includes(item.status)
+      ? item.status : 'unknown';
+    const diagnostic = {
+      source,
+      status,
+      itemCount: Number.isSafeInteger(item.itemCount) && item.itemCount >= 0 ? item.itemCount : 0
+    };
+    for (const key of ['reason', 'errorCode', 'failureCategory']) {
+      const value = item[key];
+      if (typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9:_-]{0,119}$/u.test(value)) {
+        diagnostic[key] = value;
+      }
+    }
+    if (Number.isSafeInteger(item.errorStatus) && item.errorStatus >= 100 && item.errorStatus <= 599) {
+      diagnostic.errorStatus = item.errorStatus;
+    }
+    result.push(Object.freeze(diagnostic));
+  }
+  return Object.freeze(result);
+}
+
+
 export function compactResearchStepDiagnostics(result) {
   if (!result || typeof result !== 'object') return null;
   const warnings = Array.isArray(result.warnings)
@@ -70,6 +99,8 @@ export function compactResearchStepDiagnostics(result) {
     conversationsDeferred: Number.isSafeInteger(result.conversationsDeferred) ? result.conversationsDeferred : 0,
     jobIds: compactJobIds(result.jobIds)
   };
+  const sourceDiagnostics = compactDiscussionSourceDiagnostics(result.discussionSourceDiagnostics);
+  if (sourceDiagnostics !== null) diagnostics.discussionSourceDiagnostics = sourceDiagnostics;
   for (const key of ['initialCommentsDraftFailures', 'initialCommentsFirstPassAccepted', 'initialCommentsFirstPassFailures', 'initialCommentsRepairedAccepted']) {
     if (Number.isSafeInteger(result[key]) && result[key] >= 0) diagnostics[key] = result[key];
   }
@@ -101,8 +132,27 @@ export function aggregateResearchStepDiagnostics(outcomes = []) {
     }
     aggregate[key] = Object.freeze(totals);
   }
+  const sourceDiagnostics = new Map();
+  for (const item of diagnostics) {
+    for (const source of item.discussionSourceDiagnostics ?? []) {
+      if (source && typeof source.source === 'string') sourceDiagnostics.set(source.source, source);
+    }
+  }
+  if (sourceDiagnostics.size) {
+    aggregate.discussionSourceDiagnostics = Object.freeze([...sourceDiagnostics.values()].slice(0, 7));
+  }
   return Object.freeze(aggregate);
 }
+function prioritiseProfileBDiscoverySources(sources, workProfile) {
+  if (workProfile !== 'b' || !Array.isArray(sources)) return sources;
+  const priority = source => source?.type === 'posts' ? 0
+    : source?.type === 'submolt' ? 1
+      : source?.type === 'search' ? 2 : 3;
+  return sources.map((source, index) => ({ source, index }))
+    .sort((left, right) => priority(left.source) - priority(right.source) || left.index - right.index)
+    .map(item => item.source);
+}
+
 async function loadResearchSelectionContext({ repository, envelope, now, maxAgeHours = DISCUSSION_MAX_AGE_HOURS }) {
   for (const method of ['listResearchRecords', 'getSchedule']) {
     if (typeof repository?.[method] !== 'function') {
@@ -207,14 +257,15 @@ async function loadResearchSelectionContext({ repository, envelope, now, maxAgeH
       }
       if (plan?.scanId === discoveryScanId && Array.isArray(plan.sources) &&
           plan.workProfile === envelope.workProfile) {
-        discoverySources = plan.sources;
+        discoverySources = prioritiseProfileBDiscoverySources(plan.sources, envelope.workProfile);
       } else {
         throw new Error('persisted discussion discovery plan is incompatible with its schedule anchor and profile');
       }
     } else {
-      discoverySources = planDiscussionDiscoverySources({
-        now, workProfile: envelope.workProfile, hasSearch: true
-      });
+      discoverySources = prioritiseProfileBDiscoverySources(
+        planDiscussionDiscoverySources({ now, workProfile: envelope.workProfile, hasSearch: true }),
+        envelope.workProfile
+      );
     }
   }
 

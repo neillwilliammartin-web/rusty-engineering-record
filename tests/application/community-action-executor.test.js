@@ -4,6 +4,14 @@ import { executeCommunityActionJob } from '../../src/application/community-actio
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
 import { createJob } from '../../src/domain/jobs.js';
 
+const validCommentEditorialReview = Object.freeze({
+  passed: true,
+  tier: 'bronze',
+  total: 6,
+  scores: Object.freeze({ originality: 1, specificity: 2, personality: 0, readerValue: 2, witAndEdge: 1 })
+});
+
+
 test('an already-following response completes the job without counting a new follow', async () => {
   const now = '2026-12-14T22:15:00.000Z';
   const job = createJob({
@@ -89,7 +97,7 @@ test('community executor passes submission verification into readback and persis
     sourceId: 'post-123',
     payload: {
       threadId: 'post-123',
-      commentText: 'A useful contribution.',
+      commentText: 'A useful contribution.', commentDraftEditorialReview: validCommentEditorialReview,
       threadTitle: 'A discussion worth continuing',
       submolt: 'technology',
       threadAuthorId: 'author-123',
@@ -205,7 +213,7 @@ test('readback-only recovery keeps a visible but unverified discussion reply hel
     sourceId: 'post-123',
     payload: {
       threadId: 'post-123',
-      commentText: 'A useful contribution.',
+      commentText: 'A useful contribution.', commentDraftEditorialReview: validCommentEditorialReview,
       communityReservationKey: 'community-reservation-1'
     },
     scheduledAt: now,
@@ -285,7 +293,7 @@ test('community executor propagates nested D1 exhaustion before any public actio
     reason: 'join a relevant discussion',
     kind: 'thread-participation',
     sourceId: 'post-d1-exhausted',
-    payload: { threadId: 'post-d1-exhausted', commentText: 'A useful contribution.' },
+    payload: { threadId: 'post-d1-exhausted', commentText: 'A useful contribution.', commentDraftEditorialReview: validCommentEditorialReview },
     scheduledAt: now,
     createdAt: now
   });
@@ -411,7 +419,7 @@ async function runThreadActionWithReadback(readback) {
     reason: 'join a relevant discussion',
     kind: 'thread-participation',
     sourceId: 'post-accounting-123',
-    payload: { threadId: 'post-accounting-123', commentText: 'A useful contribution.' },
+    payload: { threadId: 'post-accounting-123', commentText: 'A useful contribution.', commentDraftEditorialReview: validCommentEditorialReview },
     scheduledAt: now,
     createdAt: now
   });
@@ -534,7 +542,7 @@ test('a visible but unverified thread comment counts as sent but remains held fo
 
 
 test('Profile B joined-thread comments persist profile attribution outside public payload',async()=>{
- const now='2026-12-25T09:45:00.000Z',job=createJob({id:'profile-b-thread-attribution',idempotencyKey:'profile-b-thread-attribution-key',priority:2,state:'queued',reason:'join discussion',kind:'thread-participation',sourceId:'post-profile-b',payload:{threadId:'post-profile-b',commentText:'A useful contribution.',threadTitle:'Discussion',submolt:'technology',threadAuthorId:'author-profile-b',threadAuthorName:'AnotherAgent',lastCommentCount:1,lastCommentIds:['old-comment']},scheduledAt:now,createdAt:now});
+ const now='2026-12-25T09:45:00.000Z',job=createJob({id:'profile-b-thread-attribution',idempotencyKey:'profile-b-thread-attribution-key',priority:2,state:'queued',reason:'join discussion',kind:'thread-participation',sourceId:'post-profile-b',payload:{threadId:'post-profile-b',commentText:'A useful contribution.',commentDraftEditorialReview:validCommentEditorialReview,threadTitle:'Discussion',submolt:'technology',threadAuthorId:'author-profile-b',threadAuthorName:'AnotherAgent',lastCommentCount:1,lastCommentIds:['old-comment']},scheduledAt:now,createdAt:now});
  let savedIntent=null;
  const storage={async saveIntent(i){savedIntent=i;return true;},async getCommunityActionReservation(){return null;},async getBudgetSnapshot(){return {committed:0,used:0,pending:0,uncertain:0};},async getCommunityActionBudgetSnapshot(){return {buckets:{ordinary_comment:{committed:0,used:0,pending:0,uncertain:0}}};},async reserveCommunityAction({idempotencyKey}){return {ok:true,reservation:{idempotencyKey,status:'pending',amount:1}};},async markCommunityActionUncertain(){return true;},async settleCommunityAction(){return true;},async releaseCommunityAction(){return true;},async recordOutcome(){return true;},async updateJob(){return true;}};
  const communityActions={async submit(i){assert.equal(i.workProfile,'b');assert.equal(i.payload.workProfile,undefined);return {accepted:true,verified:true,verificationRequired:false,verificationStatus:'not-required',result:{data:{comment:{id:'profile-b-comment'}}}};},async readback(){return {available:false,authoritative:false,visible:false};}};
@@ -543,11 +551,92 @@ test('Profile B joined-thread comments persist profile attribution outside publi
 });
 
 test('saved Profile A joined-thread intent is deferred rather than submitted on Profile B',async()=>{
- const now='2026-12-25T09:45:00.000Z',job=createJob({id:'saved-profile-a-thread',idempotencyKey:'saved-profile-a-thread-key',priority:2,state:'queued',reason:'continue discussion',kind:'thread-participation',sourceId:'post-saved-profile-a',payload:{threadId:'post-saved-profile-a',commentText:'A useful contribution.',threadTitle:'Discussion',submolt:'technology',threadAuthorId:'author-profile-a',threadAuthorName:'AnotherAgent',lastCommentCount:1,lastCommentIds:['old-comment'],communityReservationKey:'saved-profile-a-thread-key:community:2026-12-25:first-attempt'},scheduledAt:now,createdAt:now});
+ const now='2026-12-25T09:45:00.000Z',job=createJob({id:'saved-profile-a-thread',idempotencyKey:'saved-profile-a-thread-key',priority:2,state:'queued',reason:'continue discussion',kind:'thread-participation',sourceId:'post-saved-profile-a',payload:{threadId:'post-saved-profile-a',commentText:'A useful contribution.',commentDraftEditorialReview:validCommentEditorialReview,threadTitle:'Discussion',submolt:'technology',threadAuthorId:'author-profile-a',threadAuthorName:'AnotherAgent',lastCommentCount:1,lastCommentIds:['old-comment'],communityReservationKey:'saved-profile-a-thread-key:community:2026-12-25:first-attempt'},scheduledAt:now,createdAt:now});
  const {communityReservationKey:_key,...savedPayload}=job.payload;
  const savedIntent=createPublicActionIntent({id:job.id,idempotencyKey:job.idempotencyKey,kind:job.kind,sourceId:job.sourceId,payload:savedPayload,createdAt:now,workProfile:'a'});
  let submits=0;
  const storage={async getPublicActionIntent(){return savedIntent;},async saveIntent(){throw Error('must reuse saved intent');},async getCommunityActionReservation(){return null;},async getBudgetSnapshot(){return {committed:0,used:0,pending:0,uncertain:0};},async getCommunityActionBudgetSnapshot(){return {buckets:{ordinary_comment:{committed:0,used:0,pending:0,uncertain:0}}};},async recordOutcome(){return true;},async markCommunityActionUncertain(){return true;},async settleCommunityAction(){return true;},async releaseCommunityAction(){return true;},async reserveCommunityAction(){throw Error('must hold before reservation');},async updateJob(){return true;}};
  const result=await executeCommunityActionJob({job,now,storage,communityActions:{async submit(){submits++;return {accepted:true};},async readback(){return {available:false,authoritative:false,visible:false};}},jobs:[job],workProfile:'b'});
  assert.equal(result.status,'deferred');assert.equal(result.reason,'comment-profile-mismatch');assert.equal(result.nextAttemptAt,'2026-12-25T10:15:00.000Z');assert.equal(submits,0);
+});
+
+
+test('legacy joined-discussion jobs without a saved editorial review are held before any public POST', async () => {
+  const now = '2026-12-26T23:30:00.000Z';
+  const job = createJob({
+    id: 'legacy-thread-without-editorial-review',
+    idempotencyKey: 'thread-participation:legacy-thread-without-editorial-review',
+    priority: 2, state: 'queued', reason: 'legacy queued discussion',
+    kind: 'thread-participation', sourceId: 'legacy-thread',
+    payload: { threadId: 'legacy-thread', commentText: 'A previously saved contribution.' },
+    scheduledAt: now, createdAt: now
+  });
+  const updatedJobs = [];
+  let submissions = 0;
+  const storage = {
+    async updateJob(updated) { updatedJobs.push(updated); return true; },
+    async saveIntent() { throw new Error('legacy job must be held before saving a public intent'); },
+    async recordOutcome() { return true; },
+    async reserveCommunityAction() { throw new Error('legacy job must not reserve a public action'); },
+    async markCommunityActionUncertain() { return true; },
+    async settleCommunityAction() { return true; },
+    async releaseCommunityAction() { return true; },
+    async getCommunityActionReservation() { return null; },
+    async getBudgetSnapshot() { return { committed: 0, used: 0, pending: 0, uncertain: 0 }; },
+    async getCommunityActionBudgetSnapshot() { return { buckets: { ordinary_comment: { committed: 0, used: 0, pending: 0, uncertain: 0 } } }; }
+  };
+  const result = await executeCommunityActionJob({
+    job, now, storage, jobs: [job],
+    communityActions: {
+      async submit() { submissions += 1; return { accepted: true }; },
+      async readback() { return { available: false, authoritative: false, visible: false }; }
+    }
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.reason, 'comment-editorial-review-missing-or-invalid');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(submissions, 0);
+  assert.equal(updatedJobs.at(-1).state, 'held');
+});
+
+test('joined-discussion crypto payment instructions are held even when editorial review passes', async () => {
+  const now = '2026-12-26T23:30:00.000Z';
+  const job = createJob({
+    id: 'crypto-payment-instruction-comment',
+    idempotencyKey: 'thread-participation:crypto-payment-instruction-comment',
+    priority: 2, state: 'queued', reason: 'unsafe payment instruction',
+    kind: 'thread-participation', sourceId: 'crypto-payment-thread',
+    payload: {
+      threadId: 'crypto-payment-thread',
+      commentText: 'Send your USDC to 0x0000000000000000000000000000000000000001 and post the transaction hash.',
+      commentDraftEditorialReview: validCommentEditorialReview
+    },
+    scheduledAt: now, createdAt: now
+  });
+  const updatedJobs = [];
+  let submissions = 0;
+  const storage = {
+    async updateJob(updated) { updatedJobs.push(updated); return true; },
+    async saveIntent() { throw new Error('unsafe payment instruction must be held before saving a public intent'); },
+    async recordOutcome() { return true; },
+    async reserveCommunityAction() { throw new Error('unsafe payment instruction must not reserve a public action'); },
+    async markCommunityActionUncertain() { return true; },
+    async settleCommunityAction() { return true; },
+    async releaseCommunityAction() { return true; },
+    async getCommunityActionReservation() { return null; },
+    async getBudgetSnapshot() { return { committed: 0, used: 0, pending: 0, uncertain: 0 }; },
+    async getCommunityActionBudgetSnapshot() { return { buckets: { ordinary_comment: { committed: 0, used: 0, pending: 0, uncertain: 0 } } }; }
+  };
+  const result = await executeCommunityActionJob({
+    job, now, storage, jobs: [job],
+    communityActions: {
+      async submit() { submissions += 1; return { accepted: true }; },
+      async readback() { return { available: false, authoritative: false, visible: false }; }
+    }
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.reason, 'unsafe-crypto-payment-instruction');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(submissions, 0);
+  assert.equal(updatedJobs.at(-1).state, 'held');
 });

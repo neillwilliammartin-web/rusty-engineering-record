@@ -4,6 +4,8 @@ import { saveConfirmedConversationRecord } from './conversation-record.js';
 import { createPublicActionIntent, resolvePublicAction, PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
 import { getProfileCommentPacingHold } from '../domain/profile-comment-pacing.js';
+import { sanitiseCommentDraftEditorialReview } from '../content/writing-quality-spec.js';
+import { hasUnverifiedCryptoPaymentInstruction } from '../content/moltbook-comment-draft.js';
 
 
 function iso(value) {
@@ -379,6 +381,21 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     return { status: 'safe-work-pending', reason: 'community-action-port-unavailable', publicWrites: 0, ordinaryCommentsSent: 0 };
   }
 
+  if (!readbackOnly && job.kind === 'thread-participation') {
+    const commentText = job.payload?.commentText ?? job.payload?.text;
+    const review = sanitiseCommentDraftEditorialReview(job.payload?.commentDraftEditorialReview);
+    const unsafeCryptoPayment = hasUnverifiedCryptoPaymentInstruction(commentText);
+    const reason = unsafeCryptoPayment ? 'unsafe-crypto-payment-instruction'
+      : !review ? 'comment-editorial-review-missing-or-invalid' : null;
+    if (reason) {
+      const held = transitionJob(job, 'held', { reason });
+      await saveJob(held, storage, jobs);
+      return {
+        status: 'held', job: held, reason,
+        publicWrites: 0, ordinaryCommentsAttempted: 0, ordinaryCommentsSent: 0
+      };
+    }
+  }
   const { communityReservationKey: _reservationKey, ...publicPayload } = job.payload ?? {};
   let intent = createPublicActionIntent({
     id: job.id,

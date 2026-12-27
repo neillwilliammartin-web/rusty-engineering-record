@@ -1279,9 +1279,9 @@ test('Profile B creates its own seven-source plan beside a saved Profile A plan 
   assert.equal(profileBPlan.workProfile, 'b');
   assert.equal(profileBPlan.sources.length, 7);
   assert.deepEqual(profileBPlan.sources.slice(0, 5).map(source => source.sourceId), [
-    'posts:new', 'posts:hot', 'posts:rising', 'search:broad', 'search:agent-improvement'
+    'posts:new', 'posts:hot', 'posts:rising', 'submolt:agents', 'submolt:consciousness'
   ]);
-  assert.equal(profileBPlan.sources.slice(5).every(source => source.type === 'submolt'), true);
+  assert.equal(profileBPlan.sources.slice(5).every(source => source.type === 'search'), true);
   assert.deepEqual(observedUnit, {
     kind: 'discussion-source',
     recordId: profileBScanId + ':posts:new'
@@ -1450,6 +1450,32 @@ test('durable Workflow diagnostics preserve bounded opaque job IDs for heartbeat
 });
 
 
+test('research workflow preserves and aggregates bounded per-source discovery outcomes', () => {
+  const first = compactResearchStepDiagnostics({
+    discussionSourceDiagnostics: [
+      { source: 'posts:new', status: 'available', itemCount: 40, platformError: 'PRIVATE_UPSTREAM_BODY' },
+      { source: 'search:broad', status: 'deferred', itemCount: 0, reason: 'discovery-request-budget-exhausted' },
+      { source: 'submolt:technology', status: 'unavailable', itemCount: 0, errorCode: 'HTTP_ERROR', errorStatus: 503, platformHint: 'PRIVATE_HINT' },
+      { source: 'Bearer-private-token', status: 'available', itemCount: 1 }
+    ]
+  });
+  const second = compactResearchStepDiagnostics({
+    discussionSourceDiagnostics: [
+      { source: 'posts:new', status: 'unavailable', itemCount: 0, errorCode: 'HTTP_ERROR' },
+      { source: 'submolt:agents', status: 'available', itemCount: 12 }
+    ]
+  });
+  const aggregate = aggregateResearchStepDiagnostics([{ diagnostics: first }, { diagnostics: second }]);
+  assert.deepEqual(aggregate.discussionSourceDiagnostics, [
+    { source: 'posts:new', status: 'unavailable', itemCount: 0, errorCode: 'HTTP_ERROR' },
+    { source: 'search:broad', status: 'deferred', itemCount: 0, reason: 'discovery-request-budget-exhausted' },
+    { source: 'submolt:technology', status: 'unavailable', itemCount: 0, errorCode: 'HTTP_ERROR', errorStatus: 503 },
+    { source: 'submolt:agents', status: 'available', itemCount: 12 }
+  ]);
+  assert.doesNotMatch(JSON.stringify(aggregate), /PRIVATE_UPSTREAM_BODY|PRIVATE_HINT|Bearer|private-token/u);
+});
+
+
 test('research workflow aggregates partial initial-comment diagnostics across bounded work units', () => {
   const first = compactResearchStepDiagnostics({
     initialCommentsDraftFailures: 1,
@@ -1476,4 +1502,75 @@ test('research workflow aggregates partial initial-comment diagnostics across bo
     initialCommentDraftFailureReasons: { 'editorial-question-alignment-below-minimum': 3 },
     initialCommentDraftQaFailures: { 'question-alignment': 2, 'comment-missing-detail': 1 }
   });
+});
+
+
+test('Profile B resumes a persisted seven-source plan with protected community feeds before searches', async () => {
+  const scanId = 'scan-' + Date.parse(now) + '-b';
+  const planned = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
+  const legacyOrder = [
+    ...planned.filter(source => source.type === 'posts'),
+    ...planned.filter(source => source.type === 'search'),
+    ...planned.filter(source => source.type === 'submolt')
+  ];
+  const completedPosts = legacyOrder
+    .filter(source => source.type === 'posts')
+    .map(source => 'discussion-source:' + scanId + ':' + source.sourceId);
+  const plan = {
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    subjectId: scanId,
+    createdAt: now,
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'b',
+    status: 'in-progress',
+    sources: legacyOrder
+  };
+  const repository = {
+    async getSchedule() { return now; },
+    async getResearchRecord(id) { return id === plan.id ? structuredClone(plan) : null; },
+    async saveResearchRecord(record) { return record; },
+    async getNextJoinedConversationWorkUnit() { return null; },
+    async getNextDiscussionCandidateWorkUnit() { return null; },
+    async listRecentPublicComments() { return []; },
+    async listResearchRecords() { return []; }
+  };
+  const observed = [];
+  const fake = fakeRuntime({
+    repository,
+    initialSnapshot: snapshot({
+      scopeId: 'heartbeat-scope',
+      workProfile: 'b',
+      used: { 'research-discovery': 3 }
+    }),
+    result: async input => {
+      observed.push(input.workUnit);
+      return {
+        workUnit: { ...input.workUnit, completed: true },
+        subrequestBudgetSnapshot: input.subrequestBudgetSnapshot
+      };
+    }
+  });
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope({
+      workProfile: 'b',
+      completedWorkUnitKeys: completedPosts,
+      subrequestBudgetSnapshot: snapshot({
+        scopeId: 'heartbeat-scope',
+        workProfile: 'b',
+        used: { 'research-discovery': 3 }
+      })
+    }),
+    env: {},
+    now,
+    runtimeFactory: fake.factory
+  });
+
+  assert.equal(observed.length, 1);
+  assert.match(observed[0].recordId, /submolt:/u,
+    'the first pending source after global feeds must be a protected community feed');
+  assert.match(outcome.envelope.workUnit?.recordId ?? '', /submolt:/u,
+    'the second protected community feed must remain ahead of supplementary searches');
 });

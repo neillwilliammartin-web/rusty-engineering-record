@@ -19,6 +19,7 @@ import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidanc
 import { executeCommunityActionJob } from './community-action-executor.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
 import { getProfileCommentPacingHold } from '../domain/profile-comment-pacing.js';
+import { hasUnverifiedCryptoPaymentInstruction } from '../content/moltbook-comment-draft.js';
 import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActionsUsed, recordCommentActionAttempt } from '../domain/comment-heartbeat-limit.js';
 
 const POST_COOLDOWN_MS = 30 * 60_000;
@@ -3279,6 +3280,21 @@ export async function runHeartbeat(input, ports) {
     input, ports, job, intent, previousOutcome, now, nowMs
   );
   if (recoveredAction) return finish(input, ports, now, recoveredAction.status, recoveredAction);
+
+  // Apply the same final-content payment guard to ordinary comments and
+  // notification replies before their public intent is persisted. Existing
+  // saved intents/outcomes have already taken the GET-only recovery path above.
+  if (!savedIntent && !previousOutcome &&
+      ['ordinary-comment', 'notification-reply'].includes(job.kind)) {
+    const commentText = job.payload?.text ?? job.payload?.content ?? job.payload?.commentText;
+    if (hasUnverifiedCryptoPaymentInstruction(commentText)) {
+      const held = transitionJob(job, 'held', { reason: 'unsafe-crypto-payment-instruction' });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, 'held', {
+        job: held, reason: held.reason, publicWrites: 0, ordinaryCommentsAttempted: 0
+      });
+    }
+  }
 
   let sharedCommentReplyBudget = null;
   if (bucket) {

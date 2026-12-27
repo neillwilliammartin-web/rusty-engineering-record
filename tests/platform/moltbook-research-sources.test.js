@@ -349,6 +349,8 @@ test('Profile B runs all seven protected discovery sources on every wake', async
   const communityFeeds = feedCalls.filter(call => call.submolt).map(call => call.submolt);
   const searchCalls = calls.filter(call => call.kind === 'search');
   assert.deepEqual(globalFeeds, ['hot', 'new', 'rising']);
+  assert.deepEqual(calls.map(call => call.kind), ['feed', 'feed', 'feed', 'feed', 'feed', 'search', 'search'],
+    'Profile B must exhaust both protected community feeds before supplementary searches');
   assert.equal(searchCalls.length, 2);
   assert.equal(new Set(searchCalls.map(call => call.query)).size, 2);
   assert.equal(communityFeeds.length, 2);
@@ -1166,8 +1168,8 @@ test('discussion discovery source plan preserves Profile B seven-source order an
   assert.deepEqual(profileB.slice(0, 3).map(item => item.sourceId), [
     'posts:new', 'posts:hot', 'posts:rising'
   ]);
-  assert.deepEqual(profileB.slice(3, 5).map(item => item.type), ['search', 'search']);
-  assert.deepEqual(profileB.slice(5).map(item => item.type), ['submolt', 'submolt']);
+  assert.deepEqual(profileB.slice(3, 5).map(item => item.type), ['submolt', 'submolt']);
+  assert.deepEqual(profileB.slice(5).map(item => item.type), ['search', 'search']);
   assert.equal(new Set(profileB.map(item => item.sourceId)).size, 7);
   assert.ok(Object.isFrozen(profileB));
   assert.ok(profileB.every(Object.isFrozen));
@@ -1230,20 +1232,20 @@ test('one discussion discovery source work unit performs one selected public rea
   assert.equal(global.posts[0].id, 'global-1');
   assert.deepEqual(calls.map(call => call.method), ['getPublicPosts']);
 
-  const search = await sources.readDiscussionDiscoverySourceWorkUnit({
+  const community = await sources.readDiscussionDiscoverySourceWorkUnit({
     source: plan[3], workProfile: 'b', limit: 5
+  });
+  assert.equal(community.status, 'available');
+  assert.equal(community.posts[0].submolt_name, plan[3].submolt);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].options.submolt, plan[3].submolt);
+
+  const search = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source: plan[5], workProfile: 'b', limit: 5
   });
   assert.equal(search.status, 'available');
   assert.equal(search.posts[0].id, 'search-1');
-  assert.deepEqual(calls.map(call => call.method), ['getPublicPosts', 'search']);
-
-  const community = await sources.readDiscussionDiscoverySourceWorkUnit({
-    source: plan[5], workProfile: 'b', limit: 5
-  });
-  assert.equal(community.status, 'available');
-  assert.equal(community.posts[0].submolt_name, plan[5].submolt);
-  assert.equal(calls.length, 3);
-  assert.equal(calls[2].options.submolt, plan[5].submolt);
+  assert.deepEqual(calls.map(call => call.method), ['getPublicPosts', 'getPublicPosts', 'search']);
 });
 
 test('discussion search work unit can be held before transport when the protected supplementary reserve is unavailable', async () => {
@@ -1258,7 +1260,7 @@ test('discussion search work unit can be held before transport when the protecte
   const sources = createMoltbookResearchSources({ client });
   const source = planDiscussionDiscoverySources({
     now: '2026-12-21T20:45:00.000Z', workProfile: 'b'
-  })[3];
+  })[5];
   const result = await sources.readDiscussionDiscoverySourceWorkUnit({
     source, workProfile: 'b', allowSearches: false
   });
@@ -1365,10 +1367,48 @@ test('combines durable per-source results with community priority, deduplication
 test('Profile B rotates to two new communities on each consecutive 30-minute wake', () => {
   const first = planDiscussionDiscoverySources({
     now: '2026-12-21T20:15:00.000Z', workProfile: 'b'
-  }).slice(5).map(item => item.submolt);
+  }).slice(3, 5).map(item => item.submolt);
   const next = planDiscussionDiscoverySources({
     now: '2026-12-21T20:45:00.000Z', workProfile: 'b'
-  }).slice(5).map(item => item.submolt);
+  }).slice(3, 5).map(item => item.submolt);
+  assert.equal(first.length, 2);
+  assert.equal(next.length, 2);
+  assert.equal(new Set([...first, ...next]).size, 4, JSON.stringify({ first, next }));
+});
+
+
+test('Profile B listDiscussions rotates its two protected community feeds every 30-minute wake', async () => {
+  let requestCount = 0;
+  const communityReads = [];
+  const client = {
+    async getPublicPosts({ submolt }) {
+      requestCount += 1;
+      if (submolt) communityReads.push(submolt);
+      return { posts: [] };
+    },
+    async search() {
+      requestCount += 1;
+      return { posts: [] };
+    },
+    getBudgetSnapshot() {
+      return {
+        name: 'research-discovery',
+        limit: 7,
+        used: requestCount,
+        remaining: Math.max(0, 7 - requestCount)
+      };
+    },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client });
+  await sources.listDiscussions({ workProfile: 'b', limit: 5, now: '2026-12-21T20:15:00.000Z' });
+  const first = communityReads.splice(0);
+  requestCount = 0;
+  await sources.listDiscussions({ workProfile: 'b', limit: 5, now: '2026-12-21T20:45:00.000Z' });
+  const next = communityReads;
+
   assert.equal(first.length, 2);
   assert.equal(next.length, 2);
   assert.equal(new Set([...first, ...next]).size, 4, JSON.stringify({ first, next }));

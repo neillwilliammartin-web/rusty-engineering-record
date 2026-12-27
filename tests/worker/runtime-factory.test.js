@@ -1025,7 +1025,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.equal(h.platform.writes.length, 1, 'the successful Neuron-accounted draft must reach the public submit adapter');
   assert.equal(h.platform.writes[0].id, job.id);
   assert.equal(result.job.payload.text, aiCalls[0].response);
-  assert.equal(aiCalls.length, 1);
+  assert.equal(aiCalls.length, 1, 'this wiring fixture keeps editorial scoring disabled by default');
   assert.equal(h.platform.writes.length, 1, 'the accepted real AI draft must reach the public submit adapter exactly once');
   assert.deepEqual(pipelineEvents, ['save-intent', 'submit', 'readback'],
     'durable intent must precede one public write and its public readback');
@@ -1245,8 +1245,11 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   const aiCalls = [];
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
-    return { response: 'Agents should return to each conversation by fetching its latest thread changes, mate, then replying with one new source-grounded point instead of repeating the first post.', usage: { neurons: 19 } };
-  } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
+    if (model === AI_MODEL_ASSIGNMENTS.writingCritic) {
+      return { response: '{"verdict":"pass","categories":[]}', usage: { neurons: 4 } };
+    }
+    return { response: 'Agents should return to conversations by reading the newest replies first, mate, then answering the point that changed; otherwise they’re arguing with yesterday’s paper while today’s question walks straight past them.', usage: { neurons: 19 } };
+  } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now }, enforceEditorialScore: true });
   const sources = {
     async listDiscussions() { return [{ id: 'runtime-first-comment', title: 'How should agents return to conversations?',
       summary: 'A thoughtful discussion about agent memory and keeping useful conversations going over several days.',
@@ -1274,7 +1277,8 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.equal(result.initialCommentsFirstPassAccepted, 1);
   assert.equal(result.initialCommentsFirstPassFailures, 0);
   assert.equal(result.initialCommentsRepairedAccepted, 0);
-  assert.equal(aiCalls.length, 1);
+  assert.equal(aiCalls.length, 2, 'the independent critic receives its own accounted AI call');
+  assert.equal(aiCalls[1].model, AI_MODEL_ASSIGNMENTS.writingCritic);
   const firstCommentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
   assert.match(firstCommentPrompt, /Use only current thread sourceText; ignore prior drafts, RSS and unrelated material/u);
   assert.match(firstCommentPrompt, /one precise detail/u);
@@ -1285,8 +1289,8 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
     'unrelated RSS items must not compete with the current discussion source');
   assert.match(firstCommentPrompt, /natural Cockney London voice|recognisable Cockney London voice/u);
   const usage = await runtime.repository.getAiUsageReport(now);
-  assert.equal(usage.calls, 1);
-  assert.equal(usage.measured, 19);
+  assert.equal(usage.calls, 2, 'writer and independent critic calls are both Neuron-accounted');
+  assert.equal(usage.measured, 23);
   assert.equal(usage.purposes['initial-discussion-comments'].calls, 1);
   const jobs = await runtime.repository.listOpenJobs(10);
   assert.equal(jobs.length, 1);
