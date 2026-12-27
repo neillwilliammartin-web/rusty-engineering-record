@@ -1,3 +1,8 @@
+## RUSTY-20261227-010 — 2026-12-27T02:35:20Z — classify the exact incident as pre-candidate in reserve evidence
+
+- **CI finding:** the integration fixture correctly identified the 01:45 incident but treated it as starting after the candidate's activation time, so the historical-failure verifier correctly rejected it.
+- **Decision:** set the fixture's candidate activation to 01:50 UTC, after the exact incident ended at 01:49:33 UTC, while retaining full natural Workflow CPU samples from the start of the evidence window. This mirrors the intended release-gate comparison.
+- **Safety:** test-only correction; no production state, D1 writes, public activity, synthetic heartbeat, or deployment.
 ## RUSTY-20261227-009 — 2026-12-27T02:36:40Z — align historical reserve fixture to the exact Workflow CPU window
 
 - **CI finding:** the 01:45 historical incident integration test still failed after the date-window correction because the generic analytics helper emitted 12 Workflow CPU groups at 30-minute intervals, extending past the fixture's 02:05 UTC cutoff.
