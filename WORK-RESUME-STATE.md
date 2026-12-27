@@ -1,5 +1,26 @@
 # Resume checkpoint — 2026-12-27 01:32 UTC
 
+**Production:** v457 remains last verified live version at 100% (version `a6cedfaa-a291-40b3-98e3-bed0a1455756`, deployment `c8e5d6a9-ebed-4e91-beb9-b4fde0d3a454`). The next candidate has merged but is not yet deployed.
+
+**Merged follow-up:** PR #1445 merged as `33f5efb27132e0e12398b6c49c9f7a605f16e5a9`. All four exact-head checks passed on `735654c147704ab1ba88df8de9625bf7e6f74544`: Source CI 2,471/2,471, fast feedback 2,341/2,341, first-pass writing, offline CPU profile. It fixes report aggregation of all public action evidence, restores the 15/day notification reply sub-cap within shared 50/day, and persists up to eight bounded local challenge failure codes in safe receipts only.
+
+**Controlled release:** run #52038488574 queued; source CI #52038488517 validating merged head; first-pass writing #52038488579 running. Do not mark deployed until release workflow succeeds and Cloudflare shows new version at 100%.
+
+**Duplicates:** PR #1442, #1446, #1447 closed unmerged; #1444 already closed unmerged. Keep branch refs.
+
+**Next natural checks:**
+1. After release, verify Worker version/deployment at 100%, Cron and Workflow binding unchanged, no D1 write/migration.
+2. Natural 01:45 Profile B heartbeat: queue progress, same-wake profile reuse, RSS cursor retries `federal-reserve-press` (last scanned `bank-of-england-news`, durable cursor updated 00:46:30.800Z), no RSS selected-work-unit mismatch.
+3. GET-only notification reply recovery after 01:46:03.922Z; no POST/challenge replay.
+4. Natural 02:15 Profile A continuation proof if required.
+5. Green rendered Verified badge remains mandatory for public PASS; API-only status is insufficient. Browserless exhausted, Firecrawl credit ceiling must not be exceeded, no paid TinyFish or Firecrawl.
+
+**Safety:** no manual trigger, synthetic heartbeat, challenge replay, duplicate public POST, D1 writes/migrations, paid service, Worker restart/pause, automatic rollback, Cron/binding/model/cap/secret change.
+
+---
+
+# Resume checkpoint — 2026-12-27 01:32 UTC
+
 **Production:** v457 at 100%, version `a6cedfaa-a291-40b3-98e3-bed0a1455756`, deployment `c8e5d6a9-ebed-4e91-beb9-b4fde0d3a454`. Release #52037535132 succeeded. No natural heartbeat has run on v457 yet; latest natural instance is 01:15 Profile A, pre-v457. Next natural Profile B wake is 01:45 UTC.
 
 **Merged fix:** PR #1443 merged as `01fbfa3fc048552ac9cc93ced71c58d97cbee7fb`; profile-check summary is propagated from one same-wake continuation to the next. PR #1442 and duplicate #1447 closed unmerged; retain branches.
