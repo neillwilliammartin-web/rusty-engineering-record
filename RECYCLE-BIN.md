@@ -1,3 +1,14 @@
+## 2026-12-27T21:25:26Z — two merged branch snapshots created and verified
+
+| PR | Original branch | Exact SHA | Archive ref | Verification |
+|---|---|---|---|---|
+| #1500 | `fix/observability-exact-slot-read-budget-20261227` | `91061d93ea087b06d32812f4f84ccd5a218333b9` | `archive/recycle-bin/2026-12/branch-fix-observability-exact-slot-read-budget-20261227-91061d93` | PASS — archive and original source refs independently read back to exact SHA |
+| #1498 | `fix/public-readback-recovery-lane-and-post-titles-20261227` | `6a79ae372775969325f238781db4a1b2ad461c19` | `archive/recycle-bin/2026-12/branch-fix-public-readback-recovery-lane-and-post-titles-20261227-6a79ae37` | PASS — archive and original source refs independently read back to exact SHA |
+
+Both source branches were at the exact merged PR head, with no later unique commits; both PRs are closed/merged. Original branch refs remain unchanged. Two archive refs added: repository branch count rises from 3,765 to **3,767**, archive namespace from 2,031 to **2,033**. This is an exact increment from successful create/readback, not a fresh full pagination pass. No delete/move/force-update/rewrite, production, Cloudflare, D1/KV, deployment or public Moltbook action.
+
+---
+
 # Complete branch-name inventory — 2026-12-27T21:30:00Z UTC
 
 A full paginated GitHub branch-name inventory was completed using 38 pages (37 full pages of 100 plus a final page of 70? Correction: 37 full pages of 100 plus a final page of 70 gives 3,770 total). The API returned **3,770 branch refs**, comprising **2,038** under `archive/recycle-bin/` and **1,732** original/non-archive refs. Every returned branch name was found in `RECYCLE-BIN.md`: **zero unregistered branch names**. This is a complete name/index reconciliation only; it does not claim every archive ref's commit SHA was independently fetched and verified. The seven protected originals remain separately exact-SHA checked (7/7 at 21:25:26Z). Open PR inventory remains one: #1503, draft, head `a8342528e35d63c305a106224c3dc1de90bf5ebf`, held for the 2026-12-28T00:00:00Z D1 reserve gate.
