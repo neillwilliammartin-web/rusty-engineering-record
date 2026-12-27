@@ -1717,6 +1717,8 @@ test('partitions scheduled Cron CPU history and recovers only exact missing slot
   assert.doesNotMatch(graphqlQueries[0].query, /workersInvocationsScheduled/u);
   assert.match(graphqlQueries[1].query, /workersInvocationsScheduled/u);
   assert.match(graphqlQueries[2].query, /workersInvocationsScheduled/u);
+  assert.ok(graphqlQueries.slice(1).every(query => /orderBy: \\[datetime_ASC\\]/u.test(query.query)),
+    'both 24-hour reads must request stable chronological ordering');
   assert.deepEqual(graphqlQueries.slice(1).map(x => [x.variables.cpuStart, x.variables.cpuUntil]), [
     [cpuStart, midpoint],
     [midpoint, cpuUntil]
@@ -1744,12 +1746,14 @@ test('partitions scheduled Cron CPU history and recovers only exact missing slot
   assert.deepEqual(retryDelays, [20_000]);
   assert.equal(result.scheduledCpuSampleCount, 96);
   assert.equal(recovered.scheduledCpuSampleCount, 96);
-  assert.equal(graphqlQueries[2].variables.cpuStart,
-    new Date(missingSlotMinute * 60_000 - 30 * 60_000).toISOString());
-  assert.equal(graphqlQueries[2].variables.cpuUntil,
-    new Date(missingSlotMinute * 60_000 + 30 * 60_000).toISOString());
-  assert.equal(graphqlQueries[3].variables.cpuStart, graphqlQueries[2].variables.cpuStart);
-  assert.equal(graphqlQueries[3].variables.cpuUntil, graphqlQueries[2].variables.cpuUntil);
+  const targetedStart = new Date(missingSlotMinute * 60_000 - 30 * 60_000).toISOString();
+  const targetedUntil = new Date(missingSlotMinute * 60_000 + 30 * 60_000).toISOString();
+  assert.equal(graphqlQueries[3].variables.cpuStart, targetedStart);
+  assert.equal(graphqlQueries[3].variables.cpuUntil, targetedUntil);
+  assert.equal(graphqlQueries[4].variables.cpuStart, targetedStart);
+  assert.equal(graphqlQueries[4].variables.cpuUntil, targetedUntil);
+  assert.match(graphqlQueries[3].query, /orderBy: \\[datetime_ASC\\]/u);
+  assert.match(graphqlQueries[4].query, /orderBy: \\[datetime_ASC\\]/u);
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
@@ -2120,7 +2124,8 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
     calls[index + 1].options.method === 'POST' &&
     /workersInvocationsScheduled/u.test(body.query) &&
     /scheduledDatetime/u.test(body.query) &&
-    /cpuTimeUs/u.test(body.query)));
+    /cpuTimeUs/u.test(body.query) &&
+    /orderBy: \\[datetime_ASC\\]/u.test(body.query)));
   assert.deepEqual(scheduledBodies.map(body => [body.variables.cpuStart, body.variables.cpuUntil]), [
     ['2026-12-20T02:20:00.000Z', '2026-12-21T02:20:00.000Z'],
     ['2026-12-21T02:20:00.000Z', '2026-12-22T02:20:00.000Z']
