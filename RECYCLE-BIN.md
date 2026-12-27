@@ -8710,3 +8710,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Five first-pass writing-quality refs screened; all five existing archive refs independently re-read at exact current source SHAs.
 - #592/#593/#594/#596 are closed unmerged and remain protected. #600 is merged; its source branch `rusty-first-pass-writing-quality-candidate-final-20261217` equals the merged PR head and exact archive snapshot. The separate `rusty-first-pass-writing-quality-final-candidate-20261217` branch maps to closed-unmerged #598; its current tip `ec35ed4af6f93a138c8db0bdf203797df71ae49e` is one commit beyond PR head `9f50b4ae9067c8088c08359f7e0e5eb5ef7cc25a`, modifying writing-service tests. Preserve that tail.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:58:30.222Z UTC — root-level `rusty-` draft diagnostics and editorial gate audit, batch 12 (10 branches)
+
+- Ten source/archive pairs independently re-read; all ten current source tips match their existing archive refs exactly and match the recorded SHAs.
+- Merged PRs #620, #621, #103 and #675 match their current source tips. #97 is merged, but the current `rusty-editorial-9-of-10` tip is eight commits beyond the merged PR head; preserve its full post-merge tail. Closed-unmerged PRs #30, #622, #210 and #58 remain protected. `rusty-draft-failure-persistence-v2-20261217` has no matching PR; preserve pending review.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow, synthetic heartbeat, challenge replay or public Moltbook activity.
