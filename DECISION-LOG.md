@@ -1,3 +1,14 @@
+## 2026-12-27T09:50:49.916Z UTC — use exact Workers Observability heartbeat as the bounded missing-slot evidence source
+
+- Controlled release #52089752024 failed safely before upload after GraphQL returned 47/48 and the exact one-minute targeted GraphQL lookup returned zero for `2026-12-27T07:45:00Z` on all three attempts.
+- A narrow read-only Workers Observability query for `07:45:00Z`–`07:46:00Z`, filtered only by `$workers.scriptName=rusty-moltbook-live` and `$workers.eventType=scheduled`, returned the exact heartbeat `rusty-online-20261227074500000`: Cron `15,45 * * * *`, Workflow-start event created for `rusty-research-workflow`, successful scheduled invocation, v471, CPU 4 ms. No `$metadata.trigger` filter was used.
+- Decision: after the existing three zero-match GraphQL targeted attempts, query Workers Observability once for the exact scheduled minute. Require exactly one correlated invocation group containing the matching heartbeat ID, Workflow-start event, exact Cron, scheduled event, successful outcome, non-empty script version and CPU below 10 ms. Convert the real Observability CPU to microseconds and feed the unchanged final 96-slot evaluator.
+- The Observability query is tightly bounded: exact one-minute timeframe, limit 50, only the named Worker and scheduled event type; hard caps 1,000,000 rows read and 10,000,000 bytes read per request. It fails closed for missing/duplicate/malformed data, excessive read volume, HTTP/GraphQL errors or missing API permission.
+- Cloudflare introduced the account-scoped API-token permission `Observability Read` on 2026-12-21. The existing GitHub token must have this permission for the fallback; no secret value is read or logged. If absent, the controlled release remains held and the owner must add this permission to the existing token.
+- Preserve the 10-minute ingestion boundary, 48-hour lookback, 48/48 per partition, 96/96 overall, maximum four targeted recoveries per partition, CPU threshold, Free/D1 reserve and all no-write/idle/traffic gates. No production mutation, sample substitution, tolerance or gate relaxation.
+
+---
+
 ## 2026-12-27T09:35:51.479Z UTC — correct targeted-query test lookup after full-suite failure
 
 - PR #1490 exact-head Source CI ran 2,500 tests successfully and found one assertion failure in the new targeted-read regression. The test assumed the targeted query came after both partition queries, but the implementation recovers each partition immediately before querying the next one. When the missing slot is in partition 1, the targeted read therefore appears between the two partition reads.

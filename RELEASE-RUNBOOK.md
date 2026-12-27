@@ -1,3 +1,15 @@
+## 2026-12-27T09:50:49.916Z UTC — authoritative Observability fallback for a missing scheduled CPU slot
+
+- GraphQL scheduled CPU history remains the primary 48-hour/96-slot source. If a uniquely identified slot is missing and its exact one-minute GraphQL lookup still returns zero after three reads, query Workers Observability once for that exact minute.
+- Observability request: `POST /accounts/{account_id}/workers/observability/telemetry/query`, `view=invocations`, `limit=50`, timeframe `[scheduledAt, scheduledAt + 60 seconds)`, filters only `$workers.scriptName=rusty-moltbook-live` and `$workers.eventType=scheduled`. Do not filter `$metadata.trigger`.
+- Require exactly one invocation group with one matching `rusty-workflow-instance-started` event and one successful scheduled CPU event. Validate the exact deterministic heartbeat ID, Workflow name/status, Profile A/B, Cron, scheduled minute, Worker name, non-empty script version, outcome `ok`, and CPU below 10 ms.
+- Convert the actual Observability CPU time to microseconds and pass it through the same strict 48-hour evaluator. It fills only the exact missing slot; it does not widen the original acceptance window or substitute a guessed/synthetic record.
+- Bound the read: one-minute window, 50-row result limit, maximum 1,000,000 rows and 10,000,000 bytes read per request. The existing max-four recoveries per 24-hour partition remains.
+- The GitHub Cloudflare API token needs the account-scoped `Observability Read` permission. If absent, HTTP 403 or any incomplete/ambiguous response blocks release; do not expose or rotate secrets automatically.
+- Keep 10-minute ingestion boundary, exact 48-hour/96-slot requirement, 48/48 partitions, CPU threshold, Free/D1 reserve, no-write/migration, idle, Workflow, Cron, traffic and final readback gates unchanged.
+
+---
+
 ## 27 December 2026 — deterministic scheduled CPU analytics ordering
 
 The shared raw `workersInvocationsScheduled` query uses `orderBy: [datetime_ASC]` for both 24-hour partitions and every targeted missing-slot read. Cloudflare's sorting guidance explains that an explicit sort includes the dataset primary key in the ordering key, helping results remain consistent for pagination. This ordering is not a substitute for completeness: 48/48 per partition and 96/96 overall remain mandatory.

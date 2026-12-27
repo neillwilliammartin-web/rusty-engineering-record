@@ -1,3 +1,14 @@
+## 2026-12-27T09:50:49.916Z UTC — exact Workers Observability fallback for GraphQL-missing Cron slot
+
+- Controlled release #52089752024 stopped before upload: GraphQL partition 2 returned 47/48 and the exact one-minute GraphQL lookup for 07:45 UTC returned zero after three reads.
+- Independent read-only Workers Observability query for `07:45:00Z`–`07:46:00Z` returned the actual scheduled heartbeat `rusty-online-20261227074500000`, Profile B, exact Cron, Workflow-start created, successful outcome, production v471 and CPU 4 ms.
+- Candidate adds one exact-minute Observability fallback only after three zero-match GraphQL reads. It filters only the Worker name and scheduled event type; validates exact heartbeat ID, Workflow-start event, Cron, scheduled minute, version, outcome and CPU <10 ms; then supplies that real record to the unchanged 96/96 evaluator.
+- Read budget is bounded to one minute, limit 50, max 1,000,000 rows and 10,000,000 bytes per request. No trigger-metadata filter, broad log search, synthetic heartbeat, substituted record or relaxed gate.
+- The GitHub Cloudflare API token must have account-scoped `Observability Read`. If permission is missing or the exact event cannot be proven, the release remains held. No secret is exposed or changed.
+- This marker triggers the normal controlled workflow after exact owner merge. No manual dispatch, direct upload, staging promotion or bypass.
+
+---
+
 ## 2026-12-27T09:33:56.046Z UTC — explicit ordering for scheduled CPU history
 
 The shared scheduled-invocation GraphQL query now requests `orderBy: [datetime_ASC]` for both 24-hour partitions and the targeted missing-slot lookup. Cloudflare Analytics sorting documentation states that explicit ordering uses the dataset primary key as an additional ordering key for consistent results. This improves determinism but does not prove the runner inconsistency's root cause and does not replace strict completeness checks. The bounded zero-match retry remains limited to three total read-only targeted reads, 20 seconds apart; exactly one matching real record is required. The 48/48 and 96/96 gates and all other release safeguards remain unchanged.
