@@ -6606,3 +6606,17 @@ PR #1503 was re-read at 2026-12-27T22:29:00.620Z: still open, draft and unmerged
 - #357 and #1394 are merged; the other matched PRs (#369/#367, #387, #1392/#1388, #1393) are closed-unmerged and their original branches remain protected. The heartbeat packet importer current-main branch is already archived with an exact snapshot; originals remain untouched. Similar names do not establish equivalence for the unmatched branches.
 - Attempt to fetch the next `feat/` page failed with a generic GitHub tool error. No inference made about remaining branches; pause further GitHub requests until a later minimal read-only probe.
 - No ref mutation/deletion, no production/Cloudflare/D1/KV/Worker/Workflow action, and no public Moltbook activity.
+
+
+## 2026-12-27T22:30:02.358Z UTC — test/* branch-family audit
+
+All four test/ branches returned by GitHub search were matched to PR records:
+
+| Branch | Evidence | Decision |
+|---|---|---|
+| test/initial-comment-cap-explicit-override | PR #267 merged; source and existing archive both match 9711aa258b1f8cdbd023ec5618cdd9a85ec94814. | Already archived; exact snapshot PASS. |
+| test/rusty-0245-packet-validation-20261226 | PR #1407 closed unmerged; source equals PR head 441d622d757c841f404910ca959dcffd88bf582d. | Protect; preserve closed-unmerged test evidence. |
+| test/rusty-learning-ledger-offline-20261226 | PR #1377 merged, but current source has 11 commits beyond the merge commit. | Protect unique follow-up work; no archive of current tip. |
+| test/04-45-dominant-submissive-force-hold-20261219 | PR #845 merged; source and existing archive both match d2c5bf4af90fcfee0c3f8e874a43ee42f106aecb. | Already archived; exact snapshot PASS. |
+
+Both existing archive refs passed exact-SHA comparisons (2/2, zero mismatches). The #1377 source tip matches its PR head but is 11 commits ahead of the merge commit, so its unique tail remains protected. No new archive refs or original-ref changes/deletions.
