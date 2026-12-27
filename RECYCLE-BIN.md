@@ -3815,3 +3815,52 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-learning-ledger-secret-assignment-20261226-83a84a7f`.
 - **Content:** narrow offline validator fix ensuring prefixed environment-variable secret assignments such as `MOLTBOOK_API_KEY=...` are detected; includes regression coverage. No secret values are included in this record.
 - **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource, D1 data, credentials or live Moltbook activity changed by this archive operation.
+
+# Archive record — 2026-12-27T04:11:32.913Z
+
+- **Source branch:** `fix/rusty-heartbeat-recovery-20261214-clean` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `06261df09e9161e87f453819640fe0c5a992fe80`.
+- **Related PR:** #322 merged.
+- **Post-merge tail:** none; branch tip equals PR head.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-heartbeat-recovery-20261214-clean-06261df0`.
+- **Disposition:** merged branch snapshot preserved at exact current tip. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:11:32.913Z
+
+- **Source branch:** `fix/rusty-held-follow-job-dedup-20261216b` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `37c54f835a88d55e6009d2da0af6977bfca30b6e`.
+- **Related PR:** #501 merged.
+- **Post-merge tail:** none; branch tip equals PR head.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-held-follow-job-dedup-20261216b-37c54f83`.
+- **Disposition:** merged branch snapshot preserved at exact current tip. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:11:32.913Z
+
+- **Source branch:** `fix/rusty-independent-challenge-parses-20261216` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `75485fc7c9fd635aaeec2e13c2c315a20d78eedd`.
+- **Related PR:** #560 merged.
+- **Post-merge tail:** none; branch tip equals PR head.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-independent-challenge-parses-20261216-75485fc7`.
+- **Disposition:** merged branch snapshot preserved at exact current tip. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:11:32.913Z
+
+- **Source branch:** `fix/rusty-internal-notification-budget-semantics-20261226` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `7fc58569668ddd2dc2cdc31f6d231945ce8d2854`.
+- **Related PR:** #1400 merged.
+- **Post-merge tail:** none; branch tip equals PR head.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-internal-notification-budget-semantics-20261226-7fc58569`.
+- **Disposition:** merged branch snapshot preserved at exact current tip. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:11:32.913Z
+
+- **Source branch:** `fix/rusty-live-verification-json-and-comment-wit-20261215` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `409035aeede71c1966d872b6ecbf28e485b185e6`.
+- **Related PR:** #381 merged.
+- **Post-merge tail:** two post-merge test-fixture commits only.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-live-verification-json-and-comment-wit-20261215-409035ae`.
+- **Disposition:** merged branch snapshot preserved at exact current tip. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
