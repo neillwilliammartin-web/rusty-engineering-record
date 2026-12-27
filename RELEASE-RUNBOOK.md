@@ -414,3 +414,7 @@ When a partition is missing one or more expected scheduled Cron slots, the verif
 
 ### Separate Cloudflare analytics credential
 The read-only reserve verifier now requires the GitHub Actions secret `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN`, separate from `CLOUDFLARE_API_TOKEN` used for deployment and D1 API operations. Create an account-owned Cloudflare API token scoped to the entire Rusty account with only `Account Analytics: Read`, then add it as that repository secret. Do not paste the token into chat, source files, logs or commits. The release workflow fails before the CPU gate if the secret is absent. Changes to this preflight verifier do not trigger deployment; an owner-merged release marker is required after the secret is installed.
+
+
+### Dedicated Account Analytics token
+The reserve verifier uses a separate GitHub Actions secret named `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN` only for GraphQL analytics queries. Create an account-owned Cloudflare token scoped to the full Rusty account with only `Account Analytics: Read`. Keep the existing `CLOUDFLARE_API_TOKEN` for Worker/Workflow REST operations, D1 usage/inventory and deployment. Do not paste either token into chat or source control. The workflow fails closed before the CPU gate if the new secret is absent. Changes to the preflight verifier do not trigger deployment; the owner-merged release marker remains the only release trigger.
