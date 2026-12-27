@@ -1149,3 +1149,14 @@ Continue the fix/ family with the next ten branches after the scheduled CPU diag
 ## Next safe step
 
 Continue fix/ from cursor MzEw with another bounded ten-branch batch. Preserve closed-unmerged branches and unique tails; reconcile any prior protected-list claims against live refs before repeating them.
+
+
+## 2026-12-27T22:56:15.000Z UTC — fix/ branch audit, batch 6
+
+- Ten CPU-recovery/runtime/comment branches screened; all ten selected source/archive comparisons identical.
+- #1483 and #188 and #1346 merged; #485 and #1297 closed-unmerged. Five branches had no PR association. Preserve #1483's source branch: exact archive at 70c14dd0, but seven commits ahead of #1476 and two ahead of #1483 PR head. Preserve the no-PR editorial-floor (9 unique commits) and 50-cap history (4 unique commits); keep the outage-starvation and readback branches pending content reconciliation.
+- Detailed checkpoint saved and verified in BRANCH-CLEANUP-CHECKPOINT-2026-12-27-2256.md. No production or public activity.
+
+## Next safe step
+
+Continue the fix/ family with the next ten branches after comment-outage-starvation. Preserve current unique tails and keep all historical comment/challenge branches offline only.
