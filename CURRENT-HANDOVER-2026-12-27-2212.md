@@ -2163,3 +2163,13 @@ Continue the 25 feature/ branches in bounded batches. Preserve closed-unmerged a
 ## Next safe step
 
 Continue feature/ from the next ten refs after feature/rusty-heartbeat-import-hardening-v2-20261226. Preserve evidence/import and validation branches until clear successor proof.
+
+
+## 2026-12-27T23:39:54.650Z UTC — feature/ cleanup checkpoint, batch 2
+
+- Ten feature/ refs screened. Six existing archive refs independently read back at exact source SHAs: merged #1396/#1399 and four independent-writing-critic variants. Preserve four branches: #1398/#1387/#1379 closed unmerged, plus validator-hardening with no PR.
+- RECYCLE-BIN.md batch-2 record committed/read back: 22003d82e34d412233c1198c4c72e58d87d1a19b. No new archive refs or original-ref changes.
+
+## Next safe step
+
+Continue feature/ from the next ten refs after feature/rusty-learning-ledger-tests-20261226. Keep closed-unmerged and no-PR import/validation work protected.
