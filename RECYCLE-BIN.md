@@ -8072,3 +8072,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Preserve closed-unmerged verification branches #545, #546, #391 and #561, plus closed-unmerged Workflow activation cutover #1027. Closure is not proof that these histories are obsolete.
 - Preserve `fix/rusty-verification-ocr-force-increase-20261215`: two unique commits beyond merged #426, changing Moltbook verification source and tests. Preserve `fix/rusty-workflow-activation-timestamp-release-20261223`: six unique commits beyond merged #1026, changing the live release workflow, Cloudflare/D1 reserve verifiers and staging tests. Existing merged PR snapshots do not capture these unique tails.
 - No new archive refs. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
+
+
+## 2026-12-27T23:24:16.394Z UTC — shared comment allowance, reliability and Source CI branch audit, batch 23 (10 branches)
+
+- Ten original refs screened. Four existing archive snapshots independently read back at exact SHAs: duplicate/superseded #1350 `fix/shared-50-comment-cap-profile-b-commenting-retries-20261225`; merged #333 `fix/shared-comment-reliability-clean-20261214`; merged #761 `fix/source-ci-watch-first-pass-workflow`; and merged #766 `fix/stop-repetitive-i-do-not-buy-comments`.
+- Preserve `fix/shared-comment-allowance-20261214`: merged #329 but 60 unique commits beyond its merge, requiring exact-diff review. Preserve closed-unmerged #330/#331 `fix/shared-comment-allowance-clean-20261214` and #332/#334 `fix/shared-comment-reliability-v2-20261214`; closure is not proof of replacement.
+- Preserve Source CI branches #997 `fix/source-ci-expression-parity-20261222`, #998 `fix/source-ci-release-echo-parity-20261222`, and #1000 `fix/source-ci-usage-model-wording-20261222`: each has one source-only workflow commit beyond its merged PR. Do not archive the unique tails as obsolete.
+- No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
