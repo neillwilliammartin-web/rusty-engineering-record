@@ -5780,3 +5780,8 @@ The seven PRs below are closed/merged. Each current source branch tip exactly ma
 | #1303 | `fix/register-resolved-profile-b-workflow-errors` | `c92b8ae50d7d1faf4039f1d231436f5477d0aeb8` | `archive/recycle-bin/2026-12/branch-fix-register-resolved-profile-b-workflow-errors-c92b8ae5` |
 
 No deletion, move, rewrite, force-update or runtime action.
+
+
+## 2026-12-27T21:47:00Z — audit batch count correction
+
+The 21:46:00Z section contains 48 archive-ref rows, not 40 as its heading and summary text state. All 48 were individually read from GitHub's Git References API and matched the register SHA. Together with the 32-row batch at 21:38:00Z, 80 archive refs were independently verified in those two tabulated batches, with zero mismatches. The previous “40” count is superseded. No refs changed.
