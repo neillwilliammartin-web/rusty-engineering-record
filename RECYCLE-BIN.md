@@ -8138,3 +8138,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Six remaining original refs screened. Two existing archive snapshots independently read back at exact SHAs: merged #933 `fix/v323-comment-budget-readback-20261220`; and closed-unmerged/superseded #1373 `fix/visible-comment-recovery-final-20261226`, whose exact branch-tip snapshot is retained after focused merged follow-up #1372.
 - Preserve `fix/verification-ocr-and-notification-backlog-20261214`: 11 unique commits beyond merged #320. Preserve closed-unmerged #1100 `fix/verification-precision-diagnostic-20261223` and #1123 `fix/v359-heartbeat-report-counter-research-diagnostics-20261223`. Preserve `fix/worker-usage-model-plan-clarity-20261222`: one unique commit beyond merged #999. No closed-unmerged branch is treated as approved for deletion or rewriting.
 - No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:26:26.554Z UTC — fix/ heartbeat reporting and readback audit (10 branches)
+
+- Merged: #1313/#316/#758/#731/#681/#683/#1342. Closed-unmerged: #1341/#917/#1331; preserve all three, including #1331's duplicate/test-only audit evidence. All current tips have exact archive snapshots.
+- Current source vs PR-head comparison: heartbeat-report-final-rebuild (#681) is one commit ahead; the later current tip is already separately archived. The other nine branches match their PR heads exactly.
+- No new archive refs, original-ref changes, or production/public activity.
