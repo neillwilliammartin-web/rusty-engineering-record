@@ -776,39 +776,14 @@ async function expireStaleScheduledPosts(input, ports, now) {
   const todayLondon = getLondonDate(now);
   const nowMs = Date.parse(now);
   for (const candidate of input.jobs) {
-    // Retire legacy editorial-repair jobs before selection. A public post that
-    // failed its first editorial review is terminal; only saved public intents
-    // survive this pass for readback-only reconciliation.
-    if (candidate.kind === 'post' &&
-        ['queued', 'deferred'].includes(candidate.state) &&
-        ['ai-post-writing-quality-repair-retry', 'ai-post-draft-repair-retry',
-          'scheduled-post-editorial-recovery-ready'].includes(candidate.reason)) {
-      let savedIntent;
-      try {
-        if (typeof ports.storage.getPublicActionIntent !== 'function') continue;
-        savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
-      } catch (error) {
-        if (isD1DailyResourceLimitError(error)) throw error;
-        continue;
-      }
-      if (savedIntent) continue;
-      const terminal = transitionJob(candidate, 'held', {
-        reason: 'ai-post-writing-quality-rejected-terminal',
-        nextAttemptAt: null,
-        payload: {
-          ...(candidate.payload ?? {}),
-          postDraftFailureReason: 'ai-post-writing-quality-rejected'
-        }
-      });
-      await replaceAndSave(input, ports, candidate, terminal);
-      continue;
-    }
     const queuedOrDeferred = ['queued', 'deferred'].includes(candidate.state);
     const heldForReadback = candidate.state === 'held' &&
       READBACK_HELD_POST_EXPIRY_REASONS.has(candidate.reason);
     if (candidate.kind !== 'post' || !candidate.payload?.postSlotKey ||
         (!queuedOrDeferred && !heldForReadback)) continue;
     const hasPriorEditorialRejection = candidate.reason === 'ai-post-writing-quality-repair-retry' ||
+      candidate.reason === 'ai-post-draft-repair-retry' ||
+      candidate.reason === 'scheduled-post-editorial-recovery-ready' ||
       candidate.reason === 'ai-post-writing-quality-rejected' ||
       candidate.payload?.postDraftFailureReason === 'ai-post-writing-quality-rejected' ||
       (Array.isArray(candidate.payload?.postDraftQaFeedback?.errors) && candidate.payload.postDraftQaFeedback.errors.length > 0) ||
@@ -840,7 +815,8 @@ async function expireStaleScheduledPosts(input, ports, now) {
         savedDraft.text.trim() && savedDraft.editorialReview?.passed === true;
       if (!savedDraftIsApproved) {
         const base = candidate.state === 'deferred' ? transitionJob(candidate, 'queued') : candidate;
-        const terminal = transitionJob(base, 'held', {
+        const terminal = recreateJob(base, {
+          state: 'held',
           reason: 'ai-post-writing-quality-rejected-terminal',
           nextAttemptAt: null,
           payload: {
@@ -920,10 +896,9 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
   let recoveredThisHeartbeat = 0;
   // Recover one held slot per heartbeat so retries cannot crowd out today's
   // five scheduled originals or queue past the remaining daily allowance.
-  // Technical failures retain their short bounded retry count. Editorially
-  // rejected slots may receive fresh Gemma drafts on later natural heartbeats
-  // throughout the recovery window, carrying saved QA feedback. The normal
-  // 7/10 gate, daily cap and no-intent guard still apply; weak drafts never post.
+  // Technical failures with no generated draft retain one bounded retry.
+  // In first-pass-only mode, editorially rejected drafts are terminal and are
+  // never sent back to Gemma. Legacy mode keeps the historical recovery path.
   const recoverableReasons = new Set([
     'ai-post-writing-quality-rejected',
     'ai-post-ai-provider-error',
@@ -2861,6 +2836,8 @@ export async function runHeartbeat(input, ports) {
       savedSlotDraft.editorialReview?.passed === true;
     const priorPostDraftAttempts = Number(job.payload?.postDraftAttemptCount ?? 0);
     const hasPriorEditorialRejection = job.reason === 'ai-post-writing-quality-repair-retry' ||
+      job.reason === 'ai-post-draft-repair-retry' ||
+      job.reason === 'scheduled-post-editorial-recovery-ready' ||
       job.reason === 'ai-post-writing-quality-rejected' ||
       job.payload?.postDraftFailureReason === 'ai-post-writing-quality-rejected' ||
       (Array.isArray(job.payload?.postDraftQaFeedback?.errors) && job.payload.postDraftQaFeedback.errors.length > 0) ||
