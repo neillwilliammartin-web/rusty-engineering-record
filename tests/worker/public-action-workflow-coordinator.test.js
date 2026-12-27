@@ -185,6 +185,94 @@ test('same-heartbeat continuation selects comments and replies only', async () =
   assert.deepEqual(calls, [['pending-submissions', 50], ['due-jobs', now, 500]]);
 });
 
+test('public-action preparation defers before POST when five immediate readback requests are not available', async () => {
+  const step = durableStep();
+  const threadJob = { ...job, id: 'thread-participation:readback-reserve', kind: 'thread-participation' };
+  let heartbeatRunnerCalls = 0;
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() { return []; },
+      async listDueJobs() { return [threadJob]; }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot({ used: { 'authoritative-readback': 3 } })
+  };
+
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ phase: 'public-write', stepCount: 2 }),
+    env: {},
+    commentOnlyContinuation: true,
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async () => {
+      heartbeatRunnerCalls += 1;
+      throw new Error('must not enter public action executor without readback reserve');
+    }
+  });
+
+  assert.equal(result.status, 'public-readback-capacity-deferred');
+  assert.equal(result.reason, 'minimum-immediate-readback-reserve-unavailable');
+  assert.equal(result.job.id, threadJob.id);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(heartbeatRunnerCalls, 0);
+  assert.equal(result.job.id, threadJob.id, 'the due job remains available for a later natural wake');
+  assert.equal(result.envelope.phase, 'notification-page');
+  assert.equal(result.envelope.workUnit, null);
+});
+
+test('public-submit leaves a prepared action untouched when immediate readback reserve is exhausted', async () => {
+  const step = durableStep();
+  const calls = [];
+  const preparedMarker = {
+    ...marker,
+    state: 'prepared',
+    startedAt: null,
+    preparedAt: now,
+    usageReservationId: 'usage-reservation:one'
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async getJob(id) { assert.equal(id, actionId); return job; },
+      async getPublicActionIntent(id) { assert.equal(id, actionId); return intent; },
+      async getPublicActionSubmission(id) { assert.equal(id, actionId); calls.push('read-marker'); return preparedMarker; }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async beginPublicActionSubmission() { calls.push('begin-marker'); throw new Error('must not start a public write'); },
+        async savePublicActionSubmissionReceipt() { calls.push('save-receipt'); return true; }
+      },
+      platform: {
+        async submit() { calls.push('POST'); throw new Error('must not POST without readback reserve'); }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot({ used: { 'authoritative-readback': 3 } })
+  };
+
+  const result = await runPublicActionSubmissionStep({
+    step,
+    envelope: envelope({
+      phase: 'public-submit',
+      workUnit: { kind: 'public-submit', recordId: actionId, reservationId: 'usage-reservation:one' },
+      stepCount: 3
+    }),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.status, 'public-readback-capacity-deferred');
+  assert.equal(result.reason, 'minimum-immediate-readback-reserve-unavailable');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.envelope.phase, 'notification-page');
+  assert.equal(result.envelope.workUnit, null);
+  assert.ok(calls.includes('read-marker'));
+  assert.equal(calls.includes('begin-marker'), false);
+  assert.equal(calls.includes('POST'), false);
+  assert.equal(step.calls.length, 1, 'the durable step records a safe deferral without starting the write');
+});
+
 test('Workflow public-action preparation reconciles an expired heartbeat lease before starting new work', async () => {
   const step = durableStep();
   const calls = [];
@@ -1536,7 +1624,7 @@ test('public-submit step fails closed when its prepared marker is missing', asyn
   assert.deepEqual(calls, [], 'the marker check must stop before marker creation or POST');
 });
 
-test('a same-wake started marker remains charged once while recovery stays GET-only', async () => {
+test('a same-wake started marker remains recoverable when the fresh-write readback reserve is exhausted', async () => {
   const step = durableStep();
   const calls = [];
   const state = {
@@ -1576,7 +1664,7 @@ test('a same-wake started marker remains charged once while recovery stays GET-o
         }
       }
     },
-    getSubrequestBudgetSnapshot: () => snapshot()
+    getSubrequestBudgetSnapshot: () => snapshot({ used: { 'authoritative-readback': 7 } })
   };
   const result = await runPublicActionSubmissionStep({
     step,

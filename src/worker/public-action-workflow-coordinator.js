@@ -23,6 +23,21 @@ import {
 
 const MAX_HEARTBEAT_MS = 30 * 60_000;
 
+// A fresh public item can consume five immediate-readback requests across the
+// exact thread lookup, propagation recheck and rendered post-page check. Never
+// authorise a new POST unless this reserve is still available.
+const MINIMUM_IMMEDIATE_PUBLIC_READBACK_REQUESTS = 5;
+
+function hasMinimumImmediatePublicReadbackCapacity(snapshot) {
+  const lane = snapshot?.lanes?.['authoritative-readback'];
+  return lane?.name === 'authoritative-readback' &&
+    Number.isInteger(lane.limit) &&
+    Number.isInteger(lane.used) &&
+    Number.isInteger(lane.remaining) &&
+    lane.remaining === lane.limit - lane.used &&
+    lane.remaining >= MINIMUM_IMMEDIATE_PUBLIC_READBACK_REQUESTS;
+}
+
 function nextNaturalHeartbeatAt(value) {
   const date = new Date(Date.parse(value));
   const minute = date.getUTCMinutes();
@@ -762,6 +777,25 @@ export async function runPublicActionPreparationStep({
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
+    const readbackBudget = runtime.getSubrequestBudgetSnapshot();
+    if (!hasMinimumImmediatePublicReadbackCapacity(readbackBudget)) {
+      return {
+        status: 'public-readback-capacity-deferred',
+        reason: 'minimum-immediate-readback-reserve-unavailable',
+        job: safeJob(jobs[0]),
+        actionId: null,
+        receipt: null,
+        resolution: null,
+        transportOutcome: null,
+        publicReadback: null,
+        publicWrites: 0,
+        readbackOnlyRecovery: false,
+        lastPublicWriteAt: current.lastPublicWriteAt,
+        pendingHeartbeatCompletion: null,
+        heartbeatState,
+        subrequestBudgetSnapshot: readbackBudget
+      };
+    }
     const deadlineAt = new Date(Date.parse(current.scheduledAt) + MAX_HEARTBEAT_MS).toISOString();
     const result = await heartbeatRunner({
       runId: current.heartbeatId,
@@ -1053,6 +1087,25 @@ export async function runPublicActionSubmissionStep({
         (existingMarker.usageReservationId ?? null) !== reservationId ||
         !['prepared', 'started', 'receipt-saved', 'readback-saved'].includes(existingMarker.state)) {
       throw new Error('prepared public-action submission marker is missing or conflicts with its intent and reservation');
+    }
+    // Started or receipt-saved markers may require GET-only recovery; never
+    // block that path behind the fresh-write reserve. Only a prepared marker
+    // can create a new POST, so require the immediate readback reserve here.
+    if (existingMarker.state === 'prepared') {
+      const immediateReadbackBudget = runtime.getSubrequestBudgetSnapshot();
+      if (!hasMinimumImmediatePublicReadbackCapacity(immediateReadbackBudget)) {
+        return {
+          status: 'public-readback-capacity-deferred',
+          reason: 'minimum-immediate-readback-reserve-unavailable',
+          job: safeJob(job),
+          actionId,
+          publicWrites: 0,
+          lastPublicWriteAt: current.lastPublicWriteAt,
+          pendingHeartbeatCompletion: null,
+          heartbeatState,
+          subrequestBudgetSnapshot: immediateReadbackBudget
+        };
+      }
     }
     if (existingMarker.state === 'prepared' && Date.parse(now) >= deadlineAt) {
       const resolution = resolvePublicAction(intent, 'not-sent', 'not-visible');

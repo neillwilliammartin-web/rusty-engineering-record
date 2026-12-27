@@ -42,3 +42,17 @@ The executor keeps the one-public-action-per-heartbeat rule and the shared 21-se
 This is offline heartbeat integration. Tests use the in-memory repository and fake community-action port. No live Moltbook POST adapter exists or was called. The D1 budget adapter is separate and prepared, but it has not been composed with a live runtime storage adapter. No D1 database was provisioned or queried. Shared Cloudflare Free headroom is still unverified; do not provision or connect D1 until at least 25% account-wide safety headroom is proved.
 
 Live follows, comments and all deployment remain disabled pending separate approval. The real platform adapter must provide authoritative readback for each action type; a generic or eventually consistent read is not sufficient proof of absence.
+
+
+## 27 December 2026 — candidate: reserve immediate readback capacity before a public write
+
+The natural 03:15 Profile A heartbeat exposed a gap in the request-budget guard. An existing notification readback used two requests; the first newly published discussion comment then consumed the remaining five immediate-readback requests. A second comment POST was still allowed, but its first public readback could not start because the protected `authoritative-readback` lane was exhausted. The accepted comment was correctly held and was not reposted.
+
+The candidate now requires at least five remaining requests in the invocation-scoped `authoritative-readback` lane before either the joined-thread executor or the prepared public-submit path can start a new public action. When that reserve is unavailable, the job is deferred without creating a new submission marker or sending a POST. The independent eight-request GET-only recovery pool is unchanged. The reserve is a minimum precondition, not a guarantee that a rendered badge will be found; any incomplete readback remains held and must never authorise a resend.
+
+Two exact-head offline regression tests cover exhausted-capacity deferral in both the joined-thread preparation path and the prepared submission path. The candidate is awaiting exact-head CI review and has not been merged or deployed. No synthetic heartbeat, live Moltbook write, challenge replay, D1 migration/write or production setting change is permitted as part of its verification.
+
+
+### Recovery precedence correction — 2026-12-27T03:37:10Z
+
+The five-request reserve applies only to a marker that is still `prepared` and has not started a public POST. A marker already `started`, `receipt-saved` or `readback-saved` bypasses the fresh-write reserve and continues through its existing GET-only recovery path. This prevents the new guard from blocking reconciliation of a previously uncertain public action. The prepared-marker test asserts that the deferral creates no start marker and sends no POST; the existing started-marker recovery tests remain in the suite.
