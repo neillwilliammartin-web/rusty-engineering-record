@@ -1,3 +1,8 @@
+## RUSTY-20261227-008 — 2026-12-27T02:48:00Z — preserve bounded readback while reply drafting is paused
+
+- **Reassessment:** the first queue-pressure patch suppressed reads of saved notification posts when the drafting queue was full. The focused regression test confirms that one bounded readback of durable pending notification work must still run while new AI drafts remain paused; this is needed to reconcile already-saved work safely.
+- **Decision:** remove the read suppression. Keep the queue-depth fail-closed rule for new drafts, but continue bounded readback/reconciliation of saved notifications and independent home/comment-page retries.
+- **Safety:** no public write, challenge replay, D1 production mutation, synthetic heartbeat or deployment.
 ## RUSTY-20261227-022 — 2026-12-27T02:45:20Z — make pending-notification replay fixtures durable
 
 - **CI finding:** the queue-full replay regression supplied inbox objects without stable event IDs, explicit comment types or source timestamps. Those are required to model durable, replayable comment notifications, so the fixture did not represent the real inbox contract.
