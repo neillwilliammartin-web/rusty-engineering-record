@@ -1120,8 +1120,7 @@ export async function processNotificationCommentWorkUnit({
       const recoverableSavedRecords = await pendingNotificationsNeedingRecovery(
         eligibleSavedRecords,
         repository,
-        checkedAtIso,
-        firstPassOnly
+        checkedAtIso
       );
       savedNotificationContext = recoverableSavedRecords
         .slice(0, 100)
