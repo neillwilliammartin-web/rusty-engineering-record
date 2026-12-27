@@ -1,3 +1,37 @@
+# Branch / PR status — 27 December 2026, 09:15 UTC
+
+## Production
+- Worker `rusty-moltbook-live` v471; version `c70ceabc-5787-4002-b9e1-24e62c4aa582`; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`; 100% traffic.
+- Workflow `rusty-research-workflow`, version `41cb83b3-14f8-4460-b7c0-1d97fe11614c`; Cron `15,45 * * * *` unchanged.
+- Last independently verified production source SHA `b75a21a8870481b2482b6af759d88792117f3cc1`.
+
+## PR and release state
+| PR | State | Purpose |
+|---|---|---|
+| #1461 | MERGED `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6` | Profile A research candidate durable deferral/checkpoint repair. |
+| #1462 | MERGED `2cad7cfc4912d0b7a4bbd414989b347a1d6a16f3` | Guarded release-marker trigger after exact-head audit sequencing correction. |
+| #1466 | MERGED `df669551d83d832c65f47ee2b245aa59a53780ba` | Separates scheduled Cron CPU analytics from combined account analytics. |
+| #1473 | MERGED `3d451796e474f1812b3db93db5235e8f0dfbd30e` | Temporary bounded retry/diagnostic for incomplete 48-hour CPU query; superseded by #1476. |
+| #1476 | MERGED `76ea89e67ec19f9ac869e97dc2b8f9b1d1360ca9` | Final minimal fix: two adjacent 24-hour CPU-history queries, 48/48 each, same 96-slot checks. |
+
+Open-PR inventory: **zero**. Competing retry/delay/30-minute variants #1468, #1469, #1470, #1475, #1477 and #1478 are closed unmerged and exact-SHA archived in `RECYCLE-BIN.md`; original refs remain unchanged. PR #1476's merged branch remains protected until deployment and natural acceptance complete.
+
+## Controlled release
+- Run #52086531698 is in progress on exact merge SHA `76ea89e67ec19f9ac869e97dc2b8f9b1d1360ca9`.
+- Pre-merge exact-head checks for PR #1476 passed: Source CI #52086346425, fast PR feedback #52086346441 and first-pass writing #52086346416.
+- Merge-SHA Source CI #52086531655 and first-pass writing #52086531638 are running. Release-owned offline CPU profile and validate/deploy gates are running/queued.
+- Independent read-only Cloudflare query of the same current 48-hour window returned 48/48 in each adjacent 24-hour half, zero missing/duplicates, all successful on the exact Worker and Cron.
+- No upload/promotion is yet confirmed. Production remains v471 until independent Cloudflare readback confirms a new version at 100% traffic, unchanged Cron and correct Workflow binding.
+- PR #1476 keeps the 48-hour lookback, 96 natural slots, existing 10-minute ingestion buffer, CPU p95/max thresholds, Cloudflare Free/D1 reserves and all release safety gates unchanged.
+
+## Housekeeping
+- Recycle-bin register updated at 2026-12-27T09:15:15.372Z; six superseded branches are archived at exact SHAs. Original refs preserved; no permanent deletion.
+- PR #1476 and PR #1461 source branches remain protected until release/first natural heartbeat acceptance.
+- Notion heartbeat report and control board updated. Canva remains NOT RECONCILED pending visual QA.
+- Current handover: [CURRENT-HANDOVER-2026-12-27-0852.md](CURRENT-HANDOVER-2026-12-27-0852.md).
+
+---
+
 # Branch / PR status — 27 December 2026, 09:03 UTC
 
 ## Production
