@@ -2076,6 +2076,59 @@ test('runCloudflareFreeReserveCheck verifies every retained historical error and
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 784);
   assert.equal(result.projectedWorkflowStepsToday, 2_352);
 
+  let incompleteListCalls = 0;
+  const retryDelays = [];
+  const transientIncompleteListFetch = async (url, options) => {
+    const response = await fetchImpl(url, options);
+    if (String(url).includes('status=errored')) {
+      incompleteListCalls += 1;
+      if (incompleteListCalls === 1) {
+        const body = await response.json();
+        body.result_info.cursor = 'transient-next-page-token';
+        return new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { 'content-type': 'application/json' }
+        });
+      }
+    }
+    return response;
+  };
+  const recoveredAfterIncompleteList = await runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: transientIncompleteListFetch,
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  });
+  assert.equal(incompleteListCalls, 2);
+  assert.deepEqual(retryDelays, [1_000]);
+  assert.deepEqual(recoveredAfterIncompleteList.verifiedHistoricalErroredWorkflowInstanceIds, expectedIds);
+
+  let persistentIncompleteListCalls = 0;
+  const persistentIncompleteListFetch = async (url, options) => {
+    const response = await fetchImpl(url, options);
+    if (String(url).includes('status=errored')) {
+      persistentIncompleteListCalls += 1;
+      const body = await response.json();
+      body.result_info.cursor = 'persistent-next-page-token';
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      });
+    }
+    return response;
+  };
+  const persistentRetryDelays = [];
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: persistentIncompleteListFetch,
+    now,
+    sleep: async milliseconds => persistentRetryDelays.push(milliseconds)
+  }), /after 2 bounded attempts.*cursor=true/u);
+  assert.equal(persistentIncompleteListCalls, 2);
+  assert.deepEqual(persistentRetryDelays, [1_000]);
+
   const mismatchedDetailsFetch = async (url, options) => {
     if (String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)) {
       calls.push({ url: String(url), method: options?.method });

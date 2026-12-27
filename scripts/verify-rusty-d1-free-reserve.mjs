@@ -110,6 +110,8 @@ const EXPECTED_CRON_SCHEDULE = '15,45 * * * *';
 const MAX_OBSERVABILITY_RECOVERIES_PER_RELEASE = 1;
 const MAX_OBSERVABILITY_QUERY_ROWS = 1_250_000;
 const MAX_OBSERVABILITY_QUERY_BYTES = 50_000_000;
+const MAX_ERRORED_WORKFLOW_LIST_ATTEMPTS = 2;
+const ERRORED_WORKFLOW_LIST_RETRY_DELAY_MS = 1_000;
 export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
   Object.freeze({
     id: 'rusty-online-20261223061500000',
@@ -445,6 +447,50 @@ function safeAnalyticsInteger(value, field) {
   requireCondition(Number.isSafeInteger(value) && value >= 0,
     `Cloudflare returned a missing or invalid ${field} count.`);
   return value;
+}
+
+async function fetchCompleteCurrentErroredWorkflowInstances(fetchImpl, accountId, headers, expectedCount, sleep) {
+  let lastDiagnostics = null;
+  for (let attempt = 1; attempt <= MAX_ERRORED_WORKFLOW_LIST_ATTEMPTS; attempt += 1) {
+    const response = await requestCloudflareJson(fetchImpl,
+      CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
+        '/workflows/' + encodeURIComponent(EXPECTED_WORKFLOW_NAME) +
+        '/instances?per_page=100&status=errored',
+      { method: 'GET', headers },
+      'current errored Workflow instances');
+    const instances = response?.result;
+    const reportedCount = Number.isSafeInteger(response?.result_info?.count) &&
+      response.result_info.count >= 0
+      ? response.result_info.count
+      : null;
+    const returnedCount = Array.isArray(instances) ? instances.length : null;
+    const hasCursor = Boolean(response?.result_info?.cursor);
+    const complete = response?.success === true &&
+      Array.isArray(instances) &&
+      reportedCount === returnedCount &&
+      returnedCount === expectedCount &&
+      !hasCursor;
+    if (complete) return instances;
+    lastDiagnostics = {
+      success: response?.success === true,
+      expectedCount,
+      reportedCount,
+      returnedCount,
+      hasCursor
+    };
+    if (attempt < MAX_ERRORED_WORKFLOW_LIST_ATTEMPTS) {
+      await sleep(ERRORED_WORKFLOW_LIST_RETRY_DELAY_MS);
+    }
+  }
+  throw new Error(
+    'Cloudflare did not return a complete current errored Workflow instance list after ' +
+    MAX_ERRORED_WORKFLOW_LIST_ATTEMPTS + ' bounded attempts (expected ' +
+    lastDiagnostics.expectedCount + ', reported ' +
+    (lastDiagnostics.reportedCount ?? 'invalid-or-missing') + ', returned ' +
+    (lastDiagnostics.returnedCount ?? 'invalid-or-missing') + ', cursor=' +
+    lastDiagnostics.hasCursor + ', success=' + lastDiagnostics.success +
+    '); release reserve check fails closed.'
+  );
 }
 
 export function evaluateObservabilityReadBudget(statistics) {
@@ -1638,24 +1684,8 @@ export async function runCloudflareFreeReserveCheck({
     // A known historical ID may age out of the instance API; that is not a
     // new failure. Enumerate the actual errored set, then verify every current
     // member against the exact allowlist. Unknown errors still fail closed.
-    const erroredInstancesResponse = await requestCloudflareJson(fetchImpl,
-      CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
-        '/workflows/' + encodeURIComponent(EXPECTED_WORKFLOW_NAME) +
-        '/instances?per_page=100&status=errored',
-      { method: 'GET', headers },
-      'current errored Workflow instances');
-    const erroredInstances = erroredInstancesResponse?.result;
-    const reportedErroredCount = safeAnalyticsInteger(
-      erroredInstancesResponse?.result_info?.count,
-      'current errored Workflow instance result count'
-    );
-    requireCondition(
-      erroredInstancesResponse?.success === true &&
-      Array.isArray(erroredInstances) &&
-      reportedErroredCount === erroredInstances.length &&
-      erroredInstances.length === erroredCount &&
-      !erroredInstancesResponse.result_info?.cursor,
-      'Cloudflare did not return a complete current errored Workflow instance list; release reserve check fails closed.'
+    const erroredInstances = await fetchCompleteCurrentErroredWorkflowInstances(
+      fetchImpl, accountId, headers, erroredCount, sleep
     );
     const knownHistoricalErrors = new Map(
       KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.map(item => [item.id, item])
