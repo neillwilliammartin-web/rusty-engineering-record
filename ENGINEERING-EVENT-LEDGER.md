@@ -581,3 +581,13 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Cloudflare Free/D1 reserve, exact proof/artifact, reproducible build, no-D1-write/no-migration, safe-gap/idle, staging, binding, bundle hash, 100%-traffic and Cron checks passed. No live Moltbook action, public write, D1 row write/migration, paid service, plan/quota, model, secret, public-action-limit or spacing change.
 - Public verification follow-up: older reply `0d6a9e0f-f2a1-482a-b781-07d76bc5c4fd` and newer reply `c9d93186-78a0-4150-b6bd-916b63b1d490` are both visible in parent post `315c76eb-4b42-4558-91bb-80ccb6b7bbc3`; neither has an individual green Verified badge. No resubmission.
 - Next operational acceptance: natural 05:45 Profile B / 06:00 review; verify RSS fetch/cursor advance, deferred candidate eligibility, first-pass writing and strict natural CPU below 10ms.
+
+
+## 2026-12-27T03:15:44Z — housekeeping: exact merged PR #1451 and #1453 heads archived
+
+- **Recorded at:** `2026-12-27T03:15:44Z`. The GitHub ref API exposes the target commit SHA but not a creation timestamp for the archive ref; exact ref-creation seconds are therefore unavailable. This timestamp records the verified read-back and audit entry.
+- **Repository:** `neillwilliammartin-web/rusty-engineering-record`; documentation branch `main`.
+- **PR #1451:** source branch `fix/rusty-profile-check-wake-slot-20261227`; exact head `7a4d1ba848b27846ffe2bc30a53b27a87fb86a0e`; merged commit `d580228a5064a5206d221809a6a737bfd52eb0ca`; archive ref `archive/recycle-bin/2026-12/branch-fix-rusty-profile-check-wake-slot-20261227-7a4d1ba8`. Archive ref read-back matched the exact head SHA.
+- **PR #1453:** source branch `fix/rusty-bulk-expire-stale-notifications-20261227`; exact head `a8d6e719b635024088936d5a93f49287957c6165`; merged commit `3301087f6e33e978420aa1ad979e3556ffef8459`; archive ref `archive/recycle-bin/2026-12/branch-fix-rusty-bulk-expire-stale-notifications-20261227-a8d6e719`. Archive ref read-back matched the exact head SHA.
+- **Preservation:** both original source branches remain retained; no deletion, movement, rewrite or force-update. No runtime source, production Worker, Cron, Workflow, D1 data, secrets, public Moltbook activity or budget settings were changed.
+- **Protected exception:** PR #1450 remains unarchived pending reconciliation. Its closed-unmerged head is `f6c18b3b1b0559125cceeafcf70c248dcdb036ff`; three changed paths are absent from PR #1456's changed-file list: `src/worker/public-action-workflow-coordinator.js`, `src/worker/research-workflow-instance.js`, and `tests/worker/research-workflow-instance.test.js`. Keep the original branch intact until these differences are checked against the production-release tree.
