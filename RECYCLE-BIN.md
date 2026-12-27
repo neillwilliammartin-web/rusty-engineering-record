@@ -4123,3 +4123,12 @@ All listed original refs remain untouched. No branch deletion, force-update, pro
 - **Protected exact tip:** `fix/rusty-heartbeat-import-policy-alignment-20261226-v2` is `b32be923dd7f7671413dbe830237b27b6c453d8d`. PR #1401 records a fixture correction that was not accepted; retain this exact historical candidate until its test-only difference is reconciled.
 - **Existing archives independently checked:** `fix/durable-daily-post-count-20261223` (`dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`) and `fix/heartbeat-public-verification-counts` (`d1b43dd19701a7656acb09cf52f6d5d06e6e1b3a`) already have registered archive refs pointing to those exact SHAs; no duplicate refs created.
 - **Disposition:** all protected source refs remain unchanged. No deletion, rewrite, deployment, production data change or public Moltbook action.
+
+
+# Branch reconciliation and archive audit — 2026-12-27T05:49:23Z
+
+- Continued read-only reconciliation of the 148 source branches found outside the register at the 05:46 inventory checkpoint. A further 53 branches were checked for exact branch-tip SHA and matching PR history. Closed-unmerged and no-PR branches remain protected; several branches had unique post-PR commits or diverged files and were not archived.
+- **Safe archive completed:** `fix/rusty-heartbeat-import-timestamp-order-20261226-v3`, exact source tip `74b0bdaddb693ee244d70528e94a02159d8abe1a`. PR #1403 merged as `6bcbfc368f8419f0e406eda094db6eb33cbb27bb`; source tip was the exact tested PR head and is one commit behind the merge commit, with no source-only commits.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-heartbeat-import-timestamp-order-20261226-v3-74b0bdad`. Both source and archive refs were independently read back and match the exact SHA. Original source ref retained unchanged.
+- The related non-v3 importer branch `fix/rusty-heartbeat-import-timestamp-order-20261226` remains protected: it has three source-only commits and distinct importer/docs/tests changes beyond merged PR #1405. Other reviewed closed-unmerged candidates remain protected pending evidence of an exact merged successor.
+- No source refs deleted or rewritten. No production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
