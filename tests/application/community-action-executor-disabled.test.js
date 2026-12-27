@@ -37,8 +37,8 @@ test('disabled community action is a no-send and does not count as a public writ
     async settleCommunityAction() { throw new Error('must not settle a disabled action as visible'); },
     async markCommunityActionUncertain() { throw new Error('disabled action must not become uncertain'); },
     async getCommunityActionReservation() { return null; },
-    async getBudgetSnapshot() { return { committed: 0 }; },
-    async getCommunityActionBudgetSnapshot() { return { buckets: { ordinary_comment: { committed: 0 } } }; }
+    async getBudgetSnapshot() { return { committed: 0, used: 0, pending: 0, uncertain: 0 }; },
+    async getCommunityActionBudgetSnapshot() { return { buckets: { ordinary_comment: { committed: 0, used: 0, pending: 0, uncertain: 0 } } }; }
   };
   const communityActions = {
     async submit() {
