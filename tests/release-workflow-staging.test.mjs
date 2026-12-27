@@ -204,6 +204,7 @@ test('pre-existing Workflow resources are updated in place only after an exact i
 
 // Owner-approved lifecycle exception: the controlled release must refresh an existing Workflow version in place.
 // Keep this change covered by the protected-workflow owner-approval check.
+// 2026-12-27T07:32:11Z: exact-head CI trigger; the approval marker and rationale are recorded in docs/incidents/RUSTY-20261227-0645-0715.md.
 test('Workflow version readback proves the new latest version and preserved Free settings before final promotion', () => {
   const verifyResource = stepIndex('Verify Workflow resource registration while the old Worker remains live');
   const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
