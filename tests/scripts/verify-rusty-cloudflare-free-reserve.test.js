@@ -3,10 +3,20 @@ import test from 'node:test';
 import { withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
 import {
   evaluateCloudflareFreeReserve,
+  expectedNaturalCronSlots,
   KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES,
+  minuteAlignedCpuWindow,
   runCloudflareFreeReserveCheck,
   verifyHistoricalWorkflowInstance
 } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
+
+
+test('uses a 15-minute analytics ingestion buffer while retaining all 96 natural Cron slots', () => {
+  const { cpuStart, cpuUntil } = minuteAlignedCpuWindow('2026-12-27T08:52:43.000Z');
+  assert.equal(cpuUntil, '2026-12-27T08:37:00.000Z');
+  assert.equal(cpuStart, '2026-12-25T08:37:00.000Z');
+  assert.equal(expectedNaturalCronSlots(cpuStart, cpuUntil).size, 96);
+});
 
 const since = '2026-12-22T00:00:00.000Z';
 const until = '2026-12-22T02:30:00.000Z';
