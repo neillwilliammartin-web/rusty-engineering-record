@@ -2776,6 +2776,31 @@ export async function runHeartbeat(input, ports) {
       await replaceAndSave(input, ports, job, held);
       return finish(input, ports, now, 'held', { job: held, reason: held.reason });
     }
+    const priorPostDraftAttempts = Number(job.payload?.postDraftAttemptCount ?? 0);
+    const hasPriorEditorialRejection = job.reason === 'ai-post-writing-quality-repair-retry' ||
+      job.reason === 'ai-post-writing-quality-rejected' ||
+      job.payload?.postDraftFailureReason === 'ai-post-writing-quality-rejected' ||
+      (Array.isArray(job.payload?.postDraftQaFeedback?.errors) && job.payload.postDraftQaFeedback.errors.length > 0) ||
+      Number(job.payload?.postDraftRecoveryPreviousAttemptCount ?? 0) > 0;
+    if (hasPriorEditorialRejection) {
+      const base = job.state === 'deferred' ? transitionJob(job, 'queued') : job;
+      const held = transitionJob(base, 'held', {
+        reason: 'ai-post-writing-quality-rejected',
+        nextAttemptAt: null,
+        payload: {
+          ...job.payload,
+          postDraftFailureReason: 'ai-post-writing-quality-rejected',
+          postDraftAttemptCount: Math.max(1, Number.isFinite(priorPostDraftAttempts) ? priorPostDraftAttempts : 0),
+          postSlotRecoveryPending: false
+        }
+      });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, 'held', {
+        job: held, reason: held.reason,
+        validationErrors: Array.isArray(job.payload?.postDraftQaFeedback?.errors)
+          ? job.payload.postDraftQaFeedback.errors : []
+      });
+    }
     let selected;
     try {
       selected = await reserveIdeaForPost(ports.ideaRepository, ports.ideaCards, {
