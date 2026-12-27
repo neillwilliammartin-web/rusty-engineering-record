@@ -3941,3 +3941,12 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-public-action-event-ids-20261227-5ed85eee`.
 - **Related history:** PR #1434 is merged; the branch tip is an ancestor of active release branch `rusty-production-release-20261211` and is 93 commits behind that branch. It contains no unique post-merge work.
 - **Disposition:** exact branch-tip snapshot independently read back at the same SHA. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource, D1 data or live Moltbook activity changed by this archive operation.
+
+
+# Branch reconciliation note — 2026-12-27T05:34:06Z
+
+- **Source ref checked:** `fix/rusty-reuse-profile-check-same-wake-20261227`.
+- **Exact tip:** `1b9afbb86b56c34f13292eac1beea5cf7e1aed22`.
+- **Existing archive:** `archive/recycle-bin/2026-12/branch-fix-rusty-reuse-profile-check-same-wake-final-20261227-1b9afbb` already preserves the identical commit SHA.
+- **Disposition:** no duplicate archive ref was created. The additional source ref is retained unchanged; the exact commit is already recoverable from the existing archive snapshot. No deletion or rewrite.
+- **Separate protected candidate:** `fix/rusty-refresh-workflow-version-20261227` remains outside the recycle bin because it is eight commits ahead of the active release branch and contains unique release-workflow and regression-test changes. It has no open PR; preserve for review rather than classify as obsolete.
