@@ -1633,9 +1633,10 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
 });
 
 
-test('fetches the 96 scheduled Cron CPU samples separately when combined analytics is partial', async () => {
+test('partitions scheduled Cron CPU history into two complete 24-hour queries when combined analytics is partial', async () => {
   const now = new Date('2026-12-27T08:50:00.000Z');
   const cpuStart = '2026-12-25T08:40:00.000Z';
+  const midpoint = '2026-12-26T08:40:00.000Z';
   const cpuUntil = '2026-12-27T08:40:00.000Z';
   const workflowCpuStart = '2026-12-27T02:40:00.000Z';
   const completeAnalytics = graphqlResponse({ cpuStart, cpuUntil, workflowCpuStart });
@@ -1648,11 +1649,13 @@ test('fetches the 96 scheduled Cron CPU samples separately when combined analyti
     const urlText = String(url);
     if (urlText.endsWith('/graphql')) {
       const body = JSON.parse(options.body);
-      graphqlQueries.push(body.query);
+      graphqlQueries.push(body);
       if (body.query.includes('workersInvocationsScheduled')) {
+        const firstWindow = body.variables.cpuStart === cpuStart;
+        const windowGroups = firstWindow ? cpuGroups.slice(0, 48) : cpuGroups.slice(48, 96);
         return new Response(JSON.stringify({
           errors: scheduledErrors,
-          data: { viewer: { accounts: [{ workersInvocationsScheduled: cpuGroups }] } }
+          data: { viewer: { accounts: [{ workersInvocationsScheduled: windowGroups }] } }
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
       return new Response(JSON.stringify(partialAnalytics), {
@@ -1685,10 +1688,15 @@ test('fetches the 96 scheduled Cron CPU samples separately when combined analyti
     now
   });
 
-  assert.equal(graphqlQueries.length, 2);
-  assert.match(graphqlQueries[0], /workersInvocationsAdaptive/u);
-  assert.doesNotMatch(graphqlQueries[0], /workersInvocationsScheduled/u);
-  assert.match(graphqlQueries[1], /workersInvocationsScheduled/u);
+  assert.equal(graphqlQueries.length, 3);
+  assert.match(graphqlQueries[0].query, /workersInvocationsAdaptive/u);
+  assert.doesNotMatch(graphqlQueries[0].query, /workersInvocationsScheduled/u);
+  assert.match(graphqlQueries[1].query, /workersInvocationsScheduled/u);
+  assert.match(graphqlQueries[2].query, /workersInvocationsScheduled/u);
+  assert.deepEqual(graphqlQueries.slice(1).map(x => [x.variables.cpuStart, x.variables.cpuUntil]), [
+    [cpuStart, midpoint],
+    [midpoint, cpuUntil]
+  ]);
   assert.equal(result.scheduledCpuSampleCount, 96);
   assert.equal(result.scheduledCpuBaselineSampleCount, 96);
 
@@ -1698,7 +1706,7 @@ test('fetches the 96 scheduled Cron CPU samples separately when combined analyti
     accountId: 'test-account',
     fetchImpl: makeFetch({ cpuGroups: fullCpuGroups.slice(0, 95) }),
     now
-  }), /all 96 expected natural Cron invocations/u);
+  }), /window 2 returned 47 of 48 expected natural Cron rows/u);
 
   graphqlQueries.length = 0;
   await assert.rejects(() => runCloudflareFreeReserveCheck({
@@ -1988,7 +1996,7 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
     fetchImpl,
     now: new Date(until)
   });
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 5);
   assert.equal(calls[0].url, 'https://api.cloudflare.com/client/v4/graphql');
   assert.equal(calls[0].options.method, 'POST');
   assert.equal(calls[0].options.headers.Authorization, 'Bearer test-token');
@@ -2000,8 +2008,6 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   assert.match(graphBody.query, /cpuTimeP999/);
   assert.match(graphBody.query, /eventType/);
   assert.match(graphBody.query, /rustyWorkflowEvents: workflowsAdaptive/);
-  assert.match(graphBody.query, /eventType/);
-  assert.doesNotMatch(graphBody.query, /eventType:\\s*\"STEP_SUCCESS\"/);
   assert.match(graphBody.query, /cpuTime/);
   assert.match(graphBody.query, /sampleInterval/);
   assert.equal(graphBody.variables.accountTag, 'test-account');
@@ -2010,19 +2016,24 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   assert.equal(graphBody.variables.cpuUntil, '2026-12-22T02:20:00.000Z');
   assert.equal(graphBody.variables.workflowCpuStart, '2026-12-21T20:20:00.000Z');
   assert.equal(Date.parse(graphBody.variables.cpuUntil) - Date.parse(graphBody.variables.workflowCpuStart), 6 * 60 * 60 * 1000);
-  const scheduledBody = JSON.parse(calls[1].options.body);
-  assert.equal(calls[1].options.method, 'POST');
-  assert.match(scheduledBody.query, /workersInvocationsScheduled/);
-  assert.match(scheduledBody.query, /scheduledDatetime/);
-  assert.match(scheduledBody.query, /cpuTimeUs/);
-  assert.equal(scheduledBody.variables.accountTag, 'test-account');
-  assert.equal(scheduledBody.variables.cpuStart, '2026-12-20T02:20:00.000Z');
-  assert.equal(scheduledBody.variables.cpuUntil, '2026-12-22T02:20:00.000Z');
-  assert.equal(Date.parse(scheduledBody.variables.cpuUntil) - Date.parse(scheduledBody.variables.cpuStart), 48 * 60 * 60 * 1000);
-  assert.equal(calls[2].options.method, 'GET');
-  assert.match(calls[2].url, /\/accounts\/test-account\/workers\/scripts\/rusty-moltbook-live\/settings$/);
+
+  const scheduledBodies = calls.slice(1, 3).map(call => JSON.parse(call.options.body));
+  assert.ok(scheduledBodies.every((body, index) =>
+    calls[index + 1].options.method === 'POST' &&
+    /workersInvocationsScheduled/u.test(body.query) &&
+    /scheduledDatetime/u.test(body.query) &&
+    /cpuTimeUs/u.test(body.query)));
+  assert.deepEqual(scheduledBodies.map(body => [body.variables.cpuStart, body.variables.cpuUntil]), [
+    ['2026-12-20T02:20:00.000Z', '2026-12-21T02:20:00.000Z'],
+    ['2026-12-21T02:20:00.000Z', '2026-12-22T02:20:00.000Z']
+  ]);
+  assert.ok(scheduledBodies.every(body => body.variables.accountTag === 'test-account'));
+  assert.equal(Date.parse(scheduledBodies[0].variables.cpuUntil) - Date.parse(scheduledBodies[0].variables.cpuStart), 24 * 60 * 60 * 1000);
+  assert.equal(Date.parse(scheduledBodies[1].variables.cpuUntil) - Date.parse(scheduledBodies[1].variables.cpuStart), 24 * 60 * 60 * 1000);
   assert.equal(calls[3].options.method, 'GET');
-  assert.match(calls[3].url, /\/accounts\/test-account\/workflows\?per_page=100$/);
+  assert.match(calls[3].url, /\/accounts\/test-account\/workers\/scripts\/rusty-moltbook-live\/settings$/);
+  assert.equal(calls[4].options.method, 'GET');
+  assert.match(calls[4].url, /\/accounts\/test-account\/workflows\?per_page=100$/);
   assert.equal(result.workerUsageModel, 'standard');
   assert.equal(result.plannedStepsPerDay, 2_352);
 });
@@ -2052,8 +2063,8 @@ test('reads current-day instances only for the expected active Rusty Workflow', 
     fetchImpl,
     now: new Date(until)
   });
-  assert.equal(calls.length, 5);
-  assert.match(calls[4].url, /\/workflows\/rusty-research-workflow\/instances\?per_page=100/);
+  assert.equal(calls.length, 6);
+  assert.match(calls[5].url, /\/workflows\/rusty-research-workflow\/instances\?per_page=100/);
   assert.match(calls[4].url, /date_start=2026-12-22/);
   assert.match(calls[4].url, /date_end=2026-12-22/);
   assert.equal(result.accountWideWorkflowInstancesToday, 1);
