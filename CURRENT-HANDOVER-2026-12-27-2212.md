@@ -1398,3 +1398,14 @@ Continue fix/ after fix/rusty-seven-source-first-pass-20261221 on cursor NTEw. P
 ## Next safe step
 
 Continue fix/ from cursor MzYw in another ten-branch batch. Preserve closed-unmerged SLO work and the four-commit #424 tail.
+
+
+## 2026-12-27T23:05:53.654Z UTC — fix/ branch audit, batch 12
+
+- Ten writing/held-post recovery branches screened; nine selected source/archive comparisons identical.
+- #1357, #943, #277 and #899 merged; #934/#939 share a closed-unmerged head; #940/#941/#942 closed-unmerged; #1324 merged. #1324's live source has three commits beyond its merged PR head; preserve the current tail.
+- Full checkpoint saved and verified in BRANCH-CLEANUP-CHECKPOINT-2026-12-27-2306.md. No production D1/KV, Worker, Workflow or public activity.
+
+## Next safe step
+
+Continue the fix/ family with the next ten branches after isolate-legacy-accepted-readbacks. Preserve the three-commit #1324 tail and keep old held-post recovery variants as historical evidence only.
