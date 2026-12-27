@@ -65,6 +65,7 @@ test('stale unsubmitted discussion jobs are retired before the public-action sel
   const h = createHarness({ now });
   const stale = job('stale-discussion-queue-item', 'thread-participation', 2, now,
     '2026-12-20T00:00:00.000Z');
+  stale.payload = { ...stale.payload, sourceCreatedAt: null };
   const statesRequested = [];
   const candidateReads = [];
   h.storage.getResearchRecord = async id => {
@@ -2697,6 +2698,7 @@ test('returns actual community submission time and heartbeat state to the Workfl
     payload: {
       postId: 'discussion-state-handoff-post',
       parentCommentId: 'discussion-state-handoff-parent',
+      sourceCreatedAt: new Date(Date.parse(submittedAt) - 60_000).toISOString(),
       text: 'A useful source-grounded comment with a clear next step for this discussion.',
       commentDraftEditorialReview: validCommentEditorialReview
     },
