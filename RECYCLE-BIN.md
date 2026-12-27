@@ -8464,3 +8464,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Root-level `rusty-24h-runtime-capacity-20261217` maps to closed PR #587, not merged. Its full-day runtime proof and manual-only release policy are historically significant; preserve. `rusty-accepted-verified-readback-policy-20261216` maps to closed-unmerged PR #510; preserve as historical evidence only and do not adopt its GPT-OSS model selection (current Gemma 4 26B constraint remains controlling).
 - `rusty-adult-voice-ci-final-20261213` maps to merged PR #285; its source tip exactly matches the existing archive snapshot `a8d5d39e5d9ac95d384d9dcb35fa52e7b4a59c6b`. No additional archive needed.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:43:52.933Z UTC — feature/ writing-critic, learning-ledger and specialist audit, batches 3–4 (10 branches)
+
+- Ten remaining feature/ originals screened. Eight existing archive refs independently re-read at exact source SHAs: four independent-writing-critic variants, Moltbook improvement council #550, skills registry #846, verification specialist team #547, and Social Pulse error coverage. No archive snapshots for learning-ledger tests #1379 or validator #1378/#1376; both remain closed-unmerged and protected.
+- #541 (current-release critic), #550 (improvement council) and #547 (verification specialist team) are merged; source tips exactly equal their recorded PR heads, with comparisons against merge commits at 0 ahead / 1 behind. #537/#542 are closed-unmerged; #538 is closed-unmerged and its current source tip is one commit ahead of the PR head, so preserve that later tail. #846 is closed-unmerged despite its exact archive snapshot; preserve it. Social Pulse error coverage has no PR and remains protected.
+- The feature/ prefix search is exhausted: the first page returned 25 branches and the next cursor page returned zero. All 25 original feature/ refs have now been screened in bounded batches. No new archive refs and no original-ref changes.
