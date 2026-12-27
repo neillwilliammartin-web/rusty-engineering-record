@@ -393,6 +393,36 @@ function buildSocialPulse(events) {
 }
 
 
+function workflowActionHistoryEvents(event) {
+  const history = event.details?.workflowSummary?.publicActionEvidenceHistory;
+  if (!Array.isArray(history)) return [];
+  return history.slice(0, 12).map((item, index) => ({
+    id: `${event.id}:workflow-action-history:${index}`,
+    heartbeatId: event.heartbeatId,
+    at: typeof item.readbackAt === 'string' ? item.readbackAt : event.at,
+    type: item.readbackOnlyRecovery === true ? 'public-action-readback-updated'
+      : item.attempted === true ? 'public-action-attempted' : 'public-action-held',
+    description: typeof item.description === 'string' ? item.description
+      : 'A Workflow public action was recorded with durable readback evidence.',
+    details: {
+      ...item,
+      actionId: item.actionId ?? item.jobId,
+      jobId: item.jobId,
+      actionKind: item.actionKind,
+      attempted: item.attempted === true,
+      readbackOnlyRecovery: item.readbackOnlyRecovery === true,
+      publicReadbackStatus: item.publicReadbackStatus ?? item.publicActionReadbackStatus,
+      publicReadbackVisible: item.publicReadbackVisible === true,
+      publicVerificationStatus: item.publicVerificationStatus,
+      verificationStatus: item.challengeVerificationStatus,
+      renderedVerificationStatus: item.renderedVerificationStatus,
+      renderedBadgeEvidence: item.renderedBadgeEvidence,
+      remoteId: item.remoteId,
+      verificationRequired: item.verificationRequired === true
+    }
+  }));
+}
+
 const RENDERED_COMMENT_READBACK_SOURCES = new Set([
   'anonymous-public-thread-comments+rendered-public-post-page',
   'anonymous-public-thread-comments-retry+rendered-public-post-page',
@@ -455,7 +485,8 @@ function buildScheduledWakeSummaries(events) {
           !Array.isArray(event.details.publicActionEvent) ? [event.details.publicActionEvent] : []),
       ...(Array.isArray(event.details?.publicActionEvents)
         ? event.details.publicActionEvents.filter(item => item && typeof item === 'object' && !Array.isArray(item))
-        : [])
+        : []),
+      ...workflowActionHistoryEvents(event)
     ];
     for (const nested of nestedActionEvents) {
       expandedEvents.push({
@@ -865,7 +896,8 @@ export function buildHeartbeatReport({
     return totals;
   }, {});
   const workflowPublicActionEvents = normalizedEvents
-    .filter(event => event.type === 'heartbeat-report-updated')
+    .filter(event => event.details?.workflow === true && event.details?.workflowSummary &&
+      typeof event.details.workflowSummary === 'object' && !Array.isArray(event.details.workflowSummary))
     .flatMap(event => {
       const nestedEvents = [];
       if (event.details?.publicActionEvent && typeof event.details.publicActionEvent === 'object' &&
@@ -877,6 +909,7 @@ export function buildHeartbeatReport({
           item && typeof item === 'object' && !Array.isArray(item)
         ).slice(0, 4));
       }
+      nestedEvents.push(...workflowActionHistoryEvents(event));
       return nestedEvents.map(value =>
         normalizePublicActionVerification(createHeartbeatEvent(value))
       );
@@ -1398,7 +1431,7 @@ export function buildHeartbeatReport({
       ...normalizedEvents.map((event) => event.details?.jobId).filter(Boolean),
       ...workflowSummaryEvents.flatMap(item => Array.isArray(item.summary.jobIds) ? item.summary.jobIds : [])
     ].filter(value => typeof value === 'string' && value.trim()))],
-    workflowSummary: workflowSummary ? structuredClone(workflowSummary) : null,
+    workflowSummary: reportWorkflowSummary,
     ...(evidence && typeof evidence === 'object' ? structuredClone(evidence) : {})
   };
   if (workflowSummary?.workProfile) {
@@ -1558,6 +1591,15 @@ export function buildHeartbeatReport({
       publicReadbackStatus: cleanLine(event.details?.publicReadbackStatus),
       publicVerificationStatus: cleanLine(event.details?.publicVerificationStatus)
     }));
+  const workflowPublicActionHistory = Array.isArray(workflowSummary?.publicActionEvidenceHistory)
+    ? workflowSummary.publicActionEvidenceHistory : [];
+  const lastAttemptedWorkflowAction = workflowPublicActionHistory
+    .filter(item => item?.attempted === true).at(-1);
+  const reportWorkflowSummary = workflowSummary ? {
+    ...structuredClone(workflowSummary),
+    publicActionJobId: lastAttemptedWorkflowAction?.jobId ??
+      (workflowPublicActionHistory.length ? null : workflowSummary.publicActionJobId ?? null)
+  } : null;
   const report = {
     heartbeatId: heartbeatId.trim(),
     socialPulse,
