@@ -7053,3 +7053,11 @@ Ten further docs/ archive-index branches were screened:
 | docs/reconcile-recycle-bin-81-refs-20261224 | No matching PR; exact archive verified. |
 
 All eleven current/historical archive refs checked in this batch passed exact comparison: **11/11 identical, zero mismatches**. Preserve closed-unmerged #1082/#1289, the three-commit #1290 tail, and the 27-commit live-archive-index tail. No new archive refs were created and no original refs changed or deleted.
+
+
+## 2026-12-27T22:43:12.814Z UTC — docs/ recycle-bin ledger and release-record audit, batch 13 (10 branches)
+
+- Ten docs branches screened. PRs #748, #1108, #1163, #1168, #1174, #1173, #1169, #1170, #1171, #1179 and #1182 were found across the ten branches. #748/#1108/#1168/#1174/#1173/#1170/#1179/#1182 are merged; #1163/#1169/#1171 are closed-unmerged. `docs/recycle-bin-21-archive-ledger-20261224` has no exact PR match.
+- All ten current source/archive comparisons passed exact identity (**10/10, zero SHA mismatches**). No new archive refs.
+- Preserve closed-unmerged #1163 and #1171 originals. Critical exception: `docs/recycle-bin-33-ref-reconciliation-20261224` is a later live tip beyond its PR heads: 5 commits ahead of merged #1174, 9 ahead of merged #1173, and 23 ahead / 4 behind closed-unmerged #1169. Protect this unique tail despite its exact current archive snapshot. #1169 remains a closed-unmerged record; do not flatten the distinct history. Other merged refs are exact; unmatched #21 ledger remains retained.
+- No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
