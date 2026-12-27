@@ -7143,3 +7143,10 @@ The earlier protected-list bullet at line 5275 described docs/rusty-1141-heartbe
 - All ten current source/archive comparisons passed exact identity (10/10, zero SHA mismatches). No new archive refs.
 - Preserve closed-unmerged PR history #1161/#1156. Current docs/recycle-bin-alias-count-20261224 tip is 11 commits ahead of #1161, 17 ahead of merged #1158, and 25 ahead / 4 behind #1156. Its exact archive snapshot matches the current tip, but its unique audit tail remains protected. Do not replace the live branch with any older PR-head snapshot.
 - No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
+
+
+## 2026-12-27T22:47:08.391Z UTC — docs/ branch audit, batch 10 (10 branches)
+
+- Ten release, recovery, event-ledger and operations documentation branches screened. All ten existing source/archive pairs matched exactly (10/10, zero SHA mismatches).
+- PR associations: #1429, #295, #1096, #916, #920, #195, #201, #747, #753 and #1080. Seven merged (#1429, #295, #1096, #920, #195, #747, #753); three closed-unmerged (#916, #201, #1080) and remain protected. The #916 Social Pulse deployment readback, #201 Moltbook platform-access record and #1080 v350 handover are not retirement candidates.
+- All ten exact-SHA archive snapshots already existed; no new archive refs were created. No original refs changed/deleted/rewritten and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
