@@ -1599,3 +1599,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - The second 24-hour partition returned 47/48 with missing slot `2026-12-27T07:45:00Z`. The targeted read-only lookup around that exact slot returned zero matches under the GitHub release credential. Independent connected Cloudflare read-only queries returned the actual 07:45 record in both the full partition and exact ±30-minute lookup window. This confirms a credential/query-view discrepancy; the connected result is not substituted into the release evidence.
 - Decision: retry only the exact targeted read-only lookup up to three total attempts, 20 seconds apart, when it returns zero matching records. GraphQL errors, malformed responses and multiple matches still fail immediately. A persistent zero after three reads still fails closed. The original 10-minute ingestion boundary, two 24-hour partitions, 48/48 per half, 96/96 total, Worker/status/Cron/timestamp/CPU checks and all Free/D1/deployment gates remain unchanged.
 - No whole-window retry, widened acceptance range, alternate token/source, synthetic row, tolerance, threshold reduction, Worker runtime change, production write, public action, challenge replay, heartbeat, restart or pause.
+
+
+## 2026-12-27T09:34:05.484Z — correct targeted-query test to identify retries by query variables
+
+- Exact-head Source CI for PR #1488 reported 2,500/2,501 tests passing. The only failure was a test assertion that assumed the second targeted lookup occupied a fixed array index; the verifier performs per-window requests in sequence, so a valid second-partition query can appear between targeted attempts.
+- Updated the offline test to select targeted requests by their exact lookup variables and query field, then assert both attempts use the same ±30-minute window and explicit chronological ordering. Production code and release behavior were not changed by this test-only correction.
+- The corrected exact-head Source CI, fast feedback and first-pass writing must all pass before merge.
