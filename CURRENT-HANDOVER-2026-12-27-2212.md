@@ -110,3 +110,16 @@ Continue the remaining page-6 branches in another small batch. Preserve every un
 - RECYCLE-BIN.md updated and read back at this timestamp. No new archive refs created and no original branch refs altered or deleted.
 - Audit remains partial; do not treat page 6 or the overall inventory as complete. Continue in small batches, preserving closed-unmerged and unique-tail branches.
 - No production, Worker, Workflow, Cloudflare, D1/KV or public Moltbook action occurred. PR #1503 remains the protected midnight-gate candidate; recheck D1 Insights after 2026-12-28T00:00:00Z before any controlled release decision.
+
+
+## 2026-12-27T22:18:16.145Z UTC — page-6 branch audit sample 3
+
+- Ten more branches were screened. Five existing source/archive pairs passed exact comparison: #1028, #933, #1098, #319, and the PR #1000 merged-commit snapshot for usage-model-second-check-comment. All five were identical with zero mismatches.
+- Protect the closed-unmerged branches for #1118, #1123, #321 and #1099. Preserve fix/unavailable-readback-isolation-and-workflow-failure-report-20261224: its current later tip has a registered exact snapshot and unique reservation-identity work not proven equivalent to the later merged reporting path.
+- Although the current source tips for #1098 and #319 match their recorded PR heads and archive snapshots, the register carries separate historical merge-history/equivalence cautions. Leave their original refs protected pending reconciliation; do not retire them on this sample alone.
+- Findings appended to RECYCLE-BIN.md and read back. No new archive refs or original-ref changes.
+- PR #1503 rechecked: open, draft, unmerged; exact head a8342528e35d63c305a106224c3dc1de90bf5ebf and base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action.
+
+## Next safe step
+
+Continue with the remaining page-6 candidates. The sample has now covered 29 named candidates across three batches, but the page itself is not complete. Keep PR #1503 untouched until the fresh 2026-12-28 00:00 UTC D1 reserve check.
