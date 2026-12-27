@@ -1,3 +1,19 @@
+## 2026-12-27 01:54 UTC — natural 01:45 Profile B heartbeat failed; no public write
+
+- **Exact run:** `rusty-online-20261227014500000`, Profile B, Worker v459. It errored at the second public-action preparation step (step 21, `public-action:05cf2ff5-1`) with Cloudflare runtime error **“Too many API requests by single Worker invocation.”** The failure-report step also failed with the same runtime error; the PostHog content-free summary step succeeded. No normal heartbeat report was saved.
+- **No duplicate/new public action:** read-only D1 confirms no new `action_intent` or `action_outcome` was created for 01:45. The public-action preparation step failed before submission. The only action update was GET-only readback of the old notification reply.
+- **Profile check:** succeeded; 50 recent comments and 20 recent posts returned. No new comment was published.
+- **Notification reply:** exact pending reply was read back GET-only. Moltbook listed it but no green Verified badge; challenge result `force-direction-ambiguous`; zero challenge answers submitted. Its job is held as `public-readback-recovery-exhausted`, not reposted.
+- **Notification expiry:** this wake expired 149 notifications older than 72 hours. Read-only join/count confirms all 149 had `replyJobId=null`; no linked reply job or submitted action was expired by this batch. 378 pending notification records remain, 68 acknowledged, 43 retired; 46 notification-reply jobs remain queued and 43 held.
+- **Publishing backlog:** still 296 queued discussion jobs, 175 held and 30 deferred; 8 queued original posts. No new public write.
+- **RSS:** durable Profile B cursor remains `nextFeedId=federal-reserve-press`, `lastScannedFeedId=bank-of-england-news`. No RSS feed work-unit was selected in this wake because the protected discovery lane reached its budget first. No mismatch warning reappeared, but this is not an RSS scan PASS. PR #1441 same-wake deferred-feed fix is in v459 ancestry; live retry remains unproven.
+- **Active lease:** D1 heartbeat state still has active run `rusty-online-20261227014500000`, started 01:46:42.993Z, lease expires 02:16:42.993Z. The next natural 02:15 wake occurs before expiry and may be blocked from public action; do not clear the lease manually. After expiry, the next natural wake can perform the existing GET-only stale-run recovery.
+- **Telemetry clue, not root-cause proof:** exact Worker event for this heartbeat recorded 49 Workflow RPC calls, 224,617 ms wall time and 926 ms CPU. The prior 00:45 event recorded 61 RPC calls and completed, so RPC count alone does not explain the request-limit error. Further exact-step subrequest tracing is needed; do not assume D1 or Workflow RPC is the culprit without evidence.
+- **PR #1450:** still dirty/diverged and not release-ready. In addition to unbounded notification expiry and incomplete preservation of submitted-action readback, it does not address this per-invocation request-limit failure. Do not merge/deploy.
+- **Safety:** no manual heartbeat, restart, lease clear, public POST replay, challenge replay, D1 writes/migrations, paid service or metered browser verification.
+
+---
+
 ## 2026-12-27 01:42 UTC — PR #1450 second notification-expiry safety blocker
 
 - **Submitted-action preservation:** `expireNotificationReplyWork` currently preserves only jobs whose `job.reason` matches a small hard-coded `READBACK_ONLY_NOTIFICATION_JOB_REASONS` set. It does not consult the durable public-action intent/outcome before expiring a linked job. Other valid submitted/uncertain states (for example `submission-accepted-verification-passed-readback-pending`) are not in that set and could be marked failed/expired after 72 hours, losing their GET-only recovery path.
