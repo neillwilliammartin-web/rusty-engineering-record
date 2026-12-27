@@ -772,6 +772,7 @@ export async function runPublicActionPreparationStep({
       jobs,
       heartbeatState,
       workProfile: current.workProfile,
+      wakeSlot: current.scheduledAt,
       isContinuation: true,
       leaseContinuation: leaseContinuationMatches ? leaseContinuation : null,
       profileCheckSummary,
