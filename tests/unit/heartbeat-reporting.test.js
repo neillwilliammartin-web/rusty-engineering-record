@@ -827,6 +827,7 @@ test('historical fault events are classified by evidence and normal holds stay o
     details: { reason: 'FORBIDDEN', errorCode: 'FORBIDDEN', errorStatus: 403, failureCategory: 'geo_blocked' }
   });
   assert.equal(blocked.details.errorCode, 'RST-PLAT-001');
+  assert.equal(blocked.details.severity, 'warning');
   assert.match(blocked.details.errorDescription, /did not try to get around it/);
 
   const identity = createHeartbeatEvent({
@@ -855,7 +856,7 @@ test('historical fault events are classified by evidence and normal holds stay o
       details: { reason: 'public-readback-unavailable' }
     }]
   });
-  assert.equal(report.counts.errors, 3);
+  assert.equal(report.counts.errors, 2, 'the platform-access restriction is classified as a warning, while the two genuine faults remain errors');
 });
 
 
