@@ -1,5 +1,31 @@
 # Resume checkpoint — 2026-12-27 01:34 UTC
 
+**Production now v459 at 100%.** PR #1445 merged as `33f5efb27132e0e12398b6c49c9f7a605f16e5a9`; controlled release run #52038488574 succeeded. Worker version `ad17592f-fb70-4820-8c32-6ee567b5ca70`, deployment `976f72cf-0c3d-40ea-85de-6ba8c4b150dc`, deployed 01:34:03.288Z. Exact bundle SHA-256 `16fc09b8d2bd4fb45a1ddd1e8fcad94c4032e77d675c365b40f127e27af3d694`.
+
+**Verified settings:** Cron `15,45 * * * *` unchanged; existing `rusty-research-workflow` binding enabled; `RUSTY_WORKFLOW_REQUIRED=true`; `RUSTY_LIVE_TEST_MODE=false`; public actions enabled. No new Workflow resource, no D1 write/migration, no model/secret/cap/Cron changes.
+
+**Included fixes:** (1) latest same-wake profile-check summary carried across continuations (PR #1443); (2) full deduplicated public-action history included in heartbeat report event; (3) notification reply sub-cap restored to 15/day inside shared 50/day; (4) up to eight bounded local challenge failure codes saved safely in receipt, no challenge text/answers.
+
+**Checks:** Source CI 2,471/2,471; fast feedback 2,341/2,341; first-pass writing passed; offline CPU profile passed; controlled release staging and validate/deploy jobs passed, exact artifact SHA and 100% traffic/Cron checks passed.
+
+**Next natural proof:** 01:45 Profile B heartbeat (no manual trigger). Confirm at 01:45/01:50:
+- queue comments progress, each action counted once in report, no duplicate event collision;
+- profile check is reused within same wake;
+- RSS cursor remains on `federal-reserve-press` and that feed is retried; no selected-work-unit mismatch or cursor jump;
+- notification reply GET-only readback due around 01:46:03.922Z, no POST/challenge replay;
+- check Workflow errors and CPU <10ms.
+Then 02:15 Profile A if needed.
+
+**Still open:** exact rendered green Moltbook Verified badge for a natural comment. API acceptance/readback is not sufficient. Browserless exhausted; do not exceed Firecrawl 1,000/month ceiling or use paid TinyFish. If rendered no-cost proof unavailable, report NOT AVAILABLE.
+
+**Candidate hygiene:** #1445 merged; duplicate #1442, #1444, #1446, #1447 closed unmerged; refs retained. No remaining open release candidate from this set.
+
+**Safety:** no manual heartbeat/watchdog, synthetic activity, challenge replay, duplicate POST, production D1 write/migration, paid service, Worker restart/pause, automatic rollback, Cron/binding/model/secret/cap change.
+
+---
+
+# Resume checkpoint — 2026-12-27 01:34 UTC
+
 **Production now v459 at 100%:** version `ad17592f-fb70-4820-8c32-6ee567b5ca70`; deployment `976f72cf-0c3d-40ea-85de-6ba8c4b150dc`; bundle SHA-256 `16fc09b8d2bd4fb45a1ddd1e8fcad94c4032e77d675c365b40f127e27af3d694`. Controlled release #52038488574 succeeded. Exact bundle hash verified. Cron `15,45 * * * *`, existing Workflow ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, bindings and settings unchanged.
 
 **PR #1445** merged as `33f5efb27132e0e12398b6c49c9f7a605f16e5a9`. Exact-head checks passed: Source CI 2,471/2,471, fast feedback, first-pass writing, offline CPU profile and controlled release gates. Fixes now live:
