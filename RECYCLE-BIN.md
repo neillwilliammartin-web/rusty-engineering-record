@@ -7797,3 +7797,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 ## Next safe step
 
 Continue the next original `fix/` branches after `fix/rusty-heartbeat-import-timestamp-order-20261226-v4` using the current pagination cursor. Preserve every closed-unmerged/no-PR candidate and every unique post-merge tail until exact supersession is proven.
+
+
+## 2026-12-27T23:14:39.651Z UTC — release/ branch audit (17 branches)
+
+- All 17 release/ originals screened. The sole active branch is release/after-d1-reset-20261228, open draft PR #1503 at exact head a8342528e35d63c305a106224c3dc1de90bf5ebf; protect unchanged pending the midnight D1 reserve gate.
+- All 16 historical release branches have exact current-tip archive snapshots (16/16). This includes the marker-only retries, consolidated candidates, Social Pulse Worker-only branch, v451 reconciliation, and seven later trigger branches. No new archive refs created.
+- Preserve closed-unmerged release evidence #1036/#1332/#1334. #1334 has a three-commit tail beyond its PR head, but its current tip is separately snapshotted exactly. #1464 and #1485 are superseded marker-only retries with exact snapshots; #1501 merged; #1306/#1318/#1418/#1333/#1321/#1037/#1440/#915/#919/#269 are merged and exact-snapshotted.
+- No original-ref changes/deletions/rewrites, no production or deployment activity, no D1/KV writes/migrations, no Worker/Workflow changes and no public Moltbook activity.
