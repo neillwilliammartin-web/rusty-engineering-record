@@ -1656,17 +1656,20 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   partialAnalytics.data.viewer.accounts[0].workersInvocationsScheduled = fullCpuGroups.slice(0, 55);
   const graphqlQueries = [];
   const retryDelays = [];
+  const authLog = [];
 
   const makeFetch = ({
     cpuGroups = fullCpuGroups,
     scheduledErrors = null,
     omitSlotMinute = null,
     duplicateTarget = false,
-    targetedResponsesByAttempt = null
+    targetedResponsesByAttempt = null,
+    authLog = null
   } = {}) => {
     const targetedAttemptCounts = new Map();
     return async (url, options) => {
       const urlText = String(url);
+      authLog?.push({ url: urlText, authorization: options.headers?.Authorization });
       if (urlText.endsWith('/graphql')) {
         const body = JSON.parse(options.body);
         graphqlQueries.push(body);
@@ -1721,13 +1724,18 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   };
 
   const result = await runCloudflareFreeReserveCheck({
-    token: 'test-token',
+    token: 'deployment-token',
+    analyticsToken: 'analytics-read-token',
     accountId: 'test-account',
-    fetchImpl: makeFetch(),
+    fetchImpl: makeFetch({ authLog }),
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
   });
   assert.equal(graphqlQueries.length, 3);
+  assert.ok(authLog.filter(request => request.url.endsWith('/graphql'))
+    .every(request => request.authorization === 'Bearer analytics-read-token'));
+  assert.ok(authLog.filter(request => !request.url.endsWith('/graphql'))
+    .every(request => request.authorization === 'Bearer deployment-token'));
   assert.match(graphqlQueries[0].query, /workersInvocationsAdaptive/u);
   assert.doesNotMatch(graphqlQueries[0].query, /workersInvocationsScheduled/u);
   assert.match(graphqlQueries[1].query, /workersInvocationsScheduled/u);
