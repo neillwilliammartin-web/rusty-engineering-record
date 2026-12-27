@@ -4270,3 +4270,13 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - Both original source refs and archive refs were independently read back and match the exact SHAs; original branches retained unchanged.
 - **Protected:** `fix/rusty-subrequest-budget-post-recovery-20261216` retains 13 source-only commits and distinct runtime/research/test changes beyond PR #565. The release-proof, release-ready, repair-safe-stack, Source CI expression and v185 verification candidates remain closed-unmerged pending exact replacement review.
 - No source refs deleted or rewritten. No production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
+
+
+# Archive reconciliation — 2026-12-27T05:54:27Z
+
+- **Source branch:** `fix/rusty-release-workflow-inventory-jq-20261223`; exact tip `71f63cf57144fc7e474e8d00699edaef459fdc00`. PR #1029 merged as `3b20b5881845a36a89d7d779431d5ed587d5a65c`; comparison confirms 0 source-only commits (0 ahead / 1 behind). Created archive ref `archive/recycle-bin/2026-12/branch-fix-rusty-release-workflow-inventory-jq-20261223-71f63cf5` and independently verified exact SHA.
+- **Source branch:** `fix/rusty-single-production-handoff-20261216`; exact tip `876232ebbbaf1ab5370349a0fb81ef6cbcc2d1c2`. PR #539 merged as `de5e9d79cd1ca3550e61896801546392a473e83f`; comparison confirms 0 source-only commits (0 ahead / 1 behind). Existing archive ref `archive/recycle-bin/2026-12/branch-fix-rusty-single-production-handoff-20261216-876232eb` independently verified at exact SHA.
+- **Source branch:** `fix/rusty-stop-exhausted-post-retries-20261215`; exact tip `c7ab22bfb679887a9c40c2de7d9cd2b489f6bb2a`. PR #440 merged as `071f162e451b3dd8fe6708a32c81ef0386597a81`; comparison confirms 0 source-only commits (0 ahead / 1 behind). Existing archive ref `archive/recycle-bin/2026-12/branch-fix-rusty-stop-exhausted-post-retries-20261215-c7ab22bf` independently verified at exact SHA.
+- **Disposition:** all three exact snapshots preserved; source refs retained unchanged. No deletion or rewrite.
+- **Protected:** `fix/rusty-release-gate-activation-contract-20261223` has one source-only commit beyond PR #1038; `fix/rusty-repair-safe-stack-location-20261218` and `fix/rusty-source-ci-expression-20261222` have closed-unmerged PRs #727 and #994; retain for equivalence review.
+- No production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action.
