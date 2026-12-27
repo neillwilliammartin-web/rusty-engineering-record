@@ -8686,3 +8686,12 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - PRs #776 and #207 merged. PRs #769/#774/#771/#773/#770/#768/#772/#624 are closed unmerged; preserve all corresponding branches and evidence. #771's recorded PR head is one commit behind the current diagnostic branch tip; #770's recorded PR head is two commits behind the current final-CI branch tip. Keep both current tails; do not substitute the older PR heads for the current source tips.
 - Shared current tip `83c54044105691cf739465443ff2223aa36dc980` for diagnostic/final discussion-repair aliases remains represented by one exact archive ref; do not create duplicate snapshots.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow, synthetic heartbeat, challenge replay or public Moltbook activity.
+
+
+## 2026-12-27T23:57:10.790Z UTC — pre-action review: consolidated candidate and CPU workflow lineage (five refs)
+
+- Independently re-read all five current source/archive pairs; each current tip exactly matches its existing archive alias.
+- `rusty-consolidated-candidate-20261223` is merged PR #1041 at its current exact head. Earlier PR #1040 used the same branch name but an older head; comparison shows #1040's head is six commits behind #1041 with no unique tail. Propose marking #1040 superseded by #1041; the current exact archive preserves the full ancestry.
+- `rusty-consolidated-final-20261223` is merged PR #1043; `rusty-count-only-new-comment-per-wake-20261214` is merged PR #289; `rusty-cpu-diagnostic-workflow-main-20261223` is merged PR #1042. Their current tips equal the respective merged PR heads and exact archive snapshots.
+- `rusty-consolidated-reliability-20261223` is closed-unmerged PR #1052. Although its title calls #1055 canonical, #1055 is also closed-unmerged and the two heads diverge (61 commits unique to #1055 side and 67 to #1052 side). Preserve #1052; do not collapse it into #1055 or infer supersession from the title.
+- No new archive refs proposed; no source refs changed. No production/runtime/public action.
