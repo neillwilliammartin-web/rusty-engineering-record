@@ -1,0 +1,65 @@
+# Rusty Moltbook Agent — current handover
+**Updated:** 2026-12-27T22:12:25Z UTC  
+**Purpose:** Supersedes the stale 17 December progress note for the current branch-cleanup and release checkpoint. It does not rewrite historical records.
+
+## Current verified checkpoint
+
+- GitHub read-only access has recovered after the 2026-12-27T21:56:22Z REST API 403 rate-limit interruption.
+- A minimal open-PR probe at 22:00 UTC succeeded: **PR #1503 is still the sole open PR**, draft, unmerged. Title: “First-pass-only and no-backlog comment publishing repair — controlled release after D1 reset”.
+- PR #1503 branch: `release/after-d1-reset-20261228`; head `a8342528e35d63c305a106224c3dc1de90bf5ebf`; base `2973b54d8572ef17714c18c74b250a92eaef9c69`.
+- Do not merge before `2026-12-28T00:00:00Z`. After midnight, refresh account-wide D1 Insights and require reads below 3.75m and writes below 75k. If either condition fails, leave PR open and production unchanged. If both pass, recheck exact PR/head/base/owner/sole-open-candidate guards and use only the ordinary controlled release workflow.
+- PR body still records exact-head checks: Source CI 2,514/2,514; fast feedback 2,514/2,514; first-pass writing 154/154; offline verification PASS; offline CPU/component profile PASS (40 isolated profiles). These are offline checks, not proof of live Moltbook publication or green rendered badges.
+- Last recorded production state remains Worker v477 at 100% traffic. No production upload, staging, Workflow activation, D1/KV write/migration, manual heartbeat or public Moltbook action has been performed as part of this checkpoint.
+
+## D1 release gate
+
+Read-only D1 Insights at 2026-12-27T17:05Z for `rusty-balls-v1-live`:
+- 3,926,410 rows read; 10,006 rows written; 10,850 queries.
+- Cloudflare Free hard limits: 5m reads / 100k writes.
+- Protected working ceilings: 3.75m reads / 75k writes.
+- Reads were 176,410 above the protected working ceiling; writes were 64,994 below. This was a protected-reserve breach, not hard-quota exhaustion.
+- No fresh post-midnight D1 result exists yet. Do not assume reset or available reserve until freshly read.
+
+## Branch-cleanup policy and verified findings
+
+- Archive-only: create exact-SHA snapshots under `archive/recycle-bin/YYYY-MM/`, independently read them back, and register them in `RECYCLE-BIN.md`.
+- Keep every original branch ref unchanged. No deletion, movement, force-update or rewrite. Never archive active production/release, recovery, evidence, diagnostic, in-flight candidate or owner-review work.
+- Current register's latest protected-original inventory says **9 protected/unarchived branches**, each live head previously read back against its recorded SHA. This is an incremental checkpoint, not a fresh full-repository recount.
+- The nine protected refs are:
+  - `fix/cloudflare-cpu-history-24h-chunks-20261227` — `2c0dfc63f16ca91a6c158e760c0d2d3b12d60fd1`
+  - `fix/cloudflare-cron-cpu-window-partition-20261227-v2` — `318da41ff5bd262fd61d1ea854501494ae8a4b37`
+  - `fix/cloudflare-cron-cpu-window-partition-current-20261227` — `fb5277327f1cd4b4919fdee985d430fd2fda3fcf`
+  - `fix/cloudflare-cron-cpu-window-partition-retry-20261227` — `6f8c32e1523ae40fcd7231b5aa83d2acbef4c5dc`
+  - `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` — `70c14dd0a554adba2af7364570ea7e60f085a48c`
+  - `fix/post-readback-reserve-and-post-diversity-20261227` — `c5fbb7b4fb97047aa5404aa22a7633005d29c80e`
+  - `fix/exact-cron-observability-window-20261227` — `bbdaf883881ab8a790d99e1d748eeb42417b39ba`
+  - `fix/profile-b-deferred-discovery-status-20261227-r2` — `0f265dc6909168000d7cf9973105a1962354897b`
+  - `fix/rusty-consolidated-recovery-20261227` — `1caa88be780a97162c29714631a39c8f51cb6418`
+- The last targeted audit reviewed branch-search pages 3–4 (200 original `fix/*` names) against 300 closed PR records. It found 23 merged PR branches in that slice; seven originals already had exact registered snapshots. No additional safe archive was justified. The consolidated-recovery branch has a three-commit unique tail beyond merged PR #1456, including a Gemma research-cycle test fixture, so it remains protected.
+- Eight older Gemma/handoff source and archive refs were independently read back: 8/8 source refs and 8/8 archive refs matched recorded full SHAs.
+- These checks are targeted/incremental. Do not repeat historical total counts as current facts. The latest full-count references in the register are inconsistent with later page-level observations; perform a fresh complete pagination and SHA reconciliation before publishing new totals.
+- The previous API 403 at 21:56:22Z caused no mutations. The 22:00 read-only probe succeeded. No archive refs or register entries were added during the recovery probe.
+
+## Next safe steps
+
+1. Continue branch audit from the next unreviewed search cursor/page; use minimal read-only GitHub calls and stop immediately if rate-limited again.
+2. For each candidate, prove merged/superseded/duplicate status, compare live original SHA with merged PR head, confirm no unique tail, then verify whether an exact archive snapshot already exists. Only create a missing snapshot when all checks pass; read it back and update the register.
+3. Reconcile the nine protected refs before changing their classification. Existing archive snapshot does not retire a branch when the live original has a unique later tail.
+4. Keep PR #1503 draft and untouched until the midnight D1 gate. Do not manually dispatch release or bypass any controlled-release check.
+5. Keep Notion as source of truth. Canva dashboard remains **UNVERIFIED / NOT RECONCILED** until visually checked against current evidence.
+6. Continue UTC audit notes before and after every material decision, change, error or archive action.
+
+## Project safeguards
+
+£0 budget; Cloudflare Free only; Gemma 4 26B remains Rusty's default brain; no Moltbook key exposure; no synthetic heartbeats, fake interactions, challenge replays, manual live-worker heartbeat/watchdog/restart/pause experiments, direct Worker uploads, public test actions, or production D1/KV migrations. Public-only; no DMs. Shared cap remains 50 published comments/replies per day across both profiles, maximum 3 public comment/reply actions per heartbeat, existing 21-second spacing. One-pass editorial checks and one-attempt challenge handling remain mandatory; ambiguous/failed challenges are abandoned, not retried or queued. Uncertain public outcomes remain readback-only. A green rendered Moltbook Verified badge is required for PASS.
+
+## Source documents checked for this update
+
+- `BRANCH-AND-PR-STATUS.md` blob SHA `37e5b4f513801bf70ef9e446f2bcee011e859a3e`
+- `RECYCLE-BIN.md` blob SHA `053c96c5fe2ce100d849fe2d78615ee663718d34`
+- `WORK-RESUME-STATE.md` blob SHA `1f52832739c06399e5741a95c24a8ba1fdf0096c`
+- `CURRENT-STATUS.md` blob SHA `5ac5b5d71abe1394fc257140b17110f8fb00f0f6`
+- `README.md` blob SHA `a7b228df6341f1d906a6af53a5bcc1729e43add4`
+- `RELEASE-RUNBOOK.md` blob SHA `c61ac491bd5d06ef4b4afa509b70f2ed3275f327`
+
+The historical uploaded file “Branch · Continue progress (3).txt” is an old 17 December snapshot and has not itself been overwritten. This repository handover is the current replacement checkpoint.
