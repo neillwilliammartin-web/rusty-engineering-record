@@ -1957,6 +1957,8 @@ test('performs separate read-only account and Workflow analytics queries for the
   assert.match(calls[2].url, /\/accounts\/test-account\/workers\/scripts\/rusty-moltbook-live\/settings$/);
   assert.equal(calls[3].options.method, 'GET');
   assert.match(calls[3].url, /\/accounts\/test-account\/workflows\?per_page=100$/);
+  assert.equal(result.scheduledCpuSampleCount, 96,
+    'the separate Workflow analytics query must not truncate the 48-hour natural Cron history');
   assert.equal(result.workerUsageModel, 'standard');
   assert.equal(result.plannedStepsPerDay, 2_352);
 });
