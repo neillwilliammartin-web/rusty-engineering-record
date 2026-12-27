@@ -1372,7 +1372,9 @@ const READBACK_ONLY_NOTIFICATION_JOB_REASONS = new Set([
   'public-readback-not-confirmed',
   'public-readback-unavailable',
   'public-readback-not-found',
-  'retrying-readback-only-recovery'
+  'retrying-readback-only-recovery',
+  'public-comment-visible-verification-pending',
+  'comment-visible-verification-pending'
 ]);
 
 function isNotificationReplyExpired(receivedAt, checkedAt) {
@@ -2663,7 +2665,28 @@ export function createMoltbookNotificationSynchronizer({
       }
       const records = await listPending(500);
       if (!Array.isArray(records)) throw new TypeError('pending notification reply selection returned an invalid list');
-      const recoverable = await pendingNotificationsNeedingRecovery(records, repository, at);
+      // Workflow selection must durably retire expired inbox records itself.
+      // Filtering them out without this transition leaves their queued reply
+      // jobs pending forever. Existing public submissions awaiting verification
+      // are preserved by READBACK_ONLY_NOTIFICATION_JOB_REASONS and remain GET-only.
+      let expiredNotificationCount = 0;
+      const expiryWarnings = [];
+      for (const notification of records) {
+        if (!notification || notification.acknowledgedAt || notification.retiredAt ||
+            notification.expiredAt || !isNotificationReplyExpired(notification.receivedAt, at)) continue;
+        try {
+          const expiry = await expireNotificationReplyWork(repository, notification, at);
+          if (expiry.expired) expiredNotificationCount += 1;
+          else if (expiry.reason) expiryWarnings.push('notification-expiry-not-confirmed');
+        } catch {
+          expiryWarnings.push('notification-expiry-write-failed');
+        }
+      }
+      const activeRecords = records.filter(notification =>
+        !notification?.acknowledgedAt && !notification?.retiredAt &&
+        !notification?.expiredAt && !isNotificationReplyExpired(notification?.receivedAt, at)
+      );
+      const recoverable = await pendingNotificationsNeedingRecovery(activeRecords, repository, at);
       const candidates = [];
       for (const item of recoverable) {
         if (item?.source !== 'moltbook-post-comment' ||
@@ -2699,7 +2722,9 @@ export function createMoltbookNotificationSynchronizer({
       return Object.freeze({
         status: selected ? 'available' : 'empty',
         notificationId: selected?.id ?? null,
-        selectedCount: candidates.length
+        selectedCount: candidates.length,
+        expiredNotificationCount,
+        expiryWarnings: [...new Set(expiryWarnings)].slice(0, 5)
       });
     },
     async draftReplyWorkUnit({ notificationId, checkedAt = clock.now() } = {}) {
@@ -3498,16 +3523,22 @@ export function createMoltbookNotificationSynchronizer({
           .filter(job => job.state === 'queued' || job.state === 'deferred').length;
         summary.outstandingNotificationReplyJobs = outstandingNotificationJobs.length;
         summary.notificationReplyQueueChecked = true;
-        // Queue depth is diagnostic, not a veto on sociability. Draft throughput
-        // stays bounded per wake; the shared free-resource ledger is the only
-        // condition allowed to deny an AI draft.
-        summary.notificationReplyDraftBudget = Math.min(3, maxDraftsPerSync);
-        summary.draftingPausedByBacklog = false;
+        // Do not create reply drafts faster than the bounded queue can publish
+        // them. Old queued jobs otherwise accumulate behind the 15/day sub-cap.
+        const pendingRoom = Math.max(0, maxPendingReplyJobs - summary.pendingNotificationReplyJobs);
+        const outstandingRoom = Math.max(0, maxOutstandingReplyJobs - summary.outstandingNotificationReplyJobs);
+        summary.notificationReplyDraftBudget = Math.max(0, Math.min(
+          3, maxDraftsPerSync, pendingRoom, outstandingRoom
+        ));
+        summary.draftingPausedByBacklog = summary.notificationReplyDraftBudget === 0 &&
+          (pendingRoom === 0 || outstandingRoom === 0);
       } catch (error) {
           if (isD1DailyResourceLimitError(error)) throw error;
-        summary.notificationReplyDraftBudget = Math.min(3, maxDraftsPerSync);
-        summary.draftingPausedByBacklog = false;
-        summary.warnings.push('The open notification reply queue could not be checked; continuing with the three-draft per-wake limit.');
+        // Fail closed when queue depth cannot be verified; scanning and
+        // persisting inbox events continues, but no new reply drafts are added.
+        summary.notificationReplyDraftBudget = 0;
+        summary.draftingPausedByBacklog = true;
+        summary.warnings.push('The open notification reply queue could not be checked; new reply drafts are safely paused.');
       }
       if (pendingNotificationReadFailed) {
         summary.warnings.push('Previously saved pending notifications could not be read; new inbox items will still be handled with idempotent persistence checks.');
