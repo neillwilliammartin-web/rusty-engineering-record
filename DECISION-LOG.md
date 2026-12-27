@@ -1,3 +1,14 @@
+## 2026-12-27T09:02:51.800Z — add exact counts to Cloudflare scheduled-CPU release diagnostics
+
+- Controlled release run #52084881598 passed owner/exact-head validation, Source CI, first-pass, offline CPU profile, build/artifact, no-migration and D1 reserve gates, then failed the Cloudflare Free CPU completeness check with the generic 96-slot message. No Worker upload, staging, Workflow change, traffic change, D1/KV write or migration occurred.
+- A separate read-only Cloudflare GraphQL query against the current 48-hour window returned all 96 expected natural :15/:45 samples, all successful, with no missing or duplicate slots. The exact row count and null-row count returned to the GitHub release runner are not currently surfaced in logs.
+- Decision: improve only the failure diagnostic to report actual array length, null rows and exact CPU window. The existing 96-slot completeness requirement, CPU thresholds, window, Cron/status/time validation and all Free/D1 reserve limits remain unchanged. No fallback, sample synthesis or relaxed acceptance.
+- This is release-preflight tooling only. The last independently verified production Worker remains v471. No synthetic heartbeat, public action, challenge replay, production D1/KV write, manual upload or gate bypass.
+
+**Recorded at:** `2026-12-27T09:02:51.800Z`.
+
+---
+
 ## 2026-12-27T08:55:39Z — implement the scheduled Cron CPU GraphQL split
 
 - Implemented in source commit `9a2cef4aea50d9bdc88e5211c50acf633ebae56e`: the account-wide GraphQL query no longer requests `workersInvocationsScheduled`; a second dedicated query fetches that field and merges it only after both responses are error-free and each identifies exactly one account.

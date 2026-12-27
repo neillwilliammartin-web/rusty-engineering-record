@@ -1214,7 +1214,7 @@ test('accepts the exact natural Cron slot count for a non-aligned 48-hour lookba
 test('fails closed when scheduled CPU history is too short or incomplete', () => {
   assert.throws(() => evaluate({
     graphqlResponse: graphqlResponse({ cpuSamples: Array.from({ length: 95 }, () => 1_000) })
-  }), /all 96 expected natural Cron invocations/);
+  }), /all 96 expected natural Cron invocations \\(received 95; null rows 0; window/u);
   assert.throws(() => evaluate({
     graphqlResponse: graphqlResponse({ cpuSamples: Array.from({ length: 47 }, () => 1_000) })
   }), /all 96 expected natural Cron invocations/);

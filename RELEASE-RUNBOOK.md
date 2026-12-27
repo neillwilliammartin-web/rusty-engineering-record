@@ -1,3 +1,12 @@
+## 2026-12-27T09:02:51.800Z — diagnostic follow-up for scheduled CPU analytics completeness
+
+- PR #1466 separated scheduled Cron CPU analytics from the combined account-wide query; exact-head Source CI, full offline suite and reproducible build passed.
+- Controlled release run #52084881598 still failed the unchanged 96-slot completeness gate. Independent read-only Cloudflare analytics returned all 96 slots; the GitHub runner's actual dedicated-query row count was not exposed.
+- Follow-up changes only the failure message to show received rows, null rows and exact time window. No retry, fallback, sample synthesis or threshold relaxation. Keep the gate fail-closed until 96 valid slots are observed by the release runner.
+- No upload, staging, Workflow change, traffic change, D1/KV write or migration occurred. Production remains v471.
+
+---
+
 ## 2026-12-27T08:55:39Z — Cloudflare Free reserve query repair after run #52083672803
 
 - Run #52083672803 passed exact-head, Source CI/first-pass, offline CPU profile, dry-run, no-migration, production D1 no-write and D1 reserve gates.

@@ -1,3 +1,9 @@
+## 2026-12-27T09:02:51.800Z — scheduled Cron CPU row-count diagnostics added
+
+The split GraphQL query from PR #1466 passed Source CI and reproducible builds, but controlled release run #52084881598 still failed the 96-slot completeness guard. A separate read-only Cloudflare query returned 96 complete slots; the runner's actual response count was not logged. This follow-up adds actual row count, null-row count and window to the failure message only. The 96-slot requirement and all thresholds remain unchanged. No Worker upload or production mutation occurred; v471 remains live. This marker is not evidence of deployment.
+
+---
+
 ## 2026-12-27T08:55:39Z — Cloudflare scheduled-CPU analytics query repair in progress
 
 **Release attempt:** controlled run #52083672803 passed exact-commit/source/first-pass checks, offline CPU profile, dry-run, no-migration, production D1 no-write and D1 reserve gates. It stopped at the Cloudflare Free reserve check before any Worker upload or activation.

@@ -784,8 +784,11 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   // account-wide Free reserve checks mandatory. When complete unsampled
   // STEP_SUCCESS samples exist, readWorkflowStepCpu still enforces the
   // existing per-step p95 and max thresholds.
+  const observedCpuGroupCount = Array.isArray(cpuGroups) ? cpuGroups.length : 'non-array';
+  const observedNullCpuGroupCount = Array.isArray(cpuGroups)
+    ? cpuGroups.filter(group => group == null).length : 'unknown';
   requireCondition(Array.isArray(cpuGroups) && cpuGroups.length === expectedCronSlots.size,
-    `Cloudflare Rusty Worker CPU history must contain all ${expectedCronSlots.size} expected natural Cron invocations; Free CPU compliance cannot be verified.`);
+    `Cloudflare Rusty Worker CPU history must contain all ${expectedCronSlots.size} expected natural Cron invocations (received ${observedCpuGroupCount}; null rows ${observedNullCpuGroupCount}; window ${cpuStart} to ${cpuUntil}); Free CPU compliance cannot be verified.`);
   const aiNeurons = aiGroups.reduce((total, group) =>
     total + safeAnalyticsNumber(group?.sum?.totalNeurons, 'account-wide Workers AI neurons'), 0);
   const workerRequests = requestGroups.reduce((total, group) =>
