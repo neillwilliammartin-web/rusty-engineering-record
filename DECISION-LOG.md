@@ -1528,3 +1528,14 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: when a discussion-candidate work unit has `aiBudgetUnavailable`, mark it as deferred for the Workflow coordinator without overwriting its already-saved `ai-deferred` status/retry timestamp. The validated deferred marker must end research for that wake; independent notification work remains unaffected.
 - Extend the AI quota regression to assert the deferred marker/reason/count and selector ineligibility before midnight plus eligibility after midnight. Correct the adjacent code comment to say the next natural wake selects other work.
 - Keep the existing 15-minute transient read retry, next-UTC-midnight AI quota retry, longer cooldown preservation, all research/public budgets and all production safeguards unchanged. Offline tests only; no production write, public action, challenge replay, heartbeat or deployment.
+
+
+## Controlled release CPU-history recheck and safe retry decision — 2026-12-27T08:51:54.603Z
+
+- Release run #52083672803 passed owner-merged PR authorization, exact branch-head check, v98 provenance, exact merge-SHA Source CI/first-pass writing, candidate artifact/proof verification, Wrangler dry-runs, no-migration/no-production-D1-write checks, and the account-wide D1 Free reserve check.
+- It stopped at the Cloudflare Free CPU-history gate because the GraphQL response at 08:50:24Z did not contain all 96 expected natural Cron samples. This was an evidence-completeness failure; it did not report a measured CPU threshold breach.
+- A separate GET-only Cloudflare GraphQL query at 2026-12-27T08:51:54.603Z rechecked the exact 48-hour window `2026-12-25T08:41:00Z` to `2026-12-27T08:41:00Z`. It returned 96 records, 96 unique scheduled slots, all successful on Cron `15,45 * * * *`, with no missing or unexpected slots. Summary: median 4.491 ms, p95 8.55 ms, maximum 13.802 ms.
+- The 13.802 ms maximum is a known pre-release historical sample. The release script explicitly treats this as the legacy pre-activation baseline and does not apply post-activation thresholds to it. It remains recorded; no threshold was changed. Post-activation p95/max must still meet the existing <10 ms requirements on natural evidence.
+- Production branch head remains exactly `2cad7cfc4912d0b7a4bbd414989b347a1d6a16f3`; no new production-branch commit was made after the controlled release stopped.
+- Decision: rerun only the failed `validate-and-deploy` job from run #52083672803 against that unchanged exact merge SHA. This is a normal controlled-workflow retry, not a gate bypass; all checks run again. If any gate fails, production stays on v471 and no direct upload or manual intervention is permitted.
+- No Worker deployment, Cron/Workflow change, D1/KV write/migration, public Moltbook action, challenge replay, synthetic heartbeat, restart or pause occurred.
