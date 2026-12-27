@@ -406,6 +406,7 @@ query($accountTag: String!, $start: Time!, $end: Time!, $cpuUntil: Time!, $workf
 }`;
 
 // Cloudflare's Analytics guidance recommends explicit ordering for consistent results.
+const TARGETED_CPU_LOOKUP_PADDING_MS = 2 * 60_000;
 const SCHEDULED_CPU_ANALYTICS_QUERY = `
 query($accountTag: String!, $cpuStart: Time!, $cpuUntil: Time!) {
   viewer {
@@ -493,8 +494,9 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountI
   const recoveredGroups = [...groups];
   for (const slot of missingSlots) {
     const scheduledAt = slot * 60_000;
-    const lookupStart = new Date(scheduledAt - 30 * 60_000).toISOString();
-    const lookupUntil = new Date(scheduledAt + 30 * 60_000).toISOString();
+    // Isolate one expected Cron slot; the final validator still checks the original 48-hour window.
+    const lookupStart = new Date(scheduledAt - TARGETED_CPU_LOOKUP_PADDING_MS).toISOString();
+    const lookupUntil = new Date(scheduledAt + TARGETED_CPU_LOOKUP_PADDING_MS).toISOString();
     let recovered = null;
     for (let attempt = 1; attempt <= maxTargetedAttempts; attempt += 1) {
       const lookupResponse = await requestCloudflareJson(fetchImpl, url, {
