@@ -6499,3 +6499,11 @@ Ten more candidate/ branches were screened. All ten current source refs matched 
 | candidate/fix-research-profile-log-nesting-20261218 | PR #709 merged; unique research-profile diagnostics candidate, with no deletion recommendation in the register. | Retain original and exact snapshot. |
 
 No new archive refs were created. No original refs were deleted, moved, force-updated or rewritten. Exact snapshots remain audit copies; none of these branches is declared obsolete by this check.
+
+
+## 2026-12-27T22:27:12.287Z UTC — feat/ branch audit, batch 1 (10 branches)
+
+- Ten `feat/` branches screened. Nine PR records were found across eight branches; `feat/rebased-discussion-writing-20261218` and `feat/rusty-99-first-pass-draft-and-verification-20261215` have no matching PR and remain protected pending exact successor/equivalence proof.
+- Eight existing archive refs were independently compared with their source branches: **8/8 identical, zero SHA mismatches**. This includes the social-pulse evidence branch (#906), plain-English error catalogue (#340), public-engagement deltas (#912), public-readback (#686), RSS priority (#684), the two consolidated candidate branches (#371/#363), and Cockney comebacks (#279/#280).
+- Only #340 is merged. The remaining matched PRs (#906, #912, #686, #684, #371, #363, #280 and #279) are closed-unmerged; keep their original refs protected despite existing archive snapshots. #279/#280 point to the same branch/head. Do not treat archive existence as permission to retire unique or unmerged work.
+- No new archive refs, no original-ref changes/deletions, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
