@@ -7106,3 +7106,11 @@ Ten further docs/ branches were screened:
 | docs/record-rusty-release-20261218 | PR #693 closed unmerged; live source equals exact PR head and archive snapshot. Preserve original. |
 
 All ten existing archive/source comparisons passed: **10/10 identical, zero mismatches**. All three closed-unmerged PR branches still equal their exact PR heads; preserve them. No new archive refs were created and no original refs changed or deleted.
+
+
+## 2026-12-27T22:45:17.180Z UTC — docs/ recycle-bin index and audit refresh, batch 15 (10 branches)
+
+- Ten docs recycle-bin branches screened. PRs #1196, #1201, #1202, #1203, #1207, #1205, #1209, #1213 and #1214 were found. #1196/#1202/#1207/#1205/#1209/#1213 are merged; #1201/#1203/#1214 are closed-unmerged. `docs/recycle-bin-88-ref-index-20261224` has no exact PR match.
+- All ten current source/archive comparisons passed exact identity (**10/10, zero SHA mismatches**). No new archive refs.
+- Preserve closed-unmerged originals #1201, #1203 and #1214. #1214's older conclusion about five PR-head-only archives is superseded by later verification; retain it as historical audit evidence, not current truth. The unmatched #88 index branch remains retained. Merged branches already have exact snapshots.
+- No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
