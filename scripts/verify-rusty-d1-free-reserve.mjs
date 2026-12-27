@@ -563,7 +563,15 @@ async function requestScheduledCpuWindowWithRetry(fetchImpl, url, options, {
       diagnostics.validCount < expectedCount ||
       diagnostics.missingSlots.length > 0 ||
       diagnostics.duplicateSlots.length > 0;
-    if (!incomplete || attempt === maxAttempts) return response;
+    if (!incomplete) return response;
+    if (attempt === maxAttempts) {
+      const graphqlFailure = graphqlErrorCount > 0
+        ? `Cloudflare scheduled CPU analytics returned GraphQL errors (${graphqlErrorCount}); `
+        : '';
+      throw new Error(
+        `${graphqlFailure}Cloudflare scheduled CPU analytics window ${windowIndex} returned ${diagnostics.receivedCount} of ${expectedCount} expected natural Cron rows after ${maxAttempts} reads (${diagnostics.validCount} valid; ${diagnostics.uniqueCount} unique; ${diagnostics.missingSlots.length} missing [${summarizeScheduledCpuSlots(diagnostics.missingSlots)}]; ${diagnostics.duplicateSlots.length} duplicates [${summarizeScheduledCpuSlots(diagnostics.duplicateSlots)}]); window [${window.from}, ${window.to}); Free CPU compliance cannot be verified.`
+      );
+    }
     await sleep(retryDelayMs);
   }
   return response;
