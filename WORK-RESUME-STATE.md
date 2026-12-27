@@ -1,3 +1,21 @@
+## 2026-12-27T21:47:48.102Z UTC — seven protected originals re-reviewed against consolidated candidate
+
+Read README.md, BRANCH-AND-PR-STATUS.md, RECYCLE-BIN.md, WORK-RESUME-STATE.md and RELEASE-RUNBOOK.md before review. Independently fetched all seven protected original branch refs: **7/7 current heads still match their registered full SHAs**. Compared each branch against both `rusty-production-release-20261211` and the exact #1503 candidate head `a8342528e35d63c305a106224c3dc1de90bf5ebf`. All seven are divergent and contain work not present in the candidate; the comparison identifies unique source/test or release-verifier changes. Therefore **retain all seven as protected — do not archive yet**:
+
+| Protected original | Current verified SHA | Difference from #1503 candidate |
+|---|---|---|
+| `fix/cloudflare-cpu-history-24h-chunks-20261227` | `2c0dfc63f16ca91a6c158e760c0d2d3b12d60fd1` | 5 commits; Source CI, D1 reserve verifier and CPU-window tests |
+| `fix/cloudflare-cron-cpu-window-partition-20261227-v2` | `318da41ff5bd262fd61d1ea854501494ae8a4b37` | 5 commits; release marker/runbook, reserve verifier and tests |
+| `fix/cloudflare-cron-cpu-window-partition-current-20261227` | `fb5277327f1cd4b4919fdee985d430fd2fda3fcf` | 1 commit; unique decision/release marker/runbook evidence |
+| `fix/cloudflare-cron-cpu-window-partition-retry-20261227` | `6f8c32e1523ae40fcd7231b5aa83d2acbef4c5dc` | 10 commits; distinct retry implementation and tests |
+| `fix/post-readback-reserve-and-post-diversity-20261227` | `c5fbb7b4fb97047aa5404aa22a7633005d29c80e` | 9 commits; post scheduling/writing/platform and tests |
+| `fix/exact-cron-observability-window-20261227` | `bbdaf883881ab8a790d99e1d748eeb42417b39ba` | 6 commits; D1 reserve verifier and tests; forensic snapshot is not retirement proof |
+| `fix/profile-b-deferred-discovery-status-20261227-r2` | `0f265dc6909168000d7cf9973105a1962354897b` | 1 commit beyond merged PR #1497; unique research workflow test |
+
+The open-PR inventory was rechecked: **#1503 remains the sole open PR**, draft, exact head `a8342528e35d63c305a106224c3dc1de90bf5ebf`, base `rusty-production-release-20261211`. No branch refs changed; no deletion, movement, force-update or rewrite. No production, Cloudflare, D1/KV, deployment or public Moltbook action. The seven originals remain protected pending content-level review or explicit supersession proof.
+
+---
+
 # Protected-branch correction — 2026-12-27T21:46:52.443Z
 
 A live recheck confirms **8 protected original branches**, not 7. The previous 21:19:37Z correction that removed `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` is withdrawn: its live head is `70c14dd0a554adba2af7364570ea7e60f085a48c`; GitHub comparison shows it is **7 commits ahead / 0 behind** merged PR #1476 head `6ef31a58305229643adb32c43afacbb09c2861f3`, and **2 commits ahead / 0 behind** merged PR #1483 head `c785e2b23639c9cd61bc684b30c03a4bc389eaf0`. The existing archive snapshot at the same SHA is a forensic copy only; it does not establish retirement. Keep the original branch protected and unchanged.
