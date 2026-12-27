@@ -1806,3 +1806,13 @@ Continue the fix/ family with the next ten branches after profile-b-final-protec
 ## Next safe step
 
 Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220`; resolve #493/#497 archive aliases separately.
+
+
+## 2026-12-27T23:18:10Z UTC — sync/ release policy and workflow audit, batch 1
+
+- Ten sync branches screened; all ten exact to archive. #1007/#1051/#328/#557/#756/#1001/#540 merged. #1012 closed-unmerged. Manual-only rollback branch has #1048 merged plus #1053 closed-unmerged; current tip is +3 beyond #1048 and exactly at #1053 head. Production-release-workflows-main-v2 has no PR.
+- Preserve #1012, #1053 and the no-PR sync branch. No new archive refs or original-ref mutations. No production/public activity.
+
+## Next safe step
+
+Continue sync/ after sync/release-workflow-definitions-to-main-20261216 with the next ten branches. Keep manual-only rollback policy history protected and never enable automatic rollback or unattended Workflow mutation.
