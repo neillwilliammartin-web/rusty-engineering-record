@@ -1758,7 +1758,7 @@ test('partitions scheduled Cron CPU history and recovers only exact missing slot
     [targetedStart, targetedUntil],
     [targetedStart, targetedUntil]
   ]);
-  assert.ok(targetedQueries.every(query => /orderBy: \\[datetime_ASC\\]/u.test(query.query)));
+  assert.ok(targetedQueries.every(query => query.query.includes('orderBy: [datetime_ASC]')));
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
