@@ -1490,3 +1490,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - At the exact head above, Offline verification regression checks passed; First-pass writing regression passed; the isolated offline CPU profile passed and uploaded 40 profile files. No live credentials were available to that profiling job. No measured production CPU claim is made from this offline result.
 - Rusty Source CI and fast PR feedback were cancelled by GitHub rather than reporting test failures. Fast PR feedback is being retried; Source CI still needs a completed exact-head result. Do not merge or deploy until that gate is green and the full PR check set is reconciled.
 - No production deployment, Workflow/Cron change, D1/KV write, public Moltbook action, challenge replay, or synthetic heartbeat has occurred. No safeguards or budgets were relaxed.
+
+
+## PR #1461 Source CI finding — 2026-12-27T08:41:27.876Z
+
+- Exact-head Source CI on `22ce5b7f274cddef3266bc8416240fa571538eb0`: 2,499/2,500 tests passed. One new assertion was placed in a generic heartbeat-report fixture that does not execute a research Workflow unit, so its workflow-summary metrics correctly remain null. This is a test-fixture placement error, not a production failure.
+- The dedicated Profile A end-to-end test already exercises a research step and asserts the deferral count/reason reach the durable event and D1 report. Remove only the misplaced assertions from the generic fixture; retain the dedicated end-to-end assertions and coordinator aggregation regression. Rerun all exact-head gates afterwards.
+- CPU profile, offline verification and first-pass writing checks passed on this head. PR remains open/unmerged; no production change or public action.
