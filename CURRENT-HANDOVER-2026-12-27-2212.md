@@ -1827,3 +1827,13 @@ Continue sync/ after sync/release-workflow-definitions-to-main-20261216 with the
 ## Next safe step
 
 Continue sync/ from the next ten original branches after sync/release-workflow-definitions-to-main-20261216. Ignore archive/recycle-bin refs; retain unique release/rollback tails and closed-unmerged branches.
+
+
+## 2026-12-27T23:19:50Z UTC — sync/ CPU and release-workflow parity audit, batch 2
+
+- Ten sync branches screened; all ten exact to their archive snapshots and PR heads. #965/#977/#1020 closed-unmerged; #986/#529/#979/#1015/#526/#527/#966 merged.
+- Preserve closed-unmerged CPU-profile, postactivation CPU-gate and parity-v2 work. No new archive refs or original-ref mutations. No production/public activity.
+
+## Next safe step
+
+Continue sync/ after sync/rusty-release-workflow-parity-20261222 at index 20 onward. Keep closed-unmerged sync branches protected; do not change release workflow configuration or rollback policy during archive cleanup.
