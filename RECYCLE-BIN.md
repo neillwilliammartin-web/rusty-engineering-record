@@ -4367,3 +4367,13 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - `fix/rusty-notification-policy-upgrade-backlog-20261215` — `4e8d511b9da04716e26a8ff1b42744089f6991e5`; PR #458 merged and the branch tip is contained in the merge (0 ahead / 1 behind). Existing archive ref `archive/recycle-bin/2026-12/branch-fix-rusty-notification-policy-upgrade-backlog-20261215-4e8d511b` was independently verified at the exact SHA. Original branch retained.
 - `fix/rusty-notification-reply-prompt-budget-20261215` — `1c58645bec8ab45b5ea21a55692f211a4a3c285c`; no matching PR found. Keep protected pending ancestry and content review; do not archive based on age.
 - No source ref was changed and no new archive ref was needed. No production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+
+# Branch reconciliation and archive audit — 2026-12-27T05:58:01Z
+
+- Reviewed eight additional unregistered branches. Two exact merged PR heads were archived; the other six remain protected due to source-only workflow changes or closed-unmerged PRs.
+- **Archived:** `fix/source-ci-watch-first-pass-workflow`, exact SHA `9325dca49fab00b3e41a97fe6e0d90df7cc913b2`; PR #761 merged as `021bc8649ca372f63ac4667cbd0a8ddbb52e1446`; zero source-only commits (0 ahead / 1 behind). Archive: `archive/recycle-bin/2026-12/branch-fix-source-ci-watch-first-pass-workflow-9325dca4`.
+- **Archived:** `fix/stop-repetitive-i-do-not-buy-comments`, exact SHA `1410ac105b9f3f22e0983359e8d4c94804ddfa93`; PR #766 merged as `ad10b6e3a4d0662a13e06a86beabce5bad380d7d`; zero source-only commits (0 ahead / 1 behind). Archive: `archive/recycle-bin/2026-12/branch-fix-stop-repetitive-i-do-not-buy-comments-1410ac10`.
+- Both original source refs and archive refs were independently read back and match the exact SHAs; original branches retained unchanged.
+- **Protected:** Source CI parity branches #997/#998/#1000 have distinct source-only workflow edits; submitted-post-count readback has 30 source-only commits beyond PR #1132; the two sync branches #190/#376 are closed unmerged. Preserve pending exact successor review.
+- No source refs deleted or rewritten. No production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
