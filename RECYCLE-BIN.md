@@ -4932,3 +4932,14 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - The 06:19 checkpoint remains valid: fresh open-PR search returned zero; PR #1434, #1457 and #1458 were directly confirmed merged. Merge status is not deployment proof.
 - No branch refs deleted or rewritten; no production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred during these inventory scans.
 - Operator handbook and recycle-bin register read before recording.
+
+
+# Cloudflare Cron analytics duplicate branch archive — 2026-12-27T09:02:07.079Z
+
+- **Superseded by:** PR #1466, merged as `df669551d83d832c65f47ee2b245aa59a53780ba` from exact head `ec9ccb7fd1202f0ff78d3abb0a4be194267c95af`. Root cause was Cloudflare GraphQL returning a partial `workersInvocationsScheduled` field when combined with other account analytics; the dedicated query returns the 96 expected natural Cron slots. The merged fix keeps the 96-slot and all CPU/resource gates unchanged.
+- **Closed unmerged PR #1469** — `fix/cloudflare-cron-analytics-retry-20261227`, exact source SHA `40b235610b384df02aec02b2a9abcc103f052e25`. Retry-only approach superseded because it would repeat the partial combined query. Exact archive snapshot: `archive/recycle-bin/2026-12/branch-fix-cloudflare-cron-analytics-retry-20261227-40b23561` (verified exact SHA).
+- **Closed unmerged PR #1470** — `fix/cloudflare-cron-analytics-ingestion-retry-20261227`, exact source SHA `83553088bea4c98afc21644b316d04e8005fc491`. Extended retry/backoff approach superseded by the dedicated-query repair. Exact archive snapshot: `archive/recycle-bin/2026-12/branch-fix-cloudflare-cron-analytics-ingestion-retry-20261227-83553088` (verified exact SHA).
+- **Closed unmerged PR #1468** — `fix/cloudflare-cron-cpu-ingestion-buffer-20261227`, exact source SHA `743d74da4b4223a9c885d31fd1f40f7d76e183db`. Ingestion-delay change is unnecessary and does not fix combined-query truncation. Exact archive snapshot: `archive/recycle-bin/2026-12/branch-fix-cloudflare-cron-cpu-ingestion-buffer-20261227-743d74da` (verified exact SHA).
+- All three original source branch refs remain unchanged; no source ref was deleted, force-updated or rewritten. Archive refs were independently read back and match their exact source SHAs.
+- **Protected, not archived:** merged PR #1466 source branch remains protected until controlled release #52084881598 and first natural post-release operational acceptance are complete. PR #1461 runtime fix branch also remains protected as current release/recovery evidence.
+- No production Worker/Workflow action, D1/KV write, migration, Cron/model/secret/plan change, public Moltbook action, synthetic heartbeat or challenge replay occurred during this archive action.
