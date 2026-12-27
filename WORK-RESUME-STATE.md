@@ -13,7 +13,7 @@
 - The 07:45 natural CPU slot is verified at 4 ms; actual release query 1,074,310 rows / 39,681,091 bytes. All nine current errored Workflow IDs/details match the immutable historical allowlist.
 
 ### Sole open candidate — do not merge before UTC reset
-- PR #1503 marker-only, exact head `58b4f48ead14bb235a76c5baef2debd1cd8046cc`, base `2973b54d8572ef17714c18c74b250a92eaef9c69`; only open PR.
+- PR #1503 marker-only, exact head `11ebd0d562bff73eab5f6235ba6a4bb542633283`, base `2973b54d8572ef17714c18c74b250a92eaef9c69`; only open PR.
 - Exact-head Source CI 2,514/2,514, fast feedback PASS, first-pass writing 154/154. Artifact #17979063971; ZIP SHA-256 `8b394741816e8897ae2d24aec1c749f900161d832a751e77b43f1bfb89ca5be4`.
 - Latest release #52118533146 failed before upload at genuine Cloudflare Free D1 reserve: 3,765,789 reads / 8,347 writes; working ceilings 3,750,000 reads / 75,000 writes. Read ceiling exceeded by 15,789. **Do not merge PR #1503 before 2026-12-28T00:00:00Z.** At/after reset, re-read D1 Insights and merge only if below both ceilings.
 
