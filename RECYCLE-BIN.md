@@ -1,3 +1,13 @@
+## 2026-12-27T21:53:53.553Z UTC — second 200-branch page audit against merged PRs
+
+Re-read the current README, branch/PR status, recycle-bin register, resume state and release runbook before classification. Reviewed branch-search pages 3–4 (200 original `fix/*` branch names) against the latest 300 closed PR records. This slice contained 23 merged PR branches. Live GitHub ref readbacks found seven original branches still exactly at their merged PR-head SHAs; their corresponding exact-head snapshots are already registered in the recycle-bin evidence. The #1502 archive ref was additionally fetched directly and matched `0f32841fc2828da89348868a8caf5c0690b16fd9`. No duplicate archive refs were created.
+
+One branch, `fix/rusty-consolidated-recovery-20261227`, has advanced beyond merged PR #1456: merged PR head `4d64bd315a159fadead8a04d653ad04a9f34772c`, current original head `1caa88be780a97162c29714631a39c8f51cb6418`. Its later three-commit tail includes a Gemma-model research-cycle test fixture; the current tip remains protected and must not be archived based on the earlier merged PR snapshot. The existing snapshot preserves only the historical PR head.
+
+Outcome: no additional safe archive action in this 200-branch slice; seven exact merged heads already have registered snapshots, and the advanced branch remains protected. This is a targeted page/PR reconciliation, not a full repository recount or a full SHA audit. No refs changed; no original deleted, moved, force-updated or rewritten. No production, Cloudflare, D1/KV, deployment or public Moltbook action.
+
+---
+
 # Gemma and handoff archive SHA audit — 2026-12-27T21:52:14Z UTC
 
 Eight older archive records were independently re-read through GitHub after extracting each exact source branch, expected SHA and archive ref from its legacy-format register entry. **8/8 source refs and 8/8 archive refs matched the recorded exact SHA**:
