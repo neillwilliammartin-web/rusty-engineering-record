@@ -102,6 +102,22 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
       if (savedIntent) {
         const outcome = typeof repository.getPublicOutcome === 'function'
           ? await repository.getPublicOutcome(jobId) : null;
+        const marker = typeof repository.getPublicActionSubmission === 'function'
+          ? await repository.getPublicActionSubmission(jobId) : null;
+        const preparedNeverStarted = !outcome &&
+          savedIntent.id === jobId &&
+          savedIntent.kind === 'post' &&
+          existingJob?.id === jobId &&
+          existingJob.kind === 'post' &&
+          existingJob.sourceId === savedIntent.sourceId &&
+          existingJob.idempotencyKey === savedIntent.idempotencyKey &&
+          marker?.actionId === jobId &&
+          marker?.jobId === jobId &&
+          marker?.idempotencyKey === savedIntent.idempotencyKey &&
+          marker?.state === 'prepared' &&
+          marker?.startedAt === null &&
+          marker?.receipt === null &&
+          (marker?.usageReservationId === null || marker?.usageReservationId === undefined);
         const submission = outcome?.submissionEvidence ?? {};
         const verificationStatus = submission.verificationStatus ??
           outcome?.publicReadbackEvidence?.verificationStatus;
@@ -116,7 +132,15 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
           outcome.resolution?.state === 'not-visible' && outcome.resolution.retryable === true;
         confirmedNotSentRetry = confirmedNotVisibleRetryable;
         let protectedJob = existingJob;
-        if (verificationPending && !verificationPassed && existingJob?.state === 'completed') {
+        if (preparedNeverStarted && existingJob &&
+            ['held', 'deferred'].includes(existingJob.state)) {
+          // The exact durable marker proves no POST was authorised. Requeue the
+          // same intent/idempotency key; never create a replacement intent.
+          protectedJob = transitionJob(existingJob, 'queued', {
+            reason: 'prepared-action-not-started-retry',
+            nextAttemptAt: null
+          });
+        } else if (verificationPending && !verificationPassed && existingJob?.state === 'completed') {
           // Repair legacy completion rows from releases that counted a pending
           // challenge as a successful post. This only reopens readback recovery.
           protectedJob = createJob({ ...existingJob, state: 'held',
@@ -155,7 +179,9 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
         }
         const protectedSlot = {
           ...slot,
-          state: alreadyConfirmedVisible ? 'completed' : confirmedNotVisibleRetryable ? 'queued' : 'held'
+          state: preparedNeverStarted
+            ? (protectedJob?.state ?? slot.state)
+            : alreadyConfirmedVisible ? 'completed' : confirmedNotVisibleRetryable ? 'queued' : 'held'
         };
         if ((slot.state !== protectedSlot.state || alreadyConfirmedVisible) &&
             (typeof repository.updatePostSlot !== 'function' ||
