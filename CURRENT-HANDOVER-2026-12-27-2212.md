@@ -568,3 +568,14 @@ Continue the `docs/` family with the next ten branches. Keep release, watchdog, 
 ## Next safe step
 
 Continue the docs/ family from cursor MTUw in a ten-branch batch. Keep audit records, handovers, operational evidence, closed-unmerged branches and unmatched work protected until exact successor evidence exists.
+
+
+## 2026-12-27T22:35:42.120Z UTC — docs/ evidence/evolution batch 4
+
+- Ten branches screened. Closed-unmerged evidence/contract branches and three no-PR policy/contract branches remain protected. #948 is merged and already exactly archived.
+- #1382 is merged and its current source exactly matches the PR head; earlier note about a unique README tail was stale. Created exact archive snapshot `archive/recycle-bin/2026-12/branch-docs-rusty-evolution-readme-link-20261226-bbfa00ef` at `bbfa00ef85b41347a9000dd12f541e528961ed85`; source/archive comparison passed.
+- Register updated and read back. No original-ref mutations or production/public activity.
+
+## Next safe step
+
+Continue the `docs/` family with the next ten branches. Preserve all closed-unmerged evidence contracts and no-PR evolution policy work; do not alter Rusty's operating defaults or runtime based on documentation branches.
