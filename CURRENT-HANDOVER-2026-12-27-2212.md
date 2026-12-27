@@ -1627,3 +1627,15 @@ Continue with the next branch family, beginning chore/ or release/. Preserve tes
 ## Next safe step
 
 Continue feat/ from the next original branches after feat/rusty-heartbeat-packet-validator-20261226; ignore archive/recycle-bin refs. Protect the unmerged voice candidates and all offline heartbeat-evidence branches until equivalence is proven.
+
+
+## 2026-12-27T23:14:00.000Z UTC — fix/ branch audit, batch 16
+
+- Ten notification/Observability branches screened; all ten source/archive comparisons identical.
+- #755, #728, #751, #740, #1364, #1495 and #1494 merged; #754, #750 and #873 closed-unmerged. Preserve the three closed-unmerged branches as historical evidence.
+- #1364 current source has post-merge follow-up SHA fc48de4e, distinct from its original PR head 7bcf4951; both are archived exactly. The follow-up refinements were later carried into #1366. #1495/#1494 exact-slot Observability recoveries are merged; no further production queries during cleanup.
+- Detailed checkpoint saved and verified in BRANCH-CLEANUP-CHECKPOINT-2026-12-27-2314.md. No production/public activity.
+
+## Next safe step
+
+Continue the fix/ family with the next ten branches after observability-exact-slot-cpu-recovery. Preserve closed-unmerged notification history and distinguish current tips from older PR-head snapshots.
