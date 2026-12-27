@@ -1,3 +1,14 @@
+# Archive record — 2026-12-27T00:36:00Z
+
+- **Source branch:** `fix/rusty-heartbeat-event-scope-20261227` (original ref retained; no deletion).
+- **Exact archived commit:** `8a9103461718bd2e6a2a3eb9f1175a7a436b3898`.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-heartbeat-event-scope-20261227-8a910346`.
+- **Related PR:** #1436 merged as `ad0d09588cb8af645b06b703a6078d2c10e2f2b1`; the archived PR head is the exact tested source SHA.
+- **Content:** complementary per-work-unit diagnostic event scoping in `heartbeat-engine.js`, propagation of the durable preparation work-unit ID from the Workflow coordinator, and regression tests for repeated same-heartbeat profile/inbox diagnostic events.
+- **Disposition:** merged and deployed within Worker v453's release ancestry; exact tested PR-head snapshot retained for rollback/audit. Original source branch and commit remain intact. No production D1 write, migration, Worker mutation or protected evidence/diagnostic resource was altered by this archive action.
+
+---
+
 # Archive record — 2026-12-27T00:12:10Z
 
 - **Source branch:** `fix/rusty-two-comment-continuations-20261226-v2` (original ref retained; no deletion).
