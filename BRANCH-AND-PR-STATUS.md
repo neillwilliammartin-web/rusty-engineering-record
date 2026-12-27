@@ -1,3 +1,15 @@
+# Branch cleanup checkpoint — 2026-12-27T21:55:00Z UTC
+
+- Complete repository-wide branch-name search: **3,765 refs** across 37 full pages plus 65 on the final populated page; the next page was empty. Every branch name matched an entry in RECYCLE-BIN.md: **zero missing names**.
+- Current protected/unarchived originals: **7** — four divergent CPU alternatives, the post-readback/style-review branch, the exact-cron-observability original branch, and the Profile B post-PR test tail. Exact SHAs and reasons are in RECYCLE-BIN.md.
+- Compared all four remaining CPU alternatives directly with merged PR #1476. All four remain divergent (branch-only counts 5, 5, 1 and 10); their workflow, verifier, test or release-evidence changes are not proven merged. Keep them protected.
+- The other three protected refs retain distinct work: post-readback/style changes, six-commit exact-observability history, and one substantive Profile B test commit beyond merged PR #1497.
+- PR #1493 and the superseded branches proven contained in #1476 now have exact-SHA archive snapshots; #1459/#1460 merged snapshots are indexed. PR #1483's former two-commit tail is also contained in #1476 and archived. Original refs remain unchanged.
+- One open PR only: #1503, draft, exact head a8342528e35d63c305a106224c3dc1de90bf5ebf. Do not merge before the 2026-12-28T00:00:00Z D1 reserve gate. Weekly branch hygiene remains scheduled for Sundays at 19:00 Europe/London.
+- No original branch was deleted, moved, force-updated or rewritten. No production, Cloudflare, D1/KV, deployment, Workflow or public Moltbook action occurred. Canva remains UNVERIFIED.
+
+---
+
 # Branch family checkpoint — 2026-12-27T21:35:00Z UTC
 
 Additional branch families checked: `candidate/` (107 refs), `main-` (90), `release-marker` (23), plus previously checked `feature/`, `release/`, `test/`, `chore/` and `diagnose`. Every returned branch name is represented in RECYCLE-BIN.md; no additional unregistered names were found. Five CPU branches remain explicitly protected/unarchived. PR #1503 remains the sole open draft candidate until midnight D1 gate.
