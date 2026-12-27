@@ -7783,3 +7783,17 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Ten branches screened; all ten current source tips match their existing archive snapshots and associated PR heads exactly.
 - Merged PRs: #760 and #274/#275. Closed-unmerged: #378, #156, #157, #158, #160, #166 and #168. Retain all closed-unmerged historical evidence; do not revive the old owner-gated automatic release pipeline or replay challenge fixtures against production. Existing snapshots remain exact; no new refs.
 - No source/archive mismatches, no original ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:14:19.267Z UTC — fix/ heartbeat/import branch audit continuation (9 branches)
+
+- Resumed at the recorded `fix/` pagination cursor `Mzgw` after rereading README, BRANCH-AND-PR-STATUS, WORK-RESUME-STATE, RELEASE-RUNBOOK and the current recycle-bin/handover state.
+- Exact live source/archive SHA matches independently confirmed for `fix/rusty-handoff-parity-release-retry-20261216` (merged PR #525; source/archive `5f44590c2aeca85552865ed3112623c4d7e563bf`), `fix/rusty-heartbeat-event-idempotency-20261227` (`89897fb521ee8c595fe5af0e1cab68fa8118b5bb`) and `fix/rusty-heartbeat-event-scope-20261227` (`8a9103461718bd2e6a2a3eb9f1175a7a436b3898`). Their original refs remain untouched.
+- Retain `fix/rusty-heartbeat-fairness-rss-badge-20261226`: live tip `888b18e8ebf6795490f9a10c963fc21900ad97c1` differs from the archived #1422 PR-head snapshot `a0556adf9b63a214863b5493cb7d71ec317c81c6`; register records later fairness/RSS/badge work beyond the snapshot.
+- Retain both import-policy branches: v2 `b32be923dd7f7671413dbe830237b27b6c453d8d` is closed-unmerged PR #1401 and has an unreconciled fixture-only difference; unsuffixed `ff911936b4bd2af01ee00427f8a5632ee0524500` has no matching PR and must not be inferred duplicate.
+- Retain timestamp-order v2 `2d7a1d78b7bef848760f603309079f88444a3978` (closed-unmerged PR #1402). v3 `74b0bdaddb693ee244d70528e94a02159d8abe1a` and v4 `92a9a5bafe4a648453c69b48dd8a36faa454189b` are recorded as merged/archived (#1403/#1405), but this pass did not resolve their exact archive-ref names for independent readback; no fresh SHA-PASS claimed for those two.
+- No new archive refs created. No original branch refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Continue the next original `fix/` branches after `fix/rusty-heartbeat-import-timestamp-order-20261226-v4` using the current pagination cursor. Preserve every closed-unmerged/no-PR candidate and every unique post-merge tail until exact supersession is proven.
