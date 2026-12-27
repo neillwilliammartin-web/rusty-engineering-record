@@ -1,3 +1,36 @@
+## PR #1461 test-fixture correction — 2026-12-27T08:39:52Z
+
+- Review of the new durable-report test found its fixture supplied an already-aggregated plural reason map to a single research-cycle result. The Workflow coordinator intentionally compacts one safe singular reason per unit and aggregates those across outcomes.
+- Correct the fixture to supply one `discussionCandidateDeferredReason`; multi-reason aggregation remains covered by the coordinator regression using separate outcomes.
+- This is test-only alignment with the implemented data contract. No runtime behaviour or production state changes.
+
+## PR #1461 — persist deferral diagnostics into the durable heartbeat report — 2026-12-27T08:38:34Z
+
+- Further source review found the new candidate deferral count/reason were aggregated by the Workflow coordinator but not copied into `workflowSummary` in `research-workflow-instance.js`, nor into the heartbeat report's `counts` in `heartbeat-reporting.js`.
+- Decision: carry the bounded count and safe reason map through both durable report layers, with an end-to-end regression proving the values survive into the saved report.
+- No production state or public activity changes. Keep all retry, resource and verification safeguards unchanged; exact-head tests must rerun.
+
+## PR #1461 validation checkpoint — 2026-12-27T08:37:48Z
+
+- The two legacy `research-cycle.test.js` assertions have now been updated to assert that a no-progress candidate is durably deferred (or a missing candidate safely resolved) before the work unit checkpoints.
+- The coordinator now aggregates the bounded `discussionCandidatesDeferred` count and a safe reason-count map; a regression covers multiple reasons.
+- On prior head `22ea443a2e0e3ef2857a418bd0b748656df3ec59`, first-pass writing, offline verification and offline CPU profile passed; Source CI and fast feedback were cancelled, not passed. The new commit is documentation-only and exists to record this state before a clean exact-head validation run.
+- No production runtime, D1/KV data, public activity, challenge state, Cron, Workflow or deployment was changed. PR #1461 remains unmerged and must not be deployed without all current gates passing.
+
+## PR #1461 — aggregate candidate deferral diagnostics — 2026-12-27T08:35:24Z
+
+- Source review found that `compactResearchStepDiagnostics` retained the new `discussionCandidatesDeferred` count and reason, but `aggregateResearchStepDiagnostics` did not forward either field into the final Workflow report.
+- Added bounded aggregation of the deferred count and a safe reason-count map, with a focused regression covering multiple deferral reasons.
+- No production runtime change beyond report visibility; no change to request budgets, retry duration, selection priority, public-action policy, D1 schema, or production resources. Exact-head CI and CPU profiling must rerun after this addition.
+
+## PR #1461 exact-head validation correction — 2026-12-27T08:34:48Z
+
+- Candidate PR #1461 is based on the exact live v471 source SHA `b75a21a8870481b2482b6af759d88792117f3cc1`; current reviewed candidate head before this correction: `92ca48ca0a205e24a5472b5209276d870d2a8732`.
+- Source CI #52082017137 failed two existing `research-cycle.test.js` assertions that still expect a no-progress candidate to remain incomplete. The candidate deliberately changes this contract: it durably saves a safe retry state (or resolves a missing/already-deferred record for this wake) before completing the unit. The new regression test passed in the same run.
+- Offline CPU profile #52082017177 failed for the same two test assertions; this is not a measured CPU regression. First-pass writing and offline verification passed; fast feedback was cancelled after the source gate failed.
+- **Decision:** update the two legacy assertions to verify the new durable deferral behaviour, and add aggregation coverage so bounded candidate deferral diagnostics actually reach the final heartbeat report. No production code or deployment changes. All checks must rerun against the final exact PR head.
+- Preserve the 15-minute retry, any longer existing cooldown, no same-heartbeat retry, all research/public-action limits, and no production D1/KV writes or public actions.
+
 ## 2026-12-27T00:27:22Z — decision: reconcile the exact v451 public-action event collision and retry through the guarded marker
 
 - Cloudflare instance `rusty-online-20261227001500000` was independently read back: v451, Profile A, binding trigger, 35 steps, one failed public-action step and exact `heartbeat event ID conflict` error.
@@ -1435,3 +1468,32 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - PR #1458 remains the sole draft candidate. No production Worker, D1, Workflow, Cron, model, secret, account plan or live Moltbook activity was changed by this test correction.
 
 **event_at / recorded_at:** `2026-12-27T03:51:26.260Z`.
+
+
+## Decision — 2026-12-27T08:30:24Z: repair Profile A research work-unit no-progress handling
+
+**Evidence:** GET-only reads of natural Profile A Workflow instances `rusty-online-20261227071500000` and `rusty-online-20261227081500000` show 32 durable steps overall in each, but only one research unit step. Both selected a `discussion-candidate` and returned `researchStepStatus=incomplete` / `researchPhaseCheckpointed=false`. The 08:15 final heartbeat state is correctly idle (`activeRun=null`); 07:15 exposed a separate stale active-run result. The candidate IDs differ. No synthetic runs or production writes were made.
+
+**Code finding:** In the production-release source, a discussion-candidate work unit is considered complete only when a comment job was queued, the candidate was skipped, or it expired. A selected candidate that makes no progress (for example, a fresh-thread read is unavailable, or the candidate is filtered before a draft) leaves the unit incomplete and stops the research loop. The Workflow output currently does not preserve enough candidate-level diagnostics to prove which no-progress branch occurred in either historical run. Do not claim the precise historical branch is known.
+
+**Repair decision:** Persist a bounded retry time and safe reason for a selected candidate that produces no queue/skip/expiry outcome, then count that durable deferral as a completed work unit so the same heartbeat can checkpoint and select the next eligible unit. Preserve terminal/queued candidates and any longer existing cooldown. Add compact diagnostics and regression coverage proving: no-progress candidates are deferred, the work unit checkpoints, the candidate is not selected before its retry time, and it becomes eligible again afterwards.
+
+**Safety:** Offline source/test change only. No change to the 11-request research allocation, 50-subrequest Cloudflare Free ceiling, public-action reserve, 3-action heartbeat limit, challenge/green-badge verification, Cron, Workflow binding, model, secrets or D1 schema. No production D1 write, synthetic heartbeat, public action, challenge replay or manual Workflow trigger. Release only through the existing controlled release workflow after exact-head checks and all current resource/CPU gates pass; no automatic rollback.
+
+**Recorded at:** `2026-12-27T08:30:24Z`.
+
+
+## PR #1461 validation update — 2026-12-27T08:36:55.603Z
+
+- Exact candidate head under review: `22ea443a2e0e3ef2857a418bd0b748656df3ec59`, based on live v471 source `b75a21a8870481b2482b6af759d88792117f3cc1`.
+- The first Source CI and CPU profile attempt at earlier heads exposed two stale assertions in `tests/research/research-cycle.test.js`; both now assert that no-progress candidates save a bounded retry and complete the durable work unit. The dedicated new regression also proves retry-time selection behaviour.
+- At the exact head above, Offline verification regression checks passed; First-pass writing regression passed; the isolated offline CPU profile passed and uploaded 40 profile files. No live credentials were available to that profiling job. No measured production CPU claim is made from this offline result.
+- Rusty Source CI and fast PR feedback were cancelled by GitHub rather than reporting test failures. Fast PR feedback is being retried; Source CI still needs a completed exact-head result. Do not merge or deploy until that gate is green and the full PR check set is reconciled.
+- No production deployment, Workflow/Cron change, D1/KV write, public Moltbook action, challenge replay, or synthetic heartbeat has occurred. No safeguards or budgets were relaxed.
+
+
+## PR #1461 Source CI finding — 2026-12-27T08:41:27.876Z
+
+- Exact-head Source CI on `22ce5b7f274cddef3266bc8416240fa571538eb0`: 2,499/2,500 tests passed. One new assertion was placed in a generic heartbeat-report fixture that does not execute a research Workflow unit, so its workflow-summary metrics correctly remain null. This is a test-fixture placement error, not a production failure.
+- The dedicated Profile A end-to-end test already exercises a research step and asserts the deferral count/reason reach the durable event and D1 report. Remove only the misplaced assertions from the generic fixture; retain the dedicated end-to-end assertions and coordinator aggregation regression. Rerun all exact-head gates afterwards.
+- CPU profile, offline verification and first-pass writing checks passed on this head. PR remains open/unmerged; no production change or public action.

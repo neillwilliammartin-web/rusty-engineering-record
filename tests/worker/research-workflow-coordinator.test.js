@@ -1507,6 +1507,69 @@ test('research workflow aggregates partial initial-comment diagnostics across bo
 });
 
 
+test('research Workflow aggregates bounded candidate deferral diagnostics', () => {
+  const first = compactResearchStepDiagnostics({
+    discussionCandidatesDeferred: 1,
+    discussionCandidateDeferredReason: 'thread-read-unavailable'
+  });
+  const second = compactResearchStepDiagnostics({
+    discussionCandidatesDeferred: 2,
+    discussionCandidateDeferredReason: 'draft-capacity-unavailable'
+  });
+  const aggregate = aggregateResearchStepDiagnostics([
+    { diagnostics: first },
+    { diagnostics: second }
+  ]);
+  assert.deepEqual(aggregate, {
+    discussionCandidatesDeferred: 3,
+    discussionCandidateDeferredReasons: {
+      'thread-read-unavailable': 1,
+      'draft-capacity-unavailable': 1
+    }
+  });
+});
+
+test('a durably deferred discussion candidate ends research for this wake', async () => {
+  const candidate = {
+    kind: 'discussion-candidate',
+    recordId: 'discussion-candidate:deferred'
+  };
+  const initial = envelope({
+    workProfile: 'a',
+    phase: 'discussion-candidate',
+    workUnit: candidate
+  });
+  const fake = fakeRuntime({
+    repository: {},
+    initialSnapshot: snapshot({ workProfile: 'a' }),
+    result: async input => ({
+      workUnit: {
+        ...candidate,
+        completed: true,
+        deferred: true,
+        deferredReason: 'thread-read-unavailable'
+      },
+      subrequestBudgetSnapshot: input.subrequestBudgetSnapshot
+    })
+  });
+
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: initial,
+    env: {},
+    now,
+    runtimeFactory: fake.factory
+  });
+
+  assert.equal(outcome.status, 'deferred');
+  assert.equal(outcome.envelope.phase, 'complete');
+  assert.equal(outcome.envelope.workUnit, null);
+  assert.equal(outcome.nextWorkUnit, null);
+  assert.ok(outcome.envelope.completedWorkUnitKeys.includes(
+    'discussion-candidate:discussion-candidate:deferred'
+  ));
+});
+
+
 test('Profile B resumes a persisted seven-source plan with protected community feeds before searches', async () => {
   const scanId = 'scan-' + Date.parse(now) + '-b';
   const planned = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });

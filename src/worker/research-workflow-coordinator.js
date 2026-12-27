@@ -101,8 +101,12 @@ export function compactResearchStepDiagnostics(result) {
   };
   const sourceDiagnostics = compactDiscussionSourceDiagnostics(result.discussionSourceDiagnostics);
   if (sourceDiagnostics !== null) diagnostics.discussionSourceDiagnostics = sourceDiagnostics;
-  for (const key of ['initialCommentsDraftFailures', 'initialCommentsFirstPassAccepted', 'initialCommentsFirstPassFailures', 'initialCommentsRepairedAccepted']) {
+  for (const key of ['initialCommentsDraftFailures', 'initialCommentsFirstPassAccepted', 'initialCommentsFirstPassFailures', 'initialCommentsRepairedAccepted', 'discussionCandidatesDeferred']) {
     if (Number.isSafeInteger(result[key]) && result[key] >= 0) diagnostics[key] = result[key];
+  }
+  if (typeof result.discussionCandidateDeferredReason === 'string' &&
+      /^[A-Za-z0-9][A-Za-z0-9:_-]{0,79}$/u.test(result.discussionCandidateDeferredReason)) {
+    diagnostics.discussionCandidateDeferredReason = result.discussionCandidateDeferredReason;
   }
   for (const key of ['initialCommentDraftFailureReasons', 'initialCommentDraftQaFailures']) {
     const value = compactResearchStepCountMap(result[key]);
@@ -116,9 +120,18 @@ export function aggregateResearchStepDiagnostics(outcomes = []) {
     .map(outcome => outcome?.diagnostics)
     .filter(value => value && typeof value === 'object' && !Array.isArray(value));
   const aggregate = {};
-  for (const key of ['initialCommentsDraftFailures', 'initialCommentsFirstPassAccepted', 'initialCommentsFirstPassFailures', 'initialCommentsRepairedAccepted']) {
+  for (const key of ['initialCommentsDraftFailures', 'initialCommentsFirstPassAccepted', 'initialCommentsFirstPassFailures', 'initialCommentsRepairedAccepted', 'discussionCandidatesDeferred']) {
     const values = diagnostics.map(item => item[key]).filter(value => Number.isSafeInteger(value) && value >= 0);
     if (values.length) aggregate[key] = values.reduce((total, value) => total + value, 0);
+  }
+  const deferredReasons = {};
+  for (const item of diagnostics) {
+    const reason = item.discussionCandidateDeferredReason;
+    if (typeof reason !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9:_-]{0,79}$/u.test(reason)) continue;
+    deferredReasons[reason] = (deferredReasons[reason] ?? 0) + 1;
+  }
+  if (Object.keys(deferredReasons).length) {
+    aggregate.discussionCandidateDeferredReasons = Object.freeze(deferredReasons);
   }
   for (const key of ['initialCommentDraftFailureReasons', 'initialCommentDraftQaFailures']) {
     const maps = diagnostics.map(item => item[key]).filter(value => value && typeof value === 'object' && !Array.isArray(value));
@@ -455,10 +468,18 @@ export async function runResearchWorkflowUnitStep({
   const budgetAfterExecution = result.subrequestBudgetSnapshot ??
     runtime.getSubrequestBudgetSnapshot();
   const completed = result.workUnit?.completed === true;
+  const deferredDiscussionCandidate = result.workUnit?.deferred === true;
   let nextWorkUnit = workUnit;
   let nextPhase = phase;
   const deferredDiscoveryScanId = result.workUnit?.deferredDiscoveryScanId;
   const deferredRssFeedId = result.workUnit?.deferredRssFeedId;
+  if (deferredDiscussionCandidate &&
+      (!completed || workUnit.kind !== 'discussion-candidate' ||
+       result.workUnit.kind !== workUnit.kind || result.workUnit.recordId !== workUnit.recordId ||
+       typeof result.workUnit.deferredReason !== 'string' ||
+       !/^[A-Za-z0-9][A-Za-z0-9:_-]{0,79}$/u.test(result.workUnit.deferredReason))) {
+    throw new TypeError('deferred discussion candidate marker must match a completed candidate work unit');
+  }
   if (deferredRssFeedId !== undefined &&
       (!completed || workUnit.kind !== 'rss-feed' ||
        typeof deferredRssFeedId !== 'string' || !/^[A-Za-z0-9:_-]{1,80}$/u.test(deferredRssFeedId) ||
@@ -494,6 +515,12 @@ export async function runResearchWorkflowUnitStep({
       // the next natural heartbeat will retry the same feed with a fresh budget.
       nextWorkUnit = null;
       nextPhase = 'complete';
+    } else if (deferredDiscussionCandidate) {
+      // A no-progress candidate has a durable bounded retry. End research for
+      // this wake so an unavailable reader/writer cannot spin through candidates;
+      // the next natural heartbeat can select other eligible work.
+      nextWorkUnit = null;
+      nextPhase = 'complete';
     } else {
       // Reuse the selection projection for conversation/candidate completion.
       // Discovery can create new candidates, so only that unit requires a fresh
@@ -521,7 +548,7 @@ export async function runResearchWorkflowUnitStep({
   });
 
   return Object.freeze({
-    status: deferredRssFeedId !== undefined
+    status: deferredRssFeedId !== undefined || deferredDiscussionCandidate
       ? 'deferred' : completed ? 'completed' : 'incomplete',
     envelope: nextEnvelope,
     workUnit,

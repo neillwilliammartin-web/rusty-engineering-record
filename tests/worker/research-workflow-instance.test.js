@@ -1834,7 +1834,17 @@ test('Workflow heartbeat report preserves safe notification inbox read diagnosti
 
 test('Workflow heartbeat report preserves durable counters and separates completion from report-update time', async () => {
   const step = durableStepStore();
-  const runtime = runtimeFactoryCalls();
+  const runtime = runtimeFactoryCalls({
+    candidateWorkUnit: {
+      kind: 'discussion-candidate',
+      recordId: 'discussion-candidate:report-diagnostics'
+    },
+    incompleteResearch: true,
+    researchMetrics: {
+      discussionCandidatesDeferred: 1,
+      discussionCandidateDeferredReason: 'thread-read-unavailable'
+    }
+  });
   const runId = 'rusty-online-20261221201500000';
   const slot = '2026-12-21T20:15:00.000Z';
   const publicWriteAt = '2026-12-21T20:15:10.000Z';
@@ -3572,7 +3582,9 @@ test('partial Profile A comment-draft failures reach the durable report before r
     initialCommentsFirstPassFailures: 3,
     initialCommentsRepairedAccepted: 0,
     initialCommentDraftFailureReasons: { 'editorial-question-alignment-below-minimum': 3 },
-    initialCommentDraftQaFailures: {}
+    initialCommentDraftQaFailures: {},
+    discussionCandidatesDeferred: 1,
+    discussionCandidateDeferredReason: 'thread-read-unavailable'
   };
   const runtime = runtimeFactoryCalls({ candidateWorkUnit, incompleteResearch: true, researchMetrics, now: profileAScheduledAt });
   const outcome = await runResearchWorkflowInstance({
@@ -3590,9 +3602,17 @@ test('partial Profile A comment-draft failures reach the durable report before r
   assert.deepEqual(reportEvent.details.workflowSummary.initialCommentDraftFailureReasons, {
     'editorial-question-alignment-below-minimum': 3
   });
+  assert.equal(reportEvent.details.workflowSummary.discussionCandidatesDeferred, 1);
+  assert.deepEqual(reportEvent.details.workflowSummary.discussionCandidateDeferredReasons, {
+    'thread-read-unavailable': 1
+  });
   assert.equal(runtime.repository.reports[0].counts.initialCommentsDraftFailures, 3);
   assert.deepEqual(runtime.repository.reports[0].counts.initialCommentDraftFailureReasons, {
     'editorial-question-alignment-below-minimum': 3
+  });
+  assert.equal(runtime.repository.reports[0].counts.discussionCandidatesDeferred, 1);
+  assert.deepEqual(runtime.repository.reports[0].counts.discussionCandidateDeferredReasons, {
+    'thread-read-unavailable': 1
   });
 });
 

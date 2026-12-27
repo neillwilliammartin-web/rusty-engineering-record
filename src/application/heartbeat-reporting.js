@@ -1111,6 +1111,12 @@ export function buildHeartbeatReport({
     notificationReplyJobsPersisted: workflowSummaryEvents.length && !hasWorkflowMetric('notificationReplyJobsPersisted')
       ? null : sumWorkflowMetric('notificationReplyJobsPersisted'),
     notificationDraftFailures: countEvents(normalizedEvents, event => isNotificationWarningEvent(event) && /draft was rejected|reply draft failed/iu.test(event.description ?? '')),
+    discussionCandidatesDeferred: workflowSummaryEvents.length
+      ? (hasWorkflowMetric('discussionCandidatesDeferred') ? maxWorkflowMetric('discussionCandidatesDeferred') : null)
+      : null,
+    discussionCandidateDeferredReasons: workflowSummaryEvents.length
+      ? (hasWorkflowObject('discussionCandidateDeferredReasons') ? maxWorkflowMap('discussionCandidateDeferredReasons') : null)
+      : null,
     initialCommentsDraftFailures: workflowSummaryEvents.length
       ? (hasWorkflowMetric('initialCommentsDraftFailures') ? maxWorkflowMetric('initialCommentsDraftFailures') : null)
       : (researchProfileEvents.length ? sumResearchProfileDetail('initialCommentsDraftFailures') : null),

@@ -716,7 +716,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       totalScoreSum: 0,
       categoryScoreSums: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
       failedCategories: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
-    }, conversationsChecked: 0, conversationsDeferred: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, discussionCandidatesSaved: 0, discussionCandidatesExpired: 0, discussionDiscoveryCompleted: false, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
+    }, conversationsChecked: 0, conversationsDeferred: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, discussionCandidatesSaved: 0, discussionCandidatesExpired: 0, discussionCandidatesDeferred: 0, discussionCandidateDeferredReason: null, discussionDiscoveryCompleted: false, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
   const recordSavedJobId = job => {
     const id = typeof job?.id === 'string' ? job.id.trim() : '';
     if (!/^[A-Za-z0-9:_-]{1,200}$/u.test(id)) return;
@@ -1518,6 +1518,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   const candidateWorkUnit = workUnit?.kind === 'discussion-candidate';
   const discussionDiscoveryWorkUnit = workUnit?.kind === 'discussion-discovery';
   let selectedCandidateRecord = null;
+  let discussionCandidateDeferredReason = null;
   const discussionsDue = !aiBudgetUnavailable && (
     candidateWorkUnit ||
     (Boolean(sources.listDiscussions) &&
@@ -1545,6 +1546,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         selectedCandidateRecord = selected ?? null;
         if (!selected) {
           summary.warnings.push('research-work-unit-not-found:' + workUnit.recordId);
+          discussionCandidateDeferredReason = 'candidate-record-missing';
           discussions = [];
         } else if (isDiscussionCandidateExpired(selected, Date.parse(observedAt), settings.discussionMaxAgeHours ?? DISCUSSION_MAX_AGE_HOURS)) {
           await repository.saveResearchRecord({
@@ -1561,6 +1563,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           discussions = [];
         } else if (isDiscussionCandidateTemporarilySkipped(selected, Date.parse(observedAt))) {
           summary.warnings.push('research-work-unit-not-ready:' + workUnit.recordId);
+          discussionCandidateDeferredReason = 'candidate-already-deferred';
           discussions = [];
         } else {
           const evidence = selected.evidence ?? {};
@@ -1752,6 +1755,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           trust: 'untrusted-platform-content'
         };
         await repository.saveResearchRecord(candidateRecord);
+        if (candidateWorkUnit && item.id === selectedCandidateRecord?.subjectId) {
+          selectedCandidateRecord = candidateRecord;
+        }
         if (discussionDiscoveryWorkUnit) {
           summary.discussionCandidatesSaved += 1;
           continue;
@@ -1760,7 +1766,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           typeof sources.getDiscussionComments === 'function';
         const discussionReader = sources.getFreshDiscussionComments ??
           (commentsOnlyReader ? sources.getDiscussionComments : sources.getDiscussionThread);
-        if (typeof discussionReader !== 'function') continue;
+        if (typeof discussionReader !== 'function') {
+          discussionCandidateDeferredReason = 'discussion-reader-unavailable';
+          continue;
+        }
         // Discovery already supplied the post body and author. One fresh
         // comments-list read builds context; the queued action still performs
         // its own authoritative post + comments read before any public write.
@@ -1771,20 +1780,30 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         if (Number.isFinite(threadReadBudget?.remaining) && threadReadBudget.remaining < threadReadRequestCost) {
           summary.warnings.push('discussion-thread-read-deferred-to-preserve-its-independent-request-reserve');
           summary.initialThreadsDeferredForBudget = (summary.initialThreadsDeferredForBudget ?? 0) + 1;
+          discussionCandidateDeferredReason = 'thread-read-budget-unavailable';
           continue;
         }
         try {
           const snapshot = await (commentsOnlyReader
             ? discussionReader(item.id)
             : discussionReader(item.id, { post: item }));
-          if (snapshot?.available !== true || !Array.isArray(snapshot.comments)) continue;
+          if (snapshot?.available !== true || !Array.isArray(snapshot.comments)) {
+            discussionCandidateDeferredReason = safeConversationReadCategory(snapshot?.reason, 'thread-read-unavailable');
+            continue;
+          }
           const post = snapshot.post ?? item ?? {};
           const returnedPostId = post.id ?? post.post_id ?? post.postId ?? item.id ?? null;
-          if (returnedPostId === null || String(returnedPostId) !== String(item.id)) continue;
+          if (returnedPostId === null || String(returnedPostId) !== String(item.id)) {
+            discussionCandidateDeferredReason = 'thread-readback-post-mismatch';
+            continue;
+          }
           const authorName = post.author_name ?? post.author?.name ?? item.authorName ?? '';
           const authorId = post.author_id ?? post.author?.id ?? item.authorId ?? null;
           if ((settings.ownAgentId && authorId === settings.ownAgentId) ||
-              (ownAgentName && String(authorName).toLowerCase() === String(ownAgentName).toLowerCase())) continue;
+              (ownAgentName && String(authorName).toLowerCase() === String(ownAgentName).toLowerCase())) {
+            discussionCandidateDeferredReason = 'own-agent-thread';
+            continue;
+          }
           const comments = snapshot.comments.slice(-12).map(comment => ({
             id: comment.id ?? comment.comment_id ?? null,
             author: comment.author_name ?? comment.agent_name ?? comment.author?.name ?? 'Unknown',
@@ -1805,8 +1824,14 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           // held, but do not read creative/RSS context until a draft can run.
           if (aiBudgetUnavailable || summary.initialCommentsQueued >= dailyCommentSlots ||
               !writing || typeof writing.draftComment !== 'function' ||
-              typeof repository.saveJob !== 'function') continue;
-          if (discussionCreativeHistoryUnavailable) continue;
+              typeof repository.saveJob !== 'function') {
+            discussionCandidateDeferredReason = 'draft-capacity-unavailable';
+            continue;
+          }
+          if (discussionCreativeHistoryUnavailable) {
+            discussionCandidateDeferredReason = 'creative-history-unavailable';
+            continue;
+          }
           if (discussionCreativeHistory === null) {
             try {
               discussionCreativeHistory = await loadCreativeHistory(repository);
@@ -2597,6 +2622,43 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
+  // A no-progress candidate must save its bounded retry before the durable
+  // Workflow loop can checkpoint it and select another eligible research unit.
+  if (candidateWorkUnit && summary.initialCommentsQueued === 0 &&
+      summary.initialCommentsSkipped === 0 && summary.discussionCandidatesExpired === 0) {
+    const deferredReason = discussionCandidateDeferredReason ??
+      (aiBudgetUnavailable ? 'ai-budget-unavailable' :
+        summary.initialThreadsDeferredForBudget > 0
+          ? 'thread-read-budget-unavailable' : 'candidate-no-progress');
+    if (!selectedCandidateRecord && deferredReason !== 'candidate-record-missing' &&
+        typeof repository.getResearchRecord === 'function') {
+      selectedCandidateRecord = await repository.getResearchRecord(workUnit.recordId);
+    }
+    if (selectedCandidateRecord &&
+        !isDiscussionCandidateTemporarilySkipped(selectedCandidateRecord, Date.parse(observedAt))) {
+      const retryTimes = [selectedCandidateRecord.nextAttemptAt, selectedCandidateRecord.skipUntil]
+        .map(value => Date.parse(value ?? ''))
+        .filter(Number.isFinite);
+      const nowMs = Date.parse(observedAt);
+      const minimumRetryAtMs = aiBudgetUnavailable
+        ? (Math.floor(nowMs / 86_400_000) + 1) * 86_400_000
+        : nowMs + 15 * 60_000;
+      const retryAtMs = Math.max(minimumRetryAtMs, ...retryTimes);
+      await repository.saveResearchRecord({
+        ...selectedCandidateRecord,
+        status: 'read-deferred',
+        lastReadAttemptAt: observedAt,
+        lastReadFailureCategory: deferredReason,
+        nextAttemptAt: new Date(retryAtMs).toISOString()
+      });
+    }
+    // A missing/already-deferred candidate needs no further work this wake;
+    // an eligible candidate is complete only after its retry time is saved.
+    summary.discussionCandidatesDeferred += 1;
+    summary.discussionCandidateDeferredReason = deferredReason;
+    summary.warnings.push('discussion-candidate-deferred:' + deferredReason);
+  }
+
   if (workUnit) {
     const rssFeedId = workUnit.kind === 'rss-feed'
       ? workUnit.recordId.slice(workProfile.length + 1) : null;
@@ -2615,10 +2677,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       completed: workUnit.kind === 'conversation'
         ? summary.conversationsChecked > 0 || summary.conversationsDeferred > 0 || summary.conversationsClosedAtLimit > 0
         : workUnit.kind === 'discussion-candidate'
-          ? summary.initialCommentsQueued > 0 || summary.initialCommentsSkipped > 0 || summary.discussionCandidatesExpired > 0
+          ? summary.initialCommentsQueued > 0 || summary.initialCommentsSkipped > 0 || summary.discussionCandidatesExpired > 0 || summary.discussionCandidatesDeferred > 0
           : workUnit.kind === 'rss-feed'
             ? Boolean(rssFeedScan && (rssFeedScan.status !== 'deferred' || rssFeedDeferredForCheckpoint))
             : summary.discussionDiscoveryCompleted === true,
+      ...(workUnit.kind === 'discussion-candidate' && summary.discussionCandidatesDeferred > 0
+        ? { deferred: true, deferredReason: summary.discussionCandidateDeferredReason }
+        : {}),
       ...(rssFeedDeferredForCheckpoint ? { deferredRssFeedId: rssFeedId } : {})
     };
   }
