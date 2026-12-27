@@ -1,3 +1,13 @@
+# Branch hygiene checkpoint — 2026-12-27T21:25:26Z UTC
+
+- Added and independently verified exact-SHA archive snapshots for merged PRs #1500 and #1498. Both original source branches remain unchanged.
+- Repository branch refs: **3,767** (previous complete inventory 3,765 + 2 verified archive refs). Archive namespace: **2,033** (previously 2,031 + 2). The two new archive refs are indexed in `RECYCLE-BIN.md`; this increment is based on successful creation/readback, not a new full pagination pass.
+- Current protected original branches: **7**, each exact tip independently verified against the current authoritative table. The historical eight-branch table remains superseded; the targeted-slot branch is archived and not in the protected count.
+- One open PR only: #1503, DRAFT, head `a8342528e35d63c305a106224c3dc1de90bf5ebf`; retain until the 2026-12-28T00:00:00Z D1 reserve gate.
+- No original branch deleted, moved, force-updated or rewritten. No runtime, production, Cloudflare, D1/KV, deployment, Workflow or public Moltbook action. Weekly branch hygiene automation remains enabled with dynamic UTC archive month.
+
+---
+
 # Complete branch-name inventory — 2026-12-27T21:30:00Z UTC
 
 A full paginated GitHub branch-name inventory was completed using 38 pages (37 full pages of 100 plus a final page of 70? Correction: 37 full pages of 100 plus a final page of 70 gives 3,770 total). The API returned **3,770 branch refs**, comprising **2,038** under `archive/recycle-bin/` and **1,732** original/non-archive refs. Every returned branch name was found in `RECYCLE-BIN.md`: **zero unregistered branch names**. This is a complete name/index reconciliation only; it does not claim every archive ref's commit SHA was independently fetched and verified. The seven protected originals remain separately exact-SHA checked (7/7 at 21:25:26Z). Open PR inventory remains one: #1503, draft, head `a8342528e35d63c305a106224c3dc1de90bf5ebf`, held for the 2026-12-28T00:00:00Z D1 reserve gate.
