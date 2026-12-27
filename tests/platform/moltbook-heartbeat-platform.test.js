@@ -292,6 +292,22 @@ test('rendered profile badge gets the fifth profile read before supplementary ag
       coreUsed += 1;
       return { success: true, data: { status: 'claimed' } };
     },
+    async getPublicAgentProfile(name) {
+      coreUsed += 1;
+      return { success: true, data: { agent: { id: 'rusty-1', name } } };
+    },
+    async getPublicPosts() {
+      coreUsed += 1;
+      return { success: true, data: { posts: [{
+        id: 'public-post-1', title: 'A public Rusty post',
+        author: { id: 'rusty-1', name: 'rustybollocks' },
+        verification_status: 'verified', created_at: '2026-12-08T21:05:00.000Z'
+      }] } };
+    },
+    async getPublicAgentComments() {
+      coreUsed += 1;
+      return { success: true, data: { comments: [] } };
+    },
     async getPublicAgentProfilePage(name) {
       pageCalls += 1;
       coreUsed += 1;
@@ -330,7 +346,8 @@ test('rendered profile badge gets the fifth profile read before supplementary ag
   const result = await platform.checkPublicProfile();
   assert.equal(pageCalls, 1, 'the rendered Posts tab gets the fifth read');
   assert.equal(statusCalls, 0, 'supplementary status must not consume the rendered-read slot');
-  assert.equal(coreUsed + publicUsed, 5, 'the existing five-read ceiling is unchanged');
+  assert.equal(coreUsed, 5, 'all five profile-health reads use the protected core-read lane');
+  assert.equal(publicUsed, 0, 'profile health must not consume the fresh-action authoritative-readback lane');
   assert.equal(result.publicFeed.renderedProfileReadback.attempted, true);
   assert.equal(result.publicFeed.renderedProfileReadback.status, 'parsed');
   assert.equal(result.publicFeed.renderedProfileReadback.postsParsed, 1);
@@ -354,6 +371,18 @@ test('agent status uses the remaining fifth read when no rendered post badge nee
       statusCalls += 1;
       coreUsed += 1;
       return { success: true, data: { status: 'claimed' } };
+    },
+    async getPublicAgentProfile(name) {
+      coreUsed += 1;
+      return { success: true, data: { agent: { id: 'rusty-1', name } } };
+    },
+    async getPublicPosts() {
+      coreUsed += 1;
+      return { success: true, data: { posts: [] } };
+    },
+    async getPublicAgentComments() {
+      coreUsed += 1;
+      return { success: true, data: { comments: [] } };
     },
     async getPublicAgentProfilePage() {
       pageCalls += 1;
@@ -379,7 +408,8 @@ test('agent status uses the remaining fifth read when no rendered post badge nee
   const result = await platform.checkPublicProfile();
   assert.equal(pageCalls, 0, 'an empty Posts tab does not need a rendered badge read');
   assert.equal(statusCalls, 1, 'the remaining read is retained for account status');
-  assert.equal(coreUsed + publicUsed, 5, 'the five-read ceiling remains in force');
+  assert.equal(coreUsed, 5, 'profile health and status remain within the five-request core-read ceiling');
+  assert.equal(publicUsed, 0, 'the authoritative-readback lane remains untouched');
   assert.equal(result.agentStatus.status, 'claimed');
   assert.equal(result.agentStatusReadbackStatus, 'read');
 });
