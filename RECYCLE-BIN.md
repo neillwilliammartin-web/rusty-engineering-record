@@ -7351,3 +7351,11 @@ This entry consolidates five read-only batches of ten fix/ branches each. The de
 - Nine existing archive refs matched exact source SHAs. The targeted-slot branch's live tip 70c14dd0a554adba2af7364570ea7e60f085a48c is archived exactly but remains protected: it is 7 commits ahead of merged #1476 and 2 commits ahead of #1483 and #1503. Preserve no-PR editorial and 50-cap unique work; retain closed-unmerged #485/#1297 history.
 
 Across these five batches, all checked existing archive refs matched their recorded source tips except the explicitly listed branches whose current live tips are ahead of older PR-head snapshots; those tails remain protected. No original branch refs were deleted, moved, force-updated or rewritten. No production, D1/KV, Worker, Workflow, Cloudflare or public Moltbook action occurred.
+
+
+## 2026-12-27T22:52:55.922Z UTC — fix/ branch audit, batch 3 (10 branches)
+
+- Ten challenge-diagnostic and Cloudflare CPU/analytics branches screened. Nine selected source/archive pairs matched exactly; the CPU partitioned-buffer branch is two commits ahead of its existing archive snapshot and remains protected (no SHA mismatch at the archived checkpoint; live tip has a unique two-commit tail).
+- PR associations: challenge replay #162, #164, #169, #165, #159, #163 and #161; only #169 merged, the other six are closed-unmerged. Cloudflare analytics #1467 is closed-unmerged duplicate; Cloudflare partitioned-buffer #1482 is closed-unmerged. CPU 24-hour history branch has no PR and contains five commits of workflow/test diagnostics; protect it.
+- Preserve all challenge-replay histories as offline historical evidence only; do not replay against live Moltbook. Preserve current Cloudflare CPU diagnostics, including the two-commit tail beyond the #1482 archive snapshot. The analytics branch matches the canonical #1467 duplicate archive exactly.
+- No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
