@@ -1,3 +1,11 @@
+# Branch family checkpoint — 2026-12-27T21:35:00Z UTC
+
+Additional branch families checked: `candidate/` (107 refs), `main-` (90), `release-marker` (23), plus previously checked `feature/`, `release/`, `test/`, `chore/` and `diagnose`. Every returned branch name is represented in RECYCLE-BIN.md; no additional unregistered names were found. Five CPU branches remain explicitly protected/unarchived. PR #1503 remains the sole open draft candidate until midnight D1 gate.
+
+Canva search found dated heartbeat/report copies, not an authoritative reusable master dashboard. The inspected 24 Dec v374 deck and 25 Dec 16:15 deck are historical snapshots; no Canva edit was made. Dashboard remains UNVERIFIED until master identification and evidence reconciliation.
+
+---
+
 # Current branch hygiene — 2026-12-27T21:19:37Z UTC
 
 - Sole open PR: #1503, draft, head `a8342528e35d63c305a106224c3dc1de90bf5ebf`; keep protected until the 2026-12-28 00:00 UTC D1 reserve gate.
