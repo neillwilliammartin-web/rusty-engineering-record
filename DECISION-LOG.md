@@ -1,3 +1,15 @@
+## 2026-12-27T11:51:37.884Z UTC — root cause confirmed for Profile B discovery-scan no-progress hold
+
+- Exact v473 Workflow step evidence shows the final protected source `search:agent-improvement` was deferred with reason `discovery-request-budget-exhausted` after the seven-request discovery lane reached 7/7. The plan checkpoint correctly records `allowSearches=true` and remaining-at-decision 1; the earlier `search:broad` consumed the final request.
+- The D1 plan for `scan-1798371000000-b` contains seven source descriptors, but only six durable source result rows. The final search has no result checkpoint; the finalization record is absent. The later finalization attempt therefore fails its mandatory “every source checkpoint is durable” check.
+- Code root cause: `runResearchWorkflowUnitStep` recognises `deferredDiscoveryScanId` and sets the envelope to phase `complete`, but its returned status expression only treats `deferredRssFeedId` and `deferredDiscussionCandidate` as `deferred`. A deferred discovery search is incorrectly returned as `completed`. The Profile B protected loop consequently treats the research lane as complete, then the post-notification research loop reselects `discussion-discovery` and attempts finalisation despite the missing search checkpoint.
+- Existing unit test `a budget-held Profile B search ends research for this wake without finalising its scan` explicitly asserts the incorrect `completed` status, so it failed to catch the production defect.
+- **Decision:** change the status expression to include `deferredDiscoveryScanId !== undefined`, and update the unit regression to require `deferred`. Add an instance-level regression proving all protected discovery sources may run, a budget-deferred final search ends same-wake research, notifications still execute, and no discovery finalisation/candidate selection occurs. Preserve the same schedule anchor and missing source for retry on the next natural heartbeat.
+- Keep Profile B discovery allowance 7, optional allowance 1, fresh-thread reads max 3, total Workflow ceiling 48, notification processing, public-action limits and all other safeguards unchanged. Do not fabricate a source checkpoint or advance the discussion schedule on deferral.
+- No production change yet. The next candidate must be based on the exact current release head and pass full Source CI, first-pass writing, fast feedback and offline CPU profile. Release only through the existing owner-merged exact-SHA controlled workflow. Next natural live check remains 12:15 Profile A; no manual heartbeat/replay.
+
+---
+
 ## 2026-12-27T11:48:04.108Z UTC — Profile B discovery-scan no-progress defect reproduced on v473
 
 - Natural Profile B instance `rusty-online-20261227114500000` completed on Worker v473 / version `cacfde78-3218-41df-8236-c13ebf302b74`, Workflow version `f387882c-deac-4e06-bccd-44f2fba81feb`. Final status `completed-with-holds`; 26 steps; `lastRun.status=partial`; `activeRun=null`.
