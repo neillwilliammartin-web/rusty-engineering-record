@@ -375,3 +375,7 @@ This is not an isolated-success auto-promotion shortcut. Production still requir
 - Notification comment-page cursors remain in retry state because the current page is incomplete. The cursor has not been advanced; continue the saved page on natural heartbeats. Do not weaken pagination or duplicate protection.
 - The older uncertain reply remains held with no resend. The fresh-reply readback path is already proven by the public comment ID recorded in the 09:45 observation above.
 - No heartbeat/challenge replay or synthetic test was used. No Barry Onions files or services were touched.
+
+
+### Partitioned scheduled CPU history — 27 December 2026
+The 48-hour natural Cron baseline is read as two adjacent, non-overlapping 24-hour windows. Each window must independently contain all 48 expected :15/:45 slots. The two sets are then combined and the existing evaluator still verifies 96 total unique slots, exact Worker, successful status, correct Cron, timestamps and CPU thresholds. Any incomplete half fails closed; never treat 47/48 as acceptable or fill a missing sample.
