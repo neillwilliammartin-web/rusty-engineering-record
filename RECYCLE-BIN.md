@@ -5586,3 +5586,20 @@ The following seven PRs are closed/merged. For every branch, the current source 
 | #1351 | `fix/profile-b-comments-50-daily-allowance` | `d5b817efe5529f21735bdf24c8954a1af66d094c` | `archive/recycle-bin/2026-12/branch-fix-profile-b-comments-50-daily-allowance-d5b817ef` |
 
 Create archive refs at these exact SHAs, then independently read back each archive and source ref. If any mismatch occurs, leave that source branch untouched and report the exception. No deletion, movement, rewrite, force-update or runtime action.
+
+
+## 2026-12-27T21:37:56Z — seven existing merged-PR archive refs reconciled and verified
+
+The seven archive refs listed below already existed; create-ref attempts returned “Reference already exists”. Independent readback of each archive ref and its original source branch confirmed both point to the exact merged PR head SHA. A 200-item PR inventory confirmed exactly one merged PR per source branch. These are now explicitly indexed here; no new refs were created in this pass.
+
+| PR | Original branch | Exact SHA | Existing archive ref | Verification |
+|---|---|---|---|---|
+| #1372 | `fix/public-action-readback-fairness-20261226` | `37b2a0501ae3d765364860b8b402ed07c2ad7e0d` | `archive/recycle-bin/2026-12/branch-fix-public-action-readback-fairness-20261226-37b2a050` | PASS — archive + original source independently read back to exact SHA |
+| #1359 | `fix/20261225-question-aware-writing-reporting` | `0423955846b68e1acef016e8322815f3b5b92a02` | `archive/recycle-bin/2026-12/branch-fix-20261225-question-aware-writing-reporting-04239558` | PASS — archive + original source independently read back to exact SHA |
+| #1358 | `docs/rusty-1141-heartbeat-release-handover-20261225` | `224be56fbc6087065d43ef1735d25974e218a29e` | `archive/recycle-bin/2026-12/branch-docs-rusty-1141-heartbeat-release-handover-20261225-224be56f` | PASS — archive + original source independently read back to exact SHA |
+| #1357 | `fix/heartbeat-writing-diagnostics-20261225` | `1391d995b5895c189e901826e7e2d61d3f320a1c` | `archive/recycle-bin/2026-12/branch-fix-heartbeat-writing-diagnostics-20261225-1391d995` | PASS — archive + original source independently read back to exact SHA |
+| #1354 | `fix/wire-daily-post-slot-scheduler-20261225` | `2dfa2a0348cf3c240fc26b2b3d04d6200cda7d2f` | `archive/recycle-bin/2026-12/branch-fix-wire-daily-post-slot-scheduler-20261225-2dfa2a03` | PASS — archive + original source independently read back to exact SHA |
+| #1352 | `fix/profile-b-joined-thread-workflow-accounting-20261225` | `ebdf649ebc87154456b8e6d393bbd24ae1fa30c5` | `archive/recycle-bin/2026-12/branch-fix-profile-b-joined-thread-workflow-accounting-20261225-ebdf649e` | PASS — archive + original source independently read back to exact SHA |
+| #1351 | `fix/profile-b-comments-50-daily-allowance` | `d5b817efe5529f21735bdf24c8954a1af66d094c` | `archive/recycle-bin/2026-12/branch-fix-profile-b-comments-50-daily-allowance-d5b817ef` | PASS — archive + original source independently read back to exact SHA |
+
+The earlier 21:35:46Z pre-archive note is superseded in its proposed creation step: the refs pre-existed and were verified rather than newly created. All seven original refs remain unchanged. Repository total remains **3,768** refs, archive namespace **2,034**. No delete/move/force-update/rewrite or production action.
