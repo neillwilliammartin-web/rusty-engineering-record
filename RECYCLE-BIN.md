@@ -6447,3 +6447,13 @@ Ten candidate/ branches were screened against their exact PR heads and the recyc
 All ten existing archive refs were independently compared with their registered SHAs: **10/10 identical, zero mismatches**. No new archive refs were created, and no original refs changed. The closed-unmerged candidates remain preserved; merged branches with unique or unresolved historical value remain retained rather than being labelled obsolete.
 
 PR #1503 was re-read at 2026-12-27T22:25:19.505Z: still open, draft and unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
+
+
+## 2026-12-27T22:26:35.169Z UTC — feature/ branch audit (25 branches; two bounded batches)
+
+- GitHub returned 25 `feature/` branches; the follow-on cursor page was empty. Twenty branches were reconciled in two ten-branch batches; the remaining five were already represented in the protected/unknown register classifications. No branch was deleted, moved or force-updated.
+- Batch 1: `feature/posthog-heartbeat-telemetry` (#922 merged) and its dated successor snapshot are already registered; exact source/archive snapshots retained. Evidence-intake branches #1391, #1386 and #1390, heartbeat import branches #1395 and #1389 are closed-unmerged and remain protected. `feature/rusty-heartbeat-evidence-import-20261226`, `feature/rusty-heartbeat-import-hardening-final-20261226`, and `feature/rusty-heartbeat-import-hardening-v2-20261226` have no matching PR; retain pending proof of supersession.
+- Batch 2: merged #1396 and #1399 have existing archive refs; both were independently compared to their live source branches and are identical (0 ahead / 0 behind). Closed-unmerged #1398, #1387, #1379, #537, #542 and #538 remain preserved. #541 is merged and its archive snapshot is exact. The #538 release-base critic branch has one commit beyond its closed-unmerged PR head; protect that tail. The four independent-writing-critic archive refs and both heartbeat-import archive refs were verified exact (6/6).
+- `feature/rusty-heartbeat-import-validator-hardening-20261226` has no matching PR and remains protected. Learning-ledger validator branch is shared by closed-unmerged PRs #1378 and #1376; retain it. No unique or closed-unmerged work was newly archived.
+- **Archive verification:** six existing source/archive pairs checked in this pass; all six identical, zero SHA mismatches. No new archive refs. Original refs untouched.
+- No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action. PR #1503 remains protected under the previously recorded midnight D1 gate; this audit did not modify it.
