@@ -1,3 +1,27 @@
+# Current resume checkpoint — 27 December 2026, 01:25 UTC
+
+**Production:** RELEASED; operational acceptance PENDING. Worker v457 at 100%; version `a6cedfaa-a291-40b3-98e3-bed0a1455756`; deployment `c8e5d6a9-ebed-4e91-beb9-b4fde0d3a454`; bundle SHA-256 `a2060b42d98b193bb40d81a6dd785d413b45f4abfa3ead373f109bc39326bb15`. Release commit `01fbfa3fc048552ac9cc93ced71c58d97cbee7fb`; PR #1443 merged. Controlled release #52037535132 succeeded. Cron unchanged; Workflow binding enabled; live-test mode false; automatic rollback disabled; v455 retained as manual emergency reference.
+
+**Deployed fixes:**
+1. PR #1441 / v455: budget-deferred RSS feed is a distinct deferred outcome. Stop Profile B research for that wake after saving the cursor; continue notifications; skip same-wake reselection of later feeds. Cursor untouched.
+2. PR #1443 / v457: carry the latest profile-check summary forward across public-action continuations, preventing redundant profile GETs and Worker subrequest-budget exhaustion. No request budget increase.
+
+**01:15 Profile A heartbeat:** `rusty-online-20261227011500000` completed at 01:18:00Z, 32 steps, no Workflow error, report `completed-with-holds`. It read and persisted 10 notification items, advanced cursor, processed 3 discussion candidates and naturally published one comment. That comment is visible but quarantined because the challenge solver failed four local checks; no answer was submitted. Another legacy job is held because its editorial review field is null. A second profile check repeated unnecessarily and hit Worker subrequest budget; fixed in v457.
+
+**Green badge proof:** earlier natural comment remote ID `83bfed7c-d9c9-4bd7-a84e-748572230694` is now visibly green Verified in rendered Moltbook HTML. The separate notification reply remote ID `c9d93186-78a0-4150-b6bd-916b63b1d490` remains visible-unverified; challenge `force-direction-ambiguous`, zero answer attempts. The 01:15 heartbeat did GET-only readback and correctly held it. New 01:15 comment remote ID `381acc2a-459a-4446-bbcc-9b54d219af28` is visible-unverified because challenge solution failed local checks; zero answer attempts. Never replay or duplicate.
+
+**Next natural check — 01:45 Profile B:**
+- Confirm Worker v457 is active on the exact Workflow instance.
+- Verify RSS resumes at `federal-reserve-press`, does not select SEC in the same wake after deferral, and produces no `rss-work-unit-cursor-mismatch`.
+- Check the three queued Profile B discussion jobs and confirm public actions use unique durable event identities.
+- Confirm the latest profile-check summary is reused across any later public-action continuation; no repeat profile GET / subrequest-budget error.
+- Check GET-only readback for the ambiguous notification reply and any due visible-unverified comments; do not submit a guessed challenge answer.
+- Mark only exact rendered green badge as PASS.
+
+**Resume point:** v457 is live; PRs #1441 and #1443 are merged and archived at exact tested SHAs. Do not redo releases. Continue with the 01:45 natural Profile B heartbeat. No manual triggers, synthetic heartbeats, D1 writes, challenge replays, cap increases, or live Worker restarts.
+
+---
+
 # Resume checkpoint — 2026-12-27 01:25 UTC
 
 **Production:** v455 remains live at 100%; version `88939618-362e-4d36-917c-218e575643a7`, deployment `e8160769-ee09-48f8-a57c-8186c5822605`. No production D1 changes or manual heartbeat. RSS fix from PR #1441 is live.
