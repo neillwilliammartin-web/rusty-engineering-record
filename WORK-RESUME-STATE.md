@@ -1,3 +1,15 @@
+## 2026-12-27T03:17:07Z — PR #1450 supersession audit complete and exact head archived
+
+- **Decision:** PR #1450's closed-unmerged head `f6c18b3b1b0559125cceeafcf70c248dcdb036ff` is superseded by the production-release tree. The source branch was 38 commits ahead / 29 behind release head `3cd2bfe70b909d22d572c3c294cd802d51f30756`, so exact file comparison was used.
+- **Evidence:** its coordinator file is byte-identical to production; its Workflow report code is superseded by stronger production Map-based action-ID deduplication without the four-item truncation; its Workflow tests are superseded by production tests asserting both public actions and report counters through the durable report repository.
+- **Archive:** `archive/recycle-bin/2026-12/branch-fix-rusty-public-queue-notification-reporting-20261227-f6c18b3b`; exact SHA independently verified. Original branch remains intact at the same SHA.
+- **Documentation commits:** decision recorded in `DECISION-LOG.md` commit `c17349bca0de22adece8faa52d1d45b2614eba31c`; archive register commit `0ecafc6e9f62552abb1ae93df22d854e0d4d4722`; event ledger commit `fdb701d8a6ed850920c4a87feab08dc60bdfa457`.
+- **Cleanup set now preserved:** exact snapshots for #1450, #1451, #1453, #1452, #1454, #1455 and #1456 are recorded in the recycle bin. Original source refs are retained.
+- **Next:** continue reconciling other old branch families against merged PRs and current production ancestry; archive only verified merged/superseded snapshots not already indexed. Preserve the protected production source branch, unique diagnostics/recovery work and any ambiguous source history. Zero open PRs at latest check.
+- **Safety:** archive-only; no branch deletion/movement/rewrite, production/runtime, D1, Worker, Workflow, Cron, secrets, model, quota, budget or public Moltbook changes.
+ 
+---
+
 ## 2026-12-27T03:16:06Z — housekeeping checkpoint: merged source heads archived; PR #1450 protected
 
 - **Repository:** `neillwilliammartin-web/rusty-engineering-record`; documentation branch `main`.
