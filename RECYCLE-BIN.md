@@ -7840,3 +7840,17 @@ Continue from `fix/rusty-integrated-release-20261215` through the next original 
 ## Next safe step
 
 Continue with the next original `fix/` branches after `fix/rusty-load-held-scheduled-posts-20261215`. Preserve all closed-unmerged, no-PR and unique-tail work.
+
+
+## 2026-12-27T23:16:02.778Z UTC — fix/ noisy-evidence, notification and post-comedy audit (6 branches)
+
+- `fix/rusty-noisy-explicit-operator-evidence-20261216` current tip `2187d88433fad69b1fb847f03f81e9353b6aa94d` is two commits ahead / one behind merged PR #536 with unique verification/regression-test work. Preserve.
+- `fix/rusty-notification-policy-upgrade-backlog-20261215` current tip `4e8d511b9da04716e26a8ff1b42744089f6991e5` matches its existing archive ref exactly; live archive readback PASS. PR #458 merged. Original retained.
+- `fix/rusty-notification-reply-prompt-budget-20261215` current tip `1c58645bec8ab45b5ea21a55692f211a4a3c285c` has no matching PR; retain pending ancestry/content review.
+- `fix/rusty-original-post-comedy-20261218` current tip `90cec7a5e7fe6cf4fd8791c843173155349ad0bc` is two commits ahead / one behind merged PR #737, with unique frozen-specification and operations-manual changes. Preserve.
+- `fix/rusty-policy-harmony-20261215` (`1d7d7b4adda49bfb55daa584994ca0cbc14a30c4`, PR #480) and `fix/rusty-post-comedy-community-routing-20261214` (`340b9a5de027d941309ae28dd7a96e38e71c6b59`, PR #342) are closed-unmerged; preserve both.
+- No new archive refs. No original branch refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Continue with the next original `fix/` branch after `fix/rusty-post-comedy-community-routing-20261214`. Keep unique post-merge tails, no-PR work and closed-unmerged proposals protected.
