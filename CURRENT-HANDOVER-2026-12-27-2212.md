@@ -943,3 +943,16 @@ Continue the docs/ family from cursor MjYw for the recycle-bin index subfamily, 
 ## Next safe step
 
 Continue the docs/ family with the next ten branches after docs/v356-release-and-21-15-heartbeat-handover-20261223 on the 74-result page at cursor MzAw.
+
+
+## 2026-12-27T22:47:17.336Z UTC — docs/ branch audit batch 8
+
+- Ten more docs branches screened; all ten existing archive/source comparisons passed exact SHA verification (10/10).
+- Preserve closed-unmerged #1163 and #1171. Protect the unique live tail on docs/recycle-bin-33-ref-reconciliation-20261224: five commits beyond merged #1174, nine beyond merged #1173, and 23 ahead / four behind closed-unmerged #1169; its current tip has an exact archive snapshot.
+- #748, #1108, #1168, #1170, #1179 and #1182 are merged with exact snapshots. The #21 ledger branch has no matching PR and remains retained.
+- Findings appended to RECYCLE-BIN.md and read back. No new archive refs or original-ref changes.
+- PR #1503 remains open, draft and unmerged at exact head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action.
+
+## Next safe step
+
+Continue docs/ from cursor MjMw in another bounded ten-branch batch. Preserve shared-history branches with unique live tails and all closed-unmerged documentation work.
