@@ -1799,7 +1799,7 @@ test('warning-level public profile resource exhaustion is reported as a warning,
     })]
   });
   assert.equal(report.outcome, 'PASS');
-  assert.equal(report.errors.length, 0);
+  assert.equal(report.counts.errors, 0);
   assert.equal(report.resourceWarnings.length, 1);
   assert.equal(report.resourceWarnings[0].errorCode, 'RST-RES-002');
   assert.equal(report.scheduledWakes[0].errors, 0);
