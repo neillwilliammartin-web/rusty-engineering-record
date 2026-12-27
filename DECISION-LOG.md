@@ -1539,3 +1539,13 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Production branch head remains exactly `2cad7cfc4912d0b7a4bbd414989b347a1d6a16f3`; no new production-branch commit was made after the controlled release stopped.
 - Decision: rerun only the failed `validate-and-deploy` job from run #52083672803 against that unchanged exact merge SHA. This is a normal controlled-workflow retry, not a gate bypass; all checks run again. If any gate fails, production stays on v471 and no direct upload or manual intervention is permitted.
 - No Worker deployment, Cron/Workflow change, D1/KV write/migration, public Moltbook action, challenge replay, synthetic heartbeat, restart or pause occurred.
+
+
+## Second controlled-release CPU-history gate result — 2026-12-27T08:53:32.995Z
+
+- Controlled release run #52083672803 attempt 2 again passed owner approval, exact branch head, exact merge-SHA Source CI/first-pass writing, candidate artifact/proof, dry-runs, D1 no-write/migration checks and account-wide D1 Free reserve.
+- It again failed closed at the 48-hour scheduled Cron history completeness check: the workflow's own Cloudflare GraphQL response did not contain all 96 expected records at 08:52:43Z. No CPU threshold breach was reported; the workflow did not upload or promote a Worker.
+- A separate GET-only GraphQL query for the exact same window `2026-12-25T08:42:00Z` to `2026-12-27T08:42:00Z` returned 96/96 unique successful scheduled records with no missing/unexpected slots. This confirms an inconsistent/time-sensitive analytics response between the release runner and the independent read, rather than proving CPU compliance from the failed gate.
+- Baseline values remain median 4.491 ms, p95 8.55 ms, max 13.802 ms; the max is a known pre-release sample. The existing strict post-activation p95/max gates are unchanged.
+- Decision: do not loop immediate reruns or change/relax the gate. Allow Cloudflare analytics additional ingestion time, then perform one further exact-window GET-only check and retry the normal controlled release job only if its expected 96 samples are independently complete and the release branch is still the exact same approved head `2cad7cfc4912d0b7a4bbd414989b347a1d6a16f3`. If inconsistent, leave production on v471 and investigate analytics ingestion/query consistency separately.
+- No production upload/promotion, D1/KV write/migration, Cron/Workflow change, public Moltbook action, challenge replay, synthetic heartbeat, restart or pause occurred.
