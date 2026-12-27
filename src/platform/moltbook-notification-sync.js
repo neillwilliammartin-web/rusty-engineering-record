@@ -1119,7 +1119,8 @@ export async function processNotificationCommentWorkUnit({
       const recoverableSavedRecords = await pendingNotificationsNeedingRecovery(
         eligibleSavedRecords,
         repository,
-        checkedAtIso
+        checkedAtIso,
+        firstPassOnly
       );
       savedNotificationContext = recoverableSavedRecords
         .slice(0, 100)
@@ -2061,7 +2062,7 @@ async function draftNotificationReplyWorkUnit({
     const replacement = await repository.getJob(jobId);
     if (replacement) {
       const retryCheckedAt = iso(clock.now()) ?? checkedAt;
-      const rejectedRetry = inspectRejectedDraftRetry(replacement, retryCheckedAt);
+      const rejectedRetry = inspectRejectedDraftRetry(replacement, retryCheckedAt, notification.receivedAt ?? receivedAt, firstPassOnly);
       if (rejectedRetry) {
         if (!rejectedRetry.allowed) {
           if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== replacement.id) {
@@ -2181,10 +2182,16 @@ async function draftNotificationReplyWorkUnit({
       notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
       failureKind: 'content', failureReason: error?.code ?? error?.name ?? 'unknown',
       failureDiagnostics,
-      attemptAlreadyReserved: true
+      attemptAlreadyReserved: true, firstPassOnly
     });
     summary.warnings.push(`Reply draft failed for notification ${notificationId}: ${error?.code ?? error?.message ?? error?.name ?? 'unknown'}`);
-    summary.pendingWork.push(`A reply to ${author} failed its first-pass draft and was skipped; Rusty will move on without retrying it.`);
+    summary.pendingWork.push(firstPassOnly
+      ? `A reply to ${author} failed its first-pass draft and was skipped; Rusty will move on without retrying it.`
+      : held.resourceExhausted
+        ? `A reply to ${author} is deferred until the daily AI resource allowance refreshes at 00:00 UTC.`
+        : held.finalForDay
+          ? `A reply to ${author} is deferred until the next UTC day after three draft attempts; it is not left in the held queue.`
+          : `A reply to ${author} is scheduled for another controlled draft attempt on the next natural heartbeat.`);
     return Object.freeze({ status: 'handled' });
   }
   const replyText = typeof draft === 'string' ? draft : draft?.text;
@@ -2223,6 +2230,7 @@ async function draftNotificationReplyWorkUnit({
       notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
       failureKind: resourceFailure ? 'resource' : transientFailure ? 'transient' : 'content',
       failureReason: draftFailureReason,
+      firstPassOnly,
       failureDiagnostics: draft && typeof draft === 'object' ? {
         ...(draft.responseDiagnostics && typeof draft.responseDiagnostics === 'object' ? draft.responseDiagnostics : {}),
         ...(draft.draftDiagnostics && typeof draft.draftDiagnostics === 'object' ? draft.draftDiagnostics : {}),
@@ -2805,7 +2813,7 @@ export function createMoltbookNotificationSynchronizer({
         !notification?.acknowledgedAt && !notification?.retiredAt &&
         !notification?.expiredAt && !isNotificationReplyExpired(notification?.receivedAt, at)
       );
-      const recoverable = await pendingNotificationsNeedingRecovery(activeRecords, repository, at);
+      const recoverable = await pendingNotificationsNeedingRecovery(activeRecords, repository, at, firstPassOnly);
       const candidates = [];
       for (const item of recoverable) {
         if (item?.source !== 'moltbook-post-comment' ||
@@ -2828,7 +2836,7 @@ export function createMoltbookNotificationSynchronizer({
           linkedJob = await repository.getJob(item.replyJobId);
         }
         if (linkedJob?.state === 'held') {
-          const retry = inspectRejectedDraftRetry(linkedJob, at, item.receivedAt);
+          const retry = inspectRejectedDraftRetry(linkedJob, at, item.receivedAt, firstPassOnly);
           if (retry && !retry.allowed) continue;
         }
         candidates.push(item);
@@ -3251,7 +3259,7 @@ export function createMoltbookNotificationSynchronizer({
       );
 
       const pendingNotificationScanRecords = await pendingNotificationsNeedingRecovery(
-        pendingNotificationRecords, repository, checkedAt
+        pendingNotificationRecords, repository, checkedAt, firstPassOnly
       );
       let persistedRetryStates = [];
       let retryPostIds = [];
@@ -4132,7 +4140,8 @@ export function createMoltbookNotificationSynchronizer({
             pendingRecord,
             expiredReplyJobIds,
             summary,
-            getNotificationWritingContext
+            getNotificationWritingContext,
+            firstPassOnly
           });
         }
         if (summary.postScanBlocked) break;
