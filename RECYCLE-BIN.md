@@ -6780,3 +6780,11 @@ Both existing archive refs independently matched their source SHAs (2/2, zero mi
 - All ten selected existing source/archive pairs are identical (**10/10, zero SHA mismatches**). No new archive refs.
 - Preserve `docs/index-pr1240-head-20261224`: its live tip and existing working-head snapshot are exact, but it has a later tip than closed-unmerged PR #1245's archived PR head. Preserve `docs/isolated-runtime-gate-success-20261213` because #263/#264 are closed-unmerged. The four unmatched docs branches remain retained as documentation/evidence until a specific successor is proven. Merged PR branches #1242/#1217/#1221/#1264 already have exact snapshots.
 - No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
+
+
+## 2026-12-27T22:34:47.119Z UTC — docs/ branch audit, batch 3 (10 branches)
+
+- Ten documentation branches screened. Eight PR records were found: #1075, #1199, #268, #682, #1253, #380, #379 and #693. Two branches have no matching PR association: `docs/record-29-retained-candidates-20261224` and `docs/record-notification-budget-v279-20261218`; both remain retained.
+- All ten existing source/archive pairs independently matched exactly (10/10, zero SHA mismatches).
+- #1075, #1199, #268, #1253 and #380 are merged. #682, #379 and #693 are closed-unmerged; preserve their original branches and history. #379 and #380 are paired behaviour-release records; do not remove either merely because the v2 PR merged. #693 is an old version-262 deployment/watchdog record and is historical evidence, not a current release instruction.
+- No new archive refs, no original refs changed/deleted/rewritten, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
