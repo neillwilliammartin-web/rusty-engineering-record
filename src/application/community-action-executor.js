@@ -5,6 +5,7 @@ import { createPublicActionIntent, resolvePublicAction, PUBLIC_ACTION_MIN_GAP_MS
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
 import { getProfileCommentPacingHold } from '../domain/profile-comment-pacing.js';
 import { sanitiseCommentDraftEditorialReview } from '../content/writing-quality-spec.js';
+import { DISCUSSION_MAX_AGE_HOURS } from '../research/discussion-candidate-policy.js';
 import { hasUnverifiedCryptoPaymentInstruction } from '../content/moltbook-comment-draft.js';
 
 
@@ -379,6 +380,47 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   }
   if (!communityActions || typeof communityActions.submit !== 'function' || typeof communityActions.readback !== 'function') {
     return { status: 'safe-work-pending', reason: 'community-action-port-unavailable', publicWrites: 0, ordinaryCommentsSent: 0 };
+  }
+
+  if (!readbackOnly && job.kind === 'thread-participation' &&
+      !job.payload?.communityReservationKey) {
+    let candidateRecord = null;
+    if (!job.payload?.sourceCreatedAt && typeof storage.getResearchRecord === 'function') {
+      try {
+        candidateRecord = await storage.getResearchRecord('discussion-candidate:' + job.sourceId);
+      } catch (error) {
+        if (isD1DailyResourceLimitError(error)) throw error;
+        return {
+          status: 'safe-work-pending',
+          reason: 'discussion-freshness-read-unavailable',
+          publicWrites: 0, ordinaryCommentsAttempted: 0, ordinaryCommentsSent: 0
+        };
+      }
+    }
+    const sourceCreatedAt = job.payload?.sourceCreatedAt ??
+      candidateRecord?.sourceCreatedAt ?? job.scheduledAt ?? job.createdAt;
+    const sourceCreatedAtMs = Date.parse(sourceCreatedAt ?? '');
+    const observedAtMs = Date.parse(observedAt);
+    if (!Number.isFinite(sourceCreatedAtMs) || sourceCreatedAtMs > observedAtMs) {
+      const held = transitionJob(job, 'held', { reason: 'discussion-freshness-evidence-unavailable' });
+      await saveJob(held, storage, jobs);
+      return {
+        status: 'held', job: held, reason: held.reason,
+        publicWrites: 0, ordinaryCommentsAttempted: 0, ordinaryCommentsSent: 0
+      };
+    }
+    if (observedAtMs - sourceCreatedAtMs > DISCUSSION_MAX_AGE_HOURS * 60 * 60_000) {
+      const expired = transitionJob(job, 'failed', {
+        reason: 'discussion-expired',
+        nextAttemptAt: null
+      });
+      await saveJob(expired, storage, jobs);
+      return {
+        status: 'processed', job: expired, reason: 'discussion-expired',
+        discussionExpired: true,
+        publicWrites: 0, ordinaryCommentsAttempted: 0, ordinaryCommentsSent: 0
+      };
+    }
   }
 
   if (!readbackOnly && job.kind === 'thread-participation') {
