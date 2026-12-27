@@ -1,3 +1,14 @@
+# Archive record — 2026-12-27T01:33:00Z
+
+- **Source branch:** `fix/rusty-reuse-profile-check-same-wake-final-20261227` (original ref retained; no deletion).
+- **Exact archived commit:** `1b9afbb86b56c34f13292eac1beea5cf7e1aed22`.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-reuse-profile-check-same-wake-final-20261227-1b9afbb`.
+- **Related PR:** duplicate PR #1447 closed without merge. Its core profile-check handoff fix was already merged in PR #1443 as `01fbfa3fc048552ac9cc93ced71c58d97cbee7fb` and released by controlled run #52037535132. The single remaining consolidated follow-up is PR #1445.
+- **Content:** additional wake-slot propagation and same-wake profile-check fixture refinements, plus an overlapping report-evidence test. Superseded by the already-merged profile-check fix and the broader PR #1445 report-evidence regression.
+- **Disposition:** duplicate candidate closed and exact SHA snapshot archived. Original source branch and commit remain intact. No production D1 writes/migration, public activity, challenge replay, synthetic heartbeat, or protected evidence resource was altered by this archive action.
+
+---
+
 # Archive record — 2026-12-27T01:25:00Z
 
 - **Source branch:** `fix/reuse-profile-check-summary-across-public-continuations-20261227` (original ref retained; no deletion).
