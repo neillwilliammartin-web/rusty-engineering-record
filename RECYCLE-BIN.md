@@ -3511,3 +3511,11 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - The retained source branch `fix/rusty-public-readback-reserve-preflight-20261227` has advanced to `d01cbdb7bdf57c4e98b476f6839b38efe46b8dfc` with the separate, unmerged workflow-counter carry fix (shared state-merge helper, continuation handoff and regression tests). This work is intentionally not part of the PR #1457 archive snapshot.
 - PR #1457 merged as `9d51e35c1a994937f332689f2202eb7edce02fb4`; controlled release workflow subsequently deployed Worker v465. The archive record remains an exact snapshot of the merged PR head, not the later source-branch tip.
 - **Disposition:** preserve both the exact merged archive and the advanced source branch. Do not archive the current source tip while its counter-carry fix remains in flight. No branch deletion, movement, rewrite or force-update.
+
+
+## Update — 2026-12-27T03:52:05.409Z — PR #1458 follow-up branch advanced
+
+- The retained source branch `fix/rusty-public-readback-reserve-preflight-20261227` has advanced again by normal fast-forward commits and now points to `cbab7f0a554a7f96d06a45b8e31be49e528fbe8f`, the current head of the sole open draft PR #1458.
+- The archived PR #1457 snapshot remains pinned to `aec14368c4a273732e793ff5b0e628d92053cae7`; the archive ref is unchanged. The active follow-up branch must not be archived or deleted while PR #1458 remains in flight.
+- The prior correction's `aa726...` SHA records the earlier intermediate tip only. The current follow-up is preserved at `cbab7f...`.
+- No original branch was deleted, rewritten or force-updated.
