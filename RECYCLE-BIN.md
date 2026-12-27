@@ -6817,3 +6817,23 @@ The preceding batch-4 entry contains a counting typo: it says “Eight PR associ
 - All ten existing source/archive comparisons passed exact identity (**10/10, zero SHA mismatches**). No new archive refs.
 - Preserve #1211's closed-unmerged original. #1222 and #1224 are merged and already have exact snapshots. The seven unmatched documentation/index branches remain retained pending exact successor/equivalence proof; their exact archive snapshots are evidence, not a deletion instruction.
 - No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
+
+
+## 2026-12-27T22:36:05.699Z UTC — docs/ branch audit batch 3 (read-only)
+
+Ten further docs/ branches were screened:
+
+| Branch | PR / current disposition |
+|---|---|
+| docs/lifecycle-review-13-ancestor-candidates-20261224 | PR #1240 closed unmerged; live branch still equals the exact PR head and its archive snapshot. Preserve the original lifecycle-review evidence. |
+| docs/list-13-zero-unique-candidates-20261224 | PR #1239 merged; exact archive verified. |
+| docs/live-ops-checkpoint-20261213 | PR #193 merged; exact archive verified. |
+| docs/manual-only-release-handbook-correction-20261213 | PR #266 merged; exact archive verified. |
+| docs/manual-only-release-runbook-20261213 | PR #265 merged; exact archive verified. |
+| docs/notification-reply-quality-v6-20261218 | PR #752 merged; exact docs archive verified. |
+| docs/postmerge-archive-reconcile-696-20261224 | PR #1292 merged; exact archive verified. |
+| docs/readme-branch-status-20261223 | No exact PR association; exact archive verified. Register shows main is 221 commits ahead with zero branch-only commits; retain the documentation checkpoint. |
+| docs/reconcile-89th-archive-ref-20261224 | PR #1204 merged; exact archive verified. |
+| docs/reconcile-93-archive-refs-20261224 | PR #1206 closed unmerged; live branch equals exact PR head and archive snapshot. Preserve the closed-unmerged archive-index work. |
+
+All ten existing archive/source comparisons passed: **10/10 identical, zero mismatches**. Both closed-unmerged PR branches remain preserved. No new archive refs were created and no original refs changed or deleted.
