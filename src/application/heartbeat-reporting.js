@@ -901,8 +901,9 @@ export function buildHeartbeatReport({
     return totals;
   }, {});
   const workflowPublicActionEvents = normalizedEvents
-    .filter(event => event.details?.workflow === true && event.details?.workflowSummary &&
-      typeof event.details.workflowSummary === 'object' && !Array.isArray(event.details.workflowSummary))
+    .filter(event => event.type === 'heartbeat-report-updated' ||
+      (event.details?.workflow === true && event.details?.workflowSummary &&
+        typeof event.details.workflowSummary === 'object' && !Array.isArray(event.details.workflowSummary)))
     .flatMap(event => {
       const nestedEvents = [];
       if (event.details?.publicActionEvent && typeof event.details.publicActionEvent === 'object' &&
@@ -1598,12 +1599,16 @@ export function buildHeartbeatReport({
     }));
   const workflowPublicActionHistory = Array.isArray(workflowSummary?.publicActionEvidenceHistory)
     ? workflowSummary.publicActionEvidenceHistory : [];
-  const lastAttemptedWorkflowAction = workflowPublicActionHistory
-    .filter(item => item?.attempted === true).at(-1);
+  const lastAttemptedWorkflowAction = workflowPublicActionEvents
+    .filter(event => event.type === 'public-action-attempted' ||
+      event.details?.attempted === true || Number(event.details?.publicWrites) > 0).at(-1);
+  const lastAttemptedWorkflowJobId = lastAttemptedWorkflowAction?.details?.jobId ??
+    lastAttemptedWorkflowAction?.details?.actionId ?? null;
   const reportWorkflowSummary = workflowSummary ? {
     ...structuredClone(workflowSummary),
-    publicActionJobId: lastAttemptedWorkflowAction?.jobId ??
-      (workflowPublicActionHistory.length ? null : workflowSummary.publicActionJobId ?? null)
+    publicActionJobId: lastAttemptedWorkflowJobId ??
+      (workflowPublicActionHistory.length || workflowPublicActionEvents.length
+        ? null : workflowSummary.publicActionJobId ?? null)
   } : null;
   const report = {
     heartbeatId: heartbeatId.trim(),
