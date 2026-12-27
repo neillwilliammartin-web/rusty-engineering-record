@@ -4005,3 +4005,23 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Disposition:** exact branch-tip snapshot preserved and verified. Original branch retained; no deletion or rewrite.
 
 - **Safety:** These are repository-history-only operations. No Worker deployment, D1/KV changes, live Workflow action, synthetic heartbeat, Moltbook public action, paid service or secret change.
+
+
+# Archive record — 2026-12-27T05:42:22Z
+
+- **Source branch:** `fix/rusty-workflow-registration-cleanup-20261222` (original ref retained).
+- **Exact archived branch-tip commit:** `1552f6be4a5f948c233649b14424fac9c2a0455d`.
+- **Related PR:** #972 merged at 2026-12-22T13:07:08Z as `d69d6116dcc584e2b198eddfe3b0189343d94000`. The exact source tip is the parent of that merge commit; comparison confirms zero source-only commits.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-workflow-registration-cleanup-20261222-1552f6be`.
+- **Disposition:** the merged cleanup change is preserved at its exact branch tip. Archive ref was read back at the same SHA. Original branch retained unchanged; no deletion, rewrite, deployment, D1 change or public Moltbook action.
+
+# Branch reconciliation note — 2026-12-27T05:42:22Z
+
+- **Duplicate archive aliases:** exact SHA-suffixed archive refs were created for `fix/rusty-workflow-activation-timestamp-scope-20261223` (`c9e2b16558be8ccd07752ad3765cbde2ea639cba`) and `fix/rusty-workflow-api-optional-metadata-20261223` (`82c14922d0fae50a6b2788fe2a216faefcdd5187`). Earlier archive refs without the SHA suffix already pointed to those same exact commits and were already listed in this register. Both old and new refs have now been independently verified; the new refs are redundant aliases, not new source changes. No ref was deleted.
+- **Protected, not archived:** `fix/rusty-workflow-activation-timestamp-release-20261223` (`d475318f564db6546ee59c1deac14682c5982fbd`) contains six commits not contained by merged PR #1026 and includes additional release/reserve verification and tests.
+- **Protected, not archived:** `fix/rusty-workflow-binding-readback-jq-20261223` (`bedc65d0ad71b76e1b0ece5a7888bf3de2f3dc5a`) contains seven commits not contained by the later release-trigger merge; it changes the guarded release workflow, release marker and executable jq regression coverage.
+- **Protected, not archived:** `fix/unavailable-readback-isolation-and-workflow-failure-report-20261224` (`de7e5d91637cdb2ea2528630fad8f29567b1ff27`) retains additional reservation-identity regression coverage not proven equivalent in the later merged reporting work.
+- **Protected, not archived:** `fix/verified-workflow-incidents-20261225` (`90cc9a4d97724a88c12ea9428c3e996bf7094519`) contains additional exact failed-step and CPU evidence checks beyond the six incident entries later merged; preserve as historical safety evidence.
+- **Protected, not archived:** `fix/structured-runtime-error-codes-20261220` (`bbb7e0f51d152f11b81a0e78df7f0c0f2ba0c755`) is carried into still-unmerged PR #913; do not treat its closure as merged approval.
+- **Protected, not archived:** the branch tips for PRs #1003, #1005, #1343 and #1354 each contain extra release-workflow or runtime/reporting changes beyond their merged PR commits. Keep until those tails are reconciled individually.
+- **Disposition:** all protected source refs remain untouched. No live production, D1, Worker, Workflow, Cron or Moltbook activity changed.
