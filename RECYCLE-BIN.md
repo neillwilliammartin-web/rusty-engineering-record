@@ -1,3 +1,15 @@
+# Recycle-bin archive entry — 2026-12-27T13:39:12Z UTC
+
+PR #1500 was closed unmerged as superseded because its candidate raised the protected Workers Observability row-read ceiling from 1,000,000 to 1,250,000. Its exact PR-head SHA is snapshotted at the archive ref below. The original source branch remains unchanged; no deletion, movement, force-update or rewrite was performed.
+
+| PR | Original source branch | Exact archived SHA | Archive ref | Disposition |
+|---|---|---|---|---|
+| #1500 | `fix/observability-exact-slot-read-budget-20261227` | `91061d93ea087b06d32812f4f84ccd5a218333b9` | `archive/recycle-bin/2026-12/pr-1500-observability-budget-91061d93` | Closed unmerged; the 1.25M row-limit relaxation was rejected. Superseded by the exact Workflow-start one-second lookup using the existing 1M-row / 50MB guard. Preserve original branch/ref. |
+
+Archive-ref verification: both the original source ref and archive ref independently resolve to `91061d93ea087b06d32812f4f84ccd5a218333b9`. No production Worker/Workflow/Cron/D1/KV resource or public Moltbook activity was changed by this archive action.
+
+---
+
 # Recycle-bin archive entry — 2026-12-27T12:41:50.973Z UTC
 
 PR #1498 is merged and its release is live. Its exact tested PR-head SHA is snapshotted at the archive ref below. The original source branch remains unchanged; no deletion, movement, force-update or rewrite was performed.
