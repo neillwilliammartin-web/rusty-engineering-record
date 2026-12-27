@@ -1572,3 +1572,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: replace the full-48-hour retry path with two adjacent 24-hour scheduled CPU queries. Require exactly 48/48 in each half before merging, then retain the original 96-slot uniqueness, Worker identity, success status, Cron schedule, timestamp and CPU threshold checks. The 48-hour lookback and all 96 natural slots remain mandatory. No retry loop or sample substitution.
 - The first PR #1474 attempt failed one stale test assertion (2,500/2,501 passed); the branch's latest follow-up commit corrected the expected error wording. This clean PR is based on the current release head and carries that corrected regression.
 - No Worker runtime code, D1/KV schema or data, Cron/Workflow, model, secret, account plan, public action or research budget changes. No direct upload, synthetic heartbeat, restart or pause. Controlled release must rerun every exact-SHA, artifact, offline CPU, Free/D1, no-write, idle, staging, promotion and final readback gate.
+
+
+## 2026-12-27T09:20:13.070Z — targeted Cloudflare read for missing scheduled Cron slot
+
+- PR #1476's controlled release failed before upload at the first 24-hour CPU partition: CI returned 47/48. The connected Cloudflare read of the exact same window returned 48/48 unique successful records; the adjacent 24-hour window also returned 48/48.
+- The release verifier now computes the exact missing expected scheduled minute from the 47 actual rows. It may issue one narrow read-only Cloudflare query around that missing slot (±30 minutes), capped at four missing slots per partition. It accepts only exactly one actual record whose scheduled minute matches the missing slot; that row must still pass the original full-window datetime, script name, success status, exact Cron and CPU-value checks.
+- Zero or multiple targeted matches, ambiguous missing slots, GraphQL errors, overfull rows, duplicates or any final 96/96 mismatch still fail closed. No synthetic data, tolerance, alternate token/source, wider accepted window, threshold change or deployment bypass.
+- Offline regression covers one-row recovery, zero-match failure, duplicate-match failure and GraphQL-error stop. Production remains v471 / 100%; no live mutation.

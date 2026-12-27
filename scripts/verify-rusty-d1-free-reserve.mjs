@@ -447,6 +447,80 @@ async function requestCloudflareJson(fetchImpl, url, options, label) {
   return response.json();
 }
 
+async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountId, window, windowNumber, response) {
+  const errors = response?.errors;
+  requireCondition(errors == null || (Array.isArray(errors) && errors.length === 0),
+    `Cloudflare scheduled CPU analytics window ${windowNumber} returned GraphQL errors; Free-reserve check fails closed.`);
+  const accounts = response?.data?.viewer?.accounts;
+  requireCondition(Array.isArray(accounts) && accounts.length === 1,
+    `Cloudflare scheduled CPU analytics window ${windowNumber} did not return exactly one account.`);
+  const groups = accounts[0]?.workersInvocationsScheduled;
+  requireCondition(Array.isArray(groups),
+    `Cloudflare scheduled CPU analytics window ${windowNumber} omitted the Cron history.`);
+  const expectedSlots = expectedNaturalCronSlots(window.from, window.to);
+  if (groups.length >= expectedSlots.size) return response;
+
+  const receivedSlots = new Set(groups.flatMap(group => {
+    const scheduledTimestamp = Date.parse(group?.scheduledDatetime ?? '');
+    return Number.isFinite(scheduledTimestamp) ? [Math.floor(scheduledTimestamp / 60_000)] : [];
+  }));
+  const missingSlots = [...expectedSlots].filter(slot => !receivedSlots.has(slot));
+  requireCondition(missingSlots.length === expectedSlots.size - groups.length && missingSlots.length <= 4,
+    `Cloudflare scheduled CPU analytics window ${windowNumber} returned ${groups.length}/${expectedSlots.size} rows but ${missingSlots.length} uniquely recoverable expected slots; missing slots: ${missingSlots.map(slot => new Date(slot * 60_000).toISOString()).join(', ') || 'unknown'}. Free CPU compliance cannot be verified.`);
+  console.info(`[rusty-release] scheduled CPU window ${windowNumber}: received ${groups.length}/${expectedSlots.size}; targeted lookup required for ${missingSlots.map(slot => new Date(slot * 60_000).toISOString()).join(', ')}.`);
+
+  const recoveredGroups = [...groups];
+  for (const slot of missingSlots) {
+    const scheduledAt = slot * 60_000;
+    const lookupStart = new Date(scheduledAt - 30 * 60_000).toISOString();
+    const lookupUntil = new Date(scheduledAt + 30 * 60_000).toISOString();
+    const lookupResponse = await requestCloudflareJson(fetchImpl, url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        query: SCHEDULED_CPU_ANALYTICS_QUERY,
+        variables: {
+          accountTag: accountId.trim(),
+          cpuStart: lookupStart,
+          cpuUntil: lookupUntil
+        }
+      })
+    }, 'targeted scheduled Worker CPU lookup');
+    const lookupErrors = lookupResponse?.errors;
+    requireCondition(lookupErrors == null || (Array.isArray(lookupErrors) && lookupErrors.length === 0),
+      `Targeted Cloudflare CPU lookup for ${new Date(scheduledAt).toISOString()} returned GraphQL errors; Free-reserve check fails closed.`);
+    const lookupAccounts = lookupResponse?.data?.viewer?.accounts;
+    requireCondition(Array.isArray(lookupAccounts) && lookupAccounts.length === 1,
+      `Targeted Cloudflare CPU lookup for ${new Date(scheduledAt).toISOString()} did not return exactly one account.`);
+    const lookupGroups = lookupAccounts[0]?.workersInvocationsScheduled;
+    requireCondition(Array.isArray(lookupGroups),
+      `Targeted Cloudflare CPU lookup for ${new Date(scheduledAt).toISOString()} omitted scheduled records.`);
+    const matches = lookupGroups.filter(group => {
+      const timestamp = Date.parse(group?.scheduledDatetime ?? '');
+      return Number.isFinite(timestamp) && Math.floor(timestamp / 60_000) === slot;
+    });
+    requireCondition(matches.length === 1,
+      `Targeted Cloudflare CPU lookup for missing slot ${new Date(scheduledAt).toISOString()} returned ${matches.length} matching actual records; exactly one is required.`);
+    recoveredGroups.push(matches[0]);
+    console.info(`[rusty-release] targeted scheduled CPU lookup for ${new Date(scheduledAt).toISOString()}: 1/1 actual record recovered.`);
+  }
+  requireCondition(recoveredGroups.length === expectedSlots.size,
+    `Targeted Cloudflare CPU lookup did not restore the complete ${expectedSlots.size}-slot window.`);
+  return {
+    ...response,
+    data: {
+      ...response.data,
+      viewer: {
+        ...response.data.viewer,
+        accounts: accounts.map(account => ({
+          ...account,
+          workersInvocationsScheduled: recoveredGroups
+        }))
+      }
+    }
+  };
+}
+
 function mergeScheduledCpuAnalytics(accountAnalyticsResponse, scheduledCpuResponses, scheduledCpuWindows) {
   const accountErrors = accountAnalyticsResponse?.errors;
   requireCondition(accountErrors == null || (Array.isArray(accountErrors) && accountErrors.length === 0),
@@ -1318,15 +1392,24 @@ export async function runCloudflareFreeReserveCheck({
     { from: cpuMidpoint, to: cpuUntil }
   ];
   const scheduledCpuResponses = [];
-  for (const window of scheduledCpuWindows) {
-    scheduledCpuResponses.push(await requestCloudflareJson(fetchImpl, CLOUDFLARE_API_BASE + '/graphql', {
+  for (const [index, window] of scheduledCpuWindows.entries()) {
+    const response = await requestCloudflareJson(fetchImpl, CLOUDFLARE_API_BASE + '/graphql', {
       method: 'POST',
       headers,
       body: JSON.stringify({
         query: SCHEDULED_CPU_ANALYTICS_QUERY,
         variables: { accountTag: accountId.trim(), cpuStart: window.from, cpuUntil: window.to }
       })
-    }, 'scheduled Worker CPU analytics'));
+    }, 'scheduled Worker CPU analytics');
+    scheduledCpuResponses.push(await recoverMissingScheduledCpuSlots(
+      fetchImpl,
+      CLOUDFLARE_API_BASE + '/graphql',
+      headers,
+      accountId,
+      window,
+      index + 1,
+      response
+    ));
   }
   const graphqlResponse = mergeScheduledCpuAnalytics(
     accountAnalyticsResponse,
