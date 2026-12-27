@@ -1,3 +1,8 @@
+## RUSTY-20261227-025 — 2026-12-27T02:54:20Z — make stale heartbeat fixture immutable and evidence-free
+
+- **CI finding:** the stale-discussion regression now reached its intended path but the test attempted to mutate a frozen domain job to remove its synthetic source timestamp.
+- **Decision:** construct that fixture with `sourceCreatedAt: null` from the outset, preserving the immutable job contract and exercising the persisted-candidate lookup as intended.
+- **Safety:** test-only correction; production freshness enforcement remains unchanged. No D1 writes, public activity, or deployment.
 ## RUSTY-20261227-025 — 2026-12-27T02:55:20Z — correct two stale discussion fixture assumptions
 
 - **CI finding:** one stale-discussion test still used the old `listOpenJobs` path while the engine now refreshes via `listDueJobs`; a separate Workflow handoff fixture lacked the source thread creation timestamp required by the new freshness gate.
