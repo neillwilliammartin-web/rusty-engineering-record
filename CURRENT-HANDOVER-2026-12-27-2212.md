@@ -921,3 +921,14 @@ Continue the docs/ family with the next ten branches after docs/rusty-v430-rss-w
 ## Next safe step
 
 Continue the docs/ family with the next ten branches after docs/v350-current-handover-reconciled-2026-12-23 on the 74-result page at cursor MzAw. Keep old release records historical only and preserve all closed-unmerged branches.
+
+
+## 2026-12-27T22:46:40Z UTC — docs/ recycle-bin control and index audit, batch 16
+
+- Ten docs branches screened; ten current source/archive pairs matched exactly. No new archive refs.
+- #1210/#1219/#1158/#1149/#1200 merged. #1161/#1156 closed-unmerged; preserve originals. The current docs/recycle-bin-alias-count branch has a unique tail: 11 ahead of #1161, 17 ahead of #1158, and 25 ahead / 4 behind #1156. Its exact current archive snapshot does not retire that history.
+- RECYCLE-BIN.md updated and read back. No original-ref changes or production/public actions.
+
+## Next safe step
+
+Continue the docs/ family from cursor MjYw for the recycle-bin index subfamily, while reconciling with the parallel docs audit already progressing on the later cursor MzAw page. Avoid duplicate scans or conflicting register writes; preserve unique tails and closed-unmerged evidence.
