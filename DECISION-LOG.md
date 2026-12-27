@@ -1,3 +1,10 @@
+## PR #1461 validation checkpoint — 2026-12-27T08:37:48Z
+
+- The two legacy `research-cycle.test.js` assertions have now been updated to assert that a no-progress candidate is durably deferred (or a missing candidate safely resolved) before the work unit checkpoints.
+- The coordinator now aggregates the bounded `discussionCandidatesDeferred` count and a safe reason-count map; a regression covers multiple reasons.
+- On prior head `22ea443a2e0e3ef2857a418bd0b748656df3ec59`, first-pass writing, offline verification and offline CPU profile passed; Source CI and fast feedback were cancelled, not passed. The new commit is documentation-only and exists to record this state before a clean exact-head validation run.
+- No production runtime, D1/KV data, public activity, challenge state, Cron, Workflow or deployment was changed. PR #1461 remains unmerged and must not be deployed without all current gates passing.
+
 ## PR #1461 — aggregate candidate deferral diagnostics — 2026-12-27T08:35:24Z
 
 - Source review found that `compactResearchStepDiagnostics` retained the new `discussionCandidatesDeferred` count and reason, but `aggregateResearchStepDiagnostics` did not forward either field into the final Workflow report.
