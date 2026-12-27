@@ -2427,3 +2427,16 @@ Continue root-level `rusty-` after `rusty-first-pass-editorial-alignment-2026121
 ## Next safe step
 
 Continue candidate/ from the next branch after candidate/separate-release-monitor-lock-20261223: candidate/single-source-offline-validation-20261213, then split-public-activity-schedule, stale-reservation-scope, sync-automatic-release-gate, sync-isolated-runtime-default, two-claw-scalar-total-ellipsis, two-state-online-offline, use-original-allowance-lock-date, v121-pr149-gate-handover and validate-auto-exact-release-main. Re-read RECYCLE-BIN.md and this handover first. Keep PR #1503's D1 gate separate.
+
+
+## 2026-12-27T23:54:56.322Z UTC — root-level `rusty-` branch cleanup, batch 10
+
+- Screened ten branches after `rusty-cpu-diagnostics-main-20261223`; all ten source/archive refs independently re-read at exact matching SHA.
+- Merged PRs #678/#665/#48/#80/#6/#625. #1044 is closed unmerged with two commits unique beyond its PR head. #80 is merged but its current branch tip also has two post-merge commits; preserve both unique tails.
+- No-PR branches: cpu-preflight, d1-migration and deterministic-verification-fallback; all remain protected.
+- RECYCLE-BIN.md batch-10 record committed and read back: 7ee25f4df4487143d565fd9626637649ed163bed.
+- No new archive refs or original-ref changes; no production, Cloudflare, D1/KV, Worker, Workflow, synthetic heartbeat, challenge replay or public Moltbook activity.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-discussion-context-isolation-20261217` with the next ten source branches. Retain merged branches with unique post-merge tails; keep no-PR and closed-unmerged branches protected.
