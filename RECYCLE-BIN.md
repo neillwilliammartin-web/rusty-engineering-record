@@ -7178,3 +7178,10 @@ Ten further docs/ branches were screened:
 | docs/recycle-bin-49-ref-index-20261224 | PR #1182 merged; exact archive verified. |
 
 All ten existing archive/source comparisons passed: **10/10 identical, zero mismatches**. Closed-unmerged #1163/#1171 remain preserved. Protect the unique live tail on the #1169/#1173/#1174 shared branch. No new archive refs were created and no original refs changed or deleted.
+
+
+## 2026-12-27T22:48:07.471Z UTC — docs/ branch audit, batch 12 (10 branches)
+
+- Ten v356–v359 release/handover and Control Board documentation branches screened. All ten existing source/archive pairs matched exactly (10/10, zero SHA mismatches).
+- PR associations: #1113, #1126, #1115, #1129, #1120, #1128 and #1130. Four merged (#1113, #1126, #1115, #1120, #1130 = five merged); two closed-unmerged (#1129 and #1128) remain protected. Three branches have no exact PR association confirmed: v356 release handover, v359 release-pending handover and final-retirement-controls verification; preserve pending content/supersession review.
+- No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
