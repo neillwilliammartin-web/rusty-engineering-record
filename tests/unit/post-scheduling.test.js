@@ -148,6 +148,44 @@ test('a queued prepared post is promoted to running so the durable submission se
   assert.equal(repository.slots.get(slot.key).state, 'running');
 });
 
+
+test('an already-running prepared post stays in the submission selector instead of becoming held', async () => {
+  const localDate = '2026-12-27';
+  const slot = createDailyPostSlots(localDate).find(item => item.name === 'provocative-opinion');
+  const jobId = 'scheduled-post:' + slot.key;
+  const existingJob = createJob({
+    id: jobId, idempotencyKey: 'post-slot:' + slot.key, priority: 1,
+    state: 'running', reason: 'intent-saved; awaiting public result', kind: 'post',
+    sourceId: slot.key, payload: { text: 'The prepared 12:00 post.', postSlotKey: slot.key },
+    scheduledAt: slot.scheduledAtUtc, createdAt: '2026-12-27T12:16:00.000Z'
+  });
+  const savedIntent = {
+    id: jobId, idempotencyKey: existingJob.idempotencyKey, kind: 'post',
+    sourceId: slot.key, payload: existingJob.payload, createdAt: '2026-12-27T12:16:01.000Z'
+  };
+  const marker = {
+    actionId: jobId, jobId, idempotencyKey: existingJob.idempotencyKey,
+    state: 'prepared', startedAt: null, receipt: null, receiptSavedAt: null,
+    resolutionState: null, completedAt: null, usageReservationId: null
+  };
+  const repository = createRepository({
+    existingSlots: [{ ...slot, state: 'running' }],
+    existingJobs: [existingJob],
+    existingIntents: [savedIntent],
+    existingSubmissions: [marker]
+  });
+
+  await ensureDailyPostJobs({
+    repository, at: '2026-12-27T12:30:00.000Z',
+    liveStartedAt: '2026-12-27T00:00:00.000Z'
+  });
+
+  assert.equal(repository.jobs.get(jobId).state, 'running');
+  assert.equal(repository.jobs.get(jobId).reason, 'intent-saved; awaiting public result');
+  assert.equal(repository.slots.get(slot.key).state, 'running');
+  assert.deepEqual(repository.intents.get(jobId), savedIntent);
+});
+
 test('a started public-action marker is never requeued by scheduled-post recovery', async () => {
   const localDate = '2026-12-27';
   const slot = createDailyPostSlots(localDate).find(item => item.name === 'participation');
