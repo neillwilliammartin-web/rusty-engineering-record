@@ -1343,3 +1343,15 @@ Continue fix/ from cursor MzUw in another ten-branch batch. Preserve the quality
 ## Next safe step
 
 Continue fix/ after fix/rusty-release-handoff-workflow-call-20261216 on cursor NTEw. Preserve the CI2 two-commit tail, closed-unmerged release candidates and the no-PR workflow-version branch; do not deploy historical release workflow candidates.
+
+
+## 2026-12-27T23:04:05Z UTC — fix/ verification and workflow evidence audit
+
+- Ten branches screened; all ten current tips have exact archive snapshots.
+- #1028/#933/#1098/#319 merged and exact to PR heads; usage-model branch is exact merged-commit evidence. #1325 closed-unmerged with +2 unique tail; #321 closed-unmerged with +1 tail; #1118/#1123/#1099 closed-unmerged and retained.
+- Corrected stale claims: #1098 and #319 have no current source-only tails. No new archive refs or original-ref mutations.
+- No production/public activity.
+
+## Next safe step
+
+Continue the fix/ page at cursor NTEw from index 10 onward; skip archive/recycle-bin entries at the end of the page. Keep #1325/#321 unique tails and all closed-unmerged work protected.
