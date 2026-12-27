@@ -474,3 +474,15 @@ Continue the docs/ family from cursor MTEw with another bounded batch. For each 
 - Supplemental PR mapping for the ten-branch batch: #743, #1283, #1312, #1227, #1287, #1104, #338 and #1083. Eight source/archive pairs matched exactly.
 - #1227 and #1104 are closed-unmerged. #1283 and #1083 have unique current documentation tails of three and one commits beyond their PR heads respectively; protect both. The two branches without PRs remain protected.
 - Full details are in the timestamped RECYCLE-BIN.md entry. No new archive refs or original-ref changes.
+
+
+## 2026-12-27T22:32:26.709Z UTC — candidate/ audit sample 6 reconciled after concurrent documentation update
+
+- The page-6 candidate sample 6 entry was already present in RECYCLE-BIN.md after a concurrent repository update; fresh readback confirmed it. Ten archive/source comparisons were 10/10 identical, with no new archive refs or original-ref changes.
+- Preserve closed-unmerged candidates, the two-commit #959 tail, the unique commenting/workflow branch, and the two-commit Workflow/runtime-test tail beyond merged PR #1327. The final-20261224 branch now points at the later #1327 merged head; both the earlier #1322 PR head and later branch head remain represented by exact snapshots.
+- The handover had also been updated concurrently with docs/ audit checkpoints. Those entries were retained; this checkpoint appends without replacing or reconciling away the newer docs/ work.
+- PR #1503 remains open, draft and unmerged at exact head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action.
+
+## Next safe step
+
+Resume the docs/ audit from the recorded cursor MTEw, in small batches. Preserve handovers, audit evidence, unique documentation tails and closed-unmerged branches; verify exact archive refs before any retirement decision.
