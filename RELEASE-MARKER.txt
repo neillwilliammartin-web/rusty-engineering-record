@@ -1,3 +1,13 @@
+## 2026-12-27T09:18:12.908Z UTC — partitioned CPU history with bounded per-window retries
+
+PR #1476's controlled release run #52086531698 failed before upload when the second 24-hour scheduled CPU query returned 47/48 rows. Independent read-only queries for the same two windows returned 48/48 unique successful slots in each. The exact slot missing from the release runner response remains unknown.
+
+This candidate keeps the two adjacent 24-hour windows and adds up to five total reads, 30 seconds apart, only for an incomplete window. Each attempt and the final strict evaluator report exact window and missing/duplicate slot diagnostics. Each half must still contain all 48 expected natural :15/:45 slots, and the combined 48-hour history must still contain all 96 unique slots.
+
+No 47/48 tolerance, sample fabrication/substitution, CPU threshold, 10-minute ingestion boundary, Cloudflare Free/D1 reserve, no-write/migration, idle, binding, traffic or Cron gate change. This retry is confined to a read-only Cloudflare GraphQL query transported via HTTP POST; it does not permit retrying Moltbook public POSTs or one-use verification submissions. No Worker runtime or production state changes. Controlled release only on the exact owner-merged SHA; no manual rerun, direct upload or bypass. Production remains v471 until independent post-release readback confirms otherwise.
+
+---
+
 ## 2026-12-27T09:04:21Z — bounded retry for incomplete dedicated Cron CPU analytics
 
 **Latest controlled release attempt:** run #52084881598 passed exact merge-commit checks, Source CI, first-pass writing and offline CPU profile, then stopped before upload at the scheduled Cron CPU-history completeness check. PR #1466's query split did not eliminate the incomplete/invalid response from the GitHub runner. The exact received count was not logged by that run; a separate connected read-only query returned 96/96 successful natural slots, but that is not a substitute for the runner's own result.
