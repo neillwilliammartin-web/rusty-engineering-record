@@ -349,7 +349,7 @@ export const FREE_PLAN_LIMITS = Object.freeze({
   workerCpuLimitMs: 10,
   workerCronCpuP95WorkingLimitMs: 10,
   workerCronCpuLookbackHours: 48,
-  workerCronCpuIngestionDelayMinutes: 10,
+  workerCronCpuIngestionDelayMinutes: 30,
   workflowCpuLookbackHours: 6,
   workflowStepsPerDay: 3_000,
   workflowStepsWorkingLimit: 2_400,
@@ -1375,9 +1375,8 @@ export async function runCloudflareFreeReserveCheck({
   const since = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())).toISOString();
   const until = date.toISOString();
   // Cloudflare's scheduled-invocation analytics can lag the most recent Cron.
-  // End the 48-hour CPU window ten minutes behind wall-clock time so the
-  // newest scheduled slot has time to appear; daily account totals still use
-  // the current 'until' timestamp above.
+  // Keep a conservative 30-minute ingestion buffer; daily account totals still
+  // use the current 'until' timestamp above. The 48-hour history remains exact.
   const { cpuStart, cpuUntil } = minuteAlignedCpuWindow(date);
   const workflowCpuStart = new Date(Date.parse(cpuUntil) -
     FREE_PLAN_LIMITS.workflowCpuLookbackHours * 60 * 60 * 1000).toISOString();
