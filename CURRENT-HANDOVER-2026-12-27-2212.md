@@ -424,3 +424,15 @@ After GitHub access is healthy, resume the `feat/` branch family from the next c
 ## Next safe step
 
 Continue with the `perf/` family in small batches after finishing the already-screened `test/` family. Preserve offline evidence and any in-flight diagnostics.
+
+
+## 2026-12-27T22:30:19.010Z UTC — candidate/ branch audit sample 5
+
+- Ten more candidate branches screened; all ten existing archive/source comparisons passed exact SHA verification (10/10).
+- Preserve both isolated-D1 proof branches, the historical 55/15 policy evidence, closed-unmerged isolated-config and notification-queue guards, the 15-alias shared-head group, and both distinct saved-draft revalidation paths. PR #1146's source is already behind production and its existing snapshot remains under archive-only owner direction.
+- Findings appended to RECYCLE-BIN.md and read back. No new archive refs or original-ref changes.
+- PR #1503 remains open, draft and unmerged at exact head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action.
+
+## Next safe step
+
+Continue the candidate/ family in bounded batches. Keep all unique historical and closed-unmerged work preserved even when an exact archive snapshot exists.
