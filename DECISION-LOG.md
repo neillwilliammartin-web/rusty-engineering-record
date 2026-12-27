@@ -1562,3 +1562,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: keep the production branch untouched while a single marker PR is prepared from the current exact head. It includes the honest audit record and a new RELEASE-MARKER entry; the owner-approved merge will provide a new exact head and trigger all controlled gates again. No manual dispatch, force-push, rollback, upload or gate bypass.
 - Candidate validation remains PASS on tested head `7d52b4053a468d825131eb6d47482f09fd94855c`: full 2,500-test Source CI, offline CPU profile, offline verification and first-pass writing. Merge-SHA Source CI/first-pass writing passed. Production release remains NOT DEPLOYED; last verified production is v471.
 - Recorded at `2026-12-27T08:46:41.794Z`.
+
+
+## 2026-12-27T09:12:08.028Z — retry-plus-chunked CPU history candidate
+
+- Controlled release #52085762355 ran the new bounded read-only retry from PR #1473 and still reported `95 valid samples out of 96` on all three attempts. No upload or production mutation occurred; D1 reserve passed. Production remains v471.
+- PR #1466's query separation remains correct, but a single 48-hour scheduled CPU query still returns incomplete data under the release token. The exact missing slot is not yet known; the previous error did not report it.
+- Decision: preserve PR #1473's bounded retry and count diagnostics, then request the same 48-hour history in two non-overlapping 24-hour chunks (48 slots each). Increase analytics ingestion delay from 10 to 30 minutes so the newest Cron is not queried too soon. Add missing-slot diagnostics. The merged history must still contain exactly 96 unique successful natural Cron slots. No CPU thresholds, 48-hour lookback, Cloudflare Free/D1 reserves, Cron, runtime code or public safeguards are changed.
+- This branch is based on exact current release head `3d451796e474f1812b3db93db5235e8f0dfbd30e` (PR #1473 merge). It is release-preflight-only. No direct Worker upload or production write.
+- Recorded at `2026-12-27T09:12:08.028Z`.
