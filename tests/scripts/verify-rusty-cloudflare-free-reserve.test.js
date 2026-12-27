@@ -1745,8 +1745,8 @@ test('fetches two complete 24-hour Cron CPU windows with bounded retries and fai
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
   }), /scheduled CPU analytics returned GraphQL errors/u);
-  assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 3);
-  assert.deepEqual(retryDelays, [20_000, 20_000]);
+  assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 6);
+  assert.deepEqual(retryDelays, [20_000, 20_000, 20_000, 20_000]);
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
