@@ -7010,3 +7010,11 @@ All ten existing archive refs matched their registered source SHAs (10/10, zero 
 ## 2026-12-27T22:41:55.038Z UTC — correction to test/* learning-ledger branch classification
 
 Correct the earlier test/ audit wording that described test/rusty-learning-ledger-offline-20261226 as 11 commits beyond its merged PR. Direct comparison shows the current source branch is **identical to PR #1377's exact head SHA** 32c2fe7d58e65638d03263daadbd50e5a112ee25. The apparent 11-commit difference came from comparing the PR branch with its merge commit, not from unique source-only work. An exact source-tip archive snapshot now exists at archive/recycle-bin/2026-12/test-rusty-learning-ledger-offline-20261226-32c2fe7d and was independently verified identical. Original branch retained; no deletion or ref mutation. This correction supersedes the earlier claim of an 11-commit unique tail.
+
+
+## 2026-12-27T22:42:08.921Z UTC — docs/ release-record and retained-candidate audit, batch 12 (10 branches)
+
+- Ten docs branches screened. PRs #1075, #1199, #268, #682, #1253, #380, #379 and #693 were found. #1075/#1199/#268/#1253/#380 are merged; #682/#379/#693 are closed-unmerged. Two branches have no matching PR: `docs/record-29-retained-candidates-20261224` and `docs/record-notification-budget-v279-20261218`.
+- All ten current source/archive comparisons passed exact identity (**10/10, zero SHA mismatches**). No new archive refs.
+- Preserve closed-unmerged heartbeat-report release #682, behaviour-release #379 and Rusty-release #693 originals. Merged PR branches already have exact snapshots. Retain both unmatched candidate/notification records; do not infer they are disposable.
+- No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
