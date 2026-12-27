@@ -1,3 +1,24 @@
+## 2026-12-27T21:48:00Z UTC — current protected-original list (supersedes 21:38 table)
+
+The following **8 original branches remain protected and are not recycled**. This list supersedes the historical 21:38 table below. Other branches in that earlier table have since been proven contained in merged PR #1476 or otherwise archived at exact SHA; their archive records and verification results remain below.
+
+| Protected original branch | Exact current head SHA | Evidence / reason to retain |
+|---|---|---|
+| `fix/cloudflare-cpu-history-24h-chunks-20261227` | `2c0dfc63f16ca91a6c158e760c0d2d3b12d60fd1` | Five commits ahead; divergent Source CI workflow and CPU-window regression work, not proven merged. |
+| `fix/cloudflare-cron-cpu-window-partition-20261227-v2` | `318da41ff5bd262fd61d1ea854501494ae8a4b37` | Five commits ahead; unique release-gate/runbook and reserve-verifier history, not proven merged. |
+| `fix/cloudflare-cron-cpu-window-partition-current-20261227` | `fb5277327f1cd4b4919fdee985d430fd2fda3fcf` | One commit ahead; unique decision-log, release-marker and runbook evidence. |
+| `fix/cloudflare-cron-cpu-window-partition-retry-20261227` | `6f8c32e1523ae40fcd7231b5aa83d2acbef4c5dc` | Ten commits ahead; distinct retry implementation and regression history, not proven merged. |
+| `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` | `70c14dd0a554adba2af7364570ea7e60f085a48c` | PR #1483 merged at `c785e2b23639c9cd61bc684b30c03a4bc389eaf0`; this original branch has two later unique commits in DECISION-LOG.md and RELEASE-MARKER.txt. |
+| `fix/post-readback-reserve-and-post-diversity-20261227` | `c5fbb7b4fb97047aa5404aa22a7633005d29c80e` | Nine commits across post scheduling, writing and platform tests; latest commit asserts style rotation. No PR lifecycle/supersession proof; preserve for content review. |
+| `fix/exact-cron-observability-window-20261227` | `bbdaf883881ab8a790d99e1d748eeb42417b39ba` | Six commits ahead; forensic archive snapshot exists, but original branch has no proven PR lifecycle/supersession. Snapshot is not a retirement decision. |
+| `fix/profile-b-deferred-discovery-status-20261227-r2` | `0f265dc6909168000d7cf9973105a1962354897b` | PR #1497 merged at `f7d4785fd6e5148c70647a18c2550373b8220d04`; one substantive test commit remains beyond the merged PR head. Preserve the tail. |
+
+**Archived since the earlier table:** the two diagnostics branches, `fix/cloudflare-cron-cpu-per-window-retry-20261227`, `fix/exact-cron-observability-window-20261227-v2`, `fix/targeted-cron-cpu-latest-slot-query-20261227`, `release-marker/targeted-cpu-slot-recovery-20261227`, and PR #1493's separate analytics-token branch. Their exact archive refs and source/PR-head comparisons are recorded in the dated entries below. PRs #1459 and #1460 are also merged and their exact PR-head snapshots are registered; original refs remain retained.
+
+No original branch has been deleted, moved, force-updated or rewritten. This is a protected-work list, not an archive instruction.
+
+---
+
 ## 2026-12-27T21:45:00Z UTC — complete repository branch-name reconciliation
 
 - Re-ran the repository-wide branch search from the first page through the final empty page: **3,765 refs** (37 pages of 100 plus 65 on page 38; page 39 empty).
@@ -16,6 +37,8 @@
 ---
 
 ## 2026-12-27T21:38:00Z UTC — current full-inventory protected-ref register
+
+**Historical snapshot only:** this 21:38 list is superseded by the 21:48 current protected-original list above. Do not use its former protection dispositions as current state.
 
 The repository-wide paginated branch search returned **3,765 refs** (37 pages of 100 plus 62 on page 38; page 39 empty). The following 12 original branches are not archived because they contain unresolved, unique, owner-review or post-PR work. They are recorded here as **protected — not recycled** so the inventory is complete. Exact branch heads were read from GitHub; ahead counts are relative to `rusty-production-release-20261211`, except where explicitly stated.
 
