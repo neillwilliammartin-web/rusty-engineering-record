@@ -1,3 +1,9 @@
+## RUSTY-20261227-013 — 2026-12-27T02:36:20Z — model the actual pre-deployment reserve-check mode
+
+- **CI finding:** the integration fixture supplied the old Workflow resource creation time as if it were a candidate activation timestamp. That correctly caused the verifier to reject the 01:45 failure as post-activation.
+- **Authoritative workflow setting:** `.github/workflows/deploy-live-release.yml` explicitly sets `RUSTY_WORKFLOW_ACTIVATED_AT` to an empty string for the pre-deployment reserve check. Candidate activation is therefore not yet in effect at this gate.
+- **Decision:** set the integration fixture's `workflowActivatedOn` to null, matching the actual controlled release workflow. The exact incident still has to match the allowlist and exact failed steps; unknown errors remain blocked. Keep synthetic Workflow analytics only as offline test fixtures.
+- **Safety:** no production changes, D1 writes, public activity, or deployment.
 ## RUSTY-20261227-010 — 2026-12-27T02:35:20Z — classify the exact incident as pre-candidate in reserve evidence
 
 - **CI finding:** the integration fixture correctly identified the 01:45 incident but treated it as starting after the candidate's activation time, so the historical-failure verifier correctly rejected it.
