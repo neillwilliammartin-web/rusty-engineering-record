@@ -1974,6 +1974,8 @@ async function runWorkflowHeartbeatReportStep({
       publicWrites: Number.isSafeInteger(result?.publicActionWrites) ? result.publicActionWrites : null,
       publicActionJobId: typeof result?.publicActionJobId === 'string' ? result.publicActionJobId : null,
       researchItemsSaved: Number.isSafeInteger(result?.researchItemsSaved) ? result.researchItemsSaved : null,
+      discussionSourceDiagnostics: Array.isArray(result?.discussionSourceDiagnostics)
+        ? result.discussionSourceDiagnostics.slice(0, 7) : null,
       initialCommentsDraftFailures: Number.isSafeInteger(result?.initialCommentsDraftFailures) ? result.initialCommentsDraftFailures : null,
       initialCommentsFirstPassAccepted: Number.isSafeInteger(result?.initialCommentsFirstPassAccepted) ? result.initialCommentsFirstPassAccepted : null,
       initialCommentsFirstPassFailures: Number.isSafeInteger(result?.initialCommentsFirstPassFailures) ? result.initialCommentsFirstPassFailures : null,
