@@ -287,6 +287,22 @@ test('rendered profile badge gets the fifth profile read before supplementary ag
       coreUsed += 1;
       return { success: true, data: { agent: { id: 'rusty-1', name: 'rustybollocks' } } };
     },
+    async getPublicAgentProfile(name) {
+      coreUsed += 1;
+      return { success: true, data: { agent: { id: 'rusty-1', name } } };
+    },
+    async getPublicPosts() {
+      coreUsed += 1;
+      return { success: true, data: { posts: [{
+        id: 'public-post-1', title: 'A public Rusty post',
+        author: { id: 'rusty-1', name: 'rustybollocks' },
+        verification_status: 'verified', created_at: '2026-12-08T21:05:00.000Z'
+      }] } };
+    },
+    async getPublicAgentComments() {
+      coreUsed += 1;
+      return { success: true, data: { comments: [] } };
+    },
     async getAgentStatus() {
       statusCalls += 1;
       coreUsed += 1;
@@ -330,7 +346,8 @@ test('rendered profile badge gets the fifth profile read before supplementary ag
   const result = await platform.checkPublicProfile();
   assert.equal(pageCalls, 1, 'the rendered Posts tab gets the fifth read');
   assert.equal(statusCalls, 0, 'supplementary status must not consume the rendered-read slot');
-  assert.equal(coreUsed + publicUsed, 5, 'the existing five-read ceiling is unchanged');
+  assert.equal(coreUsed, 5, 'all five profile-health reads stay on the core-read pool');
+  assert.equal(publicUsed, 0, 'profile health must not consume the fresh-action readback pool');
   assert.equal(result.publicFeed.renderedProfileReadback.attempted, true);
   assert.equal(result.publicFeed.renderedProfileReadback.status, 'parsed');
   assert.equal(result.publicFeed.renderedProfileReadback.postsParsed, 1);
@@ -350,6 +367,12 @@ test('agent status uses the remaining fifth read when no rendered post badge nee
       coreUsed += 1;
       return { success: true, data: { agent: { id: 'rusty-1', name: 'rustybollocks' } } };
     },
+    async getPublicAgentProfile(name) {
+      coreUsed += 1;
+      return { success: true, data: { agent: { id: 'rusty-1', name } } };
+    },
+    async getPublicPosts() { coreUsed += 1; return { success: true, data: { posts: [] } }; },
+    async getPublicAgentComments() { coreUsed += 1; return { success: true, data: { comments: [] } }; },
     async getAgentStatus() {
       statusCalls += 1;
       coreUsed += 1;
@@ -379,7 +402,8 @@ test('agent status uses the remaining fifth read when no rendered post badge nee
   const result = await platform.checkPublicProfile();
   assert.equal(pageCalls, 0, 'an empty Posts tab does not need a rendered badge read');
   assert.equal(statusCalls, 1, 'the remaining read is retained for account status');
-  assert.equal(coreUsed + publicUsed, 5, 'the five-read ceiling remains in force');
+  assert.equal(coreUsed, 5, 'the five-read profile-health cap stays on the core-read pool');
+  assert.equal(publicUsed, 0, 'profile health leaves the public-action readback pool untouched');
   assert.equal(result.agentStatus.status, 'claimed');
   assert.equal(result.agentStatusReadbackStatus, 'read');
 });
@@ -456,6 +480,23 @@ test('post uses only the official www /posts route and returns the remote post I
   assert.deepEqual(JSON.parse(fake.calls[0].options.body), {
     submolt_name: 'general', title: 'A proper Rusty post', content: 'A proper Rusty post.'
   });
+});
+
+
+test('post title fallback comes from the generated post content, never the A-prefixed idea premise', async () => {
+  const fake = fakeFetch([response({ success: true, data: { post: { id: 'post-title-123' } } })]);
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret-key', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient(), fetchImpl: fake.fetchImpl
+  });
+  await platform.submit({
+    id: 'post-title-job', idempotencyKey: 'post-title-key', kind: 'post', sourceId: 'slot-title',
+    payload: {
+      ideaPremise: 'A relative discovers a baffling parcel collection rule.',
+      text: '**BREAKING NEWS: THE GREAT PARCEL PARADOX**\nThe depot has invented a new way to lose a parcel.'
+    }
+  });
+  assert.equal(JSON.parse(fake.calls[0].options.body).title, 'BREAKING NEWS: THE GREAT PARCEL PARADOX');
 });
 
 test('ordinary comments and notification replies use the official comment route and parent_id when supplied', async () => {
@@ -672,6 +713,43 @@ test('comment readback confirms the exact Rusty comment and required parent', as
   assert.equal(result.verified, true);
   assert.equal(result.renderedBadgeEvidence.verified, true);
   assert.equal(result.readbackSource, 'anonymous-public-thread-comments+rendered-public-post-page');
+});
+
+
+test('GET-only recovery uses the dedicated recovery client instead of the fresh authoritative client', async () => {
+  const postId = 'recovery-thread-1';
+  const remoteId = 'recovery-comment-1';
+  let authoritativeReads = 0;
+  let recoveryReads = 0;
+  const exactComment = {
+    id: remoteId, post_id: postId, content: 'The exact recovered reply.',
+    parent_id: null, author: { id: 'rusty-1', name: 'rustybollocks' },
+    verification_status: 'pending', created_at: '2026-12-07T12:02:00.000Z'
+  };
+  const authoritative = readClient({
+    async getPublicPostComments() { authoritativeReads += 1; return { success: true, data: { comments: [exactComment] } }; }
+  });
+  const recovery = readClient({
+    async getPublicPostComments() { recoveryReads += 1; return { success: true, data: { comments: [exactComment] } }; }
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient(), readbackClient: authoritative, readbackRecoveryClient: recovery,
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('notification-reply', postId, {
+    postId, text: 'The exact recovered reply.'
+  }, 'notification-recovery-lane');
+  const submission = { remoteId, submittedAt: '2026-12-07T12:02:00.000Z' };
+  const freshResult = await platform.readPublic(action.id, action, submission);
+  assert.equal(freshResult.visible, true);
+  assert.equal(authoritativeReads, 1, 'fresh action readback remains on the authoritative lane');
+  assert.equal(recoveryReads, 0);
+  const result = await platform.readPublic(action.id, action, submission, { recovery: true });
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false, 'the missing rendered green badge must remain unverified');
+  assert.equal(recoveryReads, 1, 'GET-only recovery uses the dedicated recovery lane');
+  assert.equal(authoritativeReads, 1);
 });
 
 test('deeply nested replies remain unverified when the public profile list omits their parent relation', async () => {

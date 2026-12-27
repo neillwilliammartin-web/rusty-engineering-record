@@ -4,13 +4,14 @@ import { ensureDailyPostJobs } from '../../src/application/post-scheduling.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createDailyPostSlots, POST_DRAFT_RECOVERY_VERSION } from '../../src/domain/post-slots.js';
 
-function createRepository({ existingSlots = [], existingJobs = [], existingIntents = [], existingOutcomes = [] } = {}) {
+function createRepository({ existingSlots = [], existingJobs = [], existingIntents = [], existingOutcomes = [], existingSubmissions = [] } = {}) {
   const slots = new Map(existingSlots.map(slot => [slot.key, structuredClone(slot)]));
   const jobs = new Map(existingJobs.map(job => [job.id, structuredClone(job)]));
   const intents = new Map(existingIntents.map(intent => [intent.id, structuredClone(intent)]));
   const outcomes = new Map(existingOutcomes.map(outcome => [outcome.actionId, structuredClone(outcome)]));
+  const submissions = new Map(existingSubmissions.map(marker => [marker.actionId, structuredClone(marker)]));
   return {
-    slots, jobs, intents, outcomes,
+    slots, jobs, intents, outcomes, submissions,
     async listPostSlots(localDate) { return [...slots.values()].filter(slot => slot.localDate === localDate); },
     async upsertPostSlot(slot) {
       const existing = slots.get(slot.key);
@@ -20,6 +21,7 @@ function createRepository({ existingSlots = [], existingJobs = [], existingInten
     },
     async getJob(id) { return jobs.has(id) ? structuredClone(jobs.get(id)) : null; },
     async getPublicActionIntent(id) { return intents.has(id) ? structuredClone(intents.get(id)) : null; },
+    async getPublicActionSubmission(id) { return submissions.has(id) ? structuredClone(submissions.get(id)) : null; },
     async listRecoverableHeldJobs(limit = 50) {
       return [...jobs.values()].filter(job =>
         job.state === 'held' && job.reason === 'ai-post-writing-quality-rejected'
@@ -69,6 +71,155 @@ test('a missed slot after launch remains queued and can be recovered', async () 
   assert.equal(nine.scheduledAt, '2026-12-08T09:00:00.000Z');
 });
 
+
+
+test('an exact prepared scheduled post with no start or receipt is safely requeued using its original intent', async () => {
+  const localDate = '2026-12-27';
+  const slot = createDailyPostSlots(localDate).find(item => item.name === 'participation');
+  const jobId = 'scheduled-post:' + slot.key;
+  const existingJob = createJob({
+    id: jobId, idempotencyKey: 'post-slot:' + slot.key, priority: 1,
+    state: 'held', reason: 'public-action-intent-conflict', kind: 'post',
+    sourceId: slot.key, payload: { text: 'The prepared post body.', postSlotKey: slot.key },
+    scheduledAt: slot.scheduledAtUtc, createdAt: '2026-12-27T09:16:00.000Z'
+  });
+  const savedIntent = {
+    id: jobId, idempotencyKey: existingJob.idempotencyKey, kind: 'post',
+    sourceId: slot.key, payload: existingJob.payload, createdAt: '2026-12-27T09:16:01.000Z'
+  };
+  const marker = {
+    actionId: jobId, jobId, idempotencyKey: existingJob.idempotencyKey,
+    state: 'prepared', startedAt: null, receipt: null, usageReservationId: null
+  };
+  const repository = createRepository({
+    existingSlots: [{ ...slot, state: 'held' }],
+    existingJobs: [existingJob],
+    existingIntents: [savedIntent],
+    existingSubmissions: [marker]
+  });
+
+  await ensureDailyPostJobs({
+    repository, at: '2026-12-27T12:30:00.000Z',
+    liveStartedAt: '2026-12-27T00:00:00.000Z'
+  });
+
+  const recovered = repository.jobs.get(jobId);
+  assert.equal(recovered.state, 'running');
+  assert.equal(recovered.reason, 'prepared-action-not-started-retry');
+  assert.equal(recovered.idempotencyKey, existingJob.idempotencyKey);
+  assert.deepEqual(repository.intents.get(jobId), savedIntent,
+    'the exact saved intent is reused; no replacement intent is created');
+  assert.equal(repository.slots.get(slot.key).state, 'running',
+    'the pending-submission selector must see the prepared marker on the next step');
+  assert.equal(repository.submissions.get(jobId).state, 'prepared');
+  assert.equal(repository.submissions.get(jobId).startedAt, null);
+});
+
+test('a queued prepared post is promoted to running so the durable submission selector can claim it', async () => {
+  const localDate = '2026-12-27';
+  const slot = createDailyPostSlots(localDate).find(item => item.name === 'provocative-opinion');
+  const jobId = 'scheduled-post:' + slot.key;
+  const job = createJob({
+    id: jobId, idempotencyKey: 'post-slot:' + slot.key, priority: 1,
+    state: 'queued', reason: 'prepared-action-not-started-retry', kind: 'post',
+    sourceId: slot.key, payload: { postSlotKey: slot.key, text: 'The same prepared post.' },
+    scheduledAt: slot.scheduledAtUtc, createdAt: '2026-12-27T12:16:00.000Z'
+  });
+  const savedIntent = {
+    id: jobId, idempotencyKey: job.idempotencyKey, kind: 'post',
+    sourceId: slot.key, payload: job.payload, createdAt: job.createdAt
+  };
+  const repository = createRepository({
+    existingSlots: [{ ...slot, state: 'queued' }],
+    existingJobs: [job],
+    existingIntents: [savedIntent],
+    existingSubmissions: [{
+      actionId: jobId, jobId, idempotencyKey: job.idempotencyKey,
+      state: 'prepared', startedAt: null, receipt: null, usageReservationId: null
+    }]
+  });
+
+  await ensureDailyPostJobs({
+    repository, at: '2026-12-27T12:45:00.000Z',
+    liveStartedAt: '2026-12-27T00:00:00.000Z'
+  });
+
+  assert.equal(repository.jobs.get(jobId).state, 'running');
+  assert.equal(repository.slots.get(slot.key).state, 'running');
+});
+
+
+test('an already-running prepared post stays in the submission selector instead of becoming held', async () => {
+  const localDate = '2026-12-27';
+  const slot = createDailyPostSlots(localDate).find(item => item.name === 'provocative-opinion');
+  const jobId = 'scheduled-post:' + slot.key;
+  const existingJob = createJob({
+    id: jobId, idempotencyKey: 'post-slot:' + slot.key, priority: 1,
+    state: 'running', reason: 'intent-saved; awaiting public result', kind: 'post',
+    sourceId: slot.key, payload: { text: 'The prepared 12:00 post.', postSlotKey: slot.key },
+    scheduledAt: slot.scheduledAtUtc, createdAt: '2026-12-27T12:16:00.000Z'
+  });
+  const savedIntent = {
+    id: jobId, idempotencyKey: existingJob.idempotencyKey, kind: 'post',
+    sourceId: slot.key, payload: existingJob.payload, createdAt: '2026-12-27T12:16:01.000Z'
+  };
+  const marker = {
+    actionId: jobId, jobId, idempotencyKey: existingJob.idempotencyKey,
+    state: 'prepared', startedAt: null, receipt: null, receiptSavedAt: null,
+    resolutionState: null, completedAt: null, usageReservationId: null
+  };
+  const repository = createRepository({
+    existingSlots: [{ ...slot, state: 'running' }],
+    existingJobs: [existingJob],
+    existingIntents: [savedIntent],
+    existingSubmissions: [marker]
+  });
+
+  await ensureDailyPostJobs({
+    repository, at: '2026-12-27T12:30:00.000Z',
+    liveStartedAt: '2026-12-27T00:00:00.000Z'
+  });
+
+  assert.equal(repository.jobs.get(jobId).state, 'running');
+  assert.equal(repository.jobs.get(jobId).reason, 'intent-saved; awaiting public result');
+  assert.equal(repository.slots.get(slot.key).state, 'running');
+  assert.deepEqual(repository.intents.get(jobId), savedIntent);
+});
+
+test('a started public-action marker is never requeued by scheduled-post recovery', async () => {
+  const localDate = '2026-12-27';
+  const slot = createDailyPostSlots(localDate).find(item => item.name === 'participation');
+  const jobId = 'scheduled-post:' + slot.key;
+  const existingJob = createJob({
+    id: jobId, idempotencyKey: 'post-slot:' + slot.key, priority: 1,
+    state: 'held', reason: 'public-action-intent-conflict', kind: 'post',
+    sourceId: slot.key, payload: { text: 'A possibly sent post.', postSlotKey: slot.key },
+    scheduledAt: slot.scheduledAtUtc, createdAt: '2026-12-27T09:16:00.000Z'
+  });
+  const savedIntent = {
+    id: jobId, idempotencyKey: existingJob.idempotencyKey, kind: 'post',
+    sourceId: slot.key, payload: existingJob.payload, createdAt: '2026-12-27T09:16:01.000Z'
+  };
+  const marker = {
+    actionId: jobId, jobId, idempotencyKey: existingJob.idempotencyKey,
+    state: 'started', startedAt: '2026-12-27T09:16:02.000Z', receipt: null, usageReservationId: null
+  };
+  const repository = createRepository({
+    existingSlots: [{ ...slot, state: 'held' }],
+    existingJobs: [existingJob],
+    existingIntents: [savedIntent],
+    existingSubmissions: [marker]
+  });
+
+  await ensureDailyPostJobs({
+    repository, at: '2026-12-27T12:30:00.000Z',
+    liveStartedAt: '2026-12-27T00:00:00.000Z'
+  });
+
+  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).reason, 'public-action-intent-conflict');
+  assert.equal(repository.slots.get(slot.key).state, 'held');
+});
 
 test('an uncertain accepted scheduled post is held for readback and never requeued from its queued slot', async () => {
   const localDate = '2026-12-13';

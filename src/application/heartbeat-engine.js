@@ -503,7 +503,7 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
         // This is GET-only reconciliation; it never resubmits the public action.
         readback = await ports.communityActions.readback(intent, submissionForReadback, { recovery: true });
       } else {
-        readback = await ports.platform.readPublic(intent.id, intent, submissionForReadback);
+        readback = await ports.platform.readPublic(intent.id, intent, submissionForReadback, { recovery: true });
       }
     } catch (error) {
       if (isD1DailyResourceLimitError(error)) throw error;
