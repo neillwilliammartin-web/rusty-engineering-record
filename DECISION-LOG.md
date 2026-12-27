@@ -1562,3 +1562,14 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: keep the production branch untouched while a single marker PR is prepared from the current exact head. It includes the honest audit record and a new RELEASE-MARKER entry; the owner-approved merge will provide a new exact head and trigger all controlled gates again. No manual dispatch, force-push, rollback, upload or gate bypass.
 - Candidate validation remains PASS on tested head `7d52b4053a468d825131eb6d47482f09fd94855c`: full 2,500-test Source CI, offline CPU profile, offline verification and first-pass writing. Merge-SHA Source CI/first-pass writing passed. Production release remains NOT DEPLOYED; last verified production is v471.
 - Recorded at `2026-12-27T08:46:41.794Z`.
+
+
+## Decision — 2026-12-27T09:12:40.989Z: partition scheduled Cron CPU history into two 24-hour windows
+
+**Evidence:** Controlled release run #52085762355 on exact release merge SHA `3d451796e474f1812b3db93db5235e8f0dfbd30e` passed its earlier exact-head, source, artifact, dry-run and D1-reserve checks, then failed the scheduled CPU-history completeness gate after all three bounded retries returned 95/96 valid rows. The run stopped before upload. Independent Cloudflare full GraphQL reads returned 96/96 for the same 48-hour natural :15/:45 window. The current release verifier requests the full 48-hour scheduled history in one GraphQL call.
+
+**Repair decision:** From this exact release head, split the same 48-hour window into two 24-hour reads. Use a conservative 30-minute analytics-ingestion buffer. Each half must independently contain 48/48 unique expected natural Cron slots; the merged set must still contain all 96/96 exact expected slots. Preserve the existing bounded retry (up to three reads per half) and all script, timestamp, success-status and Cron-identity checks. Any partial, duplicate, invalid or GraphQL-error response still fails closed.
+
+**Unchanged safeguards:** No CPU threshold, 96-slot requirement, Cloudflare Free/D1 reserve, public-action budget, Cron/Workflow schedule or binding, model, secret, D1 schema, production data, deployment gate or rollback policy changes. Release-preflight read logic only. No synthetic heartbeat, manual production experiment, direct Worker upload or public Moltbook action.
+
+**Recorded at:** `2026-12-27T09:12:40.989Z`.
