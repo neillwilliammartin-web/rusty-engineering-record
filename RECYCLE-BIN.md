@@ -6249,3 +6249,22 @@ Ten branches were rechecked against exact PR metadata, merge commits and the exi
 | fix/worker-usage-model-plan-clarity-20261222 | PR #999 merged; source has one unique commit beyond merge commit. | Protect original unique workflow tail. |
 
 Six existing archive/source comparisons passed: 6/6 identical, zero mismatches. Merge-commit comparisons confirmed unique tails on #320, #1343, #1354 and #999; those originals must not be retired. PR #1371's two existing snapshots were both independently verified. No archive refs were created and no original refs changed or deleted. This is a targeted batch only.
+
+
+## 2026-12-27T22:20:37.102Z UTC — page-6 branch audit sample 5 (final seven fix/ names; read-only)
+
+The final seven fix/ names from page 6 were screened:
+
+| Original branch | PR / comparison evidence | Decision |
+|---|---|---|
+| fix/workflow-completion-cap-and-comment-diagnostics-20261224 | No matching PR by exact head search. Register identifies the source and consolidated candidate as the same commit 3b1b28a6e9b215fe0d7de992db37e7161c0c6172; current source/archive comparison is identical. | Existing snapshot verified; retain original ref unchanged. |
+| fix/workflow-cpu-telemetry-status-20261222 | PR #1003 merged; current source/archive match exact SHA f98aff55f0576a156c2d69b31b5bf6f9c3d9da24. | Existing snapshot verified; retain original ref unchanged. |
+| fix/workflow-failure-ledger-20261224 | No matching PR by exact head search. Register records four unique commits with Workflow failure-reporting and lease-preservation implementation/tests. | Protect unique work. |
+| fix/workflow-finalization-evidence-v355-20261223 | PR #1111 closed unmerged; current source/archive match exact PR-head SHA 760a22e643022fcb5f8ca71221de15ee52a08264. | Preserve closed-unmerged work; do not infer retirement. |
+| fix/8-of-10-editorial-fairness-post-safety-20261213-r2 | PR #273 merged, but current source is one commit ahead of the merged PR head; existing archive matches the current tip exactly. | Protect the unique one-commit tail; existing snapshot retained. |
+| fix/8-of-10-editorial-fairness-post-safety-20261213 | PR #273 and earlier #272 are associated with this work; current source/archive match exact registered SHA 962156d3a27b0f8c00a0396b5a81b1c3d721d3e8. | Existing snapshot verified; retain original ref unchanged. |
+| fix/0945-readback-independence-and-post-output-limit-20261216 | PR #551 merged; current source/archive match exact SHA dc78d6a4505d47882b84544c9519cf4dd2464e44. | Existing snapshot verified; retain original ref unchanged. |
+
+Six existing archive/source comparisons passed: **6/6 identical, zero mismatches**. The no-PR workflow-failure-ledger branch remains protected for unique work. The r2 editorial-fairness branch remains protected because it has a unique commit beyond the merged PR head. No new archive refs were created and no original refs changed.
+
+This completes the screening of all 46 fix/ branch names returned on page 6 across five batches. It does not constitute a full audit of the archive refs also present on that page or a full repository-wide branch inventory. PR #1503 was re-read at 2026-12-27T22:20:37.102Z: still open, draft and unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
