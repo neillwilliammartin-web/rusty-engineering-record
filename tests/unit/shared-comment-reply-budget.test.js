@@ -21,7 +21,7 @@ test('shared daily count adds joined discussions to ordinary comments and notifi
     sharedUsed: 1, sharedPending: 0, sharedUncertain: 0,
     joinedUsed: 27, joinedPending: 2, joinedUncertain: 1,
     profileACommitted: 31, profileBCommitted: 31, profileUnknownCommitted: 31,
-    limit: 50, remaining: 19, parentStatus: null, parentReason: null, parentRetryAt: null
+    reserved: 3, limit: 50, remaining: 16, parentStatus: null, parentReason: null, parentRetryAt: null
   });
 });
 
@@ -66,12 +66,12 @@ test('shared daily budget preserves a parent temporary hold from the existing sn
         status: 'temporarily-held',
         reason: 'storage-write-contention',
         retryAt,
-        committed: 12
+        committed: 12, pending: 0, uncertain: 0
       };
     },
     async getCommunityActionBudgetSnapshot() {
       communityReads += 1;
-      return { buckets: { ordinary_comment: { committed: 3 } } };
+      return { buckets: { ordinary_comment: { committed: 3, pending: 0, uncertain: 0 } } };
     }
   }, '2026-12-19T20:15:00.000Z');
 
@@ -82,4 +82,16 @@ test('shared daily budget preserves a parent temporary hold from the existing sn
   assert.equal(result.committed, 15);
   assert.equal(parentReads, 1, 'parent hold metadata must come from the existing snapshot read');
   assert.equal(communityReads, 1, 'joined-discussion count must be read only once');
+});
+
+
+test('shared remaining capacity fails closed when pending reservation counts are unavailable', async () => {
+  const result = await getSharedCommentReplyBudget({
+    async getBudgetSnapshot() { return { committed: 10, pending: null, uncertain: 0 }; },
+    async getCommunityActionBudgetSnapshot() {
+      return { buckets: { ordinary_comment: { committed: 5, pending: 0, uncertain: 0 } } };
+    }
+  }, '2026-12-20T12:00:00.000Z');
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'shared-comment-reply-budget-snapshot-incomplete');
 });
