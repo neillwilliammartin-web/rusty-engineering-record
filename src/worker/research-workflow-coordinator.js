@@ -468,10 +468,18 @@ export async function runResearchWorkflowUnitStep({
   const budgetAfterExecution = result.subrequestBudgetSnapshot ??
     runtime.getSubrequestBudgetSnapshot();
   const completed = result.workUnit?.completed === true;
+  const deferredDiscussionCandidate = result.workUnit?.deferred === true;
   let nextWorkUnit = workUnit;
   let nextPhase = phase;
   const deferredDiscoveryScanId = result.workUnit?.deferredDiscoveryScanId;
   const deferredRssFeedId = result.workUnit?.deferredRssFeedId;
+  if (deferredDiscussionCandidate &&
+      (!completed || workUnit.kind !== 'discussion-candidate' ||
+       result.workUnit.kind !== workUnit.kind || result.workUnit.recordId !== workUnit.recordId ||
+       typeof result.workUnit.deferredReason !== 'string' ||
+       !/^[A-Za-z0-9][A-Za-z0-9:_-]{0,79}$/u.test(result.workUnit.deferredReason))) {
+    throw new TypeError('deferred discussion candidate marker must match a completed candidate work unit');
+  }
   if (deferredRssFeedId !== undefined &&
       (!completed || workUnit.kind !== 'rss-feed' ||
        typeof deferredRssFeedId !== 'string' || !/^[A-Za-z0-9:_-]{1,80}$/u.test(deferredRssFeedId) ||
@@ -507,6 +515,12 @@ export async function runResearchWorkflowUnitStep({
       // the next natural heartbeat will retry the same feed with a fresh budget.
       nextWorkUnit = null;
       nextPhase = 'complete';
+    } else if (deferredDiscussionCandidate) {
+      // A no-progress candidate has a durable bounded retry. End research for
+      // this wake so an unavailable reader/writer cannot spin through candidates;
+      // the next natural heartbeat can select other eligible work.
+      nextWorkUnit = null;
+      nextPhase = 'complete';
     } else {
       // Reuse the selection projection for conversation/candidate completion.
       // Discovery can create new candidates, so only that unit requires a fresh
@@ -534,7 +548,7 @@ export async function runResearchWorkflowUnitStep({
   });
 
   return Object.freeze({
-    status: deferredRssFeedId !== undefined
+    status: deferredRssFeedId !== undefined || deferredDiscussionCandidate
       ? 'deferred' : completed ? 'completed' : 'incomplete',
     envelope: nextEnvelope,
     workUnit,
