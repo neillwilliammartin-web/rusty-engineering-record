@@ -1,3 +1,8 @@
+## RUSTY-20261227-009 — 2026-12-27T02:52:00Z — correct stale-source test fixtures and pause saved inbox retries under a full reply queue
+
+- **CI evidence:** the full suite showed several test adapters returning incomplete shared-budget snapshots (omitting pending/uncertain counters), and helper factories were silently adding fresh source timestamps to tests intended to exercise missing/stale evidence. A Profile B fixture also reused a timestamp from an earlier test date. The queue-pressure test confirms saved-only notification-post reads should pause when the reply queue is full; the independent public-action readback lane remains separate.
+- **Decision:** complete the test snapshots; use the domain job factory for intentionally missing/stale source evidence; derive test source timestamps from the scheduled wake; suppress only saved-notification retry reads when drafting is paused by backlog, while preserving current-page, home-activity and durable comment-page retries.
+- **Safety:** no production D1 writes, no public action, no challenge replay, no synthetic heartbeat or deployment.
 ## RUSTY-20261227-025 — 2026-12-27T02:54:20Z — make stale heartbeat fixture immutable and evidence-free
 
 - **CI finding:** the stale-discussion regression now reached its intended path but the test attempted to mutate a frozen domain job to remove its synthetic source timestamp.
