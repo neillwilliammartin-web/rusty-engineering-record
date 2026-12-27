@@ -8307,3 +8307,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 
 - #375/#374 closed-unmerged historical migration-boundary work; #714/#764/#1374/#1033/#337/#199 merged; #947 closed-unmerged local runtime proof. The no-PR main-workflow-jq-parity branch has an exact existing snapshot. All nine PR-associated tips match their PR heads and all ten current tips match existing archive snapshots.
 - No D1 migration, Worker restart, Moltbook authentication, challenge replay, production or public interaction was performed. Closed-unmerged originals remain preserved; no new archive refs or original-ref changes.
+
+
+## 2026-12-27T23:32:09.254Z UTC — PR CI, readback completion, profile-check and public-action identity audit, batch 32 (10 branches)
+
+- Ten original refs screened. Six existing archive snapshots independently read back at exact SHAs: merged #1459 `fix/rusty-preserve-completion-on-readback-deferral-20261227`; merged #932 `fix/rusty-profile-b-visibility-and-budget-reporting-20261220`; the exact #1438 merge-commit snapshot `fix/rusty-profile-check-summary-carry-forward-20261227`; #1451 `fix/rusty-profile-check-wake-slot-20261227`; merged #1435 `fix/rusty-public-action-event-identity-20261227`; and the exact #1434 merge-commit snapshot `fix/rusty-public-action-event-ids-20261227`.
+- Preserve closed-unmerged #297 `fix/rusty-pr-ci-cancel-stale-runs-20261214`; #445/#448/#447 profile-read/inspiration cooldown branches; and the unique tail on #1451, which has five commits beyond its merged PR and includes heartbeat-engine/coordinator/test changes. The exact #1451 snapshot exists, but its original branch remains protected.
+- No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
