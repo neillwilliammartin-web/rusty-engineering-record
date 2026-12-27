@@ -6,15 +6,34 @@ function laterWorkflowStateTimestamp(current, candidate) {
   return !Number.isFinite(currentMs) || candidateMs > currentMs ? candidate : current;
 }
 
-function mergeWorkflowHeartbeatCounter(current, candidate, heartbeatId) {
-  if (!candidate || candidate.heartbeatId !== heartbeatId) return current;
-  const candidateCount = Number(candidate.count);
-  if (!Number.isSafeInteger(candidateCount) || candidateCount < 0) return current;
+function mergeWorkflowHeartbeatCounter(current, candidate, heartbeatId, historyCount = 0) {
+  const candidateCount = candidate?.heartbeatId === heartbeatId
+    ? Number(candidate.count) : 0;
+  const safeCandidateCount = Number.isSafeInteger(candidateCount) && candidateCount >= 0
+    ? candidateCount : 0;
   const currentCount = current?.heartbeatId === heartbeatId &&
     Number.isSafeInteger(current.count) && current.count >= 0 ? current.count : 0;
-  return candidateCount > currentCount
-    ? { heartbeatId, count: candidateCount }
+  const safeHistoryCount = Number.isSafeInteger(historyCount) && historyCount >= 0
+    ? historyCount : 0;
+  const mergedCount = Math.max(currentCount, safeCandidateCount, safeHistoryCount);
+  return mergedCount > currentCount
+    ? { heartbeatId, count: mergedCount }
     : current;
+}
+
+function countAttemptedWorkflowActions(history, allowedKinds) {
+  if (!Array.isArray(history)) return 0;
+  const attemptedActionIds = new Set();
+  for (const item of history) {
+    const actionId = typeof item?.actionId === 'string' ? item.actionId : item?.jobId;
+    const actionKind = item?.actionKind ?? item?.kind;
+    const hasPublicWrite = Number.isSafeInteger(item?.publicWrites) && item.publicWrites > 0;
+    if (typeof actionId !== 'string' || !actionId.trim() ||
+        !allowedKinds.has(actionKind) ||
+        (item?.attempted !== true && !hasPublicWrite)) continue;
+    attemptedActionIds.add(actionId);
+  }
+  return attemptedActionIds.size;
 }
 
 /**
@@ -22,7 +41,7 @@ function mergeWorkflowHeartbeatCounter(current, candidate, heartbeatId) {
  * D1 remains authoritative for the active-run lease; counters use max-not-add
  * so replaying a durable Workflow step cannot double-count a public action.
  */
-export function mergeWorkflowPublicActionHeartbeatState(persistedState, workflowState, heartbeatId) {
+export function mergeWorkflowPublicActionHeartbeatState(persistedState, workflowState, heartbeatId, publicActionHistory = []) {
   if (!persistedState || persistedState.activeRun?.runId !== heartbeatId ||
       !workflowState || workflowState.activeRun?.runId !== heartbeatId) {
     return persistedState;
@@ -92,19 +111,29 @@ export function mergeWorkflowPublicActionHeartbeatState(persistedState, workflow
     merged.postCountByUtcDate = postCounts;
   }
 
+  const commentHistoryCount = countAttemptedWorkflowActions(
+    publicActionHistory,
+    new Set(['ordinary-comment', 'thread-participation'])
+  );
   const commentActions = mergeWorkflowHeartbeatCounter(
     persistedState.commentActionsByHeartbeat,
     workflowState.commentActionsByHeartbeat,
-    heartbeatId
+    heartbeatId,
+    commentHistoryCount
   );
   if (commentActions !== persistedState.commentActionsByHeartbeat) {
     merged.commentActionsByHeartbeat = commentActions;
   }
 
+  const notificationReplyHistoryCount = countAttemptedWorkflowActions(
+    publicActionHistory,
+    new Set(['notification-reply'])
+  );
   const notificationReplyActions = mergeWorkflowHeartbeatCounter(
     persistedState.notificationReplyActionsByHeartbeat,
     workflowState.notificationReplyActionsByHeartbeat,
-    heartbeatId
+    heartbeatId,
+    notificationReplyHistoryCount
   );
   if (notificationReplyActions !== persistedState.notificationReplyActionsByHeartbeat) {
     merged.notificationReplyActionsByHeartbeat = notificationReplyActions;
