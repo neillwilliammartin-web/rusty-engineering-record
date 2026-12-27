@@ -1,3 +1,25 @@
+# Archive record — 2026-12-27T01:39:00Z
+
+- **Source branch:** `evidence/heartbeat-20261226-0245-profile-b-review-v2` (original ref retained; no deletion).
+- **Exact archived commit:** `fc12a634caa51ddccae3cfea5febfb57c412236b`.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-evidence-heartbeat-20261226-0245-profile-b-review-v2-fc12a634`.
+- **Related PR:** #1406 closed unmerged as a stale review-only evidence packet.
+- **Content:** the first reviewed 02:45 Profile B heartbeat packet with department measurements, evidence references and explicit visible-unverified status. It contains no raw post/comment text, challenge strings, secrets or public-action instructions.
+- **Disposition:** preserved for historical audit; no learning-ledger append was approved or performed. Original source branch and commit remain intact. No production resource or protected evidence was altered.
+
+---
+
+# Archive record — 2026-12-27T01:39:00Z
+
+- **Source branch:** `diagnostic/rusty-cron-cold-start-cpu-20261226` (original ref retained; no deletion).
+- **Exact archived commit:** `3d3513d14ecd9da884dbc407157480286bc4aae1`.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-diagnostic-rusty-cron-cold-start-cpu-20261226-3d3513d1`.
+- **Related PR:** #1368 closed unmerged as a superseded diagnostic-only candidate.
+- **Content:** isolated cold-start CPU benchmark and subprocess regression for the legacy Worker v323 scheduled launcher, using in-memory D1/Workflow stubs and no external credentials.
+- **Disposition:** retained as a reusable historical diagnostic, not a production runtime change. Original source branch and commit remain intact. No production Worker, Cron, Workflow, D1, public action or protected evidence resource was changed.
+
+---
+
 # Archive record — 2026-12-27T01:34:30Z
 
 - **Source branch:** `fix/rusty-report-evidence-and-notification-cap-20261227` (original ref retained; no deletion).
