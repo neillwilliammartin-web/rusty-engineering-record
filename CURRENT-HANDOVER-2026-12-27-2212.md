@@ -557,3 +557,14 @@ Continue the docs/ family from cursor MTQw in a ten-branch batch. Preserve all u
 ## Next safe step
 
 Continue the `docs/` family with the next ten branches. Keep release, watchdog, held-intent and notification-budget documentation as historical evidence unless a verified successor and no unique content are established.
+
+
+## 2026-12-27T22:35:07.754Z UTC — docs/ operational and lifecycle audit, batch 5
+
+- Ten docs branches screened; all ten existing source/archive pairs match exactly. No new archive refs.
+- #1239/#193/#266/#265/#752/#1292/#1204 merged. #1240 and #1206 closed-unmerged; preserve originals. The README branch is fully reachable from main but retained under archive-only policy. Other unmatched operational/index/lifecycle documentation remains retained.
+- RECYCLE-BIN.md updated and read back. No original-ref changes or production/public actions.
+
+## Next safe step
+
+Continue the docs/ family from cursor MTUw in a ten-branch batch. Keep audit records, handovers, operational evidence, closed-unmerged branches and unmatched work protected until exact successor evidence exists.
