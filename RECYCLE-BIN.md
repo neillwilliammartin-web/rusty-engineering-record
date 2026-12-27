@@ -3338,3 +3338,14 @@ All three original source refs remain present. No deletion, movement, rewrite or
 - **Content:** exact question handoff into the editorial scorer, first-sentence answer alignment, source vocabulary-family normalisation, durable critic diagnostics and associated tests.
 - **Verification:** source and archive refs independently read back at exact SHA; verified.
 - **Disposition:** historical merged source snapshot preserved for audit/recovery. No deletion, movement, rewrite or force-update. No production resource, D1 data, or live Moltbook activity changed by this archive operation.
+
+
+## Archive record — 2026-12-27T03:21:17Z — superseded PR #1322
+
+- **Source branch:** `candidate/rusty-consolidated-final-20261224`; its current tip is `6d25e4fcf860185edbb31c8bebbc1d4944e4fa86`, which is the later rebased/merged PR #1327 head. The original branch ref is retained.
+- **Exact archived commit:** `69399148808ad66f290486e379ea6313d1f9d4c3` (exact closed-unmerged PR #1322 head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-candidate-rusty-consolidated-final-20261224-69399148`.
+- **Disposition:** PR #1322 explicitly states it was superseded by PR #1323 and recreated from the current production release head to avoid stale-base conflicts. The later source branch tip was rebased and merged through the subsequent consolidated reporting candidate; PR #1327's exact head is separately preserved in the recycle bin.
+- **Content:** early consolidated Workflow evidence, notification metrics and failure-recovery reporting changes, including report aggregation and notification workflow regression tests.
+- **Verification:** archive ref independently read back at `69399148808ad66f290486e379ea6313d1f9d4c3`; expected PR #1322 head is `69399148808ad66f290486e379ea6313d1f9d4c3`. Exact SHA verified.
+- **Safety:** no original ref deletion, movement, rewrite or force-update; no production resources or D1 data changed.
