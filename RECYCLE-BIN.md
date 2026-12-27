@@ -5123,3 +5123,26 @@ The following merged PR branches were checked against their exact merged PR-head
 | #1460 | `fix/rusty-finalized-heartbeat-result-state-20261227` | `fdaef5d7c67618d06713c8e04c3d2c5019f04f91` | Snapshot exact merged head; retain original |
 | #1459 | `fix/rusty-preserve-completion-on-readback-deferral-20261227` | `a640bfb9c33bca1cf45cc52a565ea926d008f1f1` | Snapshot exact merged head; retain original |
 
+
+
+## 2026-12-27T21:16:30Z — 13 merged PR branches archived and independently verified
+
+All 13 source branches compared identical to their merged PR-head SHAs before snapshot creation. For every entry below, the archive ref and original source ref were independently fetched after creation and both returned the exact expected SHA. Originals remain unchanged.
+
+| PR | Original branch | Exact SHA | Archive ref | Verification |
+|---|---|---|---|---|
+| #1502 | `fix/retry-incomplete-workflow-error-list-20261227` | `0f32841fc2828da89348868a8caf5c0690b16fd9` | `archive/recycle-bin/2026-12/pr-1502-fix-retry-incomplete-workflow-error-list-20261227-0f32841f` | PASS — both refs match |
+| #1499 | `fix/pending-public-submission-priority-20261227` | `a13a083d5d4165d1d2e5b05cc5ed2d84f687b05b` | `archive/recycle-bin/2026-12/pr-1499-fix-pending-public-submission-priority-20261227-a13a083d` | PASS — both refs match |
+| #1495 | `fix/observability-budgeted-recovery-20261227` | `a36418fa756d4d0365916188316df932cc331911` | `archive/recycle-bin/2026-12/pr-1495-fix-observability-budgeted-recovery-20261227-a36418fa` | PASS — both refs match |
+| #1494 | `fix/observability-exact-slot-cpu-recovery-20261227` | `a96a1fcdb7fe02f146e4f8996ad3f8b841f070a0` | `archive/recycle-bin/2026-12/pr-1494-fix-observability-exact-slot-cpu-recovery-20261227-a96a1fcd` | PASS — both refs match |
+| #1492 | `fix/exact-minute-targeted-cpu-read-20261227` | `92a93e3c8b68e9585fd11dc56a386e05851d1e72` | `archive/recycle-bin/2026-12/pr-1492-fix-exact-minute-targeted-cpu-read-20261227-92a93e3c` | PASS — both refs match |
+| #1490 | `fix/targeted-cron-cpu-readback-retry-20261227` | `ed8170fa0c8d8a72eefee0b25420e85994026f4f` | `archive/recycle-bin/2026-12/pr-1490-fix-targeted-cron-cpu-readback-retry-20261227-ed8170fa` | PASS — both refs match |
+| #1486 | `release-marker-targeted-cron-cpu-recovery-20261227` | `549de6c4ebf9653e59bd1d07e4be3f6491dedd4c` | `archive/recycle-bin/2026-12/pr-1486-release-marker-targeted-cron-cpu-recovery-20261227-549de6c4` | PASS — both refs match |
+| #1476 | `fix/cloudflare-cron-cpu-partitioned-reads-20261227` | `6ef31a58305229643adb32c43afacbb09c2861f3` | `archive/recycle-bin/2026-12/pr-1476-fix-cloudflare-cron-cpu-partitioned-reads-20261227-6ef31a58` | PASS — both refs match |
+| #1473 | `fix/cloudflare-scheduled-cpu-history-retry-20261227` | `bd04a7e3b0dc51ca669753d1a58f81138aaffd16` | `archive/recycle-bin/2026-12/pr-1473-fix-cloudflare-scheduled-cpu-history-retry-20261227-bd04a7e3` | PASS — both refs match |
+| #1466 | `fix/cloudflare-scheduled-cpu-analytics-query-20261227` | `ec9ccb7fd1202f0ff78d3abb0a4be194267c95af` | `archive/recycle-bin/2026-12/pr-1466-fix-cloudflare-scheduled-cpu-analytics-query-20261227-ec9ccb7f` | PASS — both refs match |
+| #1462 | `release-marker/profile-a-research-checkpoint-20261227` | `5fd1e04bfb0edaff2e17806242e44ff4ff3ac462` | `archive/recycle-bin/2026-12/pr-1462-release-marker-profile-a-research-checkpoint-20261227-5fd1e04b` | PASS — both refs match |
+| #1460 | `fix/rusty-finalized-heartbeat-result-state-20261227` | `fdaef5d7c67618d06713c8e04c3d2c5019f04f91` | `archive/recycle-bin/2026-12/pr-1460-fix-rusty-finalized-heartbeat-result-state-20261227-fdaef5d7` | PASS — both refs match |
+| #1459 | `fix/rusty-preserve-completion-on-readback-deferral-20261227` | `a640bfb9c33bca1cf45cc52a565ea926d008f1f1` | `archive/recycle-bin/2026-12/pr-1459-fix-rusty-preserve-completion-on-readback-deferral-20261227-a640bfb9` | PASS — both refs match |
+
+No original refs deleted, moved, rewritten or force-updated. PR #1503 remains protected. PR #1497's one-commit substantive follow-up remains protected. PR #1483's two-commit documentation/evidence tail remains protected because it contains unique decision-log and release-marker corrections beyond the merged PR head; it was not archived as obsolete. No production/runtime or public Moltbook action.
