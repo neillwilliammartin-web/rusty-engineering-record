@@ -76,7 +76,7 @@ export function createHarness({ now, visibleIds = [], apiOnlyPostIds = [], saveI
     aiNeurons: { dailyLimit: 10_000, workingLimit: 8_659, emergencyReserve: 1_341 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 50 }
   });
   const ledger = createResourceLedger(limits, { clock });
@@ -85,7 +85,7 @@ export function createHarness({ now, visibleIds = [], apiOnlyPostIds = [], saveI
   // an empty joined-discussion reservation bucket unless a test overrides it.
   storage.getBudgetSnapshot = async (bucket, at) => getBudgetDecision(ledger, bucket, at);
   storage.getCommunityActionBudgetSnapshot = async () => ({
-    buckets: { ordinary_comment: { committed: 0 } }
+    buckets: { ordinary_comment: { committed: 0, pending: 0, uncertain: 0 } }
   });
   const nextHeartbeatAt = new Date(Date.parse(now) + 15 * 60_000).toISOString();
   const heartbeatState = {
