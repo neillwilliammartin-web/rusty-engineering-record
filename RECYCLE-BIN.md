@@ -7431,3 +7431,23 @@ Across these five batches, all checked existing archive refs matched their recor
 - PRs #443, #441, #436, #435, #425, #352, #1448, #1449, #1446 and #1452 were checked. Merged: #443, #425, #352. Closed-unmerged: #441, #436, #435, #1448, #1449, #1446 and #1452. The #441 source tip is five commits ahead of its PR head; preserve it. The #1446 source tip is one commit ahead of its PR/archive head; preserve it.
 - Correction to older register notes: current source branches for #425 (community writing budget pool) and #352 (confirmed community routing) match their merged PR heads exactly; previously claimed +8 and +2 unique tails are stale. No ref changed. The v2/v3 consolidated-cap branches and queue-recovery branch match their exact closed-PR heads; retain them as closed-unmerged history, not active candidates.
 - No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:58:33.804Z UTC — fix/* branch audit, page 1 batch 8
+
+Ten heartbeat/comment/accounting branches screened:
+
+| Branch | Evidence | Decision |
+|---|---|---|
+| fix/consolidated-heartbeat-0615-1215-20261226 | PR #1415 head exact; branch diverges from merged #1419 (14 ahead / 18 behind) with distinct writing/runtime/tests. | Protect unique work; no archive. |
+| fix/consolidated-heartbeat-1745-2145-20261226 | PR #1432 merged; exact archive/source SHA aa68e0d25e3cb36ccc35e67dd6015705232aa9d5. | Already archived. |
+| fix/consolidated-public-action-recovery-accounting-20261225 | No PR; abandoned partial consolidation superseded by #1345; exact archive/source SHA 4f6761ecf409728179316e2384a5a394b408001c. | Retain historical snapshot and original. |
+| fix/core-profile-read-budget-20261218 | PR #732 merged; exact archive/source SHA b1bda780f129193446a9e99e5e437d58bdb937d4. | Already archived. |
+| fix/daily-post-count-and-protected-discovery-reserve-20261223 | PR #1122 closed unmerged; exact archive/source SHA 1e7aded9746478fc0bc028acdb1e04b7dfcb6f48. | Preserve closed-unmerged accounting work. |
+| fix/daily-post-count-and-workflow-finish-20261223 | PR #1125 closed unmerged; current source is three commits beyond PR head; exact current-tip archive SHA d70c35bd694ef9892f252e607bea9b19261b8f74. | Preserve three-commit post-PR tail. |
+| fix/diagnostic-duplicate-keys-20261218 | PR #711 merged; exact archive/source SHA 5b48183a59f599397506fe9e10ebe74a62fb0f1b. | Already archived. |
+| fix/direct-post-readback-20261213 | PR #278 closed unmerged; exact archive/source SHA 1c8e0937a9f6fb9d4e01bb2cbe91a950e0ee30cb. | Preserve closed-unmerged readback work. |
+| fix/discovery-budget-verification-recovery-20261223 | PR #1121 closed unmerged; exact archive/source SHA cba56d1e63b7d1f1eb6b56f3d2dcc8c4c01aaf0b. | Preserve closed-unmerged diagnostics. |
+| fix/discussion-fairness-rss-checkpoint-rendered-badge-20261226 | PR #1420 merged; exact archive/source SHA 609ca932306d10c5cdfbd9e81ea5f27d580b94b7. | Already archived. |
+
+Nine existing archive refs matched their live source branches (9/9, zero mismatches). #1415 is a distinct divergent branch and remains protected; #1125 has a three-commit tail beyond its closed PR head, but its current tip is exactly snapshotted. Closed-unmerged #1122/#278/#1121 remain preserved. No new archive refs or original-ref changes/deletions.
