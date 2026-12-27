@@ -1,3 +1,11 @@
+# Protected-branch inventory correction — 2026-12-27T21:48:49.331Z
+
+The later seven-branch review at 21:47:48Z omitted one still-active protected original. The correct total remains **8 protected original branches**. The omitted branch is `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227`, exact head `70c14dd0a554adba2af7364570ea7e60f085a48c`. Live comparison shows it is 7 commits ahead / 0 behind merged PR #1476, 2 ahead / 0 behind merged PR #1483, and 2 commits ahead of the current PR #1503 candidate. It therefore has two unique commits not present in the sole release candidate and must remain protected. Its archive ref at the same SHA is a forensic snapshot only, not a retirement decision. Original branch remains unchanged.
+
+The other seven protected branches were rechecked in the 21:47:48Z review and still match their exact recorded SHAs; the targeted-slot branch was independently re-read and also matches. **8/8 live protected heads match.** This entry supersedes the 21:47:48Z statement that seven was the complete protected set. Do not archive any of these eight until their unique work is merged or otherwise explicitly resolved. No refs changed, no originals deleted/moved/force-updated/rewritten, and no production, Cloudflare, D1/KV, deployment or public Moltbook action.
+
+---
+
 ## 2026-12-27T21:47:48.102Z UTC — seven protected originals re-reviewed against consolidated candidate
 
 Read README.md, BRANCH-AND-PR-STATUS.md, RECYCLE-BIN.md, WORK-RESUME-STATE.md and RELEASE-RUNBOOK.md before review. Independently fetched all seven protected original branch refs: **7/7 current heads still match their registered full SHAs**. Compared each branch against both `rusty-production-release-20261211` and the exact #1503 candidate head `a8342528e35d63c305a106224c3dc1de90bf5ebf`. All seven are divergent and contain work not present in the candidate; the comparison identifies unique source/test or release-verifier changes. Therefore **retain all seven as protected — do not archive yet**:
