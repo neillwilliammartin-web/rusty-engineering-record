@@ -1,3 +1,12 @@
+# Branch hygiene — 2026-12-27T21:16:30Z UTC
+
+- Thirteen merged PR branches (#1502, #1499, #1495, #1494, #1492, #1490, #1486, #1476, #1473, #1466, #1462, #1460, #1459) now have archive-only refs at exact merged PR-head SHAs. Every archive and original source ref was independently read back and matched. Register: `RECYCLE-BIN.md`, section 21:16:30Z.
+- Protected exceptions: PR #1503 sole open draft release candidate; PR #1497 branch has one substantive commit after its merged PR head (retain for review); PR #1483 branch has two unique decision-log/release-marker evidence corrections after its merged head (retain as evidence). Neither is archived as obsolete.
+- PR #1501's marker branch archive remains verified. PR #1497's historical PR-head snapshot remains quarantined as historical-only, not a complete branch archive.
+- Original branch refs remain unchanged. No delete/move/force-update/rewrite. No production, Cloudflare, D1/KV, deployment or public Moltbook action. Canva remains UNVERIFIED.
+
+---
+
 # Branch classification correction — 2026-12-27T21:12:00Z UTC
 
 PR #1497 merged at its tested head `f7d4785fd6e5148c70647a18c2550373b8220d04`. Its original branch is one commit ahead at `0f265dc6909168000d7cf9973105a1962354897b`; GitHub compare confirms ahead_by=1, behind_by=0. The additional commit, “Exercise Profile B deferral after all seven protected sources”, contains substantive runtime-fixture and regression-test changes in `tests/worker/research-workflow-instance.test.js`. It is not obsolete. Protect the original branch pending lifecycle/owner review. The archive ref points only to the historical merged PR head and is not a complete branch archive. No refs changed.
