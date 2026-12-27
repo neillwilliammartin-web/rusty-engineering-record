@@ -8200,3 +8200,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Preserve closed-unmerged #1325 `fix/unavailable-readback-isolation-and-workflow-failure-report-20261224` because reservation-identity regression coverage is not proven equivalent; preserve closed-unmerged #272 `fix/8-of-10-editorial-fairness-post-safety-20261213`; and preserve closed-unmerged #1362/#1361 pending explicit equivalence review.
 - Preserve unique post-merge work: `fix/wake-readback-not-attempt-20261225` has two commits beyond merged #1343; `fix/wire-daily-post-slot-scheduler-20261225` has two beyond merged #1354; r2 `fix/8-of-10-editorial-fairness-post-safety-20261213-r2` has 101 commits beyond merged #273; `fix/0945-readback-independence-and-post-output-limit-20261216` has 31 beyond merged #551; and current `fix/20261225-consolidated-comment-flow` tip has 52 beyond merged #1363. Existing exact snapshots preserve these tips but do not make their unique tails obsolete. #1367 was closed unmerged as consolidated into #1366; its exact snapshot remains preserved.
 - No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:34:00Z UTC — test/ regression and offline-evidence audit (4 branches)
+
+- Four test/ branches screened. PRs #267, #1377 and #845 merged; #1407 closed-unmerged. All four current source tips match their selected PR heads exactly (4/4).
+- Exact archive snapshots already exist for #267, #1377 and #845. Preserve #1407 as closed-unmerged offline packet-validation evidence; do not archive it as retired or run it against production. The old claim that #1377 had 11 source-only commits is superseded: the current source tip is identical to its PR head, not 11 commits ahead.
+- No new archive refs; no original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
