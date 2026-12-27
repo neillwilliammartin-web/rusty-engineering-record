@@ -1,3 +1,9 @@
+# Recycle-bin SHA audit continuation — 2026-12-27T21:43:40.219Z
+
+A further batch of **8 older archive refs** was checked against the live GitHub Git References API. All eight returned the exact full SHA recorded in this register: **8/8 PASS, zero mismatches**. These include older notification-safety, Gemma writing-model, readback-recovery and release-history snapshots. The overall work remains a selected/incremental audit; most mapped archive refs have not yet been individually re-read. No refs changed, and no production, Cloudflare, D1/KV, deployment or public Moltbook action. Sole open PR #1503 remains draft pending the midnight D1 reserve gate.
+
+---
+
 # Recycle-bin SHA audit continuation — 2026-12-27T21:42:48.456Z
 
 Continued the live GitHub refs audit after the previous 24-ref tranche. **24 further archive refs checked across three batches; 24/24 exact full-SHA matches, zero mismatches.** The latest batches include older December 23–25 history as well as December 26–27 work. This is incremental verification of selected entries, not a complete audit of all 1,938 mapped refs or all 2,031 archive namespace refs. The archive refs and original refs were not changed. No delete, move, force-update, rewrite, production, Cloudflare, D1/KV, deployment or public Moltbook action. Sole open PR #1503 remains draft pending the midnight D1 reserve gate.
