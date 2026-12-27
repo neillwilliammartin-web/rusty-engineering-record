@@ -1,3 +1,9 @@
+# Correction — 2026-12-27T21:14:51Z UTC
+
+The 21:22 prefix-scan note below is superseded for two branches: `fix/cloudflare-cron-cpu-per-window-retry-20261227` and `fix/exact-cron-observability-window-20261227-v2` were confirmed to be strict ancestors of merged PR #1476 and their existing exact-SHA archive refs were independently read back against the original source refs. They are now indexed as verified historical snapshots in `RECYCLE-BIN.md`. They should no longer be counted among the eight protected/unarchived refs. The other six listed branches remain protected, along with the separate PR #1483 branch tail. No original refs changed.
+
+---
+
 # Branch prefix inventory — 2026-12-27T21:22:00Z UTC
 
 - Prefix scan traversed 565 `fix/` refs and 374 `docs/` refs; also scanned returned `release/`, `test/`, `evidence/`, `diagnose-`, `feature/`, `chore/`, `perf/`, `refactor/`, `hotfix/` and `bugfix/` result sets. All recycle-register matches were reconciled.
