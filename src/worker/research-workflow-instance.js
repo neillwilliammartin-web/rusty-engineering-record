@@ -877,6 +877,10 @@ async function runResearchWorkflowWork({
       workUnit: null
     });
     const activeRun = continuationActiveRun;
+    // Preserve the freshest profile check across every durable continuation in
+    // this heartbeat. The initial recovery step may not have produced one;
+    // the first post-research continuation can then supply it for later passes.
+    let continuationProfileCheckSummary = initialPublicActionOutcome.profileCheckSummary ?? null;
     let continuationOutcome = await publicActionPreparationStep({
       step,
       envelope: workflowEnvelope,
@@ -891,11 +895,13 @@ async function runResearchWorkflowWork({
         startedAt: activeRun.startedAt,
         leaseExpiresAt: activeRun.leaseExpiresAt
       },
-      profileCheckSummary: initialPublicActionOutcome.profileCheckSummary ?? null,
+      profileCheckSummary: continuationProfileCheckSummary,
       commentOnlyContinuation: true,
       runtimeFactory
     });
     workflowEnvelope = continuationOutcome.envelope;
+    continuationProfileCheckSummary = continuationOutcome.profileCheckSummary ??
+      continuationProfileCheckSummary;
 
     if (workflowEnvelope.phase === 'public-submit') {
       continuationOutcome = await runPublicActionSubmissionStep({
@@ -1050,11 +1056,13 @@ async function runResearchWorkflowWork({
             startedAt: followOnActiveRun.startedAt,
             leaseExpiresAt: followOnActiveRun.leaseExpiresAt
           },
-          profileCheckSummary: initialPublicActionOutcome.profileCheckSummary ?? null,
+          profileCheckSummary: continuationProfileCheckSummary,
           commentOnlyContinuation: true,
           runtimeFactory
         });
         workflowEnvelope = additionalOutcome.envelope;
+        continuationProfileCheckSummary = additionalOutcome.profileCheckSummary ??
+          continuationProfileCheckSummary;
 
         if (workflowEnvelope.phase === 'public-submit') {
           additionalOutcome = await runPublicActionSubmissionStep({
