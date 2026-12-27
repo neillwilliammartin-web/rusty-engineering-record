@@ -7383,3 +7383,11 @@ Across these five batches, all checked existing archive refs matched their recor
 - Merged: #761, #766, #1132, #762, #1490 and #833. Closed-unmerged: #907, #190 and #376; preserve all three. #907 is already protected by the register; #190 and #376 remain unmerged release-proof candidates. The no-PR targeted-CPU-latest-slot branch remains protected (existing register notes seven commits ahead and no PR lifecycle proof).
 - #1132 has a known unique post-merge tail (30 commits in earlier verified inventory); preserve. #1490 and the three Source CI/comment/technical-guidance merged branches already have exact snapshots registered. No original refs changed.
 - No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:54:14.947Z UTC — release/ branch audit, batch 2 (7 branches)
+
+- Seven additional release-trigger branches screened. PRs #1306, #1318, #1418, #1332, #1334, #1333 and #1321 all matched.
+- Exact archive comparisons passed for six current branches (#1306, #1318, #1418, #1332, #1333 and #1321); the #1334 branch has a unique three-commit live tail beyond its closed-unmerged PR head, so its older PR-head snapshot is not a current-tip archive. Five PRs are merged (#1306/#1318/#1418/#1333/#1321); #1332/#1334 are closed-unmerged and remain protected.
+- #1332's exact archive snapshot independently matches its source branch. #1334 is three commits ahead of PR #1334's head; protect that tail. No new archive refs.
+- No original-ref changes/deletions, no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity. No release action taken.
