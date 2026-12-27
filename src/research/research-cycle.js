@@ -1755,6 +1755,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           trust: 'untrusted-platform-content'
         };
         await repository.saveResearchRecord(candidateRecord);
+        if (candidateWorkUnit && item.id === selectedCandidateRecord?.subjectId) {
+          selectedCandidateRecord = candidateRecord;
+        }
         if (discussionDiscoveryWorkUnit) {
           summary.discussionCandidatesSaved += 1;
           continue;
