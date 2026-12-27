@@ -2002,6 +2002,7 @@ test('Workflow heartbeat report preserves durable counters and separates complet
   const reportEvent = runtime.repository.events.find(event => event.type === 'heartbeat-report-updated');
   assert.equal(workflowOutcome.heartbeatCompletionStatus, 'completed');
 // 2026-12-27T07:34:17Z: preserve completion metadata while exposing the post-finalisation lease state; see the incident record.
+// 2026-12-27T07:35:36Z: completion-record time is distinct from the final lease finishedAt; see incident record.
   assert.equal(workflowOutcome.pendingHeartbeatCompletion?.finishedAt, '2026-12-21T20:15:05.000Z',
     'the completion record retains its own original completion timestamp');
 
