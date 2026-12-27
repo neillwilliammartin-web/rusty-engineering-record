@@ -8410,3 +8410,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Ten `feature/` refs screened. Both PostHog heartbeat telemetry branches have existing archive refs independently read back at exact source SHAs.
 - Preserve eight evidence/import branches: evidence-intake main/offline/verified (#1391/#1386/#1390 closed unmerged); heartbeat-import-clean #1395 and heartbeat-import-hardening #1389 (closed unmerged); and heartbeat-evidence-import, hardening-final and hardening-v2 (no matching PR). Keep all protected until exact successor/equivalence proof; do not infer that a historical archive entry retires them.
 - No new archive refs. No original refs changed. No secret access/change, PostHog request, D1/KV write, Worker/Workflow action or public Moltbook activity.
+
+
+## 2026-12-27T23:39:40.014Z UTC — feature/ heartbeat-import, validation and writing-critic audit, batch 2 (10 branches)
+
+- Ten feature/ refs screened. Six existing archive refs independently read back at exact source SHAs: merged #1396 import-hardening-v3; merged #1399 heartbeat-scorecard-reason-hardening; and four independent-writing-critic variants (base, clean, current-release and releasebase).
+- Preserve four branches: heartbeat-import-mandatory-failure #1398 and heartbeat-packet-importer #1387 (closed unmerged); heartbeat-import-validator-hardening (no PR); learning-ledger-tests #1379 (closed unmerged). No unmerged/no-PR branch is retired based on an archive snapshot.
+- No new archive refs. No original refs changed; no offline tests or validation jobs were run against production.
