@@ -1797,7 +1797,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           ['join-queued', 'ai-skipped', 'ai-deferred'].includes(priorCandidate?.status);
         if (settings.firstPassOnly && hasPriorDraftOutcome) {
           await repository.saveResearchRecord({
-            ...candidateRecord, status: 'ai-skipped', terminalSkip: true,
+            ...candidateRecord,
+            firstDraftEditorialReview: priorCandidate?.firstDraftEditorialReview ?? null,
+            firstDraftRejectedText: priorCandidate?.firstDraftRejectedText ?? null,
+            firstAttemptDiagnostics: priorCandidate?.firstAttemptDiagnostics ?? null,
+            status: 'ai-skipped', terminalSkip: true,
             lastDraftAttemptAt: observedAt, lastDraftReason: 'first-pass-only-previous-attempt',
             nextAttemptAt: null, skipUntil: null
           });
