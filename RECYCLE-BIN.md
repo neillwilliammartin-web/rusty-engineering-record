@@ -4612,3 +4612,12 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - `fix/rusty-first-attempt-slo-v7-on-v186-20261215` — `61cc5d8453e4c42a9cabad511f4e77f5de342afa`; PR #414 closed unmerged. Preserve.
 - `fix/rusty-first-attempt-slo-v7-rebased-20261215` — `092bdea25dfa0e9c2ba87374c67fde4916dbb40d`; PR #415 merged, but branch tip has 1 commit ahead / 4 behind with writing-reliability and documentation changes. Preserve.
 - No source ref changed; no production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+
+# Protected-branch review audit — 2026-12-27T06:08:24Z
+
+- Reviewed eight further unregistered branch candidates. One was already correctly archived; the other seven remain protected.
+- `fix/rusty-postdeploy-workflow-cpu-acceptance-v2` exact tip `dbd30b8275f8d815879acd36eb7e30cd7b14924e` is already recorded as the exact merge commit of PR #973. Both the original ref and archive ref `archive/recycle-bin/2026-12/branch-fix-rusty-postdeploy-workflow-cpu-acceptance-v2-dbd30b82` were re-read and match that SHA. No duplicate archive or register entry created.
+- `fix/rusty-pr-ci-cancel-stale-runs-20261214` tip `8119e58e6dafdd27c1994ae8461a39b3c909f000` matches closed-unmerged PR #297, not merged PR #298. Compared with #298 merge `13f76e9e93cd6ab44f86a791ee606c345235d236`: diverged, two commits ahead / two behind, with distinct Source CI workflow changes. Preserve.
+- Preserve closed-unmerged candidates: `fix/rusty-policy-harmony-20261215` (#480), `fix/rusty-post-comedy-community-routing-20261214` (#342), `fix/rusty-post-comment-wit-variety-20261215` (#460), `fix/rusty-release-final-20261215-ci2` (#468), `fix/rusty-release-final-20261215` (#468/#467), and `fix/rusty-release-proof-100-percent-gate-20261216` (#558). No exact merged successor/equivalence was established.
+- Operator handbook and recycle-bin register read before the decision. No branch refs created, deleted or rewritten in this review; no production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
