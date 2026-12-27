@@ -1,3 +1,9 @@
+## PR #1461 — persist deferral diagnostics into the durable heartbeat report — 2026-12-27T08:38:34Z
+
+- Further source review found the new candidate deferral count/reason were aggregated by the Workflow coordinator but not copied into `workflowSummary` in `research-workflow-instance.js`, nor into the heartbeat report's `counts` in `heartbeat-reporting.js`.
+- Decision: carry the bounded count and safe reason map through both durable report layers, with an end-to-end regression proving the values survive into the saved report.
+- No production state or public activity changes. Keep all retry, resource and verification safeguards unchanged; exact-head tests must rerun.
+
 ## PR #1461 validation checkpoint — 2026-12-27T08:37:48Z
 
 - The two legacy `research-cycle.test.js` assertions have now been updated to assert that a no-progress candidate is durably deferred (or a missing candidate safely resolved) before the work unit checkpoints.
