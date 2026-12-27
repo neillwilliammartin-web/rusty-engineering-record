@@ -372,3 +372,8 @@ This is not an isolated-success auto-promotion shortcut. Production still requir
 - Notification comment-page cursors remain in retry state because the current page is incomplete. The cursor has not been advanced; continue the saved page on natural heartbeats. Do not weaken pagination or duplicate protection.
 - The older uncertain reply remains held with no resend. The fresh-reply readback path is already proven by the public comment ID recorded in the 09:45 observation above.
 - No heartbeat/challenge replay or synthetic test was used. No Barry Onions files or services were touched.
+
+
+## 27 December 2026 — scheduled CPU analytics completeness diagnostics and bounded retry
+
+The 96-slot scheduled Cron guard remains mandatory. The release verifier now reports the actual row count, null-row count and requested 48-hour window if Cloudflare returns incomplete history. It performs at most three read-only requests for the dedicated scheduled-CPU dataset, 30 seconds apart, only when the response is a valid GraphQL envelope with an incomplete row array. HTTP/GraphQL errors are not retried; overfull responses are returned immediately so duplicate-slot checks reject them. After the final attempt the response is passed unchanged to the existing strict evaluator; no missing data is fabricated and 96/96 valid natural slots remain required.
