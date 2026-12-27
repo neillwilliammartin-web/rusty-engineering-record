@@ -9,7 +9,7 @@
 
 **Release hold:** latest controlled release #52118533146 stopped before upload at the Cloudflare Free D1 read-reserve gate. D1 usage was 3,765,789 reads / 8,347 writes; protected working ceilings are 3,750,000 / 75,000. Reads exceed the working ceiling by 15,789. Do not lower the 1.25m read / 25k write protected reserves or merge a marker before the UTC reset.
 
-**Only open PR:** #1503, marker-only, exact head `58b4f48ead14bb235a76c5baef2debd1cd8046cc`. **DO NOT MERGE BEFORE 2026-12-28T00:00:00Z.** At/after reset, re-read D1 Insights; merge only if usage is below both working ceilings and all guards pass. Its merge triggers the normal controlled release.
+**Only open PR:** #1503, marker-only, exact head `11ebd0d562bff73eab5f6235ba6a4bb542633283` (draft=true; exact-head checks PASS). **DO NOT MERGE BEFORE 2026-12-28T00:00:00Z.** At/after reset, re-read D1 Insights; merge only if usage is below both working ceilings and all guards pass. Its merge triggers the normal controlled release.
 
 **Heartbeat findings:** 13:15 Profile A published no original post; the scheduler fix is merged but not live. 13:45 Profile B completed 7/7 protected discovery sources; one candidate safely deferred because 366 queued comment/reply jobs exceed 30 remaining daily slots. A legacy comment without saved editorial review remains terminally held; never fabricate a review or resend.
 
