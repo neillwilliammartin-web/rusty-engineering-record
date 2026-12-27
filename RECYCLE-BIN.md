@@ -7183,7 +7183,7 @@ All ten existing archive/source comparisons passed: **10/10 identical, zero mism
 ## 2026-12-27T22:48:07.471Z UTC — docs/ branch audit, batch 12 (10 branches)
 
 - Ten v356–v359 release/handover and Control Board documentation branches screened. All ten existing source/archive pairs matched exactly (10/10, zero SHA mismatches).
-- PR associations: #1113, #1126, #1115, #1129, #1120, #1128 and #1130. Four merged (#1113, #1126, #1115, #1120, #1130 = five merged); two closed-unmerged (#1129 and #1128) remain protected. Three branches have no exact PR association confirmed: v356 release handover, v359 release-pending handover and final-retirement-controls verification; preserve pending content/supersession review.
+- PR associations: #1113, #1126, #1115, #1129, #1120, #1128 and #1130. Five merged (#1113, #1126, #1115, #1120, #1130); two closed-unmerged (#1129 and #1128) remain protected. Three branches have no exact PR association confirmed: v356 release handover, v359 release-pending handover and final-retirement-controls verification; preserve pending content/supersession review.
 - No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
 
 
@@ -7236,3 +7236,11 @@ No new archive refs were created. No original refs were deleted, moved, force-up
 - Four final documentation branches screened: #208, #767, #778 and #1114 are all merged. All four existing source/archive pairs matched exactly (4/4, zero SHA mismatches).
 - No new archive refs, no original-ref changes/deletions/rewrites. This completes the current 74-result docs/ branch search page; it is not a claim that every docs/ ref in the repository has been globally inventoried beyond that search result set.
 - No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:49:43.431Z UTC — fix/ branch audit, batch 1 (10 branches)
+
+- Ten fix/ branches screened. All ten existing source/archive pairs matched exactly (10/10, zero SHA mismatches).
+- PR associations: #891 (merged), #815 (closed-unmerged), #829 (closed-unmerged), #832 (closed-unmerged), #817 (merged), #1348 (merged), #1308 (closed-unmerged), and #759 (closed-unmerged). Two branches have no exact PR association confirmed in this pass.
+- Preserve #815, #829, #832 and #759 as closed-unmerged work; preserve #1308 as closed-unmerged safety evidence. The two no-PR branches remain retained. #891, #817 and #1348 are merged and exact-snapshotted.
+- No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
