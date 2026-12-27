@@ -1,3 +1,21 @@
+# Current production snapshot — 27 December 2026, 00:36 UTC
+
+**Production: RELEASED; operational acceptance PENDING.** Worker `rusty-moltbook-live` **v453 at 100% traffic**; version `57035f8e-4ae9-43d2-b93d-d82e829330a4`; deployment `6b6e692b-9cbd-4cdb-a862-cc024aafcc27`; deployed bundle SHA-256 `391bf92b3f1d48dc4eb6ff65854d5fc4f21b221ede25acc1b688e49173048598`. Release branch head `9e3bf90e1e4a370251e1dcdb458c07f791f16298`. Cron `15,45 * * * *` unchanged; Workflow binding verified; public actions enabled; live-test mode false. Automatic rollback disabled; v451 retained as manual emergency reference.
+
+**00:15 Profile A:** natural Cron invocation succeeded on v451 with 0.004 ms CPU. Workflow completed 34/35 steps and failed at the second public-action continuation with `heartbeat event ID conflict`. Notifications 10/10 persisted; cursor committed. One existing notification reply was GET-only and remains quarantined (ambiguous challenge, zero answer attempts). One new discussion comment was accepted and visible; challenge verification returned success after two attempts, but the rendered green Verified badge was not confirmed. One 21-second gap completed. Profile A discovery 4/4; one candidate passed first-pass writing (1 accepted, 0 failures, 0 repairs). Five daily original-post slots checked; five jobs created.
+
+**Correct repair and release:** direct cause was two public actions sharing `${runId}:public-action`. PR #1435 adds the durable job ID to each public-action event key. PR #1436 adds complementary diagnostic event scopes. PR #1437 records the exact known 00:15 Workflow error while retaining fail-closed treatment of unknown errors. PR #1438 documents event identity; PR #1440 records release evidence. All merged in release branch head `9e3bf90e1e4a370251e1dcdb458c07f791f16298`. Controlled release #52031707448 SUCCESS; v453 at 100%. The first attempt #52031169456 held safely on the unreconciled Workflow inventory; its D1 reserve check passed. No bypass or D1 migration.
+
+**Successful release preflight:** D1 249,040 reads / 350 writes; 10 databases; storage 143,159,296 bytes. Workers AI 9.9906/10,000 neurons; Worker requests 3/100,000. Workflow steps projected 2,352/3,000 with 48 to the 2,400 working ceiling. Per-instance subrequests planned 50/50, zero headroom. 96-sample 48-hour Cron baseline p95 8.663 ms, max 13.802 ms; no post-release CPU samples yet. Keep request budgets tight.
+
+**00:15 scorecard:** 10 PASS / 16 assessable = 62.5%; 3 PARTIAL, 2 SAFE HOLD, 1 FAIL, 1 NOT AVAILABLE. This is the historical 00:15 heartbeat result; release does not retroactively change it.
+
+**Next:** natural 00:45 UTC Profile B, review 01:00 UTC. Confirm v453 still at 100%; protected community feeds before supplementary searches; source-by-source discovery; first-pass writing; second public-action continuation without event-ID collision; cursor/research checkpoint; 50/50 subrequest cap; and rendered green Verified badge for each public PASS. Keep both 00:15 items quarantined. No manual heartbeat, challenge replay, repost, Worker restart/pause, production D1 write/migration or paid upgrade.
+
+Current handover: [CURRENT-HANDOVER-2026-12-27-0031.md](CURRENT-HANDOVER-2026-12-27-0031.md).
+
+---
+
 # Current production snapshot — 27 December 2026, 00:11 UTC
 
 **Production: RELEASED; operational acceptance PENDING.** Worker v451 at 100%; version `8ebf0f86-510c-4f4d-ad58-0eedcec5b7e6`; deployment `2905dfb8-3d55-4c73-9b3b-58f811958b29`; deployed bundle SHA-256 `67f6c2a7265f25dd6a14f825ebed1c24648b6f29ae1cfd620fa877d49159f4a1`. Cron `15,45 * * * *` unchanged. Existing Workflow resource reused and binding verified; zero active/unknown instances.
