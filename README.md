@@ -1,3 +1,16 @@
+# Protected inventory correction — 2026-12-27T21:49:20Z UTC
+
+The 21:48:20Z eleven-branch count over-included two branches that already have verified exact-SHA archive snapshots. The authoritative current protected/unarchived total is **9 original refs**:
+
+- The **8** branches in the 21:48:49Z correction (including `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227`) remain protected; all eight current tips were independently read back and matched their recorded SHAs.
+- Add `fix/rusty-consolidated-recovery-20261227` at exact current tip `1caa88be780a97162c29714631a39c8f51cb6418`. It is three commits ahead of merged PR #1456 head `4d64bd315a159fadead8a04d653ad04a9f34772c`; the latest tail commit adds a Gemma-model research-cycle test fixture. The existing archive ref covers only the merged PR head, not this three-commit tail. Keep the live original tip protected pending review.
+
+Do **not** count these as protected/unarchived: `fix/profile-a-research-candidate-checkpoint-20261227` (PR #1461) has a verified archive snapshot at exact SHA `7d52b4053a468d825131eb6d47482f09fd94855c`, with its original ref retained; `release/marker-trigger-pr1499-pr1500-20261227` (PR #1501) likewise has a verified archive snapshot at exact SHA `eb5939fe6771e2894d157ce14f7827e02eb9f4cc`, original retained. The earlier statements describing those two as still protected are superseded by their archive records.
+
+All nine live protected branch tips were independently fetched and matched their exact expected SHAs at 21:47 UTC (9/9 PASS). No archive, deletion, movement, force-update or rewrite of any protected original. No production, Cloudflare, D1/KV, deployment or public Moltbook action.
+
+---
+
 # Protected-branch inventory correction — 2026-12-27T21:48:49.331Z
 
 The later seven-branch review at 21:47:48Z omitted one still-active protected original. The correct total remains **8 protected original branches**. The omitted branch is `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227`, exact head `70c14dd0a554adba2af7364570ea7e60f085a48c`. Live comparison shows it is 7 commits ahead / 0 behind merged PR #1476, 2 ahead / 0 behind merged PR #1483, and 2 commits ahead of the current PR #1503 candidate. It therefore has two unique commits not present in the sole release candidate and must remain protected. Its archive ref at the same SHA is a forensic snapshot only, not a retirement decision. Original branch remains unchanged.
