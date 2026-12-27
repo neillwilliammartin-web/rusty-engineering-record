@@ -1,3 +1,20 @@
+# Cloudflare Worker and Workflow versioning invariant — 2026-12-27T04:24:01.489Z
+
+A Worker script version and a Cloudflare Workflow class version are separate release objects. Promoting a new `rusty-moltbook-live` Worker version does **not** refresh the existing `rusty-research-workflow` class version. A Workflow instance reports its own `versionId`; that ID must be checked independently from the live Worker version.
+
+For every controlled release that changes the Workflow class:
+1. Stage and promote the exact validated Worker bundle using the legacy-safe configuration, with no Workflow binding.
+2. Read the existing Workflow resource ID and latest Workflow version ID; fail closed if identity or approved settings are unexpected. Preserve the 1,024-step limit and three-day success/error retention.
+3. Recheck the Cron safe gap and zero active/unknown Workflow instances immediately before updating the resource.
+4. Use the controlled release workflow's Cloudflare API `PUT` to refresh the **same** Workflow resource against the staged Worker class. Preserve its resource ID; capture the returned new Workflow version ID. Never delete/recreate the resource.
+5. Read back the latest Workflow version and its exact ID, resource ID, class name, step limit, retention settings and creation time after the staged Worker version. Fail before final promotion if any field differs.
+6. Promote the exact Workflow-enabled Worker version only after that readback. Verify 100% Worker traffic, unchanged Cron, unchanged binding and that the latest Workflow version remains the captured ID.
+7. The next natural Workflow instance must report the refreshed Workflow version ID before the code change can be called operationally validated.
+
+Do not call the Workflow API `PUT` manually from chat, do not trigger a heartbeat or challenge, and do not alter D1, Cron, secrets, model, quotas or the existing Workflow resource identity. If a release fails after refreshing the Workflow version, preserve that version and repair forward; no automatic rollback or resource deletion.
+
+---
+
 ## 2026-12-27T00:27:22Z — PR #1435/#1436 merged; exact 00:15 v451 error reconciled
 
 - PR #1435 fixes the observed duplicate D1 public-action event key by including the durable job ID. PR #1436 adds durable work-unit scope to repeatable profile-check and notification-inbox diagnostic event keys. Both are present in the current release branch.
