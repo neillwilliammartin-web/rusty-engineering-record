@@ -8717,3 +8717,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Ten source/archive pairs independently re-read; all ten current source tips match their existing archive refs exactly and match the recorded SHAs.
 - Merged PRs #620, #621, #103 and #675 match their current source tips. #97 is merged, but the current `rusty-editorial-9-of-10` tip is eight commits beyond the merged PR head; preserve its full post-merge tail. Closed-unmerged PRs #30, #622, #210 and #58 remain protected. `rusty-draft-failure-persistence-v2-20261217` has no matching PR; preserve pending review.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow, synthetic heartbeat, challenge replay or public Moltbook activity.
+
+
+## 2026-12-27T23:59:04.621Z UTC — root-level `rusty-` branch audit, batch 15 (5 branches)
+
+- Five first-pass writing-quality/rebase refs screened; all five existing archive refs independently re-read at exact current source SHAs.
+- `rusty-first-pass-writing-quality-final-v2-20261217` (#599) shares exact head with merged #600 and is explicitly superseded; preserve original/history and shared exact snapshot, no extra archive. #597 is closed unmerged; current branch tip `cfb19408f08075a0c41feabdddefee3d66596798` is one commit beyond PR head `f44166ab3a69ec878e62e5159839dbb461b00f64`, changing runtime-factory tests. #640 is closed unmerged; current tip `4e8880546da586a2e74a37a78d76c8ca162d1f9e` is two commits beyond PR head `123311bb537914ecbdb3ed5579c13461b4e3fbb1`, changing writing-service code/tests. Preserve both unique tails.
+- #595 and #615 are closed unmerged; preserve their first-pass writing histories. No branch in this batch is retired.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
