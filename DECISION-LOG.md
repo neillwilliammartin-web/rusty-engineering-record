@@ -1,3 +1,16 @@
+## 2026-12-27T11:48:30Z UTC — v473 release accepted; archive superseded CPU candidates
+
+- PRs #1494 and #1495 merged; controlled production release #52091716304 completed successfully on exact release commit `f10759a4a42d6ba15a127d136234477f62379201`.
+- Production Worker independently verified as v473, version `cacfde78-3218-41df-8236-c13ebf302b74`, deployment `dff0f8df-80a3-4023-8e4b-a4d19b4fed0d`, 100% traffic. Bundle SHA-256 `ccb8f52db4861c396e9c0b643256824a899372e5e08b66cc5f3a0bd32dd9ced4`. Workflow and expected bindings present; Cron unchanged `15,45 * * * *`.
+- Release recovered the exact missing 07:45 scheduled CPU sample using one narrowly filtered Workers Observability query after the release runner's GraphQL reads returned zero. Query size 35,224,345 bytes, below 50 MB. Strict 96/96 check, 10-minute ingestion boundary, CPU/resource thresholds, Cloudflare Free/D1 reserve and no-write gates remained unchanged.
+- 96-sample baseline: median 4.423 ms, p95 8.55 ms, maximum 13.802 ms. All 12 natural Cron invocations from 06:15–11:45 succeeded and were below 10 ms.
+- Twelve natural heartbeats reviewed: 12/12 Workflow instances completed successfully; 90 notifications persisted; all cursors committed; zero public writes. Profile A checkpoint improvement is naturally confirmed at 10:15 and 11:15. Profile B continues safe budget deferrals: 11:45 protected discovery 7 steps, optional search deferred, final discovery unit retained for later; RSS cursor active with next feed `cloudflare-changelog`.
+- Decision: keep all public-action/readback gates unchanged. No challenge result is a public PASS without the rendered green badge. Do not resend uncertain comments. Next natural checks are 12:15 Profile A and 12:45 Profile B.
+- Recycle-bin decision: archive exact PR-head snapshots for closed superseded CPU candidates #1471, #1472, #1474, #1479, #1480, #1481, #1482, #1484, #1485, #1487, #1488 and #1491, plus the duplicate local chronological-ordering branch. Each archive ref independently verified at the exact SHA; original refs remain unchanged. PR #1493's separate Account Analytics token path is distinct and remains parked/protected; merged release/recovery branches remain protected.
+- No permanent deletion, branch movement, force-update or rewrite; no D1/KV write/migration, public action, synthetic heartbeat, manual trigger, challenge replay, paid service, model or secret change. Canva remains unchanged and unverified because visual preview QA could not be completed.
+
+---
+
 ## PR #1466 release attempt — wait for natural 09:15 and ingestion — 2026-12-27T09:03:10Z
 
 - PR #1466 merged as `df669551d83d832c65f47ee2b245aa59a53780ba`; exact tests, first-pass writing and fast feedback passed.
