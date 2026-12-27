@@ -7676,3 +7676,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Learning-ledger validator is shared by closed-unmerged PRs #1378 and #1376. Current branch tip matches newer PR #1378 exactly and is six commits ahead of older #1376. Preserve the shared branch and both PR histories; do not archive or retire based on one sibling PR.
 - #550 and #547 are merged and exact-snapshotted. #846 is closed-unmerged and remains protected despite its exact snapshot. Social Pulse error coverage has no PR but has an exact existing archive snapshot; retain original.
 - No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:09:02.003Z UTC — fix/ notification accounting and daily-cap audit (7 branches)
+
+- Seven final original fix/ branches on this pagination page screened. PRs: #1361/#1367/#1365/#1360 closed-unmerged; #1359/#1366 merged; notification-inference-attempt-budget has no exact-head PR association. All seven current tips match their selected PR/registered SHA exactly.
+- #1361 no-comment-backlog is already exactly snapshotted and documented as superseded by #1363. #1367 notification-attempt-accounting-hardening is already exactly snapshotted and consolidated into #1366. #1365 notification-total-inference-cap is already exactly snapshotted and superseded by #1364. #1359 and #1366 are merged and already archived.
+- Preserve #1360's closed-unmerged 55/day proposal as historical evidence only; it conflicts with the current shared 50/day publishing ceiling and must not be revived. Keep the no-PR notification-inference-attempt-budget branch pending independent supersession proof; its existing exact snapshot is retained. No new archive refs.
+- No original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
