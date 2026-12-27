@@ -1,3 +1,8 @@
+## RUSTY-20261227-007 — 2026-12-27T02:28:10Z — align reserve-gate fixture to the exact incident day
+
+- **CI finding:** the corrected integration fixture now has complete Cron analytics but its default date window still points to 2026-12-22, so the exact 2026-12-27 incident is correctly rejected as outside the requested UTC-day query.
+- **Decision:** set the test window to the actual 2026-12-27 UTC day through 02:05Z, retain the previous-day 02:05Z CPU baseline, and use the existing full analytics helper. The exact instance and failed-step verification remain unchanged.
+- **Safety:** test-only adjustment; no production changes, D1 writes, public activity, or deployment.
 ## RUSTY-20261227-005 — 2026-12-27T02:13:20Z — correct the new reserve-gate regression fixture
 
 - **CI finding:** PR #1455's new direct historical-instance verifier test passed, but its additional integration test failed because it constructed incomplete CPU analytics (only one Cron record) while the production reserve gate correctly requires all 48 expected natural Cron invocations.
