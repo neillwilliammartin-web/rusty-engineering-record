@@ -970,6 +970,7 @@ test('public-action continuation reuses only the exact active heartbeat lease an
       assert.deepEqual(input.leaseContinuation, leaseContinuation);
       assert.deepEqual(input.profileCheckSummary, profileCheckSummary);
       assert.equal(input.isContinuation, true);
+      assert.match(input.eventScopeId, /^next-due:continuation:/);
       assert.equal(input.deferResearchToCoordinator, true);
       return {
         status: 'prepared',

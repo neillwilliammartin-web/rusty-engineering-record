@@ -5971,3 +5971,89 @@ test('heartbeat can safely close a deferred lease as partial when the Workflow r
   assert.equal(h.heartbeatState.lastRun?.status, 'partial');
   assert.equal(h.heartbeatState.lastRun?.reason, 'workflow-research-phase-not-checkpointed');
 });
+
+
+test('same-heartbeat Workflow continuations scope profile and inbox diagnostics by durable work unit', async () => {
+  const now = '2026-12-27T00:16:00.000Z';
+  const scheduledAt = '2026-12-27T00:15:00.000Z';
+  const h = createHarness({ now });
+  const runId = 'same-heartbeat-diagnostic-scope';
+  const lease = {
+    runId,
+    startedAt: now,
+    leaseExpiresAt: '2026-12-27T00:46:00.000Z'
+  };
+  const heartbeatState = {
+    ...h.heartbeatState,
+    activeRun: lease,
+    recoveryAlarm: lease.leaseExpiresAt
+  };
+  const savedEvents = new Map();
+  h.storage.recordHeartbeatEvent = async event => {
+    const existing = savedEvents.get(event.id);
+    if (existing && JSON.stringify(existing) !== JSON.stringify(event)) {
+      throw new Error('heartbeat event ID conflict');
+    }
+    savedEvents.set(event.id, structuredClone(event));
+    return { saved: true, duplicate: Boolean(existing) };
+  };
+  const profileCheckSummary = {
+    available: true,
+    profileName: 'rustybollocks',
+    checkedAt: now
+  };
+  const notificationSyncSummary = {
+    available: true,
+    wakeSlot: scheduledAt,
+    notificationInboxReadFailed: true,
+    durableBacklogAvailable: true,
+    notificationPagesRead: 1,
+    notificationPagesRemaining: false,
+    postsRemainingInPage: false,
+    commentPagesRemaining: false,
+    errorCode: 'FORBIDDEN',
+    errorStatus: 403,
+    failureCategory: 'forbidden',
+    errorEndpoint: '/api/v1/notifications',
+    platformError: 'forbidden'
+  };
+  const baseInput = {
+    runId,
+    logicalHeartbeatId: runId,
+    scheduledSlot: scheduledAt,
+    scheduledTime: Date.parse(scheduledAt),
+    wakeSlot: scheduledAt,
+    leaseMs: 30 * 60_000,
+    jobs: [],
+    heartbeatState,
+    isContinuation: true,
+    leaseContinuation: lease,
+    profileCheckSummary,
+    notificationSyncSummary,
+    deferResearchToCoordinator: true
+  };
+
+  await engine.runHeartbeat({
+    ...baseInput,
+    eventScopeId: 'next-due'
+  }, h.ports);
+
+  h.clock.advanceBy(1000);
+  await engine.runHeartbeat({
+    ...baseInput,
+    heartbeatState: structuredClone(heartbeatState),
+    eventScopeId: 'next-due:continuation:32'
+  }, h.ports);
+
+  const events = [...savedEvents.values()];
+  const profileEvents = events.filter(event => event.type === 'profile-check-completed');
+  const inboxEvents = events.filter(event => event.type === 'notification-inbox-unavailable');
+  assert.equal(profileEvents.length, 2);
+  assert.equal(inboxEvents.length, 2);
+  assert.equal(new Set(profileEvents.map(event => event.id)).size, 2);
+  assert.equal(new Set(inboxEvents.map(event => event.id)).size, 2);
+  assert.ok(profileEvents.some(event => event.id === runId + ':next-due:profile-check'));
+  assert.ok(profileEvents.some(event => event.id === runId + ':next-due:continuation:32:profile-check'));
+  assert.ok(inboxEvents.some(event => event.id === runId + ':next-due:notification-inbox-unavailable'));
+  assert.ok(inboxEvents.some(event => event.id === runId + ':next-due:continuation:32:notification-inbox-unavailable'));
+});
