@@ -351,3 +351,10 @@ This is not an isolated-success auto-promotion shortcut. Production still requir
 - Notification comment-page cursors remain in retry state because the current page is incomplete. The cursor has not been advanced; continue the saved page on natural heartbeats. Do not weaken pagination or duplicate protection.
 - The older uncertain reply remains held with no resend. The fresh-reply readback path is already proven by the public comment ID recorded in the 09:45 observation above.
 - No heartbeat/challenge replay or synthetic test was used. No Barry Onions files or services were touched.
+
+
+## 27 December 2026 — Cloudflare GraphQL scheduled-CPU completeness gate repair
+
+The first two controlled attempts for PR #1461's Profile A checkpoint fix stopped safely before upload because the release checker saw fewer than 96 expected natural Cron samples. A read-only reproduction showed this was caused by combining `workersInvocationsScheduled` with `workflowsAdaptive` in one GraphQL operation: the scheduled dataset returned 96 records by itself, but only 69 when paired with Workflow events and 55 in the full query. Adding the AI/request and Worker invocation groups without Workflow analytics retained all 96.
+
+The release verifier now requests account/Worker/scheduled CPU analytics and Workflow-event analytics separately, checks both GraphQL responses and exactly one account, then merges the two read-only result sets for the existing evaluator. This does not relax the 96-slot completeness requirement, status/cron/duplicate checks, CPU thresholds, account-wide Free reserve, D1 reserve, Workflow-step validation or any deployment guard. The exact regression asserts that the query shapes are separate and 96 scheduled slots are retained. Re-run the controlled release only after exact-head tests pass; if any preflight still fails, leave v471 live.
