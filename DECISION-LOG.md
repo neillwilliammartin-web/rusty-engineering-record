@@ -1565,3 +1565,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - First exact-head Source CI on the diagnostic-only candidate ran 2,501 tests: 2,500 passed and one new diagnostic assertion failed because its regular expression contained an extra escape before a literal parenthesis. The actual production error text correctly reported `95 rows (95 non-null, 95 unique scheduled slots)` and the exact 48-hour window.
 - This is a test-regex fixture error only; the fail-closed diagnostic code behaved as intended. Corrected the regex escaping. No production or release-branch code changed, and no deployment was attempted.
 - Rerun exact-head Source CI and fast feedback before any merge. The diagnostic PR remains the only active candidate.
+
+
+## PR #1472 diagnostic regex simplification — 2026-12-27T09:06:37.188Z
+
+- The next Source CI attempt exposed a JavaScript regular-expression syntax issue in the new diagnostic assertions: literal parenthesis escaping was ambiguous in the test source. The production diagnostic code itself was not reached by this syntax error.
+- Replaced those assertions with equivalent plain-text count/window patterns that do not escape parentheses. No production code or release-branch change. Rerun exact-head Source CI and fast feedback before merge.
