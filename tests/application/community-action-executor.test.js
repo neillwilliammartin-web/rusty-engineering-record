@@ -261,8 +261,8 @@ test('readback-only recovery keeps a visible but unverified discussion reply hel
     async getCommunityActionReservation() {
       return { idempotencyKey: 'community-reservation-1', status: 'reserved' };
     },
-    async getBudgetSnapshot() { return { committed: 1 }; },
-    async getCommunityActionBudgetSnapshot() { return { buckets: { ordinary_comment: { committed: 1 } } }; },
+    async getBudgetSnapshot() { return { committed: 1, used: 1, pending: 0, uncertain: 0 }; },
+    async getCommunityActionBudgetSnapshot() { return { buckets: { ordinary_comment: { committed: 1, used: 1, pending: 0, uncertain: 0 } } }; },
     async markCommunityActionUncertain() { uncertainCalls += 1; return true; },
     async settleCommunityAction() { settleCalls += 1; return true; },
     async releaseCommunityAction() { return true; }
@@ -332,9 +332,9 @@ test('community executor propagates nested D1 exhaustion before any public actio
     async settleCommunityAction() { return true; },
     async releaseCommunityAction() { return true; },
     async getCommunityActionReservation() { throw error; },
-    async getBudgetSnapshot() { return { committed: 0 }; },
+    async getBudgetSnapshot() { return { committed: 0, used: 0, pending: 0, uncertain: 0 }; },
     async getCommunityActionBudgetSnapshot() {
-      return { buckets: { ordinary_comment: { committed: 0 } } };
+      return { buckets: { ordinary_comment: { committed: 0, used: 0, pending: 0, uncertain: 0 } } };
     }
   };
   const communityActions = {
@@ -450,8 +450,8 @@ async function runThreadActionWithReadback(readback) {
     async settleCommunityAction() { return true; },
     async releaseCommunityAction() { return true; },
     async getCommunityActionReservation() { return null; },
-    async getBudgetSnapshot() { return { committed: 0 }; },
-    async getCommunityActionBudgetSnapshot() { return { buckets: { ordinary_comment: { committed: 0 } } }; },
+    async getBudgetSnapshot() { return { committed: 0, used: 0, pending: 0, uncertain: 0 }; },
+    async getCommunityActionBudgetSnapshot() { return { buckets: { ordinary_comment: { committed: 0, used: 0, pending: 0, uncertain: 0 } } }; },
     async saveResearchRecord() { return true; }
   };
   const communityActions = {
