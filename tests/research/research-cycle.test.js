@@ -1194,7 +1194,7 @@ test('legacy open comment jobs do not consume current-day authoritative shared p
   };
   const result = await runAutonomousResearchCycle({
     now: '2026-12-08T04:00:00Z',
-    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 3 , firstPassOnly: true},
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 3 , firstPassOnly: true, sharedCommentReplyBudget: { ok: true, remaining: 50 }},
     sources,
     writing: { async draftComment() {
       writerCalls += 1;
@@ -1477,7 +1477,7 @@ test('D1 AI budget exhaustion terminally skips a discussion without creating a d
   }));
   let calls = 0;
   const result = await runAutonomousResearchCycle({
-    now: '2026-12-08T23:30:00Z', settings: { interests: ['AI'], ownAgentId: 'rusty-id' , firstPassOnly: true}, ownAgentName: 'Rusty',
+    now: '2026-12-08T23:30:00Z', settings: { interests: ['AI'], ownAgentId: 'rusty-id' , firstPassOnly: true, sharedCommentReplyBudget: { ok: true, remaining: 50 }}, ownAgentName: 'Rusty',
     sources: {
       async listDiscussions() { return discussions; },
       async getDiscussionThread(id) {
@@ -2758,7 +2758,7 @@ test('a failed first-pass candidate is skipped while the next relevant discussio
   };
   const result = await runAutonomousResearchCycle({
     now: '2026-12-11T10:00:00Z',
-    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 3 , firstPassOnly: true},
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 3 , firstPassOnly: true, sharedCommentReplyBudget: { ok: true, remaining: 50 }},
     sources, writing,
     repository: { ...repository, async saveJob(job) { queued.push(job); } }
   });
@@ -2805,7 +2805,7 @@ test('transient AI provider errors are terminal after the first public draft att
   };
   const first = await runAutonomousResearchCycle({
     now: '2026-12-13T08:00:00.000Z',
-    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' , firstPassOnly: true},
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' , firstPassOnly: true, sharedCommentReplyBudget: { ok: true, remaining: 50 }},
     sources, writing, repository: researchRepository
   });
   let candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
@@ -2819,14 +2819,14 @@ test('transient AI provider errors are terminal after the first public draft att
 
   await runAutonomousResearchCycle({
     now: '2026-12-13T08:15:00.000Z',
-    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' , firstPassOnly: true},
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' , firstPassOnly: true, sharedCommentReplyBudget: { ok: true, remaining: 50 }},
     sources, writing, repository: researchRepository
   });
   assert.equal(draftCalls, 1, 'a transient provider error must not be retried on the immediately following heartbeat');
 
   await runAutonomousResearchCycle({
     now: '2026-12-13T08:31:00.000Z',
-    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' , firstPassOnly: true},
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' , firstPassOnly: true, sharedCommentReplyBudget: { ok: true, remaining: 50 }},
     sources, writing, repository: researchRepository
   });
   candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
@@ -2839,7 +2839,7 @@ test('transient AI provider errors are terminal after the first public draft att
 
   await runAutonomousResearchCycle({
     now: '2026-12-13T08:45:00.000Z',
-    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' , firstPassOnly: true},
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' , firstPassOnly: true, sharedCommentReplyBudget: { ok: true, remaining: 50 }},
     sources, writing, repository: researchRepository
   });
   assert.equal(draftCalls, 1, 'later natural wakes must not retry a failed public draft');
@@ -3001,7 +3001,7 @@ test('a thrown draft pipeline error is recorded safely and terminally skipped', 
   const result = await runAutonomousResearchCycle({
     now,
     workProfile: 'a',
-    settings: { interests: ['automation'], maxInitialCommentsPerCycle: 1, maxInitialDraftAttemptsPerCycle: 1 , firstPassOnly: true},
+    settings: { interests: ['automation'], maxInitialCommentsPerCycle: 1, maxInitialDraftAttemptsPerCycle: 1 , firstPassOnly: true, sharedCommentReplyBudget: { ok: true, remaining: 50 }},
     writing: {
       async draftComment() {
         throw Object.assign(new Error('private provider detail must not be stored'), { code: 'TEMP_PIPELINE' });
