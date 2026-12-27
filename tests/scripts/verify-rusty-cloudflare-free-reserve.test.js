@@ -1646,6 +1646,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   const graphqlQueries = [];
   const retryDelays = [];
   const observabilityQueries = [];
+  const workflowInstanceLookups = [];
   const observabilityFixture = scheduledAt => {
     const heartbeatId = 'rusty-online-' + new Date(scheduledAt).toISOString()
       .slice(0, 16).replace(/[-:T]/gu, '') + '00000';
@@ -1703,7 +1704,8 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     duplicateTarget = false,
     targetedResponsesByAttempt = null,
     observabilityResponse = null,
-    observabilityHttpStatus = 200
+    observabilityHttpStatus = 200,
+    workflowInstanceResponse = null
   } = {}) => {
     const targetedAttemptCounts = new Map();
     const omittedSlots = new Set(omitSlotMinutes ?? (omitSlotMinute == null ? [] : [omitSlotMinute]));
@@ -1756,6 +1758,37 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
         return new Response(JSON.stringify(payload), {
           status: observabilityHttpStatus,
           headers: { 'content-type': 'application/json' }
+        });
+      }
+      if (urlText.includes('/workflows/rusty-research-workflow/instances/') && urlText.includes('?simple=true')) {
+        workflowInstanceLookups.push(urlText);
+        const match = urlText.match(/\/instances\/(rusty-online-\\d{17})\\?simple=true$/u);
+        if (!match) {
+          return new Response(JSON.stringify({ success: false, errors: [{ message: 'invalid exact heartbeat instance path' }] }), {
+            status: 400, headers: { 'content-type': 'application/json' }
+          });
+        }
+        const heartbeatId = match[1];
+        const compact = heartbeatId.slice('rusty-online-'.length);
+        const scheduledAt = Date.UTC(
+          Number(compact.slice(0, 4)),
+          Number(compact.slice(4, 6)) - 1,
+          Number(compact.slice(6, 8)),
+          Number(compact.slice(8, 10)),
+          Number(compact.slice(10, 12)),
+          Number(compact.slice(12, 14)),
+          Number(compact.slice(14, 17))
+        );
+        const payload = workflowInstanceResponse ?? {
+          success: true,
+          errors: [],
+          result: {
+            params: { heartbeatId, scheduledAt: new Date(scheduledAt).toISOString(), workProfile: 'b' },
+            start: new Date(scheduledAt + 49_948).toISOString()
+          }
+        };
+        return new Response(JSON.stringify(payload), {
+          status: 200, headers: { 'content-type': 'application/json' }
         });
       }
       if (urlText.endsWith('/settings')) {
@@ -1859,15 +1892,23 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   });
   assert.equal(recoveredFromObservability.scheduledCpuSampleCount, 96);
   assert.equal(observabilityQueries.length, 1);
+  const expectedWorkflowInstanceStart = observabilityScheduledAt + 49_948;
+  const expectedHeartbeatId = 'rusty-online-' +
+    new Date(observabilityScheduledAt).toISOString().slice(0, 16).replace(/[-:T]/gu, '') + '00000';
   assert.deepEqual(observabilityQueries[0].timeframe, {
-    from: observabilityScheduledAt,
-    to: observabilityScheduledAt + 60_000
+    from: expectedWorkflowInstanceStart - 1_000,
+    to: expectedWorkflowInstanceStart
   });
+  assert.equal(workflowInstanceLookups.length, 1);
+  assert.equal(workflowInstanceLookups[0],
+    'https://api.cloudflare.com/client/v4/accounts/test-account/workflows/rusty-research-workflow/instances/' +
+    expectedHeartbeatId + '?simple=true');
   assert.equal(observabilityQueries[0].view, 'invocations');
-  assert.equal(observabilityQueries[0].limit, 50);
+  assert.equal(observabilityQueries[0].limit, 10);
   assert.deepEqual(observabilityQueries[0].parameters.filters, [
-    { key: '$workers.scriptName', operation: 'eq', type: 'string', value: 'rusty-moltbook-live' },
-    { key: '$workers.eventType', operation: 'eq', type: 'string', value: 'scheduled' }
+    { key: '$metadata.service', operation: 'eq', type: 'string', value: 'rusty-moltbook-live' },
+    { key: '$metadata.origin', operation: 'eq', type: 'string', value: 'scheduled' },
+    { key: '$metadata.message', operation: 'eq', type: 'string', value: '15,45 * * * *' }
   ]);
   assert.equal(observabilityQueries[0].queryId, 'rusty-scheduled-cpu-rusty-online-' +
     new Date(observabilityScheduledAt).toISOString().slice(0, 16).replace(/[-:T]/gu, '') + '00000');
