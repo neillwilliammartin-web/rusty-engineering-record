@@ -3913,3 +3913,22 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Post-merge tail:** two post-merge documentation-only commits.
 - **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-original-post-comedy-20261218-90cec7a5`.
 - **Disposition:** merged historical branch snapshot preserved at exact current tip. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T05:32:23Z
+
+- **Source branch:** `fix/rusty-heartbeat-event-idempotency-20261227` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `89897fb521ee8c595fe5af0e1cab68fa8118b5bb` (exact merged PR #1437 commit).
+- **Related PR:** #1437 merged; exact production 00:15 Workflow event-ID collision is recorded in the release gate. The merged release history confirms the incident was resolved by the job-scoped event identity change in PR #1435.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-heartbeat-event-idempotency-20261227-89897fb5`.
+- **Content:** exact, fail-closed historical Workflow incident evidence, including the exact heartbeat ID, version, timestamps, failed step and error. The mainline retains the same evidence; unknown or mismatched errors remain fail-closed.
+- **Disposition:** exact merged branch-tip snapshot preserved and archive ref independently read back at the identical SHA. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource, D1 data or live Moltbook activity changed by this archive operation.
+
+# Archive record — 2026-12-27T05:32:23Z
+
+- **Source branch:** `fix/rusty-profile-check-summary-carry-forward-20261227` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `019fe46cb4f50ed53f3946cdb7e0956d02bff693` (exact merged PR #1438 commit).
+- **Related PR:** #1438 merged; documentation-only explanation for durable job-scoped public-action event IDs. The runtime implementation and regression coverage are in the earlier merged fix.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-profile-check-summary-carry-forward-20261227-019fe46cb`.
+- **Content:** one-line source comment explaining that multiple durable jobs in one Workflow run need independent event IDs while same-job retries remain idempotent.
+- **Disposition:** exact merged branch-tip snapshot preserved and archive ref independently read back at the identical SHA. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource, D1 data or live Moltbook activity changed by this archive operation.
