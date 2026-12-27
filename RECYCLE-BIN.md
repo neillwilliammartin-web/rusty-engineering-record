@@ -3487,3 +3487,12 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Disposition:** duplicate release-evidence reconciliation for the same six exact 25 December Profile A continuation failures already handled by merged PR #1348. PR #1348 added the same six individually verified incidents to the strict historical-error register; unknown or mismatched errors remain blockers. This snapshot is retained for audit, not release use.
 - **Verification:** source SHA `e5bda5c4ef933756f9f2183182f40694f3d7ae0c`; archive SHA `e5bda5c4ef933756f9f2183182f40694f3d7ae0c`; exact SHA verified.
 - **Safety:** no deletion, movement, rewrite or force-update of source branch; no production resource, D1 data, or live Moltbook activity changed.
+
+## 2026-12-27T03:44:57.939Z — merged PR #1457: immediate public readback reserve
+
+- Source branch: `fix/rusty-public-readback-reserve-preflight-20261227` (retained unchanged).
+- Exact archived PR head: `aec14368c4a273732e793ff5b0e628d92053cae7`.
+- Archive ref: `archive/recycle-bin/2026-12/branch-fix-rusty-public-readback-reserve-preflight-20261227-aec14368`.
+- Merge commit: `9d51e35c1a994937f332689f2202eb7edce02fb4` (PR #1457).
+- Contents: five-request minimum immediate-readback reserve before fresh public writes; safe deferral in joined-thread preparation and prepared-submit paths; preserve GET-only recovery for started/receipt-saved/readback-saved markers; focused regression coverage.
+- Disposition: merged and archived as an exact-SHA snapshot. Original branch and commit remain intact. No branch deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
