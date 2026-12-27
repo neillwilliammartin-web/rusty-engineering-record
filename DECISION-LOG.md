@@ -2274,3 +2274,12 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Decision: next release-preflight-only PR will request the same 48-hour window in two 24-hour chunks (48 natural slots each), increase ingestion delay from 10 to 30 minutes, and report actual received/missing counts if still incomplete. Preserve exactly 96 unique successful natural Cron slots, the 48-hour window, all p95/max CPU thresholds, all Cloudflare Free/D1 reserves and every other release gate. No synthetic data or threshold relaxation.
 - This changes only the release verifier; no Worker runtime code, Cron, Workflow, D1/KV, model, secret, plan, public-action policy or production resources. Release branch remains at `df669551d83d832c65f47ee2b245aa59a53780ba`; production remains v471.
 - Recorded at `2026-12-27T09:06:53.384Z`.
+
+
+## 2026-12-27T09:17:38.538Z — partitioned CPU query still short by one row; per-half retry decision
+
+- Controlled release #52086531698 on merge SHA `76ea89e67ec19f9ac869e97dc2b8f9b1d1360ca9` passed merge-SHA Source CI, first-pass writing, offline CPU profile, dry-run, no-migration/no-production-D1-write and D1 reserve. It stopped before upload at the scheduled CPU gate: 24-hour window 2 returned `47/48`. No Worker upload or production promotion occurred.
+- Independent read-only Cloudflare queries of the same current 48-hour window returned `48/48` in both halves, zero missing/duplicates, all successful. The GitHub release-token second-half query remains one row short. The failing run did not identify the missing UTC slot; do not guess it.
+- Decision: preserve the two non-overlapping 24-hour queries and existing 10-minute ingestion buffer, retry only an incomplete half up to three times with 20-second waits, and log actual/valid counts, GraphQL errors and missing UTC slots. Still require exactly 48/48 in each half and 96/96 overall. If incomplete after retries, fail closed. No threshold, reserve, Cron, runtime or public-safety change.
+- The archived PR #1478 source branch contained the desired per-half retry and missing-slot diagnostics, but its Source CI had one stale request-count assertion. New candidate will be based on exact current release head `76ea89e67ec19f9ac869e97dc2b8f9b1d1360ca9` and correct the test to expect six requests when both halves exhaust three attempts.
+- Production GET confirms Worker v471 remains at 100% traffic, Cron unchanged. Recorded at `2026-12-27T09:17:38.538Z`.
