@@ -4316,3 +4316,13 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 # Audit event — 2026-12-27T05:55:34Z
 
 - A RECYCLE-BIN.md update using the previously fetched blob SHA was rejected with HTTP 409 because the file had advanced concurrently. No content was overwritten. Fresh readback confirmed the verification-budget archive and its exact SHA had already been recorded by the concurrent register update, so no duplicate archive entry was added.
+
+
+# First-pass branch equivalence review — 2026-12-27T05:58:00Z
+
+- Confirmed existing exact archive snapshots for `fix/rusty-first-pass-discussion-drafts-20261216` (`778efd48e002d32b523dfd6ae67b5db3fc9d969a`) and `fix/rusty-first-pass-slo-structured-confidence-20261215` (`f6fcb4cfd11b022cd43b362fc1de5210fe5bbcef`). Their associated merged PRs #517 and #389 contain the branch tips (0 ahead / 1 behind). Both original source branches are retained; no new ref or deletion was needed.
+- `fix/rusty-first-pass-and-forum-diversity-20261215` — `8b0cb17fc3ec15fc5691e704354c6c416c9dda00`; PR #395 merged, but branch tip has 3 commits ahead / 1 behind and changes across research, runtime, replay tests and operational docs. Keep protected.
+- `fix/rusty-first-pass-flat-verification-voice-20261215` — `13134634de3bdeef226e6407581943b5f2332551`; PR #424 merged, but branch tip has 12 commits ahead / 1 behind with writing, verification, runtime and replay-test changes. Keep protected.
+- `fix/rusty-first-pass-writing-gate-clean-20261216` — `66f2e6267fbf7157ee2d7de290fb06c1edaa2b1a`; PR #555 merged, but branch tip has 21 commits ahead / 1 behind including workflow, writing-quality, heartbeat and test changes. Keep protected.
+- Existing recycle-bin register entries and both archive refs were independently read back before this note. No new branch archive was created in this pass; no source branch was altered.
+- No production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service, secret or model change occurred.
