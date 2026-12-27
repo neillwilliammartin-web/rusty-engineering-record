@@ -1,3 +1,21 @@
+# Branch / PR status — 2026-12-27T11:48:30Z
+
+## Current release and branch inventory
+
+- Release branch `rusty-production-release-20261211` head: `f10759a4a42d6ba15a127d136234477f62379201`; this exact commit is deployed.
+- Production Worker `rusty-moltbook-live`: **v473**, version `cacfde78-3218-41df-8236-c13ebf302b74`, deployment `dff0f8df-80a3-4023-8e4b-a4d19b4fed0d`, **100% traffic**. Bundle SHA-256 `ccb8f52db4861c396e9c0b643256824a899372e5e08b66cc5f3a0bd32dd9ced4`.
+- Controlled release #52091716304 succeeded. PRs #1494 and #1495 are merged; the release includes the exact Workers Observability fallback and bounded one-query/50 MB cap. The strict 96/96 scheduled-Cron gate, 10-minute ingestion buffer, CPU/resource thresholds and no-write gates were retained.
+- Workflow `rusty-research-workflow` remains registered with class `RustyResearchWorkflow`; required D1/AI/Workflow bindings are present. Cron remains exactly `15,45 * * * *`.
+- Open PRs: **0**. PR #1493 remains closed and parked for separate owner review; it is not archived. PRs #1494/#1495 and merged release/recovery branches remain protected as live release evidence.
+- Merged history still in use: #1461 (Profile A checkpoint), #1473/#1476 (CPU history), #1483 (targeted exact-slot read), #1486 (controlled release marker), #1490/#1492 (ordered/bounded CPU recovery), #1494/#1495 (Workers Observability recovery and budget cap).
+- Closed superseded PR-head snapshots archived and verified: #1471, #1472, #1474, #1479, #1480, #1481, #1482, #1484, #1485, #1487, #1488 and #1491. One duplicate manual ordering branch was also archived. Exact SHA register is in `RECYCLE-BIN.md`. All original refs remain; no deletion, movement, force-update or rewrite.
+- Natural heartbeat review 06:15–11:45: 12/12 Workflow instances completed; 12/12 scheduled Cron invocations succeeded, all below 10 ms. 90 notifications persisted, all cursors committed, zero public writes.
+- Profile A checkpoint improvement has two natural v473 confirmations (10:15 safe deferral with checkpoint; 11:15 five-step completion with checkpoint). Profile B remains safely deferred at points: 11:45 protected discovery completed seven steps, one optional search deferred, final discovery unit retained for later work; the RSS cursor remains active with next feed `cloudflare-changelog`.
+- All uncertain public replies/comments remain held; no rendered green Verified badge has been observed. No new public write was attempted.
+- Next natural checks: **12:15 Profile A**, then **12:45 Profile B**. Canva remains UNVERIFIED / NOT RECONCILED pending visual QA.
+
+---
+
 # Branch / PR status — 27 December 2026, 09:58 UTC
 
 ## 2026-12-27T09:58:29.241Z — branch and PR inventory
