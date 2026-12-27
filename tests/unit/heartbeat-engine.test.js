@@ -4826,7 +4826,7 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
       }
     });
 
-    assert.equal(draftCalls, 1, reason);
+    assert.equal(draftCalls, 1, JSON.stringify({ reason, result, held }));
     assert.equal(result.job.id, held.id, reason);
     assert.equal(result.job.idempotencyKey, held.idempotencyKey, reason);
     assert.equal(result.job.state, 'held', 'a failed recovery draft is held instead of starting another editorial rewrite');
