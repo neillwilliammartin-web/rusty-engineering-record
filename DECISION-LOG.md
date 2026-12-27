@@ -1606,3 +1606,8 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Exact-head Source CI for PR #1488 reported 2,500/2,501 tests passing. The only failure was a test assertion that assumed the second targeted lookup occupied a fixed array index; the verifier performs per-window requests in sequence, so a valid second-partition query can appear between targeted attempts.
 - Updated the offline test to select targeted requests by their exact lookup variables and query field, then assert both attempts use the same ±30-minute window and explicit chronological ordering. Production code and release behavior were not changed by this test-only correction.
 - The corrected exact-head Source CI, fast feedback and first-pass writing must all pass before merge.
+
+
+## 2026-12-27T09:34:18.506Z — make ordering assertion literal to avoid regex escaping
+
+- The first correction removed brittle fixed query indices. A follow-up review caught that the new regular-expression assertion itself escaped the GraphQL brackets incorrectly. Replaced it with a literal string check for `orderBy: [datetime_ASC]` on both targeted attempts. No production code changed.
