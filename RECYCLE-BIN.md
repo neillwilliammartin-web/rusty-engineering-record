@@ -4224,3 +4224,15 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - `fix/rusty-first-pass-writing-gate-20261216` — `1dedadadcffb94247d14dbc0dfda71dc4bae9125`; PR #553 closed unmerged; preserve the strict 8/10 notification feedback gate.
 - `fix/rusty-first-pass-writing-verification-99-20261215` — `f1d9c8009186a0ad33ba1778f109fe1b4301ff67`; PR #390 closed unmerged.
 - No branch deletion, rewrite, deployment, production data change, live Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action.
+
+
+# Archive reconciliation and audit — 2026-12-27T05:53:09Z
+
+- **Source branch:** `fix/rusty-recover-held-and-deferred-posts-20261215`; exact tip `a13906c545ebfd0fb05e79773f7d01088d0b7403`. PR #434 merged as `726750d90cbd7ca2b42dbc596c6ef110712d6a47`; compare confirms 0 source-only commits (0 ahead / 1 behind).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-recover-held-and-deferred-posts-20261215-a13906c5`; read back at the exact source SHA.
+- **Source branch:** `fix/rusty-recover-held-posts-from-durable-store-20261215`; exact tip `2571401e94379ded6a3372283e00f532534c1b22`. PR #438 merged as `9fca8d043f05c2560aefd4c94041968bfd36c26d`; compare confirms 0 source-only commits (0 ahead / 1 behind).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-recover-held-posts-from-durable-store-20261215-2571401e`; read back at the exact source SHA.
+- **Disposition:** both exact branch-tip snapshots are preserved; original branches retained unchanged. No source ref deleted or rewritten.
+- **Protected:** `fix/rusty-recover-held-scheduled-posts-20261215` has two source-only commits beyond PR #433's merge. PRs #467/#468 on the release-final branches are closed unmerged; those branches remain protected.
+- **Tool audit:** an archive-ref create call returned HTTP 422 (reference already exists). Independent readback confirmed both target refs exist at their expected exact SHAs; no existing ref was updated or overwritten.
+- No production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action.
