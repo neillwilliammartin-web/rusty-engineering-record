@@ -1748,12 +1748,17 @@ test('partitions scheduled Cron CPU history and recovers only exact missing slot
   assert.equal(recovered.scheduledCpuSampleCount, 96);
   const targetedStart = new Date(missingSlotMinute * 60_000 - 30 * 60_000).toISOString();
   const targetedUntil = new Date(missingSlotMinute * 60_000 + 30 * 60_000).toISOString();
-  assert.equal(graphqlQueries[3].variables.cpuStart, targetedStart);
-  assert.equal(graphqlQueries[3].variables.cpuUntil, targetedUntil);
-  assert.equal(graphqlQueries[4].variables.cpuStart, targetedStart);
-  assert.equal(graphqlQueries[4].variables.cpuUntil, targetedUntil);
-  assert.match(graphqlQueries[3].query, /orderBy: \[datetime_ASC\]/u);
-  assert.match(graphqlQueries[4].query, /orderBy: \[datetime_ASC\]/u);
+  const targetedQueries = graphqlQueries.filter(query =>
+    query.query.includes('workersInvocationsScheduled') &&
+    query.variables.cpuStart !== cpuStart &&
+    query.variables.cpuStart !== midpoint
+  );
+  assert.equal(targetedQueries.length, 2);
+  assert.deepEqual(targetedQueries.map(query => [query.variables.cpuStart, query.variables.cpuUntil]), [
+    [targetedStart, targetedUntil],
+    [targetedStart, targetedUntil]
+  ]);
+  assert.ok(targetedQueries.every(query => /orderBy: \\[datetime_ASC\\]/u.test(query.query)));
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
