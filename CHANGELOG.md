@@ -1,3 +1,8 @@
+## RUSTY-20261227-026 — 2026-12-27T02:56:30Z — make stale-job fixture reflect durable state transition
+
+- **CI finding:** the stale-discussion test now reaches the intended expiry path, but its `listDueJobs` stub kept returning the same job after the test had durably failed it. The second legitimate refresh therefore inspected the same candidate again.
+- **Decision:** make the test's durable due-job view stop returning the job after its first refresh, matching the saved `failed` state and preserving the one-pass cleanup assertion.
+- **Safety:** test-only fixture correction; no production cleanup limits or retry rules changed.
 ## RUSTY-20261227-025 — 2026-12-27T02:54:20Z — make stale-job test exercise durable candidate fallback
 
 - **CI finding:** the stale-job fixture already carried a source timestamp, so expecting a D1 candidate-record lookup was inconsistent with the production fast path.
