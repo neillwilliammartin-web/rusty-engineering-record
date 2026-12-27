@@ -1,3 +1,11 @@
+## RUSTY-20261227-006 — 2026-12-27T01:24:00Z — preserve public-action report history and notification reply cap
+
+- Retain distinct public-action outcomes from all same-heartbeat continuations in the existing heartbeat report event, deduplicated by action ID.
+- Restore the 15/day notification-reply sub-cap inside the shared 50/day comment/reply ceiling.
+- Persist the scheduled wake slot on profile-check summaries so continuations reuse a same-wake check without another public-profile request.
+- Add regressions for two independent public actions in one report and for notification replies stopping at 15 while ordinary comments retain shared-pool capacity.
+- No production D1 writes, live action replay, challenge replay, synthetic heartbeat, manual trigger, Worker restart, or paid service.
+
 ## RUSTY-20261227-002 — 2026-12-27T01:20:31Z — reuse profile-check evidence across public-action continuations
 
 - **Evidence:** Natural Profile A heartbeat `rusty-online-20261227011500000` completed with holds. The initial readback-only public-action step returned no reusable profile summary. The first post-research public-action continuation successfully checked the profile and returned an available summary. The later same-heartbeat continuation was still passed `initialPublicActionOutcome.profileCheckSummary` (null) instead of the refreshed summary; it repeated `GET /api/v1/agents/profile` and hit `WORKER_SUBREQUEST_BUDGET_EXHAUSTED`. The job itself remained held for missing/invalid editorial review; no second public write occurred.
