@@ -7367,3 +7367,11 @@ Across these five batches, all checked existing archive refs matched their recor
 - Merged: #381, #567, #502, #536 and #458. Closed-unmerged: #386, #383, #439 and #566; preserve all four. The no-PR live-comment cooldown/inbox branch remains protected pending full review.
 - Current source-to-PR-head comparisons: #381 is 2 commits ahead; #536 is 2 commits ahead. #386 v183, #383, #439, #567b, #566, #502 and #458 currently match their associated PR heads exactly. Earlier notes claiming #381 was 34 commits ahead and #567b was 7 ahead/1 behind are stale against current live branch and PR refs; retain these branches, but use the current comparisons for future decisions.
 - No archive refs created or original refs changed. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:53:50.200Z UTC — fix/ branch audit, batch 4 (10 branches)
+
+- Ten public-action/readback/watchdog branches screened. All ten selected source/archive comparisons are identical (10/10; zero ahead, zero behind, exact SHA matches).
+- PR associations: #1309 closed-unmerged (superseded by narrower #1310; retain original history); #1345 merged; #1372 merged; #703/#702 closed-unmerged aliases sharing the same source SHA; #171 merged; #690 merged; #1498 merged; #876 merged. The workflow-run fallback branch has no PR association confirmed.
+- Existing archive snapshots are already present for all ten, including the shared-head schedule aliases. Preserve closed-unmerged #1309 and #702/#703; keep the no-PR workflow fallback snapshot indexed pending independent supersession review. Merged branches are exact-snapshotted. No new archive refs or original-ref mutations.
+- No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
