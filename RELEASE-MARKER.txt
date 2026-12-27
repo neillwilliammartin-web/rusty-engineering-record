@@ -384,3 +384,12 @@ PR #1473's bounded retry release attempt returned 95/96 valid rows on all three 
 ## 2026-12-27T09:17:42.943Z — follow-up release preflight: 30-minute buffer and missing-slot diagnostics
 
 The partitioned 48-hour scheduled Cron CPU check still returned 47/48 in its second 24-hour query under the controlled release credential. Independent GET-only Cloudflare reads returned 48/48 for both halves using both the 10-minute and 30-minute windows. The precise missing row and cause remain unproven. This candidate adds a conservative 30-minute ingestion buffer and logs exact query bounds, row/valid counts and missing UTC slot timestamps. It retains 48/48 per half and 96/96 overall; no threshold, sample count, reserve, production setting or public-activity limit is relaxed. Any incomplete or duplicate history still blocks deployment.
+
+
+## 2026-12-27T09:19:46.072Z — bounded per-window retries added to the 30-minute buffered CPU check
+
+- The partitioned release run returned 47/48 rows in its second 24-hour window and stopped before upload. The exact missing slot was not exposed by the prior gate.
+- The follow-up now combines the 30-minute ingestion buffer with up to five read-only attempts per 24-hour chunk, 30 seconds apart. Each attempt logs sanitized exact window bounds, received/valid/unique counts, missing slots, duplicate slots and GraphQL-error count.
+- Both halves must independently return 48/48 expected slots. The combined 96 slots still pass the existing exact Worker identity, successful status, :15/:45 Cron, timestamp, uniqueness and CPU-threshold checks. Persistent gaps fail closed after the fifth read of the affected half.
+- Retries apply only to the dedicated read-only Cloudflare GraphQL query in release preflight. They do not apply to Moltbook public POSTs, challenge submissions or any Worker runtime operation. No sample substitution, threshold change, production write, migration, Cron/Workflow/model/secret change or public-action policy change.
+- The 30-minute buffer is a conservative safeguard, not a proven root cause. Independent connected Cloudflare reads returned complete 48/48 windows, while the release runner saw 47/48; exact discrepancy remains under investigation.
