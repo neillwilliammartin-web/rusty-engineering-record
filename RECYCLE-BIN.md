@@ -7359,3 +7359,11 @@ Across these five batches, all checked existing archive refs matched their recor
 - PR associations: challenge replay #162, #164, #169, #165, #159, #163 and #161; only #169 merged, the other six are closed-unmerged. Cloudflare analytics #1467 is closed-unmerged duplicate; Cloudflare partitioned-buffer #1482 is closed-unmerged. CPU 24-hour history branch has no PR and contains five commits of workflow/test diagnostics; protect it.
 - Preserve all challenge-replay histories as offline historical evidence only; do not replay against live Moltbook. Preserve current Cloudflare CPU diagnostics, including the two-commit tail beyond the #1482 archive snapshot. The analytics branch matches the canonical #1467 duplicate archive exactly.
 - No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:53:19.013Z UTC — fix/ branch audit, batch 5 (10 branches)
+
+- Ten recovery, voice, verification and notification fix branches screened. PR associations: #381, #386/#383 (two related branches), #439, #567/#566 (two related branches), #502, #536 and #458. One branch has no exact PR association confirmed.
+- Merged: #381, #567, #502, #536 and #458. Closed-unmerged: #386, #383, #439 and #566; preserve all four. The no-PR live-comment cooldown/inbox branch remains protected pending full review.
+- Current source-to-PR-head comparisons: #381 is 2 commits ahead; #536 is 2 commits ahead. #386 v183, #383, #439, #567b, #566, #502 and #458 currently match their associated PR heads exactly. Earlier notes claiming #381 was 34 commits ahead and #567b was 7 ahead/1 behind are stale against current live branch and PR refs; retain these branches, but use the current comparisons for future decisions.
+- No archive refs created or original refs changed. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
