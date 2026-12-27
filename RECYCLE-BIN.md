@@ -7538,3 +7538,12 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Merged PRs: #1428, #493, #497, #1458, #1457, #492 and #434. Closed-unmerged PRs: #1450, #444, #935 and #488. The readback-reserve branch is associated with both #1457 and #1458; its current tip matches #1458's merged head, while #1457's distinct earlier head remains separately snapshotted.
 - Preserve all four closed-unmerged branches (#1450, #444, #935, #488) despite exact archive snapshots or matching PR heads; closure is not proof of supersession. The merged public-write-diagnostics branch #492 has known unique executor/test follow-up commits beyond its merged PR and remains protected; no new archive snapshot of its current branch tip is authorised by this batch. Other merged tips are already represented by their exact archive snapshots in the register.
 - No new archive refs; no original branch ref changes, deletions, moves or rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:03:22.634Z UTC — fix/ held-post recovery and release-handoff audit (10 branches)
+
+- Ten held-post recovery, workflow-version, release-allowlist, release-candidate, release-final and release-handoff branches screened. Nine source/archive comparisons are identical; refresh-workflow-version has no matching archive ref in the selected register path and remains protected as a no-PR branch with unique release-workflow work.
+- PR associations: #438/#433 merged; #1437 merged; #459 closed-unmerged; #468 closed-unmerged on the CI2 branch; #467 closed-unmerged on the main release-final branch; #1038/#523/#522 merged. The release-final CI2 branch is two commits ahead of closed PR #468; preserve that unique tail. The main release-final branch matches closed PR #467 exactly.
+- Preserve #459/#467/#468 and no-PR refresh-workflow-version. Exact snapshots exist for the other nine; no new archive refs.
+- Correction to older register notes: recover-held-scheduled-posts (#433) now equals its merged PR head exactly (the older +2 unique-tail claim is stale); release-gate-activation-contract (#1038) also equals its merged PR head exactly (older +1 claim stale). Release handoff policy/workflow branches #523/#522 and held-post durable-store #438 are exact merged heads.
+- No original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
