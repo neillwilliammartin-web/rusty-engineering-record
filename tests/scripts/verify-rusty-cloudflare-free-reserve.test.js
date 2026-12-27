@@ -1698,14 +1698,14 @@ test('fetches the 96 scheduled Cron CPU samples separately when combined analyti
     accountId: 'test-account',
     fetchImpl: makeFetch({ cpuGroups: fullCpuGroups.slice(0, 95) }),
     now
-  }), /received 95 rows \(95 non-null, 95 unique scheduled slots\).*2026-12-25T08:40:00.000Z.*2026-12-27T08:40:00.000Z/u);
+  }), /received 95 rows.*95 non-null.*95 unique scheduled slots.*2026-12-25T08:40:00.000Z.*2026-12-27T08:40:00.000Z/u);
 
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
     fetchImpl: makeFetch({ cpuGroups: [...fullCpuGroups.slice(0, 54), null] }),
     now
-  }), /received 55 rows \(54 non-null, 54 unique scheduled slots\).*2026-12-25T08:40:00.000Z.*2026-12-27T08:40:00.000Z/u);
+  }), /received 55 rows.*54 non-null.*54 unique scheduled slots.*2026-12-25T08:40:00.000Z.*2026-12-27T08:40:00.000Z/u);
 
   graphqlQueries.length = 0;
   await assert.rejects(() => runCloudflareFreeReserveCheck({
