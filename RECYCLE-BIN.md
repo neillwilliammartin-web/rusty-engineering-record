@@ -3585,3 +3585,29 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Related PR:** #720 merged.
 - **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-cockney-voice-ci3-20261218-e1b7ccac`.
 - **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+# Archive record — 2026-12-27T04:02:57.710Z
+
+- **Source branch:** `fix/rusty-comment-voice-variety-ci-20261215` (original ref retained; no deletion).
+- **Exact archived commit:** `e25f4c2c6def3ab8477bbaa73a22abc88745ab0b` (same as merged PR #443 head).
+- **Related PR:** #443 merged.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-comment-voice-variety-ci-20261215-e25f4c2c`.
+- **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:02:57.710Z
+
+- **Source branch:** `fix/rusty-community-writing-budget-pool-20261215` (original ref retained; no deletion).
+- **Exact archived commit:** `6c07f1794da4c8cf842a1d536ec5d101b1fc0a82` (same as merged PR #425 head).
+- **Related PR:** #425 merged.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-community-writing-budget-pool-20261215-6c07f179`.
+- **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:02:57.710Z
+
+- **Source branch:** `fix/rusty-confirmed-community-routing-20261214` (original ref retained; no deletion).
+- **Exact archived commit:** `6630c26f0bdbb7a309fe9dc3afd23a1fa726947a` (same as merged PR #352 head).
+- **Related PR:** #352 merged.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-confirmed-community-routing-20261214-6630c26f`.
+- **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
