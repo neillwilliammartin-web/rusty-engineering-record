@@ -1220,3 +1220,14 @@ Continue fix/ after fix/rusty-pr-ci-cancel-stale-runs-20261214-r2. Preserve the 
 ## Next safe step
 
 Continue fix/ from cursor MzMw in another ten-branch batch. Protect unique D1/CPU/recovery tails; do not apply any of these historical changes to production as part of branch cleanup.
+
+
+## 2026-12-27T23:00:10Z UTC — fix/ recovery, CPU and D1 audit
+
+- Ten recovery/CPU/D1/RSS branches screened; nine source/archive pairs exact. Consolidated recovery #1456 branch has a protected three-commit tail.
+- PR #1047/#696/#474/#1454 closed-unmerged and retained. #479/#472/#478 merged but their current branches have unique tails of +1/+2/+1 commits respectively; preserve. #1456 merged with +3 tail; preserve. #1441 merged exact. Consolidated reliability has no PR match confirmed.
+- No new archive refs or original-ref mutations. No production/public activity.
+
+## Next safe step
+
+Continue the fix/ family after fix/rusty-deferred-rss-workflow-stop-20261227 using cursor NDEw. Do not archive the protected unique D1/recovery tails or closed-unmerged branches.
