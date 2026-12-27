@@ -1,3 +1,12 @@
+# Branch hygiene checkpoint — 2026-12-27T21:40:05Z UTC
+
+- Archived and independently verified eight merged PR branches: #1345, #1343, #1342, #1340, #1339, #1335, #1321 and #1318. Each archive ref and original source branch read back to the exact merged PR-head SHA (8/8 PASS). All original branches remain unchanged.
+- Repository branch refs: **3,776** (previous 3,768 + 8 new verified archive refs). Archive namespace: **2,042** (previous 2,034 + 8). Exact increment from successful create/readback; no full pagination pass in this checkpoint.
+- Current protected original branches remain **7**, with exact tips independently checked earlier. PR #1503 remains the sole open draft candidate at exact head `a8342528e35d63c305a106224c3dc1de90bf5ebf`; hold until the 2026-12-28T00:00:00Z D1 reserve gate.
+- No original branch deleted, moved, force-updated or rewritten. No production, Cloudflare, D1/KV, deployment, Workflow or public Moltbook action. Weekly branch hygiene automation remains enabled with dynamic UTC archive month.
+
+---
+
 ## 2026-12-27T21:39:22Z — additional legacy-format archive SHA checks
 
 Five more older archive records use a multi-line format, so the exact commit SHA is recorded a few lines above rather than on the same line as the archive ref. Each of these five refs was independently fetched through Git's refs endpoint and matched the exact full SHA in its surrounding archive record: `606a6877918eeb4b7f306d798f03a4d9040c6aa7`, `a471e37eaf68abba3a2a6f37fa29ebfc126c98a8`, `1eb252a40041f831876edf2a658320eab28f4bc8`, `9cd47896eb032cc493c0a2d0c1a8f4b9d4a450a6`, and `a152fe2e4a941eb2a48965c7ab8afa43d93e2f5e`. All five PASS. Combined with the previous targeted checks, **19 distinct archive refs have now been independently re-read and matched**. The 114 legacy-format entries are not all audited yet; this five-ref sample does not close that work. No refs changed and no runtime/public actions occurred.
