@@ -405,3 +405,11 @@ The `feat/` audit is complete. Verify the branch-search continuation is empty, t
 ## Next safe step
 
 After GitHub access is healthy, resume the `feat/` branch family from the next cursor page. Reconcile each branch to PR head/merge state and existing exact-SHA archive records. Keep all closed-unmerged, unmatched, or unique work protected.
+
+
+## 2026-12-27T22:30:02.358Z UTC — test/* branch-family audit
+
+- All four test/ branches screened. Two existing archive refs matched exact SHAs (2/2, zero mismatches).
+- #1407 remains closed-unmerged and protected. #1377's source has 11 unique commits beyond its merged PR commit, so preserve the current tip. #267 and #845 are merged and already exactly archived.
+- RECYCLE-BIN.md updated and read back. No new archive refs or original-ref mutations; no production or public activity.
+- Continue broader docs/ and candidate/ families only in small batches; protect unique test evidence and owner-review work.
