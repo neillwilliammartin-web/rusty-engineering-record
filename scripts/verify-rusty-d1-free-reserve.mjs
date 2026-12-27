@@ -405,6 +405,7 @@ query($accountTag: String!, $start: Time!, $end: Time!, $cpuUntil: Time!, $workf
   }
 }`;
 
+// Cloudflare's Analytics guidance recommends explicit ordering for consistent results.
 const SCHEDULED_CPU_ANALYTICS_QUERY = `
 query($accountTag: String!, $cpuStart: Time!, $cpuUntil: Time!) {
   viewer {
@@ -415,7 +416,8 @@ query($accountTag: String!, $cpuStart: Time!, $cpuUntil: Time!) {
           scriptName: "rusty-moltbook-live",
           datetime_geq: $cpuStart,
           datetime_lt: $cpuUntil
-        }
+        },
+        orderBy: [datetime_ASC]
       ) {
         cpuTimeUs
         datetime
