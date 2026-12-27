@@ -7768,3 +7768,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Ten branches screened. All ten current tips match their existing archive snapshots exactly.
 - Merged: #891, #817 and #1348. Closed-unmerged: #815, #829, #832, #1308 and #759; retain as historical work despite exact snapshots. The two no-PR branches (adaptive-writing v280 and known historical Workflow error) also remain retained; exact snapshots do not prove retirement.
 - No source/archive mismatch, no new archive refs, no original-ref changes/deletions/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:13:28.017Z UTC — feat/ live-evidence and one-candidate voice audit (10 branches)
+
+- Ten feat/ branches screened. PRs: #384/#385/#393 closed-unmerged; #370 merged; #365/#360/#358 closed-unmerged; #348 closed-unmerged/superseded by merged #350. Three branches have no exact-head PR association: one-candidate voice-variety verification, one-consolidated-release-candidate, and personality-variety-final.
+- All ten current branch tips match their selected PR-head or registered archive SHA exactly (10/10). Existing exact snapshots are already registered; no new archive refs required.
+- Preserve all closed-unmerged branches despite exact snapshots; do not revive old one-candidate releases. The #348/#347 work is already documented as superseded by merged #350 and snapshotted. #370 is merged and exact-snapshotted. Keep the three no-PR branches protected pending explicit successor/equivalence proof.
+- No original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
