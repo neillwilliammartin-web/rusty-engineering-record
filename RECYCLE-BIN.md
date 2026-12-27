@@ -7135,3 +7135,11 @@ All ten existing archive/source comparisons passed: **10/10 identical, zero mism
 ## 2026-12-27T22:46:29.591Z UTC — correction to protected documentation-tail list (#1358)
 
 The earlier protected-list bullet at line 5275 described docs/rusty-1141-heartbeat-release-handover-20261225 as having ten unique documentation commits beyond merged PR #1358. That claim is incorrect. Current PR metadata gives exact head SHA 224be56fbc6087065d43ef1735d25974e218a29e, and direct source-branch comparison is identical (0 ahead / 0 behind). The existing archive ref archive/recycle-bin/2026-12/branch-docs-rusty-1141-heartbeat-release-handover-20261225-224be56f independently matches the same SHA. Preserve this handover branch as useful release evidence, but do not describe it as having a unique post-PR tail. This correction supersedes only the stale unique-tail wording; it does not remove the branch from the protected evidence set.
+
+
+## 2026-12-27T22:46:40Z UTC — docs/ recycle-bin control and index audit, batch 16 (10 branches)
+
+- Ten docs branches screened. PRs #1210/#1219/#1158/#1149/#1200 are merged; #1161/#1156 are closed-unmerged; remaining branches have no exact PR association.
+- All ten current source/archive comparisons passed exact identity (10/10, zero SHA mismatches). No new archive refs.
+- Preserve closed-unmerged PR history #1161/#1156. Current docs/recycle-bin-alias-count-20261224 tip is 11 commits ahead of #1161, 17 ahead of merged #1158, and 25 ahead / 4 behind #1156. Its exact archive snapshot matches the current tip, but its unique audit tail remains protected. Do not replace the live branch with any older PR-head snapshot.
+- No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
