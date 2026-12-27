@@ -1,3 +1,9 @@
+# Archive reconciliation — 2026-12-27T21:16:47Z UTC
+
+Four branches previously listed among the 13 protected refs are now archived as exact-SHA snapshots because each is fully contained in merged PR #1476: `diagnostics/cloudflare-release-token-20261227`, `diagnostics-cloudflare-release-token-20261227`, `fix/targeted-cron-cpu-latest-slot-query-20261227`, and `release-marker/targeted-cpu-slot-recovery-20261227`. Source→#1476 comparisons were ahead 0 / behind 34, 37, 34 and 9. Each archive and original ref independently read back to the exact expected SHA. Original refs remain unchanged. See `RECYCLE-BIN.md` section 21:16:47Z. These four should no longer be counted as protected/unarchived; the five CPU branches in the 21:27 classification remain protected.
+
+---
+
 # Branch classification checkpoint — 2026-12-27T21:27:00Z UTC
 
 Five CPU-related refs remain explicitly protected and unarchived: `fix/cloudflare-cpu-history-24h-chunks-20261227` (`2c0dfc63f16ca91a6c158e760c0d2d3b12d60fd1`), `fix/cloudflare-cron-cpu-window-partition-20261227-v2` (`318da41ff5bd262fd61d1ea854501494ae8a4b37`), `fix/cloudflare-cron-cpu-window-partition-current-20261227` (`fb5277327f1cd4b4919fdee985d430fd2fda3fcf`), `fix/cloudflare-cron-cpu-window-partition-retry-20261227` (`6f8c32e1523ae40fcd7231b5aa83d2acbef4c5dc`), and `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` (`70c14dd0a554adba2af7364570ea7e60f085a48c`). The first four contain divergent implementation, test, or release-evidence work not proven merged; the last has two later audit commits beyond PR #1483's merged head. All five remain untouched pending reconciliation.
