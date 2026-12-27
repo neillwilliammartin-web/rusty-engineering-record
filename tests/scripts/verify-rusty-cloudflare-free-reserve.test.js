@@ -1493,7 +1493,16 @@ test('the Free-reserve gate permits only the exact reconciled 01:45 D1-limit Wor
     status: 'errored',
     trigger_source: 'binding'
   };
+  const window = {
+    since: '2026-12-27T00:00:00.000Z',
+    until: '2026-12-27T02:05:00.000Z',
+    cpuStart: '2026-12-26T02:05:00.000Z',
+    cpuUntil: '2026-12-27T02:05:00.000Z',
+    workflowCpuStart: '2026-12-27T00:00:00.000Z',
+    workflowActivatedOn: '2026-12-20T02:30:00.000Z'
+  };
   const result = evaluate({
+    ...window,
     workflowResponse: activeRustyWorkflow({
       instances: {
         queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
@@ -1505,6 +1514,7 @@ test('the Free-reserve gate permits only the exact reconciled 01:45 D1-limit Wor
   });
   assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, [expected.id]);
   assert.throws(() => evaluate({
+    ...window,
     workflowResponse: activeRustyWorkflow({
       instances: {
         queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
