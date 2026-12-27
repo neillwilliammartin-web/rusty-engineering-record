@@ -1,3 +1,8 @@
+## RUSTY-20261227-007 — 2026-12-27T02:44:00Z — repair freshness metadata, notification queue gating and combined budget lookup
+
+- **CI evidence:** full offline tests showed the new freshness gate safely holding legacy fixtures without source timestamps; the conversation follow-up creator also omitted the source thread timestamp, which would hold legitimate follow-ups. Notification retry selection continued re-reading saved notifications while the reply queue was full. The combined D1 budget snapshot path was rejected by an obsolete storage-method precondition.
+- **Decision:** propagate source creation time for conversation replies; give test jobs explicit recent source timestamps; suppress saved-notification retry reads while drafting is paused by a full/unverifiable queue; let the combined budget snapshot satisfy the community-budget read contract. Correct stale fixture expectations only where they contradict the intended bounded queue (2 pending slots) or call the obsolete repository method.
+- **Safety:** no relaxation of source-age checks, no public POST/retry, no D1 production write, no synthetic heartbeat or deployment.
 ## RUSTY-20261227-020 — 2026-12-27T02:42:00Z — correct missing source-age evidence in offline fixtures
 
 - **CI finding:** the final public freshness gate correctly held discussion jobs whose fixtures omitted the source thread's creation timestamp. The affected tests were still modelling pre-freshness jobs and did not exercise the new durable evidence contract.
