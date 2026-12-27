@@ -5078,3 +5078,12 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 ## 2026-12-27T21:07:55Z — PR #1497 branch-tip discrepancy explained
 
 Follow-up read of the current original branch commit `0f265dc6909168000d7cf9973105a1962354897b` shows why it differs from merged PR #1497 head `f7d4785fd6e5148c70647a18c2550373b8220d04`: the branch contains a later commit titled “Exercise Profile B deferral after all seven protected sources” (created 2026-12-27T11:55:44Z), changing only `tests/worker/research-workflow-instance.test.js`. This is additional test work beyond the merged PR head, not evidence that the source ref was altered by this cleanup. Preserve the original branch as unique follow-up work. The exact PR-head snapshot remains a historical checkpoint only and must not be counted as a full archive of the current branch. No ref was changed in this investigation.
+
+
+## 2026-12-27T21:12:00Z — PR #1497 branch follow-up reclassified as protected work
+
+- **Correction to the 21:07 exception:** the mismatch is explained by a legitimate one-commit follow-up, not an unexplained ref mutation. PR #1497 merged its exact tested head `f7d4785fd6e5148c70647a18c2550373b8220d04`; the original branch now points one commit ahead at `0f265dc6909168000d7cf9973105a1962354897b`.
+- Compare confirms the original branch is exactly one commit ahead of the PR head (zero behind). The additional commit is `Exercise Profile B deferral after all seven protected sources` and changes `tests/worker/research-workflow-instance.test.js`, including runtime fixture logic and regression coverage. It is substantive follow-up work, not an obsolete duplicate.
+- The archive ref created earlier points to the historical merged PR head only; it is **not** a snapshot of the current original branch tip and must not be counted as a completed archive of that branch.
+- **Disposition:** protect and retain the original branch pending explicit lifecycle/owner-review classification. Keep the historical PR-head snapshot quarantined as a reference only. Do not archive the current branch tip, delete, move, rewrite or force-update either ref.
+- Audit performed read-only; no source refs changed.
