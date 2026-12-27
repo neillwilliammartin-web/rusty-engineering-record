@@ -1807,9 +1807,10 @@ test('every heartbeat saves the full public post and comment snapshot for owner 
   });
   const result = await engine.runHeartbeat({
     runId: 'run-profile-snapshot', logicalHeartbeatId: 'logical-profile-snapshot',
-    leaseMs: 60_000, jobs: [], heartbeatState: h.heartbeatState
+    wakeSlot: now, leaseMs: 60_000, jobs: [], heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(result.status, 'idle');
+  assert.equal(result.profileCheck.wakeSlot, now);
   const saved = h.storage.heartbeatEvents.find(event => event.type === 'profile-check-completed');
   assert.ok(saved);
   assert.equal(saved.details.publicActivitySnapshot.posts[0].text, 'Exact public post text.');
@@ -5973,7 +5974,7 @@ test('heartbeat can safely close a deferred lease as partial when the Workflow r
 });
 
 
-test('same-heartbeat Workflow continuations scope profile and inbox diagnostics by durable work unit', async () => {
+test('same-heartbeat Workflow continuations reuse profile checks and scope inbox diagnostics by durable work unit', async () => {
   const now = '2026-12-27T00:16:00.000Z';
   const scheduledAt = '2026-12-27T00:15:00.000Z';
   const h = createHarness({ now });
@@ -6049,10 +6050,9 @@ test('same-heartbeat Workflow continuations scope profile and inbox diagnostics 
   const events = [...savedEvents.values()];
   const profileEvents = events.filter(event => event.type === 'profile-check-completed');
   const inboxEvents = events.filter(event => event.type === 'notification-inbox-unavailable');
-  assert.equal(profileEvents.length, 1, 'a profile check from this exact scheduled wake is reused by its continuation');
+  assert.equal(profileEvents.length, 0, 'same-wake continuations reuse the saved profile check without another GET or diagnostic event');
   assert.equal(inboxEvents.length, 2, 'failed inbox diagnostics remain scoped to each durable continuation');
   assert.equal(new Set(inboxEvents.map(event => event.id)).size, 2);
-  assert.ok(profileEvents.some(event => event.id === runId + ':next-due:profile-check'));
   assert.equal(profileEvents.some(event => event.id === runId + ':next-due:continuation:32:profile-check'), false);
   assert.ok(inboxEvents.some(event => event.id === runId + ':next-due:notification-inbox-unavailable'));
   assert.ok(inboxEvents.some(event => event.id === runId + ':next-due:continuation:32:notification-inbox-unavailable'));
