@@ -1161,7 +1161,8 @@ test('a budget-held Profile B search ends research for this wake without finalis
     envelope: current, env: {}, now, runtimeFactory: fake.factory
   });
 
-  assert.equal(outcome.status, 'deferred');
+  assert.equal(outcome.status, 'completed',
+    'budget-held discovery scans retain their existing completed-step semantics');
   assert.equal(outcome.nextWorkUnit, null,
     'no further discovery or candidate work is started in the same heartbeat');
   assert.equal(outcome.envelope.phase, 'complete',
