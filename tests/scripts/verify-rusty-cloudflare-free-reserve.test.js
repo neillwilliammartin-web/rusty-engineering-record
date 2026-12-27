@@ -1643,16 +1643,21 @@ test('fetches the 96 scheduled Cron CPU samples separately when combined analyti
   const partialAnalytics = structuredClone(completeAnalytics);
   partialAnalytics.data.viewer.accounts[0].workersInvocationsScheduled = fullCpuGroups.slice(0, 55);
   const graphqlQueries = [];
+  let scheduledAttempt = 0;
 
-  const makeFetch = ({ cpuGroups = fullCpuGroups, scheduledErrors = null } = {}) => async (url, options) => {
+  const makeFetch = ({ cpuGroups = fullCpuGroups, cpuGroupsByAttempt = null, scheduledErrors = null } = {}) => async (url, options) => {
     const urlText = String(url);
     if (urlText.endsWith('/graphql')) {
       const body = JSON.parse(options.body);
       graphqlQueries.push(body.query);
       if (body.query.includes('workersInvocationsScheduled')) {
+        const responseGroups = Array.isArray(cpuGroupsByAttempt)
+          ? cpuGroupsByAttempt[Math.min(scheduledAttempt, cpuGroupsByAttempt.length - 1)]
+          : cpuGroups;
+        scheduledAttempt += 1;
         return new Response(JSON.stringify({
           errors: scheduledErrors,
-          data: { viewer: { accounts: [{ workersInvocationsScheduled: cpuGroups }] } }
+          data: { viewer: { accounts: [{ workersInvocationsScheduled: responseGroups }] } }
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
       return new Response(JSON.stringify(partialAnalytics), {
@@ -1678,37 +1683,49 @@ test('fetches the 96 scheduled Cron CPU samples separately when combined analyti
     throw new Error('unexpected Cloudflare request: ' + urlText);
   };
 
+  const retryDelays = [];
   const result = await runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
-    fetchImpl: makeFetch(),
-    now
+    fetchImpl: makeFetch({ cpuGroupsByAttempt: [fullCpuGroups.slice(0, 55), fullCpuGroups] }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
   });
 
-  assert.equal(graphqlQueries.length, 2);
+  assert.equal(graphqlQueries.length, 3);
   assert.match(graphqlQueries[0], /workersInvocationsAdaptive/u);
   assert.doesNotMatch(graphqlQueries[0], /workersInvocationsScheduled/u);
   assert.match(graphqlQueries[1], /workersInvocationsScheduled/u);
+  assert.match(graphqlQueries[2], /workersInvocationsScheduled/u);
+  assert.deepEqual(retryDelays, [20_000]);
   assert.equal(result.scheduledCpuSampleCount, 96);
   assert.equal(result.scheduledCpuBaselineSampleCount, 96);
 
   graphqlQueries.length = 0;
+  retryDelays.length = 0;
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
     fetchImpl: makeFetch({ cpuGroups: fullCpuGroups.slice(0, 95) }),
-    now
-  }), /all 96 expected natural Cron invocations/u);
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), /received 95 rows \(95 valid\)/u);
+  assert.equal(graphqlQueries.filter(query => query.includes('workersInvocationsScheduled')).length, 3);
+  assert.deepEqual(retryDelays, [20_000, 20_000]);
 
   graphqlQueries.length = 0;
+  retryDelays.length = 0;
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
     fetchImpl: makeFetch({
       scheduledErrors: [{ message: 'partial scheduled CPU response' }]
     }),
-    now
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
   }), /scheduled CPU analytics returned GraphQL errors/u);
+  assert.equal(graphqlQueries.filter(query => query.includes('workersInvocationsScheduled')).length, 3);
+  assert.deepEqual(retryDelays, [20_000, 20_000]);
 });
 
 test('runCloudflareFreeReserveCheck verifies every retained historical error and tolerates expired allowlist entries', async () => {
