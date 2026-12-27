@@ -107,6 +107,9 @@ const CLOUDFLARE_API_BASE = 'https://api.cloudflare.com/client/v4';
 const EXPECTED_WORKFLOW_NAME = 'rusty-research-workflow';
 const EXPECTED_WORKER_SCRIPT_NAME = 'rusty-moltbook-live';
 const EXPECTED_CRON_SCHEDULE = '15,45 * * * *';
+const MAX_OBSERVABILITY_RECOVERIES_PER_RELEASE = 1;
+const MAX_OBSERVABILITY_QUERY_ROWS = 1_000_000;
+const MAX_OBSERVABILITY_QUERY_BYTES = 50_000_000;
 export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
   Object.freeze({
     id: 'rusty-online-20261223061500000',
@@ -509,7 +512,7 @@ async function recoverScheduledCpuSlotFromObservability(fetchImpl, headers, acco
   const statistics = response?.result?.statistics;
   const rowsRead = safeAnalyticsInteger(statistics?.rows_read, 'Observability rows read');
   const bytesRead = safeAnalyticsInteger(statistics?.bytes_read, 'Observability bytes read');
-  requireCondition(rowsRead <= 1_000_000 && bytesRead <= 10_000_000,
+  requireCondition(rowsRead <= MAX_OBSERVABILITY_QUERY_ROWS && bytesRead <= MAX_OBSERVABILITY_QUERY_BYTES,
     'Workers Observability exact-slot query exceeded its bounded read budget (' +
     rowsRead + ' rows; ' + bytesRead + ' bytes).');
   const invocations = response?.result?.invocations;
@@ -584,7 +587,8 @@ async function recoverScheduledCpuSlotFromObservability(fetchImpl, headers, acco
 async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountId, window, windowNumber, response, {
   sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)),
   maxTargetedAttempts = 3,
-  targetedRetryDelayMs = 20_000
+  targetedRetryDelayMs = 20_000,
+  observabilityRecoveryBudget = { remaining: MAX_OBSERVABILITY_RECOVERIES_PER_RELEASE }
 } = {}) {
   const errors = response?.errors;
   requireCondition(errors == null || (Array.isArray(errors) && errors.length === 0),
@@ -661,6 +665,11 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountI
           '[rusty-release] GraphQL targeted reads exhausted for ' +
           new Date(scheduledAt).toISOString() + '; checking the exact Workers Observability heartbeat.'
         );
+        requireCondition(observabilityRecoveryBudget &&
+          Number.isSafeInteger(observabilityRecoveryBudget.remaining) &&
+          observabilityRecoveryBudget.remaining > 0,
+        'Workers Observability recovery budget exhausted; only one exact-slot Observability query is permitted per release.');
+        observabilityRecoveryBudget.remaining -= 1;
         recovered = await recoverScheduledCpuSlotFromObservability(
           fetchImpl, headers, accountId, scheduledAt
         );
@@ -1562,6 +1571,7 @@ export async function runCloudflareFreeReserveCheck({
     { from: cpuMidpoint, to: cpuUntil }
   ];
   const scheduledCpuResponses = [];
+  const observabilityRecoveryBudget = { remaining: MAX_OBSERVABILITY_RECOVERIES_PER_RELEASE };
   for (const [index, window] of scheduledCpuWindows.entries()) {
     const response = await requestCloudflareJson(fetchImpl, CLOUDFLARE_API_BASE + '/graphql', {
       method: 'POST',
@@ -1579,7 +1589,7 @@ export async function runCloudflareFreeReserveCheck({
       window,
       index + 1,
       response,
-      { sleep }
+      { sleep, observabilityRecoveryBudget }
     ));
   }
   const graphqlResponse = mergeScheduledCpuAnalytics(

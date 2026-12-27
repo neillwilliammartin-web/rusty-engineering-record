@@ -1,3 +1,13 @@
+## 2026-12-27T09:58:24.641Z UTC — cap Observability recovery to one bounded read per release
+
+- The prior controlled run #52091050123 reached the Observability fallback. The GitHub Cloudflare token successfully queried the endpoint, but the response statistics were 640,712 rows / 35,501,296 bytes, exceeding the 10 MB cap. The script failed closed before parsing; no production action occurred.
+- New bound: one Observability fallback query total across the full release (shared across both 24-hour partitions), exact one-minute timeframe, limit 50, and maximum 1,000,000 rows / 50,000,000 bytes. This caps total Observability read volume to 50 MB per release.
+- The fallback still requires exactly one correlated invocation group, exact heartbeat ID, Workflow-start event, Profile A/B, Workflow name/status, exact Cron and scheduled minute, Worker name, non-empty version, successful outcome and CPU below 10 ms.
+- If more than one slot is missing after the single Observability fallback is consumed, or the query exceeds either cap, fails, or returns ambiguous data, release remains held. No second Observability scan.
+- Keep GraphQL as primary, three targeted zero-match retries, original 48-hour/96-slot requirement, 48/48 per partition, max four GraphQL recoveries per partition, 10-minute ingestion boundary, CPU threshold, Free/D1 reserve, no-write/migration, idle, Workflow, Cron, traffic and final readback gates unchanged.
+
+---
+
 ## 2026-12-27T09:50:49.916Z UTC — authoritative Observability fallback for a missing scheduled CPU slot
 
 - GraphQL scheduled CPU history remains the primary 48-hour/96-slot source. If a uniquely identified slot is missing and its exact one-minute GraphQL lookup still returns zero after three reads, query Workers Observability once for that exact minute.

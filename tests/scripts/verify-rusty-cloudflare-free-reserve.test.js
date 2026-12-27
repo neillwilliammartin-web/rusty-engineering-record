@@ -1665,7 +1665,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
       success: true,
       errors: [],
       result: {
-        statistics: { rows_read: 565_493, bytes_read: 5_333_770, abr_level: 1 },
+        statistics: { rows_read: 640_712, bytes_read: 35_501_296, abr_level: 1 },
         invocations: {
           'observability-request-id': [
             {
@@ -1699,12 +1699,14 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     cpuGroups = fullCpuGroups,
     scheduledErrors = null,
     omitSlotMinute = null,
+    omitSlotMinutes = null,
     duplicateTarget = false,
     targetedResponsesByAttempt = null,
     observabilityResponse = null,
     observabilityHttpStatus = 200
   } = {}) => {
     const targetedAttemptCounts = new Map();
+    const omittedSlots = new Set(omitSlotMinutes ?? (omitSlotMinute == null ? [] : [omitSlotMinute]));
     return async (url, options) => {
       const urlText = String(url);
       if (urlText.endsWith('/graphql')) {
@@ -1716,8 +1718,8 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
           let windowGroups;
           if (firstWindow || secondWindow) {
             windowGroups = (firstWindow ? cpuGroups.slice(0, 48) : cpuGroups.slice(48, 96))
-              .filter(group => omitSlotMinute == null ||
-                Math.floor(Date.parse(group?.scheduledDatetime ?? '') / 60_000) !== omitSlotMinute);
+              .filter(group =>
+                !omittedSlots.has(Math.floor(Date.parse(group?.scheduledDatetime ?? '') / 60_000)));
           } else {
             const targetSlot = Math.floor(Date.parse(body.variables.cpuStart) / 60_000);
             const attempt = targetedAttemptCounts.get(targetSlot) ?? 0;
@@ -1867,6 +1869,8 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     { key: '$workers.scriptName', operation: 'eq', type: 'string', value: 'rusty-moltbook-live' },
     { key: '$workers.eventType', operation: 'eq', type: 'string', value: 'scheduled' }
   ]);
+  assert.equal(observabilityQueries[0].queryId, 'rusty-scheduled-cpu-rusty-online-' +
+    new Date(observabilityScheduledAt).toISOString().slice(0, 16).replace(/[-:T]/gu, '') + '00000');
   assert.ok(!observabilityQueries[0].parameters.filters.some(filter => filter.key === '$metadata.trigger'));
   assert.deepEqual(retryDelays, [20_000, 20_000]);
 
@@ -1885,6 +1889,27 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     sleep: async milliseconds => retryDelays.push(milliseconds)
   }), /Observability Read permission.*HTTP 403/u);
   assert.equal(observabilityQueries.length, 1);
+
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  observabilityQueries.length = 0;
+  const twoMissingSlotMinutes = [
+    Math.floor(Date.parse(fullCpuGroups[7].scheduledDatetime) / 60_000),
+    Math.floor(Date.parse(fullCpuGroups[8].scheduledDatetime) / 60_000)
+  ];
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinutes: twoMissingSlotMinutes,
+      targetedResponsesByAttempt: [[], [], []],
+      observabilityResponse: observabilityFixture(twoMissingSlotMinutes[0] * 60_000)
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), /Observability recovery budget exhausted; only one exact-slot Observability query is permitted per release/u);
+  assert.equal(observabilityQueries.length, 1);
+  assert.deepEqual(retryDelays, [20_000, 20_000, 20_000, 20_000]);
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
