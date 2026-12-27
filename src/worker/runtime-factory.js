@@ -375,6 +375,7 @@ export function createRustyWorkerRuntime(env, {
   fetchImpl = globalThis.fetch,
   draftNotificationReply = null,
   enforceEditorialScore = true,
+  firstPassOnly = true,
   researchCycle = runAutonomousResearchCycle,
   platformOverride = null,
   communityActionsOverride = null,
@@ -613,7 +614,9 @@ export function createRustyWorkerRuntime(env, {
     researchSources,
     maxJobs: 100,
     liveStartedAt: env.RUSTY_LIVE_STARTED_AT ?? null,
-  });
+  });  runtime.ports.firstPassOnly = firstPassOnly;
+
+
 
   const accountedChallengeAi = env.AI ? createAccountedAiRunner({
     ai: env.AI, repository: runtime.repository, clock, purpose: 'verification',
@@ -623,13 +626,13 @@ export function createRustyWorkerRuntime(env, {
   const challengeSolver = createWorkersAiChallengeSolver(accountedChallengeAi, {
     model: AI_MODEL_ASSIGNMENTS.verificationSolver,
     fallbackModel: AI_MODEL_ASSIGNMENTS.verificationReader,
-    firstPassOnly: true
+    firstPassOnly
   });
   verificationHandler = createMoltbookVerificationHandler({
     apiKey,
     fetchImpl: publicActionFetch,
     solveChallenge: challengeSolver,
-    firstPassOnly: true,
+    firstPassOnly,
     clock: () => Date.parse(clock.now()),
     loadLearning: async () => {
       if (typeof researchRepository?.listResearchRecords !== 'function') return [];
@@ -1292,7 +1295,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       drafted = await aiWriting.draft({
       ...draftInput,
       kind,
-      maxRewriteAttempts: ['post', 'comment'].includes(kind) ? 0 : input.maxRewriteAttempts,
+      maxRewriteAttempts: firstPassOnly && ['post', 'comment'].includes(kind) ? 0 : input.maxRewriteAttempts,
       context: JSON.stringify({
         taskContext: precomputedContext ? null : input.context ?? null,
         ...(includeSharedBrief ? {} : { sharedCreativeContext: sharedCreativeContextForWriting })
@@ -1382,9 +1385,10 @@ function actionableWritingLessonReasons(reasons, contentType) {
       getSubrequestBudgetSnapshot,
       settings: {
         ...researchSettings,
-        firstPassOnly: true,
-        maxInitialCommentsPerCycle: Number.isInteger(maxInitialCommentsPerCycle)
-          ? Math.max(0, Math.min(2, maxInitialCommentsPerCycle)) : 2,
+        firstPassOnly,
+        maxInitialCommentsPerCycle: firstPassOnly
+          ? (Number.isInteger(maxInitialCommentsPerCycle) ? Math.max(0, Math.min(2, maxInitialCommentsPerCycle)) : 2)
+          : (Number.isInteger(maxInitialCommentsPerCycle) ? Math.max(0, maxInitialCommentsPerCycle) : 3),
         maxCommentActionSlotsPerHeartbeat: Number.isInteger(maxCommentActionSlotsPerHeartbeat)
           ? Math.max(0, Math.min(3, maxCommentActionSlotsPerHeartbeat)) : 3,
         sharedCommentReplyBudget
@@ -1540,7 +1544,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     repository: runtime.repository,
     agentName,
     agentId,
-    draftReply: createMoltbookCommentDraftAdapter(notificationWriter, { firstPassOnly: true }),
+    draftReply: createMoltbookCommentDraftAdapter(notificationWriter, { firstPassOnly }),
     clock,
     // Ten calls cover one inbox page and nine post-comment pages. Do not
     // add a supplementary /home read until the primary inbox is drained.
@@ -1550,7 +1554,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     // checkpoints its processed ID before a later natural continuation.
     maxNotificationItemsPerPost: 1,
     maxDraftsPerSync: 1,
-    firstPassOnly: true,
+    firstPassOnly,
     // One notification AI draft per natural heartbeat is the existing drafting pace.
     // The six/15 queue-depth fields below are report-only diagnostics, not active-job
     // or daily publishing caps. Public submissions use the shared 50/day ledger and
@@ -1567,8 +1571,12 @@ function actionableWritingLessonReasons(reasons, contentType) {
     reservationEstimateFor: aiWriting.reservationEstimateFor,
     // Public posts and comments are one-shot drafts. The editorial review
     // must pass on the first returned draft; do not invoke repair inference.
-    draftPost: (input) => draftWithSharedWritingMaterials({ ...input, maxRewriteAttempts: 0 }, 'post', 'scheduled-post'),
-    draftComment: (input) => draftWithSharedWritingMaterials({ ...input, maxRewriteAttempts: 0 }, 'comment', 'community-comment'),
+    draftPost: (input) => draftWithSharedWritingMaterials({
+      ...input, maxRewriteAttempts: firstPassOnly ? 0 : input.maxRewriteAttempts
+    }, 'post', 'scheduled-post'),
+    draftComment: (input) => draftWithSharedWritingMaterials({
+      ...input, maxRewriteAttempts: firstPassOnly ? 0 : input.maxRewriteAttempts
+    }, 'comment', 'community-comment'),
     draftNotificationReply: (input = {}) => notificationWriter({
       notification: { authorName: 'Isolated test participant', receivedAt: input.receivedAt ?? clock.now() },
       currentPostId: 'isolated-test-post',
