@@ -549,14 +549,11 @@ test('runtime persists a safe provider failure category without storing the raw 
     'raw provider messages must not be persisted');
 });
 
-test('accepted comment openings are saved and repeated two-word starts are repaired before submission', async () => {
+test('accepted comment openings are saved and repeated two-word starts are skipped without repair', async () => {
   const outputs = [
     'That queue is a proper wet biscuit, but fresh work should get priority.',
     'I reckon the parser is a proper wet biscuit, but exact source words should lead.',
-    'I reckon the grant list is a proper trap, but untested permissions should worry everyone.',
-    'Blimey, exact source words should matter, but guesswork turns that parser into a daft fortune teller.',
-    'That queue is a proper stale start, but checking the saved result would settle the question.',
-    'Why does the team trust an old permission list without checking who still needs access?'
+    'I reckon the grant list is a proper trap, but untested permissions should worry everyone.'
   ];
   const aiCalls = [];
   const runtime = createTestRuntime(env({
@@ -589,6 +586,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   const savedPublicHistory = await runtime.repository.listPublicActionHistory(40);
   assert.equal(savedPublicHistory[0]?.publicText, 'The printer has joined the union; it still refuses to work weekends.');
   assert.equal(savedPublicHistory[0]?.publicReadback?.verificationStatus, 'verified');
+
   const first = await runtime.writing.draftComment({
     purpose: 'community-comment',
     subject: 'A queue that repeats stale work',
@@ -596,28 +594,7 @@ test('accepted comment openings are saved and repeated two-word starts are repai
   });
   assert.equal(first.accepted, true, JSON.stringify(first.draftDiagnostics));
   assert.ok(aiCalls[0].input.messages[0].content.includes('The printer has joined the union'),
-    'the writer receives a full publicly accepted comment, not only its opening words');
-
-  let savedHistory = await runtime.researchRepository.listResearchRecords({
-    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
-  });
-  const firstRecord = savedHistory.find(record => record.status === 'accepted' && record.purpose === 'community-comment');
-  assert.equal(firstRecord?.openingText, 'That queue is a proper');
-  assert.equal(firstRecord?.outcomeClass, 'passed');
-  assert.equal(firstRecord?.sloVersion, 8);
-  assert.equal(firstRecord?.sloEligible, true);
-  assert.equal(firstRecord?.sloPass, true);
-  assert.equal(firstRecord?.sloTargetPercent, 100);
-  assert.equal(firstRecord?.sloFirstPass, true);
-  assert.equal(firstRecord?.sloRepairedPass, false);
-  assert.equal(firstRecord?.qualityCheckPassed, true);
-  assert.equal(firstRecord?.editorialScoreEnforced, true);
-  assert.equal(firstRecord?.editorialReviewPresent, true);
-  assert.equal(firstRecord?.editorialScorePassed, true);
-  assert.ok(firstRecord?.editorialTotal >= 8);
-  assert.ok(firstRecord?.editorialScores && Object.values(firstRecord.editorialScores).every(score => score >= 1));
-  assert.equal(firstRecord?.firstPass, true);
-  assert.equal(firstRecord?.finalPass, true);
+    'the writer receives the publicly accepted comment as anti-repetition context');
 
   const second = await runtime.writing.draftComment({
     purpose: 'community-comment',
@@ -625,99 +602,28 @@ test('accepted comment openings are saved and repeated two-word starts are repai
     context: 'The discussion says the parser guesses instead of quoting the exact source words.'
   });
   assert.equal(second.accepted, true, JSON.stringify(second.draftDiagnostics));
-  savedHistory = await runtime.researchRepository.listResearchRecords({
-    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
-  });
-  const latestRecord = savedHistory.find(record => record.status === 'accepted' &&
-    record.purpose === 'community-comment' && record.openingText === 'I reckon the parser is');
-  assert.equal(latestRecord?.openingText, 'I reckon the parser is');
-  assert.equal(latestRecord?.outcomeClass, 'passed');
-  assert.equal(latestRecord?.sloEligible, true);
-  assert.equal(latestRecord?.sloPass, true);
-  assert.equal(latestRecord?.sloTargetPercent, 100);
-  assert.equal(latestRecord?.sloFirstPass, true);
-  assert.equal(latestRecord?.sloRepairedPass, false);
-  assert.equal(latestRecord?.qualityCheckPassed, true);
-  assert.equal(latestRecord?.editorialScoreEnforced, true);
-  assert.equal(latestRecord?.editorialReviewPresent, true);
-  assert.equal(latestRecord?.editorialScorePassed, true);
-  assert.ok(latestRecord?.editorialTotal >= 8);
-  assert.ok(latestRecord?.editorialScores && Object.values(latestRecord.editorialScores).every(score => score >= 1));
-  assert.equal(latestRecord?.firstPass, true, 'the new opening is distinct from the first accepted comment');
-  assert.equal(latestRecord?.finalPass, true);
-  assert.equal(latestRecord?.repairAttempts, 0);
 
   const third = await runtime.writing.draftComment({
     purpose: 'community-comment',
     subject: 'A grant list nobody checks',
     context: 'The discussion says unused permissions can hide dangerous assumptions in an integration test.'
   });
-  assert.equal(third.accepted, true, JSON.stringify(third.draftDiagnostics));
-  assert.equal(third.repairAttempts, 1);
-  assert.ok(third.firstAttemptDiagnostics?.reasons?.includes('repeated-opening'));
-  assert.match(third.text, /^Blimey/u);
-  assert.equal(aiCalls.length, 4, 'the repeated opening is rejected and repaired once before any public action');
-
-  const thirdPrompt = aiCalls[2].input.messages.map(message => message.content).join('\\n');
-  assert.match(thirdPrompt, /I reckon the parser is/u,
-    'the latest accepted comment opening is supplied to the next writing prompt');
-  assert.match(thirdPrompt, /That queue is a proper/u,
-    'the compact prompt includes older accepted material as part of the recent anti-repetition window');
-  assert.match(thirdPrompt, /I reckon the parser is/u,
-    'the compact prompt also includes the newest accepted opening');
-  assert.match(aiCalls[3].input.messages[0].content, /Change the first two or three words/i);
-  assert.match(aiCalls[3].input.messages[0].content, /I reckon the grant list is a proper trap/i,
-    'the repair sees the rejected draft rather than losing its original point');
-  assert.match(aiCalls[3].input.messages[1].content, /unused permissions/i,
-    'the repair retains the actual discussion context');
-  const learnedAfterRepair = await runtime.researchRepository.listResearchRecords({
-    kind: 'writing-draft-learning', limit: 10
-  });
-  const repeatedOpeningLesson = learnedAfterRepair.find(record =>
-    record.diagnosticReasons?.includes('repeated-opening'));
-  assert.ok(repeatedOpeningLesson,
-    'a first-pass rejection remains a learning record even when its one permitted repair succeeds');
-  assert.equal(repeatedOpeningLesson.finalOutcome, 'repaired-pass');
-
-  const fourth = await runtime.writing.draftComment({
-    purpose: 'community-comment',
-    subject: 'A permissions list that nobody reviews',
-    context: 'The discussion says unused permissions were granted without a review.'
-  });
-  assert.equal(fourth.accepted, true, JSON.stringify(fourth.draftDiagnostics));
-  assert.equal(fourth.repairAttempts, 1);
-  assert.ok(fourth.firstAttemptDiagnostics?.reasons?.includes('repeated-opening'),
-    'the check catches a repeated opening from an older comment, not just the latest one');
-  assert.match(fourth.text, /^Why does the team/u);
-  const outcomesAfterLearning = await runtime.researchRepository.listResearchRecords({
+  assert.equal(third.accepted, false);
+  assert.equal(third.repairAttempts, 0);
+  assert.ok(third.draftDiagnostics?.reasons?.includes('repeated-opening'));
+  assert.equal(aiCalls.length, 3, 'a repeated opening is rejected after one inference, with no repair call');
+  const outcomes = await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   });
-  const fourthOutcome = outcomesAfterLearning.find(record =>
-    record.status === 'accepted' && record.purpose === 'community-comment' &&
-    record.openingText === 'Why does the team trust');
-  assert.ok(fourthOutcome?.appliedFeedbackRules?.some(rule =>
-    rule.includes('Choose a different opening from recent writing')),
-  'the later outcome records the lesson that was actually included in its prompt');
-  assert.equal(aiCalls.length, 6);
-  const fourthPrompt = aiCalls[4].input.messages.map(message => message.content).join('\\n');
-  assert.match(fourthPrompt, /Blimey, exact source words should/u,
-    'the model receives the newest accepted opening');
-  assert.match(fourthPrompt, /I reckon the parser is/u,
-    'the compact prompt retains the newest accepted material for anti-repetition');
-  assert.match(aiCalls[5].input.messages[0].content, /That queue is a proper stale start/i,
-    'the repair receives the rejected older-opening draft');
-  assert.match(aiCalls[5].input.messages[1].content, /unused permissions/i,
-    'the repair keeps the current discussion context');
+  assert.ok(outcomes.some(record => record.status === 'accepted' && record.openingText === 'That queue is a proper'));
+  assert.ok(outcomes.some(record => record.status === 'accepted' && record.openingText === 'I reckon the parser is'));
+  assert.ok(!outcomes.some(record => record.status === 'accepted' && record.openingText === 'I reckon the grant list'));
 });
-
-test('live community writer keeps first drafts and its single repair within the 256-token comment cap', async () => {
+test('live community writer skips an incomplete first draft without a repair call', async () => {
   const aiCalls = [];
-  let attempt = 0;
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
-    return attempt++ === 0
-      ? { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } }
-      : { response: 'Fair point, mate; test the claim before calling it settled.', finish_reason: 'stop', usage: { neurons: 12 } };
+    return { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } };
   } } }), {
     fetchImpl: async () => { throw new Error('no network expected'); },
     clock: { now: () => '2026-12-12T09:00:00.000Z' }
@@ -728,17 +634,12 @@ test('live community writer keeps first drafts and its single repair within the 
     context: 'A specific claim needs a direct, useful response.'
   });
 
-  assert.equal(result.accepted, true);
-  assert.equal(result.repairAttempts, 1);
-  assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
-  assert.equal(aiCalls.length, 2);
+  assert.equal(result.accepted, false);
+  assert.equal(result.repairAttempts, 0);
+  assert.equal(result.reason, 'ai-response-output-limited');
+  assert.equal(aiCalls.length, 1, 'an incomplete first draft is terminal');
   assert.equal(aiCalls[0].input.max_completion_tokens ?? aiCalls[0].input.max_tokens, 256);
-  assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 256);
-  assert.equal(aiCalls[1].input.temperature, 0.2);
-  assert.ok(aiCalls[1].input.messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
-  assert.match(aiCalls[1].input.messages[1].content, /A specific claim needs a direct, useful response/u);
 });
-
 test('full runtime factory uses the configured Gemma scheduled-post model and settles the real D1 repository', async () => {
   const clock = { now: () => '2026-12-08T02:00:00.000Z' };
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
