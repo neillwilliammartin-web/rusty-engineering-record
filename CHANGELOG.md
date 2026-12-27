@@ -1,3 +1,8 @@
+## RUSTY-20261227-025 — 2026-12-27T02:56:58Z — enable the intended public-submit paths in unit fixtures
+
+- **CI finding:** the Profile B and Workflow handoff tests used the harness default that deliberately refuses intent persistence, so they stopped before reaching the public-submit/readback behaviour they were meant to exercise.
+- **Decision:** enable successful intent persistence only in those two tests. The stale-discussion expiry test now explicitly omits source creation time so it exercises the durable candidate-record fallback.
+- **Safety:** test-only corrections; production intent persistence, freshness gates, profile rules and badge verification are unchanged. No public activity, D1 writes, or deployment.
 ## RUSTY-20261227-026 — 2026-12-27T02:56:10Z — bound stale-discussion expiry checks once per heartbeat
 
 - **CI finding:** the stale-job expiry sweep can run after more than one durable queue refresh in a heartbeat. A candidate whose expiry update is not reflected in the refreshed in-memory queue could have its source record read repeatedly in the same wake.
