@@ -621,3 +621,40 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - **Source branch:** `fix/rusty-two-comment-continuations-20261226-v2`.
 - **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-two-comment-continuations-20261226-v2-606a6877`; independently read back at the exact source SHA.
 - **Preservation:** original source branch remains intact. Later documentation-only tails are preserved separately. No deletion, movement, rewrite or force-update; no runtime/release branch change, deployment, D1 mutation, Workflow/Cron change, public Moltbook activity or paid service.
+
+
+## 2026-12-27T09:26:11Z — controlled release #52087921196 failed closed
+
+- **Recorded at:** 2026-12-27T09:58:29.241Z.
+- **Run:** #52087921196, merge SHA `3d451796e474f1812b3db93db5235e8f0dfbd30e`; started 09:26:11Z, completed 09:28:07Z.
+- **Result:** three bounded reads returned 95/96 scheduled Cron rows; no upload/staging/promotion. Production stayed v471.
+
+## 2026-12-27T09:37:39Z — PR #1490 merged
+
+- **Recorded at:** 2026-12-27T09:58:29.241Z.
+- **PR:** #1490, head `ed8170fa0c8d8a72eefee0b25420e85994026f4f`, merge SHA `5ce2593eb8c04620d98583e26a8fd35a5e7c21aa`.
+- Added explicit chronological ordering and bounded exact-slot lookup retries; all checks passed. Merge triggered controlled release #52089212393.
+
+## 2026-12-27T09:39:46Z — controlled release #52089212393 failed closed
+
+- **Recorded at:** 2026-12-27T09:58:29.241Z.
+- **Run:** #52089212393 on merge SHA `5ce2593eb8c04620d98583e26a8fd35a5e7c21aa`; started 09:37:42Z, completed 09:39:46Z.
+- **Result:** the one-hour targeted query returned only the adjacent 07:15 row; the exact 07:45 slot was not recovered after three attempts. No upload/staging/promotion.
+
+## 2026-12-27T09:42:33Z — PR #1492 merged
+
+- **Recorded at:** 2026-12-27T09:58:29.241Z.
+- **PR:** #1492, head `92a93e3c8b68e9585fd11dc56a386e05851d1e72`, merge SHA `64739a57f3d06069778189011c0a1438bcd84b5e`.
+- Narrowed targeted recovery to the exact scheduled minute [slot, slot+1 minute), retaining exact matching and three bounded read-only attempts. All checks passed.
+
+## 2026-12-27T09:44:34Z — controlled release #52089752024 failed closed
+
+- **Recorded at:** 2026-12-27T09:58:29.241Z.
+- **Run:** #52089752024 on merge SHA `64739a57f3d06069778189011c0a1438bcd84b5e`; started 09:42:36Z, completed 09:44:34Z.
+- **Result:** exact one-minute lookup for the 07:45 slot returned zero on all three attempts under the GitHub release credential. No upload/staging/promotion.
+
+## 2026-12-27T09:58:29.241Z — protected workflow change held; natural heartbeat review recorded
+
+- PR #1493 (separate Account Analytics secret) closed unmerged after the protected release-workflow parity check failed. The workflow change requires separate owner review; no bypass was attempted. No open PRs remain.
+- Fresh Cloudflare GET readback confirmed Worker v471 at 100% traffic, deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`, version `c70ceabc-5787-4002-b9e1-24e62c4aa582`.
+- Natural runs 06:15–09:45 reviewed read-only: eight scheduled Cron invocations, CPU 3–4 ms each, zero public writes, all notification cursors committed. Research checkpoint issue persists on v471; public verification holds retained.
