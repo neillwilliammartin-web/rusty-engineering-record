@@ -6913,3 +6913,11 @@ Ten further docs/ archive-index branches were screened:
 | docs/reconcile-127-archive-refs-20261224 | PR #1224 merged; exact archive verified. |
 
 All ten existing archive/source comparisons passed: **10/10 identical, zero mismatches**. The closed-unmerged #1211 branch still equals its exact PR head; preserve it. No new archive refs were created and no original refs changed or deleted.
+
+
+## 2026-12-27T22:38:19.343Z UTC — docs/ archive reconciliation audit, batch 8 (10 branches)
+
+- Ten docs reconciliation branches screened. Exact PR heads: #1249 merged; #1251 merged; #1252 closed-unmerged; #1256 closed-unmerged; #1263 closed-unmerged. Note #1248's recorded PR head is the sibling branch ending in `20261224b`, not this non-b branch.
+- All ten selected source/archive comparisons passed exact identity (**10/10, zero SHA mismatches**). No new archive refs.
+- Preserve closed-unmerged originals for #1252, #1256 and #1263. Merged #1249/#1251 already have exact snapshots. The remaining unmatched docs/index/held-intent branches are retained; no classification from similar names alone.
+- No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
