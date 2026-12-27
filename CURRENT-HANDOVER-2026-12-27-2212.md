@@ -164,3 +164,15 @@ Continue the remaining page-6 candidates. The four targeted batches now cover 39
 - #734 and #757 are already archived at exact source SHA. #1371 is superseded by merged #1372 and both historical snapshots are already archived; original ref retained.
 - RECYCLE-BIN.md updated and read back. No new archive refs or original-ref changes/deletions.
 - No production, Worker, Workflow, Cloudflare, D1/KV or public Moltbook activity. PR #1503 remains untouched for the midnight D1 gate.
+
+
+## 2026-12-27T22:20:37.102Z UTC — page-6 fix branch screening completed
+
+- All 46 fix/ branch names returned on page 6 have now been screened across five small batches. This does not include a full audit of the archive refs listed on that page or a full repository-wide inventory.
+- The final seven candidates were reviewed. Six existing source/archive comparisons passed exactly. Protect workflow-failure-ledger for four unique commits; protect the r2 editorial-fairness branch for its one-commit tail; retain the closed-unmerged workflow-finalization branch.
+- The page-6 findings and final seven decisions were appended to RECYCLE-BIN.md and read back. No new archive refs were created, and no original refs were changed, moved, deleted, force-updated or rewritten.
+- PR #1503 remains open, draft and unmerged at exact head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action.
+
+## Next safe step
+
+Move to the next branch-search page using the saved cursor. Continue with small batches, preserving unique tails and closed-unmerged work. The recycle-bin archive refs themselves still require separate reconciliation; do not publish full counts from this targeted branch screening.
