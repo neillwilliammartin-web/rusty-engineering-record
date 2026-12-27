@@ -475,8 +475,8 @@ test('discussion-candidate work units resume one saved candidate without repeati
   assert.equal(feedReads, 0);
   assert.equal(fullPostReads, 0, 'candidate work units must not start the separate public-vote workflow');
   assert.equal(voteWrites, 0, 'candidate work units must not create public vote actions');
-  assert.equal(result.initialThreadsChecked, 1);
-  assert.equal(result.initialCommentsQueued, 1);
+  assert.equal(result.initialThreadsChecked, 1, JSON.stringify(result));
+  assert.equal(result.initialCommentsQueued, 1, JSON.stringify(result));
   assert.deepEqual(result.workUnit, {
     kind: 'discussion-candidate',
     recordId: 'discussion-candidate:resumable-thread',
@@ -2622,7 +2622,7 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
   });
   const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))
     .find(item => item.subjectId === 'old-editorial-rejection');
-  assert.equal(draftCalls, 1);
+  assert.equal(draftCalls, 1, JSON.stringify(first));
   assert.equal(result.initialCommentsQueued, 1);
   assert.equal(queued.length, 1);
   assert.equal(candidate.draftPromptVersion, 'rusty-final-v6-question-first-pass-2026-12-26');
@@ -2671,9 +2671,9 @@ test('a rejected discussion draft does not end the heartbeat while relevant alte
     sources, writing,
     repository: { ...repository, async saveJob(job) { queued.push(job); } }
   });
-  assert.equal(draftCalls, 2);
+  assert.equal(draftCalls, 2, JSON.stringify(result));
   assert.equal(result.initialCommentsSkipped, 1);
-  assert.equal(result.initialCommentsDraftFailures, 1);
+  assert.equal(result.initialCommentsDraftFailures, 1, JSON.stringify(result));
   assert.deepEqual(result.initialCommentDraftFailureReasons, { 'writing-quality-rejected': 1 });
   assert.deepEqual(result.initialCommentDraftQaFailures, { 'editorial-score-below-threshold': 1 });
   assert.equal(result.initialCommentsQueued, 1);
