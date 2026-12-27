@@ -1,3 +1,8 @@
+## RUSTY-20261227-026 — 2026-12-27T02:56:00Z — make stale-job refresh fixture reflect durable retirement
+
+- **CI finding:** the stale-discussion expiry test's fake `listDueJobs` returned the same queued job on every refresh, even after the test storage had durably saved it as failed. The heartbeat correctly reloaded the stale fake row and repeated the candidate-record read.
+- **Decision:** make the fake due-job list stateful and remove the job from subsequent refreshes once the durable update marks it failed. Keep the production expiry logic and readback protections unchanged.
+- **Safety:** test-only correction to model the real durable queue; no production changes, D1 writes, public activity, or deployment.
 ## RUSTY-20261227-026 — 2026-12-27T02:56:30Z — make stale-job fixture reflect durable state transition
 
 - **CI finding:** the stale-discussion test now reaches the intended expiry path, but its `listDueJobs` stub kept returning the same job after the test had durably failed it. The second legitimate refresh therefore inspected the same candidate again.
