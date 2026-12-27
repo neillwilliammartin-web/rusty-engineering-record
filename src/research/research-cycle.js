@@ -1732,7 +1732,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       const queuedCommentJobs = openJobs.filter(job =>
         ['thread-participation', 'ordinary-comment', 'notification-reply'].includes(job.kind)
       ).length;
-      if ((settings.firstPassOnly || !discussionDiscoveryWorkUnit) &&
+      if (settings.firstPassOnly &&
           (settings.sharedCommentReplyBudget ||
             (typeof repository.getBudgetSnapshot === 'function' &&
              typeof repository.getCommunityActionBudgetSnapshot === 'function'))) {
