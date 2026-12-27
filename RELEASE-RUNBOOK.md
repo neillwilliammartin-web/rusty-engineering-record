@@ -1,3 +1,15 @@
+## 2026-12-27T13:58:30Z UTC — release held by genuine D1 Free read-reserve breach
+
+- Scheduler priority fix PR #1499, exact-slot CPU fallback repair PR #1500 and bounded errored-Workflow-list retry PR #1502 are merged into release branch head `2973b54d8572ef17714c18c74b250a92eaef9c69`. They remain **not deployed**; Worker v477 is still live at 100%.
+- Release #52115159699 first failed because the exact 07:45 CPU-history query exceeded the old 1m row ceiling. PR #1500 raised only the row ceiling to 1.25m, kept the 50 MB byte cap, added verified service/origin/heartbeat filters and dry query. Actual release fallback now recovers the natural 07:45 heartbeat at 4 ms CPU, 1,074,310 rows / 39,681,091 bytes.
+- Release #52117533686 then failed because one Cloudflare current errored-Workflow list response was incomplete. PR #1502 adds one 1-second retry only for an incomplete response; strict count/cursor/exact historical allowlist checks remain. Current list has 9/9 entries, no cursor; all nine details match the immutable allowlist.
+- Latest controlled release #52118533146 passed those checks, source/artifact/build, offline CPU profile, no-write/migration and other preflight checks, then failed at the authoritative D1 Free reserve: **3,765,789 reads / 8,347 writes**. Working ceilings are **3,750,000 reads / 75,000 writes** (protected reserves 1.25m reads / 25k writes against the 5m/100k daily limits). Reads exceed the working ceiling by 15,789. This is genuine resource exhaustion, not a code failure.
+- No upload, staging, Workflow activation, traffic change, D1/KV write or migration occurred. Production remains v477 / 100%.
+- Sole open PR #1503 is a marker-only trigger and explicitly says **DO NOT MERGE BEFORE 2026-12-28T00:00:00Z**. After reset, first re-read account-wide D1 Insights. Require reads <3.75m and writes <75k; if not, keep PR open and defer. If both pass, recheck exact PR/base/open-PR/owner guards, merge #1503, then let `deploy-live-release.yml` run all normal exact-SHA CI/writing, offline CPU, D1 reserve, 96/96 natural Cron, Workflow-error list/allowlist, no-write, idle, artifact, staging and final bundle/100% traffic gates.
+- Never reduce protected reserves, manually dispatch, upload directly, fabricate heartbeats, replay public actions or bypass a failed gate.
+
+---
+
 ## 2026-12-27T09:17:38.538Z — one missing sample in second 24-hour CPU window
 
 - Controlled release #52086531698 passed merge-SHA Source CI, first-pass writing, offline CPU profile, dry-run, no-migration/no-production-D1-write and D1 reserve, then stopped before upload because window 2 returned 47/48 expected scheduled Cron samples. Production remains v471.
