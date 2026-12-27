@@ -4465,3 +4465,16 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - **Source branch:** `fix/rusty-postdeploy-workflow-cpu-acceptance-v2`; exact tip `dbd30b8275f8d815879acd36eb7e30cd7b14924e`. This is the exact merge commit of PR #973 (preserve genuine Workflow instances during rollback cleanup); it contains no additional source work.
 - **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-postdeploy-workflow-cpu-acceptance-v2-dbd30b82`; independently read back at the exact source SHA. Original source ref retained unchanged.
 - No source ref deleted or rewritten. No production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action.
+
+
+# 05:15 / 05:45 reliability branch review — 2026-12-27T06:23:00Z
+
+- `fix/rusty-0515-draft-and-challenge-reliability-20261215` — `c2304b1a29c5056f4124babc813c487a56136dd2`; no matching PR found; retain pending review.
+- `fix/rusty-0515-heartbeat-quality-readback-verification-20261215` — `26afad3739422fcf61b1a969f282b2592c307ece`; no matching PR found; retain pending review.
+- `fix/rusty-0515-heartbeat-v186-20261215` — `da417a285d5d19c68a7d5c8b5f959482824dbfc4`; PR #406 closed unmerged; retain.
+- `fix/rusty-0515-live-quality-forum-verification-20261215` — `d30e934e9e13acb87b51cf20d497f8b85a37f97f`; PR #412 closed unmerged; retain.
+- `fix/rusty-0515-readback-solver-voice-20261215` — `d8c26672f62ae8856c174db6eb403bd6e1639d87`; PR #417 merged, but branch tip has 12 commits ahead / 10 behind with distinct writing, read-client and verification changes/tests. Retain.
+- `fix/rusty-0515-reconciled-20261215` — `c5a8ff91736fc005756209ec0b6139e3bd9128c2`; PR #420 closed unmerged; although PR #418 merged, the current branch tip is a separate later state. Retain.
+- `fix/rusty-0515-writing-verification-readback-20261215` — `2acd3b1eadb36c32073eb81c57f4879be16705bf`; no matching PR found; retain.
+- `fix/rusty-0545-compact-reply-prompt-fit-20261215` — `ad1839cbd918084ac46c7cde66a5b892ace64958`; PR #419 merged and branch tip contained in merge (0 ahead / 1 behind). Existing archive path without suffix was already present at exact SHA. A second exact-SHA alias ending `-ad1839cb` was inadvertently created during verification; both refs point to the same immutable commit and are now explicitly documented. No original ref was deleted.
+- PR #417/#419 and all branch SHAs were verified. No production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
