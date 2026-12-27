@@ -1,3 +1,19 @@
+## 2026-12-27T08:47:27Z — guarded release-marker retry for PR #1461 after exact-head supersession
+
+**Approved code candidate:** PR #1461 is merged as `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6`; tested code head `7d52b4053a468d825131eb6d47482f09fd94855c`; base was live v471 source `b75a21a8870481b2482b6af759d88792117f3cc1`. Candidate Source CI (full 2,500 tests, exact-SHA proof, reproducible production build and isolated builds), offline CPU profile, offline verification and first-pass writing all passed.
+
+**First controlled release attempt:** run [#52083229829](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52083229829). The supersession/current-head check and independent offline CPU profile passed. The owner-merged PR authorization also passed. Promotion then stopped at the exact-current-release-head guard: after the approved merge push at `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6`, a later documentation-only release-branch commit `34195c1bb5e2339ad56126e89a9c8908719223d1` advanced the branch. The latest release head at marker preparation is `16e87643301b35427510ff60f8ba20a95087e68f`, also documentation-only. The candidate was correctly rejected as stale.
+
+**Production impact:** no candidate Worker upload, no staging promotion, no Workflow resource change, no traffic change, no production D1/KV write or migration, and no Cron change occurred. Production remains Worker v471 until independently read back otherwise. No automatic rollback or manual intervention was performed.
+
+**Guarded retry:** this documentation-only marker update is the repository's documented owner-merged release trigger. It exists solely to start a fresh controlled release against the new exact merge commit, which contains the already-tested PR #1461 code plus the audit records. The new run must rerun exact-merge-SHA Source CI, first-pass writing, offline CPU profiling, exact artifact/reproducible-build checks, Cloudflare Free/D1 reserve gates, no-migration/no-production-data-write checks, heartbeat-idle checks, unchanged Cron checks and final 100% Worker/binding readback. Any further release-head advance must stop promotion again. No gate is waived.
+
+**Unchanged safeguards:** £0 / Cloudflare Free only; Gemma 4 26B remains Rusty's brain; no public Moltbook action, challenge replay, synthetic/manual heartbeat, Worker restart/pause, D1/KV write/migration, secret/model/plan change, Cron change or automatic rollback. The fix's bounded retry, durable checkpoint, end-research-for-this-wake behaviour, all research/public-action limits and green Verified badge requirement remain unchanged.
+
+This marker is a guarded release trigger only. It is not evidence of deployment or operational acceptance. Mark RELEASED only after the exact controlled run verifies the Worker at 100% traffic and unchanged Cron; natural post-activation heartbeats remain a separate validation step.
+
+---
+
 ## 27 December 2026 00:27 UTC — guarded release retry for the v451 public-action event collision
 
 **Current production baseline:** Worker `rusty-moltbook-live` v451, version `8ebf0f86-510c-4f4d-ad58-0eedcec5b7e6`, deployment `2905dfb8-3d55-4c73-9b3b-58f811958b29`, confirmed at 100% traffic. The existing Cron remains `15,45 * * * *` UTC. The existing Workflow resource `rusty-research-workflow` remains bound to this Worker.
