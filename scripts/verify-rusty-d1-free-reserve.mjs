@@ -447,7 +447,7 @@ async function requestCloudflareJson(fetchImpl, url, options, label) {
   return response.json();
 }
 
-async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountId, window, windowNumber, response) {
+async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountId, window, windowNumber, response, sleep) {
   const errors = response?.errors;
   requireCondition(errors == null || (Array.isArray(errors) && errors.length === 0),
     `Cloudflare scheduled CPU analytics window ${windowNumber} returned GraphQL errors; Free-reserve check fails closed.`);
@@ -474,35 +474,43 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountI
     const scheduledAt = slot * 60_000;
     const lookupStart = new Date(scheduledAt - 30 * 60_000).toISOString();
     const lookupUntil = new Date(scheduledAt + 30 * 60_000).toISOString();
-    const lookupResponse = await requestCloudflareJson(fetchImpl, url, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        query: SCHEDULED_CPU_ANALYTICS_QUERY,
-        variables: {
-          accountTag: accountId.trim(),
-          cpuStart: lookupStart,
-          cpuUntil: lookupUntil
-        }
-      })
-    }, 'targeted scheduled Worker CPU lookup');
-    const lookupErrors = lookupResponse?.errors;
-    requireCondition(lookupErrors == null || (Array.isArray(lookupErrors) && lookupErrors.length === 0),
-      `Targeted Cloudflare CPU lookup for ${new Date(scheduledAt).toISOString()} returned GraphQL errors; Free-reserve check fails closed.`);
-    const lookupAccounts = lookupResponse?.data?.viewer?.accounts;
-    requireCondition(Array.isArray(lookupAccounts) && lookupAccounts.length === 1,
-      `Targeted Cloudflare CPU lookup for ${new Date(scheduledAt).toISOString()} did not return exactly one account.`);
-    const lookupGroups = lookupAccounts[0]?.workersInvocationsScheduled;
-    requireCondition(Array.isArray(lookupGroups),
-      `Targeted Cloudflare CPU lookup for ${new Date(scheduledAt).toISOString()} omitted scheduled records.`);
-    const matches = lookupGroups.filter(group => {
-      const timestamp = Date.parse(group?.scheduledDatetime ?? '');
-      return Number.isFinite(timestamp) && Math.floor(timestamp / 60_000) === slot;
-    });
+    let matches = [];
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      const lookupResponse = await requestCloudflareJson(fetchImpl, url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          query: SCHEDULED_CPU_ANALYTICS_QUERY,
+          variables: {
+            accountTag: accountId.trim(),
+            cpuStart: lookupStart,
+            cpuUntil: lookupUntil
+          }
+        })
+      }, 'targeted scheduled Worker CPU lookup');
+      const lookupErrors = lookupResponse?.errors;
+      requireCondition(lookupErrors == null || (Array.isArray(lookupErrors) && lookupErrors.length === 0),
+        `Targeted Cloudflare CPU lookup for ${new Date(scheduledAt).toISOString()} returned GraphQL errors; Free-reserve check fails closed.`);
+      const lookupAccounts = lookupResponse?.data?.viewer?.accounts;
+      requireCondition(Array.isArray(lookupAccounts) && lookupAccounts.length === 1,
+        `Targeted Cloudflare CPU lookup for ${new Date(scheduledAt).toISOString()} did not return exactly one account.`);
+      const lookupGroups = lookupAccounts[0]?.workersInvocationsScheduled;
+      requireCondition(Array.isArray(lookupGroups),
+        `Targeted Cloudflare CPU lookup for ${new Date(scheduledAt).toISOString()} omitted scheduled records.`);
+      matches = lookupGroups.filter(group => {
+        const timestamp = Date.parse(group?.scheduledDatetime ?? '');
+        return Number.isFinite(timestamp) && Math.floor(timestamp / 60_000) === slot;
+      });
+      console.info(`[rusty-release] targeted scheduled CPU lookup attempt ${attempt}/3 for ${new Date(scheduledAt).toISOString()}: ${matches.length} matching actual records; query window [${lookupStart}, ${lookupUntil}).`);
+      if (matches.length === 1) break;
+      requireCondition(matches.length === 0,
+        `Targeted Cloudflare CPU lookup for missing slot ${new Date(scheduledAt).toISOString()} returned ${matches.length} matching actual records; ambiguous duplicates fail closed without retry.`);
+      if (attempt < 3) await sleep(20_000);
+    }
     requireCondition(matches.length === 1,
-      `Targeted Cloudflare CPU lookup for missing slot ${new Date(scheduledAt).toISOString()} returned ${matches.length} matching actual records; exactly one is required.`);
+      `Targeted Cloudflare CPU lookup for missing slot ${new Date(scheduledAt).toISOString()} returned 0 matching actual records after 3 read-only attempts; Free CPU compliance cannot be verified.`);
     recoveredGroups.push(matches[0]);
-    console.info(`[rusty-release] targeted scheduled CPU lookup for ${new Date(scheduledAt).toISOString()}: 1/1 actual record recovered.`);
+    console.info(`[rusty-release] targeted scheduled CPU lookup for ${new Date(scheduledAt).toISOString()}: 1/1 actual record recovered after at most 3 attempts.`);
   }
   requireCondition(recoveredGroups.length === expectedSlots.size,
     `Targeted Cloudflare CPU lookup did not restore the complete ${expectedSlots.size}-slot window.`);
@@ -1354,11 +1362,13 @@ export async function runCloudflareFreeReserveCheck({
   accountId,
   fetchImpl = fetch,
   now = new Date(),
-  workflowActivatedOn = null
+  workflowActivatedOn = null,
+  sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
 } = {}) {
   requireCondition(typeof token === 'string' && token.trim(), 'CLOUDFLARE_API_TOKEN is required.');
   requireCondition(typeof accountId === 'string' && accountId.trim(), 'CLOUDFLARE_ACCOUNT_ID is required.');
   requireCondition(typeof fetchImpl === 'function', 'fetch implementation is required.');
+  requireCondition(typeof sleep === 'function', 'sleep implementation is required.');
   const date = new Date(now);
   requireCondition(Number.isFinite(date.getTime()), 'Free-reserve check requires a valid current timestamp.');
   const since = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())).toISOString();
@@ -1408,7 +1418,8 @@ export async function runCloudflareFreeReserveCheck({
       accountId,
       window,
       index + 1,
-      response
+      response,
+      sleep
     ));
   }
   const graphqlResponse = mergeScheduledCpuAnalytics(
