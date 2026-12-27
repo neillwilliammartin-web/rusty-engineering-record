@@ -1,3 +1,13 @@
+## 2026-12-27T11:51:37.884Z UTC — Profile B deferred discovery search must remain deferred
+
+- Root cause reproduced on natural Profile B 11:45 heartbeat: `search:agent-improvement` is correctly deferred after the protected discovery budget reaches 7/7, but `runResearchWorkflowUnitStep` omits `deferredDiscoveryScanId` from its returned status expression. The envelope ends the source phase, but the loop reports `completed`; after notifications the next research loop selects finalisation against an incomplete set of durable source checkpoints.
+- Exact D1 evidence for schedule-anchored scan `scan-1798371000000-b`: seven descriptors in the persisted plan, six source result records, no `discussion-discovery-finalized` record. The missing result is the deferred `search:agent-improvement` source. No D1 writes were performed for diagnosis.
+- Corrective code is deliberately narrow: return `deferred` whenever `deferredDiscoveryScanId` is present, matching the existing RSS and discussion-candidate deferral handling. Update the existing unit test and add an instance regression that proves notification processing continues and same-wake finalisation/candidate selection is skipped.
+- A deferred discovery source must remain due for the next natural heartbeat. Do not write a synthetic checkpoint, mark it available, advance the discussion schedule, raise the seven-request allowance, borrow the optional request for an eighth discovery read, or increase fresh-thread reads.
+- Full exact-SHA CI/writing/fast-feedback/offline-CPU checks and the existing controlled production release gates remain mandatory. No manual release dispatch, direct upload, Worker mutation, D1/KV write/migration, Cron/Workflow/model/secret/plan change, public POST or challenge replay.
+
+---
+
 ## 2026-12-27T11:50:47Z UTC — preserve deferred Profile B discovery status across the notification lane
 
 - Root cause is confirmed in the exact v473 source. A Profile B search that cannot reserve its protected discovery request returns a durable plan checkpoint and `deferredDiscoveryScanId`. The coordinator correctly clears the active research work unit and sets the envelope phase to complete, but incorrectly reports the unit as `completed` rather than `deferred`.
