@@ -1784,3 +1784,15 @@ Continue after `fix/rusty-public-action-event-ids-20261227` in the current fix/ 
 
 - Three chore/ branches screened: D1 read-efficiency source #477/#476 closed-unmerged; streamlined timestamped ops #186 and controlled-release workflow #1016 merged. D1 source equals #477 and is +1 over #476; other two exact to merged heads. All three already have exact archive snapshots.
 - Preserve D1 migration/source work; do not merge or apply migrations. No new archive refs or original-ref changes. No production/public activity.
+
+
+## 2026-12-27T23:18:30.000Z UTC — fix/ branch audit, batch 19
+
+- Ten Profile A/B research/discovery branches screened; nine existing source/archive comparisons identical. #1497 r2 is one commit ahead of its merged PR head; created and independently verified an exact current-tip recovery snapshot at 0f265dc6.
+- #1144, #1351, #1497 and #1119 merged; #1370, #1070, #1496, #1116, #931 and #1124 closed-unmerged. Preserve closed-unmerged work. Optional-lane/retry branches do not override Profile B's three fresh discussion-thread read limit or authorise a fourth read.
+- #1351 retains the shared 50/day ceiling; #1144 retains fairness/work-unit safeguards. Detailed checkpoint saved and verified in BRANCH-CLEANUP-CHECKPOINT-2026-12-27-2318.md.
+- No production/public activity.
+
+## Next safe step
+
+Continue the fix/ family with the next ten branches after profile-b-final-protected-source-optional-lane. Preserve all closed-unmerged research-budget candidates and the exact r2 current-tip snapshot.
