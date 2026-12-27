@@ -1,3 +1,13 @@
+## PR #1466 release attempt — wait for natural 09:15 and ingestion — 2026-12-27T09:03:10Z
+
+- PR #1466 merged as `df669551d83d832c65f47ee2b245aa59a53780ba`; exact tests, first-pass writing and fast feedback passed.
+- Controlled release run #52084881598 passed stale-promotion guard, exact merge-SHA Source CI, first-pass writing and offline CPU profile, but stopped at the 96-slot scheduled Cron history completeness check. No Worker upload, Workflow promotion, production D1/KV write/migration or public action.
+- Cloudflare GET confirms production remains v471 / deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c` / 100% traffic.
+- D1 reserve passed: 3,043,392 rows read / 5,629 written; 1.25m read / 25k write protected headroom.
+- The separate scheduled CPU GraphQL query in PR #1466 still did not produce a complete result in the GitHub runner, while the independent read-only query returns 96/96. No further immediate retries.
+- Decision: wait for natural 09:15 Profile A plus 10-minute ingestion. At/after 09:25, read the exact rolling 48-hour window; retry the same controlled release job only if the exact release head remains unchanged. No synthetic events or gate weakening.
+- Closed duplicate/parked branches #1465/#1467/#1468/#1469/#1470 have exact-SHA recycle-bin snapshots; originals retained. #1461/#1462/#1466 protected pending production acceptance.
+
 ## Recycle-bin exact-SHA snapshots verified — 2026-12-27T09:01:30Z
 
 - Closed PR heads #1465, #1467, #1468, #1469 and #1470 were copied to dedicated `archive/recycle-bin/2026-12/` refs.
