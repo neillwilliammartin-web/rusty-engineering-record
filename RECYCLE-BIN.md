@@ -7707,3 +7707,10 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - #1396/#1399 merged and current tips match PR heads exactly. #1398/#1387/#1379 closed-unmerged; #1387 heartbeat packet importer has nine commits beyond its closed PR head and remains protected. #1398/#1379 exact to PR heads and remain protected. Heartbeat-import-validator-hardening has no PR; retain pending scope review.
 - Independent critic branches #537/#542/#538 closed-unmerged; #541 merged. #538 releasebase branch is one commit ahead of its closed PR head, while its current tip is already exactly snapshotted. #537/#542/#541 current tips match their PR heads exactly. Preserve all closed-unmerged branches and unique #1387/#538 tails.
 - No original-ref changes/deletions/rewrites, no new archive refs, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:10:02.842Z UTC — fix/ 20261225 notification and repair audit (7 branches)
+
+- Seven dated notification/repair branches screened. Exact source/archive comparisons passed for #1361 no-comment-backlog, #1367 notification-attempt-accounting-hardening, the no-PR notification-inference-attempt-budget candidate, #1359 question-aware-writing-reporting and #1366 repair-attempt-reservation-accounting. All five current tips match their recorded snapshots exactly.
+- #1365 notification-total-inference-cap is closed unmerged as superseded by #1364; its registered archive comparison path returned 404 in this pass, so archive verification is unresolved. Preserve original and do not claim a fresh archive PASS. #1360 restore-approved-55-15-cap is closed unmerged; retain as historical evidence because its 55/day proposal conflicts with the current shared 50/day cap.
+- No new archive refs, no original-ref changes/deletions/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
