@@ -5411,3 +5411,10 @@ Decision: archive an exact snapshot of the current branch tip; preserve the orig
 - The first 100 `fix/` refs were reconciled against the register; all are now represented, including five explicitly protected CPU refs. Pages 2–6 of `fix/` (465 refs) were already represented. Pages 2–4 of `docs/` (274 refs) were represented; first page also represented. `feature/`, `release/`, `test/`, `chore/` and `diagnose` first-page results were represented, with archive refs included in the archive inventory.
 - The five CPU branches remain protected/unarchived; PR #1503 remains sole open draft candidate. Original refs remain untouched.
 - This inventory does not claim that all repository refs have been classified or that all historical archive SHAs have been freshly re-read. Continue with non-prefixed/other branch families and exact-SHA audits selectively.
+
+
+## 2026-12-27T21:35:00Z — additional branch-family coverage and Canva check
+
+- Checked `candidate/` (107 refs across two pages), `main-` (90), `release-marker` (23), plus `feature/`, `release/`, `test/`, `chore/`, and `diagnose` results. Every returned branch name was already represented in RECYCLE-BIN.md; no additional unregistered branch names found.
+- Canva search found multiple dated heartbeat/report copies, not a clearly authoritative reusable master dashboard. The inspected 24 Dec v374 live-operations deck is historical and must not be treated as current. The 25 Dec 16:15 dashboard is also a dated snapshot. No Canva design was edited; dashboard remains explicitly UNVERIFIED until the reusable master is identified and reconciled with verified evidence.
+- Current branch inventory still has five CPU refs explicitly protected/unarchived; sole open PR #1503 remains draft and protected until midnight D1 gate. No original branch refs changed.
