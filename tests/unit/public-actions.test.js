@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as actions from '../../src/domain/public-actions.js';
+import { safePublicSubmissionResult } from '../../src/domain/public-action-submission.js';
 
 function makeIntent() {
   return actions.createPublicActionIntent({
@@ -75,4 +76,28 @@ test('rejects malformed intents and unknown transport/readback states', () => {
   assert.throws(() => actions.createPublicActionIntent({ id: '', payload: {} }), /id/i);
   assert.throws(() => actions.resolvePublicAction(makeIntent(), 'unknown', 'visible'), /transport/i);
   assert.throws(() => actions.resolvePublicAction(makeIntent(), 'timeout', 'unknown'), /readback/i);
+});
+
+
+test('safe public submission receipts retain only bounded verification failure codes', () => {
+  const safe = safePublicSubmissionResult({
+    accepted: true,
+    verificationAttemptCount: 4,
+    verificationFailureCodes: [
+      'operand-dimensions-conflict',
+      'force-direction-ambiguous',
+      'operand-dimensions-conflict',
+      'Bearer-secret',
+      'UPPER CASE',
+      'x'.repeat(80)
+    ],
+    challengeText: 'Never persist challenge text.',
+    verificationAttempts: [{ answer: 'Never persist an answer.' }]
+  });
+  assert.deepEqual(safe.verificationFailureCodes, [
+    'operand-dimensions-conflict',
+    'force-direction-ambiguous'
+  ]);
+  assert.equal(safe.challengeText, undefined);
+  assert.equal(safe.verificationAttempts, undefined);
 });
