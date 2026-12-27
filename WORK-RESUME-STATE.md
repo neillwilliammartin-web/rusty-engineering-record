@@ -1,3 +1,16 @@
+## 2026-12-27T03:16:06Z — housekeeping checkpoint: merged source heads archived; PR #1450 protected
+
+- **Repository:** `neillwilliammartin-web/rusty-engineering-record`; documentation branch `main`.
+- **Open PR check:** GitHub search returned zero open PRs at the latest check.
+- **Archived PR #1451:** exact source head `7a4d1ba848b27846ffe2bc30a53b27a87fb86a0e` preserved at `archive/recycle-bin/2026-12/branch-fix-rusty-profile-check-wake-slot-20261227-7a4d1ba8`; archive ref independently read back at the exact SHA. Original branch retained. PR merged as `d580228a5064a5206d221809a6a737bfd52eb0ca`.
+- **Archived PR #1453:** exact source head `a8d6e719b635024088936d5a93f49287957c6165` preserved at `archive/recycle-bin/2026-12/branch-fix-rusty-bulk-expire-stale-notifications-20261227-a8d6e719`; archive ref independently read back at the exact SHA. Original branch retained. PR merged as `3301087f6e33e978420aa1ad979e3556ffef8459`.
+- **Register and audit:** `RECYCLE-BIN.md` updated in commit `d2be2c7dc8360172bcecb4a801ae5615284ad06e`; `ENGINEERING-EVENT-LEDGER.md` updated in commit `184f248428fc84b989a89c4955bd1d248c1a4994`. Both updates were made on `main`; no runtime/release branch was touched.
+- **Protected pending reconciliation:** PR #1450 is closed unmerged, exact head `f6c18b3b1b0559125cceeafcf70c248dcdb036ff`. Three files changed by #1450 are absent from #1456's changed-file list: `src/worker/public-action-workflow-coordinator.js`, `src/worker/research-workflow-instance.js`, `tests/worker/research-workflow-instance.test.js`. Do not archive or alter #1450's original branch until those differences are compared with the production-release tree and classified.
+- **Next action:** continue a focused exact-SHA audit of remaining closed PR source branches and archive only clearly merged/superseded snapshots not already indexed. Keep original source refs. Do not bulk-archive by branch name; preserve unique diagnostics, recovery work, production ancestors and in-flight work.
+- **Safety:** archive refs only; no branch deletion/movement/rewrite, no production Worker/Cron/Workflow/D1/secret/model/budget changes, no public Moltbook activity, no paid service or Barry Onions changes. GitHub's ref API does not expose archive-ref creation seconds; `03:15:44Z` records the verified read-back/audit timestamp, not a fabricated creation timestamp.
+ 
+---
+
 ## 2026-12-27 02:06 UTC — clean D1 query-batching candidate PR #1454
 
 - Created PR #1454 from clean branch `fix/rusty-d1-query-batching-queue-safety-20261227`, based on release head `f83e6a272d6eafd11e9f1586e3a3f74980941e78`. Current release base has since advanced by two commits; GitHub reports PR mergeable, no file conflicts.
