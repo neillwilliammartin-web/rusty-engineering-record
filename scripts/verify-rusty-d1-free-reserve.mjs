@@ -455,7 +455,7 @@ function mergeScheduledCpuAnalytics(accountAnalyticsResponse, scheduledCpuRespon
   requireCondition(Array.isArray(accounts) && accounts.length === 1 &&
     Array.isArray(scheduledCpuResponses) && scheduledCpuResponses.length === 2 &&
     Array.isArray(scheduledCpuWindows) && scheduledCpuWindows.length === 2,
-  'Cloudflare scheduled CPU analytics did not return the two expected query windows; Free-reserve check fails closed.');
+  'Cloudflare scheduled CPU analytics did not return the two expected 24-hour windows; Free-reserve check fails closed.');
   const scheduledCpuGroups = scheduledCpuResponses.flatMap((response, index) => {
     const errors = response?.errors;
     requireCondition(errors == null || (Array.isArray(errors) && errors.length === 0),
@@ -487,6 +487,85 @@ function mergeScheduledCpuAnalytics(accountAnalyticsResponse, scheduledCpuRespon
       }
     }
   };
+}
+
+function scheduledCpuHistoryDiagnostics(groups, expectedSlots) {
+  const receivedCount = Array.isArray(groups) ? groups.length : 0;
+  const validGroups = Array.isArray(groups)
+    ? groups.filter(group => group && typeof group.scheduledDatetime === 'string' &&
+      Number.isFinite(Date.parse(group.scheduledDatetime)))
+    : [];
+  const slotCounts = new Map();
+  for (const group of validGroups) {
+    const slot = Math.floor(Date.parse(group.scheduledDatetime) / 60_000);
+    slotCounts.set(slot, (slotCounts.get(slot) ?? 0) + 1);
+  }
+  const missingSlots = [...expectedSlots]
+    .filter(slot => !slotCounts.has(slot))
+    .map(slot => new Date(slot * 60_000).toISOString());
+  const duplicateSlots = [...slotCounts.entries()]
+    .filter(([, occurrences]) => occurrences > 1)
+    .map(([slot]) => new Date(slot * 60_000).toISOString());
+  return {
+    receivedCount,
+    validCount: validGroups.length,
+    uniqueCount: slotCounts.size,
+    missingSlots,
+    duplicateSlots
+  };
+}
+
+function summarizeScheduledCpuSlots(slots) {
+  if (slots.length === 0) return 'none';
+  const shown = slots.slice(0, 4).join(', ');
+  return slots.length > 4 ? `${shown}, +${slots.length - 4} more` : shown;
+}
+
+export async function requestScheduledCpuAnalyticsWithRetry(fetchImpl, url, options, {
+  cpuStart,
+  cpuUntil,
+  maxAttempts = 5,
+  retryDelayMs = 30_000,
+  sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
+} = {}) {
+  requireCondition(typeof fetchImpl === 'function', 'fetch implementation is required.');
+  requireCondition(Number.isSafeInteger(maxAttempts) && maxAttempts > 0,
+    'scheduled CPU retry attempts must be a positive integer.');
+  requireCondition(Number.isSafeInteger(retryDelayMs) && retryDelayMs >= 0,
+    'scheduled CPU retry delay must be a non-negative integer.');
+  requireCondition(typeof sleep === 'function', 'scheduled CPU retry sleep must be a function.');
+  const expectedSlots = expectedNaturalCronSlots(cpuStart, cpuUntil);
+  const expectedCount = expectedSlots.size;
+  let response = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    response = await requestCloudflareJson(fetchImpl, url, options, 'scheduled Worker CPU analytics');
+    const groups = response?.data?.viewer?.accounts?.[0]?.workersInvocationsScheduled;
+    const diagnostics = scheduledCpuHistoryDiagnostics(groups, expectedSlots);
+    const graphqlErrorCount = Array.isArray(response?.errors) ? response.errors.length : 0;
+    console.info(
+      `[rusty-release] scheduled Cron CPU history attempt ${attempt}/${maxAttempts}: ${diagnostics.validCount}/${expectedCount} valid rows (${diagnostics.receivedCount} received; ${diagnostics.uniqueCount} unique; ${diagnostics.missingSlots.length} missing [${summarizeScheduledCpuSlots(diagnostics.missingSlots)}]; ${diagnostics.duplicateSlots.length} duplicate [${summarizeScheduledCpuSlots(diagnostics.duplicateSlots)}]; ${graphqlErrorCount} GraphQL errors; window [${cpuStart}, ${cpuUntil})).`
+    );
+    const complete = graphqlErrorCount === 0 &&
+      diagnostics.receivedCount === expectedCount &&
+      diagnostics.validCount === expectedCount &&
+      diagnostics.uniqueCount === expectedCount &&
+      diagnostics.missingSlots.length === 0 &&
+      diagnostics.duplicateSlots.length === 0;
+    if (complete) return response;
+    const incomplete = graphqlErrorCount > 0 ||
+      diagnostics.receivedCount < expectedCount ||
+      diagnostics.validCount < expectedCount ||
+      diagnostics.missingSlots.length > 0 ||
+      diagnostics.duplicateSlots.length > 0;
+    if (!incomplete) return response;
+    if (attempt === maxAttempts) {
+      throw new Error(
+        `Cloudflare scheduled CPU analytics window [${cpuStart}, ${cpuUntil}) remained incomplete after ${maxAttempts} reads: ${diagnostics.validCount}/${expectedCount} valid rows (${diagnostics.receivedCount} received; ${diagnostics.uniqueCount} unique; ${graphqlErrorCount} GraphQL errors); missing [${summarizeScheduledCpuSlots(diagnostics.missingSlots)}]; duplicates [${summarizeScheduledCpuSlots(diagnostics.duplicateSlots)}].`
+      );
+    }
+    await sleep(retryDelayMs);
+  }
+  return response;
 }
 
 function percentile(values, percentileValue) {
@@ -796,8 +875,13 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   // account-wide Free reserve checks mandatory. When complete unsampled
   // STEP_SUCCESS samples exist, readWorkflowStepCpu still enforces the
   // existing per-step p95 and max thresholds.
-  requireCondition(Array.isArray(cpuGroups) && cpuGroups.length === expectedCronSlots.size,
-    `Cloudflare Rusty Worker CPU history returned ${Array.isArray(cpuGroups) ? cpuGroups.length : 'no array'} of ${expectedCronSlots.size} expected natural Cron invocations; Free CPU compliance cannot be verified.`);
+  const cpuHistoryDiagnostics = scheduledCpuHistoryDiagnostics(cpuGroups, expectedCronSlots);
+  requireCondition(cpuHistoryDiagnostics.receivedCount === expectedCronSlots.size &&
+    cpuHistoryDiagnostics.validCount === expectedCronSlots.size &&
+    cpuHistoryDiagnostics.uniqueCount === expectedCronSlots.size &&
+    cpuHistoryDiagnostics.missingSlots.length === 0 &&
+    cpuHistoryDiagnostics.duplicateSlots.length === 0,
+  `Cloudflare Rusty Worker CPU history must contain all ${expectedCronSlots.size} expected natural Cron invocations; received ${cpuHistoryDiagnostics.receivedCount} rows (${cpuHistoryDiagnostics.validCount} valid); ${cpuHistoryDiagnostics.uniqueCount} unique slots, ${cpuHistoryDiagnostics.missingSlots.length} missing [${summarizeScheduledCpuSlots(cpuHistoryDiagnostics.missingSlots)}], ${cpuHistoryDiagnostics.duplicateSlots.length} duplicates [${summarizeScheduledCpuSlots(cpuHistoryDiagnostics.duplicateSlots)}]; window [${cpuStart}, ${cpuUntil}). Free CPU compliance cannot be verified.`);
   const aiNeurons = aiGroups.reduce((total, group) =>
     total + safeAnalyticsNumber(group?.sum?.totalNeurons, 'account-wide Workers AI neurons'), 0);
   const workerRequests = requestGroups.reduce((total, group) =>
@@ -1280,7 +1364,8 @@ export async function runCloudflareFreeReserveCheck({
   accountId,
   fetchImpl = fetch,
   now = new Date(),
-  workflowActivatedOn = null
+  workflowActivatedOn = null,
+  sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
 } = {}) {
   requireCondition(typeof token === 'string' && token.trim(), 'CLOUDFLARE_API_TOKEN is required.');
   requireCondition(typeof accountId === 'string' && accountId.trim(), 'CLOUDFLARE_ACCOUNT_ID is required.');
@@ -1319,14 +1404,19 @@ export async function runCloudflareFreeReserveCheck({
   ];
   const scheduledCpuResponses = [];
   for (const window of scheduledCpuWindows) {
-    scheduledCpuResponses.push(await requestCloudflareJson(fetchImpl, CLOUDFLARE_API_BASE + '/graphql', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        query: SCHEDULED_CPU_ANALYTICS_QUERY,
-        variables: { accountTag: accountId.trim(), cpuStart: window.from, cpuUntil: window.to }
-      })
-    }, 'scheduled Worker CPU analytics'));
+    scheduledCpuResponses.push(await requestScheduledCpuAnalyticsWithRetry(
+      fetchImpl,
+      CLOUDFLARE_API_BASE + '/graphql',
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          query: SCHEDULED_CPU_ANALYTICS_QUERY,
+          variables: { accountTag: accountId.trim(), cpuStart: window.from, cpuUntil: window.to }
+        })
+      },
+      { cpuStart: window.from, cpuUntil: window.to, sleep }
+    ));
   }
   const graphqlResponse = mergeScheduledCpuAnalytics(
     accountAnalyticsResponse,
