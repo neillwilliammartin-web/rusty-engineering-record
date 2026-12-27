@@ -3797,3 +3797,11 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Related PR:** #528 merged.
 - **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-handoff-isolated-job-proof-20261216-27055bd3`.
 - **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+# Archive record — 2026-12-27T04:09:27.466Z
+
+- **Source branch:** `fix/rusty-handoff-parity-release-retry-20261216` (original ref retained; no deletion).
+- **Exact archived commit:** `5f44590c2aeca85552865ed3112623c4d7e563bf` (same as merged PR #525 head).
+- **Related PR:** #525 merged.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-handoff-parity-release-retry-20261216-5f44590c`.
+- **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
