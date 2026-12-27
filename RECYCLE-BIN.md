@@ -8595,3 +8595,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Five community-repair refs screened; all five existing archive refs independently re-read at exact current source SHAs.
 - #72 community-repair 512 release candidate is merged and source equals exact PR head/archive. #62 community-writing repair is closed unmerged; preserve. Three no-PR branches (budget-safe, current, release-current) are retained as distinct repair experiments; exact snapshots alone do not establish supersession.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:53:18.489Z UTC — root-level `rusty-` writing, candidate and CPU branches, batch 9 (10 branches)
+
+- Ten source/archive pairs independently re-read. All ten current source tips match their existing archive refs exactly and match the recorded SHAs.
+- PR disposition: merged #854, #1041, #1043, #289 and #1042; closed-unmerged #62, #64, #311, #1040, #1052 and #1045. The `rusty-consolidated-candidate` source branch was reused by #1040 and #1041: current branch tip is the exact #1041 merged head; retain the separate historical #1040 PR record. #1052 is explicitly superseded by #1055; keep its exact historical snapshot.
+- Preserve all ten original refs; closed-unmerged work remains protected. No new archive refs or original-ref changes.
+- No production, Cloudflare, D1/KV, Worker, Workflow, synthetic heartbeat, challenge replay or public Moltbook activity.
