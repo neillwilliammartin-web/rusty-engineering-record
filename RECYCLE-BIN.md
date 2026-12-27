@@ -6837,3 +6837,21 @@ Ten further docs/ branches were screened:
 | docs/reconcile-93-archive-refs-20261224 | PR #1206 closed unmerged; live branch equals exact PR head and archive snapshot. Preserve the closed-unmerged archive-index work. |
 
 All ten existing archive/source comparisons passed: **10/10 identical, zero mismatches**. Both closed-unmerged PR branches remain preserved. No new archive refs were created and no original refs changed or deleted.
+
+
+## 2026-12-27T22:36:48.755Z UTC — safety/ops/ci/release-marker branch audit
+
+Eight branches across four small families were screened:
+
+| Branch | Evidence | Decision |
+|---|---|---|
+| safety/manual-only-production-promotion | PR #261 merged; source is one commit beyond PR head, with a six-ahead/one-behind relationship to the merge commit. Existing archive matches current source tip c1d48847c14866ac89636985dce69c8f8db70820. | Protect unique manual-only release safeguards; never enable automatic promotion. |
+| safety/remove-unapproved-rendered-observer-20261222 | PR #964 closed unmerged; exact archive/source SHA 8133ae9f39e6568b3b54db418830e3f54fb91e63. | Preserve closed-unmerged safety work. |
+| ops/streamlined-timestamps-20261213 | PR #192 merged; exact archive/source SHA ce82875a3efa5ea4accfec52af91166006a1463b. | Already archived. |
+| ci/keep-heartbeat-replay-out-of-rusty-live-acceptance-20261215 | PR #416 closed unmerged; exact archive/source SHA d80e66b4b8fe95bb0e55a560d803cdbfb0a69213. | Preserve natural-heartbeat-only acceptance safeguard. |
+| release-marker/profile-a-research-checkpoint-20261227 | PR #1462 merged; exact archive/source SHA 5fd1e04bfb0edaff2e17806242e44ff4ff3ac462. | Already archived. |
+| release-marker/profile-b-comment-fairness-20261224 | PR #1147 merged; exact archive/source SHA 78fa354fd44be59130d6822ac1c19cfaf0c806b6. | Already archived. |
+| release-marker/targeted-cpu-readback-20261227 | PR #1487 closed unmerged; live branch has one extra commit beyond PR head f73c7c39d20a4591d0d8ad14fa98d0ed30ccddd8, modifying DECISION-LOG.md. Existing archive preserves only the PR head. | Protect the one-commit decision-log tail; do not treat PR-head snapshot as current-tip archive. |
+| release-marker/targeted-cpu-slot-recovery-20261227 | No matching PR; existing archive/source SHA d356577bc457870907250f477d609d7aaf03bac1 is exact. | Retain as historical release-marker evidence. |
+
+All eight registered archive refs matched their recorded SHAs (8/8). The targeted readback branch's live tip is one commit ahead of its archive; that is the only non-identical source/archive relationship in this batch and remains protected. No new archive refs or original-ref changes/deletions.
