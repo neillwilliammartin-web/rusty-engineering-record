@@ -1,3 +1,17 @@
+## 2026-12-27T09:24:32.861Z — targeted scheduled-CPU slot recovery candidate validated and merged; controlled release approval marker
+
+**Exact merged source:** PR #1483, merge SHA `6629fc50a9785158324e4a4f2a6d948589ffa283`, owner-merged at 09:22:42 UTC.
+
+**Validation:** PR-head Source CI passed 2,501/2,501, fast feedback passed, first-pass writing passed. Merge-SHA Source CI and first-pass writing both passed. Exact-merge Source CI completed full offline suite, acceptance-proof generation, reproducible production builds, deployable-asset/archive hashing, candidate artifact and isolated D1/KV dry-run checks successfully.
+
+**Change:** the release preflight can recover only a uniquely identified missing natural scheduled Cron slot with a bounded read-only Cloudflare query (±30 minutes, maximum four per 24-hour partition). It accepts exactly one actual matching record and sends it through the original validation. Zero/multiple matches, ambiguous slots, GraphQL errors, duplicates or any final result below 96/96 still fail closed. No synthetic or substituted rows, tolerance, wider acceptance window or CPU threshold changes.
+
+**Release trigger:** this marker-only PR exists because the controlled release workflow intentionally excludes direct changes to `scripts/verify-rusty-d1-free-reserve.mjs` from its push-path trigger. The marker update allows the owner-merged, exact-SHA controlled release workflow to evaluate the already-merged candidate. It is not deployment evidence or a bypass; the workflow must still validate the exact merged PR, current branch head, artifact, Cloudflare Free/D1 reserves, scheduled Cron history, no-write/migration and idle gates, then stage and promote only through its guarded steps.
+
+**Production:** last independently verified Worker version remains v471 / 100% traffic (deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`, version `c70ceabc-5787-4002-b9e1-24e62c4aa582`). No production upload, staging, promotion, D1/KV write or migration, Cron/Workflow change, heartbeat, public Moltbook action, challenge replay, restart or pause has occurred. If any gate fails, production remains unchanged.
+
+---
+
 ## 2026-12-27T09:04:21Z — bounded retry for incomplete dedicated Cron CPU analytics
 
 **Latest controlled release attempt:** run #52084881598 passed exact merge-commit checks, Source CI, first-pass writing and offline CPU profile, then stopped before upload at the scheduled Cron CPU-history completeness check. PR #1466's query split did not eliminate the incomplete/invalid response from the GitHub runner. The exact received count was not logged by that run; a separate connected read-only query returned 96/96 successful natural slots, but that is not a substitute for the runner's own result.
