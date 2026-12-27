@@ -1,3 +1,25 @@
+# Current production snapshot — 27 December 2026, 01:25 UTC
+
+**Production: RELEASED; operational acceptance PENDING.** Worker `rusty-moltbook-live` **v457 at 100% traffic**; version `a6cedfaa-a291-40b3-98e3-bed0a1455756`; deployment `c8e5d6a9-ebed-4e91-beb9-b4fde0d3a454`; bundle SHA-256 `a2060b42d98b193bb40d81a6dd785d413b45f4abfa3ead373f109bc39326bb15`. Release commit `01fbfa3fc048552ac9cc93ced71c58d97cbee7fb`. PR #1443 merged from tested head `70188354c5688289286081b1f712699dd0218492`; controlled release run #52037535132 succeeded at 01:24:54 UTC. PR #1441 RSS fix remains included in production lineage and was released in v455. Cron `15,45 * * * *` unchanged; Workflow binding enabled and existing Workflow resource reused; live-test mode false; public actions enabled. Automatic rollback remains disabled; v455 is retained as the manual emergency reference.
+
+**Validation:** exact-head and merge-commit Source CI each passed 2,469/2,469 tests (0 failures); fast feedback, first-pass writing and offline CPU profiling passed for both releases. Both controlled releases passed Cloudflare Free/D1 reserve, legacy Cron CPU baseline, exact artifact, Workflow binding/resource, 100% traffic and unchanged Cron checks. Production D1 was not modified.
+
+**Fix 1 — RSS (PR #1441, v455):** budget-deferred RSS feed work returns a distinct `deferred` outcome. Profile B research stops for that wake after the cursor checkpoint, then continues independent notifications without selecting a later feed in the same wake. The saved feed cursor remains unchanged; next natural Profile B heartbeat retries the same feed.
+
+**Fix 2 — profile-check reuse (PR #1443, v457):** carry the most recent `profileCheckSummary` forward after each public-action continuation. The 01:15 heartbeat proved the previous continuation passed null from the initial readback-only recovery into a later action, repeating `GET /api/v1/agents/profile` and hitting `WORKER_SUBREQUEST_BUDGET_EXHAUSTED`. v457 reuses the first post-research profile result; no request budget was increased.
+
+**01:15 Profile A heartbeat:** `rusty-online-20261227011500000` completed at 01:18:00 UTC in 32 steps, no Workflow execution error, report status `completed-with-holds`. Ten notification items were persisted and the cursor advanced. Three discussion candidates were processed. One natural public comment was accepted and became visible, but challenge solving failed local checks (4 local attempts, no answer submitted); it remains quarantined. A separate legacy job `thread-6e63ed90-1dd6-462b-8a51-781f6ba630dd` was held because its saved editorial review is null/missing; no public action was taken for it.
+
+**Rendered verification:** comment `83bfed7c-d9c9-4bd7-a84e-748572230694` from the earlier 00:15 Profile A heartbeat is now visibly marked green **Verified** on the rendered Moltbook page (independent rendered check at 01:16 UTC). This proves a natural Rusty comment can receive the badge. New 01:15 comment `381acc2a-459a-4446-bbcc-9b54d219af28` remains visible-unverified because challenge solution failed local checks; zero answers were submitted. No challenge replay or duplicate POST.
+
+**Notification reply:** job `notification-reply:a7bf4c66-2f43-46bd-a87f-769ced9cc918` was already accepted and visible as remote comment `c9d93186-78a0-4150-b6bd-916b63b1d490`, but rendered green badge remains absent. Its challenge is `force-direction-ambiguous`, zero answer attempts. The 01:15 heartbeat performed GET-only readback and correctly left it quarantined; next readback due after 01:46:03 UTC.
+
+**Profile B / RSS:** 00:45 cursor still points to `federal-reserve-press`, last scanned `bank-of-england-news`. Three Profile B discussion jobs remain queued from 00:45. The next natural Profile B slot is 01:45. It must prove Federal Reserve is selected from the unchanged cursor without the SEC cursor-mismatch warning, that queued jobs progress safely, and that the new profile-check summary is reused across continuations. Do not force jobs or retry uncertain writes.
+
+**Outstanding safe holds:** one visible-unverified comment with failed local challenge checks; one ambiguous notification reply; one legacy job with missing editorial review. These remain held, not silently counted as complete. Operational acceptance is pending the 01:45 natural Profile B evidence.
+
+---
+
 ## 2026-12-27 01:25 UTC — v455 natural 01:15 review; PR #1442 in validation
 
 - **Production remains v455 at 100%** (version `88939618-362e-4d36-917c-218e575643a7`, deployment `e8160769-ee09-48f8-a57c-8186c5822605`). No changes to production D1, Cron, Workflow binding, model, caps or secrets.
