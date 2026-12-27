@@ -497,3 +497,11 @@ Resume the docs/ audit from the recorded cursor MTEw, in small batches. Preserve
 ## Next safe step
 
 Continue the docs/ family from cursor MTIw in a ten-branch batch. Keep closed-unmerged, unmatched and documentation-evidence branches intact; compare each existing archive ref against the live branch tip.
+
+
+## 2026-12-27T22:33:20.586Z UTC — docs/* PR-associated branch batch 2
+
+- Ten PR-associated or unassociated docs/ source branches screened. Their ten existing archive refs matched exact source SHAs (10/10, zero mismatches).
+- #1127, #1107, #1328, #1220 and #1258 are merged and archived. #1106 is merged, but its source branch carries two commits beyond its PR head; the existing archive preserves that exact current tip. Four branches without matching PRs remain on their original refs with exact snapshots.
+- RECYCLE-BIN.md update for this batch was read back successfully. No new archive refs or original-ref mutations; no production or public activity.
+- Continue the wider docs/ search from the current documented cursor, avoiding duplicate archive-index work being handled in parallel.
