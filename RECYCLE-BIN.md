@@ -7776,3 +7776,10 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - All ten current branch tips match their selected PR-head or registered archive SHA exactly (10/10). Existing exact snapshots are already registered; no new archive refs required.
 - Preserve all closed-unmerged branches despite exact snapshots; do not revive old one-candidate releases. The #348/#347 work is already documented as superseded by merged #350 and snapshotted. #370 is merged and exact-snapshotted. Keep the three no-PR branches protected pending explicit successor/equivalence proof.
 - No original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:14:04.683Z UTC — fix/ release-gate, D1 guard and challenge-history audit (10 branches)
+
+- Ten branches screened; all ten current source tips match their existing archive snapshots and associated PR heads exactly.
+- Merged PRs: #760 and #274/#275. Closed-unmerged: #378, #156, #157, #158, #160, #166 and #168. Retain all closed-unmerged historical evidence; do not revive the old owner-gated automatic release pipeline or replay challenge fixtures against production. Existing snapshots remain exact; no new refs.
+- No source/archive mismatches, no original ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
