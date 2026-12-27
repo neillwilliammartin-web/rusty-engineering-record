@@ -4326,3 +4326,10 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - `fix/rusty-first-pass-writing-gate-clean-20261216` — `66f2e6267fbf7157ee2d7de290fb06c1edaa2b1a`; PR #555 merged, but branch tip has 21 commits ahead / 1 behind including workflow, writing-quality, heartbeat and test changes. Keep protected.
 - Existing recycle-bin register entries and both archive refs were independently read back before this note. No new branch archive was created in this pass; no source branch was altered.
 - No production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service, secret or model change occurred.
+
+
+# Final release branch follow-up — 2026-12-27T06:00:00Z
+
+- `fix/rusty-final-release-20261215-ci4` — `b71a7b4a864f8c26aba1505869aee14208047400`; PR #471 merged, branch tip is contained in the merge (0 ahead / 8 behind). Its existing archive snapshot was independently verified at the exact SHA; original branch retained.
+- `fix/rusty-final-gemma-inbox-variety-ci-20261215` — `079ec009e3a91798125c2040f48a68adda00b0d9`; PR #456 merged, but branch tip contains 31 additional commits beyond the merge across deploy workflow, writing, inbox, research, verification and tests. Preserve pending exact-diff review.
+- Existing register entries for both branches were checked before this note. No new archive ref was required and no source ref was changed.
