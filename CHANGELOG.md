@@ -1,3 +1,8 @@
+## RUSTY-20261227-022 — 2026-12-27T02:45:10Z — correct queue-drain regression fixture
+
+- **CI finding:** the final notification queue test expected two new drafts on its third pass while still leaving both existing queue jobs queued/deferred. That contradicts the new rule that no further drafts are created while the bounded queue is full.
+- **Decision:** mark the two existing fixture jobs completed before the third sync, then verify the saved notifications can be drafted into the newly available capacity. Production queue limits and fail-closed behaviour are unchanged.
+- **Safety:** test-only change; no production D1 writes, public actions, challenge replay, synthetic heartbeat or deployment.
 ## RUSTY-20261227-007 — 2026-12-27T02:44:00Z — repair freshness metadata, notification queue gating and combined budget lookup
 
 - **CI evidence:** full offline tests showed the new freshness gate safely holding legacy fixtures without source timestamps; the conversation follow-up creator also omitted the source thread timestamp, which would hold legitimate follow-ups. Notification retry selection continued re-reading saved notifications while the reply queue was full. The combined D1 budget snapshot path was rejected by an obsolete storage-method precondition.
