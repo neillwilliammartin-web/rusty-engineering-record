@@ -1,3 +1,9 @@
+## 2026-12-27T09:20:32.181Z UTC — retry regression assertion corrected; validation pending
+
+PR #1481's first exact-head Source CI/fast-feedback run reported 2,500/2,501 tests passing. The only failure was an incorrect test expectation: the GraphQL-error scenario performs five reads for the incomplete first 24-hour window and one successful read for the second window, so the scheduled-history query count is six, not five. The test assertion was corrected only; retry limits, strict 48/48-per-window and 96/96-overall checks, CPU/reserve limits, 48-hour lookback and all deployment/public-action safeguards remain unchanged. Exact-head validation must pass before merge. No production upload, staging, promotion, heartbeat or public action has occurred. Production remains last verified v471 until independently proven otherwise.
+
+---
+
 ## 2026-12-27T09:18:12.908Z UTC — partitioned CPU history with bounded per-window retries
 
 PR #1476's controlled release run #52086531698 failed before upload when the second 24-hour scheduled CPU query returned 47/48 rows. Independent read-only queries for the same two windows returned 48/48 unique successful slots in each. The exact slot missing from the release runner response remains unknown.
