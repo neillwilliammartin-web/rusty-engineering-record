@@ -6167,3 +6167,23 @@ Ten further branches were assessed against exact PR-head records and the registe
 Five existing archive/source comparisons passed: **5/5 identical, zero mismatches**. Closed-unmerged branches remain protected. No new archive refs were created and no original refs changed.
 
 This is a targeted sample, not a complete page audit. PR #1503 was re-read at 2026-12-27T22:18:16.145Z: still open, draft and unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
+
+
+## 2026-12-27T22:18:53.509Z UTC — next page-6 branch audit batch
+
+Ten more fix/ branches were checked:
+
+| Branch | Evidence | Decision |
+|---|---|---|
+| fix/test-rusty-workflow-activation-timestamp-20261223 | PR #1028 merged; source and existing archive snapshot both equal 89aa0349f8be4eb6b18131907485742ef4106936. | Already archived; retain original. |
+| fix/unavailable-readback-isolation-and-workflow-failure-report-20261224 | PR #1325 closed unmerged; branch is 2 commits ahead of that PR head and diverges from merged PR #1327 (20 ahead / 11 behind). | Protect unique work; no archive. |
+| fix/usage-model-second-check-comment-20261222 | No exact head-branch PR found; register identifies its snapshot as the exact merged commit for PR #1000. Source and archive both equal fefedede38cb052fbabb38d2a5d8152ff48f3b66. | Already archived as merged-commit evidence; retain. |
+| fix/utc-post-attempt-reconciliation-20261223 | PR #1118 closed unmerged and explicitly retained for reapplication/review after the lane fix; source tip matches its recorded head. | Protect; no archive. |
+| fix/v323-comment-budget-readback-20261220 | PR #933 merged; source and existing archive both equal a49633a9b66c73945a3ce95eccc8cf9632d08f1d. | Already archived; retain original. |
+| fix/v323-first-pass-draft-retry-20261220 | No matching PR found by exact head search. | Retain pending independent supersession proof. |
+| fix/v323-notification-budget-readback-20261220 | No matching PR found by exact head search. | Retain pending independent supersession proof. |
+| fix/v323-post-budget-readback-20261220 | No matching PR found by exact head search. | Retain pending independent supersession proof. |
+| fix/v359-heartbeat-report-counter-research-diagnostics-20261223 | PR #1123 closed unmerged; PR description says superseded by newer controlled release, but register explicitly retains it as historical diagnostic evidence. | Protect; do not infer archive eligibility from closure. |
+| fix/verification-comment-notification-flow-20261214 | PR #321 closed unmerged; current branch is one commit ahead of its PR head. | Protect unique follow-up; no archive. |
+
+Three existing archive refs were independently compared with their recorded SHAs: 3/3 identical, zero mismatches. No new archive refs were created and no original refs changed. Closed-unmerged branches and branches with unique post-PR work remain protected. This is a targeted sample, not completion of the page or full inventory.
