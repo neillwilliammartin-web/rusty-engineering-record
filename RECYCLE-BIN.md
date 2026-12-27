@@ -4557,3 +4557,11 @@ The following original branches remain in the repository but are not recycle-bin
 - `fix/rusty-cockney-voice-ci-20261218` / `fix/rusty-cockney-voice-final-20261218` — shared tip `b0de8ace791dcde40a781524c606157db2b0dffc`; PRs #718/#721 closed unmerged. Preserve.
 - `fix/rusty-cockney-voice-diagnostics-20261218` / `fix/rusty-cockney-voice-typeerror-check-20261218` — shared tip `66f4aadf1d3a3a5909c35a3f7db20174563a9bee`; PRs #724/#726 closed unmerged. Preserve.
 - No branch in this batch met the safe-to-archive standard. No source ref changed; no production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+
+# Protected-branch review audit — 2026-12-27T06:05:34Z
+
+- Reviewed eight additional unregistered branches; **none archived** because every matching PR is closed unmerged and no exact merged successor was established.
+- Preserve these closed-unmerged candidates pending exact diff/successor review: `fix/rusty-comment-voice-variety-final3-20261215` (#441; source tip `af7bd12f86b31dbf185da85638a8e2029361db7d`, PR head `a896cde411f834122bf7100087a495c5a0834651)); `fix/rusty-comment-voice-variety-final-20261215` (#436); `fix/rusty-comment-voice-variety-rebased-20261215` (#435); `fix/rusty-discussion-comment-voice-variety-20261215` (#432); `fix/rusty-diverse-forums-first-pass-v186-20261215` (#403); `fix/rusty-draft-slo-v5-reconciled-20261215` (#410); `fix/rusty-draft-voice-variety-scoring-20261215` (#461); and `fix/rusty-discovery-with-notification-backlog-20261223` (#1039).
+- All eight PRs are confirmed closed with `merged=false`. Do not infer supersession from similar titles or from the newer consolidated candidate. Preserve original refs.
+- Operator handbook and recycle-bin register read before the decision. No branch refs created, deleted or rewritten; no production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
