@@ -7966,3 +7966,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Current source/archive comparisons are exact for all ten. The manual-only rollback policy branch is exact to closed-unmerged #1053 but three commits ahead of merged #1048; preserve its distinct later history. #1012 remains closed-unmerged. The no-PR production-release-workflows-main-v2 branch matches its registered archive SHA. Existing exact archive snapshots cover all ten.
 - Do not treat the archived snapshots as permission to alter release behaviour. Manual-only emergency rollback remains policy; automatic rollback stays disabled. The no-PR workflow sync and closed-unmerged rollback-safety branch remain protected pending explicit equivalence review. No new archive refs.
 - No original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:19:26.673Z UTC — fix/ targeted CPU, runtime-proof and comment-quality audit (10 branches)
+
+- Ten branches screened. #1483 is merged but targeted-slot-recovery retains two unique audit commits beyond the PR head; exact current-tip archive snapshot exists, but keep the original protected. #485 closed-unmerged; retain. #188 merged and exact. #1346 merged and exact. #1297 closed-unmerged/superseded by #1296 and exact-snapshotted; retain original ref.
+- No-PR branches: combine-isolated-runtime-restart-proof-release, comment fairness 50-cap/post-recovery, comment-grounding-quality and comment-grounding-readback have exact existing archive snapshots; retain originals. comment-editorial-floor has nine unique commits and no PR; protect. No archive or source-ref mutation.
+- Five PR-associated comparisons: targeted-slot-recovery +2; the other four exact. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
