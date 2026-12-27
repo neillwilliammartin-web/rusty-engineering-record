@@ -1,5 +1,16 @@
 ## 2026-12-27T08:27:28Z — 08:15 natural heartbeat reviewed; PR #1460 fix still proven
 
+## 2026-12-27T09:58:29.241Z — current checkpoint: production v471, analytics credential gate held
+
+- Live Worker remains v471 at 100% traffic; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`, version `c70ceabc-5787-4002-b9e1-24e62c4aa582`. Release branch head `64739a57f3d06069778189011c0a1438bcd84b5e` is not deployed.
+- Controlled release #52089752024 failed closed before upload: the GitHub release credential returned zero rows for the exact missing 07:45 slot on all three attempts. Independent Cloudflare read-only context sees the record and full 48/48 partition; do not substitute that result.
+- Owner action required: refresh GitHub Actions secret `CLOUDFLARE_API_TOKEN` with a new token preserving all current deployment/D1/Worker/Workflow permissions plus account-wide `Account Analytics: Read`. Do not paste the token into chat. After owner confirms, create a new release-marker PR; do not manually rerun.
+- PR #1490 and #1492 merged; #1488, #1491 and #1493 closed unmerged. No open PRs. PR #1493 was blocked by the protected-workflow parity guard; no bypass or secret change.
+- Natural heartbeats 06:15–09:45 reviewed: eight runs, scheduled Cron CPU 3–4 ms, zero public writes, notifications persisted/cursors committed; Profile A research still fails to checkpoint after one step; Profile B discovery within limits. Public comments without rendered green badges remain held.
+- Next natural heartbeats to review: 10:15 A, 10:45 B, 11:15 A, 11:45 B, 12:15 A. Canva remains unverified; recycle bin unchanged.
+- Full handover: `CURRENT-HANDOVER-2026-12-27-0958.md`.
+
+
 - Profile A Workflow `rusty-online-20261227081500000` completed successfully on Worker v471; heartbeat outcome `completed-with-holds` / partial.
 - Final saved state has `activeRun=null` and matching `lastRun.runId`; PR #1460 regression remains PASS.
 - Scheduled Cron CPU 4 ms; Workflow event CPU 300 ms, 52.45s wall, 65 RPCs. 10 notifications persisted; cursor committed; public writes 0.
