@@ -1,3 +1,13 @@
+## 2026-12-27T09:33:56.046Z UTC — make scheduled CPU analytics ordering explicit
+
+- Cloudflare's official Analytics GraphQL sorting guidance states that an explicit `orderBy` adds the dataset primary key to the ordering key, supporting consistent pagination/results: https://developers.cloudflare.com/analytics/graphql-api/features/sorting/ and https://developers.cloudflare.com/analytics/graphql-api/features/pagination/.
+- A connected read-only Cloudflare query using `orderBy: [datetime_ASC]` successfully returned the exact second 24-hour partition as 48/48 and the exact targeted window as two actual natural records, including 07:45:46Z. This is diagnostic evidence only and does not override the runner's failed result.
+- Decision: add `orderBy: [datetime_ASC]` to the shared scheduled-invocation query used by both 24-hour partitions and targeted reads, while retaining the bounded zero-match retry and exact-match checks. This improves deterministic ordering; it is not a claim that ordering alone has proven the underlying runner discrepancy.
+- No sample substitution, acceptance tolerance, lookback/window change, CPU threshold change, Cloudflare Free/D1 reserve change or deployment gate relaxation. The exact 48/48 and 96/96 requirements remain.
+- Recorded at 2026-12-27T09:33:56.046Z.
+
+---
+
 ## 2026-12-27T09:33:51.766Z UTC — explicitly sort all scheduled CPU GraphQL reads
 
 - Controlled release #52087921196 found the actual expected slot `2026-12-27T07:45:00Z` missing from the runner's 24-hour response; its targeted lookup returned zero records. A separate connected Cloudflare query returned the actual successful 07:45:46 invocation.
