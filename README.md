@@ -1,3 +1,13 @@
+# Branch hygiene checkpoint — 2026-12-27T21:31:52Z UTC
+
+- Added and independently verified an exact-SHA archive snapshot for merged PR #1461; original branch retained unchanged.
+- Repository branch refs: **3,768** (previous verified total 3,767 + 1 new archive ref). Archive namespace: **2,034** (previously 2,033 + 1). The new archive ref is indexed in `RECYCLE-BIN.md`; this is an exact increment from successful create/readback, not a fresh full pagination pass.
+- Current protected original branches: **7**, all exact tips verified. The historical eight-branch table remains superseded.
+- One open PR only: #1503, DRAFT, head `a8342528e35d63c305a106224c3dc1de90bf5ebf`; retain until the 2026-12-28T00:00:00Z D1 reserve gate.
+- No original branch deleted, moved, force-updated or rewritten. No runtime, production, Cloudflare, D1/KV, deployment, Workflow or public Moltbook action. Weekly branch hygiene automation remains enabled with dynamic UTC archive month.
+
+---
+
 # Branch hygiene checkpoint — 2026-12-27T21:25:26Z UTC
 
 - Added and independently verified exact-SHA archive snapshots for merged PRs #1500 and #1498. Both original source branches remain unchanged.
