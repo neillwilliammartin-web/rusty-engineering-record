@@ -2460,14 +2460,26 @@ export async function runHeartbeat(input, ports) {
     for (const candidate of candidates) {
       staleCommentJobIdsChecked.add(candidate.id);
       const createdAtMs = Date.parse(candidate.createdAt ?? candidate.scheduledAt ?? '');
-      const sourceCreatedAtMs = Date.parse(candidate.payload?.sourceCreatedAt ?? '');
+      let sourceCreatedAtMs = Date.parse(candidate.payload?.sourceCreatedAt ?? '');
+      if (candidate.kind === 'thread-participation' && !Number.isFinite(sourceCreatedAtMs) &&
+          typeof ports.storage.getResearchRecord === 'function' &&
+          typeof candidate.sourceId === 'string' && candidate.sourceId.trim()) {
+        try {
+          const candidateRecord = await ports.storage.getResearchRecord(
+            'discussion-candidate:' + candidate.sourceId
+          );
+          sourceCreatedAtMs = Date.parse(candidateRecord?.sourceCreatedAt ?? candidateRecord?.createdAt ?? '');
+        } catch (error) {
+          if (isD1DailyResourceLimitError(error)) throw error;
+        }
+      }
       const jobExpired = Number.isFinite(createdAtMs) && Number.isFinite(currentNowMs) &&
         currentNowMs - createdAtMs >= COMMENT_JOB_IMMEDIATE_WINDOW_MS;
       const sourceExpired = candidate.kind === 'thread-participation' &&
         Number.isFinite(sourceCreatedAtMs) && Number.isFinite(currentNowMs) &&
         sourceCreatedAtMs <= currentNowMs &&
         currentNowMs - sourceCreatedAtMs > DISCUSSION_MAX_AGE_HOURS * 60 * 60_000;
-      if (jobExpired || sourceExpired) stale.push(candidate);
+      if (jobExpired || sourceExpired) stale.push({ ...candidate, staleExpiryReason: sourceExpired ? 'discussion-expired' : 'comment-expired-before-immediate-publish' });
     }
     if (!stale.length) return;
     let states;
@@ -2482,7 +2494,7 @@ export async function runHeartbeat(input, ports) {
     for (const candidate of stale) {
       if (jobsWithPublicIntent.has(candidate.id) || candidate.payload?.communityReservationKey) continue;
       const expired = transitionJob(candidate, 'failed', {
-        reason: 'comment-expired-before-immediate-publish',
+        reason: candidate.staleExpiryReason ?? 'comment-expired-before-immediate-publish',
         nextAttemptAt: null
       });
       const saved = await ports.storage.updateJob(expired);
