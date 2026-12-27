@@ -1519,3 +1519,14 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: keep the production branch untouched while a single marker PR is prepared from the current exact head. It includes the honest audit record and a new RELEASE-MARKER entry; the owner-approved merge will provide a new exact head and trigger all controlled gates again. No manual dispatch, force-push, rollback, upload or gate bypass.
 - Candidate validation remains PASS on tested head `7d52b4053a468d825131eb6d47482f09fd94855c`: full 2,500-test Source CI, offline CPU profile, offline verification and first-pass writing. Merge-SHA Source CI/first-pass writing passed. Production release remains NOT DEPLOYED; last verified production is v471.
 - Recorded at `2026-12-27T08:46:41.794Z`.
+
+
+## Cloudflare CPU analytics ingestion buffer correction — 2026-12-27T08:57:37.051Z
+
+- PR #1461's Profile A research checkpoint repair is already merged in the release branch. Exact-merge Source CI, first-pass writing, offline proof, CPU profile, bundle/configuration dry-runs and D1 no-write/resource checks passed.
+- Controlled release run #52083672803 repeatedly stopped before staging/promotion at the scheduled CPU history completeness gate. The runner's Cloudflare GraphQL response did not contain all 96 expected natural Cron samples with a 10-minute ingestion delay. Independent GET-only queries of the same full 48-hour account analytics query and window returned 96/96 unique successful Cron records moments later. This is an analytics publication-timing inconsistency, not a measured CPU overrun.
+- Confirmed legacy baseline from 96 samples: median 4.491 ms, p95 8.55 ms, maximum 13.802 ms. The 13.802 ms value is a known pre-release sample and remains visible. No threshold was relaxed; the post-activation p95/max requirements remain strictly below 10 ms.
+- Decision: increase only `workerCronCpuIngestionDelayMinutes` from 10 to 15. Keep the 48-hour window, all 96 expected natural slots, account-wide Cloudflare Free/D1 limits and CPU thresholds unchanged. Add a deterministic regression proving a 15-minute delay still yields 96 natural Cron slots.
+- This PR changes release verification timing only; no Worker runtime source, D1/KV schema or data, Cron/Workflow, model, secret, account plan, public action or research budget changes. The original research fix remains the merged PR #1461 source.
+- All exact-head Source CI, first-pass writing, offline verification, fast feedback and offline CPU profile checks must pass before merge. The existing controlled production release then reruns its full exact-SHA approval, artifact, Free/D1 reserve, no-write, heartbeat-idle, staging, promotion and final readback checks. No direct upload or gate bypass.
+- Production remains Worker v471 at 100% traffic; no deployment occurred during any failed attempt.
