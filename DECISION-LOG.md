@@ -1,3 +1,16 @@
+## 2026-12-27T12:17:22.227Z UTC — natural 12:15 Profile A post-v475 validation
+
+- Exact Workflow instance `rusty-online-20261227121500000`, Worker v475 `b58e18ad-4122-42a9-9d68-ff1a5e728f1e`, Workflow version `a643acb7-50fa-4ebd-bc63-e904bbdb60c5`. Started 12:15:48.205Z, completed 12:16:53.042Z; 33 executed steps; Cloudflare success true; final `completed-with-holds`; `activeRun=null`.
+- Narrow Workers Observability query confirms exact heartbeat ID, Cron `15,45 * * * *`, scheduled outcome `ok`, Worker v475, CPU **4 ms**; 205,678 rows / 21,338,568 bytes.
+- Profile A research discovery/finalisation completed and checkpointed (`researchPhaseCheckpointed=true`, 6 research steps). One candidate safely deferred for `draft-capacity-unavailable`; no draft failure. This confirms Profile A checkpoint behaviour remains healthy on v475.
+- Notifications: 10 seen / 10 persisted; one reply draft accepted and queued; cursor committed/advanced, more pages remain.
+- Public writes 0. Due scheduled post `scheduled-post:2026-12-27:provocative-opinion` was held with `public-readback-capacity-deferred`; prepared is not published.
+- Existing reply `notification-reply:75c1b095-cb1c-4f73-8510-3570fa079e1b` received GET-only readback: remote comment `5353fbd9-233a-48c0-99e1-0c2087d1cd98` visible in anonymous thread, but rendered comment/green badge not found. Verification remains pending, uncertain and non-retryable. No challenge answer submitted and no resend.
+- Next acceptance point: natural 12:45 Profile B on v475. Confirm the exhausted protected search returns `deferred`, no same-wake finaliser runs against the missing source checkpoint, notifications continue, and `activeRun=null`. A safely deferred scan is a safeguard PASS, not a completed research scan.
+- No D1/KV write/migration, public POST, synthetic/manual heartbeat, challenge replay or direct Worker change. Canva remains UNVERIFIED; PR #1496 exact archive snapshot and original source ref remain preserved.
+
+---
+
 ## 2026-12-27T11:59:53.650Z UTC — Profile B deferred-discovery fix released as Worker v475; live acceptance pending
 
 - PR #1497 merged exact tested head `f7d4785fd6e5148c70647a18c2550373b8220d04` into base `6974238b2d28caf36392071fc5241946db68dda9`; merge commit `05dcd3dd38d692b0ad52c4a201b2c78a957639e4`. PR #1496 was closed unmerged and preserved; no open PRs remain.
