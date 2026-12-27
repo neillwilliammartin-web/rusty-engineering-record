@@ -3530,3 +3530,32 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Content:** carry the latest heartbeat state from one public-action continuation into the next, merge it with fresh persisted state under the exact active-run lease, and preserve max-not-add counter semantics; tests cover two thread comments and mixed notification-reply/comment continuations.
 - **Verification:** archive ref resolves to the exact PR head `ee37bf03f72fef43e3200af2db305cdc7749b103`. Earlier merged PR #1457 preflight snapshot remains separately archived at `aec14368c4a273732e793ff5b0e628d92053cae7`.
 - **Disposition:** exact merged PR snapshot preserved. Original source branch retained; no deletion, movement, rewrite or force-update. No production resources or D1 data changed by the archive operation.
+
+# Archive record — 2026-12-27T03:58:43.503Z
+
+- **Source branch:** `fix/rusty-75-repair-prompt-alignment-20261216` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `5f104d8fcf802533ce354e8aba07c874522e1f28`.
+- **Related PR:** #495 merged; exact PR head `af8bf21c0d3b9355d2a9113239cf3635915d1f70`.
+- **Post-merge tail:** one later test-only assertion commit.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-75-repair-prompt-alignment-20261216-5f104d8f`.
+- **Disposition:** verified merged candidate snapshot. The exact branch tip preserves the PR head and later test/documentation-only tail where present. Original branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T03:58:43.503Z
+
+- **Source branch:** `fix/rusty-256-purpose-caps-release-20261215` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `b8d9e724db9fc4823de8caad94caf3f46145b4ae`.
+- **Related PR:** #402 merged; exact PR head `422638193d9308859abb6f44fe1ef354157ed367`.
+- **Post-merge tail:** two later documentation-only commits.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-256-purpose-caps-release-20261215-b8d9e724`.
+- **Disposition:** verified merged candidate snapshot. The exact branch tip preserves the PR head and later test/documentation-only tail where present. Original branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T03:58:43.503Z
+
+- **Source branch:** `fix/rusty-ai-moltbook-diagnostics-20261216` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `16cd4cb7285b8a38c1f24983e282e9dd5b5e17d9`.
+- **Related PR:** #483 merged; exact PR head `16cd4cb7285b8a38c1f24983e282e9dd5b5e17d9`.
+- **Post-merge tail:** no later commits.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-ai-moltbook-diagnostics-20261216-16cd4cb7`.
+- **Disposition:** verified merged candidate snapshot. The exact branch tip preserves the PR head and later test/documentation-only tail where present. Original branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
