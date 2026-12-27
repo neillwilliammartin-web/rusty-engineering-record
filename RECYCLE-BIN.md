@@ -5199,3 +5199,13 @@ No original refs deleted, moved, rewritten or force-updated. PR #1503 remains pr
   - `fix/exact-cron-observability-window-20261227-v2` → `03a9c23091186e60fdf497157edc2ced044b81e3`
 - Decision: archive exact historical snapshots only; retain original branch refs. The separate PR #1483 branch, four divergent CPU candidates and one branch with an extra unique commit remain protected/unclassified.
 - No source ref changes, production action, D1/KV write or public Moltbook action.
+
+
+## 2026-12-27T21:23:00Z — two superseded CPU evidence branches archived and verified
+
+| Original branch | Exact SHA | Archive ref | Verification |
+|---|---|---|---|
+| `fix/cloudflare-cron-cpu-per-window-retry-20261227` | `932e74bb9d62002b5dd10e5ae979c8d29d8257c6` | `archive/recycle-bin/2026-12/branch-fix-cloudflare-cron-cpu-per-window-retry-20261227-932e74bb` | PASS — archive and original ref match |
+| `fix/exact-cron-observability-window-20261227-v2` | `03a9c23091186e60fdf497157edc2ced044b81e3` | `archive/recycle-bin/2026-12/branch-fix-exact-cron-observability-window-20261227-v2-03a9c230` | PASS — archive and original ref match |
+
+Both exact commits are ancestors of merged PR #1476's final head; no unique commits existed beyond the accepted history. Archive-only snapshots; original refs retained unchanged. No deletion, move, rewrite or force-update.
