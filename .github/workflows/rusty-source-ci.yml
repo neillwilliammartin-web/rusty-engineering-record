@@ -90,6 +90,8 @@ jobs:
           tests/research/research-work-unit-selector.test.js
           tests/research/discussion-candidate-checkpoint.test.js
           tests/research/research-cycle.test.js
+          tests/scripts/verify-rusty-cloudflare-free-reserve.test.js
+          tests/unit/cloudflare-cpu-window.test.js
           tests/content/writing-quality-spec.test.js
 
       - name: Install locked dependencies
