@@ -6589,3 +6589,11 @@ Ten further candidate/ branches were screened:
 All ten existing archive/source comparisons passed: **10/10 identical, zero mismatches**. No new archive refs were created and no original refs changed. Unique, divergent and closed-unmerged work remains preserved.
 
 PR #1503 was re-read at 2026-12-27T22:29:00.620Z: still open, draft and unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
+
+
+## 2026-12-27T22:29:30.158Z UTC — feat/ branch audit, batch 5 (final 9 branches)
+
+- Final nine `feat/` branches screened. Eight PR records were found across eight branches; `feat/social-pulse-errors-integrated-20261220` has no matching PR and remains protected pending proof of supersession.
+- Eight existing archive/source pairs independently matched exactly (8/8, zero SHA mismatches): specialist mix rebased #534, specialist routing #520, specialist model routing #519, voice quality #364/#368, voice verification #361, shared comment/reply cap #918, and Social Pulse heartbeat report #904.
+- #534 and #519 are merged. #520, #364, #368, #361, #918 and #904 are closed-unmerged; preserve their originals. The #918 branch is historical only: its 55-action ceiling conflicts with the current shared maximum of 50 and must not be revived. Do not treat the archived specialist-routing experiments as permission to change Rusty's Gemma 4 26B default.
+- No new archive refs, no original-ref changes/deletions, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
