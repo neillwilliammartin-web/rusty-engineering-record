@@ -2253,3 +2253,14 @@ Continue with remaining root-level namespaces not yet audited. Prioritize candid
 ## Next safe step
 
 Continue root-level `rusty-` refs from `rusty-budget-test-alignment-20261212`, in batches of five or ten. Maintain archive exact-SHA checks and keep closed-unmerged, no-PR, unique-tail, production-release and evidence work protected.
+
+
+## 2026-12-27T23:46:05.361Z UTC — candidate/ diagnostics, isolated-runtime and notification checkpoint, batch 2
+
+- Screened ten candidate/ refs. All ten existing archive refs independently read back at exact current source SHAs; no new refs.
+- Preserve unique work and anomalies: #707/#143 merged with distinct diagnostic/release-test value; isolated-runtime gate no-PR with 199-commit release history; #145 closed-unmerged; #950 has one current commit beyond merged PR head; shared-head notification editorial feedback belongs to the 15-alias group; Moltbook API diagnostics current tip is +1 beyond merged #196 and has closed-unmerged #197; transient-read branch is +3 beyond merged #203; retry-marker #177 closed-unmerged. #146 manual-resume v2 merged/source head exact.
+- RECYCLE-BIN.md entry committed/read back: 3720c0dd192498b699bc27100998737447823a5f.
+
+## Next safe step
+
+Continue candidate/ from the next branch after candidate/notification-retry-marker-regression-20261213, beginning with candidate/notification-retry-priority-20261213. Keep shared-head groups and later branch tips protected. Do not mix this with PR #1503's D1 gate.
