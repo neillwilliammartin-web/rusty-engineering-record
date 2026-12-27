@@ -7018,3 +7018,11 @@ Correct the earlier test/ audit wording that described test/rusty-learning-ledge
 - All ten current source/archive comparisons passed exact identity (**10/10, zero SHA mismatches**). No new archive refs.
 - Preserve closed-unmerged heartbeat-report release #682, behaviour-release #379 and Rusty-release #693 originals. Merged PR branches already have exact snapshots. Retain both unmatched candidate/notification records; do not infer they are disposable.
 - No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
+
+
+## 2026-12-27T22:42:25.282Z UTC — docs/ branch audit, batch 6 (10 branches)
+
+- Ten documentation branches screened. All ten current source tips match selected existing archive snapshots exactly (10/10, zero SHA mismatches).
+- All ten have merged PR associations: #1231, #1235, #1234, #1229, #1238, #1358, #262, #836, #741 and #1375.
+- #1375 is exact-snapshotted; its branch is one commit behind the merged PR head, so preserve both. #1358 remains protected: its live PR head and source/archive comparison conflict with an earlier protected-register note claiming ten unique commits beyond the merged PR. Reconcile before retirement.
+- No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
