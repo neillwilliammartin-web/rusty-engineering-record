@@ -792,3 +792,14 @@ Correction: test/rusty-learning-ledger-offline-20261226 is identical to merged P
 ## Next safe step
 
 Continue docs/ from cursor MjIw in another ten-branch batch. Preserve closed-unmerged release evidence and unmatched candidate/notification records.
+
+
+## 2026-12-27T22:42:25.282Z UTC — docs/ branch audit, batch 6
+
+- Ten branches screened; all ten source tips matched selected archive snapshots exactly. All ten have merged PR associations (#1231, #1235, #1234, #1229, #1238, #1358, #262, #836, #741, #1375).
+- #1375 branch is one commit behind its merged PR head; preserve both. #1358 remains protected because an earlier protected-register note claiming ten unique commits beyond the merged PR conflicts with the live PR head and exact source/archive comparison. Reconcile before retirement.
+- No new archive refs or original-ref mutations. No production/public activity.
+
+## Next safe step
+
+Continue the docs/ family using the next ten branches from cursor Mzc0. Keep the #1358 discrepancy open until its ancestry and file-content history are resolved.
