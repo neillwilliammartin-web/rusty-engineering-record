@@ -695,10 +695,9 @@ export function createMoltbookHeartbeatPlatform({
       }
       const latestCoreBudget = typeof readClient.getBudgetSnapshot === 'function'
         ? readClient.getBudgetSnapshot() : null;
-      const latestPublicBudget = typeof readbackClient.getBudgetSnapshot === 'function'
-        ? readbackClient.getBudgetSnapshot() : null;
-      const latestProfileReadsUsed = latestCoreBudget && latestPublicBudget
-        ? latestCoreBudget.used + latestPublicBudget.used : null;
+      // The complete five-read profile-health allowance is isolated on the
+      // core-read client; do not consume the immediate public-action reserve.
+      const latestProfileReadsUsed = latestCoreBudget?.used ?? null;
       if (renderedProfileReadback?.attempted) {
         agentStatusReadbackStatus = 'skipped-rendered-profile-priority';
         return;
@@ -736,9 +735,9 @@ export function createMoltbookHeartbeatPlatform({
           reason: ownId ? 'profile-id-does-not-match-configured-rusty-account' : 'own-profile-response-had-no-agent-id',
           expectedId: expectedAgentId, actualId: ownId === null ? null : String(ownId) };
       }
-      if (typeof readbackClient.getPublicAgentProfile !== 'function' ||
-          typeof readbackClient.getPublicPosts !== 'function' ||
-          typeof readbackClient.getPublicAgentComments !== 'function') {
+      if (typeof readClient.getPublicAgentProfile !== 'function' ||
+          typeof readClient.getPublicPosts !== 'function' ||
+          typeof readClient.getPublicAgentComments !== 'function') {
         return { available: false, reason: 'anonymous-public-profile-read-capabilities-incomplete' };
       }
 
@@ -749,9 +748,9 @@ export function createMoltbookHeartbeatPlatform({
       // rendered cards remain an optional extra cross-check when available.
       publicReadBatchStarted = true;
       const [publicResponse, postsResponse, commentsResponse] = await Promise.all([
-        readbackClient.getPublicAgentProfile(expectedAgent),
-        readbackClient.getPublicPosts({ author: expectedAgent, sort: 'new', limit: 20 }),
-        readbackClient.getPublicAgentComments(expectedAgent, { limit: 50 })
+        readClient.getPublicAgentProfile(expectedAgent),
+        readClient.getPublicPosts({ author: expectedAgent, sort: 'new', limit: 20 }),
+        readClient.getPublicAgentComments(expectedAgent, { limit: 50 })
       ]);
       const publicRoot = rootData(publicResponse);
       const publicAgent = object(publicRoot?.agent) ?? object(publicRoot?.profile) ?? publicRoot;
@@ -773,15 +772,11 @@ export function createMoltbookHeartbeatPlatform({
       }
 
       let renderedProfile = null;
-      // The five-read profile-health allowance spans the authenticated and
-      // anonymous clients. Reserve its final slot for the rendered Posts tab
-      // when there are public posts whose green Verified badge must be checked.
+      // All profile-health reads, including the optional visitor-rendered Posts
+      // tab, use the core-read pool. Keep the authoritative lane for fresh action proof.
       const coreBudget = typeof readClient.getBudgetSnapshot === 'function'
         ? readClient.getBudgetSnapshot() : null;
-      const publicBudget = typeof readbackClient.getBudgetSnapshot === 'function'
-        ? readbackClient.getBudgetSnapshot() : null;
-      const profileReadsUsed = coreBudget && publicBudget
-        ? coreBudget.used + publicBudget.used : null;
+      const profileReadsUsed = coreBudget?.used ?? null;
       const optionalPageAllowed = profileReadsUsed === null || profileReadsUsed < 5;
       const pageCapabilityAvailable = typeof readClient.getPublicAgentProfilePage === 'function';
       renderedProfileReadback = renderedProfileReadbackDiagnostic({
