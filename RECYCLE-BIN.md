@@ -8049,3 +8049,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Ten sync branches screened. All ten current source tips match their existing exact-SHA archive snapshots and associated PR heads.
 - PR associations: #982/#981/#988/#978/#984/#1002 merged; #985/#980/#1017/#1013 closed-unmerged. Preserve closed-unmerged two-stage release gate, upload gate and both staged-release-main candidates. Merged branches are exact snapshots.
 - No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:23:35.057Z UTC — fix/ first-pass, retry, comment-continuation and D1 branch audit, batch 22 (10 branches)
+
+- Ten original refs screened after `fix/rusty-second-comment-pass-20261226`. Four existing archive snapshots independently read back at their exact expected SHAs: merged #539 `fix/rusty-single-production-handoff-20261216`; merged #440 `fix/rusty-stop-exhausted-post-retries-20261215`; the merged #1434 PR-head snapshot for `fix/rusty-two-comment-continuations-20261226-v2`; and superseded closed-unmerged #1493 `fix/separate-cloudflare-analytics-token-20261227`.
+- Merged #539 and #440 each have zero source-only commits (0 ahead / 1 behind their merge commits). The #1434 archive is the exact merged PR head `606a6877918eeb4b7f306d798f03a4d9040c6aa7`, but its current original branch tip `cd0c8ad895bd32f6823ec79d54a93ad732af1943` contains two later unique commits; retain the original tip. Closed-unmerged #1433 branch `fix/rusty-two-comment-continuations-20261226` also retains distinct later work; preserve it.
+- Preserve `fix/rusty-seven-source-first-pass-20261221` (closed-unmerged #945 with an explicit hold pending CPU attribution/acceptance); `fix/rusty-source-ci-expression-20261222` (closed-unmerged #994); `fix/rusty-subrequest-budget-post-recovery-20261216` (13 unique commits beyond merged #565); and `fix/separate-d1-index-migration-from-worker-release-20261215` (three unique commits beyond merged #475). These are not safe archive candidates.
+- No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
