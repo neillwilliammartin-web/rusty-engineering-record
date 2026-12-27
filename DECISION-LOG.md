@@ -1,3 +1,14 @@
+## 2026-12-27T09:11:40Z — partition scheduled Cron CPU history into two adjacent 24-hour reads
+
+- Evidence: controlled release run #52085762355 passed exact-commit/source/first-pass, offline CPU profile, dry-run, no-migration and D1 reserve gates, then failed before upload after all three dedicated 48-hour reads returned 95/96 valid rows. The new retry log confirmed the actual count on every attempt.
+- For the exact release window `2026-12-25T08:59:00Z` to `2026-12-27T08:59:00Z`, an independent read-only Cloudflare query returned 96/96 unique successful natural :15/:45 slots. Two adjacent 24-hour queries over the same window returned 48/48 each, with no missing, duplicate, invalid or failed rows.
+- Decision: query two adjacent 24-hour windows, require all 48 expected slots in each, and combine them only after both are complete. Apply the existing bounded three-attempt/20-second retry separately to each half. The final evaluator still requires all 96 unique expected slots and validates exact timestamp, script, status and Cron identity.
+- No 48-hour lookback, 96-slot total, CPU threshold, account-wide Cloudflare Free/D1 reserve, no-write/migration, heartbeat-idle, unchanged Cron or 100% traffic/binding gate is changed. No sample is fabricated or filled.
+- The independent connector result is not a substitute for the GitHub runner's credential/path; the release workflow must prove both 24-hour windows itself. Any incomplete half after three attempts fails closed with its actual count.
+- Run #52085762355 stopped before upload/staging/promotion. No Worker upload, Workflow change, production D1/KV write, migration, traffic or Cron change occurred. Production remains v471.
+
+---
+
 ## 2026-12-27T09:05:20Z — implement and test bounded scheduled-CPU history retries
 
 - Implemented the dedicated-query retry helper in the release preflight script. It performs at most three read-only attempts, waits 20 seconds only after incomplete rows/GraphQL errors, logs expected/received/valid/error counts, and returns the final response to the unchanged strict evaluator.
