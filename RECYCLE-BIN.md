@@ -3559,3 +3559,29 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Post-merge tail:** no later commits.
 - **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-ai-moltbook-diagnostics-20261216-16cd4cb7`.
 - **Disposition:** verified merged candidate snapshot. The exact branch tip preserves the PR head and later test/documentation-only tail where present. Original branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+# Archive record — 2026-12-27T03:59:54.019Z
+
+- **Source branch:** `fix/rusty-and-minus-force-reviewed-20261216` (original ref retained; no deletion).
+- **Exact archived commit:** `95838ece364df0353bc9765a672e95e0d6f71f97` (same as merged PR #564 head).
+- **Related PR:** #564 merged.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-and-minus-force-reviewed-20261216-95838ece`.
+- **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T03:59:54.019Z
+
+- **Source branch:** `fix/rusty-bounded-scheduled-slot-recovery-20261215` (original ref retained; no deletion).
+- **Exact archived commit:** `71830232d0fab6feeedeb5b8b76ac85d93c70623` (same as merged PR #449 head).
+- **Related PR:** #449 merged.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-bounded-scheduled-slot-recovery-20261215-71830232`.
+- **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T03:59:54.019Z
+
+- **Source branch:** `fix/rusty-cockney-voice-ci3-20261218` (original ref retained; no deletion).
+- **Exact archived commit:** `e1b7ccacdb0b81773667813df10288c4f424206c` (same as merged PR #720 head).
+- **Related PR:** #720 merged.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-cockney-voice-ci3-20261218-e1b7ccac`.
+- **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
