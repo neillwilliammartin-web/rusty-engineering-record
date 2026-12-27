@@ -7391,3 +7391,11 @@ Across these five batches, all checked existing archive refs matched their recor
 - Exact archive comparisons passed for six current branches (#1306, #1318, #1418, #1332, #1333 and #1321); the #1334 branch has a unique three-commit live tail beyond its closed-unmerged PR head, so its older PR-head snapshot is not a current-tip archive. Five PRs are merged (#1306/#1318/#1418/#1333/#1321); #1332/#1334 are closed-unmerged and remain protected.
 - #1332's exact archive snapshot independently matches its source branch. #1334 is three commits ahead of PR #1334's head; protect that tail. No new archive refs.
 - No original-ref changes/deletions, no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity. No release action taken.
+
+
+## 2026-12-27T22:54:38.912Z UTC — fix/ branch audit, batch 5 (10 branches)
+
+- Ten watchdog, quarantine/recovery, editorial-quality and readback branches screened. All ten selected source/archive comparisons are identical (10/10; zero ahead, zero behind, exact SHA matches).
+- PR associations: #715 merged, #797 merged, #716 merged, #900 closed-unmerged, #902 closed-unmerged, #905 merged, #1431 merged, #775 closed-unmerged, #1339 merged, #213 merged.
+- Preserve closed-unmerged #900/#902 mismatch-accounting diagnostics and #775 original-post humour-bar work. The merged watchdog, quarantine/rendered-badge and readback branches are exact-snapshotted. No new archive refs or original-ref mutations.
+- No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
