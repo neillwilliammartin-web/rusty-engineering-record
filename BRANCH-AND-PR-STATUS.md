@@ -1,3 +1,35 @@
+# Branch / PR status — 27 December 2026, 09:03 UTC
+
+## Production
+- Worker `rusty-moltbook-live` v471; version `c70ceabc-5787-4002-b9e1-24e62c4aa582`; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`; 100% traffic.
+- Workflow `rusty-research-workflow`, version `41cb83b3-14f8-4460-b7c0-1d97fe11614c`; Cron `15,45 * * * *` unchanged.
+- Last verified production source SHA `b75a21a8870481b2482b6af759d88792117f3cc1`.
+
+## Merged PRs
+| PR | Merge SHA | Purpose |
+|---|---|---|
+| #1461 | `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6` | Profile A research candidate retry/checkpoint repair. |
+| #1462 | `2cad7cfc4912d0b7a4bbd414989b347a1d6a16f3` | Guarded release-marker trigger. |
+| #1466 | `df669551d83d832c65f47ee2b245aa59a53780ba` | Separate scheduled Cron CPU analytics query; strict 96-slot gate retained. |
+
+Open-PR inventory: **zero**.
+
+## Controlled release
+Run #52084881598:
+- Stale-promotion guard PASS.
+- Exact merge-SHA Source CI PASS; first-pass writing PASS; offline CPU profile PASS.
+- D1 reserve PASS: 3,043,392 rows read / 5,629 written; protected headroom 1.25m / 25k.
+- Failed before upload/promotion at scheduled CPU history 96-slot completeness. Independent read-only query sees 96/96, but release runner's response remains incomplete.
+- Do not retry before natural 09:15 Profile A + 10-minute ingestion. At/after 09:25, inspect exact 48-hour window and retry the same controlled job only if release head remains `df669551d83d832c65f47ee2b245aa59a53780ba`.
+- Production remains v471 until Cloudflare GET readback confirms otherwise.
+
+## Housekeeping
+- Closed PRs #1465/#1467/#1468/#1469/#1470 have exact-SHA archive refs; originals preserved. #1461/#1462/#1466 branches remain protected pending production acceptance.
+- Canva is not reconciled; Notion is source of truth.
+- Current handover: [CURRENT-HANDOVER-2026-12-27-0903.md](CURRENT-HANDOVER-2026-12-27-0903.md).
+
+---
+## Historical branch and PR snapshots
 # Branch / PR status — 27 December 2026, 09:02 UTC
 
 ## Production
