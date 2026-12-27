@@ -1,3 +1,32 @@
+# Resume checkpoint — 2026-12-27 01:32 UTC
+
+**Production:** v457 at 100%, version `a6cedfaa-a291-40b3-98e3-bed0a1455756`, deployment `c8e5d6a9-ebed-4e91-beb9-b4fde0d3a454`. Release #52037535132 succeeded. No natural heartbeat has run on v457 yet; latest natural instance is 01:15 Profile A, pre-v457. Next natural Profile B wake is 01:45 UTC.
+
+**Merged fix:** PR #1443 merged as `01fbfa3fc048552ac9cc93ced71c58d97cbee7fb`; profile-check summary is propagated from one same-wake continuation to the next. PR #1442 and duplicate #1447 closed unmerged; retain branches.
+
+**Only active code candidate:** PR #1445, head `735654c147704ab1ba88df8de9625bf7e6f74544`, zero commits behind current release branch, mergeable. It fixes three additional defects:
+1. Full public-action history was being dropped from saved heartbeat report when a later continuation was held. D1 showed one accepted public comment while report said zero.
+2. Notification reply cap was accidentally 50/day; restore 15/day sub-cap inside shared 50/day ceiling.
+3. Persist at most eight sanitized local challenge failure codes, excluding challenge text, answers, raw attempts, response bodies and secrets.
+First-pass writing and isolated CPU profile passed. Source CI and fast feedback remain in progress. Do not merge/deploy until all exact-head checks pass.
+
+**Latest read-only operational baseline:**
+- Since 23:00Z, 8 discussion candidates join-queued, 11 discovered, 1 AI-skipped.
+- Profile B RSS cursor still `nextFeedId=federal-reserve-press`, `lastScannedFeedId=bank-of-england-news`; last Profile B cycle warned `rss-work-unit-cursor-mismatch`. It was not permanently advanced; verify natural 01:45 retries Federal Reserve and selector/cursor now align.
+- Pending Profile B notification reply readback due about 01:46:03.922Z; GET-only. Never duplicate POST or answer challenge without safe reconciliation.
+- Profile A comment `381acc2a-459a-4446-bbcc-9b54d219af28` remains visible-unverified/quarantined. Challenge requested impulse but provided distance and force only; four local solver attempts failed checks, zero answer submissions. No green badge proof.
+- Saved heartbeat report from 01:15 incorrectly counted zero public actions despite one accepted public write; PR #1445 fixes report evidence.
+
+**Next steps:**
+1. Poll PR #1445 exact-head Source CI and fast feedback; inspect any failure before patching. Only merge/deploy through controlled release after all gates.
+2. At/after 01:45, inspect natural Profile B heartbeat: publication throughput, duplicate profile GET avoidance, RSS Federal Reserve cursor/work-unit alignment.
+3. At/after 01:46:03, do GET-only readback of pending notification reply and correlate rendered badge.
+4. Keep all public actions fail-closed on malformed/ambiguous challenge. Green rendered badge required for PASS.
+
+**Safety:** no manual triggers, synthetic heartbeats, public/challenge replay, production D1 writes/migrations, paid or metered services, Worker restart/pause, auto rollback, Cron/binding/model/cap/secret changes outside the reviewed 15/day correction.
+
+---
+
 # Resume checkpoint — 2026-12-27 01:28 UTC
 
 **Production:** v457 is live at 100%; Worker version `a6cedfaa-a291-40b3-98e3-bed0a1455756`, deployment `c8e5d6a9-ebed-4e91-beb9-b4fde0d3a454`, created 01:24:52Z. PR #1443 merged as `01fbfa3fc048552ac9cc93ced71c58d97cbee7fb`; controlled release run #52037535132 passed all release jobs.
