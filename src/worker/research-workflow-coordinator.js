@@ -143,6 +143,16 @@ export function aggregateResearchStepDiagnostics(outcomes = []) {
   }
   return Object.freeze(aggregate);
 }
+function prioritiseProfileBDiscoverySources(sources, workProfile) {
+  if (workProfile !== 'b' || !Array.isArray(sources)) return sources;
+  const priority = source => source?.type === 'posts' ? 0
+    : source?.type === 'submolt' ? 1
+      : source?.type === 'search' ? 2 : 3;
+  return sources.map((source, index) => ({ source, index }))
+    .sort((left, right) => priority(left.source) - priority(right.source) || left.index - right.index)
+    .map(item => item.source);
+}
+
 async function loadResearchSelectionContext({ repository, envelope, now, maxAgeHours = DISCUSSION_MAX_AGE_HOURS }) {
   for (const method of ['listResearchRecords', 'getSchedule']) {
     if (typeof repository?.[method] !== 'function') {
@@ -247,14 +257,15 @@ async function loadResearchSelectionContext({ repository, envelope, now, maxAgeH
       }
       if (plan?.scanId === discoveryScanId && Array.isArray(plan.sources) &&
           plan.workProfile === envelope.workProfile) {
-        discoverySources = plan.sources;
+        discoverySources = prioritiseProfileBDiscoverySources(plan.sources, envelope.workProfile);
       } else {
         throw new Error('persisted discussion discovery plan is incompatible with its schedule anchor and profile');
       }
     } else {
-      discoverySources = planDiscussionDiscoverySources({
-        now, workProfile: envelope.workProfile, hasSearch: true
-      });
+      discoverySources = prioritiseProfileBDiscoverySources(
+        planDiscussionDiscoverySources({ now, workProfile: envelope.workProfile, hasSearch: true }),
+        envelope.workProfile
+      );
     }
   }
 
