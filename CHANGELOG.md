@@ -1,3 +1,8 @@
+## RUSTY-20261227-021 — 2026-12-27T02:42:20Z — align notification queue tests with the durable queue contract
+
+- **CI finding:** three notification-sync assertions were stale after the bounded queue implementation switched its authoritative depth read to `listOutstandingJobs`, capped new drafts by the smaller pending-queue limit, and continued bounded readback of saved pending notifications while drafting was paused.
+- **Decision:** make the queue-failure test fail the actual authoritative lookup, expect the configured two-job per-sync cap, and assert that pending replay may perform one bounded read while no new reply draft is created.
+- **Safety:** no production policy relaxation. Queue inspection still fails closed; draft allowance remains zero on an unreadable queue; readback does not publish or draft. No D1 writes or public actions.
 ## RUSTY-20261227-020 — 2026-12-27T02:40:30Z — correct three heartbeat-reporting regression expectations
 
 - **CI finding:** the isolated reporting suite exposed three failures: platform-access 403s are intentionally warnings (so the historical error count is 2, not 3); heartbeat reports expose error counts under `counts.errors` rather than an `errors` array; and the last attempted public-action job ID was not recovered from the Workflow's durable action-history envelope when no separate event row existed.
