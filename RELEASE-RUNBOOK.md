@@ -1,3 +1,9 @@
+## 27 December 2026 — deterministic scheduled CPU analytics ordering
+
+The shared raw `workersInvocationsScheduled` query uses `orderBy: [datetime_ASC]` for both 24-hour partitions and every targeted missing-slot read. Cloudflare's sorting guidance explains that an explicit sort includes the dataset primary key in the ordering key, helping results remain consistent for pagination. This ordering is not a substitute for completeness: 48/48 per partition and 96/96 overall remain mandatory.
+
+---
+
 ## 2026-12-27T09:33:51.766Z UTC — ordered scheduled CPU reads and bounded targeted recovery
 
 - Controlled release #52087921196 failed safely at 47/48 in partition 2; targeted lookup for `2026-12-27T07:45:00Z` returned zero under the release runner credential.
