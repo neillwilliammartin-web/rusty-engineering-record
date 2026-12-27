@@ -1,3 +1,9 @@
+# Branch classification correction — 2026-12-27T21:45:00Z UTC
+
+Two branches previously listed as protected are now confirmed superseded and archived as exact-SHA snapshots: `fix/targeted-cron-cpu-latest-slot-query-20261227` (`ddeb8e1196c8084366bcea2547a98c2f557d214e`) and `release-marker/targeted-cpu-slot-recovery-20261227` (`d356577bc457870907250f477d609d7aaf03bac1`). Both are strict ancestors of merged PR #1476; their archive and original refs independently read back to the same SHA. Original refs retained. The two diagnostic/credential-investigation branches remain protected despite ancestry because diagnostics/evidence are protected by policy. See `RECYCLE-BIN.md` for exact archive refs and evidence.
+
+---
+
 # Archive reconciliation — 2026-12-27T21:16:47Z UTC
 
 Four branches previously listed among the 13 protected refs are now archived as exact-SHA snapshots because each is fully contained in merged PR #1476: `diagnostics/cloudflare-release-token-20261227`, `diagnostics-cloudflare-release-token-20261227`, `fix/targeted-cron-cpu-latest-slot-query-20261227`, and `release-marker/targeted-cpu-slot-recovery-20261227`. Source→#1476 comparisons were ahead 0 / behind 34, 37, 34 and 9. Each archive and original ref independently read back to the exact expected SHA. Original refs remain unchanged. See `RECYCLE-BIN.md` section 21:16:47Z. These four should no longer be counted as protected/unarchived; the five CPU branches in the 21:27 classification remain protected.
