@@ -63,3 +63,12 @@ The five-request reserve applies only to a marker that is still `prepared` and h
 Durable public-action steps may run in separate Workflow continuations from the same persisted heartbeat-state snapshot. Each continuation can therefore return a local counter of one even when the full heartbeat has already attempted more than one public action. Finalization must not rely only on the last continuation's counter snapshot.
 
 At heartbeat completion, aggregate the deduplicated `publicActionEvidenceHistory` by action ID/job ID. Count `ordinary-comment` and `thread-participation` attempts into `commentActionsByHeartbeat`; count `notification-reply` attempts into `notificationReplyActionsByHeartbeat`. Count an action when it was attempted or has a positive public-write count. Exclude GET-only/readback-only recovery when `attempted=false` and `publicWrites=0`. Merge the history total with the persisted count and latest continuation snapshot, preserving the existing three-actions-per-heartbeat, shared daily-cap, notification-subcap, spacing and readback safeguards.
+
+
+### Same-heartbeat counter carry — 2026-12-27T03:48:00Z
+
+A second continuation defect was confirmed in the same 03:15 run: two distinct discussion comments were submitted in separate Workflow continuations, but each step reloaded the unchanged D1 counter and returned `commentActionsByHeartbeat.count=1`. The first step's increment existed only in the Workflow result until finalization, so the next continuation did not see it when enforcing the shared per-heartbeat cap or choosing the next lane.
+
+The candidate extracts the existing max-not-add heartbeat-state merge into a shared domain helper. Each subsequent public-action preparation and prepared submission now merges the freshest prior Workflow heartbeat state into a fresh D1 state before making a new selection or submission. D1 remains authoritative for the active-run lease; counters and timestamps are merged without addition, preserving replay idempotency. The exact prior Workflow state is passed through both continuation layers. The helper has regression coverage for counter carry, max-not-add replay safety, and refusal to merge across a different active lease; the coordinator test verifies that a second comment continuation sees count 1 and advances it to 2.
+
+This is source/test/documentation-only candidate work. No production D1 write, live public action, synthetic heartbeat or deployment is part of validation.
