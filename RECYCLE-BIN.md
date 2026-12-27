@@ -8101,3 +8101,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Nine original refs screened. Five existing archive snapshots independently read back at exact SHAs: `fix/targeted-cron-cpu-latest-slot-query-20261227` (`ddeb8e1196c8084366bcea2547a98c2f557d214e`); merged #1490 `fix/targeted-cron-cpu-readback-retry-20261227` (`ed8170fa0c8d8a72eefee0b25420e85994026f4f`); merged #833 `fix/technical-depth-comment-guidance-20261219`; merged #762 `fix/sync-source-ci-trigger-release`; and merged #1028 `fix/test-rusty-workflow-activation-timestamp-20261223`.
 - Preserve `fix/structured-runtime-error-codes-20261220` pending lifecycle/equivalence clarification: the register associates it with #913, but the current #913 PR head is a different integration branch, so do not infer that this source ref was merged. Preserve `fix/submitted-post-count-readback-20261223` (30 unique commits beyond merged #1132), and closed-unmerged #190 `fix/sync-combined-isolated-proof-to-release-20261213` and #376 `fix/sync-reviewed-production-release-gate-20261215`.
 - No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:25:09.208Z UTC — fix/ GPT-OSS history and heartbeat accounting audit (5 branches)
+
+- GPT-OSS output-budget branch PR #572 merged; live tip and archive match exact SHA 067e48cc3923cb3234b9989c4c6d971a8ba2b880. This is historical branch cleanup only; Gemma 4 26B remains Rusty's brain and no model/config change was made.
+- #1356/#1143/#708 merged and current source/archive snapshots are exact. #929 closed-unmerged; live source is three commits ahead of its PR head, and the later current tip matches its separate exact archive snapshot. Preserve the unique tail and closed-unmerged history.
+- All five current source/archive comparisons exact. No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
