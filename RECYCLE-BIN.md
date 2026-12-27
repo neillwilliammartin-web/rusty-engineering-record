@@ -8237,3 +8237,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 
 - #1300/#1301 closed-unmerged; both exact to their PR heads and existing snapshots. Preserve both original branches; no live comment/recovery activity. #362/#359/#355/#473/#356/#327 merged; #353/#354 closed-unmerged. All ten current tips match their PR heads and existing archive snapshots exactly.
 - No new archive refs or original-ref changes. No Cloudflare/Workers.dev tests or requests were run; no D1/KV, Worker, Workflow, production or public Moltbook activity.
+
+
+## 2026-12-27T23:30:09.904Z UTC — live voice, scheduled recovery and notification-policy branch audit, batch 30 (10 branches)
+
+- Ten original refs screened. Five existing archive snapshots independently read back at exact SHAs: merged #381 `fix/rusty-live-verification-json-and-comment-wit-20261215` current tip; merged #567 `fix/rusty-moltbook-recovery-discovery-20261216b`; merged #502 `fix/rusty-next-day-post-recovery-20261216`; merged #536 `fix/rusty-noisy-explicit-operator-evidence-20261216` current tip; and merged #458 `fix/rusty-notification-policy-upgrade-backlog-20261215`.
+- Preserve no-PR `fix/rusty-live-comment-cooldown-inbox-retry-20261215`; closed-unmerged #386/#383 live-voice discovery branches; closed-unmerged #439 `fix/rusty-load-held-scheduled-posts-20261215`; and closed-unmerged #566 `fix/rusty-moltbook-recovery-discovery-20261216` (the unsuffixed recovery branch has nine unique commits and distinct D1/research changes beyond merged #567).
+- Preserve post-merge tails despite exact snapshots: #381's current branch tip adds two test-fixture commits beyond its merged PR head; #536's current tip adds two code/test commits beyond its merged PR head. Later #564 supersedes the parser variant, but does not prove the entire tail is obsolete. Original refs remain intact.
+- No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
