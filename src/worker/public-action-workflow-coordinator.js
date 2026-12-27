@@ -452,6 +452,9 @@ export async function runPublicActionPreparationStep({
     const runtime = runtimeFor(runtimeFactory, env, current);
     const now = validNow(runtime.ports.clock.now());
     let heartbeatState = await runtime.repository.getHeartbeatState();
+    heartbeatState = mergeWorkflowPublicActionHeartbeatState(
+      heartbeatState, workflowHeartbeatState, current.heartbeatId
+    );
     const activeRunBelongsToCurrentHeartbeat =
       heartbeatState?.activeRun?.runId === current.heartbeatId;
     const leaseContinuationMatches = leaseContinuation !== null &&
@@ -980,6 +983,7 @@ export async function runPublicActionSubmissionStep({
   envelope,
   env,
   pendingHeartbeatCompletion = null,
+  workflowHeartbeatState = null,
   runtimeFactory = createRustyWorkerRuntime
 } = {}) {
   if (!step || typeof step.do !== 'function' || typeof runtimeFactory !== 'function') {
