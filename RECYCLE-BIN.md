@@ -5330,3 +5330,17 @@ New evidence: for each source branch below, GitHub compare against merged PR #14
 | `release-marker/targeted-cpu-slot-recovery-20261227` | `d356577bc457870907250f477d609d7aaf03bac1` | PR #1476, 0 ahead / 9 behind | `archive/recycle-bin/2026-12/branch-release-marker-targeted-cpu-slot-recovery-20261227-d356577b` |
 
 No deletion, movement, force-update or rewrite is authorised.
+
+
+## 2026-12-27T21:45:00Z — two formerly protected branches now archived after ancestry proof
+
+Fresh GitHub compare against merged PR #1476 head established that both exact source tips are strict ancestors of #1476 (source ahead 0 / behind 34 and 9; no remaining diff). The exact archive refs already existed; their create-ref calls returned “already exists”. Independent readback of each archive ref and original source ref confirmed both resolve to the expected exact SHA.
+
+| Original branch | Exact SHA | Archive ref | Verification |
+|---|---|---|---|
+| `fix/targeted-cron-cpu-latest-slot-query-20261227` | `ddeb8e1196c8084366bcea2547a98c2f557d214e` | `archive/recycle-bin/2026-12/branch-fix-targeted-cron-cpu-latest-slot-query-20261227-ddeb8e11` | PASS — source + archive exact match; merged descendant PR #1476 |
+| `release-marker/targeted-cpu-slot-recovery-20261227` | `d356577bc457870907250f477d609d7aaf03bac1` | `archive/recycle-bin/2026-12/branch-release-marker-targeted-cpu-slot-recovery-20261227-d356577b` | PASS — source + archive exact match; merged descendant PR #1476 |
+
+Their earlier entries in the 21:38 protected table are superseded. Both original refs remain unchanged. No deletion, movement, force-update or rewrite.
+
+**Still protected:** `diagnostics/cloudflare-release-token-20261227` and `diagnostics-cloudflare-release-token-20261227`. Although their commits are also ancestors of PR #1476, they are diagnostic/credential-investigation evidence and remain protected under the project safeguard. Do not archive without separate explicit review.
