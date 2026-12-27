@@ -1,3 +1,12 @@
+## 2026-12-27T12:05:13.340Z UTC — reconcile PR #1496 recycle-bin snapshot and merged PR #1497 branch
+
+- PR #1496 remains closed unmerged. Its exact head `c2aaee5067a016e0fbaf82132422c6271e829a93` is independently snapshotted at `archive/recycle-bin/2026-12/pr-1496-profile-b-deferred-discovery-status-c2aaee50`; the original source ref `fix/profile-b-deferred-discovery-status-20261227` still resolves to the same exact SHA. No deletion or movement.
+- PR #1497 merged exact tested head `f7d4785fd6e5148c70647a18c2550373b8220d04` as merge commit `05dcd3dd38d692b0ad52c4a201b2c78a957639e4`, deployed as Worker v475 at 100%.
+- The merged PR source branch `fix/profile-b-deferred-discovery-status-20261227-r2` now has a post-merge test-only commit `0f265dc6909168000d7cf9973105a1962354897b` extending the instance regression to defer the seventh protected source. That commit is not part of PR #1497's merged head or production v475. Preserve the branch for review; no new PR is open and no additional release is requested for this test-only change.
+- The recycle-bin register and exact archive ref were read back. Original branch refs remain intact. No production Worker/Workflow/Cron/D1/KV change or public Moltbook activity occurred during this documentation reconciliation.
+
+---
+
 # Branch / PR status — 2026-12-27T12:00:10Z
 
 ## Current release and branch inventory
