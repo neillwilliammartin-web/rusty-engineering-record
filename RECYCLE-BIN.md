@@ -8176,3 +8176,12 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Ten documentation index branches screened. All ten current source tips match existing exact-SHA archive snapshots (10/10); no new archive refs.
 - PR associations: #1268/#1269 merged; #1270/#1272 closed-unmerged; six branches have no exact PR association in this pass. The four PR-linked current tips all equal their recorded PR heads exactly.
 - Preserve closed-unmerged #1270/#1272 as historical index evidence; the no-PR index branches remain retained. No original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:28:04.245Z UTC — unavailable-readback, UTC post-count and verification branch audit, batch 25 (10 branches)
+
+- Ten original refs screened across unavailable-readback isolation, usage-model wording, UTC post-attempt reconciliation, v323/v359 reporting, and verification/notification reliability.
+- Three existing archive refs independently read back at exact current source SHAs: merged #933 `fix/v323-comment-budget-readback-20261220`; the exact merged-commit snapshot for `fix/usage-model-second-check-comment-20261222` (#1000); and merged #734 `fix/verification-notification-discussion-fairness-20261218`.
+- Preserve `fix/unavailable-readback-isolation-and-workflow-failure-report-20261224`: closed #1325, current source tip differs from the closed PR head and register records additional reservation-identity regression coverage. Preserve `fix/utc-post-attempt-reconciliation-20261223` (#1118 closed unmerged), `fix/v359-heartbeat-report-counter-research-diagnostics-20261223` (#1123 closed unmerged), and `fix/verification-comment-notification-flow-20261214` (#321 closed unmerged).
+- Preserve `fix/verification-decimal-feedback-diagnostics-20261223` and `fix/verification-decimal-precision-diagnostics-20261223`: both retain distinct two-commit tails relative to the #1098 merged history; #1099 is explicitly a duplicate/superseded candidate but its branch has distinct parser/test changes, so retain until exact equivalence is resolved. Preserve `fix/verification-learning-and-comment-opening-variety-20261214`: 122 commits ahead of merged #319. No source-only retirement based on PR closure.
+- Existing #933/#1000/#734 archive snapshots are exact; no new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
