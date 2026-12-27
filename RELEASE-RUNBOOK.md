@@ -909,3 +909,12 @@ This is not an isolated-success auto-promotion shortcut. Production still requir
 - Notification comment-page cursors remain in retry state because the current page is incomplete. The cursor has not been advanced; continue the saved page on natural heartbeats. Do not weaken pagination or duplicate protection.
 - The older uncertain reply remains held with no resend. The fresh-reply readback path is already proven by the public comment ID recorded in the 09:45 observation above.
 - No heartbeat/challenge replay or synthetic test was used. No Barry Onions files or services were touched.
+
+
+## 2026-12-27 — release analytics credential discrepancy
+
+The controlled release runner's Cloudflare GraphQL analytics view is incomplete: the exact missing 07:45 slot returned zero on three one-minute targeted attempts, while independent read-only Cloudflare context sees the record and the full 48/48 partition. Do not reduce the 96/96 requirement or substitute rows from another credential.
+
+**Owner unblocker:** refresh the GitHub Actions secret `CLOUDFLARE_API_TOKEN` with a fresh Cloudflare API token that preserves every existing Worker/Workflow deployment, D1 and REST permission and explicitly includes account-wide `Account Analytics: Read`. Do not use an analytics-only token in this existing secret. Never paste the token into chat or source control. The current credential's exact scope is not inspectable from the available GitHub secret interface, so do not assert a specific missing permission as proven.
+
+After the owner confirms the secret update, create a new owner-merged release-marker PR to trigger the normal controlled release. Do not manually rerun the failed run. Keep all exact-SHA, offline CPU, Cloudflare Free/D1 reserve, no-write/migration, idle, staging, promotion and final 100% traffic/Cron/Workflow readback gates. Production remains v471 until independent readback proves promotion.
