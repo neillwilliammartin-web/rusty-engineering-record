@@ -1931,3 +1931,14 @@ Continue with any remaining branch families (e.g. docs/, feat/, test/, or miscel
 ## Next safe step
 
 Continue with the remaining sync/ originals after workflow-sync/rusty-rollback-cleanup-env-20261222. Ignore archive/recycle-bin refs; retain closed-unmerged staged release candidates and keep all live release controls unchanged.
+
+
+## 2026-12-27T23:25:30.907Z UTC — branch cleanup continuation checkpoint, batch 24
+
+- Ten fix/ refs screened after fix/rusty-workflow-api-optional-metadata-20261223. Five existing archive refs were independently read back at exact SHAs; three merged branches (#1024/#973/#972) compare 0 ahead / 1 behind their merge commits. Closed-unmerged/superseded #1439 and #1493 remain original-ref protected.
+- Preserve the seven-commit closed-unmerged #1030 Workflow binding-readback tail beyond merged #1029; preserve no-PR workflow-call-input-type and writing-notification-reliability branches; preserve 26 unique commits beyond merged #505 and 14 unique commits beyond merged #503. No new archive refs or original-ref changes.
+- RECYCLE-BIN.md batch-24 record committed and read back: 22dc821ecfb62ee31bb150a06560b933d5397460. No runtime/public activity or secret changes.
+
+## Next safe step
+
+Continue with the next ten original fix/ refs after fix/separate-cloudflare-analytics-token-20261227, beginning with fix/separate-d1-index-migration-from-worker-release-20261215. Re-read RECYCLE-BIN.md and this handover before decisions; retain unique D1/Worker release separation history and all closed-unmerged/no-PR work.
