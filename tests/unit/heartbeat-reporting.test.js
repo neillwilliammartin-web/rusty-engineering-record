@@ -1771,6 +1771,41 @@ test('Workers AI daily allowance warning is visible and a held heartbeat reports
 });
 
 
+test('warning-level public profile resource exhaustion is reported as a warning, not a genuine error', () => {
+  const heartbeatId = 'hb-profile-resource-warning';
+  const wakeSlot = '2026-12-27T01:15:00.000Z';
+  const report = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: wakeSlot,
+    updatedAt: '2026-12-27T01:16:00.000Z',
+    finishedAt: '2026-12-27T01:16:00.000Z',
+    status: 'completed',
+    events: [createHeartbeatEvent({
+      id: heartbeatId + ':profile-read-budget',
+      heartbeatId,
+      at: '2026-12-27T01:16:00.000Z',
+      type: 'error-detected',
+      description: 'The public profile check used its bounded request allowance.',
+      details: {
+        error: true,
+        errorCode: 'RST-RES-002',
+        errorCategory: 'resource',
+        severity: 'warning',
+        reason: 'public-profile-check-request-budget-exhausted',
+        affectedTask: 'public profile check',
+        retryable: true,
+        wakeSlot
+      }
+    })]
+  });
+  assert.equal(report.outcome, 'PASS');
+  assert.equal(report.errors.length, 0);
+  assert.equal(report.resourceWarnings.length, 1);
+  assert.equal(report.resourceWarnings[0].errorCode, 'RST-RES-002');
+  assert.equal(report.scheduledWakes[0].errors, 0);
+});
+
+
 test('stable D1 row-write error codes keep their simple description in reports', () => {
   const description = "Rusty has used all of today's free database saves. He will come back after midnight.";
   const event = createHeartbeatEvent({
@@ -2010,6 +2045,94 @@ test('Workflow-nested public action evidence is included in scheduled wake total
   assert.doesNotMatch(formatted, /Notification replies confirmed: 1/u);
 });
 
+
+
+test('Workflow public action history drives exact report counts and corrects a stale last-job pointer', () => {
+  const heartbeatId = 'hb-workflow-action-history';
+  const wakeSlot = '2026-12-27T01:15:00.000Z';
+  const report = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: wakeSlot,
+    updatedAt: '2026-12-27T01:17:30.000Z',
+    finishedAt: '2026-12-27T01:17:30.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: heartbeatId + ':workflow-report-updated',
+      heartbeatId,
+      at: '2026-12-27T01:17:30.000Z',
+      type: 'heartbeat-report-updated',
+      description: 'The Workflow saved exact public action evidence.',
+      details: {
+        workerRunId: heartbeatId,
+        wakeSlot,
+        workflow: true,
+        workflowSummary: {
+          workProfile: 'a',
+          workflowStatus: 'completed-with-holds',
+          workflowStepCount: 32,
+          publicWrites: 1,
+          publicActionJobId: 'thread-wrong-held-job',
+          publicActionEvidenceHistory: [
+            {
+              actionId: 'notification-reply:prior-visible',
+              jobId: 'notification-reply:prior-visible',
+              actionKind: 'notification-reply',
+              attempted: false,
+              readbackOnlyRecovery: true,
+              publicWrites: 0,
+              publicReadbackStatus: 'visible-unverified',
+              publicReadbackVisible: true,
+              publicVerificationStatus: 'unverified',
+              challengeVerificationStatus: 'quarantined',
+              badgeObservationStatus: 'not-observed',
+              renderedVerificationStatus: 'unknown',
+              renderedBadgeEvidence: { source: 'public-post-page-html', found: false, verified: false },
+              readbackSource: 'anonymous-public-thread-comments',
+              threadListed: true,
+              remoteId: 'remote-prior-visible',
+              verificationRequired: true,
+              resolution: 'uncertain'
+            },
+            {
+              actionId: 'thread-real-public-write',
+              jobId: 'thread-real-public-write',
+              actionKind: 'thread-participation',
+              attempted: true,
+              readbackOnlyRecovery: false,
+              publicWrites: 1,
+              publicReadbackStatus: 'visible-unverified',
+              publicReadbackVisible: true,
+              publicVerificationStatus: 'unverified',
+              challengeVerificationStatus: 'quarantined',
+              badgeObservationStatus: 'not-observed',
+              renderedVerificationStatus: 'unknown',
+              renderedBadgeEvidence: { source: 'public-post-page-html', found: false, verified: false },
+              readbackSource: 'anonymous-public-thread-comments',
+              threadListed: true,
+              remoteId: 'remote-new-comment',
+              verificationRequired: true,
+              resolution: 'uncertain'
+            }
+          ]
+        }
+      }
+    })]
+  });
+
+  assert.equal(report.counts.publicActionsAttempted, 1);
+  assert.equal(report.counts.publicActionsVisible, 2);
+  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.commentActionsAttempted, 1);
+  assert.equal(report.counts.commentsVisible, 2);
+  assert.equal(report.counts.commentsVerified, 0);
+  assert.equal(report.workflowSummary.publicActionJobId, 'thread-real-public-write',
+    'the report points to the last action actually attempted, not a later held job');
+  assert.equal(report.scheduledWakes[0].publicActionsAttempted, 1);
+  assert.equal(report.scheduledWakes[0].publicActionsVisible, 2);
+  assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 2);
+  assert.equal(report.scheduledWakes[0].publicActionsReadbackOnly, 1);
+  assert.equal(report.outcome, 'FAIL');
+});
 
 
 test('readback-only recovery is visible evidence, not a new public action attempt in that wake', () => {
