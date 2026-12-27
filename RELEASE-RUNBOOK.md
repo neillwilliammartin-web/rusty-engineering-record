@@ -1,3 +1,14 @@
+## 2026-12-27T09:13:24.513Z UTC — split scheduled CPU history into 24-hour windows with bounded retries
+
+- Controlled release run #52085762355 used merge `3d451796e474f1812b3db93db5235e8f0dfbd30e`. It passed exact-head/source/first-pass, offline CPU profile, artifact/proof/build, no-migration/no-production-D1-write and D1 reserve checks, then made three scheduled CPU reads 20 seconds apart. Each read returned `95/96 valid rows (95 received; 0 GraphQL errors)`; the gate correctly failed before upload/promotion.
+- Independent GET-only Cloudflare queries for the exact same window `2026-12-25T08:59:00Z`–`2026-12-27T08:59:00Z` returned 96/96 unique valid slots; the two adjacent 24-hour windows each returned 48/48. The remaining discrepancy is specific to the GitHub release-token path and is not yet attributed to an exact missing slot.
+- New candidate makes two adjacent read-only 24-hour scheduled-CPU queries. Each half independently uses the existing maximum of three reads with 20-second waits, and must contain all 48 expected natural slots before merge. It logs only window bounds, received/valid counts, GraphQL-error count and missing UTC slot timestamps.
+- The merged history still passes the existing 96-slot unique identity/status/Cron/time/CPU checks. Any incomplete half, duplicate/missing slot, GraphQL error or persistent gap still fails closed. No CPU threshold, lookback, expected slot count, account-wide Cloudflare Free/D1 reserve or production safety gate is relaxed.
+- This is release-preflight tooling only. No Worker runtime/configuration, D1/KV, Workflow, Cron, model, secret, plan or public-activity behaviour changes. Extra GraphQL reads occur only during controlled release validation.
+- Production remains Worker v471, version `c70ceabc-5787-4002-b9e1-24e62c4aa582`, at 100% traffic; Cron remains `15,45 * * * *`. No upload, staging promotion or public action occurred. This branch requires exact-head tests and owner-approved PR before any controlled release retry.
+
+---
+
 ## 2026-12-27T09:04:21Z — bounded retry for incomplete scheduled Cron CPU history
 
 - PR #1466 merged the dedicated scheduled-CPU GraphQL query split, but controlled release run #52084881598 still stopped before upload because the GitHub runner's dedicated response was incomplete or invalid. The run did not log the actual received row count.
