@@ -2498,3 +2498,15 @@ Continue root-level `rusty-` after `rusty-cpu-diagnostic-workflow-main-20261223`
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-first-pass-writing-quality-final-candidate-20261217` with the next five refs. Keep each writing-quality variant separate until proven exact equivalence and merged disposition.
+
+
+## 2026-12-27T23:58:42.992Z UTC — root-level `rusty-` branch cleanup, batch 12
+
+- Screened ten further draft diagnostics/editorial branches; all ten existing archive refs independently re-read at exact current source SHA.
+- Merged PRs #620/#621/#103/#675 match current source tips. #97 merged, but current editorial 9-of-10 tip is eight commits beyond its merged PR head; preserve the post-merge tail. Closed-unmerged #30/#622/#210/#58 and no-PR draft-failure-persistence-v2 remain protected.
+- RECYCLE-BIN.md batch-12 record committed and read back: 804739c702d13007c78ea5013ba3cd6c490e2a58.
+- No new archive refs or original-ref changes; no production, Cloudflare, D1/KV, Worker, Workflow, synthetic heartbeat, challenge replay or public Moltbook activity.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-exact-candidate-promotion-20261212` with the next ten source branches. Preserve merged branches with unique tails, and keep closed-unmerged/no-PR candidates intact.
