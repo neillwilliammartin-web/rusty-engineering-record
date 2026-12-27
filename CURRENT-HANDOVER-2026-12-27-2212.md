@@ -843,3 +843,14 @@ The named branch families above have been screened to their recorded pagination 
 ## Next safe step
 
 Continue docs/ from cursor MjMw in another ten-branch batch. Preserve the unique reconciliation tail, closed-unmerged PR refs and unmatched archive ledgers.
+
+
+## 2026-12-27T22:43:38.429Z UTC — docs/ branch audit, batch 7
+
+- Ten evidence/evolution documentation branches screened: #948 and #1382 merged; #1381, #1397, #1094, #1383 and #1385 closed-unmerged; three branches have no PR.
+- Exact archive/source comparisons passed for #948, #1382 and #1094 (3/3). #1382 matches its merged PR head exactly; an earlier note claiming a unique README tail is stale. Preserve all five unmerged branches and all three no-PR evidence/policy branches.
+- No new archive refs or original-ref mutations. No production/public activity.
+
+## Next safe step
+
+Continue the docs/ family from the next ten names after docs/rusty-heartbeat-evidence-import-clean-20261226 in the 74-result page at cursor MzAw. Preserve all evidence-import contracts and closed-unmerged work.
