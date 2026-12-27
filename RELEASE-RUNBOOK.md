@@ -1,3 +1,17 @@
+## 2026-12-27T08:27:28Z — current production v471; no new release
+
+- Current deployed source commit: `b75a21a8870481b2482b6af759d88792117f3cc1` (PR #1460 merge).
+- Worker `rusty-moltbook-live` v471; version `c70ceabc-5787-4002-b9e1-24e62c4aa582`; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`; 100% traffic.
+- Workflow resource preserved; version `41cb83b3-14f8-4460-b7c0-1d97fe11614c`; Cron `15,45 * * * *` unchanged.
+- Controlled release #52076112026 succeeded. No new deployment during the 08:15 review.
+- Natural 08:15 Profile A Workflow `rusty-online-20261227081500000` succeeded at the Workflow level but heartbeat status is `completed-with-holds` / partial. Final state `activeRun=null`, matching `lastRun.runId`: PR #1460 final-state regression PASS.
+- Scheduled Cron CPU 4 ms; Workflow event CPU 300 ms; wall 52,450 ms; 65 RPC calls. 10 notifications persisted; cursor committed; public writes 0.
+- Research incomplete after one step with no checkpoint, repeating the 07:15 Profile A pattern. Candidate IDs differ; resumption is not proven. Investigate source before any patch. Public-action readback reserve remains 2/7 with 5 required; no new POST. Old visible-but-unverified reply stays quarantined.
+- No code patch or new release justified. Keep v471 live and repair forward if a confirmed defect is found; automatic rollback remains disabled.
+- Next natural proof: 08:45 Profile B, then 09:15 Profile A. No synthetic heartbeat, challenge replay, public test action, Worker restart/pause, D1 write/migration, paid service, secret/model/quota/Cron change.
+
+---
+## Historical release records
 ## 2026-12-27T00:10:43Z — PR #1434 RELEASED; Worker v451 at 100%
 
 - PR #1434 merged at `00:08:40Z` from exact tested head `606a6877918eeb4b7f306d798f03a4d9040c6aa7`; merge commit `5ed85eee4a2c30ef33a7d02902270b5d61c4a1d2`.
