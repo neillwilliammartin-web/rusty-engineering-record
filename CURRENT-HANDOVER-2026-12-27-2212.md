@@ -535,3 +535,14 @@ Continue the docs/ family from cursor MTMw in another bounded ten-branch batch. 
 ## Next safe step
 
 Continue the `docs/` family from the next page, preserving documentation index history and all closed-unmerged PR heads.
+
+
+## 2026-12-27T22:34:15.169Z UTC — docs/ evidence and archive-index audit, batch 4
+
+- Ten docs branches screened; all ten existing source/archive snapshots match exactly. No new archive refs.
+- #1242/#1217/#1221/#1264 merged. #1245 and #263/#264 closed-unmerged; preserve originals. The index-pr1240 branch has a later live tip than the closed-unmerged PR head, but its current snapshot matches exactly; preserve it. Four unmatched docs branches remain retained.
+- RECYCLE-BIN.md updated and read back. No original-ref changes or production/public actions.
+
+## Next safe step
+
+Continue the docs/ family from cursor MTQw in a ten-branch batch. Preserve all unique docs, owner handovers, evidence records, unmatched branches and closed-unmerged work.
