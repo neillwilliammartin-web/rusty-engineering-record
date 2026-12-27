@@ -2346,3 +2346,14 @@ Continue root-level `rusty-` from `rusty-comment-repair-512-final-20261212`, wit
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-comment-repair-quality-20261212` with the next five live refs; verify each current tip and PR head and preserve no-PR/closed-unmerged branches.
+
+
+## 2026-12-27T23:51:07.275Z UTC — root-level `rusty-` cleanup batch 8
+
+- Five branches screened; all five source/archive SHA pairs exact. #65/#63 closed-unmerged; two community-calibration branches have no PR; #70 closed-unmerged with two unique commits beyond PR head in writing-service code/tests. Preserve all.
+- RECYCLE-BIN.md batch-8 record committed/read back: a933c00c431f1f60583d6b96c85f083ef754f0fd.
+- No new archive refs or original-ref changes; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-community-comment-calibration-release-20261212` with the next five refs, and keep the project rules and exact-SHA verification in force.
