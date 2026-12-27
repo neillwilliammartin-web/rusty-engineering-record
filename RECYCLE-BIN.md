@@ -4685,3 +4685,13 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - `fix/rusty-half-point-draft-score-20261216` — `de6cf2993dc3ad15734b86e9e0c71f80f8f9b388`; PR #490 merged, but tip has 8 commits ahead / 14 behind with writing, quality and heartbeat-test changes. Preserve.
 - `fix/rusty-handoff-final-validation-20261216` — `9ea4584f3a9c062c125eb6728de0324c7b27ef2f`; PR #532 closed unmerged. Preserve.
 - No source refs changed; no production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+
+# Branch reconciliation audit — 2026-12-27T06:11:37Z
+
+- Reviewed the final four unregistered candidates. Three exact merged branches were already correctly archived; one closed-unmerged branch remains protected. No new archive action was necessary.
+- `fix/verified-public-outcome-reporting` tip `6f7a845fad4179c878dc27c15de9d7e9504260f4` is already archived against merged PR #757 (0 ahead / 1 behind) at `archive/recycle-bin/2026-12/branch-fix-verified-public-outcome-reporting-6f7a845f`.
+- `fix/20261225-repair-attempt-reservation-accounting` tip `4726175e3f9dfd4eff73573f60a160035aedc899` is already archived against merged PR #1366 (0 ahead / 1 behind) at `archive/recycle-bin/2026-12/branch-fix-20261225-repair-attempt-reservation-accounting-4726175e`.
+- `fix/worker-usage-model-plan-clarity-20261222` tip `06a08f14daf152b8761be8e370a46ed04e1869f4` remains protected: one source-only workflow commit beyond merged PR #999, with a distinct deploy-live-release workflow change.
+- `fix/20261225-restore-approved-55-15-cap` tip `58c9dfd22676340b7738218d939cd2f7351558e9` remains protected as closed-unmerged PR #1360. Its historical 55/day proposal conflicts with the current shared 50/day publishing ceiling; preserve the evidence, do not revive it.
+- The prior archive entries were checked in the register; no duplicate refs or duplicate entries created. Operator handbook and register read before decision. No branch refs deleted or rewritten; no production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
