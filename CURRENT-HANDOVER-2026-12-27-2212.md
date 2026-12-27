@@ -1023,3 +1023,8 @@ Continue with the fresh fix/ family scan already underway. Reconcile the paralle
 ## Next safe step
 
 Continue the fix/ family with the next ten branches from the first-page cursor MTAw. Prioritise exact PR-head/source/archive comparisons; keep challenge-replay, safety and workflow diagnostic evidence protected.
+
+
+## 2026-12-27T22:51:18.479Z UTC — critical correction: targeted CPU slot branch protection
+
+The earlier statement that fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227 was contained in merged PR #1476 had the comparison direction reversed. Fresh compare with base=#1476 merge head and head=live branch shows the original is 7 commits ahead / 0 behind #1476, 2 ahead of merged #1483, and 2 ahead of PR #1503. Its archive snapshot matches its exact live tip, but the original remains protected because the tail is not merged into the current candidate. Do not retire, delete, move or rewrite it. RECYCLE-BIN.md records this correction and was read back.
