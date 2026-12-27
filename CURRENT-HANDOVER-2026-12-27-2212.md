@@ -281,3 +281,16 @@ Audit the candidate/ family in bounded batches, keeping all potentially active o
 ## Next safe step
 
 Continue candidate/ screening in small batches. Preserve all unique candidate work and closed-unmerged branches unless exact successor/equivalence evidence proves retirement safe. Do not touch PR #1503 before the midnight D1 gate.
+
+
+## 2026-12-27T22:26:35.169Z UTC — feature/ branch audit checkpoint
+
+- Completed two bounded ten-branch batches within the 25-branch `feature/` family; the next cursor page returned no further branches.
+- Six pre-existing archive refs were independently compared with their source branches: 6/6 identical, zero SHA mismatches. No new snapshots were created and no original refs changed.
+- Preserve all closed-unmerged feature work, including evidence-intake, heartbeat-import, learning-ledger and independent-writing-critic candidates. Preserve branches without matching PRs pending proof of supersession. The critic release-base branch is one commit beyond its closed-unmerged PR head; its exact archive snapshot matches the branch tip.
+- Merged #1396, #1399 and #541 have verified archive snapshots; the previously archived #922 branch and related snapshots remain registered. No permanent deletion or ref mutation.
+- No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity. PR #1503 remains protected; do not touch it before the fresh 2026-12-28 00:00 UTC D1 reserve gate.
+
+## Next safe step
+
+Continue with the `feat/` family using bounded read-only batches. Match exact PR heads, check merge state and existing recycle-bin SHA records, and retain anything closed-unmerged, unmatched, or containing unique commits. Archive only when exact source/archive SHA evidence and supersession are both established.
