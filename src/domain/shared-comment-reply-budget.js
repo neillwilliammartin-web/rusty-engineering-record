@@ -9,7 +9,8 @@ import { isD1DailyRowReadLimitError } from '../persistence/d1-resource-errors.js
  */
 export async function getSharedCommentReplyBudget(storage, now) {
   if (typeof storage?.getBudgetSnapshot !== 'function' ||
-      typeof storage?.getCommunityActionBudgetSnapshot !== 'function') {
+      (typeof storage?.getSharedCommentReplyBudgetSnapshot !== 'function' &&
+       typeof storage?.getCommunityActionBudgetSnapshot !== 'function')) {
     return { ok: false, reason: 'shared-comment-reply-budget-store-unavailable' };
   }
   try {
