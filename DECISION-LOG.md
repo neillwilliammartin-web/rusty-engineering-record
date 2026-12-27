@@ -1,3 +1,9 @@
+## 2026-12-27T09:26:16.314Z UTC — correct the failed partition in the release audit
+
+- The 09:20:13 decision entry incorrectly called the 47/48 response the first partition. The exact job log for controlled release #52086531698 says “window 2 returned 47 of 48”; the failure was in the second 24-hour partition. The entry is corrected below. The missing timestamp remains unknown.
+
+---
+
 ## 2026-12-27T09:25:29.325Z UTC — marker-only release trigger prepared for PR #1483
 
 - The exact merge SHA `6629fc50a9785158324e4a4f2a6d948589ffa283` is the current release head. Merge-SHA Source CI passed 2,501/2,501; first-pass writing and offline proof passed.
@@ -1586,7 +1592,7 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 ## 2026-12-27T09:20:13.070Z — targeted Cloudflare read for missing scheduled Cron slot
 
-- PR #1476's controlled release failed before upload at the first 24-hour CPU partition: CI returned 47/48. The connected Cloudflare read of the exact same window returned 48/48 unique successful records; the adjacent 24-hour window also returned 48/48.
+- PR #1476's controlled release failed before upload at the second 24-hour CPU partition (window 2): CI returned 47/48. The connected Cloudflare read of the exact same window returned 48/48 unique successful records; the adjacent 24-hour window also returned 48/48.
 - The release verifier now computes the exact missing expected scheduled minute from the 47 actual rows. It may issue one narrow read-only Cloudflare query around that missing slot (±30 minutes), capped at four missing slots per partition. It accepts only exactly one actual record whose scheduled minute matches the missing slot; that row must still pass the original full-window datetime, script name, success status, exact Cron and CPU-value checks.
 - Zero or multiple targeted matches, ambiguous missing slots, GraphQL errors, overfull rows, duplicates or any final 96/96 mismatch still fail closed. No synthetic data, tolerance, alternate token/source, wider accepted window, threshold change or deployment bypass.
 - Offline regression covers one-row recovery, zero-match failure, duplicate-match failure and GraphQL-error stop. Production remains v471 / 100%; no live mutation.
