@@ -6,6 +6,7 @@ import {
   runPublicActionSubmissionStep
 } from '../../src/worker/public-action-workflow-coordinator.js';
 import { createHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
+import { commentActionsUsed, recordCommentActionAttempt } from '../../src/domain/comment-heartbeat-limit.js';
 
 const heartbeatId = 'rusty-online-20261222003000000';
 const scheduledAt = '2026-12-22T00:30:00.000Z';
@@ -183,6 +184,55 @@ test('same-heartbeat continuation selects comments and replies only', async () =
   assert.equal(result.status, 'no-due-public-action');
   assert.deepEqual(selectedJobs.map(item => item.id), [threadJob.id]);
   assert.deepEqual(calls, [['pending-submissions', 50], ['due-jobs', now, 500]]);
+});
+
+test('public-action continuation merges the prior workflow comment count before selecting the next comment', async () => {
+  const step = durableStep();
+  const threadJob = { ...job, id: 'thread-participation:counter-continuation', kind: 'thread-participation' };
+  const persistedState = {
+    ...heartbeatState(),
+    commentActionsByHeartbeat: { heartbeatId: 'rusty-online-20261221000000000', count: 1 }
+  };
+  const workflowState = {
+    ...heartbeatState(),
+    commentActionsByHeartbeat: { heartbeatId, count: 1 },
+    lastPublicWriteAt: '2026-12-22T00:30:40.000Z',
+    lastCommentLane: { dayUtc: '2026-12-22', lane: 'discussion', at: '2026-12-22T00:30:40.000Z' }
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return persistedState; },
+      async listPendingPublicActionSubmissions() { return []; },
+      async listDueJobs() { return [threadJob]; }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  let seenCount = null;
+
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ phase: 'public-write' }),
+    env: {},
+    commentOnlyContinuation: true,
+    workflowHeartbeatState: workflowState,
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      seenCount = commentActionsUsed(input.heartbeatState, heartbeatId);
+      recordCommentActionAttempt(input.heartbeatState, heartbeatId, 'thread-participation', '2026-12-22T00:31:30.000Z');
+      return {
+        status: 'held',
+        job: threadJob,
+        publicWrites: 1,
+        heartbeatState: input.heartbeatState,
+        lastPublicWriteAt: '2026-12-22T00:31:30.000Z'
+      };
+    }
+  });
+
+  assert.equal(seenCount, 1, 'the next continuation sees the prior Workflow action');
+  assert.equal(result.heartbeatState.commentActionsByHeartbeat.count, 2);
+  assert.equal(commentActionsUsed(result.heartbeatState, heartbeatId), 2);
 });
 
 test('public-action preparation defers before POST when five immediate readback requests are not available', async () => {
