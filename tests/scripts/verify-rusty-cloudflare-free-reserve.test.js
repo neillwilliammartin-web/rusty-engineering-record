@@ -1526,6 +1526,7 @@ test('the Free-reserve gate permits only the exact reconciled 01:45 D1-limit Wor
       }
     }),
     workflowInstancesResponse: workflowInstancesResponse([instance]),
+    workflowActivatedOn: '2026-12-27T02:00:00.000Z',
     verifiedHistoricalErroredWorkflowInstanceIds: [expected.id]
   });
   assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, [expected.id]);
