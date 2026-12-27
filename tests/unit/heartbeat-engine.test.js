@@ -78,6 +78,7 @@ test('stale unsubmitted discussion jobs are retired before the public-action sel
     scheduledAt: '2026-12-20T00:00:00.000Z',
     createdAt: now
   });
+  h.storage.listDueJobs = async () => [stale];
   const statesRequested = [];
   const candidateReads = [];
   h.storage.getResearchRecord = async id => {
