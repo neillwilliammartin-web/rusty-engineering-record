@@ -3611,3 +3611,62 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Related PR:** #352 merged.
 - **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-confirmed-community-routing-20261214-6630c26f`.
 - **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+# Archive record — 2026-12-27T04:04:50.534Z
+
+- **Source branch:** `fix/rusty-d1-budget-migrations-20261215` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `efeb3c56e85fa20f7e342a2656047e63d7278149`.
+- **Related PR:** #479 merged.
+- **Post-merge tail:** one documentation-only completion-register commit.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-d1-budget-migrations-20261215-efeb3c56`.
+- **Disposition:** merged historical branch snapshot preserved at its exact current tip, including all PR and post-merge history. Original branch remains unchanged; no deletion, movement, rewrite or force-update. No migration applied and no production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:04:50.534Z
+
+- **Source branch:** `fix/rusty-d1-read-indexes-20261215` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `2c0b7cae78318c3c1354a850fc3a1b44c426e71f`.
+- **Related PR:** #472 merged.
+- **Post-merge tail:** two later commits, including migration 0008 and its compatibility test.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-d1-read-indexes-20261215-2c0b7cae`.
+- **Disposition:** merged historical branch snapshot preserved at its exact current tip, including all PR and post-merge history. Original branch remains unchanged; no deletion, movement, rewrite or force-update. No migration applied and no production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:04:50.534Z
+
+- **Source branch:** `fix/rusty-d1-read-indexes-current-20261215` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `5cac64f79ed5a86844973d1814ef077dd3989cbd`.
+- **Related PR:** #478 merged.
+- **Post-merge tail:** one documentation-only D1 runbook commit.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-d1-read-indexes-current-20261215-5cac64f7`.
+- **Disposition:** merged historical branch snapshot preserved at its exact current tip, including all PR and post-merge history. Original branch remains unchanged; no deletion, movement, rewrite or force-update. No migration applied and no production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:04:50.534Z
+
+- **Source branch:** `fix/rusty-editorial-evidence-provider-fingerprint-20261216` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `cdb9aa71aec08aba98a562258a7bf2d00c39febd`.
+- **Related PR:** #491 merged.
+- **Post-merge tail:** no later commits.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-editorial-evidence-provider-fingerprint-20261216-cdb9aa71`.
+- **Disposition:** merged historical branch snapshot preserved at its exact current tip, including all PR and post-merge history. Original branch remains unchanged; no deletion, movement, rewrite or force-update. No migration applied and no production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:04:50.534Z
+
+- **Source branch:** `fix/rusty-editorial-score-guard-20261216` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `e264430332c85054c168a0c478f687832a29f712`.
+- **Related PR:** #494 merged.
+- **Post-merge tail:** no later commits.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-editorial-score-guard-20261216-e2644303`.
+- **Disposition:** merged historical branch snapshot preserved at its exact current tip, including all PR and post-merge history. Original branch remains unchanged; no deletion, movement, rewrite or force-update. No migration applied and no production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:04:50.534Z
+
+- **Source branch:** `fix/rusty-final-gemma-inbox-variety-ci-20261215` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `079ec009e3a91798125c2040f48a68adda00b0d9`.
+- **Related PR:** #456 merged.
+- **Post-merge tail:** no later commits.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-final-gemma-inbox-variety-ci-20261215-079ec009`.
+- **Disposition:** merged historical branch snapshot preserved at its exact current tip, including all PR and post-merge history. Original branch remains unchanged; no deletion, movement, rewrite or force-update. No migration applied and no production resource or D1 data changed by this archive operation.
