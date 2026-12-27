@@ -7292,3 +7292,11 @@ All ten existing archive/source comparisons passed: **10/10 identical, zero mism
 ## 2026-12-27T22:51:18.479Z UTC — critical correction: targeted CPU slot branch remains protected
 
 Correct the earlier 2026-12-27T21:19:37Z register statement that described fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227 as contained in merged PR #1476. A fresh compare was run with the correct direction: base = merged #1476 head 6ef31a58305229643adb32c43afacbb09c2861f3, head = live original branch. Result: the original branch is **7 commits ahead / 0 behind** #1476, not an ancestor. It is also 2 commits ahead of merged PR #1483 head c785e2b23639c9cd61bc684b30c03a4bc389eaf0 and 2 commits ahead of PR #1503 candidate head a8342528e35d63c305a106224c3dc1de90bf5ebf. The exact archive snapshot at SHA 70c14dd0a554adba2af7364570ea7e60f085a48c matches the current original tip, but archive existence does not retire it. **Restore this branch to the protected-original list; do not archive, delete, move or rewrite it.** This correction supersedes the reversed-direction claim at 2026-12-27T21:19:37Z and any later statement that the live branch is contained in #1476.
+
+
+## 2026-12-27T22:51:25.796Z UTC — fix/ branch audit, batch 3 (10 branches)
+
+- Ten public-action/readback fix branches screened. All ten existing source/archive pairs matched exactly (10/10, zero SHA mismatches).
+- PR associations: #1309 (closed-unmerged, superseded by open PR #1310), #1345 (merged), #1372 (merged), #703 and #702 (both closed-unmerged and share the same head SHA), #171 (merged), #690 (merged), #1498 (merged), and #876 (merged). One branch has no exact PR association confirmed in this pass.
+- Preserve #1309 while its successor #1310 remains open; preserve both #702/#703 aliases as closed-unmerged monitoring history. #171's current source/archive SHA differs from the merged PR head recorded in the PR; its current original/archive pair matches exactly, so retain both historical identities and do not rewrite.
+- No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
