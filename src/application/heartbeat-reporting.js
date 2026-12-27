@@ -614,7 +614,8 @@ function buildScheduledWakeSummaries(events) {
         !publicVisible(event);
       wake.publicActionEvidence.set(actionKey, evidence);
     }
-    if (event.type === 'error-detected' || event.details?.error === true) wake.errors += 1;
+    if ((event.type === 'error-detected' || event.details?.error === true) &&
+        !['warning', 'info'].includes(event.details?.severity)) wake.errors += 1;
   }
   return [...bySlot.values()]
     .sort((left, right) => Date.parse(left.wakeSlot) - Date.parse(right.wakeSlot))
@@ -646,6 +647,7 @@ function buildScheduledWakeSummaries(events) {
 function isGenuineErrorEvent(type, details) {
   if (['verification-answer-rejected', 'verification-rejected'].includes(details.reason) ||
       details.challengeAnswerRejected === true) return true;
+  if (['warning', 'info'].includes(details.severity)) return false;
   if (details.error === true || GENUINE_ERROR_EVENT_TYPES.includes(type)) return true;
   const reason = typeof details.reason === 'string' ? details.reason : '';
   const benignUnavailableReasons = new Set(['offline-no-network', 'isolated-no-network', 'isolated-network-disabled', 'test-no-network', 'offline-test']);
@@ -660,7 +662,10 @@ function isGenuineErrorEvent(type, details) {
 
 function isResourceWarningEvent(type, details) {
   return ['ai-daily-neuron-quota-exhausted', 'ai-post-daily-neuron-quota-exhausted']
-    .includes(details.reason);
+    .includes(details.reason) ||
+    (details.severity === 'warning' &&
+      (details.errorCategory === 'resource' ||
+        (typeof details.errorCode === 'string' && details.errorCode.startsWith('RST-RES-'))));
 }
 
 function affectedTaskForError(type, details) {
