@@ -6877,3 +6877,11 @@ The 25 feature/ branches were screened against exact PR-head searches and the ar
 Protected closed-unmerged/unique work: evidence-intake PRs #1391/#1386/#1390 (the #1391 branch is 2 commits beyond its PR head); heartbeat-import PRs #1395/#1389/#1398 and packet-importer #1387 (9 commits beyond its PR head); learning-ledger #1379 and shared validator PRs #1378/#1376; independent critic #537/#542/#538 (the releasebase branch is 1 commit beyond PR #538); skills-registry #846. The #541 current-release critic variant, #547 verification specialist, #550 improvement council, #922 PostHog and #1396/#1399 heartbeat import hardening variants are merged and have exact snapshots.
 
 Four no-PR branches remain unclassified and untouched: feature/rusty-heartbeat-evidence-import-20261226, feature/rusty-heartbeat-import-hardening-final-20261226, feature/rusty-heartbeat-import-hardening-v2-20261226 and feature/rusty-heartbeat-import-validator-hardening-20261226. The dated PostHog and Social Pulse no-PR branches have exact existing archive snapshots. No new archive refs or original-ref changes/deletions.
+
+
+## 2026-12-27T22:36:58Z UTC — docs/ archive reconciliation audit, batch 7 (10 branches)
+
+- Ten docs reconciliation/index branches screened. PRs #1225, #1247 and #1248 are merged; seven other branches have no exact matching PR.
+- All ten existing source/archive comparisons passed exact identity (10/10, zero SHA mismatches). No new archive refs.
+- Merged PR branches already have exact archive snapshots. Seven unmatched branches remain retained as documentation/index evidence pending proof of supersession; no classification from names alone.
+- No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
