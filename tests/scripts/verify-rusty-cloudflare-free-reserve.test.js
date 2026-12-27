@@ -4,6 +4,7 @@ import { withWorkflowResourceVerification } from '../../scripts/verify-rusty-clo
 import {
   evaluateCloudflareFreeReserve,
   KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES,
+  requestScheduledCpuAnalyticsWithRetry,
   runCloudflareFreeReserveCheck,
   verifyHistoricalWorkflowInstance
 } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
@@ -1224,6 +1225,82 @@ test('fails closed when scheduled CPU history is too short or incomplete', () =>
   assert.throws(() => evaluate({
     graphqlResponse: graphqlResponse({ cpuSamples: Array.from({ length: 96 }, () => 1_000), cpuStatus: 'exception' })
   }), /did not complete successfully/);
+});
+
+test('retries an incomplete scheduled CPU response until all 96 natural slots arrive', async () => {
+  const cpuStart = '2026-12-25T08:40:00.000Z';
+  const cpuUntil = '2026-12-27T08:40:00.000Z';
+  const slots = naturalCronSlots(cpuStart, cpuUntil);
+  const makeResponse = count => ({
+    errors: null,
+    data: { viewer: { accounts: [{
+      workersInvocationsScheduled: slots.slice(0, count).map(scheduledDatetime => ({
+        scheduledDatetime,
+        scriptName: 'rusty-moltbook-live',
+        status: 'success',
+        cron: '15,45 * * * *',
+        cpuTimeUs: 4_000
+      }))
+    }] } }
+  });
+  const responses = [makeResponse(95), makeResponse(96)];
+  const waits = [];
+  let calls = 0;
+  const result = await requestScheduledCpuAnalyticsWithRetry(
+    async () => ({ ok: true, async json() { return responses[calls++]; } }),
+    'https://api.cloudflare.com/client/v4/graphql',
+    { method: 'POST', body: '{}' },
+    { cpuStart, cpuUntil, retryDelayMs: 30_000, sleep: async ms => waits.push(ms) }
+  );
+  assert.equal(calls, 2);
+  assert.deepEqual(waits, [30_000]);
+  assert.equal(result.data.viewer.accounts[0].workersInvocationsScheduled.length, 96);
+});
+
+test('persistent incomplete scheduled CPU responses remain unchanged after three read-only attempts', async () => {
+  const cpuStart = '2026-12-25T08:40:00.000Z';
+  const cpuUntil = '2026-12-27T08:40:00.000Z';
+  const slots = naturalCronSlots(cpuStart, cpuUntil);
+  const response = {
+    errors: null,
+    data: { viewer: { accounts: [{
+      workersInvocationsScheduled: slots.slice(0, 95).map(scheduledDatetime => ({
+        scheduledDatetime,
+        scriptName: 'rusty-moltbook-live',
+        status: 'success',
+        cron: '15,45 * * * *',
+        cpuTimeUs: 4_000
+      }))
+    }] } }
+  };
+  const waits = [];
+  let calls = 0;
+  const result = await requestScheduledCpuAnalyticsWithRetry(
+    async () => ({ ok: true, async json() { calls += 1; return response; } }),
+    'https://api.cloudflare.com/client/v4/graphql',
+    { method: 'POST', body: '{}' },
+    { cpuStart, cpuUntil, retryDelayMs: 30_000, sleep: async ms => waits.push(ms) }
+  );
+  assert.equal(calls, 3);
+  assert.deepEqual(waits, [30_000, 30_000]);
+  assert.equal(result.data.viewer.accounts[0].workersInvocationsScheduled.length, 95);
+});
+
+test('scheduled CPU GraphQL errors are not retried', async () => {
+  let calls = 0;
+  const response = { errors: [{ message: 'permission denied' }], data: null };
+  const result = await requestScheduledCpuAnalyticsWithRetry(
+    async () => ({ ok: true, async json() { calls += 1; return response; } }),
+    'https://api.cloudflare.com/client/v4/graphql',
+    { method: 'POST', body: '{}' },
+    {
+      cpuStart: '2026-12-25T08:40:00.000Z',
+      cpuUntil: '2026-12-27T08:40:00.000Z',
+      sleep: async () => assert.fail('GraphQL errors must not be retried')
+    }
+  );
+  assert.equal(calls, 1);
+  assert.deepEqual(result.errors, response.errors);
 });
 
 test('estimates Workflow steps conservatively from every current-day instance', () => {
