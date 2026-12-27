@@ -1332,3 +1332,14 @@ Continue fix/ from cursor NTEw after fix/rusty-recover-held-and-deferred-posts-2
 ## Next safe step
 
 Continue fix/ from cursor MzUw in another ten-branch batch. Preserve the quality/release/Workflow-binding unique tails and do not promote historical candidates.
+
+
+## 2026-12-27T23:03:22.634Z UTC — fix/ held-post recovery and release-handoff audit
+
+- Ten branches screened; nine source/archive pairs exact. Refresh-workflow-version remains protected (no PR/no matching archive). #468 CI2 branch is two commits ahead of its closed PR; preserve. #459/#467 closed-unmerged and protected.
+- #438/#433/#1437/#1038/#523/#522 merged. Corrected stale notes: #433 and #1038 now equal merged PR heads exactly; no unique tails.
+- No new archive refs or original-ref mutations. No production/public activity.
+
+## Next safe step
+
+Continue fix/ after fix/rusty-release-handoff-workflow-call-20261216 on cursor NTEw. Preserve the CI2 two-commit tail, closed-unmerged release candidates and the no-PR workflow-version branch; do not deploy historical release workflow candidates.
