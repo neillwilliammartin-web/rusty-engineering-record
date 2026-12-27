@@ -1,3 +1,7 @@
+### Per-window retry exhaustion
+
+After the fifth incomplete response for either 24-hour window, fail immediately with its exact window, counts, missing/duplicate slots and GraphQL-error summary. Do not issue a query for the other window once one half has exhausted its retry allowance.
+
 ## 2026-12-27T09:18:12.908Z UTC — partitioned CPU history with bounded per-window recovery
 
 - Read the 48-hour scheduled Cron baseline as two adjacent, non-overlapping 24-hour Cloudflare GraphQL windows.
