@@ -5609,3 +5609,45 @@ The seven archive refs listed below already existed; create-ref attempts returne
 | #1351 | `fix/profile-b-comments-50-daily-allowance` | `d5b817efe5529f21735bdf24c8954a1af66d094c` | `archive/recycle-bin/2026-12/branch-fix-profile-b-comments-50-daily-allowance-d5b817ef` | PASS — archive + original source independently read back to exact SHA |
 
 The earlier 21:35:46Z pre-archive note is superseded in its proposed creation step: the refs pre-existed and were verified rather than newly created. All seven original refs remain unchanged. Repository total remains **3,768** refs, archive namespace **2,034**. No delete/move/force-update/rewrite or production action.
+
+
+## 2026-12-27T21:38:00Z — independent archive-ref SHA audit batch (32 refs)
+
+Read each archived Git ref through the GitHub Git References API and compared its returned commit SHA with the SHA recorded in this register. **32/32 exact matches; zero mismatches or missing refs.** This verifies archive-ref integrity against the register, not the original source ref for every historical entry.
+
+| Archive ref | Expected SHA | Result |
+|---|---|---|
+| `archive/recycle-bin/2026-12/pr-1458-fix-rusty-public-readback-reserve-preflight-20261227-ee37bf03` | `ee37bf03f72fef43e3200af2db305cdc7749b103` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/branch-fix-observability-exact-slot-read-budget-20261227-91061d93` | `91061d93ea087b06d32812f4f84ccd5a218333b9` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/branch-fix-public-readback-recovery-lane-and-post-titles-20261227-6a79ae37` | `6a79ae372775969325f238781db4a1b2ad461c19` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/branch-fix-cloudflare-scheduled-cpu-targeted-slot-recovery-20261227-70c14dd0` | `70c14dd0a554adba2af7364570ea7e60f085a48c` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/pr-1493-fix-separate-cloudflare-analytics-token-20261227-ed952e72` | `ed952e725b6b13c6f127389cf5aaeb5721ab8eb6` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/exact-cron-observability-v1-bbdaf883` | `bbdaf883881ab8a790d99e1d748eeb42417b39ba` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/pr-1489-targeted-cron-empty-slot-retry-f39c6a9a` | `f39c6a9abf06c07e69153ce5429218eaf3314e85` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/pr-1464-profile-a-release-marker-retry-4f6f2acb` | `4f6f2acb54c94d8a0bdb9acd3dc74f658ad06315` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/pr-1463-profile-a-promotion-retry-c9a8404a` | `c9a8404aa66ef904d8dd248ce7c0c6823bbf0f89` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/pr-1500-observability-budget-91061d93` | `91061d93ea087b06d32812f4f84ccd5a218333b9` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/pr-1498-public-readback-title-fix-6a79ae37` | `6a79ae372775969325f238781db4a1b2ad461c19` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/pr-1496-profile-b-deferred-discovery-status-c2aaee50` | `c2aaee5067a016e0fbaf82132422c6271e829a93` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/branch-fix-cloudflare-scheduled-cpu-count-diagnostics-20261227-56a59475` | `56a5947537d6fe26f7753ee7e1ff4a766175061d` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/branch-diagnose-cloudflare-scheduled-cpu-count-20261227-5d2421e7` | `5d2421e7aa9d9089633eb989bb451f89cb6806bd` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/branch-fix-cloudflare-cron-cpu-window-partition-20261227-3d784d3e` | `3d784d3eee0c35f4a0ed547674ffc96b0d02226b` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/branch-fix-cloudflare-scheduled-cpu-retry-diagnostics-20261227-52378e9e` | `52378e9e31ce0f94331bb69e480b4d7a6b513e02` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/branch-fix-cloudflare-scheduled-cpu-analytics-retry-20261227-11021bc1` | `11021bc17bf4eca0d5f6c603c9799bc5a02768e7` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/branch-fix-cloudflare-partitioned-cpu-window-retry-20261227-4c66eb7c` | `4c66eb7ceb7ebad8ac20cf9f25a6bc71ba572a0e` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/branch-fix-cloudflare-cpu-partitioned-buffer-diagnostics-20261227-038c53e5` | `038c53e5a69f3970334589d0a061c3e4c1d54bdd` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/branch-fix-cloudflare-partitioned-cpu-window-retry-20261227-3a4ce8c0` | `3a4ce8c0867b404408075d45e61a18de4752c388` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/branch-release-marker-targeted-cpu-recovery-20261227-221d6b9e` | `221d6b9ed33a71b7e893382d5d812e97b79eecab` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/branch-release-marker-targeted-cpu-readback-20261227-f73c7c39` | `f73c7c39d20a4591d0d8ad14fa98d0ed30ccddd8` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/branch-fix-retry-targeted-cpu-slot-read-20261227-5beac6d3` | `5beac6d3537e62b1c5a81dffb91abe1a791e61a3` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/branch-fix-narrow-targeted-cpu-window-20261227-0df9200e` | `0df9200ea8456ad23729bbdcb3c021fbf6b44dbb` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/branch-fix-cloudflare-scheduled-cpu-graphql-ordering-20261227-55e6498d` | `55e6498d355aa841123b38f1fde53fd8b6e773c1` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/pr-1465-profile-a-checkpoint-followup-27bcf0e8` | `27bcf0e8695a04679af4c5dc5491b4d1def8ba27` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/pr-1467-cloudflare-reserve-query-duplicate-e5d25015` | `e5d250155cdfe9eae60559a1b3742c79b3147b5d` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/pr-1468-cron-ingestion-buffer-743d74da` | `743d74da4b4223a9c885d31fd1f40f7d76e183db` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/pr-1469-cron-analytics-retry-40b23561` | `40b235610b384df02aec02b2a9abcc103f052e25` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/pr-1470-cron-analytics-retry-3a29532f` | `3a29532f0ca8729ef0f4e126b29a32455e7b6b61` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/branch-fix-consolidated-heartbeat-0615-1215-20261226-v3-cb6304da` | `cb6304da7970fe5443858bc5a3b0da84ac02d935` | PASS — Git ref exact SHA readback |
+| `archive/recycle-bin/2026-12/branch-fix-consolidated-heartbeat-0615-1215-20261226-v2-545268ac` | `545268acd197a73d5d834860cdfa79cdacaa2f6b` | PASS — Git ref exact SHA readback |
+
+No branch refs changed. No original refs deleted, moved, force-updated or rewritten. No production, Cloudflare, D1/KV, deployment or public Moltbook action.
