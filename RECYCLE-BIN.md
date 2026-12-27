@@ -4537,3 +4537,11 @@ The following original branches remain in the repository but are not recycle-bin
 - `fix/rusty-verification-first-pass-output-budget-20261216` — `83f8983f64f34479c7842bce052db57dd62c7a6c`; PR #561 closed unmerged. Preserve.
 
 **Disposition:** all listed refs are protected, not deleted or archived. Closed-unmerged/no-PR status is not a supersession proof. This inventory does not change code or production. No Worker/Workflow action, D1/KV mutation, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+
+# Protected-branch review audit — 2026-12-27T06:04:51Z
+
+- Reviewed eight further unregistered branches; **none archived** because no exact merged successor was established.
+- `fix/rusty-256-purpose-output-caps-20261215` tip `49dded08f10b2b231dcc51994ec25cfc6e9fe4e3` has no matching PR found. Preserve pending exact ownership/equivalence review.
+- `fix/rusty-combined-gemma-inbox-diversity-20261215` (#451), `fix/rusty-combined-gemma-inbox-diversity-ci-20261215` (#454), `fix/rusty-comment-style-guard-release-ready-20261215` (#437), `fix/rusty-comment-variety-inbox-recovery-20261215` (#446), `fix/rusty-comment-variety-minimal-20261215` (#442), `fix/rusty-comment-voice-clean-20261215` (#465), and `fix/rusty-comment-voice-variety-20261215-v2` (#464) all point to closed-unmerged PR candidates. Some branch tips differ from the PR head; none can be treated as merged or disposable based on title similarity. Preserve all seven pending full history/diff and successor review.
+- Operator handbook and recycle-bin register read before the decision. No branch refs created, deleted or rewritten; no production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
