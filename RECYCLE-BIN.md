@@ -5351,3 +5351,14 @@ Their earlier entries in the 21:38 protected table are superseded. Both original
 The current source branch `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` resolves to `70c14dd0a554adba2af7364570ea7e60f085a48c`. Earlier protection was correct because this tip was two commits beyond PR #1483's merged head `c785e2b23639c9cd61bc684b30c03a4bc389eaf0`. New GitHub compare proves the entire current branch tip is now a strict ancestor of merged PR #1476 head `6ef31a58305229643adb32c43afacbb09c2861f3` (source→#1476 ahead 0 / behind 7). The two audit corrections are therefore already contained in merged release history.
 
 Decision: archive an exact snapshot of the current branch tip; preserve the original branch unchanged. Do not count the older PR #1483 head snapshot as a full snapshot of the current branch. No deletion, move, rewrite, force-update or runtime action.
+
+
+## 2026-12-27T21:16:47Z — PR #1483 branch tail archived and verified after supersession
+
+- **Original branch retained:** `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227`.
+- **Exact current tip:** `70c14dd0a554adba2af7364570ea7e60f085a48c`.
+- **Supersession evidence:** the entire current branch tip, including the two post-PR #1483 audit corrections, is a strict ancestor of merged PR #1476 head `6ef31a58305229643adb32c43afacbb09c2861f3` (source→#1476 ahead 0 / behind 7).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-cloudflare-scheduled-cpu-targeted-slot-recovery-20261227-70c14dd0`.
+- **Independent verification:** archive ref and original source ref both read back to exact SHA `70c14dd0a554adba2af7364570ea7e60f085a48c`; PASS.
+- The earlier historical PR #1483-head snapshot remains distinct and is not used as the full branch snapshot. No original ref deleted, moved, rewritten or force-updated.
+- No production/runtime, Cloudflare, D1/KV, deployment or public Moltbook action.
