@@ -7,6 +7,10 @@
 - **Planned fix:** add a bounded D1 `batch()` expiry path for joined pending-notification records. Preserve the current 72-hour rule, exact job transition rules, readback-only exclusions, and idempotent state guards. Retain the existing single-record fallback for repository adapters without the batch capability. Add regression coverage proving large stale batches stay within the D1 invocation budget and preserve uncertain reply jobs.
 - **Release status:** investigation and patch work only; no production release yet. Candidate branch is `fix/rusty-bulk-expire-stale-notifications-20261227`, based on release head `d580228a5064a5206d221809a6a737bfd52eb0ca`.
 
+- **Patch:** PR #1453 adds a bounded `D1.batch()` expiry path (up to 200 notifications per batch), bulk-resolves legacy deterministic reply-job IDs, and preserves the existing readback-only reason exclusions. The fallback remains for adapters without batch and bulk job lookup support.
+- **Tests:** full offline suite passed **2,473/2,473** (0 failures); fast PR feedback passed; offline CPU profile passed; first-pass writing regression passed. New regression tests prove a 149-notification expiry is one atomic batch, legacy deterministic reply IDs are found in bulk, and visible-unverified/readback-only reply jobs remain held.
+- **Review state:** PR #1453 head `29a364ebe47a45cb57e44960a1928231037e3a0b` is fully green and ready for merge. No production D1 write/migration or live Worker change has been made.
+
 ## RUSTY-20261227-011 — 2026-12-27T01:35:00Z — key profile-check reuse to exact scheduled wake
 
 - Pass the durable Workflow scheduled slot into each public-action continuation.
