@@ -1,3 +1,12 @@
+## 2026-12-27T12:41:50.973Z UTC — PR #1498 source branch archived; original ref retained
+
+- PR #1498 merged and deployed as Worker version `fcb82935-5c09-46a4-a92e-ee68d69c2a08` at 100%.
+- Exact tested head `6a79ae372775969325f238781db4a1b2ad461c19` is snapshotted at `archive/recycle-bin/2026-12/pr-1498-public-readback-title-fix-6a79ae37`.
+- Original source branch `fix/public-readback-recovery-lane-and-post-titles-20261227` still resolves to the same exact SHA. Archive ref independently read back at the same SHA. No deletion, movement, force-update or rewrite.
+- No open PRs remain. Operational validation is pending natural Profile B 12:45 heartbeat.
+
+---
+
 ## 2026-12-27T12:41:22.614Z UTC — PR #1498 merged and deployed as Worker v477
 
 - PR #1498 merged exact tested head `6a79ae372775969325f238781db4a1b2ad461c19` as merge commit `74826fcd114089ceed6db9891286edf7d74e262a`. Exact-head checks passed: Source CI 2,508/2,508; fast feedback 2,377/2,377; focused regressions 192/192; release approval 11/11; writing, offline verification and offline CPU profile all PASS.
