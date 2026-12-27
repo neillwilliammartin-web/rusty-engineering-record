@@ -3171,7 +3171,7 @@ export async function runHeartbeat(input, ports) {
             editorialReview: draft.editorialReview
           });
         }
-        if (draft.reason === 'ai-post-draft-failed-validation' && validationErrors.length && repairsUsed < 1) {
+        if (!ports.firstPassOnly && draft.reason === 'ai-post-draft-failed-validation' && validationErrors.length && repairsUsed < 1) {
           const nextAttemptAt = nextOfficialCronWake(nowMs);
           const deferred = recreateJob(job, {
             state: 'deferred',
