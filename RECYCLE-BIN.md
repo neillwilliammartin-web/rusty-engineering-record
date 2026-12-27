@@ -5889,3 +5889,21 @@ The 21:47 note's cumulative figure of 80 was not adequately reconciled against d
 ## 2026-12-27T21:50:00Z UTC — correction to incremental SHA-audit scope
 
 A follow-up review of the two cited sections found that the 21:38 section is a protected-original inventory, not a 32-ref archive verification batch. Therefore the earlier statement that 80 archive refs were verified by combining 32 + 48 is withdrawn. The 21:46 section does contain 48 archive-ref rows; those 48 were individually read from GitHub's Git References API and matched the register SHA. The subsequent 21:49 check independently verified a further eight archive refs (also exact matches). **Confirmed in this audit: 56 archive refs, zero mismatches.** This correction supersedes the earlier 80-ref total. No refs changed.
+
+
+## 2026-12-27T21:52:00Z UTC — incremental archive-ref SHA verification (batch 3)
+
+Eight additional archive refs were independently read from GitHub's Git References API and compared to the register: **8/8 exact matches; zero mismatches**. Cumulative verified in the corrected audit: **64 refs** (48 + 8 + 8), with zero mismatches. This is an incremental sample, not a complete audit of all registered archive refs.
+
+| Archive ref | SHA | Result |
+|---|---|---|
+| `archive/recycle-bin/2026-12/pr-1493-fix-separate-cloudflare-analytics-token-20261227-ed952e72` | `ed952e725b6b13c6f127389cf5aaeb5721ab8eb6` | PASS |
+| `archive/recycle-bin/2026-12/pr-1500-observability-budget-91061d93` | `91061d93ea087b06d32812f4f84ccd5a218333b9` | PASS |
+| `archive/recycle-bin/2026-12/pr-1498-public-readback-title-fix-6a79ae37` | `6a79ae372775969325f238781db4a1b2ad461c19` | PASS |
+| `archive/recycle-bin/2026-12/pr-1496-profile-b-deferred-discovery-status-c2aaee50` | `c2aaee5067a016e0fbaf82132422c6271e829a93` | PASS |
+| `archive/recycle-bin/2026-12/branch-fix-cloudflare-scheduled-cpu-count-diagnostics-20261227-56a59475` | `56a5947537d6fe26f7753ee7e1ff4a766175061d` | PASS |
+| `archive/recycle-bin/2026-12/branch-diagnose-cloudflare-scheduled-cpu-count-20261227-5d2421e7` | `5d2421e7aa9d9089633eb989bb451f89cb6806bd` | PASS |
+| `archive/recycle-bin/2026-12/branch-fix-cloudflare-cron-cpu-window-partition-20261227-3d784d3e` | `3d784d3eee0c35f4a0ed547674ffc96b0d02226b` | PASS |
+| `archive/recycle-bin/2026-12/branch-fix-cloudflare-scheduled-cpu-retry-diagnostics-20261227-52378e9e` | `52378e9e31ce0f94331bb69e480b4d7a6b513e02` | PASS |
+
+No refs changed; original refs remain untouched. No production, Cloudflare, D1/KV or public Moltbook action.
