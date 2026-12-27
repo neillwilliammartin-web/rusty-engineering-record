@@ -21,9 +21,42 @@ test('shared daily count adds joined discussions to ordinary comments and notifi
     sharedUsed: 1, sharedPending: 0, sharedUncertain: 0,
     joinedUsed: 27, joinedPending: 2, joinedUncertain: 1,
     profileACommitted: 31, profileBCommitted: 31, profileUnknownCommitted: 31,
-    reserved: 3, limit: 50, remaining: 16, parentStatus: null, parentReason: null, parentRetryAt: null
+    reserved: 3, limit: 50, remaining: 19, parentStatus: null, parentReason: null, parentRetryAt: null
   });
 });
+
+test('combined D1 snapshot subtracts pending and uncertain reservations only once', async () => {
+  const result = await getSharedCommentReplyBudget({
+    async getSharedCommentReplyBudgetSnapshot() {
+      return {
+        sharedCommitted: 12,
+        joinedCommitted: 3,
+        committed: 15,
+        sharedUsed: 9,
+        sharedPending: 2,
+        sharedUncertain: 1,
+        joinedUsed: 2,
+        joinedPending: 1,
+        joinedUncertain: 0,
+        profileACommitted: 8,
+        profileBCommitted: 7,
+        profileUnknownCommitted: 0,
+        limit: 50,
+        snapshotAt: '2026-12-27T01:42:00.000Z'
+      };
+    },
+    async getBudgetSnapshot() {
+      return { status: 'available', committed: 12, pending: 2, uncertain: 1 };
+    }
+  }, '2026-12-27T01:42:00.000Z');
+
+  assert.equal(result.ok, true);
+  assert.equal(result.committed, 15);
+  assert.equal(result.reserved, 4);
+  assert.equal(result.remaining, 35,
+    'pending and uncertain reservations are already included in committed');
+});
+
 
 test('shared daily count fails closed when either durable allowance cannot be read', async () => {
   const result = await getSharedCommentReplyBudget({
