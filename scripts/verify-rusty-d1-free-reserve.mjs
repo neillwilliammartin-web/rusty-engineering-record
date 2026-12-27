@@ -524,10 +524,10 @@ export async function requestScheduledCpuAnalyticsWithRetry(fetchImpl, url, opti
     console.info(
       `[rusty-release] scheduled Cron CPU history ${cpuStart}.. ${cpuUntil} attempt ${attempt}/${maxAttempts}: ${validCount}/${expectedCount} valid rows (${receivedCount} received; ${graphqlErrorCount} GraphQL errors); missing slots: ${missingSlots.join(', ') || 'none'}.`
     );
-    if (graphqlErrorCount === 0 && receivedCount === expectedCount && validCount === expectedCount) {
+    if (graphqlErrorCount === 0 && receivedCount === expectedCount && validCount === expectedCount && missingSlots.length === 0) {
       return response;
     }
-    const incomplete = graphqlErrorCount > 0 || receivedCount < expectedCount || validCount < expectedCount;
+    const incomplete = graphqlErrorCount > 0 || receivedCount < expectedCount || validCount < expectedCount || missingSlots.length > 0;
     if (!incomplete || attempt === maxAttempts) return response;
     await sleep(retryDelayMs);
   }
