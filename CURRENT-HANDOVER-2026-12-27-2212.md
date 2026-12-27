@@ -616,3 +616,15 @@ Continue docs/ from cursor MTUw in another bounded ten-branch batch. Keep all do
 - Preserve closed-unmerged safety observer #964 and CI natural-heartbeat-only safeguard #416. #1487 release-marker/targeted-cpu-readback has one live decision-log commit beyond its archived PR head; protect that tail. #1486 successor is merged for targeted CPU slot recovery; the no-PR marker branch remains a historical exact snapshot.
 - #192, #1462 and #1147 are merged and exact-snapshotted. No new archive refs or original-ref mutations.
 - RECYCLE-BIN.md updated and read back. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
+
+
+## 2026-12-27T22:37:08.375Z UTC — docs/ branch audit, batch 4
+
+- Ten documentation-index branches screened; four PRs confirmed (#1279, #1282, #1284, #1288), six with no exact PR association. All ten have exact existing archive/checkpoint matches.
+- #1284 source branch is two commits ahead of its merged PR head and stays protected. #1279, #1282 and #1288 source branches match their merged PR heads. The #625 source matches its head-2a1d14b2c1 snapshot; a different older snapshot is 12 commits behind. #696 matches its secondary alias snapshot.
+- Added an exact-SHA recovery checkpoint for the #1382 documentation branch at bbfa00ef85b41347a9000dd12f541e528961ed85; source remains one commit ahead of merged PR #1382 and protected. This is not retirement.
+- No original refs changed and no production/public activity.
+
+## Next safe step
+
+Continue the docs/ family using the exact cursor returned by the latest branch search (MjAw). Continue in ten-branch batches, verifying each current source head against its registered snapshots and PR heads. Do not archive or retire any branch with unique tail work.
