@@ -2474,3 +2474,15 @@ Continue root-level `rusty-` after `rusty-first-pass-writing-quality-20261217-v2
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-docs-checkpoint-v143-20261213` with the next ten source branches. Continue exact SHA checks and PR ancestry review; preserve closed-unmerged branches and current tips with unique post-PR commits.
+
+
+## 2026-12-27T23:57:44.964Z UTC — root-level rusty- branch cleanup continuation, batches 10, 12 and 13
+
+- Batch 10 (five community-repair refs): two branches are superseded by merged PR #72 with no unique tail (41 and 25 commits behind respectively); #72 head itself is merged/exact. Two divergent variants (#final and #budget-safe) retained. All five source/archive pairs independently exact.
+- Batch 12 (five community-writing/compact-guidance refs): no-PR community-repair-release-current is 11 commits behind merged #72 with no unique tail, marked superseded. #854 compact-first-pass-guidance merged/exact. #62, #64 and #311 closed unmerged and preserved. All five source/archive pairs independently exact.
+- Batch 13 (five consolidated/CPU refs): #1040 older head is six commits behind merged #1041, no unique tail; marked superseded. #1041, #1043, #289 and #1042 merged/exact. Preserve #1052 closed-unmerged; its head materially diverges from closed-unmerged #1055, so do not collapse them. All five source/archive pairs independently exact.
+- RECYCLE-BIN.md post-action records verified; latest commit: 855cffcde9f1af4857a3c3a21f63d2e992db4935. No new archive refs or original-ref changes.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-cpu-diagnostic-workflow-main-20261223` with the next five refs: `rusty-cpu-diagnostics-main-20261223`, `rusty-cpu-policy-correction-20261223`, `rusty-cpu-preflight-20261210`, `rusty-cron-watchdog-20261217`, `rusty-cross-day-thread-readback-reservation-20261217`. Re-read source/archive refs, PR status and any unique tails; keep closed-unmerged, diagnostics and safety work protected.
