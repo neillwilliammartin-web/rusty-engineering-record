@@ -432,17 +432,20 @@ async function runResearchWorkflowWork({
         envelope: workflowEnvelope
       });
     }
-    if (protectedResearchOutcome.status === 'incomplete') {
-      // An incomplete protected research unit remains durable in the repository.
-      // Release only the envelope pointer so independent notifications can run;
-      // do not mark the unit complete or retry it again in this heartbeat.
+    if (['incomplete', 'deferred'].includes(protectedResearchOutcome.status)) {
+      // Incomplete work retains its active pointer; a budget-deferred unit has
+      // already checkpointed its durable cursor and intentionally ends research
+      // for this wake. In both cases, independent notifications may continue,
+      // but the final same-wake research loop must not select later work.
       protectedResearchIncomplete = true;
-      const releasedResearch = releaseResearchWorkUnitForNotifications(
-        workflowEnvelope,
-        'protected-research-incomplete'
-      );
-      workflowEnvelope = releasedResearch.envelope;
-      protectedResearchDeferredWorkUnit = releasedResearch.deferredWorkUnit;
+      if (workflowEnvelope.workUnit !== null) {
+        const releasedResearch = releaseResearchWorkUnitForNotifications(
+          workflowEnvelope,
+          'protected-research-incomplete'
+        );
+        workflowEnvelope = releasedResearch.envelope;
+        protectedResearchDeferredWorkUnit = releasedResearch.deferredWorkUnit;
+      }
     } else {
       // runResearchWorkflowLoop may have selected the next research unit after
       // completing the protected slice. It has not been started; clearing this
