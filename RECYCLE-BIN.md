@@ -4417,3 +4417,13 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - `fix/rusty-profile-read-and-inspiration-cooldown-final2-20261215` — `51418b2191cf4f42d085dcf34aa4df0bde586ad5`; PR #448 closed unmerged. Keep protected.
 - `fix/rusty-profile-read-and-inspiration-cooldown-final-20261215` — `46770c02569e7615921890d2b905d71b36d1c9a1`; PR #447 closed unmerged. Keep protected.
 - Existing archive/register entries were verified before this note. No new archive ref or source-ref change was required; no production or public activity occurred.
+
+
+# Public-action / readback branch review — 2026-12-27T06:17:00Z
+
+- Confirmed exact existing archive snapshots for `fix/rusty-public-action-state-handoff-20261226` (`9fef2c60f1299071fc12f68fef33fe155280b075`, PR #1428), `fix/rusty-public-profile-readback-20261216` (`751f03037a6ac55c04673da7c311f99a36379a7e`, PR #493), `fix/rusty-public-read-host-fallback-20261216` (`e59543393130dbec823fe3354df2f3aeeef62173`, PR #497), and `fix/rusty-public-readback-reserve-preflight-20261227` (`ee37bf03f72fef43e3200af2db305cdc7749b103`, PR #1458). Each branch tip is contained in its merged PR; archive refs and register entries were verified. Original branches retained.
+- `fix/rusty-public-action-event-ids-20261227` — `5ed85eee4a2c30ef33a7d02902270b5d61c4a1d2`; no matching PR found; keep protected.
+- `fix/rusty-public-queue-notification-reporting-20261227` — `f6c18b3b1b0559125cceeafcf70c248dcdb036ff`; PR #1450 closed unmerged; keep protected.
+- `fix/rusty-public-read-fallbacks-20261215` — `37818ba70f4e97f0f5a466a1ccac7498556a6d30`; PR #444 closed unmerged; keep protected.
+- `fix/rusty-public-write-diagnostics-20261216` — `7f4f8af8ba34059f0e339650a8b6c97ed6d50ec8`; PR #492 merged, but branch tip has 2 commits ahead / 7 behind with distinct executor and unit-test changes; keep protected.
+- No new archive ref or source-ref change was required. No deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
