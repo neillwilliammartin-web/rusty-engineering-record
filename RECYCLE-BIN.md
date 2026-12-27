@@ -8321,3 +8321,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Ten feat/ refs after the first personality/evidence batch screened. Five existing archive refs independently read back at exact current source SHAs: discussion-variety fairness, final one-candidate current-base, first-pass 99% reliability, full-voice variety reliability, and heartbeat-import-v1 current-main (merged PR #1394).
 - Preserve five protected branches: evidence-packet-hardening-main and heartbeat-evidence-hardening (no matching PR); heartbeat-import-v1 #1392 and heartbeat-import-v1-review #1393 (closed unmerged); heartbeat-packet-validator (no matching PR). Existing record also identifies a related #1388 validator PR as closed unmerged and not the same source branch. No unmerged/no-PR branch is treated as retired.
 - No new archive refs; no original refs changed.
+
+
+## 2026-12-27T23:33:00.658Z UTC — candidate/ quota, retries, editorial and release-validator audit (10 branches)
+
+- Ten candidate/ branches screened. Merged PRs: #150, #179, #202, #187, #151, #954, #138 and #709. Closed-unmerged: #956. fix-d1-replay-validation-order has no exact-head PR association and belongs to the registered shared-head alias group.
+- Current source versus PR/registered SHA: durable-notification-comment-retries is two commits ahead of #179; the other nine match their selected PR heads or registered shared-head SHA exactly. Existing archive snapshots cover all ten current tips.
+- Preserve the two-commit notification retry/status tail, the closed-unmerged first-pass question-answering candidate, the shared-head D1 alias group and the 230-commit manual-release-validator history. Other branches retain their unique quota, editorial-feedback, UTC documentation, deferred-post, frozen-runtime test and research-profile diagnostics evidence. No new archive refs.
+- No original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
