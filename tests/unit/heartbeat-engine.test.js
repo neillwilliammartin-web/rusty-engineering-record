@@ -5123,7 +5123,7 @@ test('same-day scheduled-post recovery includes the 09:45 retry for a 09:00 slot
   assert.equal(h.storage.jobs.some(job => job.id === held.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1), true, 'the recovered slot completes after public readback');
 });
 
-test('same-day editorially rejected post remains recoverable beyond the former six-hour window', async () => {
+test('same-day editorially rejected post is terminal beyond the former six-hour window', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
@@ -5193,17 +5193,14 @@ test('same-day editorially rejected post remains recoverable beyond the former s
     }
   });
 
-  assert.equal(draftCalls, 1, 'the slot receives a fresh Gemma draft after the former six-hour cutoff');
-  assert.equal(result.job.id, held.id);
-  assert.equal(result.job.state, 'held');
-  assert.equal(result.job.reason, 'ai-post-writing-quality-rejected');
-  assert.equal(result.job.payload.postSlotRecoveryAttemptCount, 1);
-  assert.notEqual(result.job.reason, 'scheduled-post-slot-expired');
+  assert.equal(draftCalls, 0, 'an editorially rejected public post is never drafted again');
+  assert.equal(h.storage.jobs.find(item => item.id === held.id)?.state ?? held.state, 'held');
+  assert.equal(held.reason, 'ai-post-writing-quality-rejected');
   assert.equal(h.platform.writes.length, 0, 'the failed quality gate never reaches the public writer');
   assert.equal(h.storage.intents.length, 0);
 });
 
-test('previous-day editorial rejection gets one fresh draft within the daily post cap', async () => {
+test('previous-day editorial rejection is terminal while no-draft technical recovery may use the daily post cap', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
@@ -5262,8 +5259,8 @@ test('previous-day editorial rejection gets one fresh draft within the daily pos
   } });
 
   assert.equal(result.status, 'processed', JSON.stringify(result));
-  assert.equal(result.job.id, quality.id, 'the editorially rejected original slot receives the bounded fresh draft');
-  assert.equal(draftCalls, 1, 'only one recovered post is drafted in this heartbeat');
+  assert.equal(result.job.id, provider.id, 'only the no-draft technical failure is eligible for recovery');
+  assert.equal(draftCalls, 1, 'only one no-draft technical recovery is attempted in this heartbeat');
   assert.equal(writingInput.repairAttempt, 0, 'recovery starts a fresh first draft using the current Gemma prompt');
   assert.equal(writingInput.writingBrief.instruction.includes('A joke is optional, not a mandatory format.'), true);
   assert.equal(writingInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('A joke is optional, not a mandatory format.')), true,
@@ -5272,9 +5269,12 @@ test('previous-day editorial rejection gets one fresh draft within the daily pos
   assert.equal(h.platform.writes.length, 1);
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-16'], 5, 'recovery consumes the ordinary daily post allowance');
   assert.equal(h.storage.intents.length, 1, 'the original slot idempotency key creates only one public intent');
-  assert.equal(h.storage.intents.some(intent => intent.id === quality.id), true, 'the recovered editorial slot creates exactly one public intent');
-  assert.equal(h.storage.jobs.some(job => job.id === quality.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1 &&
-    job.payload.postDraftRecoveryPreviousAttemptCount === 1), true, 'the quality-rejected slot records one fresh recovery attempt');
+  assert.equal(h.storage.intents.some(intent => intent.id === provider.id), true, 'the technical recovery creates exactly one public intent');
+  assert.equal(h.storage.intents.some(intent => intent.id === quality.id), false, 'the editorially rejected slot is never resubmitted');
+  assert.equal(h.storage.jobs.some(job => job.id === quality.id && job.state === 'held' && job.reason === 'ai-post-writing-quality-rejected'), true,
+    'the editorially rejected slot remains terminal');
+  assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1), true,
+    'the technical no-draft slot receives one bounded recovery');
   assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'held'), true,
     'the ordinary daily post cap prevents an additional recovery from exceeding five posts');
   assert.equal(over24Hours.state, 'held', 'a previous-day slot older than 24 hours is never recovered');
@@ -5302,7 +5302,7 @@ test('an unreadable saved public intent is held safely instead of risking a dupl
   assert.ok(reads >= 1, 'the durable intent check must be attempted');
 });
 
-test('a failed scheduled-post first pass defers its one repair so a notification reply can run in the same wake', async () => {
+test('a failed scheduled-post first pass is terminal and yields to a notification reply in the same wake', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
@@ -5367,9 +5367,10 @@ test('a failed scheduled-post first pass defers its one repair so a notification
     utcDateCount: 0
   }, ports);
 
-  assert.equal(first.status, 'deferred');
+  assert.equal(first.status, 'held');
   assert.equal(first.job.id, post.id);
-  assert.equal(first.job.nextAttemptAt, '2026-12-11T09:15:00.000Z');
+  assert.equal(first.job.reason, 'ai-post-writing-quality-rejected');
+  assert.equal(first.job.nextAttemptAt, null);
   assert.equal(postDraftCalls, 1);
 
   const second = await engine.runHeartbeat({
@@ -5381,7 +5382,7 @@ test('a failed scheduled-post first pass defers its one repair so a notification
   }, ports);
 
   assert.equal(second.job.id, notification.id);
-  assert.equal(postDraftCalls, 1, 'the post repair must wait for the next official wake');
+  assert.equal(postDraftCalls, 1, 'the rejected post is terminal and is not drafted again');
   assert.equal(h.platform.writes.some(action => action.id === notification.id), true);
   assert.equal(h.platform.writes.some(action => action.id === post.id), false);
 });
