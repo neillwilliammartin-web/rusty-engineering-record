@@ -897,6 +897,7 @@ async function runResearchWorkflowWork({
         leaseExpiresAt: activeRun.leaseExpiresAt
       },
       profileCheckSummary: continuationProfileCheckSummary,
+      workflowHeartbeatState: initialPublicActionOutcome.heartbeatState ?? null,
       commentOnlyContinuation: true,
       runtimeFactory
     });
@@ -1058,6 +1059,7 @@ async function runResearchWorkflowWork({
             leaseExpiresAt: followOnActiveRun.leaseExpiresAt
           },
           profileCheckSummary: continuationProfileCheckSummary,
+          workflowHeartbeatState: followOnHeartbeatState ?? null,
           commentOnlyContinuation: true,
           runtimeFactory
         });
