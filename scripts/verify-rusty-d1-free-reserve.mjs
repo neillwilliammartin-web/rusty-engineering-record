@@ -350,6 +350,8 @@ export const FREE_PLAN_LIMITS = Object.freeze({
   workerCronCpuP95WorkingLimitMs: 10,
   workerCronCpuLookbackHours: 48,
   workerCronCpuIngestionDelayMinutes: 10,
+  workerCronCpuAnalyticsRetryAttempts: 7,
+  workerCronCpuAnalyticsRetryDelayMs: 30_000,
   workflowCpuLookbackHours: 6,
   workflowStepsPerDay: 3_000,
   workflowStepsWorkingLimit: 2_400,
@@ -746,8 +748,9 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   // account-wide Free reserve checks mandatory. When complete unsampled
   // STEP_SUCCESS samples exist, readWorkflowStepCpu still enforces the
   // existing per-step p95 and max thresholds.
-  requireCondition(Array.isArray(cpuGroups) && cpuGroups.length === expectedCronSlots.size,
-    `Cloudflare Rusty Worker CPU history must contain all ${expectedCronSlots.size} expected natural Cron invocations; Free CPU compliance cannot be verified.`);
+  const observedCronSampleCount = Array.isArray(cpuGroups) ? cpuGroups.length : 0;
+  requireCondition(Array.isArray(cpuGroups) && observedCronSampleCount === expectedCronSlots.size,
+    `Cloudflare Rusty Worker CPU history contains ${observedCronSampleCount}/${expectedCronSlots.size} expected natural Cron samples in ${cpuStart}.. ${cpuUntil}; Free CPU compliance cannot be verified.`);
   const aiNeurons = aiGroups.reduce((total, group) =>
     total + safeAnalyticsNumber(group?.sum?.totalNeurons, 'account-wide Workers AI neurons'), 0);
   const workerRequests = requestGroups.reduce((total, group) =>
@@ -1085,7 +1088,8 @@ export function evaluateCloudflareFreeReserve({
   graphqlResponse, workflowResponse, workflowInstancesResponse = null,
   workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart,
   workflowActivatedOn = null,
-  verifiedHistoricalErroredWorkflowInstanceIds = []
+  verifiedHistoricalErroredWorkflowInstanceIds = [],
+  scheduledCpuAnalyticsAttempts = 1
 }) {
   const from = Date.parse(since);
   const to = Date.parse(until);
@@ -1180,6 +1184,7 @@ export function evaluateCloudflareFreeReserve({
     accountWideWorkersRequests: workerRequests,
     freeWorkersRequestsPerDay: FREE_PLAN_LIMITS.workersRequestsPerDay,
     scheduledCpuSampleCount,
+    scheduledCpuAnalyticsAttempts,
     scheduledCpuWindow,
     scheduledCpuMedianMs,
     scheduledCpuP95Ms,
@@ -1230,11 +1235,19 @@ export async function runCloudflareFreeReserveCheck({
   accountId,
   fetchImpl = fetch,
   now = new Date(),
-  workflowActivatedOn = null
+  workflowActivatedOn = null,
+  analyticsRetryAttempts = FREE_PLAN_LIMITS.workerCronCpuAnalyticsRetryAttempts,
+  analyticsRetryDelayMs = FREE_PLAN_LIMITS.workerCronCpuAnalyticsRetryDelayMs,
+  sleepImpl = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
 } = {}) {
   requireCondition(typeof token === 'string' && token.trim(), 'CLOUDFLARE_API_TOKEN is required.');
   requireCondition(typeof accountId === 'string' && accountId.trim(), 'CLOUDFLARE_ACCOUNT_ID is required.');
   requireCondition(typeof fetchImpl === 'function', 'fetch implementation is required.');
+  requireCondition(Number.isSafeInteger(analyticsRetryAttempts) && analyticsRetryAttempts >= 1,
+    'Cloudflare CPU analytics retry attempts must be a positive integer.');
+  requireCondition(Number.isSafeInteger(analyticsRetryDelayMs) && analyticsRetryDelayMs >= 0,
+    'Cloudflare CPU analytics retry delay must be a non-negative integer.');
+  requireCondition(typeof sleepImpl === 'function', 'Cloudflare CPU analytics retry sleep implementation is required.');
   const date = new Date(now);
   requireCondition(Number.isFinite(date.getTime()), 'Free-reserve check requires a valid current timestamp.');
   const since = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())).toISOString();
@@ -1250,14 +1263,36 @@ export async function runCloudflareFreeReserveCheck({
     Authorization: 'Bearer ' + token.trim(),
     'Content-Type': 'application/json'
   };
-  const graphqlResponse = await requestCloudflareJson(fetchImpl, CLOUDFLARE_API_BASE + '/graphql', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      query: ACCOUNT_ANALYTICS_QUERY,
-      variables: { accountTag: accountId.trim(), start: since, end: until, cpuStart, cpuUntil, workflowCpuStart }
-    })
-  }, 'account analytics');
+  const expectedCronSampleCount = expectedNaturalCronSlots(cpuStart, cpuUntil).size;
+  let graphqlResponse;
+  let scheduledCpuAnalyticsAttempts = 0;
+  for (let attempt = 1; attempt <= analyticsRetryAttempts; attempt += 1) {
+    scheduledCpuAnalyticsAttempts = attempt;
+    graphqlResponse = await requestCloudflareJson(fetchImpl, CLOUDFLARE_API_BASE + '/graphql', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        query: ACCOUNT_ANALYTICS_QUERY,
+        variables: { accountTag: accountId.trim(), start: since, end: until, cpuStart, cpuUntil, workflowCpuStart }
+      })
+    }, 'account analytics');
+
+    const accounts = graphqlResponse?.data?.viewer?.accounts;
+    const cronSamples = Array.isArray(accounts) && accounts.length === 1
+      ? accounts[0]?.workersInvocationsScheduled
+      : null;
+    const hasGraphqlErrors = graphqlResponse?.errors != null &&
+      (!Array.isArray(graphqlResponse.errors) || graphqlResponse.errors.length > 0);
+    // Cloudflare analytics can briefly under-report older scheduled invocations.
+    // Retry only a valid, single-account response with fewer samples than the
+    // exact 48-hour schedule requires. Extra rows, GraphQL errors, missing
+    // structures and duplicate/wrong slots are not hidden by this retry.
+    if (hasGraphqlErrors || !Array.isArray(cronSamples) ||
+      cronSamples.length >= expectedCronSampleCount || attempt === analyticsRetryAttempts) {
+      break;
+    }
+    await sleepImpl(analyticsRetryDelayMs);
+  }
   const workerSettingsResponse = await requestCloudflareJson(fetchImpl,
     CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
       '/workers/scripts/rusty-moltbook-live/settings',
@@ -1339,7 +1374,8 @@ export async function runCloudflareFreeReserveCheck({
   return evaluateCloudflareFreeReserve({
     graphqlResponse, workflowResponse, workflowInstancesResponse,
     workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart,
-    workflowActivatedOn, verifiedHistoricalErroredWorkflowInstanceIds
+    workflowActivatedOn, verifiedHistoricalErroredWorkflowInstanceIds,
+    scheduledCpuAnalyticsAttempts
   });
 }
 
