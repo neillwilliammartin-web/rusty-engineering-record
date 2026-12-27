@@ -7987,3 +7987,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - #1310 closed-unmerged but shares exact final source SHA with merged #1311; both original identities and snapshots retained. #710/#1296/#930/#712 merged; #733/#282 closed-unmerged; #1417 closed-unmerged intermediate superseded by merged #1419; #1419 merged. Existing snapshots match current source tips.
 - Current branch vs PR-head comparisons: comment-readback-consistency (#710) is +1; comment-starvation-legacy-candidate-and-readback (#1296) is +1. Both later current tips have separate exact archive snapshots; retain original refs. The other eight branches match PR heads exactly.
 - No new archive refs, original-ref changes, or production/public activity.
+
+
+## 2026-12-27T23:28:00Z UTC — sync/ CPU gates, expression tests and release parity audit (10 branches)
+
+- Ten sync/ branches screened. Merged PRs: #986, #529, #979, #1015, #526, #527 and #966. Closed-unmerged: #965, #977 and #1020.
+- All ten current source tips match their selected PR heads exactly (10/10). Existing exact archive snapshots are registered for all ten; no new archive refs required.
+- Preserve closed-unmerged CPU profile, post-activation CPU gate and second parity candidate as historical evidence; closure is not merge approval. The merged rollback-guard and release-trigger changes remain historical records only; manual-only rollback policy stays in force. No original ref changed.
+- No original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
