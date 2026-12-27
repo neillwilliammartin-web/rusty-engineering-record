@@ -8224,3 +8224,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Preserve no-PR `fix/rusty-live-comment-cooldown-inbox-retry-20261215`; closed-unmerged #386/#383 live-voice discovery branches; closed-unmerged #439 `fix/rusty-load-held-scheduled-posts-20261215`; and closed-unmerged #566 `fix/rusty-moltbook-recovery-discovery-20261216`.
 - Preserve post-merge tails despite their exact snapshots: #381's current branch tip adds two test-fixture commits beyond its merged PR head; #536's current tip adds two code/test commits beyond its merged PR head, with later #564 superseding the parser variant but not establishing that all tail work is obsolete. Original refs remain intact.
 - No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:29:43.547Z UTC — remaining Workflow completion, CPU and failure-ledger branch audit, batch 27 (4 branches)
+
+- Four remaining `fix/workflow-*` refs screened. Three existing archive snapshots independently read back at exact source SHAs: `fix/workflow-completion-cap-and-comment-diagnostics-20261224` (shared exact commit with archived consolidated candidate; no PR), merged #1003 `fix/workflow-cpu-telemetry-status-20261222`, and #1111 `fix/workflow-finalization-evidence-v355-20261223` (closed unmerged, superseded/consolidated into #1110).
+- Preserve `fix/workflow-failure-ledger-20261224` at `9d352f36dadec6528c35ff420f9b90987002139f`: four commits ahead of release branch with unique failure-reporting and lease-preservation implementation/tests; no PR found. Retain for review, do not archive or deploy by assumption.
+- No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
