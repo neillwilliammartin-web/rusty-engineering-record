@@ -1700,9 +1700,11 @@ export function formatHeartbeatReport(report) {
     : ['- No deferred worker steps recorded.']));
   const discoverySources = report.workflowSummary?.discussionSourceDiagnostics;
   if (Array.isArray(discoverySources) && discoverySources.length) {
-    const sourceSummary = discoverySources.slice(0, 7).map(item =>
-      `${item.source ?? 'unknown'}=${item.status ?? 'unknown'} (${Number.isSafeInteger(item.itemCount) ? item.itemCount : 0})${item.reason ? ` [${item.reason}]` : ''}`
-    );
+    const sourceSummary = discoverySources.slice(0, 7).map(item => {
+      const detailCode = item.reason ?? item.errorCode ?? item.failureCategory;
+      const detailStatus = Number.isSafeInteger(item.errorStatus) ? ` ${item.errorStatus}` : '';
+      return `${item.source ?? 'unknown'}=${item.status ?? 'unknown'} (${Number.isSafeInteger(item.itemCount) ? item.itemCount : 0})${detailCode ? ` [${detailCode}${detailStatus}]` : ''}`;
+    });
     lines.push(`- Protected discussion discovery sources: ${sourceSummary.join('; ')}.`);
   } else if (report.workflowSummary?.workProfile === 'b') {
     lines.push('- Protected discussion discovery source-by-source results: NOT RECORDED in this heartbeat.');
