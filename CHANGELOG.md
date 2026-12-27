@@ -1,3 +1,15 @@
+## RUSTY-20261227-015 — 2026-12-27T01:41:00Z — preserve v457 continuation carry
+
+- Preserve the deployed continuation profile-check summary across every durable public-action continuation.
+- Keep the exact scheduled wake slot key from the current release so same-wake continuations reuse the profile check and later wakes refresh it.
+- Do not replace the existing workflow-instance continuation state with an older branch version.
+
+## RUSTY-20261227-016 — 2026-12-27T01:42:00Z — count reserved comment capacity once
+
+- Pending and uncertain reservations are already included in each durable ledger's committed total.
+- Keep reserved amounts visible as diagnostics, but subtract the committed total only once when calculating remaining shared capacity.
+- Queue-depth planning continues to subtract jobs that have not yet consumed a reservation.
+
 ## RUSTY-20261227-014 — 2026-12-27T01:40:00Z — bounded queue recovery and source-freshness safeguards
 
 - Bound notification expiry to three records per sync/selection step; leave remaining expired inbox records for later natural heartbeats and keep them out of reply drafting.
