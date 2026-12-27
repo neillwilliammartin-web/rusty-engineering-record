@@ -761,6 +761,18 @@ function makeRepository() {
     jobs,
     async getNotificationPageCursor() { return pageCursor; },
     async setNotificationPageCursor(value) { pageCursor = value; return true; },
+    async getBudgetSnapshot(bucket) {
+      return bucket === 'notificationReplies'
+        ? { status: 'available', committed: 0, remaining: 15, limit: 15 }
+        : { status: 'available', committed: 0, pending: 0, uncertain: 0, remaining: 50, limit: 50 };
+    },
+    async getCommunityActionBudgetSnapshot() {
+      return {
+        status: 'available',
+        available: true,
+        buckets: { ordinary_comment: { committed: 0, pending: 0, uncertain: 0, used: 0 } }
+      };
+    },
     async getNotificationScanCursor() { return scanCursor; },
     async setNotificationScanCursor(value) { scanCursor = value; return true; },
     async getNotificationCommentPageState(postId) { return structuredClone(commentPageStates.get(postId) ?? null); },
