@@ -244,7 +244,9 @@ function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, i
               workUnit: {
                 ...workUnit,
                 completed: !incompleteResearch,
-                ...(deferredRssFeedId && workUnit.kind === 'rss-feed' ? { deferredRssFeedId } : {})
+                ...(deferredRssFeedId && workUnit.kind === 'rss-feed'
+                  ? { deferredRssFeedId: workUnit.recordId.slice(workUnit.recordId.indexOf(':') + 1) }
+                  : {})
               },
               subrequestBudgetSnapshot: currentSnapshot,
               ...(researchMetrics && typeof researchMetrics === 'object' ? researchMetrics : {})
