@@ -1,3 +1,15 @@
+## 2026-12-27 01:28 UTC — profile-check continuation fix confirmed live
+
+- **Release:** PR #1443 merged as `01fbfa3fc048552ac9cc93ced71c58d97cbee7fb`. Controlled release run #52037535132 passed its staging/supersede, isolated CPU-profile and validate/deploy jobs. Cloudflare read-only verification confirms Worker v457 (`a6cedfaa-a291-40b3-98e3-bed0a1455756`) at 100%; deployment `c8e5d6a9-ebed-4e91-beb9-b4fde0d3a454`, created 01:24:52Z.
+- **Fix:** the Workflow now carries the latest successful profile-check summary from the first continuation into the next same-heartbeat continuation. This prevents a redundant profile GET and the request-budget exhaustion observed in natural heartbeat `rusty-online-20261227011500000`. No request budget increase or additional GET was introduced.
+- **Candidate hygiene:** PR #1442 was closed unmerged because the release branch advanced and it became a stale/conflicted duplicate. Its branch is retained; no ref deletion. PR #1443 is the merged source of truth.
+- **Important timing:** v457 deployed at 01:24:52Z, after the 01:15 heartbeat. It has not yet been validated by a natural heartbeat. The next natural Profile B wake is 01:45 UTC; monitor it, then Profile A at 02:15 UTC.
+- **Still outstanding:** publishing queue throughput and challenge-safe publication; pending notification reply (GET-only verification remains due around 01:46:03Z); RSS cursor/selected-work-unit alignment (Profile B cursor should still retry `federal-reserve-press`); and rendered green Moltbook Verified badge proof. A successful release is not proof those operational outcomes have passed.
+- **Safety:** no manual heartbeat, synthetic activity, challenge replay, duplicate POST, production D1 write/migration, paid service, Worker restart/pause, automatic rollback, Cron/binding/model/cap/secret change. No Firecrawl/TinyFish metered verification.
+
+
+---
+
 # Current production snapshot — 27 December 2026, 01:25 UTC
 
 **Production: RELEASED; operational acceptance PENDING.** Worker `rusty-moltbook-live` **v457 at 100% traffic**; version `a6cedfaa-a291-40b3-98e3-bed0a1455756`; deployment `c8e5d6a9-ebed-4e91-beb9-b4fde0d3a454`; bundle SHA-256 `a2060b42d98b193bb40d81a6dd785d413b45f4abfa3ead373f109bc39326bb15`. Release commit `01fbfa3fc048552ac9cc93ced71c58d97cbee7fb`. PR #1443 merged from tested head `70188354c5688289286081b1f712699dd0218492`; controlled release run #52037535132 succeeded at 01:24:54 UTC. PR #1441 RSS fix remains included in production lineage and was released in v455. Cron `15,45 * * * *` unchanged; Workflow binding enabled and existing Workflow resource reused; live-test mode false; public actions enabled. Automatic rollback remains disabled; v455 is retained as the manual emergency reference.
