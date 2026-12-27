@@ -1279,9 +1279,9 @@ test('Profile B creates its own seven-source plan beside a saved Profile A plan 
   assert.equal(profileBPlan.workProfile, 'b');
   assert.equal(profileBPlan.sources.length, 7);
   assert.deepEqual(profileBPlan.sources.slice(0, 5).map(source => source.sourceId), [
-    'posts:new', 'posts:hot', 'posts:rising', 'search:broad', 'search:agent-improvement'
+    'posts:new', 'posts:hot', 'posts:rising', 'submolt:agents', 'submolt:consciousness'
   ]);
-  assert.equal(profileBPlan.sources.slice(5).every(source => source.type === 'submolt'), true);
+  assert.equal(profileBPlan.sources.slice(5).every(source => source.type === 'search'), true);
   assert.deepEqual(observedUnit, {
     kind: 'discussion-source',
     recordId: profileBScanId + ':posts:new'
@@ -1531,6 +1531,7 @@ test('Profile B resumes a persisted seven-source plan with protected community f
   const repository = {
     async getSchedule() { return now; },
     async getResearchRecord(id) { return id === plan.id ? structuredClone(plan) : null; },
+    async saveResearchRecord(record) { return record; },
     async getNextJoinedConversationWorkUnit() { return null; },
     async getNextDiscussionCandidateWorkUnit() { return null; },
     async listRecentPublicComments() { return []; },
