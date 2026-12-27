@@ -1698,6 +1698,15 @@ export function formatHeartbeatReport(report) {
   lines.push(...(deferredWork.length
     ? deferredWork.map(item => `- ${item.description ?? 'Work was deferred.'} (reason code: ${item.reason ?? 'unspecified'})${item.jobId ? ` (job ${item.jobId})` : ''}`)
     : ['- No deferred worker steps recorded.']));
+  const discoverySources = report.workflowSummary?.discussionSourceDiagnostics;
+  if (Array.isArray(discoverySources) && discoverySources.length) {
+    const sourceSummary = discoverySources.slice(0, 7).map(item =>
+      `${item.source ?? 'unknown'}=${item.status ?? 'unknown'} (${Number.isSafeInteger(item.itemCount) ? item.itemCount : 0})${item.reason ? ` [${item.reason}]` : ''}`
+    );
+    lines.push(`- Protected discussion discovery sources: ${sourceSummary.join('; ')}.`);
+  } else if (report.workflowSummary?.workProfile === 'b') {
+    lines.push('- Protected discussion discovery source-by-source results: NOT RECORDED in this heartbeat.');
+  }
   lines.push('', 'PUBLIC ACTION READBACK EVIDENCE');
   const publicActionReadbacks = Array.isArray(report.publicActionReadbacks) ? report.publicActionReadbacks : [];
   lines.push(...(publicActionReadbacks.length
