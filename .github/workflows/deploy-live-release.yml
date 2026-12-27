@@ -821,17 +821,19 @@ jobs:
           echo "workflow_version_id=$workflow_version_id" >> "$GITHUB_OUTPUT"
           echo "Refreshed the existing Rusty Workflow class version $workflow_version_id while preserving resource $workflow_id."
 
-      - name: Verify Workflow resource registration while the old Worker remains live
+      - name: Verify refreshed Workflow version registration while the old Worker remains live
         shell: bash
         env:
           STAGE_VERSION_ID: ${{ steps.stage_version.outputs.version_id }}
           WORKFLOW_ID: ${{ steps.workflow_registration.outputs.workflow_id }}
+          WORKFLOW_VERSION_ID: ${{ steps.workflow_registration.outputs.workflow_version_id }}
+          PREVIOUS_WORKFLOW_VERSION_ID: ${{ steps.workflow_preflight.outputs.previous_workflow_version_id }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
           set -euo pipefail
-          [[ "$WORKFLOW_ID" =~ ^[a-f0-9-]{36}$ ]] || {
-            echo "::error::The exact Workflow resource ID is unavailable after registration."
+          [[ "$WORKFLOW_ID" =~ ^[a-f0-9-]{36}$ && "$WORKFLOW_VERSION_ID" =~ ^[a-f0-9-]{36}$ ]] || {
+            echo "::error::Exact Workflow resource/version IDs are unavailable after refresh."
             exit 1
           }
           root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID"
@@ -850,6 +852,38 @@ jobs:
               .result.instances.waiting, .result.instances.unknown,
               .result.instances.waitingForPause, .result.instances.rollingBack] | all(. == 0))
           ' <<< "$workflow" >/dev/null
+          versions="$(curl --fail --silent --show-error -H "$auth" "$root/workflows/rusty-research-workflow/versions?per_page=1")"
+          jq -e --arg version "$WORKFLOW_VERSION_ID" '.success == true and .result[0].id == $version' <<< "$versions" >/dev/null
+          workflow_version="$(curl --fail --silent --show-error -H "$auth" "$root/workflows/rusty-research-workflow/versions/$WORKFLOW_VERSION_ID")"
+          jq -e --arg id "$WORKFLOW_ID" --arg version "$WORKFLOW_VERSION_ID" '
+            .success == true and
+            .result.id == $version and
+            .result.workflow_id == $id and
+            .result.class_name == "RustyResearchWorkflow" and
+            .result.limits.steps == 1024 and
+            .result.default_retention.success_retention == 259200000 and
+            .result.default_retention.error_retention == 259200000
+          ' <<< "$workflow_version" >/dev/null
+          if [[ -n "$PREVIOUS_WORKFLOW_VERSION_ID" ]]; then
+            [[ "$WORKFLOW_VERSION_ID" != "$PREVIOUS_WORKFLOW_VERSION_ID" ]] || {
+              echo "::error::The Workflow version did not advance from the preflight version."
+              exit 1
+            }
+          fi
+          stage_version="$(curl --fail --silent --show-error -H "$auth" "$root/workers/scripts/rusty-moltbook-live/versions/$STAGE_VERSION_ID")"
+          jq -e --arg stage "$STAGE_VERSION_ID" '
+            .success == true and
+            .result.id == $stage and
+            (.result.resources.script.named_handlers | any(.name == "RustyResearchWorkflow"))
+          ' <<< "$stage_version" >/dev/null
+          stage_created="$(jq -er '.result.metadata.created_on' <<< "$stage_version")"
+          workflow_created="$(jq -er '.result.created_on' <<< "$workflow_version")"
+          stage_created_epoch="$(date -u -d "$stage_created" +%s%3N)"
+          workflow_created_epoch="$(date -u -d "$workflow_created" +%s%3N)"
+          (( workflow_created_epoch > stage_created_epoch )) || {
+            echo "::error::The Workflow version was not created after the exact staged Worker class."
+            exit 1
+          }
           deployments="$(curl --fail --silent --show-error -H "$auth" "$root/workers/scripts/rusty-moltbook-live/deployments?per_page=5")"
           jq -e --arg stage "$STAGE_VERSION_ID" '
             .success == true and
@@ -863,7 +897,7 @@ jobs:
             (.result.schedules | length) == 1 and
             .result.schedules[0].cron == "15,45 * * * *"
           ' <<< "$schedules" >/dev/null
-          echo "Verified the exact Workflow resource against the deployed class; the legacy-safe staging Worker remains live at 100 percent and Cron is unchanged."
+          echo "Verified refreshed Workflow version $WORKFLOW_VERSION_ID on resource $WORKFLOW_ID; exact staged class is deployed at 100 percent and Cron is unchanged."
 
       - name: Upload the exact validated candidate as an undeployed Workflow-enabled Worker version
         id: candidate_version
