@@ -1648,3 +1648,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Independent Cloudflare read-only checks showed the actual 07:45:46 record is present in the exact one-minute interval [07:45:00, 07:46:00). Across all 48 rows in the full partition, actual `datetime` lagged `scheduledDatetime` by 0–1 seconds.
 - Decision: narrow each targeted lookup to the exact one-minute interval [scheduledAt, scheduledAt + 1 minute), retain exact scheduled-minute matching, chronological ordering, and up to three zero-match attempts 20 seconds apart. The original 48-hour window, 48/48 per partition, 96/96 total, final timestamp/status/Worker/Cron/CPU validation and all resource/deployment gates remain unchanged. Zero after three reads still fails closed; duplicate or malformed results still fail immediately.
 - This reduces query ambiguity; it does not substitute connected-tool data, widen acceptance, fabricate rows or change production runtime.
+
+
+## 2026-12-27T09:46:51.159Z — separate read-only Account Analytics credential required for Cron evidence
+
+- Controlled release #52089752024 returned 47/48 scheduled Cron rows; the exact missing-slot query returned zero on all three reads. The next run #52089212393 returned zero rows for the exact one-minute slot on all three reads. Independent Cloudflare read-only context returns the actual row and full 48/48 partition. This confirms the GitHub release credential's analytics view is incomplete; it does not prove which permission/scope is missing.
+- Decision: stop re-querying the same credential and separate the read-only Cloudflare Account Analytics credential from the deployment/D1 credential. The reserve verifier will require `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN`, and the workflow will fail clearly before the CPU gate if it is absent. The deployment token remains unchanged for Worker deployment and D1 inventory.
+- The new token must be account-owned, scoped to the full Rusty account, with only `Account Analytics: Read`. No write permission is needed. The new secret is not stored in source control and must be added by the owner in GitHub Actions secrets.
+- The reserve-verifier script is excluded from the automatic release path filter; this credential wiring PR will not itself trigger production release. A separate owner-merged marker is required after the new secret is present.
+- The strict 96/96, CPU, D1/Free reserve, no-write, idle, staging, promotion and final readback gates remain unchanged.
