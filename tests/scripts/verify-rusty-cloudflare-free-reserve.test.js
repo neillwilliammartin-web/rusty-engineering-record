@@ -2085,18 +2085,33 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
 
 test('reads current-day instances only for the expected active Rusty Workflow', async () => {
   const calls = [];
+  const analytics = graphqlResponse({
+    workflowCpuRequestsPerGroup: 45,
+    workflowCpuEventType: 'worker_rpc'
+  });
+  let scheduledQueryIndex = 0;
   const fetchImpl = async (url, options) => {
     calls.push({ url, options });
-    const body = url.endsWith('/graphql')
-      ? graphqlResponse({
-        workflowCpuRequestsPerGroup: 45,
-        workflowCpuEventType: 'worker_rpc'
-      })
-      : url.endsWith('/settings')
-        ? workerSettingsResponse()
-        : url.includes('/instances?')
-          ? workflowInstancesResponse([completeInstance(1)])
-          : activeRustyWorkflow();
+    if (url.endsWith('/graphql')) {
+      const request = JSON.parse(options.body);
+      if (request.query.includes('workersInvocationsScheduled')) {
+        const allGroups = analytics.data.viewer.accounts[0].workersInvocationsScheduled;
+        const groups = allGroups.slice(scheduledQueryIndex * 48, (scheduledQueryIndex + 1) * 48);
+        scheduledQueryIndex += 1;
+        return new Response(JSON.stringify({
+          errors: null,
+          data: { viewer: { accounts: [{ workersInvocationsScheduled: groups }] } }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify(analytics), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    const body = url.endsWith('/settings')
+      ? workerSettingsResponse()
+      : url.includes('/instances?')
+        ? workflowInstancesResponse([completeInstance(1)])
+        : activeRustyWorkflow();
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -2108,10 +2123,10 @@ test('reads current-day instances only for the expected active Rusty Workflow', 
     fetchImpl,
     now: new Date(until)
   });
-  assert.equal(calls.length, 5);
-  assert.match(calls[4].url, /\/workflows\/rusty-research-workflow\/instances\?per_page=100/);
-  assert.match(calls[4].url, /date_start=2026-12-22/);
-  assert.match(calls[4].url, /date_end=2026-12-22/);
+  assert.equal(calls.length, 6);
+  assert.match(calls[5].url, /\/workflows\/rusty-research-workflow\/instances\?per_page=100/);
+  assert.match(calls[5].url, /date_start=2026-12-22/);
+  assert.match(calls[5].url, /date_end=2026-12-22/);
   assert.equal(result.accountWideWorkflowInstancesToday, 1);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 49);
   assert.equal(result.scheduledCpuBaselineOnly, true);
