@@ -7158,3 +7158,23 @@ The earlier protected-list bullet at line 5275 described docs/rusty-1141-heartbe
 - PR associations: #1079 (merged), #1078 (closed-unmerged), #1081 (closed-unmerged), #1097 (merged), #1102 (closed-unmerged), #1103 (merged on the v354 ...23b branch), #1101 (closed-unmerged on the separate v354 ...23 branch), and #1109 (merged). The two v356 checkpoint/handover branches have no PR association confirmed.
 - Preserve the closed-unmerged branches #1078, #1081, #1102 and #1101; also retain the two no-PR v356 records pending proof of supersession. The merged #1079, #1097, #1103 and #1109 branches are exact-snapshotted. No new archive refs or original-ref changes.
 - No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:47:17.336Z UTC — docs/ branch audit batch 8 (read-only)
+
+Ten further docs/ branches were screened:
+
+| Branch | PR / current disposition |
+|---|---|
+| docs/record-v279-notification-budget-release-20261218 | PR #748 merged; exact archive verified. |
+| docs/record-v354-step-count-correction-merge-20261223 | PR #1108 merged; exact archive verified. |
+| docs/recycle-bin-19th-archive-20261224 | PR #1163 closed unmerged; live source equals exact PR head and archive snapshot. Preserve original. |
+| docs/recycle-bin-21-archive-ledger-20261224 | No matching PR; exact archive verified. |
+| docs/recycle-bin-33-ref-ledger-20261224 | PR #1168 merged; exact archive verified. |
+| docs/recycle-bin-33-ref-reconciliation-20261224 | PRs #1173 and #1174 merged, #1169 closed unmerged; current tip is 5 commits beyond #1174, 9 beyond #1173, and 23 ahead / 4 behind #1169. Exact current archive snapshot matches; protect this unique history. |
+| docs/recycle-bin-35-ref-clean-final-20261224 | PR #1170 merged; exact archive verified. |
+| docs/recycle-bin-35-ref-ledger-20261224 | PR #1171 closed unmerged; live source equals exact PR head and archive snapshot. Preserve original. |
+| docs/recycle-bin-46-ref-index-20261224 | PR #1179 merged; exact archive verified. |
+| docs/recycle-bin-49-ref-index-20261224 | PR #1182 merged; exact archive verified. |
+
+All ten existing archive/source comparisons passed: **10/10 identical, zero mismatches**. Closed-unmerged #1163/#1171 remain preserved. Protect the unique live tail on the #1169/#1173/#1174 shared branch. No new archive refs were created and no original refs changed or deleted.
