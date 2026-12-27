@@ -2681,6 +2681,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           : workUnit.kind === 'rss-feed'
             ? Boolean(rssFeedScan && (rssFeedScan.status !== 'deferred' || rssFeedDeferredForCheckpoint))
             : summary.discussionDiscoveryCompleted === true,
+      ...(workUnit.kind === 'discussion-candidate' && summary.discussionCandidatesDeferred > 0
+        ? { deferred: true, deferredReason: summary.discussionCandidateDeferredReason }
+        : {}),
       ...(rssFeedDeferredForCheckpoint ? { deferredRssFeedId: rssFeedId } : {})
     };
   }
