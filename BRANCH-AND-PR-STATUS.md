@@ -1,3 +1,20 @@
+# Branch / PR status — 27 December 2026, 08:27 UTC
+
+**Production source/release line:** `rusty-production-release-20261211`; current deployed source commit `b75a21a8870481b2482b6af759d88792117f3cc1` (PR #1460 merge).
+
+**Production:** Worker v471, version `c70ceabc-5787-4002-b9e1-24e62c4aa582`, deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`, 100% traffic. Workflow version `41cb83b3-14f8-4460-b7c0-1d97fe11614c`. Cron unchanged.
+
+**PR inventory:** GitHub open-PR search returned **zero open PRs** at 2026-12-27T08:27:28Z. No active code candidate. Do not create a parallel candidate. If the Profile A research/checkpoint investigation proves a defect, build one consolidated candidate against the current production source line and exact-head validate it.
+
+**Housekeeping:** recycle-bin register last checked at 2026-12-27T08:27:28Z; no new eligible archive candidate. Preserve original refs, active production history, recovery/diagnostic work and any unique in-flight evidence. Archive only exact-SHA snapshots for clearly merged, superseded or duplicate work.
+
+**Operational status:** 08:15 Profile A FAIL / completed-with-holds; PR #1460 final-state fix still proven; Cron CPU 4 ms; research incomplete after one step for second consecutive Profile A heartbeat; public writes 0. Next natural checks 08:45 B and 09:15 A.
+
+Current handover: [CURRENT-HANDOVER-2026-12-27-0827.md](CURRENT-HANDOVER-2026-12-27-0827.md).
+
+---
+
+# Historical branch and PR snapshots
 # Branch / PR status — 27 December 2026, 00:36 UTC
 
 **Production release branch:** `rusty-production-release-20261211`; current release head `9e3bf90e1e4a370251e1dcdb458c07f791f16298`. Worker v453 is deployed at 100%; controlled release #52031707448 succeeded.
