@@ -5267,3 +5267,15 @@ Compared the eight protected refs listed in the 21:22Z inventory against `rusty-
 | `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` | 115 | 2 |
 
 This confirms the conservative decision: retain these original refs as protected historical/follow-up work. Do not archive or rewrite them until the branch-only commits have been individually reconciled with main/release and their evidence or tests are preserved elsewhere. No refs changed.
+
+
+## 2026-12-27T21:14:51Z — pre-archive audit: four branches fully contained in merged PR #1476
+
+Exact branch-tip reads matched the four SHAs below. For each, GitHub compare with the merged PR #1476 head `6ef31a58305229643adb32c43afacbb09c2861f3` returned source→merged ahead 0 / behind respectively 34, 37, 34 and 9. Thus every commit on each branch is already contained in the merged #1476 history; none has a unique post-merge tail. This is the supersession evidence. Plan: add exact-SHA archive snapshots only, preserve original refs unchanged, independently read back both refs, then register results. No source ref mutation or runtime action.
+
+| Original branch | Exact tip SHA | Source→#1476 compare | Planned disposition |
+|---|---|---|---|
+| `diagnostics/cloudflare-release-token-20261227` | `6180f5dd9ad1d3a1de9ced1eae4ebb10f50ba22d` | ahead 0 / behind 34 | Archive-only exact snapshot; retain original |
+| `diagnostics-cloudflare-release-token-20261227` | `95733f823ea4de5bd83d728221f85b9f52d2dfeb` | ahead 0 / behind 37 | Archive-only exact snapshot; retain original |
+| `fix/targeted-cron-cpu-latest-slot-query-20261227` | `ddeb8e1196c8084366bcea2547a98c2f557d214e` | ahead 0 / behind 34 | Archive-only exact snapshot; retain original |
+| `release-marker/targeted-cpu-slot-recovery-20261227` | `d356577bc457870907250f477d609d7aaf03bac1` | ahead 0 / behind 9 | Archive-only exact snapshot; retain original |
