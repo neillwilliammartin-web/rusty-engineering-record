@@ -5481,3 +5481,14 @@ PR #1501's release-marker branch is already registered with its archive snapshot
 PR #1461 is closed/merged. The original branch `fix/profile-a-research-candidate-checkpoint-20261227` independently reads back to the exact merged PR head SHA `7d52b4053a468d825131eb6d47482f09fd94855c`; no later branch-only commits exist. The latest 100-item PR inventory shows no other PR using this branch. Safe disposition: create an archive-only snapshot at the exact SHA and retain the original source ref unchanged.
 
 Planned archive ref: `archive/recycle-bin/2026-12/branch-fix-profile-a-research-candidate-checkpoint-20261227-7d52b405`. Independent archive/source readback follows. No delete, move, rewrite, force-update or production action.
+
+
+## 2026-12-27T21:32:00Z — pre-archive decision: PR #1458 exact merged test snapshot
+
+Decision: archive-only snapshot of `fix/rusty-public-readback-reserve-preflight-20261227` at exact SHA `ee37bf03f72fef43e3200af2db305cdc7749b103`.
+
+Evidence: GitHub reports PR #1458 merged, with the same exact head SHA. A compare from that source SHA to current release base `2973b54d8572ef17714c18c74b250a92eaef9c69` reports source is a strict ancestor (current base is 135 commits ahead, source 0 commits ahead); therefore its test-only state is already included in the release-base history. The change is a test-only addition to `tests/domain/workflow-heartbeat-state.test.js`, covering cumulative per-heartbeat public-action counters; it is historical verification, not current unmerged recovery or release work.
+
+Planned archive ref: `archive/recycle-bin/2026-12/pr-1458-fix-rusty-public-readback-reserve-preflight-20261227-ee37bf03`. After creation, independently read back both source and archive and require exact equality with the SHA above. Original branch ref must remain unchanged. No deletion, move, force-update or rewrite.
+
+Other reviewed PRs remain protected: #1461's current branch tip is 30 commits ahead of the current release base despite the PR's merged flag; #1483 has an additional two-commit branch tail; #1501 is a controlled-release marker and remains protected until its deployment/release evidence is reconciled.
