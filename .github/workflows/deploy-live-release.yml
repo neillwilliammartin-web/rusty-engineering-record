@@ -730,6 +730,7 @@ jobs:
         env:
           STAGE_VERSION_ID: ${{ steps.stage_version.outputs.version_id }}
           WORKFLOW_ID: ${{ steps.workflow_registration.outputs.workflow_id }}
+          WORKFLOW_VERSION_ID: ${{ steps.workflow_registration.outputs.workflow_version_id }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
@@ -754,6 +755,33 @@ jobs:
               .result.instances.waiting, .result.instances.unknown,
               .result.instances.waitingForPause, .result.instances.rollingBack] | all(. == 0))
           ' <<< "$workflow" >/dev/null
+          [[ "$WORKFLOW_VERSION_ID" =~ ^[a-f0-9-]{36}$ ]] || {
+            echo "::error::The exact updated Workflow version ID is unavailable."
+            exit 1
+          }
+          workflow_versions="$(curl --fail --silent --show-error -H "$auth" "$root/workflows/rusty-research-workflow/versions")"
+          jq -e --arg id "$WORKFLOW_ID" --arg version "$WORKFLOW_VERSION_ID" '
+            .success == true and
+            .result[0].id == $version and
+            .result[0].workflow_id == $id and
+            .result[0].class_name == "RustyResearchWorkflow" and
+            .result[0].limits.steps == 1024 and
+            .result[0].default_retention.success_retention == 259200000 and
+            .result[0].default_retention.error_retention == 259200000
+          ' <<< "$workflow_versions" >/dev/null || {
+            echo "::error::The new Workflow version is not the latest exact version or its limits/retention changed."
+            exit 1
+          }
+          workflow_version="$(curl --fail --silent --show-error -H "$auth" "$root/workflows/rusty-research-workflow/versions/$WORKFLOW_VERSION_ID")"
+          jq -e --arg id "$WORKFLOW_ID" --arg version "$WORKFLOW_VERSION_ID" '
+            .success == true and
+            .result.id == $version and
+            .result.workflow_id == $id and
+            .result.class_name == "RustyResearchWorkflow" and
+            .result.limits.steps == 1024 and
+            .result.default_retention.success_retention == 259200000 and
+            .result.default_retention.error_retention == 259200000
+          ' <<< "$workflow_version" >/dev/null
           deployments="$(curl --fail --silent --show-error -H "$auth" "$root/workers/scripts/rusty-moltbook-live/deployments?per_page=5")"
           jq -e --arg stage "$STAGE_VERSION_ID" '
             .success == true and
@@ -889,6 +917,11 @@ jobs:
 
       - name: Verify the live Worker bindings and production Workflow resource
         shell: bash
+        env:
+          WORKFLOW_ID: ${{ steps.workflow_registration.outputs.workflow_id }}
+          WORKFLOW_VERSION_ID: ${{ steps.workflow_registration.outputs.workflow_version_id }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
           set -euo pipefail
           auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
@@ -929,7 +962,21 @@ jobs:
               | length == 1
             )
           ' <<< "$workflows" >/dev/null
-          echo "Verified the existing Worker-level usage_model setting and production D1/AI bindings, Rusty Workflow binding/resource/script/class, intended identity, live-action setting and test mode; account-wide Free reserve checks are separate."
+          jq -e --arg id "$WORKFLOW_ID" '
+            .success == true and
+            ([.result[] | select(.name == "rusty-research-workflow")] | length) == 1 and
+            ([.result[] | select(.name == "rusty-research-workflow")][0].id == $id)
+          ' <<< "$workflows" >/dev/null
+          workflow_versions="$(curl --fail --silent --show-error -H "$auth" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows/rusty-research-workflow/versions")"
+          jq -e --arg id "$WORKFLOW_ID" --arg version "$WORKFLOW_VERSION_ID" '
+            .success == true and
+            .result[0].id == $version and
+            .result[0].workflow_id == $id and
+            .result[0].limits.steps == 1024 and
+            .result[0].default_retention.success_retention == 259200000 and
+            .result[0].default_retention.error_retention == 259200000
+          ' <<< "$workflow_versions" >/dev/null
+          echo "Verified the existing Worker-level usage_model setting and production D1/AI bindings, exact Workflow resource and refreshed version, preserved 1,024-step limit/three-day retention, Rusty Workflow binding, intended identity, live-action setting and test mode; account-wide Free reserve checks are separate."
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
