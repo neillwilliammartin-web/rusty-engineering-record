@@ -1,3 +1,11 @@
+## 2026-12-27T01:23:09Z — decision: reuse the successful profile check across same-heartbeat public-action continuations
+
+- Natural Profile A heartbeat `rusty-online-20261227011500000` completed with zero public actions attempted. The first post-recovery continuation successfully checked the public profile at 01:17:27.611Z; a later continuation repeated the same profile GET and failed at 01:17:54.155Z with `WORKER_SUBREQUEST_BUDGET_EXHAUSTED`.
+- The additional follow-on call used `initialPublicActionOutcome.profileCheckSummary` instead of the more recent `publicActionOutcome.profileCheckSummary`. The initial readback-only recovery had no profile summary, so the successful result from the first continuation was discarded and the profile check was repeated.
+- The old job `thread-6e63ed90-1dd6-462b-8a51-781f6ba630dd` was held for missing/invalid editorial review; no public POST was made for it. New valid discussion jobs remain queued.
+- **Decision:** pass the latest successful `publicActionOutcome.profileCheckSummary` to the follow-on pass, with fallback to the initial summary. Add a regression test where the initial recovery has no profile summary and the first continuation produces one; the follow-on must reuse it.
+- **Safety:** source/tests only until exact-head gates pass. No D1 write/migration, public write, challenge replay, synthetic heartbeat, manual trigger, Worker restart/pause, cap/budget increase, model/secret change or paid service. Reuse the same heartbeat's successful read; do not add a request.
+- **Release target:** one focused candidate on `rusty-production-release-20261211`, only through the existing controlled release workflow. Worker v455 remains live until all gates pass. Profile B's first direct natural RSS test remains 01:45 UTC.
 ## 2026-12-27T00:27:22Z — decision: reconcile the exact v451 public-action event collision and retry through the guarded marker
 
 - Cloudflare instance `rusty-online-20261227001500000` was independently read back: v451, Profile A, binding trigger, 35 steps, one failed public-action step and exact `heartbeat event ID conflict` error.
