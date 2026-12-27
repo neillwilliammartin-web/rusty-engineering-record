@@ -1588,88 +1588,13 @@ function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null
     };
   }
   if (!['held', 'deferred'].includes(job?.state)) return null;
-  const attemptsRecorded = Number(job?.payload?.draftAttemptCount ?? 0);
-  const currentDay = checkedAt.slice(0, 10);
-  const recordedDay = job?.payload?.draftDayUtc;
-  if (job?.payload?.draftOutcome === 'attempt-started') {
-    const startedAt = Date.parse(job.payload?.draftAttemptStartedAt ?? '');
-    const checkedMs = Date.parse(checkedAt);
-    const startedDay = typeof recordedDay === 'string'
-      ? recordedDay
-      : Number.isFinite(startedAt) ? new Date(startedAt).toISOString().slice(0, 10) : null;
-    if (startedDay === currentDay) {
-      if (!Number.isFinite(startedAt) || !Number.isFinite(checkedMs) || checkedMs - startedAt < 25 * 60 * 1000) {
-        return { allowed: false, reason: 'draft-attempt-in-progress', attemptsToday: attemptsRecorded };
-      }
-      // The prior Worker may have crashed during one of its repairs. Its exact
-      // inference count is unknown, so do not risk exceeding today's three-call
-      // budget; the saved notification becomes retryable after UTC reset.
-      return { allowed: false, reason: 'draft-attempt-outcome-unknown-until-next-utc-day', attemptsToday: attemptsRecorded };
-    }
-  }
-  // Older releases mislabelled resource exhaustion and output truncation as
-  // content rejection. These failures were pre-publication and can be retried
-  // after the UTC day changes, but never repeatedly during the exhausted day.
-  const legacyMissingProof = job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
-    job.payload?.draftFailureReason === 'ai-writing-proof-missing';
-  const legacyResourceFailure = job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
-    job.payload?.draftOutcome === 'content-rejected' &&
-    ['ai-daily-neuron-quota-exhausted', 'neuron-budget-reservation-denied', 'exhausted'].includes(job.payload?.draftFailureReason);
-  const legacyOutputLimited = job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
-    job.payload?.draftOutcome === 'content-rejected' &&
-    job.payload?.draftFailureReason === 'ai-response-output-limited';
-  const resourceExhausted = job.reason === NOTIFICATION_DRAFT_RESOURCE_EXHAUSTED_REASON || legacyResourceFailure;
-  const safelyRejectedDraft = job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
-    job.payload?.draftOutcome === 'content-rejected' &&
-    ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'reply-format-check-failed', 'notification-reply-incomplete-or-too-long', 'writing-quality-rejected'].includes(job.payload?.draftFailureReason);
-  // A single migration retry is allowed for v3 saved drafts after the Gemma
-  // provider contract and editorial policy changed. This is not a general
-  // retry: resource exhaustion and deliberate skips remain deferred until safe.
-  const policyUpgradeFailure =
-    (job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
-      job.payload?.draftOutcome === 'content-rejected' &&
-      ['writing-quality-rejected', 'notification-reply-incomplete-or-too-long'].includes(job.payload?.draftFailureReason)) ||
-    (job.reason === NOTIFICATION_DRAFT_RETRYABLE_REASON &&
-      job.payload?.draftOutcome === 'transient-failure' &&
-      ['writing-quality-rejected', 'notification-reply-incomplete-or-too-long'].includes(job.payload?.draftFailureReason)) ||
-    (job.reason === NOTIFICATION_DRAFT_DAILY_CAP_REASON &&
-      ['ai-provider-error', 'TypeError', 'ai-request-failed'].includes(job.payload?.draftFailureReason));
-  // Keep the one-time v5 upgrade narrow: known quality/format failures only,
-  // including the explicitly retryable state; never migrate arbitrary transient
-  // failures, resource exhaustion, expired notifications or uncertain writes.
-  const policyUpgradeRecovery = POLICY_UPGRADE_FROM_VERSIONS.has(job.payload?.draftPolicyVersion) &&
-    job.payload?.draftPolicyRecoveryVersion !== CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION &&
-    policyUpgradeFailure;
-  if (policyUpgradeRecovery) {
-    const attemptsToday = recordedDay === currentDay
-      ? Number(job.payload?.draftAttemptCount ?? 0) : 0;
-    if (!Number.isInteger(attemptsToday) || attemptsToday < 0 ||
-        attemptsToday >= MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY) {
-      return { allowed: false, reason: 'daily-draft-attempt-limit-reached', attemptsToday };
-    }
-    return { allowed: true, reason: 'draft-policy-upgrade-recovery', attemptsToday };
-  }
-  if (job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
-      !legacyMissingProof && !legacyResourceFailure && !legacyOutputLimited && !safelyRejectedDraft) {
-    return { allowed: false, reason: 'draft-content-rejected-terminal', attemptsToday: Number(job.payload?.draftAttemptCount ?? 0) };
-  }
-  if (![NOTIFICATION_DRAFT_RETRYABLE_REASON, NOTIFICATION_DRAFT_DAILY_CAP_REASON].includes(job.reason) &&
-      !legacyMissingProof && !legacyResourceFailure && !legacyOutputLimited &&
-      !resourceExhausted && !safelyRejectedDraft) return null;
-  if (resourceExhausted || legacyOutputLimited) {
-    if (!recordedDay || recordedDay === currentDay) {
-      return { allowed: false,
-        reason: resourceExhausted ? 'resource-exhausted-until-next-utc-day' : 'output-limited-until-next-utc-day',
-        attemptsToday: Number(job.payload?.draftAttemptCount ?? 0) };
-    }
-  }
-  const attemptsToday = recordedDay === currentDay
-    ? Number(job.payload?.draftAttemptCount ?? 0) : 0;
-  if (!Number.isInteger(attemptsToday) || attemptsToday < 0 ||
-      attemptsToday >= MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY) {
-    return { allowed: false, reason: 'daily-draft-attempt-limit-reached', attemptsToday };
-  }
-  return { allowed: true, attemptsToday };
+  // Public reply drafts are first-pass-only. A saved failed/in-progress draft
+  // is never regenerated on a later heartbeat or after a UTC reset.
+  return {
+    allowed: false,
+    reason: 'draft-first-pass-only-terminal',
+    attemptsToday: Number(job?.payload?.draftAttemptCount ?? 0)
+  };
 }
 
 async function pendingNotificationsNeedingRecovery(records, repository, checkedAt) {
@@ -1708,9 +1633,10 @@ async function pendingNotificationsNeedingRecovery(records, repository, checkedA
     // Migrate old retryable draft holds into scheduled deferred work. Only
     // uncertain public submissions/readbacks remain held for duplicate safety.
     if (retry && typeof repository.updateJob === 'function') {
-      if (linkedJob.state === 'held' && retry.reason === 'draft-content-rejected-terminal') {
+      if (['held', 'deferred'].includes(linkedJob.state) &&
+          ['draft-content-rejected-terminal', 'draft-first-pass-only-terminal'].includes(retry.reason)) {
         await repository.updateJob(transitionJob(linkedJob, 'failed', {
-          reason: 'notification-draft-content-rejected-terminal',
+          reason: 'notification-draft-first-pass-only-terminal',
           nextAttemptAt: null
         }));
       } else if (['held', 'deferred'].includes(linkedJob.state) && [
@@ -1839,21 +1765,16 @@ async function saveRejectedDraftMarker({
   const contentRejected = failureKind === 'content';
   const resourceExhausted = failureKind === 'resource';
   const attemptInProgress = failureReason === 'draft-generation-in-progress';
-  const finalForDay = !attemptInProgress && (resourceExhausted ||
-    attemptCount >= MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY);
-  // A transient draft failure may retry on the next natural heartbeat.
-  // The per-notification daily attempt cap and per-wake draft budget remain
-  // the pacing controls; no extra wall-clock cooldown is applied.
-  const nextUtcMidnight = new Date(Date.parse(`${currentDay}T00:00:00.000Z`) + 24 * 60 * 60 * 1000).toISOString();
-  const nextAttemptAt = finalForDay ? nextUtcMidnight : checkedAt;
+  const finalForDay = !attemptInProgress;
+  // Keep a deferred marker only while this invocation is actively drafting.
+  // Every failed first-pass result is terminal and cannot become queue backlog.
+  const nextAttemptAt = attemptInProgress ? checkedAt : null;
   const marker = createJob({
     id: jobId,
     idempotencyKey: jobId,
     priority: 3,
-    state: 'deferred',
-    reason: resourceExhausted ? NOTIFICATION_DRAFT_RESOURCE_EXHAUSTED_REASON :
-      contentRejected ? NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON :
-        finalForDay ? NOTIFICATION_DRAFT_DAILY_CAP_REASON : NOTIFICATION_DRAFT_RETRYABLE_REASON,
+    state: attemptInProgress ? 'deferred' : 'failed',
+    reason: attemptInProgress ? NOTIFICATION_DRAFT_RETRYABLE_REASON : 'notification-draft-first-pass-only',
     nextAttemptAt,
     kind: 'notification-reply',
     sourceId: currentPostId,
@@ -1972,6 +1893,13 @@ async function draftNotificationReplyWorkUnit({
     const rejectedRetry = inspectRejectedDraftRetry(existingJob, retryCheckedAt, notification.receivedAt ?? receivedAt);
     if (rejectedRetry) {
       if (!rejectedRetry.allowed) {
+        if (rejectedRetry.reason === 'draft-first-pass-only-terminal' &&
+            typeof repository.updateJob === 'function' && ['held', 'deferred'].includes(existingJob.state)) {
+          await repository.updateJob(transitionJob(existingJob, 'failed', {
+            reason: 'notification-draft-first-pass-only-terminal',
+            nextAttemptAt: null
+          }));
+        }
         if (rejectedRetry.reason === 'notification-reply-expired') {
           try {
             const expiry = await expireNotificationReplyWork(repository, notification, retryCheckedAt);
@@ -2166,11 +2094,7 @@ async function draftNotificationReplyWorkUnit({
       attemptAlreadyReserved: true
     });
     summary.warnings.push(`Reply draft failed for notification ${notificationId}: ${error?.code ?? error?.message ?? error?.name ?? 'unknown'}`);
-    summary.pendingWork.push(held.resourceExhausted
-      ? `A reply to ${author} is deferred until the daily AI resource allowance refreshes at 00:00 UTC.`
-      : held.finalForDay
-        ? `A reply to ${author} is deferred until the next UTC day after three draft attempts; it is not left in the held queue.`
-        : `A reply to ${author} is scheduled for another controlled draft attempt on the next natural heartbeat.`);
+    summary.pendingWork.push(`A reply to ${author} failed its first-pass draft and was skipped; Rusty will move on without retrying it.`);
     return Object.freeze({ status: 'handled' });
   }
   const replyText = typeof draft === 'string' ? draft : draft?.text;
