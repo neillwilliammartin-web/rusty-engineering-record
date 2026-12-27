@@ -458,6 +458,23 @@ test('post uses only the official www /posts route and returns the remote post I
   });
 });
 
+
+test('post title fallback comes from the generated post content, never the A-prefixed idea premise', async () => {
+  const fake = fakeFetch([response({ success: true, data: { post: { id: 'post-title-123' } } })]);
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret-key', agentName: 'Rusty', defaultSubmolt: 'general',
+    readClient: readClient(), fetchImpl: fake.fetchImpl
+  });
+  await platform.submit({
+    id: 'post-title-job', idempotencyKey: 'post-title-key', kind: 'post', sourceId: 'slot-title',
+    payload: {
+      ideaPremise: 'A relative discovers a baffling parcel collection rule.',
+      text: '**BREAKING NEWS: THE GREAT PARCEL PARADOX**\nThe depot has invented a new way to lose a parcel.'
+    }
+  });
+  assert.equal(JSON.parse(fake.calls[0].options.body).title, 'BREAKING NEWS: THE GREAT PARCEL PARADOX');
+});
+
 test('ordinary comments and notification replies use the official comment route and parent_id when supplied', async () => {
   const fake = fakeFetch([
     response({ success: true, data: { comment: { id: 'comment-1' } } }),
@@ -672,6 +689,40 @@ test('comment readback confirms the exact Rusty comment and required parent', as
   assert.equal(result.verified, true);
   assert.equal(result.renderedBadgeEvidence.verified, true);
   assert.equal(result.readbackSource, 'anonymous-public-thread-comments+rendered-public-post-page');
+});
+
+
+test('GET-only recovery uses the dedicated recovery client instead of the fresh authoritative client', async () => {
+  const postId = 'recovery-thread-1';
+  const remoteId = 'recovery-comment-1';
+  let authoritativeReads = 0;
+  let recoveryReads = 0;
+  const exactComment = {
+    id: remoteId, post_id: postId, content: 'The exact recovered reply.',
+    parent_id: null, author: { id: 'rusty-1', name: 'rustybollocks' },
+    verification_status: 'pending', created_at: '2026-12-07T12:02:00.000Z'
+  };
+  const authoritative = readClient({
+    async getPublicPostComments() { authoritativeReads += 1; return { success: true, data: { comments: [exactComment] } }; }
+  });
+  const recovery = readClient({
+    async getPublicPostComments() { recoveryReads += 1; return { success: true, data: { comments: [exactComment] } }; }
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient(), readbackClient: authoritative, readbackRecoveryClient: recovery,
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('notification-reply', postId, {
+    postId, text: 'The exact recovered reply.'
+  }, 'notification-recovery-lane');
+  const result = await platform.readPublic(action.id, action, {
+    remoteId, submittedAt: '2026-12-07T12:02:00.000Z'
+  }, { recovery: true });
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false, 'the missing rendered green badge must remain unverified');
+  assert.equal(recoveryReads, 1);
+  assert.equal(authoritativeReads, 0);
 });
 
 test('deeply nested replies remain unverified when the public profile list omits their parent relation', async () => {
