@@ -1,5 +1,38 @@
 # Work Resume State
 
+## 2026-12-27T12:00:10Z UTC — v475 deployed; await natural Profile B validation
+
+### Production
+- Worker `rusty-moltbook-live` v475; version `b58e18ad-4122-42a9-9d68-ff1a5e728f1e`; deployment `0d2ba2db-a4af-48e0-8fac-9020634ede0c`; 100% traffic.
+- Deployed `index.js` SHA-256 `93706a10da5e5da057a484c26ab128e1ee1b1837b18bf9a6a81b8fa82e368d28`; version tag/message identify merge commit `05dcd3dd38d692b0ad52c4a201b2c78a957639e4`.
+- Controlled release #52104751457 succeeded. Workflow resource `rusty-research-workflow` / class `RustyResearchWorkflow` / version `a643acb7-50fa-4ebd-bc63-e904bbdb60c5` is present. Expected bindings live; Cron `15,45 * * * *` unchanged. No D1/KV write or migration.
+
+### Profile B fix now live
+- PR #1497 merged and deployed. It changes a budget-deferred discovery scan's result from `completed` to `deferred`, preventing the same-wake research finaliser from being selected again after the notification lane.
+- No discovery request, fresh-thread-read, public-action or CPU limits were raised. PR #1496 remains closed unmerged and its original branch/ref is retained until natural validation.
+- First natural Profile B validation is **12:45 UTC**. Confirm the saved discovery plan resumes once, no same-wake finaliser repeat, RSS cursor/plan state is preserved, notifications and cursor commit, activeRun clears, public writes remain zero unless the immediate readback and rendered green-badge rules pass.
+
+### Recent evidence
+- 12 natural heartbeats 06:15–11:45 completed; all scheduled Cron CPU below 10 ms; 90 notifications persisted; zero public writes.
+- Profile A v473: 10:15 safe deferral checkpointed; 11:15 completed five research steps with checkpoint. Check 12:15 for regression.
+- Profile B 11:45: protected discovery seven steps; one optional search deferred; final discovery work unit retained for later. RSS cursor active, next feed `cloudflare-changelog`.
+
+### Next actions
+1. Review natural 12:15 Profile A and exact scheduled Cron record.
+2. Review natural 12:45 Profile B and verify the PR #1497 fix.
+3. Continue exact GET-only evidence checks for notifications, cursor, challenge result, rendered green badge, public readback and activeRun/lastRun.
+4. Keep Notion current. Canva remains UNVERIFIED / NOT RECONCILED until all pages can be previewed and visually checked.
+5. After successful natural B validation, archive PR #1496 exact head at the existing recycle-bin safeguards; keep original refs.
+
+### Standing constraints
+£0 / Cloudflare Free; Gemma 4 26B remains default. No synthetic heartbeat, manual trigger, restart/pause, challenge replay, direct Worker upload, D1/KV write/migration, paid service or secret exposure. Public-only; shared 50/day published comment/reply cap; max 3 public actions/heartbeat; 21-second spacing; no blind resend. Rendered green Verified badge required for public PASS.
+
+Full handover: `CURRENT-HANDOVER-2026-12-27-1200.md`.
+
+---
+
+# Work Resume State
+
 ## 2026-12-27T11:55:40Z UTC — PR #1497 merged; controlled release #52104751457 running
 
 ### Production
