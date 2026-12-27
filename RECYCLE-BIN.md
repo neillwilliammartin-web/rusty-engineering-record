@@ -5073,3 +5073,8 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - A snapshot ref was created at that exact PR-head SHA: `archive/recycle-bin/2026-12/branch-pr1497-profile-b-deferred-discovery-status-20261227-f7d4785f`.
 - **Verification exception:** the current original branch `fix/profile-b-deferred-discovery-status-20261227-r2` now resolves to `0f265dc6909168000d7cf9973105a1962354897b`, not the PR-head SHA. The archive snapshot itself resolves correctly to the PR-head SHA, but the required archive/original/PR-head three-way match failed.
 - **Disposition:** keep this snapshot clearly marked unverified/quarantined; do not count it as a certified recycle-bin archive until the ref history/lifecycle discrepancy is explained. Original branch was not changed. No deletion, move, force-update, or rewrite.
+
+
+## 2026-12-27T21:07:55Z — PR #1497 branch-tip discrepancy explained
+
+Follow-up read of the current original branch commit `0f265dc6909168000d7cf9973105a1962354897b` shows why it differs from merged PR #1497 head `f7d4785fd6e5148c70647a18c2550373b8220d04`: the branch contains a later commit titled “Exercise Profile B deferral after all seven protected sources” (created 2026-12-27T11:55:44Z), changing only `tests/worker/research-workflow-instance.test.js`. This is additional test work beyond the merged PR head, not evidence that the source ref was altered by this cleanup. Preserve the original branch as unique follow-up work. The exact PR-head snapshot remains a historical checkpoint only and must not be counted as a full archive of the current branch. No ref was changed in this investigation.
