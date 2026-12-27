@@ -1481,6 +1481,48 @@ test('reconciles only the exact 01:45 D1 invocation-limit failure and both faile
   }, expected, until), /exact approved historical incident/u);
 });
 
+
+test('the Free-reserve gate permits only the exact reconciled 01:45 D1-limit Workflow instance', () => {
+  const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
+    item.id === 'rusty-online-20261227014500000'
+  );
+  assert.ok(expected);
+  const instance = {
+    id: expected.id,
+    created_on: expected.startedAt,
+    status: 'errored',
+    trigger_source: 'binding'
+  };
+  const args = {
+    graphqlResponse: graphqlResponse({
+      cpuStart: '2026-12-26T02:05:00.000Z',
+      cpuUntil: '2026-12-27T02:05:00.000Z',
+      workflowCpuStart: '2026-12-27T00:00:00.000Z'
+    }),
+    workflowResponse: activeRustyWorkflow({
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
+        complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowInstancesResponse: workflowInstancesResponse([instance]),
+    workerSettingsResponse: workerSettingsResponse(),
+    since: '2026-12-27T00:00:00.000Z',
+    until: '2026-12-27T02:05:00.000Z',
+    cpuStart: '2026-12-26T02:05:00.000Z',
+    cpuUntil: '2026-12-27T02:05:00.000Z',
+    workflowCpuStart: '2026-12-27T00:00:00.000Z',
+    workflowActivatedOn: null,
+    verifiedHistoricalErroredWorkflowInstanceIds: [expected.id]
+  };
+  const result = evaluateCloudflareFreeReserve(args);
+  assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, [expected.id]);
+  assert.throws(() => evaluateCloudflareFreeReserve({
+    ...args,
+    verifiedHistoricalErroredWorkflowInstanceIds: []
+  }), /active or errored instances/u);
+});
+
 test('permits only the two exact independently verified pre-release Workflow failures', () => {
   const result = evaluate({
     since: '2026-12-23T00:00:00.000Z',
