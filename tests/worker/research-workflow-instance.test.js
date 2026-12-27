@@ -2227,6 +2227,7 @@ test('Profile B continues after an accepted but unverified write without a compl
   const sleeps = [];
   step.sleep = async (name, duration) => { sleeps.push({ name, duration }); };
   const runtime = runtimeFactoryCalls();
+  const completedHeartbeatStates = [];
   const researchCalls = { count: 0 };
   const runId = 'rusty-online-20261226144500000';
   const slot = '2026-12-26T14:45:00.000Z';
@@ -2251,8 +2252,17 @@ test('Profile B continues after an accepted but unverified write without a compl
     instance.repository.getHeartbeatState = async () => ({
       activeRun,
       nextHeartbeatAt: null,
-      lastPublicWriteAt: firstWriteAt
+      lastPublicWriteAt: firstWriteAt,
+      commentActionsByHeartbeat: { heartbeatId: runId, count: 0 },
+      notificationReplyActionsByHeartbeat: { heartbeatId: runId, count: 0 }
     });
+    instance.ports.storage = {
+      ...(instance.ports.storage ?? {}),
+      completeHeartbeat: async (completedRunId, finishedAt, outcome, nextHeartbeatAt, statePatch) => {
+        completedHeartbeatStates.push(structuredClone(statePatch));
+        return { runId: completedRunId, finishedAt, status: outcome.status };
+      }
+    };
     return instance;
   };
   const publicEvidence = remoteId => ({
@@ -2316,7 +2326,12 @@ test('Profile B continues after an accepted but unverified write without a compl
           publicReadbackEvidence: publicEvidence('remote-accepted-unverified'),
           publicWrites: 1,
           pendingHeartbeatCompletion: null,
-          heartbeatState: { activeRun, lastPublicWriteAt: firstWriteAt },
+          heartbeatState: {
+            activeRun,
+            lastPublicWriteAt: firstWriteAt,
+            commentActionsByHeartbeat: { heartbeatId: runId, count: 1 },
+            notificationReplyActionsByHeartbeat: { heartbeatId: runId, count: 0 }
+          },
           profileCheckSummary,
           envelope: advancePublicWrite(envelope, firstActionId, firstWriteAt)
         };
@@ -2341,7 +2356,12 @@ test('Profile B continues after an accepted but unverified write without a compl
         publicReadbackEvidence: publicEvidence('remote-independent-follow-on'),
         publicWrites: 1,
         pendingHeartbeatCompletion: secondCompletion,
-        heartbeatState: { activeRun, lastPublicWriteAt: secondWriteAt },
+        heartbeatState: {
+          activeRun,
+          lastPublicWriteAt: secondWriteAt,
+          commentActionsByHeartbeat: { heartbeatId: runId, count: 1 },
+          notificationReplyActionsByHeartbeat: { heartbeatId: runId, count: 0 }
+        },
         profileCheckSummary,
         envelope: advancePublicWrite(envelope, secondActionId, secondWriteAt)
       };
@@ -2378,6 +2398,11 @@ test('Profile B continues after an accepted but unverified write without a compl
   assert.deepEqual(outcome.publicActionJobIds, [firstActionId, secondActionId]);
   assert.equal(outcome.envelope.publicWrites, 2);
   assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
+  assert.equal(outcome.heartbeatCompletionStatus, 'completed');
+  assert.equal(completedHeartbeatStates.length, 1);
+  assert.equal(completedHeartbeatStates[0].commentActionsByHeartbeat.count, 2,
+    'both distinct thread comments across continuations must be accumulated in the durable heartbeat counter');
+  assert.equal(completedHeartbeatStates[0].notificationReplyActionsByHeartbeat.count, 0);
   assert.ok(outcome.envelope.stepCount <= 48, 'the second pass remains within the existing heartbeat step ceiling');
 });
 
@@ -2386,6 +2411,7 @@ test('Profile B makes a comment-only continuation after its first public write w
   const sleeps = [];
   step.sleep = async (name, duration) => { sleeps.push({ name, duration }); };
   const runtime = runtimeFactoryCalls();
+  const completedHeartbeatStates = [];
   const researchCalls = { count: 0 };
   const runId = 'rusty-online-20261226134500000';
   const slot = '2026-12-26T13:45:00.000Z';
@@ -2416,8 +2442,17 @@ test('Profile B makes a comment-only continuation after its first public write w
     instance.repository.getHeartbeatState = async () => ({
       activeRun,
       nextHeartbeatAt: null,
-      lastPublicWriteAt: firstWriteAt
+      lastPublicWriteAt: firstWriteAt,
+      commentActionsByHeartbeat: { heartbeatId: runId, count: 0 },
+      notificationReplyActionsByHeartbeat: { heartbeatId: runId, count: 0 }
     });
+    instance.ports.storage = {
+      ...(instance.ports.storage ?? {}),
+      completeHeartbeat: async (completedRunId, finishedAt, outcome, nextHeartbeatAt, statePatch) => {
+        completedHeartbeatStates.push(structuredClone(statePatch));
+        return { runId: completedRunId, finishedAt, status: outcome.status };
+      }
+    };
     return instance;
   };
   const publicEvidence = (remoteId) => ({
@@ -2481,7 +2516,12 @@ test('Profile B makes a comment-only continuation after its first public write w
           publicReadbackEvidence: publicEvidence('remote-first-comment'),
           publicWrites: 1,
           pendingHeartbeatCompletion: firstCompletion,
-          heartbeatState: { activeRun, lastPublicWriteAt: firstWriteAt },
+          heartbeatState: {
+            activeRun,
+            lastPublicWriteAt: firstWriteAt,
+            commentActionsByHeartbeat: { heartbeatId: runId, count: 0 },
+            notificationReplyActionsByHeartbeat: { heartbeatId: runId, count: 1 }
+          },
           profileCheckSummary,
           envelope: advancePublicWrite(envelope, firstActionId, firstWriteAt)
         };
@@ -2506,7 +2546,12 @@ test('Profile B makes a comment-only continuation after its first public write w
         publicReadbackEvidence: publicEvidence('remote-second-comment'),
         publicWrites: 1,
         pendingHeartbeatCompletion: secondCompletion,
-        heartbeatState: { activeRun, lastPublicWriteAt: secondWriteAt },
+        heartbeatState: {
+          activeRun,
+          lastPublicWriteAt: secondWriteAt,
+          commentActionsByHeartbeat: { heartbeatId: runId, count: 1 },
+          notificationReplyActionsByHeartbeat: { heartbeatId: runId, count: 0 }
+        },
         profileCheckSummary,
         envelope: advancePublicWrite(envelope, secondActionId, secondWriteAt)
       };
@@ -2556,6 +2601,11 @@ test('Profile B makes a comment-only continuation after its first public write w
   assert.equal(report.counts.publicActionsVisible, 2);
   assert.equal(report.counts.commentActionsNotVerified, 2);
   assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
+  assert.equal(outcome.heartbeatCompletionStatus, 'completed');
+  assert.equal(completedHeartbeatStates.length, 1);
+  assert.equal(completedHeartbeatStates[0].commentActionsByHeartbeat.count, 1);
+  assert.equal(completedHeartbeatStates[0].notificationReplyActionsByHeartbeat.count, 1,
+    'notification reply and comment counters from separate continuations must both survive finalization');
   assert.equal(outcome.envelope.publicWrites, 2);
   assert.ok(outcome.envelope.stepCount <= 48, 'the durable sleep remains inside the existing heartbeat step ceiling');
   assert.equal(outcome.envelope.phase, 'complete');

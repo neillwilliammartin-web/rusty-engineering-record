@@ -1706,15 +1706,40 @@ function laterWorkflowStateTimestamp(current, candidate) {
   return !Number.isFinite(currentMs) || candidateMs > currentMs ? candidate : current;
 }
 
-function mergeWorkflowHeartbeatCounter(current, candidate, heartbeatId) {
-  if (!candidate || candidate.heartbeatId !== heartbeatId) return current;
-  const candidateCount = Number(candidate.count);
-  if (!Number.isSafeInteger(candidateCount) || candidateCount < 0) return current;
+function mergeWorkflowHeartbeatCounter(current, candidate, heartbeatId, additionalCount = 0) {
   const currentCount = current?.heartbeatId === heartbeatId &&
     Number.isSafeInteger(current.count) && current.count >= 0 ? current.count : 0;
-  return candidateCount > currentCount
-    ? { heartbeatId, count: candidateCount }
+  const rawCandidateCount = candidate?.heartbeatId === heartbeatId
+    ? Number(candidate.count) : currentCount;
+  const candidateCount = Number.isSafeInteger(rawCandidateCount) && rawCandidateCount >= 0
+    ? rawCandidateCount : currentCount;
+  const historyCount = Number.isSafeInteger(additionalCount) && additionalCount > 0
+    ? additionalCount : 0;
+  const mergedCount = Math.max(candidateCount, currentCount + historyCount);
+  return mergedCount > currentCount
+    ? { heartbeatId, count: mergedCount }
     : current;
+}
+
+function countWorkflowPublicActionAttempts(publicActionHistory, actionKinds) {
+  if (!Array.isArray(publicActionHistory)) return 0;
+  const attemptsByActionId = new Map();
+  for (const evidence of publicActionHistory) {
+    if (!evidence || !actionKinds.has(evidence.actionKind)) continue;
+    const actionId = typeof evidence.actionId === 'string' && evidence.actionId.trim()
+      ? evidence.actionId.trim()
+      : typeof evidence.jobId === 'string' && evidence.jobId.trim()
+        ? evidence.jobId.trim() : null;
+    if (!actionId) continue;
+    const publicWrites = Number.isSafeInteger(evidence.publicWrites) && evidence.publicWrites > 0
+      ? evidence.publicWrites : 0;
+    if (evidence.attempted !== true && publicWrites === 0) continue;
+    const attempts = Math.max(1, publicWrites);
+    attemptsByActionId.set(actionId, Math.max(attemptsByActionId.get(actionId) ?? 0, attempts));
+  }
+  let total = 0;
+  for (const attempts of attemptsByActionId.values()) total += attempts;
+  return total;
 }
 
 /**
@@ -1723,7 +1748,7 @@ function mergeWorkflowHeartbeatCounter(current, candidate, heartbeatId) {
  * timestamps into the fresh D1 state before finalization, preserving the
  * authoritative active-run lease.
  */
-function mergeWorkflowPublicActionHeartbeatState(persistedState, workflowState, heartbeatId) {
+function mergeWorkflowPublicActionHeartbeatState(persistedState, workflowState, heartbeatId, publicActionHistory = []) {
   if (!persistedState || persistedState.activeRun?.runId !== heartbeatId ||
       !workflowState || workflowState.activeRun?.runId !== heartbeatId) {
     return persistedState;
@@ -1793,10 +1818,22 @@ function mergeWorkflowPublicActionHeartbeatState(persistedState, workflowState, 
     merged.postCountByUtcDate = postCounts;
   }
 
+  // Each durable public-action continuation can start from the same persisted D1
+  // snapshot. Accumulate unique attempted actions from the complete Workflow
+  // history so the last continuation's local count cannot erase earlier writes.
+  const commentActionAttempts = countWorkflowPublicActionAttempts(
+    publicActionHistory,
+    new Set(['ordinary-comment', 'thread-participation'])
+  );
+  const notificationReplyActionAttempts = countWorkflowPublicActionAttempts(
+    publicActionHistory,
+    new Set(['notification-reply'])
+  );
   const commentActions = mergeWorkflowHeartbeatCounter(
     persistedState.commentActionsByHeartbeat,
     workflowState.commentActionsByHeartbeat,
-    heartbeatId
+    heartbeatId,
+    commentActionAttempts
   );
   if (commentActions !== persistedState.commentActionsByHeartbeat) {
     merged.commentActionsByHeartbeat = commentActions;
@@ -1805,7 +1842,8 @@ function mergeWorkflowPublicActionHeartbeatState(persistedState, workflowState, 
   const notificationReplyActions = mergeWorkflowHeartbeatCounter(
     persistedState.notificationReplyActionsByHeartbeat,
     workflowState.notificationReplyActionsByHeartbeat,
-    heartbeatId
+    heartbeatId,
+    notificationReplyActionAttempts
   );
   if (notificationReplyActions !== persistedState.notificationReplyActionsByHeartbeat) {
     merged.notificationReplyActionsByHeartbeat = notificationReplyActions;
@@ -1826,6 +1864,8 @@ async function runWorkflowHeartbeatReportStep({
   researchPhaseCheckpointed = false
 } = {}) {
   const current = validateHeartbeatWorkflowEnvelope(envelope);
+  const publicActionHistory = Array.isArray(result?.publicActionEvidenceHistory)
+    ? result.publicActionEvidenceHistory : [];
   const reportEnvelope = createHeartbeatWorkflowEnvelope({
     ...current,
     phase: current.workUnit === null ? 'report' : current.phase
@@ -1853,7 +1893,7 @@ async function runWorkflowHeartbeatReportStep({
           ? await repository.getHeartbeatState()
           : heartbeatState;
         const completionState = mergeWorkflowPublicActionHeartbeatState(
-          persistedState, heartbeatState, current.heartbeatId
+          persistedState, heartbeatState, current.heartbeatId, publicActionHistory
         );
         if (!completionState?.activeRun && completionState?.lastRun?.runId === current.heartbeatId) {
           // The previous attempt may have released the lease before a later
@@ -1895,8 +1935,6 @@ async function runWorkflowHeartbeatReportStep({
     const reportAtRaw = runtime.ports?.clock?.now?.() ?? completionFinishedAt ?? current.scheduledAt;
     const reportAt = new Date(Date.parse(reportAtRaw)).toISOString();
     const evidenceByActionId = new Map();
-    const publicActionHistory = Array.isArray(result?.publicActionEvidenceHistory)
-      ? result.publicActionEvidenceHistory : [];
     for (const evidence of [
       ...publicActionHistory,
       ...(result?.publicActionEvidence ? [result.publicActionEvidence] : []),

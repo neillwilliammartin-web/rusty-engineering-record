@@ -1411,3 +1411,15 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - No production Worker, D1, Workflow, Cron, model, secret, plan, quota or public-action state was changed by this decision.
 
 **event_at / recorded_at:** 2026-12-25T22:59:08Z.
+
+
+## 2026-12-27T03:43:51.469Z — 03:15 public-action counter undercount confirmed; fix added to PR #1457
+
+- Exact Workflow `rusty-online-20261227031500000` records two distinct `thread-participation` writes (`publicActionWrites=2`), while the durable `commentActionsByHeartbeat` snapshot records `count=1`.
+- Source diagnosis: each durable public-action continuation can return a local counter from the same persisted heartbeat snapshot; finalization previously merged only the last snapshot with the persisted counter using a maximum. The complete per-action evidence history was available but was not included in counter reconciliation.
+- Decision: aggregate unique attempted action IDs from the Workflow evidence history at finalization. `ordinary-comment` and `thread-participation` contribute to the comment counter; `notification-reply` contributes to its separate counter. GET-only recovery with `attempted=false` and `publicWrites=0` does not increment either counter.
+- Regression coverage added for two thread comments across continuations and a mixed notification-reply/comment continuation. The fix is included in the existing sole candidate PR #1457; no competing PR or new branch is created.
+- Preserve the three-public-actions-per-heartbeat ceiling, shared 50/day cap, notification 15/day subcap, 21-second spacing, public-only operation, challenge quarantine and mandatory readback. The separate readback-capacity preflight in PR #1457 remains unchanged.
+- No production Worker, D1, Workflow, Cron, model, secret, account plan or live Moltbook activity was changed. No manual heartbeat, challenge replay, D1 write/migration, Worker restart/pause or deployment was performed by this patch.
+
+**event_at / recorded_at:** `2026-12-27T03:43:51.469Z`.
