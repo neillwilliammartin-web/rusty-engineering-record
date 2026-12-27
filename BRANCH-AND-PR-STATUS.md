@@ -1,3 +1,9 @@
+# Branch index reconciliation — 2026-12-27T21:31:00Z UTC
+
+GitHub search enumerated 2,031 `archive/recycle-bin/` refs across 21 pages (20×100 plus 31). Every returned archive ref name is represented in RECYCLE-BIN.md; this is a name/index check, not a fresh exact-SHA readback of all 2,031 refs. The first 100 `fix/` refs are now all represented, including five explicitly protected CPU branches; the remaining 465 fix refs and 374 docs refs were also represented in the checked pages. Other checked first-page categories (feature, release, test, chore, diagnose) were represented. Sole open PR remains #1503, draft and protected until the D1 gate. No original refs deleted, moved, rewritten or force-updated. Continue other branch families and selective exact-SHA audits.
+
+---
+
 # Branch classification correction — 2026-12-27T21:16:47Z UTC
 
 The previously protected `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` branch is now safely archived as an exact snapshot of its current tip `70c14dd0a554adba2af7364570ea7e60f085a48c`. Although it was two commits ahead of merged PR #1483, the complete current tip is a strict ancestor of merged PR #1476 (source→#1476 ahead 0 / behind 7), so those audit corrections are already in merged history. Archive and original ref independently read back to the same SHA. Original branch retained unchanged. It should no longer be counted among the five protected CPU refs; four divergent CPU branches remain protected.
