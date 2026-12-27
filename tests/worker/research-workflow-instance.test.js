@@ -1999,7 +1999,7 @@ test('Workflow heartbeat report preserves durable counters and separates complet
     })
   });
 
-  const reportEvent = runtime.repository.events.find(event => event.type === 'heartbeat-report-updated');
+  const reportEvent = runtime.reportRepository.events.find(event => event.type === 'heartbeat-report-updated');
   assert.equal(state.lastRun.finishedAt, actualWorkflowFinish);
   assert.equal(reportEvent.at, slot,
     'the logical heartbeat event retains its scheduled-slot timestamp for idempotency');
@@ -2547,6 +2547,12 @@ test('Profile B makes a comment-only continuation after its first public write w
   assert.equal(outcome.publicActionEvidenceHistory.length, 2);
   assert.equal(outcome.publicActionEvidenceHistory[0].publicReadbackStatus, 'visible-unverified');
   assert.equal(outcome.publicActionEvidenceHistory[1].jobId, secondActionId);
+  const reportEvent = runtime.reportRepository.events.find(event => event.type === 'heartbeat-report-updated');
+  assert.ok(reportEvent, 'the heartbeat report must be saved');
+  const reportedActions = reportEvent.details.publicActionEvents ??
+    (reportEvent.details.publicActionEvent ? [reportEvent.details.publicActionEvent] : []);
+  assert.deepEqual(reportedActions.map(event => event.details.actionId), [firstActionId, secondActionId],
+    'the report must retain both distinct public actions, not only the last continuation');
   assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
   assert.equal(outcome.envelope.publicWrites, 2);
   assert.ok(outcome.envelope.stepCount <= 48, 'the durable sleep remains inside the existing heartbeat step ceiling');
