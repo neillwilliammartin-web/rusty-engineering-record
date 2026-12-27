@@ -4,6 +4,7 @@ import { isCompleteMoltbookNotificationReplyDraft as isCompleteNotificationReply
 import { createJob, transitionJob } from '../domain/jobs.js';
 import { buildInspirationContext } from '../content/inspiration-context.js';
 import { sanitiseWritingExampleReview } from '../content/writing-quality-spec.js';
+import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
 
 function object(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
@@ -2101,7 +2102,7 @@ async function draftNotificationReplyWorkUnit({
     throw new Error('notification-draft-attempt-budget-inconsistent');
   }
   const remainingDraftAttempts = MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY - draftAttemptsUsedBefore;
-  const maxRewriteAttempts = Math.max(0, remainingDraftAttempts - 1);
+  const maxRewriteAttempts = 0; // First-pass-only public reply drafting.
   // Preserve the previous QA result before the in-progress marker is
   // written. The next draft receives only structured diagnostics,
   // never the rejected draft text.
@@ -2161,7 +2162,7 @@ async function draftNotificationReplyWorkUnit({
     const held = await saveRejectedDraftMarker({
       repository, previousJob: rejectedDraftRetry, jobId, notificationId, currentPostId,
       notification, author, commentText: content.trim(), receivedAt, checkedAt: iso(clock.now()) ?? draftCheckedAt,
-      failureKind: 'transient', failureReason: error?.code ?? error?.name ?? 'unknown',
+      failureKind: 'content', failureReason: error?.code ?? error?.name ?? 'unknown',
       failureDiagnostics,
       attemptAlreadyReserved: true
     });
@@ -3616,62 +3617,34 @@ export function createMoltbookNotificationSynchronizer({
         summary.pendingWork.push(`${summary.expiredNotifications} mentions older than 72 hours were expired without a reply.`);
       }
 
-      // Cap new drafts to the amount the scheduled actioner can safely drain.
-      // If queue inspection fails, pause AI work but keep scanning and saving.
+      // Queue depth is diagnostic only: stale held/deferred work must never
+      // block current eligible inbox items. Reserve only against today's
+      // authoritative shared and notification-specific daily ledgers.
+      summary.notificationReplyQueueChecked = false;
+      summary.draftingPausedByBacklog = false;
+      summary.notificationReplyDraftBudget = 0;
       try {
-        if (typeof repository.listOutstandingJobs !== 'function') throw new Error('outstanding-job-list-unavailable');
-        const outstandingJobs = await repository.listOutstandingJobs(500);
-        const allNotificationJobs = (Array.isArray(outstandingJobs) ? outstandingJobs : [])
-          .filter(job => job?.kind === 'notification-reply' &&
-            ['queued', 'deferred', 'running', 'held'].includes(job.state));
-        // Held jobs are terminal safety outcomes, not work the actioner can
-        // drain. Keep them visible, but do not let old uncertain/rejected
-        // actions permanently consume the live drafting queue capacity.
-        const outstandingNotificationJobs = allNotificationJobs
-          .filter(job => ['queued', 'deferred', 'running'].includes(job.state));
-        summary.heldNotificationReplyJobs = allNotificationJobs
-          .filter(job => job.state === 'held').length;
-        summary.pendingNotificationReplyJobs = outstandingNotificationJobs
-          .filter(job => job.state === 'queued' || job.state === 'deferred').length;
-        summary.outstandingNotificationReplyJobs = outstandingNotificationJobs.length;
-        summary.notificationReplyQueueChecked = true;
-        // Do not create reply drafts faster than the bounded queue can publish
-        // them. Old queued jobs otherwise accumulate behind the 15/day sub-cap.
-        const pendingRoom = Math.max(0, maxPendingReplyJobs - summary.pendingNotificationReplyJobs);
-        const outstandingRoom = Math.max(0, maxOutstandingReplyJobs - summary.outstandingNotificationReplyJobs);
-        summary.notificationReplyDraftBudget = Math.max(0, Math.min(
-          3, maxDraftsPerSync, pendingRoom, outstandingRoom
-        ));
-        summary.draftingPausedByBacklog = summary.notificationReplyDraftBudget === 0 &&
-          (pendingRoom === 0 || outstandingRoom === 0);
+        const sharedBudget = await getSharedCommentReplyBudget(repository, checkedAt);
+        const notificationBudget = await repository.getBudgetSnapshot('notificationReplies', checkedAt);
+        const notificationRemaining = Number(notificationBudget?.remaining);
+        if (sharedBudget.ok && Number.isSafeInteger(notificationRemaining) &&
+            notificationRemaining >= 0 && notificationBudget.status !== 'unknown' &&
+            notificationBudget.status !== 'temporarily-held') {
+          summary.notificationReplyDraftBudget = Math.max(0, Math.min(
+            3, maxDraftsPerSync, sharedBudget.remaining, notificationRemaining
+          ));
+        } else {
+          summary.warnings.push('A current public-action reservation could not be confirmed; notification replies were skipped for this wake.');
+        }
       } catch (error) {
-          if (isD1DailyResourceLimitError(error)) throw error;
-        // Fail closed when queue depth cannot be verified; scanning and
-        // persisting inbox events continues, but no new reply drafts are added.
-        summary.notificationReplyDraftBudget = 0;
-        summary.draftingPausedByBacklog = true;
-        summary.warnings.push('The open notification reply queue could not be checked; new reply drafts are safely paused.');
+        if (isD1DailyResourceLimitError(error)) throw error;
+        summary.warnings.push('The current public-action reservation could not be checked; notification replies were skipped for this wake.');
       }
       if (pendingNotificationReadFailed) {
         summary.warnings.push('Previously saved pending notifications could not be read; new inbox items will still be handled with idempotent persistence checks.');
       }
 
-      if (summary.draftingPausedByBacklog) {
-        const savedPendingPostIds = new Set(pendingNotificationScanRecords
-          .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
-          .filter(Boolean));
-        const persistedRetryPostIds = new Set(persistedRetryStates
-          .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
-          .filter(Boolean));
-        const shouldPauseSavedReplyRetry = id => savedPendingPostIds.has(id) &&
-          !currentPagePostIdSet.has(id) && !homePriority.has(id) && !persistedRetryPostIds.has(id);
-        retryPostIds = retryPostIds.filter(id => !shouldPauseSavedReplyRetry(id));
-        postIds = postIds.filter(id => !shouldPauseSavedReplyRetry(id));
-        orderedPostIds = postIds.slice().sort((a, b) =>
-          Number(homePriority.has(b)) - Number(homePriority.has(a))
-        );
-      }
-
+      // Stale saved jobs cannot suppress current inbox discovery.
       // A bounded per-wake draft budget controls throughput. Durable pacing
       // markers are advisory only and must never make Rusty go quiet: only the
       // actual shared free-resource ledger may deny an AI draft.
