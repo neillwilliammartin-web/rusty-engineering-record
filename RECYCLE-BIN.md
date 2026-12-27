@@ -7886,3 +7886,11 @@ Continue with the next original `fix/` branch after `fix/rusty-post-comedy-commu
 ## Next safe step
 
 Continue with the next original `fix/` branches after `fix/rusty-preserve-completion-on-readback-deferral-20261227`; keep closed-unmerged, unique-tail and uncertain-alias branches protected. Resolve the two outstanding archive-alias readbacks before claiming their snapshot verification.
+
+
+## 2026-12-27T23:16:55.376Z UTC — fix/ Cloudflare CPU partition and retry audit (10 branches)
+
+- Eight PR-associated branches screened: #1475/#1477/#1470/#1469/#1478/#1468/#1476/#1474 are all closed; only #1476 merged. Current tips vs PR heads: #1470 +1, #1478 +2, #1474 +1; the other five are exact. Existing archive snapshots preserve PR heads and, where separately recorded, later source tips.
+- Preserve the three unique tails (#1470, #1478, #1474); do not replace them with PR-head snapshots or revive their retry/partition alternatives. Closed-unmerged branches remain protected as historical evidence even where superseded.
+- No-PR branches #fix/cloudflare-cron-cpu-per-window-retry-20261227 and #fix/cloudflare-cron-cpu-window-partition-20261227-v2 remain protected for distinct six-commit retry and five-commit release-gate/runbook/reserve-verifier histories. No new archive refs or source-ref changes.
+- No Cloudflare API experiments, Worker/runtime changes, D1/KV changes, Workflow dispatch, production activity or public Moltbook activity.
