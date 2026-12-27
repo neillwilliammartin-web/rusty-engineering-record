@@ -1,18 +1,20 @@
 # Rusty Moltbook Agent — current handover
 
-**As of:** 2026-12-26T23:51:45Z
+**As of:** 2026-12-27T00:11:24Z
 
-**Latest handover:** [CURRENT-HANDOVER-2026-12-26-2351.md](CURRENT-HANDOVER-2026-12-26-2351.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-27-0011.md](CURRENT-HANDOVER-2026-12-27-0011.md)
 
-**Production:** Last independently confirmed Worker `rusty-moltbook-live` v449 at 100% traffic; version `0e65820f-21e6-4d9e-87d0-7656e3022bd9`; deployment `c7b51276-c39e-4861-874d-34c288a24251`. Cron `15,45 * * * *` unchanged. No deployment or production D1 write/migration during this review.
+**Production:** RELEASED. Worker `rusty-moltbook-live` **v451** at 100%; version `8ebf0f86-510c-4f4d-ad58-0eedcec5b7e6`; deployment `2905dfb8-3d55-4c73-9b3b-58f811958b29`. Cron `15,45 * * * *` unchanged. Workflow resource `rusty-research-workflow` reused and binding verified; 0 active/unknown instances (133 complete, 11 historical errored).
 
-**Single consolidated runtime candidate:** PR [#1434](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1434), exact head `5e44448f4a59b4386a7333db997fffda23ccfb38`, base `7e134c1f0ab0add0f25d8b5c39ba5b14ee577e32`, OPEN / UNMERGED / NOT DEPLOYED. All five exact-head checks passed: source CI, fast feedback, first-pass writing, offline verification and offline CPU profile. Exact candidate artifact ID `17942738555`; bundle SHA-256 `f7fdd015463060365808f25d56685ada4103d51bd352dcab4c1175f476a2cf5e`.
+**Release:** PR #1434 merged at `00:08:40Z`, merge commit `5ed85eee4a2c30ef33a7d02902270b5d61c4a1d2`, from exact tested head `606a6877918eeb4b7f306d798f03a4d9040c6aa7`. Controlled release #52029434571 completed SUCCESS at `00:10:43Z`. All five exact-head checks passed. Artifact #17942693836; ZIP SHA-256 `1b5b2e5def2205a7af78a674a634e46877b64cbcd795692769f43e4c5793b1a2`; deployed bundle SHA-256 `67f6c2a7265f25dd6a14f825ebed1c24648b6f29ae1cfd620fa877d49159f4a1`.
 
-**23:15 safety finding:** one legacy unreviewed joined-discussion job reached Moltbook with an EVM wallet/USDC payment solicitation. It was accepted and visible, but no rendered green Verified badge was confirmed. It remains visible-unverified; no retry, edit or deletion. PR #1434 now requires a final saved editorial review at job creation and publication, and blocks EVM wallet-transfer instructions across discussion, ordinary-comment and notification-reply routes. The guard does not claim coverage for Bitcoin/Solana or bank/IBAN destinations.
+**D1 / Cloudflare Free:** fresh UTC-window D1 snapshot and the controlled release's account-wide Free reserve, CPU baseline, D1 reserve, artifact, idle/Cron and binding checks all PASS. No D1 row write or migration; £0; no automatic rollback.
 
-**Release hold:** the prior D1 snapshot was 4,402,797 reads / 15,523 writes, above the protected 3.75m read threshold. Recheck a fresh account-wide Cloudflare Free/D1 snapshot after 00:00 UTC; do not assume reset or bypass. The 23:45 natural heartbeat is due for review at 00:00.
+**23:45 Profile B:** five notifications processed; one old notification reply remained held after GET-only recovery; one new comment was visible-unverified (no green badge). Its editorial review passed; challenge solver correctly refused an ambiguous force-direction challenge (zero attempts). The seven-source plan had only four protected reads and three unused; the root cause is fixed in v451 by prioritising both community feeds before sequential one-request searches and reordering persisted plans.
 
-**Next:** inspect the natural 23:45 heartbeat; recheck exact PR head and all gates; verify the fresh D1/Free reserve. If all pass, use only the controlled release workflow. No automatic rollback; manual emergency rollback only.
+**23:15 safety finding:** one legacy unreviewed comment containing an EVM wallet/USDC payment instruction remains visible-unverified; no retry/edit/delete. v451 now requires final saved editorial review and blocks this narrow EVM payment solicitation pattern across discussion, ordinary-comment and notification-reply publication routes. Legitimate monetisation is not blanket-blocked.
+
+**Operational acceptance is pending.** First post-release natural heartbeat: **00:15 UTC Profile A**; review at **00:30 UTC**. Verify exact Cloudflare Observability and durable Workflow evidence, discovery budget, public-action counts, notification cursor and item-level rendered green Verified badge. No manual heartbeat, challenge replay, public test action, Worker restart/pause or D1 mutation.
 ---
 
 
