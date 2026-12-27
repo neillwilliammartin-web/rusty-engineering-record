@@ -1837,3 +1837,13 @@ Continue sync/ from the next ten original branches after sync/release-workflow-d
 ## Next safe step
 
 Continue sync/ after sync/rusty-release-workflow-parity-20261222 at index 20 onward. Keep closed-unmerged sync branches protected; do not change release workflow configuration or rollback policy during archive cleanup.
+
+
+## 2026-12-27T23:28:00Z UTC — sync/ CPU gates, expression tests and release parity audit
+
+- Ten branches screened. #986/#529/#979/#1015/#526/#527/#966 merged; #965/#977/#1020 closed-unmerged. All ten source tips equal their selected PR heads; existing exact archive snapshots cover all.
+- Preserve the three closed-unmerged candidates. Manual-only rollback policy remains in force. No new archive refs or original-ref changes; no production/public activity.
+
+## Next safe step
+
+Continue sync/ from the next ten original branches after sync/rusty-release-workflow-parity-20261222. Ignore archive/recycle-bin refs; retain closed-unmerged release/CPU proof work.
