@@ -1,3 +1,15 @@
+## 2026-12-27T09:23:45.070Z UTC — owner-approved controlled release trigger for targeted Cron CPU recovery
+
+PR #1483 merged the targeted read-only recovery for missing expected scheduled Cron CPU slots at exact release-branch commit `6629fc50a9785158324e4a4f2a6d948589ffa283`. Its Source CI, fast feedback and first-pass writing regression passed on the exact PR head.
+
+The code keeps the 10-minute ingestion boundary, exact 48-hour lookback, two adjacent 24-hour windows and 96 expected natural :15/:45 slots. When a partition is short, it performs a narrow read-only Cloudflare GraphQL lookup around each uniquely identified missing scheduled minute. Only exactly one actual record matching that scheduled minute is accepted; zero/multiple matches, ambiguity, GraphQL errors, duplicates or more than four gaps per partition fail closed. The final full dataset must still pass all 96/96 uniqueness, Worker identity, successful status, exact Cron, timestamp and CPU checks. No sample is fabricated, filled, substituted or tolerated.
+
+This marker-only PR is required because the controlled release workflow excludes the reserve-check script from its push path filter and requires `RELEASE-MARKER.txt`. It changes no Worker runtime source/configuration or production settings. It exists only to start the existing owner-approved controlled release workflow, which must rebuild and revalidate the exact merged source and pass offline CPU profile, artifact/proof, Cloudflare Free/D1, no-write/migration, staging, promotion and final Worker/Workflow/Cron/100%-traffic readback gates.
+
+No CPU threshold, ingestion boundary, lookback, reserve, public activity, model, secret, plan or budget change. No manual upload or bypass. Production remains Worker v471 until final readback proves otherwise.
+
+---
+
 ## 2026-12-27T09:04:21Z — bounded retry for incomplete dedicated Cron CPU analytics
 
 **Latest controlled release attempt:** run #52084881598 passed exact merge-commit checks, Source CI, first-pass writing and offline CPU profile, then stopped before upload at the scheduled Cron CPU-history completeness check. PR #1466's query split did not eliminate the incomplete/invalid response from the GitHub runner. The exact received count was not logged by that run; a separate connected read-only query returned 96/96 successful natural slots, but that is not a substitute for the runner's own result.
