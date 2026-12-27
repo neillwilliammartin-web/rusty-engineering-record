@@ -7692,3 +7692,10 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - All nine PR-associated current branches match their recorded PR heads exactly (9/9, zero commits ahead). #429/#430/#489/#490/#533/#528 are merged; #450/#462/#532 are closed-unmerged. Preserve the closed-unmerged originals; the unmatched live-editorial-alignment branch remains retained.
 - **Corrections:** prior notes claiming #429 has 24 commits ahead, #430 has one ahead/three behind, and #490 has eight ahead/14 behind are stale; all three now match their PR heads exactly. #489, #533 and #528 are also exact. Do not describe these as unique current tails.
 - No new archive refs or original-ref changes/deletions. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
+
+
+## 2026-12-27T23:09:42.802Z UTC — fix/ verification and Workflow evidence audit (15 branches)
+
+- Verification batch of ten reconciled: #734/#320/#757/#1343/#1354/#999 are merged and already represented by existing snapshots; #1100/#1371/#1347/#1373 are closed-unmerged and remain protected. Current tips equal their PR heads except #1100 (+1) and #1371 (+2); the latter has separate exact snapshots for its tested head and later tip. No new archive refs.
+- Workflow follow-on batch: #1005 and #1111 are closed-unmerged; retain despite existing exact snapshots. #1003 is merged and its current tip matches its existing archive exactly. `fix/workflow-completion-cap-and-comment-diagnostics-20261224` has no matching PR and its existing archive is exact. `fix/workflow-failure-ledger-20261224` has no matching PR and retains four unique failure-reporting/lease-preservation commits; protect it without archiving.
+- Four current source/archive comparisons in the Workflow batch are exact; no new archive refs. Original refs unchanged. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
