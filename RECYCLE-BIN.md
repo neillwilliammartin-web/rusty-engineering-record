@@ -3753,3 +3753,47 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Related PR:** #429 merged.
 - **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-gemma-native-input-research-recovery-20261215-0148d396`.
 - **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+# Archive record — 2026-12-27T04:09:16.316Z
+
+- **Source branch:** `fix/rusty-gemma-preserve-daily-neuron-cap-20261215` (original ref retained; no deletion).
+- **Exact archived commit:** `b8bb32942de2055a3bed5651a3106d39fc028a47` (same as merged PR #430 head).
+- **Related PR:** #430 merged.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-gemma-preserve-daily-neuron-cap-20261215-b8bb3294`.
+- **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:09:16.316Z
+
+- **Source branch:** `fix/rusty-gemma-score-20261216` (original ref retained; no deletion).
+- **Exact archived commit:** `47f5ee9b8742c4e76f4ba45d609adbbe0296fa8b` (same as merged PR #489 head).
+- **Related PR:** #489 merged.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-gemma-score-20261216-47f5ee9b`.
+- **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:09:16.316Z
+
+- **Source branch:** `fix/rusty-half-point-draft-score-20261216` (original ref retained; no deletion).
+- **Exact archived commit:** `de6cf2993dc3ad15734b86e9e0c71f80f8f9b388` (same as merged PR #490 head).
+- **Related PR:** #490 merged.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-half-point-draft-score-20261216-de6cf299`.
+- **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:09:16.316Z
+
+- **Source branch:** `fix/rusty-handoff-final-validation-rebased-20261216` (original ref retained; no deletion).
+- **Exact archived commit:** `1a790a7bbf597618ccf74f481a080b82bf1e1d98` (same as merged PR #533 head).
+- **Related PR:** #533 merged.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-handoff-final-validation-rebased-20261216-1a790a7b`.
+- **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:09:16.316Z
+
+- **Source branch:** `fix/rusty-handoff-isolated-job-proof-20261216` (original ref retained; no deletion).
+- **Exact archived commit:** `27055bd39c2088c0e5a8cb8049539f976a1b1813` (same as merged PR #528 head).
+- **Related PR:** #528 merged.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-handoff-isolated-job-proof-20261216-27055bd3`.
+- **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
