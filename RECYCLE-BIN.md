@@ -8440,3 +8440,12 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Fifteen original feature/ refs screened. Four existing archive refs independently read back at exact source SHAs: PostHog telemetry #922, its dated telemetry branch, heartbeat-import-hardening-v3 #1396, and heartbeat-scorecard-reason-hardening #1399. Their current source tips equal the recorded PR heads where a PR exists; #922 merge comparison is 0 ahead / 1 behind.
 - Preserve closed-unmerged evidence-intake #1391/#1386/#1390, import-clean #1395, import-hardening #1389, mandatory-failure #1398 and packet-importer #1387. Preserve no-PR heartbeat-evidence-import, import-hardening-final, import-hardening-v2 and validator-hardening branches. None has been retired or newly archived.
 - Existing register already records the protected branches and exact snapshot aliases. No new archive refs. No original refs deleted, moved, rewritten or force-updated.
+
+
+## 2026-12-27T23:42:11.110Z UTC — full repository branch-inventory reconciliation
+
+- GitHub live refs endpoint returned 3,809 heads: 1,733 non-archive source branches and 2,076 `archive/recycle-bin/` refs.
+- Every one of the 1,733 source branch names is present in this register (1,733/1,733; no unindexed source names).
+- Matching current source tips against all live recycle-bin archive SHAs found exact snapshots for 1,670/1,733 source branches (96.4%). The remaining 63 current tips have no exact recycle-bin SHA snapshot: fix/ 28, feature/ 13, docs/ 8, feat/ 5, root-level 3, candidate/ 2, plus one each in evidence/, release-marker/, release/ and test/.
+- Notable unsnapshotted refs include main, rusty-production-release-20261211 and release/after-d1-reset-20261228 (all protected); diagnose-cloudflare-scheduled-cpu-count-20261227; active evidence/import work; and current CPU-window/heartbeat fixes. Do not create archive refs for protected active, release, evidence, diagnostic or owner-review work merely to raise the percentage. The 63 require individual disposition review, not bulk archiving.
+- This is a live point-in-time inventory; source/archive refs may move while concurrent maintenance continues. No source refs or archive refs were modified by this reconciliation.
