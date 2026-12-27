@@ -4746,3 +4746,16 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - All five source refs and archive refs were independently read back and matched exact SHAs. Original refs retained unchanged.
 - **Protected:** `release/trigger-final-heartbeat-remediation-20261224` (#1332 closed unmerged), `release/trigger-final-heartbeat-remediation-v2-20261224` (#1334 closed unmerged; branch tip differs from PR head), `test/rusty-0245-packet-validation-20261226` (#1407 closed unmerged), `test/rusty-learning-ledger-offline-20261226` (11 unique commits beyond merged PR #1377), `docs/heartbeat-rolling-window-contract-20261226` (no PR), `docs/rusty-1141-heartbeat-release-handover-20261225` (10 unique documentation commits beyond merged PR #1358), `docs/rusty-evidence-contract-v1-1-clean2-20261226` and `docs/rusty-evidence-contract-v1-1-final-20261226` (no PR), `docs/rusty-evidence-intake-design-20261226` (#1381 closed unmerged), `docs/rusty-evidence-packet-v1-1-20261226` (#1397 closed unmerged), `docs/rusty-evolution-policy-and-resume-20261226` (no PR), `docs/rusty-evolution-readme-link-20261226` (one unique README commit beyond merged PR #1382), `docs/rusty-heartbeat-evidence-import-20261226` (#1383 closed unmerged), `docs/rusty-heartbeat-evidence-import-clean-20261226` (#1385 closed unmerged), and `docs/rusty-heartbeat-evidence-import-contract-20261226` (8 unique documentation commits beyond merged PR #1384). Preserve all 15.
 - No source refs deleted or rewritten. No production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service, secret change or model change occurred.
+
+
+# Recovery / post comedy branch review — 2026-12-27T06:50:00Z
+
+- `fix/rusty-next-day-post-recovery-20261216` — `b6d56870fcac0f4aa7307bdb00dfcb381c18b983`; PR #502 merged and branch tip is contained in merge (0 ahead / 2 behind). Existing archive ref independently verified at exact SHA; source branch retained.
+- `fix/rusty-moltbook-recovery-discovery-20261216b` — `a545688c74f4da5bb8dbfba71b0aa1ee6bf52504`; PR #567 merged, but branch tip has 7 commits ahead / 1 behind with D1, research-source and cycle changes/tests. Preserve.
+- `fix/rusty-moltbook-recovery-discovery-20261216` — `b48727b77c0ca35a5f76236996051a9e92dbf3ff`; PR #566 closed unmerged. Preserve.
+- `fix/rusty-noisy-explicit-operator-evidence-20261216` — `2187d88433fad69b1fb847f03f81e9353b6aa94d`; PR #536 merged, but branch tip has 2 commits ahead / 1 behind with verification and regression-test changes. Preserve.
+- `fix/rusty-original-post-comedy-20261218` — `90cec7a5e7fe6cf4fd8791c843173155349ad0bc`; PR #737 merged, but branch tip has 2 commits ahead / 1 behind with frozen specification and operations-manual changes. Preserve.
+- `fix/rusty-policy-harmony-20261215` — `1d7d7b4adda49bfb55daa584994ca0cbc14a30c4`; PR #480 closed unmerged. Preserve.
+- `fix/rusty-post-comedy-community-routing-20261214` — `340b9a5de027d941309ae28dd7a96e38e71c6b59`; PR #342 closed unmerged. Preserve.
+- `fix/rusty-post-comment-wit-variety-20261215` — `790b27a6a09494163510ae810dc95222c209a9e8`; PR #460 closed unmerged. Preserve.
+- No new archive ref or source-ref change was required. No production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
