@@ -87,3 +87,16 @@ The historical uploaded file “Branch · Continue progress (3).txt” is an old
 ## Next safe step
 
 Continue the page-6 audit with the remaining unreviewed branches in small batches. Keep every closed-unmerged branch unless supersession/duplication is proven and exact source/archive SHAs are confirmed. Do not classify the page complete from this sample. Keep PR #1503 untouched until the 2026-12-28 00:00 UTC D1 reserve gate is freshly checked.
+
+
+## 2026-12-27T22:17:15.289Z UTC — page-6 branch audit sample 2
+
+- Ten more page-6 branches were screened. Five already-archived branches (PRs #761, #766, #762, #1490 and #833) each passed exact source/archive SHA comparison: 5/5 PASS.
+- Protected: #907's structured runtime error-code branch (closed unmerged and explicitly retained in the register); #1132's submitted-post-count branch (current tip is seven commits beyond its merged PR head); and the closed-unmerged release proof branches for #190 and #376.
+- Retain fix/targeted-cron-cpu-latest-slot-query-20261227 because exact head-branch PR search found no matching PR and no independent supersession proof.
+- Findings appended to RECYCLE-BIN.md and read back successfully. No new archive refs or original-ref changes.
+- PR #1503 rechecked at this checkpoint: still open, draft, unmerged, exact head a8342528e35d63c305a106224c3dc1de90bf5ebf and base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action.
+
+## Next safe step
+
+Continue the remaining page-6 branches in another small batch. Preserve every unique-tail and closed-unmerged branch until an exact successor/equivalence check proves retirement is safe. Do not change PR #1503 before the fresh midnight D1 reserve gate.
