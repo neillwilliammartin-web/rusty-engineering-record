@@ -1,3 +1,14 @@
+## 2026-12-27T09:16:42Z — implement two-window Cron CPU verification with bounded per-window retry
+
+- Implemented two adjacent 24-hour scheduled-CPU queries, each using the existing three-attempt/20-second retry helper. Each half must contain exactly 48 valid rows before combination; the final evaluator still requires 96 unique expected natural slots.
+- Per-half errors now report window number and actual received/valid counts. GraphQL errors, missing rows, duplicates, invalid timestamps, wrong script/status/Cron and incomplete totals remain fail-closed.
+- Tests updated for: first-half 47 then 48 recovery; persistent 47-row second half fails after three attempts; GraphQL errors fail after three attempts; exact two-window request boundaries; current-day Workflow inventory and historical error lookups still work.
+- No runtime Worker code, CPU thresholds, 48-hour total window, 96-slot requirement, Cloudflare Free/D1 reserve, production no-write, Workflow, Cron, model, secret, plan or public-action safeguards changed.
+- Current branch head: `1f2be15d05ece557cd4f8e60a83456b0513e5611`, based on release head `3d451796e474f1812b3db93db5235e8f0dfbd30e`. Exact-head Source CI and offline CPU profile are pending.
+- Run #52085762355 stopped before upload/staging/promotion. Production remains v471; no production changes.
+
+---
+
 ## 2026-12-27T09:11:40Z — partition scheduled Cron CPU history into two adjacent 24-hour reads
 
 - Evidence: controlled release run #52085762355 passed exact-commit/source/first-pass, offline CPU profile, dry-run, no-migration and D1 reserve gates, then failed before upload after all three dedicated 48-hour reads returned 95/96 valid rows. The new retry log confirmed the actual count on every attempt.
