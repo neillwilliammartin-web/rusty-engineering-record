@@ -713,3 +713,11 @@ Continue docs/ from cursor MTkw in a bounded ten-branch batch. Preserve unmatche
 ## Next safe step
 
 Continue the remaining release/ branches using the next search cursor (MTc). Keep PR #1503 protected and do not trigger any release workflow as part of branch cleanup.
+
+
+## 2026-12-27T22:39:35.697Z UTC — fix/* branch audit, page 1 batch 1
+
+- Ten early fix/ branches screened; ten existing archive refs match exact source SHAs (10/10, zero mismatches).
+- #891, #817 and #1348 are merged and archived. #815, #829, #832, #1308 and #759 are closed-unmerged; preserve originals despite exact snapshots. Two no-PR adaptive-length/workflow-error branches also remain on original refs with exact snapshots.
+- All eight PR-associated source branches match their PR heads. No new archive refs or original-ref mutations.
+- RECYCLE-BIN.md updated and read back. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
