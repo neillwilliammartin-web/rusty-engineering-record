@@ -1366,3 +1366,14 @@ Continue the fix/ page at cursor NTEw from index 10 onward; skip archive/recycle
 ## Next safe step
 
 Continue the fix/ family with the next ten branches after heartbeat-workflow-evidence-reporting. Keep the #1341 divergent source tip protected pending full ancestry and file-content review.
+
+
+## 2026-12-27T23:09:00Z UTC — fix/ workflow timestamp, UTC attempts and verification audit
+
+- Ten branches screened. #1028/#933/#1098/#319 merged; #1325/#1118/#1123/#321/#1099 closed-unmerged; usage-model-second-check has no PR and matches its registered merged PR #1000 commit.
+- Current source equals PR head for #1028/#1118/#933/#1123/#1098/#1099/#319; #1325 is +2, #321 is +1. Keep all closed-unmerged branches protected. Preserve #1325 unique reservation work and #321's one-commit tail.
+- #1098 and #319 conflict with older register claims of unique tails; do not archive pending ancestry/diff reconciliation. #1028/#933 already have exact archive snapshots. No new archive refs or original-ref changes. No production/public activity.
+
+## Next safe step
+
+Continue original fix/ branches from cursor NTY1, after fix/verification-learning-and-comment-opening-variety-20261214. Ignore archive/recycle-bin refs in broad prefix results. Preserve closed-unmerged branches and the #1098/#319 historical discrepancies until ancestry/diff checks resolve them.
