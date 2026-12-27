@@ -1,3 +1,13 @@
+## 2026-12-27T09:05:20Z — implement and test bounded scheduled-CPU history retries
+
+- Implemented the dedicated-query retry helper in the release preflight script. It performs at most three read-only attempts, waits 20 seconds only after incomplete rows/GraphQL errors, logs expected/received/valid/error counts, and returns the final response to the unchanged strict evaluator.
+- The evaluator now includes received and valid row counts in its fail-closed 96-slot error. No threshold, lookback window, expected slot, Cron/status/time validation, Cloudflare Free/D1 reserve or post-activation CPU gate changed.
+- Regression test now simulates 55 rows on the first dedicated read and 96 on the second (must pass); persistent 95/96 and GraphQL errors retry exactly three times and then fail closed. Tests inject a no-op sleep so CI does not wait 40 seconds.
+- Current branch head: `30c0bac9383c88b8cc8c3c990f7b9516c045088e`, based directly on release head `df669551d83d832c65f47ee2b245aa59a53780ba`.
+- Exact-branch Source CI and release preflight validation are pending. No production upload, staging promotion, Worker/Workflow change, D1/KV write, migration, traffic or Cron change has occurred; production remains v471.
+
+---
+
 ## 2026-12-27T09:02:50Z — add bounded read-only retries for incomplete dedicated Cron CPU history
 
 - Evidence: release run #52084881598 passed exact-merge-commit validation, Source CI, first-pass writing and offline CPU profile, then stopped before upload at the 96-slot scheduled Cron CPU completeness check, even after PR #1466 separated that query. The GitHub runner's dedicated response was still incomplete or invalid; that script did not report the actual row count. A separate connected read-only query returned 96/96 successful slots, but it is not the same credential/path as the runner, so it cannot override the runner's failed gate.
