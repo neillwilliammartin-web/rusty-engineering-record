@@ -1509,6 +1509,7 @@ test('the Free-reserve gate permits only the exact reconciled 01:45 D1-limit Wor
   const analytics = graphqlResponse({
     cpuStart: window.cpuStart,
     cpuUntil: window.cpuUntil,
+    cpuSamples: Array.from({ length: 48 }, () => 1_000),
     workflowCpuStart: window.workflowCpuStart,
     workflowCpuRequestsPerGroup: 45,
     workflowCpuEventType: 'worker_rpc',
