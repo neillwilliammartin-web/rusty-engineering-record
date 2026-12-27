@@ -2622,7 +2622,7 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
   });
   const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))
     .find(item => item.subjectId === 'old-editorial-rejection');
-  assert.equal(draftCalls, 1, JSON.stringify(first));
+  assert.equal(draftCalls, 1);
   assert.equal(result.initialCommentsQueued, 1);
   assert.equal(queued.length, 1);
   assert.equal(candidate.draftPromptVersion, 'rusty-final-v6-question-first-pass-2026-12-26');
