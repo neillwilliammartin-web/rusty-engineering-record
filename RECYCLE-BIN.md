@@ -4833,3 +4833,12 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - `fix/rusty-release-proof-100-percent-gate-20261216` — `cde4de39c714ebe4a8733c0b923475bf64f321fc`; PR #558 closed unmerged. Preserve.
 - `fix/rusty-release-ready-no-synthetic-20261215` — `9038cff88aca2ca83fd4b3570103b81bcf223225`; PR #457 closed unmerged. Preserve.
 - No new archive ref or source-ref change was needed. No deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+
+# Feat-branch reconciliation audit — 2026-12-27T06:20:21Z
+
+- Scanned all 1,779 branch refs matching `rusty-`. Six additional `feat/` refs were not yet indexed; one was an exact merged successor and has been archived, while five remain protected.
+- **Archived:** `feat/rusty-heartbeat-import-v1-current-main-20261226`, exact tip `9b16ac5dc2e9f83684d9ec095b70cdd72cee413a`; PR #1394 merged as `59633d22431ae8404400c42ec70f11404703b1f7`; source has 0 commits ahead / 1 behind. Archive: `archive/recycle-bin/2026-12/branch-feat-rusty-heartbeat-import-v1-current-main-20261226-9b16ac5d`. Source and archive refs independently read back at exact SHA; source retained unchanged.
+- **Protected:** `feat/rusty-evidence-packet-hardening-main-20261226` and `feat/rusty-heartbeat-evidence-hardening-20261226` have no matching PR; `feat/rusty-heartbeat-import-v1-20261226` (#1392 closed unmerged); `feat/rusty-heartbeat-import-v1-review-20261226` (#1393 closed unmerged); and `feat/rusty-heartbeat-packet-validator-20261226` has no matching PR. Preserve all five. PR #1388's related validator branch is also closed unmerged and remains protected; its source branch is not the same as the PR head.
+- The first register write returned a 409 because the file had changed since its earlier read. The latest file was refetched and the audit appended to that fresh SHA; no concurrent register content was overwritten.
+- No source refs deleted or rewritten. No production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service, secret change or model change occurred.
