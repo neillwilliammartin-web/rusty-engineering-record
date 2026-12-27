@@ -28,7 +28,7 @@ const NOTIFICATION_REPLY_FAIRNESS_DELAY_MS = 30 * 60_000;
 // Keep a missed scheduled slot recoverable through the same-day window and
 // for less than 24 hours into the next London day; never publish stale slots.
 const POST_RECOVERY_WINDOW_MS = 24 * 60 * 60_000;
-const SCHEDULED_POST_REPAIR_LIMIT = 1;
+const SCHEDULED_POST_REPAIR_LIMIT = 0;
 const MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN = 50;
 const COMMENT_JOB_IMMEDIATE_WINDOW_MS = 30 * 60_000;
 const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
