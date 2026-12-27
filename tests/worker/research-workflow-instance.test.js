@@ -127,7 +127,7 @@ function createSubmittedContinuationOutcome({
   };
 }
 
-function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, incompleteResearch = false, includePostScheduling = false, now = scheduledAt, researchMetrics = null, inboxReadError = null } = {}) {
+function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, incompleteResearch = false, deferredRssFeedId = null, includePostScheduling = false, now = scheduledAt, researchMetrics = null, inboxReadError = null } = {}) {
   const calls = [];
   calls.inboxLimits = [];
   calls.postQueueLimits = [];
@@ -137,9 +137,19 @@ function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, i
     ...createHeartbeatReportRepository(),
     async getNextJoinedConversationWorkUnit() { return null; },
     async getNextDiscussionCandidateWorkUnit() { return candidateWorkUnit; },
-    async listResearchRecords() { return []; },
+    async getResearchRecord(id) {
+      return deferredRssFeedId && id === 'feed-scan-cursor:b'
+        ? { id, kind: 'feed-scan-cursor', status: 'active', nextFeedId: deferredRssFeedId }
+        : null;
+    },
+    async listResearchRecords({ kind } = {}) {
+      return deferredRssFeedId && kind === 'feed-scan-cursor'
+        ? [{ id: 'feed-scan-cursor:b', kind: 'feed-scan-cursor', status: 'active', nextFeedId: deferredRssFeedId }]
+        : [];
+    },
     async getSchedule(key) {
       if (key === 'discussions' && discoveryDue) return '2026-12-21T20:00:00.000Z';
+      if (key === 'feeds:b' && deferredRssFeedId) return '2026-12-21T20:00:00.000Z';
       return '2026-12-22T00:00:00.000Z';
     }
   };
@@ -231,7 +241,11 @@ function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, i
             calls.events.push('research-' + workUnit.kind);
             calls.researchUnits.push(workUnit.kind);
             return {
-              workUnit: { ...workUnit, completed: !incompleteResearch },
+              workUnit: {
+                ...workUnit,
+                completed: !incompleteResearch,
+                ...(deferredRssFeedId && workUnit.kind === 'rss-feed' ? { deferredRssFeedId } : {})
+              },
               subrequestBudgetSnapshot: currentSnapshot,
               ...(researchMetrics && typeof researchMetrics === 'object' ? researchMetrics : {})
             };
@@ -3377,6 +3391,30 @@ test('an incomplete protected Profile B research unit is carried forward without
   assert.equal(outcome.envelope.completedWorkUnitKeys.includes(
     'discussion-candidate:' + candidateWorkUnit.id
   ), false);
+  assert.equal(workflowHeartbeatReportStatus(outcome, outcome.envelope, outcome.heartbeatCompletionStatus), 'completed-with-holds');
+});
+
+
+test('a budget-deferred Profile B RSS feed stops same-wake research but does not starve notifications', async () => {
+  const calls = runtimeFactoryCalls({ deferredRssFeedId: 'federal-reserve-press' });
+  const step = durableStepStore();
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory: calls.factory
+  });
+
+  assert.equal(outcome.status, 'incomplete');
+  assert.equal(outcome.protectedResearchStatus, 'deferred');
+  assert.deepEqual(calls.calls.researchUnits, ['rss-feed'],
+    'the later same-wake research loop must not select SEC after Federal Reserve was deferred');
+  assert.equal(calls.calls.events.includes('notification-inbox'), true,
+    'independent notification processing must still run');
+  assert.equal(outcome.researchPhaseCheckpointed, false);
+  assert.equal(outcome.envelope.phase, 'complete');
+  assert.ok(outcome.envelope.completedWorkUnitKeys.includes('rss-feed:b:federal-reserve-press'));
+  assert.equal(outcome.envelope.completedWorkUnitKeys.includes('rss-feed:b:sec-press-releases'), false);
   assert.equal(workflowHeartbeatReportStatus(outcome, outcome.envelope, outcome.heartbeatCompletionStatus), 'completed-with-holds');
 });
 
