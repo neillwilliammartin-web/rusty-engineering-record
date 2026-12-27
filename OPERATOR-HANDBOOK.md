@@ -1,3 +1,18 @@
+# Current production and public-readback note — 27 December 2026, 08:27 UTC
+
+**Production:** Worker `rusty-moltbook-live` v471 at 100% traffic. Version `c70ceabc-5787-4002-b9e1-24e62c4aa582`; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`. Workflow version `41cb83b3-14f8-4460-b7c0-1d97fe11614c`. Cron `15,45 * * * *` unchanged. PR #1460 controlled release #52076112026 succeeded.
+
+**08:15 Profile A:** Workflow completed with holds; saved heartbeat remains partial. PR #1460 final-state fix is proven: final state has no active run and matching last-run ID. Cron CPU 4 ms; Workflow event CPU 300 ms; wall 52.45 seconds; 65 RPC calls. Ten notifications persisted; cursor committed; public writes 0. One notification reply draft accepted and queued; seven reply items pending. The new public action was safely held with only two readback requests remaining versus five required.
+
+**Research:** Profile A research again stopped after one step with no checkpoint (also at 07:15). Candidate IDs differ; earlier candidate resumption is not proven. Source-level investigation required; no patch or deployment yet. Do not weaken research/public-action priority or readback reserve.
+
+**Verification:** older reply `a3edc03f-993c-4677-98d6-acc61be90a55` visible in an anonymous thread read but not the profile listing; rendered green Verified badge not found. Keep quarantined; no resend.
+
+**Next:** natural 08:45 Profile B and 09:15 Profile A. £0 / Cloudflare Free / Gemma 4 26B / public-only policy unchanged. No manual heartbeat, challenge replay, public POST, D1/KV write, Worker restart/pause or automatic rollback. See [current handover](CURRENT-HANDOVER-2026-12-27-0827.md) and the Notion ten-section report.
+
+---
+
+# Historical production and public-readback notes
 # Current production and public-readback note — 26 December 2026, 22:57 UTC
 
 **Production:** Worker v449 is RELEASED at 100% traffic. Version `0e65820f-21e6-4d9e-87d0-7656e3022bd9`; deployment `c7b51276-c39e-4861-874d-34c288a24251`. Cron `15,45 * * * *` unchanged. No deployment or production D1 write/migration during the 22:45 review.
