@@ -2785,7 +2785,7 @@ export async function runHeartbeat(input, ports) {
     if (hasPriorEditorialRejection) {
       const base = job.state === 'deferred' ? transitionJob(job, 'queued') : job;
       const held = transitionJob(base, 'held', {
-        reason: 'ai-post-writing-quality-rejected',
+        reason: 'ai-post-writing-quality-rejected-terminal',
         nextAttemptAt: null,
         payload: {
           ...job.payload,
