@@ -8603,3 +8603,12 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - PR disposition: merged #854, #1041, #1043, #289 and #1042; closed-unmerged #62, #64, #311, #1040, #1052 and #1045. The `rusty-consolidated-candidate` source branch was reused by #1040 and #1041: current branch tip is the exact #1041 merged head; retain the separate historical #1040 PR record. #1052 is explicitly superseded by #1055; keep its exact historical snapshot.
 - Preserve all ten original refs; closed-unmerged work remains protected. No new archive refs or original-ref changes.
 - No production, Cloudflare, D1/KV, Worker, Workflow, synthetic heartbeat, challenge replay or public Moltbook activity.
+
+
+## 2026-12-27T23:53:52.319Z UTC — pre-action content review: community-repair branch lineage (five refs)
+
+- Independently re-read all five current source refs and their existing recycle-bin aliases; each source/archive pair is an exact SHA match.
+- PR #72 is merged and its head is `rusty-community-repair-512-release-candidate-20261212` at `8b04419c3e2151aa666f8bae2c23ec97309e2be6`.
+- GitHub commit comparisons show `rusty-community-comment-repair-current-20261212` is an ancestor of #72's merged head (41 commits behind, 0 ahead), and `rusty-community-repair-current-20261212` is also an ancestor (25 behind, 0 ahead). Both have no unique commits beyond the merged #72 head; propose classifying these two as superseded by #72. Their existing archive aliases already preserve exact tips; do not create duplicates or alter originals.
+- `rusty-community-comment-repair-final-20261212` diverges from #72 (32 unique commits on its side, 4 on #72 side); protect. `rusty-community-repair-budget-safe-20261212` also diverges (4 unique commits on its side, 8 on #72 side); protect. Do not archive either as redundant.
+- The #72 branch itself is merged and already has an exact archive alias. No source refs have been changed. No production/runtime/public action.
