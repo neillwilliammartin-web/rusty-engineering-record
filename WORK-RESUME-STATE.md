@@ -1,3 +1,11 @@
+## 2026-12-27 01:42 UTC — PR #1450 second notification-expiry safety blocker
+
+- **Submitted-action preservation:** `expireNotificationReplyWork` currently preserves only jobs whose `job.reason` matches a small hard-coded `READBACK_ONLY_NOTIFICATION_JOB_REASONS` set. It does not consult the durable public-action intent/outcome before expiring a linked job. Other valid submitted/uncertain states (for example `submission-accepted-verification-passed-readback-pending`) are not in that set and could be marked failed/expired after 72 hours, losing their GET-only recovery path.
+- **Decision:** Before release, determine readback-only status from durable public-action state, not only a reason string. Any job with a saved public-action intent or uncertain/accepted submission must be preserved for GET-only reconciliation; never expire it or make it eligible for another POST. Add tests for a reason outside the current allowlist, missing outcome after saved intent, and visible-unverified action.
+- **Combined blockers:** #1450 is not release-ready until both the per-heartbeat expiry batch cap and durable submitted-action preservation are fixed, with regression tests and exact-head CI.
+
+---
+
 ## 2026-12-27 01:41 UTC — PR #1450 additional safety review blocker
 
 - **Notification-expiry batch bound:** review of PR #1450 shows the pending-notification expiry loop iterates every row returned by `listPendingNotificationsWithJobs(500)` in one heartbeat. The latest D1 snapshot has 522 pending records, 504 older than 72 hours. Each expired item can retire/update a linked job and expire the notification. Unlike the discussion-job sweep (explicit maximum 10 per run), this notification cleanup currently has no per-heartbeat batch cap.
