@@ -1,3 +1,22 @@
+# Gemma and handoff archive SHA audit — 2026-12-27T21:52:14Z UTC
+
+Eight older archive records were independently re-read through GitHub after extracting each exact source branch, expected SHA and archive ref from its legacy-format register entry. **8/8 source refs and 8/8 archive refs matched the recorded exact SHA**:
+
+| Original branch | Exact SHA | Archive ref | Result |
+|---|---|---|---|
+| `fix/rusty-gemma-force-direction-preflight-20261215` | `80bd3cb5238255b173eeee44016b8b1030aeef70` | `archive/recycle-bin/2026-12/branch-fix-rusty-gemma-force-direction-preflight-20261215-80bd3cb5` | PASS |
+| `fix/rusty-gemma-native-input-research-recovery-20261215` | `0148d3961db497fc55cebe024509d340d2e8ca63` | `archive/recycle-bin/2026-12/branch-fix-rusty-gemma-native-input-research-recovery-20261215-0148d396` | PASS |
+| `fix/rusty-gemma-preserve-daily-neuron-cap-20261215` | `b8bb32942de2055a3bed5651a3106d39fc028a47` | `archive/recycle-bin/2026-12/branch-fix-rusty-gemma-preserve-daily-neuron-cap-20261215-b8bb3294` | PASS |
+| `fix/rusty-gemma-score-20261216` | `47f5ee9b8742c4e76f4ba45d609adbbe0296fa8b` | `archive/recycle-bin/2026-12/branch-fix-rusty-gemma-score-20261216-47f5ee9b` | PASS |
+| `fix/rusty-half-point-draft-score-20261216` | `de6cf2993dc3ad15734b86e9e0c71f80f8f9b388` | `archive/recycle-bin/2026-12/branch-fix-rusty-half-point-draft-score-20261216-de6cf299` | PASS |
+| `fix/rusty-handoff-final-validation-rebased-20261216` | `1a790a7bbf597618ccf74f481a080b82bf1e1d98` | `archive/recycle-bin/2026-12/branch-fix-rusty-handoff-final-validation-rebased-20261216-1a790a7b` | PASS |
+| `fix/rusty-handoff-isolated-job-proof-20261216` | `27055bd39c2088c0e5a8cb8049539f976a1b1813` | `archive/recycle-bin/2026-12/branch-fix-rusty-handoff-isolated-job-proof-20261216-27055bd3` | PASS |
+| `fix/rusty-handoff-parity-release-retry-20261216` | `5f44590c2aeca85552865ed3112623c4d7e563bf` | `archive/recycle-bin/2026-12/branch-fix-rusty-handoff-parity-release-retry-20261216-5f44590c` | PASS |
+
+No new archive refs were created in this pass; all eight are existing snapshots and their original branches remain unchanged. This adds eight exact readbacks to the incremental audit, not a claim that every recycle-bin SHA has been re-read. Current protected-original count remains **9**; PR #1503 remains the sole open draft candidate held for the midnight D1 gate. No delete, move, force-update, rewrite, deployment or public Moltbook action.
+
+---
+
 # Current protected-original inventory — 2026-12-27T21:51:24.879Z
 
 The current protected/unarchived total is **9 original branches**. The eight CPU/readback/profile branches listed in the preceding 21:48:49Z correction remain protected. Add `fix/rusty-consolidated-recovery-20261227` at `1caa88be780a97162c29714631a39c8f51cb6418`: its live ref exactly matches this SHA; it is 3 commits ahead of merged PR #1456 head `4d64bd315a159fadead8a04d653ad04a9f34772c` and the unique tail includes the Gemma-model research-cycle test fixture. It is 73 commits ahead of the PR #1503 candidate's ancestry comparison (candidate is 243 commits ahead, branch retains 73 commits not contained); preserve the original until the tail is reviewed or merged. Its existing archive snapshot covers only the merged PR head, not this live tail.
