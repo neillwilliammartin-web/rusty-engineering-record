@@ -1,3 +1,15 @@
+## 2026-12-27T09:30:35.301Z UTC — bounded retry for transient targeted Cron CPU read gaps
+
+Controlled release run #52087921196 stopped before upload: partition 2 returned 47/48 and the runner's single exact targeted lookup for 2026-12-27T07:45:00.000Z returned zero matches. Independent connected-account read-only queries returned the exact 07:45:46Z successful natural Cron record and 48/48 for the same partition, but this independent result does not replace the runner's gate. Root cause remains unknown.
+
+This candidate adds only read-only targeted-query diagnostics and up to three total reads, 20 seconds apart, when the exact targeted lookup returns zero matches. It accepts exactly one actual record matching the missing scheduled minute. More than one match, GraphQL/HTTP errors, malformed account data or persistent zero matches fail closed. The actual record still passes the unchanged original-window datetime, Worker, successful status, exact Cron, uniqueness and CPU checks.
+
+No change to 48/48 per partition, 96/96 overall, 48-hour lookback, 10-minute ingestion boundary, ±30-minute targeted range, maximum four missing slots per partition, CPU thresholds, Cloudflare Free/D1 reserves, no-write/migration, idle, binding, traffic or Cron gates. No synthetic/substituted sample. This retry is only for a read-only Cloudflare GraphQL query; it does not permit retrying Moltbook public writes or one-use challenge submissions.
+
+Production remains Worker v471 / 100% traffic until the exact-SHA controlled release and independent final readback prove otherwise. No direct upload, manual dispatch, staging bypass or gate bypass.
+
+---
+
 ## 2026-12-27T09:24:32.861Z — targeted scheduled-CPU slot recovery candidate validated and merged; controlled release approval marker
 
 **Exact merged source:** PR #1483, merge SHA `6629fc50a9785158324e4a4f2a6d948589ffa283`, owner-merged at 09:22:42 UTC.
