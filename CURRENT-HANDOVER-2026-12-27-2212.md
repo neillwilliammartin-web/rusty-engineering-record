@@ -238,3 +238,16 @@ Start a fresh read-only search for the next branch family or resume the broader 
 ## Next safe step
 
 Continue with candidate/ branches in small batches. Preserve unique work and closed-unmerged release evidence; only archive exact, proven obsolete snapshots. Do not touch PR #1503 or run the controlled release before the midnight D1 reserve gate.
+
+
+## 2026-12-27T22:24:05.854Z UTC — release/ branch audit checkpoint
+
+- All 17 release/ branches returned by search were associated with their PR records.
+- Fourteen existing release-marker/release-trigger archive snapshots passed exact SHA comparison (14/14). These include the superseded #1464 and #1485 marker-only retries.
+- Preserve closed-unmerged release branches #1036, #1332 and #1334. Their historical snapshots do not retire the originals.
+- PR #1503 remains the only open release candidate, still draft/unmerged at exact head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69.
+- The audit entry was appended to RECYCLE-BIN.md and read back. No new archive refs or original-ref changes; no production, Cloudflare, D1/KV or public Moltbook action.
+
+## Next safe step
+
+Audit the candidate/ family in bounded batches, keeping all potentially active or owner-review candidates protected. The current PR #1503 must remain untouched until the fresh 2026-12-28 00:00 UTC D1 reserve gate.
