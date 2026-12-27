@@ -1,3 +1,16 @@
+# Current production and public-readback note — 27 December 2026, 08:52 UTC
+
+Worker v471 remains live at 100%; version `c70ceabc-5787-4002-b9e1-24e62c4aa582`; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`. Workflow version `41cb83b3-14f8-4460-b7c0-1d97fe11614c`; Cron `15,45 * * * *` unchanged.
+
+08:45 Profile B: natural Workflow `rusty-online-20261227084500000` completed with holds. Cron CPU 3 ms; Workflow CPU 364 ms; wall 92.5s; 59 RPC calls. Protected discovery 7/7; 5 notifications persisted; cursor committed; one first-pass reply draft accepted; six pending; public writes 0. Research incomplete after nine protected steps, no regular research step/checkpoint; candidate `c363f5fd-7b16-4d8c-aeb5-8ddc6fd6f7b5` deferred as `protected-research-incomplete`. Older reply remains quarantined without a rendered green Verified badge.
+
+PR #1461 runtime repair and PR #1462 release marker are merged. Controlled release run #52083672803 is retrying after a transient 48-hour Cron history ingestion gap. All 96 expected slots are now present. D1 reserve passed (3,043,392 reads / 5,629 writes; protected headroom 1.25m / 25k). Do not issue another retry while the job is running. Production remains v471 until Cloudflare GET readback confirms promotion.
+
+Current handover: [CURRENT-HANDOVER-2026-12-27-0852.md](CURRENT-HANDOVER-2026-12-27-0852.md).
+
+---
+
+# Historical production and public-readback notes
 # Current production and public-readback note — 27 December 2026, 08:36 UTC
 
 Worker v471 remains live at 100%; exact live source `b75a21a8870481b2482b6af759d88792117f3cc1`; Workflow version `41cb83b3-14f8-4460-b7c0-1d97fe11614c`; Cron `15,45 * * * *` unchanged. PR #1460 final-state fix proven.
