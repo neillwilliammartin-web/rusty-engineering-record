@@ -6937,3 +6937,11 @@ All ten existing archive/source comparisons passed: **10/10 identical, zero mism
 - All ten existing source/archive comparisons passed exact identity (**10/10, zero SHA mismatches**). No new archive refs.
 - All ten remain retained as documentation/index evidence pending specific successor/equivalence proof. Similar archive-count labels and branch names do not prove duplication or retirement.
 - No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
+
+
+## 2026-12-27T22:39:27.166Z UTC — release/ branch audit, batch 1 (10 branches)
+
+- Ten release branches screened. All ten have PR associations: #1503, #919, #269, #1464, #1485, #1501, #1037, #1036, #1440 and #915.
+- Nine historical branches independently matched their existing exact-SHA archive refs (9/9, zero mismatches). The remaining branch, release/after-d1-reset-20261228, is the sole active draft candidate for PR #1503 at exact head a8342528e35d63c305a106224c3dc1de90bf5ebf; it remains protected and untouched.
+- #919, #269, #1501, #1037, #1440 and #915 are merged. #1464 and #1485 are closed-unmerged marker/retry branches already superseded by merged release triggers; their exact snapshots are verified. #1036 is closed-unmerged and remains preserved as historical release-candidate evidence. The 55-action cap in #919 is historical and does not supersede the current shared 50/day cap.
+- No new archive refs, no original refs changed/deleted/rewritten, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
