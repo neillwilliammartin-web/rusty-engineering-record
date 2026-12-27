@@ -8612,3 +8612,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - GitHub commit comparisons show `rusty-community-comment-repair-current-20261212` is an ancestor of #72's merged head (41 commits behind, 0 ahead), and `rusty-community-repair-current-20261212` is also an ancestor (25 behind, 0 ahead). Both have no unique commits beyond the merged #72 head; propose classifying these two as superseded by #72. Their existing archive aliases already preserve exact tips; do not create duplicates or alter originals.
 - `rusty-community-comment-repair-final-20261212` diverges from #72 (32 unique commits on its side, 4 on #72 side); protect. `rusty-community-repair-budget-safe-20261212` also diverges (4 unique commits on its side, 8 on #72 side); protect. Do not archive either as redundant.
 - The #72 branch itself is merged and already has an exact archive alias. No source refs have been changed. No production/runtime/public action.
+
+
+## 2026-12-27T23:54:05.078Z UTC — root-level `rusty-` branch audit, batch 11 (5 branches)
+
+- Five release/solver/first-pass refs screened; all five existing archive refs independently re-read at exact current source SHAs.
+- #659 is merged, but current branch tip `35a17ed6a47748798ad5a9529ac572f881e98fee` is one commit beyond merged PR head `c895e320b818b8126f5f5d1ab9e4507c2c160863`, changing `src/research/research-cycle.js`; preserve this distinct follow-up tail and archive snapshot. #644 first-pass contract is closed unmerged; preserve. #90 solver normalization, #616 first-pass current-base and #668 editorial alignment are merged; each current source equals exact PR head and archive.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
