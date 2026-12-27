@@ -11,10 +11,20 @@ export function withWorkflowResourceVerification(result, workflowActivatedOn = n
   return { ...result, workflowResourceVerified, workflowActivationPhase };
 }
 
+export function getCloudflareAccountAnalyticsToken(env = process.env) {
+  const token = env.CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN?.trim();
+  if (!token) {
+    throw new Error(
+      'CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN is required. Add a separate account-owned Cloudflare token with Account Analytics: Read; the deployment token is not reused for analytics.'
+    );
+  }
+  return token;
+}
+
 async function main() {
   const workflowActivatedOn = process.env.RUSTY_WORKFLOW_ACTIVATED_AT?.trim() || null;
   const result = await runCloudflareFreeReserveCheck({
-    token: process.env.CLOUDFLARE_API_TOKEN,
+    token: getCloudflareAccountAnalyticsToken(),
     accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
     workflowActivatedOn
   });
