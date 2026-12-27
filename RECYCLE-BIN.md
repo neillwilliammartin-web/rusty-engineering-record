@@ -8034,3 +8034,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Current source versus PR head: #995 is one commit ahead; all other nine match their selected PR heads exactly. Existing archive snapshots are registered for all ten; the #995 source/archive record captures its later tip. No new archive refs.
 - Preserve #1019/#987 as closed-unmerged workflow/parity history. Preserve #995's one-commit follow-up until its exact diff is reviewed; do not treat the older PR-head archive SHA as the branch tip. All other merged heads are exact snapshots.
 - No original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:23:10.978Z UTC — fix/ verification and comment-continuation audit, batch 22 (10 branches)
+
+- Ten original refs screened after `fix/rusty-second-comment-pass-20261226`. Two merged branches have exact archive snapshots independently read back and compare 0 ahead / 1 behind their merge commits: `fix/rusty-single-production-handoff-20261216` (#539) and `fix/rusty-stop-exhausted-post-retries-20261215` (#440).
+- Preserve `fix/rusty-seven-source-first-pass-20261221` (#945 closed-unmerged; explicit CPU-limit hold); `fix/rusty-source-ci-expression-20261222` (#994 closed-unmerged); `fix/rusty-v185-verification-and-forum-priority-20261215` (#400 closed-unmerged, with one additional commit beyond the PR head); `fix/rusty-verification-320-on-v185-20261215` (#398 closed-unmerged); and `fix/rusty-verification-and-comment-voice-20261214` (#317/#318 closed-unmerged).
+- Preserve `fix/rusty-subrequest-budget-post-recovery-20261216`: it has 13 unique commits beyond merged PR #565 across heartbeat, Moltbook read/research and regression-test files. Preserve `fix/rusty-two-comment-continuations-20261226-v2`: its existing archive covers only merged PR #1434 head `606a6877918eeb4b7f306d798f03a4d9040c6aa7`; current source tip is two commits ahead, changing CONSOLIDATED-CANDIDATE-SCOPE.md. The non-v2 branch is closed-unmerged PR #1433 and remains protected.
+- No new archive refs. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
