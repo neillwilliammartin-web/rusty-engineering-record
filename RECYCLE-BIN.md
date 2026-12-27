@@ -6405,3 +6405,23 @@ All 17 release/ branches returned by the repository search were matched to exact
 | release/trigger-settled-reservation-heartbeat-remediation-20261224 | #1321 merged; existing archive exact. | Already archived; retain original. |
 
 All 16 existing archive refs associated with these branches were compared to their registered exact SHAs: 16/16 identical, zero mismatches. All 17 source branches matched their recorded PR heads except the #1334 v2 branch, which is three commits ahead and remains protected. Closed-unmerged release candidates #1036, #1332 and #1334 remain preserved; #1464 and #1485 are superseded one-time markers already snapshotted. No archive refs were created and no original refs changed, moved, deleted, force-updated or rewritten.
+
+
+## 2026-12-27T22:25:19.509Z UTC — candidate/ branch audit, first batch
+
+Ten candidate/ branches were screened against exact PR metadata, current source refs and existing recycle-bin snapshots. All ten current source tips matched their recorded SHAs, and all ten existing archive refs independently matched those same SHAs: 10/10 exact, zero mismatches.
+
+| Branch | PR / evidence | Decision |
+|---|---|---|
+| candidate/accurate-public-comment-accounting-20261221 | PR #957 merged; exact source/archive snapshot. Register says release/rollback value has not been assessed. | Retain original and snapshot; do not infer obsolescence. |
+| candidate/allowance-lock-reset-hardening-20261213 | PR #176 merged, but current branch tip is a shared-head SHA distinct from the historical PR head; the register associates 15 aliases with this shared head. | Retain original and exact snapshot; PR history alone does not classify the current shared head. |
+| candidate/bounded-public-readback-recovery-20261212 | PR #149 merged; exact source/archive snapshot. Register identifies this as unique public readback/recovery work. | Retain original and snapshot. |
+| candidate/cache-idea-bank-normalisation-20261221 | PR #955 closed unmerged; exact source/archive snapshot; benchmark/workflow/test evidence remains unique. | Preserve closed-unmerged work; no retirement inference. |
+| candidate/classify-stored-pending-verification-20261212 | PR #130 merged; exact source/archive snapshot; unique visible-but-unverified regression coverage recorded. | Retain original and snapshot. |
+| candidate/clear-stale-allowance-on-manual-resume-20261212 | PR #144 merged; exact source/archive snapshot; distinct manual-resume allowance handling recorded. | Retain original and snapshot. |
+| candidate/consolidated-cpu-writing-20261221 | PR #958 closed unmerged; exact source/archive snapshot; distinct prompt/CPU candidate. | Preserve closed-unmerged work. |
+| candidate/consolidated-post-reliability-comment-variety-no-auto-rollback-20261223 | PR #1055 closed unmerged; exact source/archive snapshot; unique post/comment reliability and release-policy history. | Preserve closed-unmerged work. |
+| candidate/consolidated-scheduler-and-capacity-20261223 | PR #1131 merged; exact source/archive snapshot; substantial historical scheduler/Workflow implementation. | Retain original and snapshot. |
+| candidate/cpu-reduce-draft-tokenisation-20261221 | PR #952 closed unmerged; exact source/archive snapshot; distinct offline CPU/scoring optimisation history. | Preserve closed-unmerged work. |
+
+No new archive refs were created. No original refs were deleted, moved, force-updated or rewritten. Exact snapshots are retained as audit copies only; their existence is not a declaration that these branches are obsolete or safe to delete.
