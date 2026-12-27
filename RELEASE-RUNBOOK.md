@@ -1,3 +1,10 @@
+## 2026-12-27T08:47:25.037Z — PR #1461 promotion held by exact-head guard
+
+- PR #1461 was owner-merged and all exact-head candidate checks passed, but controlled release #52083229829 correctly stopped before deployment because two audit-only documentation commits advanced the release branch after the merge. No force-reset or guard bypass.
+- No Worker upload/activation, Workflow creation, traffic change, D1/KV write or migration occurred. v471 remains live. The follow-up PR is based on current release head `16e87643301b35427510ff60f8ba20a95087e68f` and must rerun exact-head checks before promotion.
+
+---
+
 ## 2026-12-27T08:44Z — PR #1461 merged; controlled release pending
 
 - PR #1461 fixes Profile A's no-progress discussion-candidate checkpoint gap. Merge commit: `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6`; tested head: `7d52b4053a468d825131eb6d47482f09fd94855c`; base: v471 source `b75a21a8870481b2482b6af759d88792117f3cc1`.

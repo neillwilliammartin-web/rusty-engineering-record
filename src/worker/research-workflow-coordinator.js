@@ -517,8 +517,9 @@ export async function runResearchWorkflowUnitStep({
       nextPhase = 'complete';
     } else if (deferredDiscussionCandidate) {
       // A no-progress candidate has a durable bounded retry. End research for
-      // this wake so an unavailable reader/writer cannot spin through candidates;
-      // the next natural heartbeat can select other eligible work.
+      // this wake so an unavailable reader/writer cannot spin through candidates.
+      // A second candidate would reuse the same unavailable lane; the next natural
+      // heartbeat can select other eligible work with a fresh resource budget.
       nextWorkUnit = null;
       nextPhase = 'complete';
     } else {

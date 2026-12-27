@@ -1510,3 +1510,14 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Historical 07:15/08:15 no-progress branch remains unknown; the source-level completion/checkpoint gap is confirmed, but the exact branch that fired in those runs is not proven.
 - No production deployment, D1/KV write or migration, Cron/model/secret/plan change, public Moltbook action, challenge replay, synthetic heartbeat, Worker restart/pause or automatic rollback occurred as part of the merge itself. Await controlled release readback and then a genuine natural heartbeat for operational validation.
 - Notion report and control board updated at 08:44 UTC. Canva remains NOT RECONCILED pending visual QA. Recycle bin unchanged: no new archive eligible; PR #1461 was protected in-flight work and is now merged. Original refs preserved.
+
+
+## PR #1461 promotion guard — 2026-12-27T08:47:25.037Z
+
+- Controlled release run #52083229829 verified the owner-merged PR #1461 and tested head `7d52b4053a468d825131eb6d47482f09fd94855c`, but correctly stopped before deployment because the release branch had advanced beyond merge commit `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6`.
+- The only intervening changes were two audit-only documentation commits: `34195c1bb5e2339ad56126e89a9c8908719223d1` (DECISION-LOG) and `16e87643301b35427510ff60f8ba20a95087e68f` (RELEASE-RUNBOOK). The exact-head safeguard must not be bypassed or the branch force-reset.
+- The promotion stopped at the pre-deployment owner/exact-head check. No Worker version was uploaded, no traffic changed, no production Workflow resource was created, and no D1/KV write or migration occurred. v471 remains the last independently verified production version.
+- Follow-up candidate is based on the current exact release-branch head `16e87643301b35427510ff60f8ba20a95087e68f`; it contains only a clarifying code comment plus this audit record. It must receive fresh exact-head Source CI, first-pass writing, offline verification, offline CPU profile and controlled release checks before any deployment.
+- No public Moltbook action, challenge replay, synthetic heartbeat, manual heartbeat, Worker restart/pause, secret/model/plan/Cron change or automatic rollback.
+
+**Recorded at:** `2026-12-27T08:47:25.037Z`.
