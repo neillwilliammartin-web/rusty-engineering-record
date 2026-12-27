@@ -7614,3 +7614,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Merged: #734, #320, #757, #1343, #1354 and #999. Closed-unmerged: #1100, #1371, #1347 and #1373. Preserve every closed-unmerged branch; #1100/#1371 contain unique tails, #1347 is retained safety evidence, and #1373 has existing exact branch snapshot but no independent retirement action in this batch.
 - Register conflicts/history safeguards: #320 is marked as having 11 unique commits beyond its merge commit despite exact PR-head equality; keep protected pending ancestry/equivalence review. #1343/#1354/#999 are also flagged as having unique post-merge workflow/reporting tails, despite current tips matching PR heads; preserve pending merge-commit ancestry review. #1371 has both PR-head and later-tip snapshots and remains protected due divergence from merged #1372. #757 and #734 are already exactly archived.
 - No new archive refs; no original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:07:03.359Z UTC — fix/ Workflow, editorial and comment-flow audit (10 branches)
+
+- Ten Workflow analytics/completion/CPU/finalization, editorial fairness, readback independence and comment-throughput branches screened. Nine have exact current-tip archive snapshots; fix/workflow-failure-ledger-20261224 has no confirmed archive and remains protected for its unique four-commit failure/lease implementation.
+- PR associations: #1005 closed-unmerged; workflow-completion-cap has no PR; #1003 merged; workflow-failure-ledger has no PR; #1111 closed-unmerged; #273 merged on r2; #272 closed-unmerged on original; #551 merged; #1362 closed-unmerged; #1363 merged.
+- Preserve #1005/#1111/#272/#1362 closed-unmerged histories. #273 r2 is one commit ahead of merged PR head; #1363 consolidated-comment-flow is one commit ahead of merged PR head at b36c8fb2; preserve both unique tails. #1003/#551 are exact to merged PR heads. Workflow-completion-cap candidate is exact-snapshotted with no PR; workflow-failure-ledger remains protected and unsnapshotted.
+- All nine archive/source pairs checked in this batch match exactly. No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
