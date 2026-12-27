@@ -1001,3 +1001,14 @@ Begin a new read-only branch-family scan (for example, `fix/` and `ops/`) from f
 ## Next safe step
 
 Continue docs/ from cursor MjQw in another bounded ten-branch batch. Keep closed-unmerged index snapshots and originals intact.
+
+
+## 2026-12-27T22:49:55Z UTC — additional docs/ recycle-bin retained-candidate audit
+
+- Ten additional recycle-bin docs refs screened beyond the recent 74-result docs page. All ten source/archive comparisons matched exactly; no new archive refs.
+- #1155/#1164/#1165/#1152/#1178/#1194 merged; #1166/#1167/#1193 closed-unmerged and preserved. The no-PR stale-PR-heads record remains retained.
+- RECYCLE-BIN.md updated and read back. No original-ref changes or production/public actions.
+
+## Next safe step
+
+Continue with the fresh fix/ family scan already underway. Reconcile the parallel branch audit notes before further docs/ scanning; do not repeat already screened pages.
