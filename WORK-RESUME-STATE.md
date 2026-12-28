@@ -1,3 +1,13 @@
+# Current resume checkpoint — 2026-12-28T01:59:18.048Z
+
+- PR #1511 merged: `54c01b453a6939a406fab659ab80c4e6a0c3d469`. PR #1512 marker-only owner-approved release trigger merged: `692d82ae5b16bf003cd7f91b381ba0067392c3e6`.
+- Deployment-list selector is now correct. Controlled release #742 identified current production as Worker version `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8`, deployment `a88aeabd-1398-4ce9-a708-3793adf375f2`, at 100% traffic.
+- Release #742 passed owner authorization, exact source CI, first-pass writing, offline CPU profile, artifact/proof checks, dry runs, no-migration/no-D1-write and D1 Free reserve. It failed closed at scheduled Cron completeness: 47/48 in partition 2; three exact reads for 07:45 returned zero. It stopped before upload/staging/Workflow/traffic changes.
+- A separate read-only Cloudflare connector query for the identical exact one-minute scheduledDatetime interval returned the real 07:45:46Z successful Cron row at 4,576 µs. This is a GitHub Actions credential/request-path discrepancy; do not insert this external result into the release artifact or weaken 96/96. Investigate safely before another owner-merged controlled release.
+- No production deployment occurred. No manual heartbeat, public Moltbook activity, D1/KV write, migration, secret movement, manual dispatch or direct Worker upload.
+
+---
+
 # Current resume checkpoint — 2026-12-28T01:57:55Z
 
 - Release #742 correctly identified production Worker v479 and deployment a88aeabd-1398-4ce9-a708-3793adf375f2, version b75dd955-5dd4-4c11-a63c-b98dedd2f7e8, created 2026-12-28T00:06:36.713533Z. D1 Free reserve passed: 10 DBs, 237,604 reads, 1,872 writes, storage within reserve.
