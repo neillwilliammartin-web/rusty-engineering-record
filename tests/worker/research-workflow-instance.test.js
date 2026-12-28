@@ -579,7 +579,7 @@ test('publicly visible content without a green badge does not create a heartbeat
   }, { workUnit: null }, 'completed'), 'completed');
 });
 
-test('exact public profile listing completes Workflow publication readback without a green badge', () => {
+test('API-only public profile metadata does not complete Workflow readback without rendered visibility', () => {
   const statuses = derivePublicActionWorkflowStatuses(
     { status: 'submitted', job: { id: 'api-only-post', kind: 'post', state: 'running' } },
     {
@@ -596,8 +596,8 @@ test('exact public profile listing completes Workflow publication readback witho
     }
   );
   assert.deepEqual(statuses, {
-    publicActionStatus: 'published',
-    publicActionReadbackStatus: 'published'
+    publicActionStatus: 'readback-pending',
+    publicActionReadbackStatus: 'readback-pending'
   });
 });
 
