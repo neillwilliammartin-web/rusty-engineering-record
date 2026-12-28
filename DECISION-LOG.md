@@ -1964,3 +1964,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Corrected the workflow to read `.result.deployments`, select the newest deployment by `created_on`, then require exactly one version in that newest deployment with `percentage == 100`. This fails closed if the newest deployment is gradual or ambiguous; it does not silently fall back to an older full-traffic deployment. Version ID and exact creation timestamp remain required.
 - Added regression assertions for the documented response path, newest-deployment selection and exactly-one-100%-traffic-version selector. No production resource was changed; release #741 stopped before candidate upload, staging, Workflow mutation or traffic promotion.
 - Cloudflare API schema reference: List Worker Deployments response uses `result.deployments`. Exact release #741 job log showed the selector failed before the CPU verifier. Next controlled release must independently re-run all gates.
+
+
+## 2026-12-28T01:57:55Z — controlled release #742 fails closed on the same natural Cron analytics slot
+
+- After the deployment API envelope correction, release #742 correctly identified production Worker v479 (b75dd955-5dd4-4c11-a63c-b98dedd2f7e8) and its deployment timestamp (2026-12-28T00:06:36.713533Z). The D1 Free reserve passed again: 10 databases, 237,604 rows read, 1,872 rows written, and storage within protected limits.
+- Release #742 then failed at the scheduled CPU completeness check: window 2 returned 47/48, and three exact read-only scheduledDatetime queries for the 2026-12-27 07:45 slot each returned 0/1. It stopped before CPU acceptance, upload, staging, Workflow mutation or traffic promotion. No broad Observability scan was attempted.
+- A separate read-only Cloudflare GraphQL exact-minute query using the same Worker, account tag, whole-second bounds and scheduledDatetime filter returned the real record: 2026-12-27T07:45:46Z, success, 4,576 µs. This conflicts with the three release-run reads and requires diagnosis of request/query parity or transient analytics behaviour. Do not weaken 96/96 completeness, retry count, query budget or fail-closed handling.
+- Production remains unchanged. No D1/KV write, migration, Worker upload, Workflow change, Cron change, manual heartbeat or public Moltbook action occurred in #742.
