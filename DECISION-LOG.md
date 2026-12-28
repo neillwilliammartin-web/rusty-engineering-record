@@ -2047,3 +2047,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Account-wide Workers AI neurons, Worker requests, Workflow instance/step capacity, D1 Free reserves, exact source/artifact checks, no-write/migration checks, Workflow/binding verification, staging and final 100% traffic readback remain mandatory.
 - No direct upload, manual/synthetic heartbeat, public Moltbook action, D1/KV write or migration, secret/model/Cron change, paid service or automatic rollback. Release still proceeds only through the owner-approved controlled workflow.
 - Candidate branch: `fix/remove-all-release-cpu-gates-20261228-r2`; based on current release head `4d600e3144a3debc57a4710c7dad54b1b8719dc7`.
+
+
+## 2026-12-28T02:20:51.961Z — remove automatic CPU profile checks from pull requests and release validation
+
+- The first PR validation run exposed a remaining hard-coded source-CI rule requiring the reusable offline CPU profile job in the production release workflow. That rule was inconsistent with the owner's CPU-check removal instruction.
+- Updated source-CI policy validation so the offline CPU profile is manual-dispatch only, no longer a pull-request or reusable-workflow trigger, and is not a required production-release job. Removed the obsolete release-path exclusion for the reserve-verifier script so the controlled release can be triggered by this fix.
+- The offline CPU profile remains available only as an optional manual diagnostic; it is not run automatically, required for PR approval, or required for production deployment.
+- Exact candidate head after this correction: `e5770bcaa073a692dee69678adff84622eda2f6f`; PR #1523. No production change has occurred.
