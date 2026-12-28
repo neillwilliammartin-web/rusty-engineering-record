@@ -696,6 +696,24 @@ function evaluate(overrides = {}) {
 
 
 
+test('production release reserve mode ignores all CPU telemetry and CPU settings', () => {
+  const result = evaluate({
+    skipCpuChecks: true,
+    workerSettingsResponse: workerSettingsResponse('standard', { cpu_ms: 30 }),
+    graphqlResponse: {
+      data: { viewer: { accounts: [{
+        aiInferenceAdaptiveGroups: [{ sum: { totalNeurons: 100 } }],
+        workersInvocationsAdaptive: [{ sum: { requests: 200 } }]
+      }] } }
+    }
+  });
+  assert.equal(result.accountWideWorkersAiNeurons, 100);
+  assert.equal(result.accountWideWorkersRequests, 200);
+  assert.equal(result.scheduledCpuSampleCount, null);
+  assert.equal(result.workflowStepCpuTargetMet, null);
+  assert.equal(result.workerUsageModel, 'standard');
+});
+
 test('allows predeployment Free-reserve checks before a Workflow exists and step CPU telemetry is available', () => {
   const noSamples = graphqlResponse({ workflowStepEvents: [] });
   const result = evaluate({ graphqlResponse: noSamples });
