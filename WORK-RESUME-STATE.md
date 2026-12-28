@@ -1,3 +1,13 @@
+## 2026-12-28T23:28:05.562Z UTC — restore rendered proof for public post visibility
+
+- **CPU-profile evidence:** two report regressions show API-only public profile post listings are being counted as published even when no rendered profile-post listing is available.
+- **User rule applied:** a post counts as published when it is publicly visible to the user. An API-only record is not sufficient evidence that the user can actually see it; exact rendered public-profile listing is required. Green badge remains separate and is not required for publication.
+- **Decision:** require `profileListed`, `renderedListed`, and one of the known rendered public-profile sources for post publication confirmation. Keep badge verification separate. Comment visibility continues to accept exact thread/profile-parent or exact rendered comment-card evidence.
+- **Regression:** retain API-only test expecting no public confirmation; retain rendered comment card test expecting publication without badge.
+- **No production changes:** candidate-only report evidence fix.
+
+---
+
 ## 2026-12-28T23:26:19.782Z UTC — explicit second-claw addition parser missed its own OCR normalisation
 
 - **Latest offline regression evidence:** after excluding the intentionally ambiguous mixed-speed fixture from the positive-solve matrix, the full verification suite exposed one genuine deterministic parser gap: `the other claw adds` is normalised by repeated-consonant collapse to `the other claw ads`, but the two-claw scalar-total recogniser still matched only `add/adds/added/adding`.
