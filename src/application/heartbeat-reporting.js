@@ -1602,7 +1602,11 @@ export function buildHeartbeatReport({
       publicReadbackStatus: cleanLine(event.details?.publicReadbackStatus),
       publicReadbackVisible: event.details?.publicReadbackVisible === true ||
         ['visible', 'visible-unverified'].includes(event.details?.publicReadbackStatus),
-      publicVerificationStatus: cleanLine(event.details?.publicVerificationStatus) ?? 'unknown',
+      publicVerificationStatus: requiresPublicVerification(event)
+        ? verificationConfirmed(event) ? 'verified' : publicVisible(event) ? 'unverified' : 'unknown'
+        : 'not-required',
+      challengeVerificationStatus: cleanLine(event.details?.challengeVerificationStatus ??
+        event.details?.verificationStatus) ?? 'unknown',
       renderedVerificationStatus: cleanLine(event.details?.renderedVerificationStatus) ?? 'unknown',
       renderedBadgeEvidence: event.details?.renderedBadgeEvidence &&
         typeof event.details.renderedBadgeEvidence === 'object'
@@ -1626,7 +1630,11 @@ export function buildHeartbeatReport({
       actionKind: cleanLine(event.details?.actionKind),
       actionId: cleanLine(event.details?.actionId),
       publicReadbackStatus: cleanLine(event.details?.publicReadbackStatus),
-      publicVerificationStatus: cleanLine(event.details?.publicVerificationStatus)
+      publicVerificationStatus: requiresPublicVerification(event)
+        ? verificationConfirmed(event) ? 'verified' : 'unverified'
+        : 'not-required',
+      challengeVerificationStatus: cleanLine(event.details?.challengeVerificationStatus ??
+        event.details?.verificationStatus) ?? 'unknown'
     }));
   const visibleButUnverifiedActions = actionEvents
     .filter(event => isPublicActionEvent(event) && publicVisible(event) &&
