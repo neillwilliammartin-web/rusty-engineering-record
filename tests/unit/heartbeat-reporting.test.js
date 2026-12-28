@@ -1096,7 +1096,7 @@ test('public action events with the same stable action ID are counted once', () 
   assert.equal(report.counts.publicActionsVisible, 1);
   assert.equal(report.counts.commentActionsAttempted, 1);
   assert.equal(report.counts.commentActionsVisible, 1);
-  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.equal(report.counts.commentActionsNotVerified, 0);
   assert.equal(report.counts.commentsConfirmed, 1);
   assert.equal(report.heldPublicActions.length, 0);
   assert.equal(report.visibleButUnverifiedActions.length, 1);
@@ -1326,7 +1326,7 @@ test('Workflow readback report never treats API-only verified status as a green 
 });
 
 
-test('legacy public profile listing counts as published without badge evidence', () => {
+test('API-only public profile listing does not substitute for rendered public visibility', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-legacy-direct-api-only',
     startedAt: '2026-12-22T20:45:00.000Z',
@@ -1353,10 +1353,10 @@ test('legacy public profile listing counts as published without badge evidence',
       }
     })]
   });
-  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 0);
   assert.equal(report.counts.postsVerified, 0);
-  assert.equal(report.counts.postsVisibleButUnverified, 1);
-  assert.equal(report.outcome, 'PASS');
+  assert.equal(report.counts.postsVisibleButUnverified, 0);
+  assert.equal(report.outcome, 'FAIL');
   assert.equal(report.publicActionReadbacks[0].publicVerificationStatus, 'unverified');
   assert.match(formatHeartbeatReport(report), /rendered badge evidence not available/u);
 });
@@ -2458,7 +2458,8 @@ test('a publicly visible post counts as published without a green badge', () => 
       description: 'The post is publicly visible; its missing badge is separate metadata.',
       details: {
         actionKind: 'post', attempted: true, confirmed: true, visible: true,
-        remoteId: 'visible-unverified-post', profileListed: true,
+        remoteId: 'visible-unverified-post', profileListed: true, renderedListed: true,
+        profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
         publicReadbackVisible: true, publicReadbackStatus: 'visible-unverified',
         resolution: 'visible', verificationRequired: true,
         verificationStatus: 'quarantined', publicVerificationStatus: 'pending',
@@ -2722,7 +2723,8 @@ test('report exposes notification warning text and exact deferred worker reasons
       details: {
         actionKind: 'post',
         actionId: 'scheduled-post:2026-12-20:interesting-discovery',
-        remoteId: 'scheduled-post-remote', profileListed: true,
+        remoteId: 'scheduled-post-remote', profileListed: true, renderedListed: true,
+        profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
         publicReadbackStatus: 'visible-unverified',
         publicVerificationStatus: 'unknown'
       }
