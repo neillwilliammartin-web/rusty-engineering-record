@@ -487,7 +487,7 @@ test('community readback recovery results become per-action report evidence', ()
   }]);
   assert.equal(items.length, 1);
   assert.equal(items[0].actionId, 'thread-recovery-1');
-  assert.equal(items[0].publicActionStatus, 'verified');
+  assert.equal(items[0].publicActionStatus, 'published');
   assert.equal(items[0].renderedBadgeEvidence.verified, true);
   const event = createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence: items[0] });
   assert.equal(event.type, 'public-action-readback-updated');
@@ -545,8 +545,8 @@ test('a fully Verified public action readback clears the earlier submitted hold'
     }
   );
   assert.deepEqual(statuses, {
-    publicActionStatus: 'verified',
-    publicActionReadbackStatus: 'verified'
+    publicActionStatus: 'published',
+    publicActionReadbackStatus: 'visible'
   });
   assert.equal(workflowHeartbeatReportStatus({
     status: 'complete',
@@ -560,7 +560,7 @@ test('a fully Verified public action readback clears the earlier submitted hold'
   }, { workUnit: null }, 'not-pending'), 'completed');
 });
 
-test('visible-but-unverified public actions remain held in the heartbeat report', () => {
+test('visible public actions complete without a green badge hold in the heartbeat report', () => {
   const statuses = derivePublicActionWorkflowStatuses(
     { status: 'submitted', job: { id: 'action-2', kind: 'ordinary-comment', state: 'running' } },
     {
@@ -572,8 +572,8 @@ test('visible-but-unverified public actions remain held in the heartbeat report'
     }
   );
   assert.deepEqual(statuses, {
-    publicActionStatus: 'visible-unverified',
-    publicActionReadbackStatus: 'visible-unverified'
+    publicActionStatus: 'published',
+    publicActionReadbackStatus: 'visible'
   });
   assert.equal(workflowHeartbeatReportStatus({
     status: 'complete',
@@ -584,7 +584,7 @@ test('visible-but-unverified public actions remain held in the heartbeat report'
     notificationPageCursorStatus: 'committed',
     ...statuses,
     replyWorkPendingCount: 0
-  }, { workUnit: null }, 'not-pending'), 'completed-with-holds');
+  }, { workUnit: null }, 'not-pending'), 'completed');
 });
 
 test('a Verified action with a separate held follow-up remains a heartbeat hold', () => {
@@ -605,8 +605,8 @@ test('a Verified action with a separate held follow-up remains a heartbeat hold'
     }
   );
   assert.deepEqual(statuses, {
-    publicActionStatus: 'verified-with-hold',
-    publicActionReadbackStatus: 'verified-with-hold'
+    publicActionStatus: 'published-with-hold',
+    publicActionReadbackStatus: 'visible'
   });
 });
 
@@ -2627,7 +2627,7 @@ test('Profile B makes a comment-only continuation after its first public write w
   assert.equal(outcome.publicActionWrites, 2);
   assert.deepEqual(outcome.publicActionJobIds, [firstActionId, secondActionId]);
   assert.equal(outcome.publicActionEvidenceHistory.length, 2);
-  assert.equal(outcome.publicActionEvidenceHistory[0].publicReadbackStatus, 'visible-unverified');
+  assert.equal(outcome.publicActionEvidenceHistory[0].publicReadbackStatus, 'visible');
   assert.equal(outcome.publicActionEvidenceHistory[1].jobId, secondActionId);
   const reportEvent = runtime.reportRepository.events.find(event => event.type === 'heartbeat-report-updated');
   assert.deepEqual(reportEvent.details.publicActionEvents.map(event => event.details.actionId),
@@ -3653,7 +3653,7 @@ test('partial Profile A comment-draft failures reach the durable report before r
 });
 
 
-test('challenge acceptance is distinct from a rendered badge that static HTML cannot observe', () => {
+test('challenge acceptance and public visibility remain distinct from rendered badge observation', () => {
   const actionId = 'thread-participation:challenge-verified-comment';
   const saved = {
     available: true,
@@ -3706,7 +3706,7 @@ test('challenge acceptance is distinct from a rendered badge that static HTML ca
   const evidence = createWorkflowPublicActionEvidence(submissionOutcome, readbackOutcome);
   assert.equal(evidence.challengeVerificationStatus, 'verified');
   assert.equal(evidence.badgeObservationStatus, 'comment-not-present-in-static-html');
-  assert.equal(evidence.publicVerificationStatus, 'unverified');
+  assert.equal(evidence.publicVerificationStatus, 'unknown');
   assert.equal(evidence.renderedBadgeEvidence.pageHtmlLength, 20480);
   assert.equal(evidence.renderedBadgeEvidence.commentIdPresentInHtml, false);
   assert.equal(evidence.renderedBadgeEvidence.exactCommentTextPresent, false);
@@ -3716,9 +3716,8 @@ test('challenge acceptance is distinct from a rendered badge that static HTML ca
     at: scheduledAt,
     evidence
   });
-  assert.equal(event.type, 'public-action-held');
-  assert.match(event.description, /Moltbook accepted its challenge answer/u);
-  assert.match(event.description, /static post HTML does not contain the matching comment card/u);
+  assert.equal(event.type, 'public-action-confirmed');
+  assert.match(event.description, /publicly visible and counts as published/u);
   assert.equal(event.details.challengeVerificationStatus, 'verified');
   assert.equal(event.details.badgeObservationStatus, 'comment-not-present-in-static-html');
 
