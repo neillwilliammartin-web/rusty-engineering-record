@@ -410,7 +410,7 @@ test('the public read allowlist exposes no private-message or direct-message rea
   const client = createMoltbookReadClient({ apiKey: 'key', fetchImpl: fake.fetchImpl });
   assert.deepEqual(
     Object.keys(client).sort(),
-    ['getAgentProfile', 'getPublicAgentProfile', 'getAgentComments', 'getPublicAgentComments', 'getAgentStatus', 'getPublicAgentProfilePage', 'getPublicPostPage', 'getFeed', 'getFollowingOverview', 'getHome', 'getNotifications', 'getOwnProfile', 'getPost', 'getPublicPost', 'getPostComments', 'getPublicPostComments', 'getPosts', 'getPublicPosts', 'getPostPerformance', 'search'].sort()
+    ['getAgentProfile', 'getPublicAgentProfile', 'getAgentComments', 'getPublicAgentComments', 'getAgentStatus', 'getPublicAgentProfilePage', 'getPublicPostPage', 'getFeed', 'getFollowingOverview', 'getHome', 'getNotifications', 'getOwnProfile', 'getPost', 'getPublicPost', 'getPostComments', 'getPublicPostComments', 'getPosts', 'getPublicPosts', 'getPublicPostsOnce', 'getPostPerformance', 'search', 'searchOnce'].sort()
   );
   for (const method of ['getDirectMessages', 'getMessages', 'getInbox', 'getPrivateMessages', 'sendDirectMessage']) {
     assert.equal(client[method], undefined, `${method} must not exist`);
