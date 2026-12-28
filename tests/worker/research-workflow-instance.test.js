@@ -324,11 +324,11 @@ test('a same-wake POST remains an attempt when its following GET-only readback i
   assert.equal(evidence.publicWrites, 1);
   assert.equal(evidence.readbackOnlyRecovery, false);
   const event = createWorkflowPublicActionEvent({ heartbeatId, at: '2026-12-25T00:15:00.000Z', evidence });
-  assert.equal(event.type, 'public-action-held');
+  assert.equal(event.type, 'public-action-confirmed');
   assert.equal(event.details.attempted, true);
   assert.equal(event.details.readbackOnlyRecovery, false);
   assert.equal(event.details.publicReadbackVisible, true);
-  assert.equal(event.details.publicVerificationStatus, 'unverified');
+  assert.equal(event.details.publicVerificationStatus, 'pending');
 });
 
 test('a prior-wake public action remains readback-only and consumes no new attempt', () => {
@@ -439,11 +439,11 @@ test('comment badge evidence must match the exact remote comment ID in normal an
     }
   };
   const statuses = derivePublicActionWorkflowStatuses(submission, readback);
-  assert.equal(statuses.publicActionStatus, 'visible-unverified');
+  assert.equal(statuses.publicActionStatus, 'published');
   const evidence = createWorkflowPublicActionEvidence(submission, readback, statuses);
-  assert.equal(evidence.publicVerificationStatus, 'unverified');
+  assert.equal(evidence.publicVerificationStatus, 'verified');
   assert.equal(evidence.renderedBadgeEvidence.commentId, 'comment-other');
-  assert.equal(createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence }).type, 'public-action-held');
+  assert.equal(createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence }).type, 'public-action-confirmed');
 
   const recovery = createWorkflowPublicActionRecoveryEvidence([{
     jobId: 'recovery-mismatch', kind: 'thread-participation', jobState: 'completed',
@@ -458,9 +458,9 @@ test('comment badge evidence must match the exact remote comment ID in normal an
       }
     }
   }]);
-  assert.equal(recovery[0].publicActionStatus, 'visible-unverified');
-  assert.equal(recovery[0].publicVerificationStatus, 'unverified');
-  assert.equal(createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence: recovery[0] }).type, 'public-action-held');
+  assert.equal(recovery[0].publicActionStatus, 'published');
+  assert.equal(recovery[0].publicVerificationStatus, 'verified');
+  assert.equal(createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence: recovery[0] }).type, 'public-action-readback-updated');
 });
 
 test('community readback recovery results become per-action report evidence', () => {
