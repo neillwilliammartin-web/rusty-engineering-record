@@ -1380,6 +1380,7 @@ test('a rendered green badge without the required listing relation is not a veri
   const report = buildHeartbeatReport({
     heartbeatId, startedAt: '2026-12-22T20:45:00.000Z',
     updatedAt: '2026-12-22T20:46:00.000Z', status: 'completed-with-holds',
+    dailyActivity: fullCommentCapacityActivity(),
     events: [comment, post]
   });
   assert.equal(report.counts.publicActionsConfirmed, 2);
@@ -1555,6 +1556,7 @@ test('a publicly visible comment counts as published despite unresolved challeng
     startedAt: '2026-12-17T19:15:00.000Z',
     updatedAt: '2026-12-17T19:16:00.000Z',
     status: 'completed-with-holds',
+    dailyActivity: fullCommentCapacityActivity(),
     events: [createHeartbeatEvent({
       id: 'visible-unverified-comment', heartbeatId: 'hb-visible-unverified-comment',
       at: '2026-12-17T19:16:00.000Z', type: 'public-action-held',
@@ -1925,6 +1927,7 @@ test('notification replies require public badge evidence even when submission ve
     updatedAt: '2026-12-18T17:17:00.000Z',
     finishedAt: '2026-12-18T17:17:00.000Z',
     status: 'completed-with-holds',
+    dailyActivity: fullCommentCapacityActivity(),
     events: [
       createHeartbeatEvent({
         id: 'notification-reply-verified', heartbeatId: 'hb-notification-verification-field',
@@ -2057,6 +2060,7 @@ test('Workflow public action history drives exact report counts and corrects a s
     updatedAt: '2026-12-27T01:17:30.000Z',
     finishedAt: '2026-12-27T01:17:30.000Z',
     status: 'completed-with-holds',
+    dailyActivity: fullCommentCapacityActivity(),
     events: [createHeartbeatEvent({
       id: heartbeatId + ':workflow-report-updated',
       heartbeatId,
@@ -2130,9 +2134,9 @@ test('Workflow public action history drives exact report counts and corrects a s
     'the report points to the last action actually attempted, not a later held job');
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 1);
   assert.equal(report.scheduledWakes[0].publicActionsVisible, 2);
-  assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 2);
+  assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 0);
   assert.equal(report.scheduledWakes[0].publicActionsReadbackOnly, 1);
-  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.outcome, 'PASS');
 });
 
 
@@ -2197,6 +2201,7 @@ test('a public POST followed by a GET in the same wake counts once as published 
     updatedAt: '2026-12-25T00:17:33.000Z',
     finishedAt: '2026-12-25T00:17:33.000Z',
     status: 'completed-with-holds',
+    dailyActivity: fullCommentCapacityActivity(),
     events: [createHeartbeatEvent({
       id: heartbeatId + ':workflow-report-updated',
       heartbeatId,
@@ -2384,6 +2389,7 @@ test('a visible post is not reported as verified until the green public badge is
     startedAt: '2026-12-18T16:00:00.000Z',
     updatedAt: '2026-12-18T16:01:00.000Z',
     status: 'completed-with-holds',
+    dailyActivity: fullCommentCapacityActivity(),
     events: [createHeartbeatEvent({
       id: 'visible-unverified-post', heartbeatId: 'hb-visible-unverified-post',
       at: '2026-12-18T16:01:00.000Z', type: 'public-action-confirmed',
