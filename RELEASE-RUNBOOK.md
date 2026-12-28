@@ -1,3 +1,10 @@
+## 2026-12-29T00:03:20Z UTC — pre-change audit: engine readback fixture asserts a field this helper does not return
+
+- The latest CPU-profile run reached the new API-only negative and rendered-visible positive engine controls. Both returned the expected `publicReadback` value, but the tests then threw because they asserted `observed.resolution.state`.
+- Reviewed `readPublicActionWorkUnit`: its contract returns `publicReadback`, metrics, public-readback evidence and timestamp. It does not resolve the action or return a `resolution` object; the caller performs that step.
+- Remove only the invalid `resolution.state` assertions. Retain assertions on the actual contract: API-only => `unavailable`; exact rendered profile listing without badge => `visible` with `verificationStatus:'unverified'`.
+- No runtime behaviour or production state changed.
+
 ## 2026-12-28T23:41:14.703Z UTC — pre-change audit: engine and Workflow API-only post fixtures
 
 - The exact CPU-profile run on candidate head `af995c9600ce674725facc27de19552e5168e408` failed one engine test because the fixture expected `visible-unverified` from an API-only profile record (`profileListed=true`, `renderedListed=null`, source `anonymous-public-profile-api-only`). The current application engine intentionally requires the approved rendered public-profile posts-tab evidence, so the correct result is `unavailable` / uncertain.
