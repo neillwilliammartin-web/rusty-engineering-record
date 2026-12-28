@@ -1972,3 +1972,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Release #742 then failed at the scheduled CPU completeness check: window 2 returned 47/48, and three exact read-only scheduledDatetime queries for the 2026-12-27 07:45 slot each returned 0/1. It stopped before CPU acceptance, upload, staging, Workflow mutation or traffic promotion. No broad Observability scan was attempted.
 - A separate read-only Cloudflare GraphQL exact-minute query using the same Worker, account tag, whole-second bounds and scheduledDatetime filter returned the real record: 2026-12-27T07:45:46Z, success, 4,576 µs. This conflicts with the three release-run reads and requires diagnosis of request/query parity or transient analytics behaviour. Do not weaken 96/96 completeness, retry count, query budget or fail-closed handling.
 - Production remains unchanged. No D1/KV write, migration, Worker upload, Workflow change, Cron change, manual heartbeat or public Moltbook action occurred in #742.
+
+
+## 2026-12-28T01:59:18.048Z — controlled release #742 blocked by inconsistent scheduled-CPU GraphQL read
+
+- PR #1512 merged as `692d82ae5b16bf003cd7f91b381ba0067392c3e6`; owner-merge authorization, exact-SHA Source CI, first-pass writing, offline CPU profile, artifact/proof checks, dry-run configurations, no-migration/no-D1-write checks and account-wide D1 Free reserve all passed.
+- The corrected deployment selector passed: current Worker `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8`, deployment `a88aeabd-1398-4ce9-a708-3793adf375f2`, created `2026-12-28T00:06:36.713533Z`, at 100% traffic.
+- Release #742 then failed closed at the 96/96 scheduled Cron completeness gate: partition 2 returned 47/48; three exact one-minute GraphQL reads for the 07:45 slot returned 0/1. No upload, staging activation, Workflow change or traffic promotion occurred.
+- A separate read-only Cloudflare connector GraphQL request using the identical Worker, account tag, scheduledDatetime filter and exact whole-second interval returned the actual record: scheduledDatetime `2026-12-27T07:45:46Z`, successful Cron `15,45 * * * *`, CPU 4,576 µs. This confirms a discrepancy between the GitHub Actions credential/request path and the connected Cloudflare read path; it does not authorize substituting that result into the release artifact or relaxing 96/96.
+- Keep production unchanged. Investigate the credential/API-path discrepancy and preserve the exact 96/96 requirement, three-attempt limit, no broad Observability fallback, no manual dispatch and no direct upload.
