@@ -2056,7 +2056,7 @@ test('Workflow-nested public action evidence confirms a listed reply without req
   assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 1);
   const formatted = formatHeartbeatReport(report);
   assert.match(formatted, /Notification replies publicly visible \(including unverified\): 1; Verified: 0/u);
-  assert.match(formatted, /Notification replies confirmed: 1/u);
+  assert.match(formatted, /notification replies confirmed: 1/u);
 });
 
 
