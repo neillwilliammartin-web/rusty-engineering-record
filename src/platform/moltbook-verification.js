@@ -1870,8 +1870,10 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   // "the other claw adds Y". Accept only when the first claw's own exertion,
   // the distinct second claw, both Newton magnitudes and a scalar total-force
   // question are all present in this exact source.
+  // normalizeEvidence collapses repeated consonants, so "adds" becomes "ads"
+  // and "adding" becomes "ading" before this source-grammar check.
   const explicitOtherClawAddPair = plainAndOtherClaw && firstClawExertion &&
-    /andtheotherclaw(?:is)?add(?:s|ed|ing)/u.test(betweenUnits) && exertionCount >= 1;
+    /andtheotherclaw(?:is)?ad(?:s|ed|ing)/u.test(betweenUnits) && exertionCount >= 1;
   const explicitOtherClawPair = ((plainAndOtherClaw || plainAndOtherExertion) &&
     exertionCount >= 2 || firstClawNounAndOtherExertion || explicitOtherClawAddPair) &&
     !hasAttachedAndPlus && !attachedOperatorBeforeNumeric;
@@ -1951,7 +1953,7 @@ function deriveExplicitTwoClawScalarTotal(challengeText) {
   const aE = first.display + ' newtons';
   const bE = second.display + ' newtons';
   const opE = raw.match(/\band\s+the\s+other(?:\s+claw)?\s+exerts?\b/iu)?.[0] ??
-    (isExplicitTwoClawScalarTotal(raw) && /andtheotherclaw(?:is)?add(?:s|ed|ing)/u.test(
+    (isExplicitTwoClawScalarTotal(raw) && /andtheotherclaw(?:is)?ad(?:s|ed|ing)/u.test(
       source.slice(forceUnits[0].index + forceUnits[0][0].length, forceUnits[1].index)
     ) ? 'and the other claw adds' : 'and the other claw exerts');
   if (!evidenceOccursInSource(raw, aE) || !evidenceOccursInSource(raw, bE) ||
