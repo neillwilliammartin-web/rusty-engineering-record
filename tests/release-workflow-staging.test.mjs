@@ -487,22 +487,26 @@ test('current production CPU gate uses the latest deployment and rejects split t
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
   const block = releaseWorkflow.slice(reserve, authorised);
 
-  const deploymentStart = block.indexOf("active_deployment=\\"$(jq -cer '");
-  const deploymentEnd = block.indexOf("' <<< \\"$deployments\\")", deploymentStart);
-  assert.ok(deploymentStart >= 0 && deploymentEnd > deploymentStart,
-    'active deployment jq selector must be present and extractable');
+  const deploymentAssignment = block.indexOf("active_deployment=");
+  const deploymentQueryStart = block.indexOf("jq -cer '", deploymentAssignment);
+  const deploymentQueryEnd = block.indexOf("' <<< ", deploymentQueryStart);
+  assert.ok(deploymentAssignment >= 0 && deploymentQueryStart > deploymentAssignment &&
+    deploymentQueryEnd > deploymentQueryStart,
+  'active deployment jq selector must be present and extractable');
   const deploymentFilter = block.slice(
-    deploymentStart + "active_deployment=\\"$(jq -cer '".length,
-    deploymentEnd
+    deploymentQueryStart + "jq -cer '".length,
+    deploymentQueryEnd
   ).trim();
 
-  const versionStart = block.indexOf("active_version_id=\\"$(jq -er '");
-  const versionEnd = block.indexOf("' <<< \\"$active_deployment\\")", versionStart);
-  assert.ok(versionStart >= 0 && versionEnd > versionStart,
-    'active version jq selector must be present and extractable');
+  const versionAssignment = block.indexOf("active_version_id=");
+  const versionQueryStart = block.indexOf("jq -er '", versionAssignment);
+  const versionQueryEnd = block.indexOf("' <<< ", versionQueryStart);
+  assert.ok(versionAssignment >= 0 && versionQueryStart > versionAssignment &&
+    versionQueryEnd > versionQueryStart,
+  'active version jq selector must be present and extractable');
   const versionFilter = block.slice(
-    versionStart + "active_version_id=\\"$(jq -er '".length,
-    versionEnd
+    versionQueryStart + "jq -er '".length,
+    versionQueryEnd
   ).trim();
 
   const latest = {
