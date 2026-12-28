@@ -1326,7 +1326,7 @@ test('Workflow readback report never treats API-only verified status as a green 
 });
 
 
-test('an exact public profile listing counts as published without a green badge', () => {
+test('API-only public profile listing does not substitute for rendered public visibility', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-legacy-direct-api-only',
     startedAt: '2026-12-22T20:45:00.000Z',
@@ -1353,11 +1353,11 @@ test('an exact public profile listing counts as published without a green badge'
       }
     })]
   });
-  assert.equal(report.counts.publicActionsConfirmed, 1);
-  assert.equal(report.counts.postsVisible, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.postsVisible, 0);
   assert.equal(report.counts.postsVerified, 0);
-  assert.equal(report.counts.postsVisibleButUnverified, 1);
-  assert.equal(report.outcome, 'PASS');
+  assert.equal(report.counts.postsVisibleButUnverified, 0);
+  assert.equal(report.outcome, 'FAIL');
   assert.equal(report.publicActionReadbacks[0].publicVerificationStatus, 'unverified');
   assert.match(formatHeartbeatReport(report), /rendered badge evidence not available/u);
 });
@@ -1392,12 +1392,13 @@ test('a rendered green badge without the required listing relation is not a veri
     updatedAt: '2026-12-22T20:46:00.000Z', status: 'completed-with-holds',
     events: [comment, post]
   });
-  assert.equal(report.counts.publicActionsConfirmed, 2,
-    'both the exact public comment card and public profile post listing prove publication');
+  assert.equal(report.counts.publicActionsConfirmed, 1,
+    'only the exact rendered public comment card proves publication');
   assert.equal(report.counts.commentsVerified, 0);
   assert.equal(report.counts.postsVerified, 0);
-  assert.equal(report.counts.postsVisibleButUnverified, 1,
-    'a public profile listing proves publication without proving a green badge');
+  assert.equal(report.counts.postsVisible, 0,
+    'an API-only profile response does not prove rendered public visibility');
+  assert.equal(report.counts.postsVisibleButUnverified, 0);
   assert.equal(report.counts.commentActionsNotVerified, 0,
     'the exact rendered comment card is public visibility even without a verified listing relation');
   assert.equal(report.outcome, 'FAIL');
