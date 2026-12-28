@@ -958,6 +958,18 @@ export function buildHeartbeatReport({
       details.visible === true || details.confirmed === true ||
       details.resolution === 'visible' || event.type === 'public-action-confirmed';
   };
+  const publicActionKey = (event) => {
+    const details = event.details ?? {};
+    const id = details.actionId ?? details.intentId ?? details.publicActionId ?? details.jobId;
+    return typeof id === 'string' && id.trim() ? 'action:' + id.trim() : null;
+  };
+  // Reconcile all events for an action before counting failures. A first
+  // submission event may have no readback yet, while a later event in the same
+  // heartbeat proves the exact item is publicly listed.
+  const visiblePublicActionKeys = new Set(actionEvents.filter(publicVisible)
+    .map(publicActionKey).filter(Boolean));
+  const isPubliclyVisibleAction = (event) => publicVisible(event) ||
+    (publicActionKey(event) !== null && visiblePublicActionKeys.has(publicActionKey(event)));
   const attempted = (event) => isPublicActionEvent(event) && (
     event.details?.attempted === true ||
     event.type === 'public-action-attempted' || event.type === 'public-action-confirmed'
@@ -969,7 +981,7 @@ export function buildHeartbeatReport({
   const resolutionState = (event) => typeof event.details?.resolution === 'string'
     ? event.details.resolution
     : event.details?.resolution?.state ?? event.details?.resolutionState ?? null;
-  const definitivelyNotVisible = (event) => attempted(event) && !publicVisible(event) &&
+  const definitivelyNotVisible = (event) => attempted(event) && !isPubliclyVisibleAction(event) &&
     resolutionState(event) === 'not-visible';
   // Exact public listing confirms publication. The rendered green badge is
   // separate verification metadata and is used only for verified-example counts.
@@ -978,11 +990,12 @@ export function buildHeartbeatReport({
   );
   const requiresPublicVerification = (event) =>
     actionKind('post')(event) || isCommentAction(event);
-  const confirmed = (event) => publicVisible(event) && (
+  const confirmed = (event) => isPubliclyVisibleAction(event) && (
     requiresPublicVerification(event) || actionKind('follow-agent')(event)
   );
-  const notVerified = (event) => attempted(event) && !definitivelyNotVisible(event) &&
-    requiresPublicVerification(event) && !verificationConfirmed(event);
+  const notVerified = (event) => attempted(event) && !isPubliclyVisibleAction(event) &&
+    !definitivelyNotVisible(event) && requiresPublicVerification(event) &&
+    !verificationConfirmed(event);
   const researchProfileEvents = normalizedEvents.filter(event =>
     ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type));
   const sumResearchProfileDetail = (key, { missingAsNull = false } = {}) => {
@@ -1042,17 +1055,17 @@ export function buildHeartbeatReport({
     scheduledPostModels,
     scheduledPostEditorialScores,
     publicActionsAttempted: countUniqueActions(actionEvents, attempted),
-    publicActionsVisible: countUniqueActions(actionEvents, publicVisible),
+    publicActionsVisible: countUniqueActions(actionEvents, isPubliclyVisibleAction),
     publicActionsConfirmed: countUniqueActions(actionEvents, confirmed),
     commentActionsAttempted: countUniqueActions(actionEvents, (event) => isCommentAction(event) && attempted(event)),
-    commentActionsVisible: countUniqueActions(actionEvents, (event) => isCommentAction(event) && publicVisible(event)),
-    commentsVisible: countUniqueActions(actionEvents, (event) => isCommentAction(event) && publicVisible(event)),
+    commentActionsVisible: countUniqueActions(actionEvents, (event) => isCommentAction(event) && isPubliclyVisibleAction(event)),
+    commentsVisible: countUniqueActions(actionEvents, (event) => isCommentAction(event) && isPubliclyVisibleAction(event)),
     commentActionsUnconfirmed: countUniqueActions(actionEvents, (event) => isCommentAction(event) && attempted(event) && !confirmed(event)),
     commentActionsNotVisible: countUniqueActions(actionEvents, (event) => isCommentAction(event) && definitivelyNotVisible(event)),
     commentActionsNotVerified: countUniqueActions(actionEvents, (event) =>
-      isCommentAction(event) && attempted(event) && !publicVisible(event) && !verificationConfirmed(event)),
+      isCommentAction(event) && notVerified(event)),
     verificationChallengeFailures: countUniqueActions(actionEvents, (event) =>
-      event.details?.verificationRequired === true &&
+      !isPubliclyVisibleAction(event) && event.details?.verificationRequired === true &&
       event.details?.answerSubmissionAttempted === true &&
       ['failed', 'rejected'].includes(event.details?.verificationStatus)),
     challengeCandidatesAbandoned: countUniqueActions(actionEvents, (event) =>
@@ -1060,10 +1073,10 @@ export function buildHeartbeatReport({
       event.details?.answerSubmissionAttempted !== true &&
       ['quarantined', 'failed'].includes(event.details?.verificationStatus) &&
       typeof event.details?.verificationReason === 'string'),
-    postsVisible: countUniqueActions(actionEvents, (event) => publicVisible(event) && actionKind('post')(event)),
+    postsVisible: countUniqueActions(actionEvents, (event) => isPubliclyVisibleAction(event) && actionKind('post')(event)),
     postsVerified: countUniqueActions(actionEvents, (event) => verificationConfirmed(event) && actionKind('post')(event)),
     postsVisibleButUnverified: countUniqueActions(actionEvents, (event) =>
-      publicVisible(event) && actionKind('post')(event) && !verificationConfirmed(event)),
+      isPubliclyVisibleAction(event) && actionKind('post')(event) && !verificationConfirmed(event)),
     postsConfirmed: countUniqueActions(actionEvents, (event) => confirmed(event) && actionKind('post')(event)),
     commentsConfirmed: countUniqueActions(actionEvents, (event) => confirmed(event) &&
       ['ordinary-comment', 'thread-participation'].includes(event.details?.actionKind ?? event.details?.jobKind)),
@@ -1092,7 +1105,7 @@ export function buildHeartbeatReport({
       ? null : sumWorkflowMetric('notificationUnclassifiedItems'),
     notificationCategoryCounts: workflowSummaryEvents.length && !hasWorkflowObject('notificationCategoryCounts')
       ? null : workflowCategoryCounts,
-    notificationsReplied: countUniqueActions(actionEvents, event => actionKind('notification-reply')(event) && publicVisible(event)),
+    notificationsReplied: countUniqueActions(actionEvents, event => actionKind('notification-reply')(event) && isPubliclyVisibleAction(event)),
     notificationsAcknowledged: workflowSummaryEvents.length && !normalizedEvents.some(event => event.type === 'notification-acknowledged')
       ? null : countEvents(normalizedEvents, event => event.type === 'notification-acknowledged'),
     notificationsRetired: workflowSummaryEvents.length && !normalizedEvents.some(event => event.type === 'notification-retired')
@@ -1635,7 +1648,7 @@ export function buildHeartbeatReport({
     }));
   const heldPublicActions = actionEvents
     .filter(event => ['public-action-held', 'public-action-readback-updated'].includes(event.type) &&
-      !publicVisible(event))
+      !isPubliclyVisibleAction(event))
     .map(event => ({
       at: event.at,
       description: cleanLine(event.description) ?? 'A public action remains held for public readback.',
@@ -1645,7 +1658,7 @@ export function buildHeartbeatReport({
       publicVerificationStatus: cleanLine(event.details?.publicVerificationStatus)
     }));
   const visibleButUnverifiedActions = actionEvents
-    .filter(event => isPublicActionEvent(event) && publicVisible(event) &&
+    .filter(event => isPublicActionEvent(event) && isPubliclyVisibleAction(event) &&
       requiresPublicVerification(event) && !verificationConfirmed(event))
     .map(event => ({
       at: event.at,
