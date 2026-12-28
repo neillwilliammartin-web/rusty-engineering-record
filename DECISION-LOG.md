@@ -1881,7 +1881,7 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Controlled release run #52200216752 failed at the 48-hour natural Cron CPU baseline gate before any staging upload or traffic change. The D1 Free reserve gate passed. One natural CPU slot was missing: 2026-12-27T07:45:00Z. Three exact-minute GraphQL lookups returned no row; the single bounded Observability fallback read 2,538,969 rows / 53,771,404 bytes and correctly failed the 1.25m-row / 50MB guard.
 - Source review of `src/worker/scheduled-handler.js` confirms the Workflow-start structured log emits `heartbeatId` inside the `source` object. The Observability query was filtering the unqualified root key `heartbeatId`, not the actual `source.heartbeatId` field. This failed to constrain the query to the one heartbeat and caused an unnecessarily broad read.
 - Decision: filter the exact one-minute invocation query on `source.heartbeatId`, retaining the exact Worker service, scheduled origin, exact minute, invocation grouping, single-recovery-per-release limit, and existing 1.25m-row / 50MB read caps. Do not widen the caps, add a broad query, increase retries, or repeat the oversized live query.
-- Added an offline assertion for the exact nested field path and a regression proving the observed 2,538,969-row / 53,771,404-byte response remains rejected. No production telemetry query was repeated.
+- Added an offline assertion for the exact nested field path and a regression proving the observed 2,538,969-row / 53,771,404-byte response remains rejected. After that failed 60-second request, one additional read-only 30-second exact-slot invocation query returned no invocation groups and read 2,521,348 rows / 23,699,688 bytes; no further Observability query was made. No live heartbeat or production state was changed.
 - Cloudflare read-only deployment/version checks after the failed run confirmed Worker v479 version `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8` remains at 100% traffic; Cron and bindings are unchanged. Candidate-only patch; no Worker upload/deploy, D1/KV write, public Moltbook action, manual heartbeat, challenge replay or restart/pause.
 
 
@@ -1896,3 +1896,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 - The branch ref readback confirmed commit `a939d9044e6cf27ee9881a531f0450a7e09101be`, but GitHub's pull-request head ref still exposed the previous `8432eddbefddea71571765ab091af48eaf96ba56`. No merge or deployment was attempted against the stale PR head.
 - Push the next audit-only update through the repository contents API on this same branch, then re-read the ordinary branch ref, `refs/pull/1505/head`, PR files and Actions runs. Continue only if all report the same exact tip and the offline CPU-profile workflow is triggered for that tip.
+
+
+## 2026-12-28T01:20:45Z — preserve a single release-gate candidate
+
+- Duplicate draft PR #1506 was closed unmerged after identifying PR #1505 as the existing focused `source.heartbeatId` repair. Its branch remains preserved; PR #1505 is the sole active candidate.
+- Production remains Worker v479 at 100% traffic. No production upload, staging, D1/KV write/migration, Workflow/Cron change, public Moltbook action, synthetic heartbeat or challenge replay occurred.
