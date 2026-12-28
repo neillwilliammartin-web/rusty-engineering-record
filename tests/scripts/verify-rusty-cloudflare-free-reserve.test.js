@@ -1902,9 +1902,9 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     query.query.includes('workersInvocationsScheduled') &&
     query.variables.cpuStart === targetedStart && query.variables.cpuUntil === targetedUntil);
   assert.equal(fallbackRejectQueries.length, 3);
-  assert.match(fallbackRejectQueries[0].query, /scheduledDatetime_geq: \\$cpuStart/u);
-  assert.match(fallbackRejectQueries[1].query, /datetime_geq: \\$cpuStart/u);
-  assert.match(fallbackRejectQueries[2].query, /scheduledDatetime_geq: \\$cpuStart/u);
+  assert.match(fallbackRejectQueries[0].query, /scheduledDatetime_geq: \$cpuStart/u);
+  assert.match(fallbackRejectQueries[1].query, /datetime_geq: \$cpuStart/u);
+  assert.match(fallbackRejectQueries[2].query, /scheduledDatetime_geq: \$cpuStart/u);
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
@@ -1924,9 +1924,9 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     query.query.includes('workersInvocationsScheduled') &&
     query.variables.cpuStart === targetedStart && query.variables.cpuUntil === targetedUntil);
   assert.equal(failedTargetedQueries.length, 3);
-  assert.match(failedTargetedQueries[0].query, /scheduledDatetime_geq: \\$cpuStart/u);
-  assert.match(failedTargetedQueries[1].query, /datetime_geq: \\$cpuStart/u);
-  assert.match(failedTargetedQueries[2].query, /scheduledDatetime_geq: \\$cpuStart/u);
+  assert.match(failedTargetedQueries[0].query, /scheduledDatetime_geq: \$cpuStart/u);
+  assert.match(failedTargetedQueries[1].query, /datetime_geq: \$cpuStart/u);
+  assert.match(failedTargetedQueries[2].query, /scheduledDatetime_geq: \$cpuStart/u);
   assert.equal(observabilityQueries.length, 0, 'missing slots must never trigger an account-wide Workers Observability scan');
   assert.deepEqual(retryDelays, [20_000, 20_000]);
   graphqlQueries.length = 0;
