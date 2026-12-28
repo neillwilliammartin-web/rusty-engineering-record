@@ -2545,3 +2545,15 @@ Continue root-level `rusty-` after `rusty-cross-day-thread-readback-reservation-
 ## Next safe step
 
 Move to release/ prefix (17 known originals) in bounded batches, checking exact archive refs, PR state/head and any unique tails. Keep the live release/after-d1-reset-20261228 candidate and its PR #1503 entirely separate; do not merge or deploy as part of cleanup. After release/, check residual root-level prefixes and verify the reusable Notion/Canva project records without claiming Canva is reconciled unless visually checked.
+
+
+## 2026-12-28T00:00:50.426Z UTC — root-level `rusty-` cleanup batch 16
+
+- Five refs screened; all five source/archive pairs exact. #100 merged legacy five-comment limit preserved as history only (current cap remains three per heartbeat). #849/#586 closed-unmerged. #94 merged with 13 unique commits beyond PR head; #631 merged with five unique commits beyond PR head. Preserve both unique tails.
+- RECYCLE-BIN.md batch-16 record committed/read back: 8eca913cc44a42b1deca0b529083bda859a9301e.
+- Handover update hit a 409 due concurrent maintenance; refetched latest content and appended after preserving concurrent edits.
+- No new archive refs or original-ref changes; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity. PR #1503 release gate was not touched.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-full-day-capacity-20261217` with the next five refs; preserve no-PR, closed-unmerged and unique-tail work. Keep the separate PR #1503 D1 gate untouched unless the user asks to work that gate.
