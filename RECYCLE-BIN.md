@@ -9111,3 +9111,11 @@ All five source tips and their existing archive aliases were independently re-re
 - `rusty-moltbook-read-recovery-final-20261214` — closed-unmerged PRs #292/#294 share the same exact head `0f926456e90fcefd70359fee13bc8348d3a2c43c`; neither is merged. **Protect as unmerged verification/read-recovery evidence.**
 
 No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action in this batch.
+
+
+## 2026-12-28T00:34:52.900Z UTC — content-level verification: manual-release and Moltbook recovery lineage
+
+- Independently re-read all five source refs and archive aliases from this batch. All five source/archive SHA pairs are exact; no new archive refs required.
+- `rusty-manual-production-release-main-clean-20261211` (merged PR #41), `rusty-midnight-allowance-regressions-20261215` (merged #427), `rusty-moltbook-balanced-read-failover-20261214` (merged #315), and `rusty-moltbook-connection-ai-timeout-final2-20261214` (merged #303) each have an exact Git tree match with their recorded merge commit. Existing archive aliases preserve the merged tree; originals remain untouched.
+- `rusty-manual-production-release-main-20261211` (closed-unmerged PR #39) is protected. Although its controlled-release workflow file matches the clean merged branch, its source-CI workflow differs (the branch includes a release-workflow path trigger not present in PR #41's source-CI file). Keep this potentially useful unique CI change for review; do not classify as redundant.
+- A separate concurrent register update was preserved; no prior text was overwritten. No original refs changed; no production, Cloudflare, D1/KV, Worker/Workflow, or public Moltbook action.
