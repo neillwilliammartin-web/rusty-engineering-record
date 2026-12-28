@@ -1,3 +1,9 @@
+## 2026-12-28T23:54:45Z UTC — pre-change audit: two heartbeat-engine recovery fixtures omit the bulk state read
+
+- The latest offline CPU profile `52412119896` now has only two failures, both in `tests/unit/heartbeat-engine.test.js`. Production code prefers `storage.listPublicActionStatesForJobs` when that bulk read exists, but these fixtures only populate the legacy per-item intent/outcome methods. The harness's bulk stub therefore returns no intent rows, so the recovery lane correctly skips the jobs and the tests see no readback result.
+- Correct the fixtures to supply the exact saved intent and outcome through `listPublicActionStatesForJobs`, matching the production storage contract. Do not remove the bulk-read optimization or change the two-request recovery lane.
+- The D1 schema fixture now applies migrations 0007–0009, and the community executor now reports badge identity separately from publication. No production runtime behavior is being changed for these two test-only failures.
+
 ## 2026-12-28T23:52:30Z UTC — pre-change audit: terminal API-only action is still absent from recovery result
 
 - The latest CPU profile still reports the API-only stale-post regression after the one-shot marker selector was added. The source now selects terminal uncertain actions when `staleRecoveryReadback !== true`, and the test's saved evidence has no such marker.
