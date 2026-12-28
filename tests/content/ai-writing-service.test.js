@@ -2394,7 +2394,7 @@ test('output-limited initial discussion repair starts fresh from source and excl
   assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
   assert.equal(result.firstAttemptRejectedText, firstDraft);
   assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens ?? inputs[0].max_tokens, 256);
+  assert.equal(inputs[0].max_completion_tokens ?? inputs[0].max_tokens, 384);
   assert.equal(inputs[1].max_completion_tokens ?? inputs[1].max_tokens, 256);
   const repairSystem = inputs[1].messages[0].content;
   const repairUser = inputs[1].messages[1].content;

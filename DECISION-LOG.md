@@ -1841,3 +1841,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - The two existing critic tests used a sample draft whose opening sentence implied that the state page was authoritative but did not explicitly state which count to trust. The local question-alignment scorer correctly rejected it before the critic stage.
 - Decision: remove the unrelated `max_tokens` assertion and revise those two test fixtures to answer the final question directly in the first sentence (trust the state page's confirmed count of one). Keep the scorer, first-pass-only gate and critic blocking rules unchanged. This is test-fixture correction, not a production quality-threshold relaxation.
 - No production state or public Moltbook activity changed.
+
+## 2026-12-28T01:04:14Z — keep expanded discussion output to the first pass and preserve critic budget
+
+- Review of the latest exact-head run showed two remaining test failures: the initial-discussion output-limit regression still expected 256 tokens on the first attempt, and the scheduled-post critic prompt exceeded its protected 1,800-character allowance because the new discussion-only advisory rule was included for every purpose.
+- Decision: apply 384 tokens only to the initial-discussion first pass; retain 256 for any output-limited repair. Include the advisory critic-category explanation only for `initial-discussion-comment`, leaving the scheduled-post critic prompt and reservation unchanged.
+- This preserves the zero-rewrite live first-pass policy and does not add inference. No production state or public Moltbook activity changed.
