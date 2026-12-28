@@ -1116,7 +1116,7 @@ export function createD1HeartbeatRuntime({
             ...(result.job.kind === 'notification-reply' && typeof result.job.payload?.notificationId === 'string'
               ? { notificationId: result.job.payload.notificationId } : {}),
             attempted: Number(result.publicWrites ?? 0) > 0 || confirmed, confirmed,
-            visible: result.publicReadbackEvidence?.visible === true,
+            visible: ['visible', 'visible-unverified'].includes(result.publicReadback),
             resolution: result.resolution?.state ?? 'unknown',
             ...(typeof result.job?.reason === 'string' ? { holdReason: result.job.reason } : {}),
             ...(typeof result.resolution?.reason === 'string' ? { resolutionReason: result.resolution.reason } : {}),
@@ -1148,7 +1148,7 @@ export function createD1HeartbeatRuntime({
             ...(result.publicReadbackEvidence?.renderedBadgeEvidence &&
               typeof result.publicReadbackEvidence.renderedBadgeEvidence === 'object'
               ? { renderedBadgeEvidence: result.publicReadbackEvidence.renderedBadgeEvidence } : {}),
-            ...(result.publicReadbackEvidence?.visible === true || ['visible', 'visible-unverified'].includes(result.publicReadback)
+            ...(['visible', 'visible-unverified'].includes(result.publicReadback)
               ? { publicReadbackVisible: true } : {}),
             ...(typeof result.publicReadback === 'string' ? { publicReadbackStatus: result.publicReadback } : {}),
             ...(typeof result.publicReadbackEvidence?.readbackSource === 'string'
