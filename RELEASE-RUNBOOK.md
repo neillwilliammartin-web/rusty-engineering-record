@@ -1,3 +1,9 @@
+## 2026-12-28T10:03:07Z UTC — correct the unknown-failure regression fixture
+
+- Exact-head source CI ran 2,534 offline tests: 2,533 passed and one new regression assertion failed. The production logic correctly rejected the test's second case earlier in the Workflow inventory gate because that fixture supplied one verified historical ID but zero errored instances.
+- This is a test-fixture inconsistency, not a production-code failure. Correct the second case to retain the same exact API-verified 07:45 errored instance in the inventory while injecting a separate unverified 08:15 `WORKFLOW_FAILURE` analytics event. The expected result remains fail-closed at the CPU analytics gate.
+- No production state changed; no release upload, staging, Workflow mutation, D1/KV write or public Moltbook action occurred.
+
 ## 2026-12-28T10:00:29Z UTC — exact historical Workflow failure blocks CPU analytics after PR #1546
 
 - Release #753 (commit 68a2dc1dc6029482977cffb86f963d339192bcce) passed exact-head source CI, first-pass writing regression, offline CPU profiling, production/staging configuration dry-runs, D1 migration exclusion, and read-only account-wide D1/Free reserve checks.
