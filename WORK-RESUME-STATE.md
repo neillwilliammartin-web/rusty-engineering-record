@@ -1,4 +1,9 @@
-# Current resume checkpoint — 2026-12-28T02:35:36.987Z
+# Current resume checkpoint — 2026-12-28T02:35:59.302Z
+
+- PR #1530 implementation correction is committed at de24635. The targeted recovery GraphQL request now uses `analyticsHeaders` instead of the removed `headers` variable; its regression now verifies both normal and targeted GraphQL reads use the analytics token and REST reads retain the deployment token.
+- Exact-head validation must be rerun after this correction. Keep the separate account-scoped Account Analytics: Read secret requirement, no release marker, and every 96/96 / CPU / offline / Free-reserve gate intact.
+
+---
 
 - PR #1530 exact-head Source CI found one failure: `recoverMissingScheduledCpuSlots` still referenced the old undefined `headers` variable after its parameter was renamed to `analyticsHeaders`. 2,533 tests passed; one failed. The failure was confined to offline validation; no upload or production action occurred.
 - The targeted helper now uses `analyticsHeaders`. Regression coverage also asserts that targeted GraphQL requests use the analytics token and REST requests retain the deployment token.
