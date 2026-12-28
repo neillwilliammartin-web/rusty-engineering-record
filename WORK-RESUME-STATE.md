@@ -1,3 +1,12 @@
+# Current resume checkpoint — 2026-12-28T02:11:24.719Z
+
+- Release #743 failed closed at 47/48 scheduled Cron records; three exact 07:45 reads returned 0. Independent Cloudflare connector queries returned the real row (07:45:46Z, 4.576 ms). Cause of the discrepancy remains unproven.
+- New candidate branch `fix/rusty-graphql-no-cache-cpu-queries-20261228` adds `cache: 'no-store'`, `Cache-Control: no-cache, no-store, max-age=0`, and `Pragma: no-cache` to Cloudflare GraphQL POSTs. It logs only response `cf-cache-status` and `age` for scheduled CPU queries. Regression test verifies the request options and that no Authorization data enters logs.
+- No query filter, window, sample count, retry count, 20-second spacing, budget, CPU threshold, D1/Free reserve or fail-closed rule has changed. The controlled workflow must independently verify 96/96 and current-version CPU.
+- Run exact-head Source CI, fast feedback, first-pass writing and offline CPU profile. Merge only after all pass; the normal controlled release must independently pass every gate before upload/promotion. Production remains v479 / 100%.
+
+---
+
 # Current resume checkpoint — 2026-12-28T02:07:40Z
 
 - Release #743 correctly identified v479 and passed D1 Free reserve. It failed closed at 47/48 in the second 24-hour scheduled CPU window; three exact 07:45 GraphQL reads returned 0/1. No CPU acceptance, upload, staging, Workflow mutation or traffic promotion occurred.
