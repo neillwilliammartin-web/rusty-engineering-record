@@ -1930,3 +1930,7 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Candidate fix: shared formatCloudflareGraphqlTime truncates every GraphQL Time boundary to whole seconds and is used by the 48-hour windows, exact targeted retries, account analytics start/end and Workflow CPU boundaries. Unit and integration tests assert second precision. No changes to thresholds, scheduledDatetime filters, sample completeness, retry count/delay or Observability budget.
 - Correction to the 01:20 marker's p95-only statement: the 48-hour history is legacy baseline-only while RUSTY_WORKFLOW_ACTIVATED_AT is unset; it is not a CPU PASS. After activation, both scheduled Cron p95 and maximum, and Workflow per-step p95 and maximum, must each be strictly below 10 ms.
 - The RELEASE-MARKER path is the existing owner-approval trigger. No workflow path changes, no direct verifier-script trigger, no D1/KV write, migration, Worker upload, Workflow change, manual heartbeat, challenge replay or public Moltbook action.
+
+## 2026-12-28T01:40:30Z — explicit owner approval for protected release-workflow policy change
+
+- The owner explicitly approved Option A in conversation. The PR title is being marked with the repository's required `[Owner-approved release lifecycle]` prefix so the protected-workflow parity guard can recognize this single authorized change. This is an approval signal, not a bypass: exact-head CI, offline CPU profile, all other gates and the normal controlled release remain mandatory.
