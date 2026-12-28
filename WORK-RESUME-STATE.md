@@ -1,4 +1,12 @@
-# Current resume checkpoint — 2026-12-28T02:35:38.986Z
+# Current resume checkpoint — 2026-12-28T02:42:53.136Z
+
+- Release #746 failed closed at the same 27 December 07:45 UTC Cron CPU slot. The bounded 48-hour scheduledDatetime query returned 95 valid Rusty rows but not the missing slot; exact-minute attempts 1 and 3 returned zero. All API responses were DYNAMIC.
+- Production independently rechecked: Worker version `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8` on deployment `a88aeabd-1398-4ce9-a708-3793adf375f2` at 100%; Cron remains `15,45 * * * *`. No upload, staging, Workflow/Cron mutation, D1/KV write or traffic promotion occurred.
+- The next candidate branch separates GraphQL analytics from deployment REST credentials. `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN` must be a separate account-scoped Account Analytics: Read token; `CLOUDFLARE_API_TOKEN` remains unchanged for deployment/Worker/Workflow/D1 REST. The workflow fails closed if the new secret is absent.
+- This credential-wiring PR does not change RELEASE-MARKER.txt and cannot deploy. Owner must add the GitHub Actions secret if not already present; do not paste it into chat. After checks pass and the secret is confirmed, merge the wiring PR, then use a separate owner-approved release-marker PR.
+- Keep 96/96 natural Cron completeness, current-version CPU below 10 ms, offline CPU profile, Cloudflare Free/D1 reserves, no-write/migration, staging, Workflow, binding, Cron and 100% traffic gates unchanged.
+
+---
 
 - Release #745 failed closed at 47/48; the one-minute datetime fallback also returned zero. Production remains v479 / 100% with no upload, staging, Workflow mutation or traffic promotion.
 - New candidate branch `fix/rusty-48h-targeted-cron-cpu-recovery-20261228-v2`: attempt 1 and 3 remain exact one-minute scheduledDatetime queries; attempt 2 uses the same scheduledDatetime query over a bounded 48-hour window derived from the affected partition start minus 24 hours through partition end. It retains the exact Rusty Worker filter and local exact scheduledDatetime-minute matching.

@@ -554,9 +554,9 @@ When requesting Cloudflare GraphQL analytics, use fetch cache mode `no-store` an
 
 ---
 
-## 2026-12-28T02:23:02.571Z — bounded targeted CPU slot fallback
+## 2026-12-28T02:23:02.571Z — superseded one-minute targeted CPU slot fallback
 
-Preserve the two 24-hour scheduledDatetime partitions and mandatory 96/96 completeness gate. For a missing natural Cron slot, use the existing three targeted attempts spaced 20 seconds apart: attempt 1 exact scheduledDatetime; attempt 2 one-minute datetime_geq/lt without scriptName; attempt 3 exact scheduledDatetime. Locally accept only exact `scriptName === 'rusty-moltbook-live'` and the exact scheduledDatetime minute. Ignore unrelated Workers and wrong slots. Fail closed if the one-minute result reaches 1,000 rows, if duplicate Rusty matches occur, or if no exact match is returned. Never widen the minute, use this fallback for 24-hour windows, or invoke broad Observability.
+This earlier one-minute `datetime_geq/lt` fallback is superseded by the bounded 48-hour `scheduledDatetime_geq/lt` fallback documented below (2026-12-28T02:35:38.986Z). Do not use the old ingestion-time fallback. The active procedure keeps the two 24-hour scheduledDatetime partitions and 96/96 gate, with attempt 2 using the adjacent 48-hour scheduledDatetime range and local exact Rusty Worker + exact scheduled-minute validation.
 
 ---
 
@@ -572,3 +572,8 @@ If an exact one-minute scheduledDatetime read returns no row, preserve the three
 
 ---
 
+
+
+## 2026-12-28T02:42:53.136Z — separate Cloudflare analytics credential
+
+The controlled release requires two distinct GitHub Actions secrets. `CLOUDFLARE_API_TOKEN` retains the existing deployment/Worker/D1/Workflow REST permissions. `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN` must be a separate token scoped to the Rusty account with **Account Analytics: Read** only; it is used exclusively for GraphQL analytics. Do not paste either token into chat or logs. If the analytics secret is absent, the pre-upload reserve gate fails closed. Changes to the reserve verifier itself are excluded from the automatic release path; after the secret is confirmed, use a separate owner-approved release-marker PR.
