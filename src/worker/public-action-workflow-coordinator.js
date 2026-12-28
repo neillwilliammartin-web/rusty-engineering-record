@@ -359,12 +359,8 @@ function ownsActiveHeartbeatLease(state, heartbeatId, now) {
   return active?.runId === heartbeatId && Number.isFinite(expiry) && expiry > Date.parse(now);
 }
 
-function hasPersistedRenderedBadgeProof(kind, evidence) {
+function hasPersistedPublicVisibilityProof(kind, evidence) {
   if (!evidence || evidence.available !== true || evidence.visible !== true ||
-      evidence.verificationStatus !== 'verified' ||
-      evidence.renderedVerificationStatus !== 'verified') return false;
-  const badge = evidence.renderedBadgeEvidence;
-  if (badge?.found !== true || badge?.verified !== true ||
       typeof evidence.remoteId !== 'string' ||
       !/^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId)) return false;
   if (kind === 'post') {
@@ -375,7 +371,18 @@ function hasPersistedRenderedBadgeProof(kind, evidence) {
   if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(kind)) {
     const commentListingConfirmed = evidence.threadListed === true ||
       (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
-    return commentListingConfirmed && badge.commentId === evidence.remoteId;
+    const source = typeof evidence.readbackSource === 'string' ? evidence.readbackSource : '';
+    const publicSources = [
+      'anonymous-public-thread-comments',
+      'anonymous-public-thread-comments-retry',
+      'public-agent-profile-comments',
+      'anonymous-public-agent-comments',
+      'public-thread-comments-fallback'
+    ];
+    const publicReadbackSource = publicSources.some(value =>
+      source === value || source.startsWith(value + '+')) ||
+      source.endsWith('+rendered-public-post-page');
+    return commentListingConfirmed && publicReadbackSource;
   }
   return true;
 }
@@ -1375,13 +1382,11 @@ export async function runPublicActionReadbackStep({
         existingOutcome.idempotencyKey !== intent.idempotencyKey)) {
       throw new Error('public-action readback outcome conflicts with its exact saved intent');
     }
-    const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
-      .includes(job.kind);
-    const legacyVisibleWithoutBadge = existingOutcome?.resolution?.state === 'visible' &&
-      badgeRequired && !hasPersistedRenderedBadgeProof(job.kind, existingOutcome.publicReadbackEvidence);
+    const legacyVisibleWithoutVisibilityProof = existingOutcome?.resolution?.state === 'visible' &&
+      !hasPersistedPublicVisibilityProof(job.kind, existingOutcome.publicReadbackEvidence);
     let outcome = null;
     if (existingOutcome && existingOutcome.resolution?.state !== 'uncertain' &&
-        !legacyVisibleWithoutBadge) {
+        !legacyVisibleWithoutVisibilityProof) {
       const usageReservationId = existingOutcome.submissionEvidence?.usageReservationId ??
         marker?.usageReservationId ?? null;
       await settlePublicActionUsageWorkUnit({
@@ -1454,19 +1459,18 @@ export async function runPublicActionReadbackStep({
         ? 'public-action-submission-marker-recovery'
         : 'orphaned-public-action-intent-recovery';
       const previousOutcome = existingOutcome
-        ? legacyVisibleWithoutBadge
+        ? legacyVisibleWithoutVisibilityProof
           ? {
               ...existingOutcome,
-              // The prior "visible" record predates the rendered green-badge
-              // requirement. Treat it as uncertain only for this GET-only
-              // reconciliation; never trust it as a verified success.
+              // A legacy terminal state without an exact public listing is
+              // rechecked GET-only. Badge absence alone does not undo visibility.
               transportOutcome: ['accepted', 'timeout', 'unknown-before-recovery']
                 .includes(existingOutcome.transportOutcome)
                 ? existingOutcome.transportOutcome : 'unknown-before-recovery',
               resolution: {
                 state: 'uncertain',
                 retryable: false,
-                reason: 'legacy-visible-outcome-without-rendered-badge-proof'
+                reason: 'legacy-visible-outcome-without-public-visibility-proof'
               }
             }
           : existingOutcome
