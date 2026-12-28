@@ -1834,3 +1834,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: pass an explicit joined-snapshot provenance flag into the pure queue inspector and fail closed unless the linked-job join was actually used. Treat an empty/malformed `replyJobId` pointer as inconsistent rather than silently ignoring it. Keep the existing 500-row truncation guard, deduplication, active/held distinction, no-extra-query rule and one-active-reply cap.
 - Corrected the constructor comment to reflect that queue depth is now a live first-pass drafting gate. Added unit assertions for missing join provenance and malformed empty job pointers.
 - Candidate-only correction on PR #1504. Production remains Worker v479 at 100%; no production database or public Moltbook operation occurred.
+
+## 2026-12-28T01:04:07Z — tighten question-alignment test examples without weakening the scorer
+
+- Exact-head first-pass regression #6199 and offline CPU profile #3642 both stopped in the initial-discussion writing tests. The new first-pass test also contained an unnecessary assertion about the model adapter's `max_tokens` field, which was not part of the writing-quality contract.
+- The two existing critic tests used a sample draft whose opening sentence implied that the state page was authoritative but did not explicitly state which count to trust. The local question-alignment scorer correctly rejected it before the critic stage.
+- Decision: remove the unrelated `max_tokens` assertion and revise those two test fixtures to answer the final question directly in the first sentence (trust the state page's confirmed count of one). Keep the scorer, first-pass-only gate and critic blocking rules unchanged. This is test-fixture correction, not a production quality-threshold relaxation.
+- No production state or public Moltbook activity changed.
