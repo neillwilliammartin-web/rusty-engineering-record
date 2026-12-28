@@ -8986,3 +8986,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - `rusty-first-pass-writing-fix-20261216` is closed unmerged in both #506 and #508; preserve the single original branch and both PR histories.
 - `rusty-first-pass-writing-quality-20261217` (#592), its v2 branch (#593), and `rusty-first-pass-writing-quality-final2-20261217` (#596) are closed unmerged; preserve all three distinct candidate histories. Non-null merge_commit_sha fields do not override merged=false.
 - No new archive refs proposed; no source refs changed. No draft replay, editorial benchmark, release or public Moltbook action.
+
+
+## 2026-12-28T00:17:44.356Z UTC — post-action classification: first-pass writing quality variants
+
+- Recorded #600 as merged canonical candidate-final result, with #599 superseded at the same shared head.
+- Preserved closed-unmerged #506/#508 writing-fix histories, #592/#593 writing-quality variants, and #596 final2 variant. Their existing exact archive snapshots remain; no duplicate aliases added.
+- All five original source refs remain unchanged; all five source/archive comparisons remain exact. No new archive refs, deletion, move, rewrite or force-update. No draft replay, editorial benchmark, release or public Moltbook action.
