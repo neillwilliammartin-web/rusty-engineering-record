@@ -1,3 +1,10 @@
+## 2026-12-28T23:46:30Z UTC — pre-change audit: community ranking regression fixture provenance
+
+- The latest CPU-profile job found one failing autonomy test. The discussion itself matched the configured `ai` interest and was correctly ranked, but the fixture expected `communityPrompt === true` without marking the item as originating from a selected community feed.
+- The candidate intentionally requires `communitySource === true` before a no-interest open question can use the community-prompt exception. This prevents generic global-feed questions from bypassing the configured-interest and bounded broad-search rules.
+- Update the unit fixture to explicitly mark the fresh open question as selected-community sourced and assert the current selection reason. Do not loosen the production predicate.
+- No production state or public action changed.
+
 ## 2026-12-28T23:43:26Z UTC — discussion ranking regression fixture audit
 
 - Latest CPU-profile run on PR head `6d25ba18f5cacd0ea6b6564d172b7e5c9e6c8bc9` passed the heartbeat-reporting, public-action, challenge, research Workflow and stale-recovery test groups, but failed one discussion-ranking assertion in `tests/research/autonomy.test.js:66`.
