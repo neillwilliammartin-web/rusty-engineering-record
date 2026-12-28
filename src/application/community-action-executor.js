@@ -39,15 +39,9 @@ function publicReadbackState(readback, intent) {
     // comment is in a public thread/profile listing. Keep it GET-only until
     // that relationship is confirmed; never convert it into a publish result.
     if (!listingConfirmed) return 'unavailable';
-    const badgeMatchesExactComment = readback.renderedVerificationStatus === 'verified' &&
-      readback.renderedBadgeEvidence?.found === true &&
-      readback.renderedBadgeEvidence?.verified === true &&
-      typeof readback.remoteId === 'string' &&
-      readback.renderedBadgeEvidence.commentId === readback.remoteId;
-    // Exact public listing is publication success. The badge is separate
-    // verification metadata; a missing or mismatched badge must not cause a
-    // second submission of content that is already publicly listed.
-    if (readback.verified !== true || !badgeMatchesExactComment) return 'visible-unverified';
+    // The exact thread listing or confirmed profile-parent relation proves
+    // publication. A missing/mismatched green badge is separate metadata and
+    // must never hold or resubmit a comment that is already publicly visible.
     return 'visible';
   }
   // Follow visibility has its own authoritative following-list evidence and
