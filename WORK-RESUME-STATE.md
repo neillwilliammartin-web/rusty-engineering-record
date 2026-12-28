@@ -1,3 +1,15 @@
+## 2026-12-28T13:36:41.853Z UTC — PR #1552 validation passed; candidate remains unmerged
+
+- **PR:** https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1552
+- **Current PR head:** `a249896410f2f81fd8e171c232ddcaa421c31969`. The final commit after tests is a runbook-only validation audit update; runtime and test files are unchanged from the passing code/test head `e3992234bb3867ebeb7fd0895412dc019f287f56`.
+- **Exact code/test head checks:** Source CI run 12944 SUCCESS; full offline suite 2,534/2,534, 0 failures. Fast PR feedback run 8520 SUCCESS, 1,110/1,110. First-pass writing run 6339 SUCCESS, 157/157. Offline CPU profile run 3711 SUCCESS, 40 isolated profiles; no production CPU/p95 claim. Production build dry-run, byte-for-byte reproducibility, deployable-asset/archive checks, exact-SHA offline proof, and isolated D1/KV binding dry-runs passed. Offline proof: arithmetic 10/10, post 10/10, comment 100/100, notification-reply 100/100; zero Cloudflare resource use.
+- The first full-suite attempt had two test-only assertion failures from using `pendingWork` rather than the report's actual `stillWaiting` field. Corrected only those assertions; the rerun passed all 2,534 tests.
+- **Disposition:** PR #1552 is the sole consolidated candidate, open and unmerged. No merge, release marker, controlled release workflow, deployment, production DB/KV change, Cron/Workflow change or public action.
+- **Outstanding production issues remain accurately held:** 11:15 Profile A Moltbook `403 geo_blocked` is external and not bypassed; old visible-but-unverified posts have no green badge and remain quarantined/non-retryable; budget-limited discovery/RSS remains deferred by existing caps. The candidate fixes only the proven deferred-checkpoint classification defect.
+- **Next:** finish the paired Notion/Canva review report, update the live control board and resume handover, then wait for the user's next instruction on whether to merge/release. Production remains Worker v481 at 100% traffic, Cron `15,45 * * * *`.
+
+---
+
 ## 2026-12-28T13:33:58.780Z UTC — user clarified public-visibility acceptance; consolidated candidate scope corrected
 
 - **User's explicit rule:** a post or comment that is publicly visible to the user counts as published even when Moltbook does not show a green Verified badge. A missing badge alone is not a failure, must not trigger a hold/quarantine, and must not cause a resend.
