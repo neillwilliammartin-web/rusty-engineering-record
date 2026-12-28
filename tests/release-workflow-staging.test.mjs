@@ -123,7 +123,7 @@ test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workfl
 });
 
 test('account-wide Cloudflare Free reserve is checked before staging and release status follows traffic verification', () => {
-  const accountReserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
+  const accountReserve = stepIndex('Verify account-wide Cloudflare Free reserve');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
   const verifyTraffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const released = stepIndex('Record production deployment as RELEASED');
@@ -351,25 +351,14 @@ test('post-release heartbeat and CPU evidence do not hold the production promoti
   assert.doesNotMatch(releaseWorkflow, /^concurrency:/m);
 });
 
-test('offline CPU profiling remains in the release path while live CPU validation is monitoring only', () => {
-  assert.match(releaseWorkflow, /offline-cpu-profile/);
-  assert.match(releaseWorkflow, /rusty-candidate-offline-cpu-profile\.yml/);
-  assert.equal(releaseWorkflow.includes('post-release-monitor:'), false);
-  assert.doesNotMatch(releaseWorkflow, /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
-  assert.match(d1ReserveCli, /WORKFLOW_RUNNING/);
-  assert.match(d1ReserveCli, /WORKFLOW_SUCCESS/);
-  assert.match(d1ReserveCli, /WORKFLOW_FAILURE/);
-  assert.match(d1ReserveCli, /STEP_FAILURE/);
-  assert.match(d1ReserveCli, /ROLLBACK_FAILED/);
-  assert.match(d1ReserveCli, /workflowCpuAverageMsPerStep: aggregateCpuExact/);
-  assert.match(d1ReserveCli, /perStepCpuEvidenceStatus = hasAnyPerStepEvidence/);
-  assert.match(d1ReserveCli, /perStepCpuP95Ms = percentile\(allPerStepSamples, 0\.95\)/);
-  assert.match(d1ReserveCli, /perStepCpuMaxMs = Math\.max/);
-  assert.match(d1ReserveCli, /requireCondition\(perStepCpuTargetMet/);
-  assert.equal(d1ReserveCli.includes('workflowStepCpuEvidenceStatus === \'complete-unsampled-step-success\''), false);
-  assert.equal(d1ReserveCli.includes('per-step Workflow CPU evidence is missing, incomplete or sampled'), false);
-  assert.equal(d1ReserveCli.includes('workflowCpuAverageMsPerStep < FREE_PLAN_LIMITS.workerCpuLimitMs'), false,
-    'aggregate CPU averages must never be treated as per-step CPU measurements');
+test('controlled production release contains no CPU profiling or CPU acceptance gate', () => {
+  assert.doesNotMatch(releaseWorkflow, /offline-cpu-profile/);
+  assert.doesNotMatch(releaseWorkflow, /rusty-candidate-offline-cpu-profile/);
+  assert.match(releaseWorkflow, /RUSTY_SKIP_CPU_CHECKS: "1"/);
+  assert.match(cloudflareFreeReserveCli, /skipCpuChecks: process\.env\.RUSTY_SKIP_CPU_CHECKS === '1'/);
+  assert.match(d1ReserveCli, /ACCOUNT_FREE_RESERVE_QUERY/);
+  assert.match(d1ReserveCli, /if \(skipCpuChecks\) return/);
+  assert.doesNotMatch(releaseWorkflow, /CPU p95|CPU max|96\/96 natural Cron completeness/);
 });
 
 test('release summary distinguishes deployed status from pending operational validation', () => {
@@ -379,7 +368,7 @@ test('release summary distinguishes deployed status from pending operational val
   assert.match(block, /RELEASED/);
   assert.match(block, /VALIDATION PENDING/);
   assert.match(block, /natural heartbeat/);
-  assert.match(block, /live CPU reports/);
+  assert.doesNotMatch(block, /CPU/);
   assert.match(block, /do not block release completion/);
 });
 
@@ -393,33 +382,14 @@ test('release preserves the Worker usage_model field without presenting it as ac
   assert.match(releaseWorkflow, /account-wide Free reserve checks are separate/);
 });
 
-test('CPU telemetry remains NOT AVAILABLE when unsampled and is not a release-completion gate', () => {
-  assert.ok(d1ReserveCli.includes("per-step telemetry remains NOT AVAILABLE and cannot alone trigger rollback."));
-  assert.ok(d1ReserveCli.includes("Missing or sampled per-step CPU telemetry is NOT AVAILABLE, not a measured"));
-  assert.ok(d1ReserveCli.includes("not-exposed-by-cloudflare-workflows-analytics"));
-  assert.ok(d1ReserveCli.includes("complete-unsampled-step-success"));
-  assert.ok(d1ReserveCli.includes('Cron CPU p95/max'));
-  assert.equal(d1ReserveCli.includes('fails closed if per-step evidence is missing'), false);
-  assert.equal(d1ReserveCli.includes('workflowStepCpuEvidenceStatus === \'complete-unsampled-step-success\''), false);
-  assert.equal(releaseWorkflow.includes('post-release-monitor:'), false);
-  assert.doesNotMatch(releaseWorkflow, /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
-});
-
-test('D1 reserve verifier enforces exact per-step CPU samples when exposed and never substitutes aggregate CPU', () => {
-  assert.match(d1ReserveCli, /WORKFLOW_RUNNING/);
-  assert.match(d1ReserveCli, /WORKFLOW_SUCCESS/);
-  assert.match(d1ReserveCli, /WORKFLOW_FAILURE/);
-  assert.match(d1ReserveCli, /STEP_FAILURE/);
-  assert.match(d1ReserveCli, /ROLLBACK_FAILED/);
-  assert.match(d1ReserveCli, /workflowCpuAverageMsPerStep: aggregateCpuExact/);
-  assert.match(d1ReserveCli, /perStepCpuEvidenceStatus = hasAnyPerStepEvidence/);
-  assert.match(d1ReserveCli, /perStepCpuP95Ms = percentile\(allPerStepSamples, 0\.95\)/);
-  assert.match(d1ReserveCli, /perStepCpuMaxMs = Math\.max/);
-  assert.match(d1ReserveCli, /requireCondition\(perStepCpuTargetMet/);
-  assert.equal(d1ReserveCli.includes('workflowStepCpuEvidenceStatus === \'complete-unsampled-step-success\''), false);
-  assert.equal(d1ReserveCli.includes('per-step Workflow CPU evidence is missing, incomplete or sampled'), false);
-  assert.equal(d1ReserveCli.includes('workflowCpuAverageMsPerStep < FREE_PLAN_LIMITS.workerCpuLimitMs'), false,
-    'aggregate CPU averages must never be treated as per-step CPU measurements');
+test('production reserve check skips CPU telemetry while retaining account resource checks', () => {
+  assert.match(d1ReserveCli, /skipCpuChecks/);
+  assert.match(d1ReserveCli, /workersAiWorkingLimit/);
+  assert.match(d1ReserveCli, /workersRequestsWorkingLimit/);
+  assert.match(d1ReserveCli, /projectedWorkflowStepsToday/);
+  assert.match(d1ReserveCli, /readRustyWorkerUsageModel\(workerSettingsResponse, skipCpuChecks\)/);
+  assert.match(cloudflareFreeReserveCli, /RUSTY_SKIP_CPU_CHECKS/);
+  assert.doesNotMatch(releaseWorkflow, /96\/96 natural Cron|10-ms Cron|Workflow per-step p95/);
 });
 
 test('D1 and account-wide Cloudflare reserve checks do not duplicate API queries', () => {
@@ -464,7 +434,7 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
 
 
 test('pre-deployment reserve check does not treat Workflow resource creation as activation', () => {
-  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
+  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve');
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
   const traffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const released = stepIndex('Record production deployment as RELEASED');
@@ -484,7 +454,7 @@ test('pre-deployment reserve check does not treat Workflow resource creation as 
 });
 
 test('current production CPU gate uses the latest deployment and rejects split traffic', () => {
-  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
+  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve');
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
   const block = releaseWorkflow.slice(reserve, authorised);
 
