@@ -2703,7 +2703,8 @@ test('Profile B makes a comment-only continuation after its first public write w
   const report = runtime.reportRepository.reports[0];
   assert.equal(report.counts.publicActionsAttempted, 2);
   assert.equal(report.counts.publicActionsVisible, 2);
-  assert.equal(report.counts.commentActionsNotVerified, 2);
+  assert.equal(report.visibleButUnverifiedActions.length, 2,
+    'both publicly listed comments remain published while their separate badge metadata is unverified');
   assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
   assert.equal(outcome.heartbeatCompletionStatus, 'completed');
   assert.equal(completedHeartbeatStates.length, 1);
