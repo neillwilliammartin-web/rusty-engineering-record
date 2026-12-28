@@ -2568,3 +2568,14 @@ Continue root-level `rusty-` after `rusty-full-day-capacity-20261217` with the n
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-diagnostics-followup-20261211` with: `rusty-discussion-context-isolation-20261217`, `rusty-discussion-repair-ci-20261218`, `rusty-discussion-repair-compact-prompt-20261218`, `rusty-discussion-repair-diagnostic-20261218`, `rusty-discussion-repair-final-20261218b`. Preserve closed-unmerged and unique-tail discussion/repair histories; verify exact refs and PR heads.
+
+
+## 2026-12-28T00:02:16.286Z UTC — root-level `rusty-` cleanup batch 17
+
+- Five refs screened; all five current source/archive pairs exact. #4 merged and #5 closed-unmerged share a reused full-reliability branch whose current tip is 17 commits beyond #4 and 14 beyond #5, including unique verification and heartbeat code/tests; preserve. #511/#512 GPT-OSS proposals closed-unmerged and retained as historical only; Gemma 4 26B remains controlling. No-PR heartbeat reliability branch preserved; #23 merged exact.
+- RECYCLE-BIN.md batch-17 record committed/read back: 86715f5cb99ccfd8ae40dc13f84b60db0cfd8260.
+- No new archive refs or original-ref changes; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-heartbeat-reliability-fixes-20261211` with the next five refs. Keep model selection, public limits and live-release safeguards unchanged.
