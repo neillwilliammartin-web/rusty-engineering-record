@@ -533,11 +533,9 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
 
   const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind);
   const verificationConfirmed = readback?.verificationStatus === 'verified';
-  const postListingConfirmed = intent.kind !== 'post' || (
-    readback?.profileListed === true && readback?.renderedListed === true &&
-    ['anonymous-rendered-public-profile-posts-tab-and-api',
-      'rendered-public-profile-posts-tab-and-api'].includes(readback?.profileReadbackSource)
-  );
+  // The authoritative public profile listing establishes publication. Rendered
+  // green-badge metadata is tracked separately and is not a publication gate.
+  const postListingConfirmed = intent.kind !== 'post' || readback?.profileListed === true;
   const commentListingConfirmed = !commentAction || readback?.threadListed === true ||
     (readback?.profileListed === true && readback?.parentRelationConfirmed === true);
   // A rendered public comment card with the exact returned comment ID proves
@@ -564,12 +562,11 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
       ? commentListingConfirmed || exactRenderedCommentVisible
       : readback?.visible === true;
   const publicReadback = definitiveNoPublicResult ? 'not-visible'
-    : verified ? 'visible'
-      : (readback?.available === true && readback?.visible === true && publicVisibilityConfirmed
-        ? 'visible-unverified'
-        : readback?.available === false ||
-            (readback?.available === true && readback?.visible === true && !publicVisibilityConfirmed)
-          ? 'unavailable' : 'not-visible');
+    : readback?.available === true && readback?.visible === true && publicVisibilityConfirmed
+      ? 'visible'
+      : readback?.available === false ||
+          (readback?.available === true && readback?.visible === true && !publicVisibilityConfirmed)
+        ? 'unavailable' : 'not-visible';
   const resolution = resolvePublicAction(intent, effectiveTransportOutcome, publicReadback);
   const remoteId = typeof readback?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId)
     ? readback.remoteId : submissionEvidence?.remoteId ?? null;
@@ -1590,11 +1587,7 @@ export async function readPublicActionWorkUnit({
     // A public profile listing or exact public comment card is enough to
     // establish publication. Rendered green-badge proof remains a separate,
     // stricter signal and must not be required to count a visible item.
-    const postListingConfirmed = intent.kind !== 'post' || (
-      result?.profileListed === true && result?.renderedListed === true &&
-      ['anonymous-rendered-public-profile-posts-tab-and-api',
-        'rendered-public-profile-posts-tab-and-api'].includes(result?.profileReadbackSource)
-    );
+    const postListingConfirmed = intent.kind !== 'post' || result?.profileListed === true;
     const commentListingConfirmed = !commentAction || result?.threadListed === true ||
       (result?.profileListed === true && result?.parentRelationConfirmed === true);
     const exactRenderedCommentVisible = commentAction &&
@@ -1616,12 +1609,11 @@ export async function readPublicActionWorkUnit({
       : (commentAction || intent.kind === 'post') && result?.verificationStatus === 'verified'
         ? 'unverified'
         : typeof result?.verificationStatus === 'string' ? result.verificationStatus : 'unknown';
-    publicReadback = verifiedPublicResult ? 'visible'
-      : (result?.available === true && result?.visible === true && publicVisibilityConfirmed
-        ? 'visible-unverified'
-        : result?.available === false ||
-            (result?.available === true && result?.visible === true && !publicVisibilityConfirmed)
-          ? 'unavailable' : 'not-visible');
+    publicReadback = result?.available === true && result?.visible === true && publicVisibilityConfirmed
+      ? 'visible'
+      : result?.available === false ||
+          (result?.available === true && result?.visible === true && !publicVisibilityConfirmed)
+        ? 'unavailable' : 'not-visible';
     if (result?.metrics && typeof result.metrics === 'object' && !Array.isArray(result.metrics)) {
       publicMetrics = result.metrics;
     }
