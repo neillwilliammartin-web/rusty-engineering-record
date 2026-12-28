@@ -1,3 +1,11 @@
+## RUSTY-20261228-003 — 2026-12-28T08:09:14Z — narrow exact-slot recovery to structured Workflow identity
+
+- **Candidate:** `fix/heartbeat-filter-observability-20261228-r1`, based on release commit `a26347c45a048b5c306725c05effb4061d410f9f`.
+- **Change:** keep the exact Workflow-instance GET and all identity/timing checks. Replace the invocation-level `$metadata.message` Cron filter with exact structured custom-log fields emitted by the existing scheduled handler: `event=rusty-workflow-instance-started`, `heartbeatId=<exact deterministic ID>`, `workflowInstanceId=<same ID>`, `workflowName=rusty-research-workflow`, and `cron=15,45 * * * *`, while retaining exact Worker service and scheduled origin.
+- **Reason:** Cloudflare's Workers Logs documentation confirms structured JSON fields are indexed and may be filtered as keys. The previous filter still read 2,262,541 rows because it selected by invocation message rather than the unique structured Workflow-start event.
+- **Unchanged limits:** one exact-slot dry-run query per release; one-second Workflow-start window; 10-row response limit; 1,250,000-row and 50,000,000-byte ceilings. Do not retry the same query or increase the limits.
+- **Validation:** regression asserts all seven exact filters and explicitly rejects the invocation-level message filter. Exact-head Source CI, first-pass writing and fast feedback are pending. No deployment has been triggered.
+
 ## RUSTY-20261228-002 — 2026-12-28T08:08:36Z — exact-slot Observability recovery exceeded row-read ceiling
 
 - **Release:** controlled release run #749, merge commit `a26347c45a048b5c306725c05effb4061d410f9f`.
