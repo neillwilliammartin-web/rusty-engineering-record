@@ -2653,3 +2653,122 @@ test('pre-activation Free reserve report verifies resource presence without trea
   assert.equal(result.workflowResourceVerified, true);
   assert.equal(result.workflowActivationPhase, 'pre-activation');
 });
+
+test('only the exact resolved 07:45 post-activation Workflow failure is excluded from successful CPU samples', () => {
+  const id = 'rusty-online-20261228074500000';
+  const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item => item.id === id);
+  assert.ok(expected);
+  assert.equal(expected.allowPostActivation, true);
+
+  const workflowCpuStart = '2026-12-28T02:30:00.000Z';
+  const cpuStart = '2026-12-27T10:00:00.000Z';
+  const cpuUntil = '2026-12-28T08:30:00.000Z';
+  const activation = '2026-12-28T07:30:00.000Z';
+  const completeId = 'rusty-online-20261228081500000';
+  const allEvents = buildWorkflowStepEvents({
+    workflowCpuStart,
+    cpuUntil,
+    activationTimestamp: activation
+  });
+  const events = allEvents.filter(event => event.instanceId !== id);
+  events.push({
+    datetime: '2026-12-28T07:46:22.419Z',
+    eventType: 'WORKFLOW_FAILURE',
+    instanceId: id,
+    stepCount: 0,
+    cpuTime: 0,
+    sampleInterval: 1,
+    workflowName: 'rusty-research-workflow'
+  });
+  const erroredInstance = {
+    id,
+    created_on: '2026-12-28T07:45:48.154Z',
+    status: 'errored',
+    trigger_source: 'binding'
+  };
+  const completedInstance = {
+    id: completeId,
+    created_on: '2026-12-28T08:15:48.000Z',
+    status: 'complete',
+    trigger_source: 'binding'
+  };
+  const analytics = graphqlResponse({
+    cpuStart,
+    cpuUntil,
+    workflowCpuStart,
+    cpuSamples: Array.from({ length: naturalCronSlots(cpuStart, cpuUntil).length }, () => 1_000),
+    workflowCpuRequestsPerGroup: 45,
+    workflowCpuEventType: 'worker_rpc',
+    workflowStepEvents: events
+  });
+  const workflow = activeRustyWorkflow({
+    instances: {
+      queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
+      complete: 1, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+    }
+  });
+  const result = evaluate({
+    since: '2026-12-28T00:00:00.000Z',
+    until: '2026-12-28T08:30:00.000Z',
+    cpuStart,
+    cpuUntil,
+    workflowCpuStart,
+    workflowActivatedOn: activation,
+    workflowResponse: workflow,
+    workflowInstancesResponse: workflowInstancesResponse([erroredInstance, completedInstance]),
+    verifiedHistoricalErroredWorkflowInstanceIds: [id],
+    graphqlResponse: analytics
+  });
+
+  assert.equal(result.workflowCpuInstanceCount, 1);
+  assert.deepEqual(result.workflowStepCpuExcludedHistoricalErroredInstanceIds, [id]);
+  assert.equal(result.workflowStepCpuTargetMet, true);
+  assert.equal(result.workflowStepCpuMaxMs, 1);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 98,
+    'the excluded failed instance must still consume its full conservative 49-step allowance');
+});
+
+test('an unverified post-activation Workflow failure still blocks CPU acceptance', () => {
+  const id = 'rusty-online-20261228074500000';
+  const workflowCpuStart = '2026-12-28T02:30:00.000Z';
+  const cpuStart = '2026-12-27T10:00:00.000Z';
+  const cpuUntil = '2026-12-28T08:30:00.000Z';
+  const activation = '2026-12-28T07:30:00.000Z';
+  const allEvents = buildWorkflowStepEvents({
+    workflowCpuStart,
+    cpuUntil,
+    activationTimestamp: activation
+  });
+  const events = allEvents.filter(event => event.instanceId !== id);
+  events.push({
+    datetime: '2026-12-28T07:46:22.419Z',
+    eventType: 'WORKFLOW_FAILURE',
+    instanceId: id,
+    stepCount: 0,
+    cpuTime: 0,
+    sampleInterval: 1,
+    workflowName: 'rusty-research-workflow'
+  });
+  const analytics = graphqlResponse({
+    cpuStart,
+    cpuUntil,
+    workflowCpuStart,
+    cpuSamples: Array.from({ length: naturalCronSlots(cpuStart, cpuUntil).length }, () => 1_000),
+    workflowCpuRequestsPerGroup: 45,
+    workflowCpuEventType: 'worker_rpc',
+    workflowStepEvents: events
+  });
+
+  assert.throws(() => evaluate({
+    since: '2026-12-28T00:00:00.000Z',
+    until: '2026-12-28T08:30:00.000Z',
+    cpuStart,
+    cpuUntil,
+    workflowCpuStart,
+    workflowActivatedOn: activation,
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    verifiedHistoricalErroredWorkflowInstanceIds: [],
+    graphqlResponse: analytics
+  }), /failed Workflow event WORKFLOW_FAILURE for natural instance rusty-online-20261228074500000/u);
+});
