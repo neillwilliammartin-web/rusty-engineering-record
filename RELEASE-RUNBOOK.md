@@ -1,3 +1,12 @@
+## 2026-12-28T23:26:18Z UTC — second validation failure triage and fixture correction
+
+- Exact-head offline CPU-profile regression on the preceding candidate commit ran 120 heartbeat-reporting tests: 116 passed, four failed. The failures were limited to publication evidence fixtures and their expectations; offline CPU profiles themselves were generated, but the job correctly failed because the tests failed.
+- Root causes: one test treated a missing badge as a non-verified count despite an exact thread listing; one API-only profile fallback was incorrectly treated as rendered public visibility; one badge-free post fixture omitted the accepted rendered-profile listing fields; and one visible-but-unverified post fixture omitted the same rendered listing evidence.
+- Corrections: exact thread listing with no green badge remains published; badge absence is not a publication failure; API-only profile fallback remains insufficient to prove the user-visible listing; badge-free posts count as published when the accepted rendered profile listing is present. Unclassified action types and submissions without exact public listing remain unconfirmed/held.
+- The source outcome predicate now fails only when an attempted action lacks exact public visibility or visibility evidence conflicts. The badge metric remains separate. No challenge solver, public action executor, or resource ceiling was loosened.
+- Next step: rerun the exact-head full suite, fast feedback, first-pass writing, offline verification, and CPU profile on the corrected candidate; do not merge or deploy unless all required gates pass.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook content, resource limits, secret, model assignment, or account configuration changed. No manual heartbeat, challenge replay, merge, release or deployment occurred.
+
 ## 2026-12-28T23:24:36Z UTC — badge-independent publication correction committed
 
 - Corrected the heartbeat final-outcome predicate: a missing green badge no longer counts as a publication failure when an attempted comment/post is confirmed by exact public listing. A heartbeat still fails closed when an attempted action lacks exact visibility or when visibility evidence is internally inconsistent.
