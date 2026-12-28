@@ -223,7 +223,15 @@ export function createMoltbookReadClient({
     throw new TypeError('retryDelayMs must be between 0 and 2000');
   }
 
-  async function get(path, params = {}, { authenticated = true } = {}) {
+  async function get(path, params = {}, {
+    authenticated = true,
+    retryLimit = connectionRetries,
+    allowHostFallback = true
+  } = {}) {
+    if (!Number.isInteger(retryLimit) || retryLimit < 0 || retryLimit > 3) {
+      throw new TypeError('retryLimit must be between 0 and 3');
+    }
+    if (typeof allowHostFallback !== 'boolean') throw new TypeError('allowHostFallback must be boolean');
     const url = new URL(API_BASE + path);
     for (const [name, value] of Object.entries(params)) {
       if (value !== undefined && value !== null && value !== '') url.searchParams.set(name, String(value));
@@ -238,7 +246,7 @@ export function createMoltbookReadClient({
     let hostRetryAttempts = 0;
     let fallbackHostTried = false;
     const switchToPublicFallback = () => {
-      if (authenticated || fallbackHostTried) return false;
+      if (authenticated || !allowHostFallback || fallbackHostTried) return false;
       requestUrl = new URL(url.href);
       requestUrl.hostname = 'moltbook.com';
       fallbackHostTried = true;
@@ -261,7 +269,7 @@ export function createMoltbookReadClient({
         // GETs are idempotent. Retry only transient server failures as well as
         // transport failures; never retry 4xx denials or any public write.
         if ([500, 502, 503, 504].includes(response?.status)) {
-          if (hostRetryAttempts < connectionRetries) {
+          if (hostRetryAttempts < retryLimit) {
             hostRetryAttempts += 1;
             retryAttempts += 1;
             const delay = Math.min(2_000, retryDelayMs * (2 ** (hostRetryAttempts - 1)));
@@ -303,7 +311,7 @@ export function createMoltbookReadClient({
         // Redirects and HTTP denials are not retried; writes use a separate client.
         // Keep every authenticated read on Moltbook's canonical www hostname.
         // Never forward the bearer key to the bare hostname, even after a network failure.
-        if (hostRetryAttempts < connectionRetries) {
+        if (hostRetryAttempts < retryLimit) {
           hostRetryAttempts += 1;
           retryAttempts += 1;
           const delay = Math.min(2_000, retryDelayMs * (2 ** (hostRetryAttempts - 1)));
@@ -588,6 +596,18 @@ export function createMoltbookReadClient({
         cursor
       }, { authenticated: false });
     },
+    // Profile B's seven protected discovery sources each own one GET slot.
+    // This method never retries a transient response or switches hosts.
+    getPublicPostsOnce({ sort = 'new', limit = 25, submolt, author, cursor } = {}) {
+      if (!SORTS.has(sort)) throw new TypeError('Unsupported post sort');
+      return get('/posts', {
+        sort,
+        limit: boundedInteger(limit, 25, 1, 50, 'limit'),
+        submolt: submolt ? safeSegment(submolt, 'submolt') : undefined,
+        author: author ? requiredText(author, 'author', 80) : undefined,
+        cursor
+      }, { authenticated: false, retryLimit: 0, allowHostFallback: false });
+    },
     getAgentComments(name, { limit = 50 } = {}) {
       return get('/agents/' + safeSegment(name, 'agent name') + '/comments', {
         limit: boundedInteger(limit, 50, 1, 100, 'limit')
@@ -624,6 +644,14 @@ export function createMoltbookReadClient({
       const q = requiredText(query, 'query', 500);
       if (!['posts', 'comments', 'all'].includes(type)) throw new TypeError('Unsupported search type');
       return get('/search', { q, type, limit: boundedInteger(limit, 20, 1, 50, 'limit'), cursor });
+    },
+    // As with the protected feed sources, a Profile B search is exactly one GET.
+    searchOnce(query, { type = 'all', limit = 20, cursor } = {}) {
+      const q = requiredText(query, 'query', 500);
+      if (!['posts', 'comments', 'all'].includes(type)) throw new TypeError('Unsupported search type');
+      return get('/search', { q, type, limit: boundedInteger(limit, 20, 1, 50, 'limit'), cursor }, {
+        retryLimit: 0, allowHostFallback: false
+      });
     },
     async getFollowingOverview({ limit = 25 } = {}) {
       // The following feed is the primary positive-evidence source. A healthy
