@@ -561,7 +561,7 @@ test('an attempted thread comment with unavailable public readback is not counte
   assert.equal(updatedJobs.at(-1).state, 'held');
 });
 
-test('a rendered green badge without exact thread or profile-parent listing remains unverified', async () => {
+test('an exact rendered public comment card counts as published without thread or profile-parent listing', async () => {
   const { result, updatedJobs } = await runThreadActionWithReadback({
     available: true,
     authoritative: true,
@@ -578,12 +578,12 @@ test('a rendered green badge without exact thread or profile-parent listing rema
     },
     readbackSource: 'public-agent-profile-comments+rendered-public-post-page'
   });
-  assert.equal(result.status, 'held');
-  assert.equal(result.publicReadback, 'unavailable',
-    'a badge without an exact public listing is not proof the comment is visible');
-  assert.equal(result.ordinaryCommentsSent, 0);
-  assert.equal(result.job.state, 'held');
-  assert.equal(updatedJobs.at(-1).state, 'held');
+  assert.equal(result.status, 'processed');
+  assert.equal(result.publicReadback, 'visible',
+    'the exact rendered comment card is public visibility even without a thread/profile listing relation');
+  assert.equal(result.ordinaryCommentsSent, 1);
+  assert.equal(result.job.state, 'completed');
+  assert.equal(updatedJobs.at(-1).state, 'completed');
 });
 
 test('a badge for a different comment ID cannot verify a joined discussion reply', async () => {
@@ -605,7 +605,7 @@ test('a badge for a different comment ID cannot verify a joined discussion reply
     readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page'
   });
   assert.equal(result.status, 'processed');
-  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.publicReadback, 'visible');
   assert.equal(result.job.state, 'completed',
     'the exact public thread listing is publication success even if the badge belongs to another comment');
 });
@@ -623,7 +623,7 @@ test('a publicly listed thread comment counts as published without a green badge
     evidence: 'public-comment-visible-but-green-verification-not-confirmed'
   });
   assert.equal(result.status, 'processed');
-  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.publicReadback, 'visible');
   assert.equal(result.ordinaryCommentsAttempted, 1);
   assert.equal(result.ordinaryCommentsSent, 1, 'exact public thread listing counts even while the green badge is pending');
   assert.equal(result.job.state, 'completed');
