@@ -1,3 +1,12 @@
+# Current resume checkpoint — 2026-12-28T02:07:40Z
+
+- Release #743 correctly identified v479 and passed D1 Free reserve. It failed closed at 47/48 in the second 24-hour scheduled CPU window; three exact 07:45 GraphQL reads returned 0/1. No CPU acceptance, upload, staging, Workflow mutation or traffic promotion occurred.
+- Independent Cloudflare connector queries with the same account, Worker and exact one-minute scheduledDatetime bounds returned the 07:45:46Z row (4.576 ms), with and without the scriptName filter. The cause of the GitHub Actions vs connector discrepancy remains unproven.
+- New candidate should add `Cache-Control: no-cache, no-store`, `Pragma: no-cache`, and `cache: 'no-store'` to GraphQL POSTs, plus safe `cf-cache-status`/`age` diagnostics for scheduled CPU queries. Preserve 96/96, exact scheduledDatetime filters, three attempts, 20-second spacing, request budgets and fail-closed handling. No broad fallback or additional request.
+- Production remains v479 / 100%; no Worker upload, D1/KV write/migration, Workflow mutation, Cron change or public Moltbook action occurred.
+
+---
+
 # Current resume checkpoint — 2026-12-28T02:10:09.638Z
 
 - PR #1516 merged as `82fee6a069fff1f84feb80f00f354e520fa6c152`; all exact-head PR checks passed. The production-branch Source CI, first-pass writing regression, full offline suite, reproducible production builds, isolated D1/KV dry-runs and offline CPU profile also passed.
