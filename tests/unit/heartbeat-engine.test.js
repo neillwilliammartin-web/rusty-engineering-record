@@ -4385,7 +4385,7 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
 });
 
 
-test('readback-only recovery completes a publicly listed quarantined post without a badge', async () => {
+test('readback-only recovery settles a quarantined post once rendered public visibility is confirmed', async () => {
   const createdAt = '2026-12-23T10:00:00.000Z';
   const now = '2026-12-28T11:15:00.000Z';
   const h = createHarness({ now });
