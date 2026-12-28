@@ -1693,9 +1693,10 @@ export function buildHeartbeatReport({
       publicReadbackStatus: cleanLine(event.details?.publicReadbackStatus),
       publicVerificationStatus: cleanLine(event.details?.publicVerificationStatus)
     }));
-  const visibleButUnverifiedActions = actionEvents
+  const visibleButUnverifiedActions = [...new Map(actionEvents
     .filter(event => isPublicActionEvent(event) && isPubliclyVisibleAction(event) &&
       requiresPublicVerification(event) && !verificationConfirmed(event))
+    .map(event => [publicActionKey(event) ?? 'event:' + String(event.id), event])).values()]
     .map(event => ({
       at: event.at,
       description: cleanLine(event.description) ??
