@@ -38,12 +38,11 @@ function publicReadbackState(readback, intent) {
       readback.renderedBadgeEvidence?.verified === true &&
       typeof readback.remoteId === 'string' &&
       readback.renderedBadgeEvidence.commentId === readback.remoteId;
-    // Public visibility counts as a sent attempt, but a joined discussion is
-    // verified only when its exact thread/profile relationship and its own
-    // rendered green badge are both tied to the exact remote comment ID.
-    if (readback.verified !== true || !listingConfirmed || !badgeMatchesExactComment) {
-      return 'visible-unverified';
-    }
+    // Exact public thread/profile listing proves publication. The green badge
+    // is separate verification metadata and must not hold or resend a visible
+    // comment; retain it only for positive-example capture.
+    if (!listingConfirmed) return 'unavailable';
+    if (readback.verified !== true || !badgeMatchesExactComment) return 'visible-unverified';
     return 'visible';
   }
   // Follow visibility has its own authoritative following-list evidence and
@@ -226,9 +225,9 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     resolution = { state: 'visible', retryable: false, reason: 'reused-reservation-publicly-visible' };
     await storage.settleCommunityAction(reservation.idempotencyKey, { now, verifiedVisible: true });
   } else if (state === 'visible-unverified') {
-    resolution = { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' };
-    // The comment is publicly visible; only the separate challenge result is
-    // pending. Count the public action, but keep its verification state open.
+    resolution = { state: 'visible', retryable: false, reason: 'public-readback-confirmed' };
+    // The exact public listing proves publication. The missing/mismatched badge
+    // does not turn a visible comment into a failed or retryable action.
     await storage.settleCommunityAction(reservation.idempotencyKey, { now, verifiedVisible: true });
   } else if (state === 'not-visible' && safeToRetry) {
     resolution = { state: 'not-visible', retryable: true, reason: 'reused-reservation-publicly-not-visible-after-confirmed-unsent-or-rejected-transport' };
