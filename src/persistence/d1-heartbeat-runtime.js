@@ -1153,7 +1153,11 @@ export function createD1HeartbeatRuntime({
             ...(typeof result.publicReadback === 'string' ? { publicReadbackStatus: result.publicReadback } : {}),
             ...(typeof result.publicReadbackEvidence?.readbackSource === 'string'
               ? { publicReadbackSource: result.publicReadbackEvidence.readbackSource } : {}),
-            ...(typeof result.verificationReason === 'string' ? { verificationReason: result.verificationReason } : {})
+            ...(typeof result.verificationReason === 'string' ? { verificationReason: result.verificationReason } : {}),
+            ...(Number.isInteger(result.verificationAttemptCount)
+              ? { verificationAttemptCount: result.verificationAttemptCount } : {}),
+            ...(typeof result.answerSubmissionAttempted === 'boolean'
+              ? { answerSubmissionAttempted: result.answerSubmissionAttempted } : {})
           }
         };
         await repository.recordHeartbeatEvent(actionEvent);
