@@ -1,3 +1,11 @@
+# Current resume checkpoint — 2026-12-28T02:03:08Z
+
+- PR #1515's new regression test now parses and executes both jq filters. Source CI failed only because the test compared jq's JSON-quoted output (`"latest-version"`) to an unquoted string. The production selector returned the correct first/latest version.
+- Fix the assertion with `JSON.parse(version.stdout.trim())`, then rerun all exact-head checks. Do not merge until all pass.
+- No production change. Release #742 remains fail-closed before upload.
+
+---
+
 # Current resume checkpoint — 2026-12-28T02:01:49Z
 
 - PR #1514 exact-head Source CI failed in the new jq regression test because its JavaScript string literal used an invalid quote escape while locating the shell assignment. The production workflow is unchanged.
