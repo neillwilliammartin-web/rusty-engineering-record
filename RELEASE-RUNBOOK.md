@@ -1,3 +1,12 @@
+## 2026-12-28T23:26:04.384Z UTC — post-change audit: explicit claw-addition challenge grammar
+
+- Implemented the narrow source parser for a scalar total-force challenge where one explicitly named claw exerts a Newton magnitude and the other explicitly adds a second Newton magnitude. It requires exactly two Newton units, the first claw's exertion, an explicit "the other claw adds" clause, the scalar total-force question, distinct source-grounded operands and the existing arithmetic/local evidence checks. Net/resultant and direction-ambiguous questions remain quarantined.
+- The first test attempt exposed an OCR-normalisation detail: repeated-consonant cleanup turns "adds" into "ads" and "adding" into "ading". The parser now matches the normalised source form while retaining the original source-evidence check. The regression fixture uses the OCR-corrupted spellings and punctuation pattern recovered from the 17:45 learning record.
+- The exact offline verification regression workflow passed on commit `a07a76aa049c07318dcd130c99a67f7fb7ce773f` (run 52408098716). The same offline verification suite also passed on the immediately preceding OCR-fixture commit `a1ebdf2a2cb0f4b56464fcc2d9367de4ab4019d9` (run 52408003349). This is offline evidence only; no challenge was replayed against Moltbook.
+- Exact-head first-pass writing and offline CPU profiling remain in progress on `a07a76aa049c07318dcd130c99a67f7fb7ce773f` (runs 52408098693 and 52408098656). Source CI and fast PR feedback were cancelled as the candidate branch advanced; they must pass on the final settled head.
+- The separate 22:15 `force-direction-ambiguous` case remains unresolved because its exact captured challenge text was unavailable and no solver call occurred. Keep it fail-closed; do not broaden the new grammar to cover it without exact source evidence.
+- The public-visibility, exact post-listing, GET-only recovery, four-request reserve and deferred-research fixes remain in the same consolidated PR #1552. No production state, Worker/Workflow/Cron, D1/KV data, public Moltbook content, secret, model assignment, or resource limit was changed.
+
 ## 2026-12-28T23:26:10Z UTC — post-change audit: visibility and first-pair challenge handling
 
 - Changed report-level post publication evidence so an exact public profile listing is sufficient. Rendered-listing and green Verified badge proof remain separate verification metadata; strict verification metrics still use the full rendered proof path.
