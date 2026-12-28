@@ -1812,3 +1812,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Raise the single-pass initial-discussion output ceiling from 256 to the already-requested 384 tokens. This remains one Gemma draft plus one independent critic call; no rewrite or extra inference is introduced.
 - Added tests proving advisory categories do not trigger a rewrite, critical question alignment still rejects, and the actual model request receives 384 output tokens.
 - Offline candidate source change only. Production remains Worker v479 at 100% traffic; no live Worker, Workflow, D1/KV, Cron or Moltbook operation was changed.
+
+## 2026-12-28T01:02:26Z — correct an over-specific critic-context test assertion
+
+- Exact-head first-pass regression #6197 failed one new assertion that expected the discussion display subject to be present in the critic's context string. The production contract requires the complete source question and bounded thread context; it does not require the display subject. The run confirmed 154/155 tests passed, with the sole failure at that over-specific assertion.
+- Decision: remove the display-subject assertion and retain the meaningful checks for the entire draft, exact final question, context length greater than the legacy 220-character truncation and within the 1,200-character cap, plus compact-fallback completion/punctuation instructions. No production code change is indicated by this failure.
+- No production state or public Moltbook activity changed.
