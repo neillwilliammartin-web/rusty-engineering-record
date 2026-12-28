@@ -1,3 +1,10 @@
+## 2026-12-28T23:59:40Z UTC — pre-change audit: application engine still trusts API-only post listing
+
+- The latest CPU-profile run on commit `8fc2d70374c28e070b12cf23f669706fd8aad6cf` failed the new engine regression: API-only profile data produced `publicReadback='visible'` instead of `unavailable`.
+- Exact source review confirms `readPublicActionWorkUnit` still sets `postListingConfirmed` from `profileListed === true` alone. This is weaker than the already-correct Workflow projection and heartbeat report, and could settle a post job without evidence that the rendered public page displays it.
+- Align the engine with the same strict rule: `profileListed`, `renderedListed`, and an approved rendered-profile source. Keep badge verification separate, so rendered-visible posts without a green badge still count as published.
+- No production state or public action changed.
+
 ## 2026-12-29T00:08:34Z UTC — report fixtures reconciled with rendered visibility boundary
 
 - Corrected the API-only profile fallback report fixture: with `profileListed=true` but an unapproved API-only source and no rendered posts-tab evidence, it now asserts zero confirmed/visible posts and a FAIL outcome.
