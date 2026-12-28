@@ -1,3 +1,12 @@
+## 2026-12-28T23:44:05Z UTC — pre-change audit: exact-head CI exposed stale badge-gated fixtures
+
+- Offline CPU-profile run `52410519165` and fast-feedback run `52410519183` failed on the prior exact head. The failures are concentrated in test fixtures that still expect `visible-unverified`/held for comments with exact `threadListed=true`, plus a source-order assertion that predates selected-community open-question priority.
+- The failing comment fixtures either have an exact thread listing and must now expect published/visible without a badge, or omit the exact listing and must remain held/unavailable. Update each fixture according to its evidence; do not relax the exact listing requirement.
+- The Profile B continuation fixture supplies exact `threadListed=true` evidence but still returns `visible-unverified` and an uncertain resolution from its mock. Update the mock contract to the production result (`publicReadback='visible'`, resolution visible, badge status retained as pending) so the test proves the continuation can complete and the daily counters accrue.
+- The research-source fixture must expect the fresh selected-community open question before the generic interest-matched duplicate/global candidates; global open questions without interest match remain excluded.
+- The D1 stale-recovery fixture failures were also reviewed: an API-only post without rendered listing remains unconfirmed; a running stale job is required to exercise the first GET-only recovery pass; a community reservation fixture must use the supported `thread-participation` action type. Correct these fixtures only.
+- No production Worker/Workflow/Cron, D1/KV state, Moltbook content, challenge, secret, model, or public action changed. The candidate remains draft and undeployed.
+
 ## 2026-12-29T00:05:30Z UTC — pre-change audit: three D1 recovery fixture issues
 
 - Latest CPU-profile evidence on commit `ed6079ff3ada0cf96c5e98188d0fd9d4c18897f1` found three failures:
