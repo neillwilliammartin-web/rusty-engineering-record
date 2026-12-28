@@ -464,17 +464,10 @@ function buildScheduledWakeSummaries(events) {
   const bySlot = new Map();
   const isCommentAction = (event) => ['ordinary-comment', 'thread-participation', 'notification-reply']
     .includes(event.details?.actionKind ?? event.details?.jobKind);
-  const requiresPublicVerification = (event) => event.details?.actionKind === 'post' ||
-    event.details?.jobKind === 'post' || isCommentAction(event);
-  const isFollowAction = (event) =>
-    (event.details?.actionKind ?? event.details?.jobKind) === 'follow-agent';
   const publicVisible = (event) => event.details?.publicReadbackVisible === true ||
     ['visible', 'visible-unverified'].includes(event.details?.publicReadbackStatus) ||
     event.details?.visible === true || event.details?.confirmed === true ||
     event.details?.resolution === 'visible' || event.type === 'public-action-confirmed';
-  const verificationConfirmed = (event) => hasCompleteRenderedPublicProof(
-    event.details, event.details?.actionKind ?? event.details?.jobKind
-  );
   // Wake totals track whether the item was published, not whether a
   // separate green badge was observed.
   const confirmed = (event) => publicVisible(event);
