@@ -548,3 +548,9 @@ Cloudflare documents that the first element of `result.deployments` is the lates
 
 ---
 
+## 2026-12-28T02:11:24.719Z — Cloudflare GraphQL cache-control for scheduled CPU evidence
+
+When requesting Cloudflare GraphQL analytics, use fetch cache mode `no-store` and request headers `Cache-Control: no-cache, no-store, max-age=0` plus `Pragma: no-cache`. For scheduled CPU queries, log only response `cf-cache-status` and `age` headers; never log tokens or raw response content. Preserve the exact scheduledDatetime filters, two 24-hour partitions, 96/96 completeness, three exact targeted attempts spaced 20 seconds apart, and fail-closed behaviour. A cache-bypass directive is diagnostic hardening, not permission to accept missing data or substitute independent connector reads.
+
+---
+

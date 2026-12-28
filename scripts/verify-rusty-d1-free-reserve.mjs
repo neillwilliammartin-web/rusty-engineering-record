@@ -513,10 +513,28 @@ export function evaluateObservabilityReadBudget(statistics) {
   return { rowsRead, bytesRead };
 }
 
-async function requestCloudflareJson(fetchImpl, url, options, label) {
-  const response = await fetchImpl(url, options);
+export async function requestCloudflareJson(fetchImpl, url, options, label) {
+  const isGraphqlPost = url.endsWith('/graphql') &&
+    String(options?.method ?? 'GET').toUpperCase() === 'POST';
+  const requestOptions = isGraphqlPost
+    ? {
+      ...options,
+      cache: 'no-store',
+      headers: {
+        ...options.headers,
+        'Cache-Control': 'no-cache, no-store, max-age=0',
+        Pragma: 'no-cache'
+      }
+    }
+    : options;
+  const response = await fetchImpl(url, requestOptions);
   requireCondition(response && response.ok === true,
     `Cloudflare ${label} request failed (HTTP ${response?.status ?? 'unknown'}); Free-reserve check fails closed.`);
+  if (isGraphqlPost && label.includes('scheduled Worker CPU')) {
+    const cacheStatus = response.headers?.get?.('cf-cache-status') ?? 'not-reported';
+    const cacheAge = response.headers?.get?.('age') ?? 'not-reported';
+    console.info(`[rusty-release] ${label} response cache status: ${cacheStatus}; age: ${cacheAge}.`);
+  }
   return response.json();
 }
 

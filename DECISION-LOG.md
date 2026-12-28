@@ -2020,3 +2020,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Independent Cloudflare connector queries with the same account, Worker and exact one-minute scheduledDatetime bounds returned the row (07:45:46Z, 4,576 µs), both with and without the scriptName filter. This confirms a discrepancy between the release-run API response and independent read-only reads, but does not identify its cause.
 - The GraphQL request helper currently sends no explicit cache-bypass directives and does not report response cache metadata. Hypothesis: stale intermediary/cache behaviour may be preserving the empty targeted result. Next candidate adds no-store/no-cache directives to GraphQL POSTs and logs only safe cache status/age headers for scheduled CPU queries. It must preserve the same exact filters, 96/96 requirement, three attempts, 20-second spacing and fail-closed behaviour. No broad fallback or extra request is allowed.
 - Production remains unchanged; no Worker upload, D1/KV write, migration, Workflow mutation, Cron change or public Moltbook action occurred.
+
+
+## 2026-12-28T02:11:24.719Z — bypass intermediary caches on Cloudflare GraphQL analytics reads
+
+- Release #743 repeated the exact 07:45 discrepancy: GitHub Actions returned 47/48 and three targeted reads returned 0 rows, while independent read-only Cloudflare GraphQL queries returned the same exact scheduled row. The cause is not proven.
+- Updated the shared Cloudflare request helper so GraphQL POSTs use fetch cache mode `no-store`, request headers `Cache-Control: no-cache, no-store, max-age=0` and `Pragma: no-cache`. Scheduled CPU GraphQL responses now log only `cf-cache-status` and `age` metadata; credentials and response content are never logged.
+- Added a regression test that verifies the cache-bypass options and confirms the diagnostic log cannot expose the Authorization header. The query filters, 96/96 gate, three exact attempts, 20-second spacing, request limits, CPU thresholds and fail-closed behaviour are unchanged.
+- New owner-merged marker triggers the existing controlled release only after exact-head checks pass. No production resource has been changed.
