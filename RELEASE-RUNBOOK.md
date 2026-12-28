@@ -1,3 +1,12 @@
+## 2026-12-28T23:35:29.962Z UTC — post-change audit: public visibility separated from badge and API-only metadata
+
+- Reconciled the post-visibility rule with the user's wording: a missing green badge is harmless when the item is actually publicly visible, but a generic/API-only profile record without rendered public-profile evidence does not prove that the user can see the post. Posts therefore require the exact rendered public-profile posts-tab evidence (profileListed, renderedListed, approved rendered source); badge verification remains separate.
+- Aligned that post rule across the application engine, heartbeat report, D1 stale recovery and Workflow projection. The API-only fallback remains readback-pending/held; a rendered profile listing without a green badge counts as published.
+- Kept comment visibility distinct: an exact thread listing, a profile listing with confirmed parent relation, or an exact rendered comment card matched to the returned remote ID proves publication without a green badge. The community executor now accepts that exact rendered card in readback-only recovery; it still refuses bare visible flags or unmatched cards.
+- Workflow publication status now treats an exact public listing with publicReadback='visible-unverified' as published rather than a badge-only hold. Unrelated unresolved work and genuinely missing/conflicting visibility evidence remain held.
+- Regression coverage includes API-only post fallback remaining unconfirmed, rendered post visibility without a badge, exact rendered comment card without a badge in executor and stale recovery, no resubmission, and legacy comment evidence with no exact card remaining held.
+- No production Worker/Workflow/Cron, D1/KV write, public Moltbook action, challenge replay, secret, model assignment or resource limit was changed. PR #1552 remains the only consolidated candidate and is still unmerged/undeployed.
+
 ## 2026-12-28T23:54:20Z UTC — post-change audit: API-only fixtures restored to fail-closed
 
 - Restored the API-only post fixture to require rendered public evidence before counting a post as visible. It now expects zero visible/confirmed posts and a FAIL outcome, because the source is explicitly `public-profile-api-only-fallback`.
