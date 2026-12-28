@@ -9098,3 +9098,16 @@ No original refs deleted, moved, rewritten or force-updated. No production, Clou
 - `rusty-live-speed-delta-and-read-failover-20261214` (closed-unmerged PR #314) explicitly says the GET failover changes were carried separately while PR #313 merged only the speed-delta fix. Protect this branch because it contains distinct unmerged failover work.
 - `rusty-live-v58-reconciled` has no associated PR found; protect pending provenance/content review.
 - No original refs changed; no production, Cloudflare, D1/KV, Worker/Workflow, or public Moltbook action.
+
+
+## 2026-12-28T00:34:20.678Z UTC — root-level `rusty-` lineage review, batch 28
+
+All five source tips and their existing archive aliases were independently re-read and matched exactly. No new archive refs created.
+
+- `rusty-moltbook-connection-ai-timeout-final-20261214` — closed-unmerged PR #302; its exact head is three commits behind merged PR #303's head with no branch-only commits. **Confirmed superseded by #303; existing exact snapshot retained.**
+- `rusty-moltbook-connection-and-ai-timeout-20261214` — closed duplicate PRs #301/#304; the current branch has unique D1 heartbeat-runtime recovery logic and matching tests not identical to merged #303 (including the stricter AI-only stale-reservation filter and a second recovery-state inspection). **Protect the unique runtime/test tail.**
+- `rusty-moltbook-official-host-fallback-20261214` — closed-unmerged PR #300; production read-client source is byte-identical to merged #303, while the remaining test differs only in older retry/fallback assertions (three retries versus final four-attempt/fallback-host assertions). **Classify as superseded by #303; exact snapshot retained.**
+- `rusty-moltbook-read-recovery-20261214` — closed-unmerged PR #290; current branch tip is one commit ahead of the PR's original head, changing verification handling. It also diverges from final #292, with distinct read-client, verification and regression-test content. **Protect the unique tail.**
+- `rusty-moltbook-read-recovery-final-20261214` — closed-unmerged PRs #292/#294 share the same exact head `0f926456e90fcefd70359fee13bc8348d3a2c43c`; neither is merged. **Protect as unmerged verification/read-recovery evidence.**
+
+No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action in this batch.
