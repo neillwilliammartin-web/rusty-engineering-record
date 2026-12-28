@@ -470,12 +470,57 @@ test('pre-deployment reserve check does not treat Workflow resource creation as 
   const reserveBlock = releaseWorkflow.slice(reserve, authorised);
 
   assert.ok(reserveBlock.includes('RUSTY_WORKFLOW_ACTIVATED_AT="$active_deployment_created_on"'));
+  assert.ok(reserveBlock.includes("(.result.deployments | type == \"array\" and length > 0)"));
+  assert.ok(reserveBlock.includes(".result.deployments[0]"));
+  assert.doesNotMatch(reserveBlock, /sort_by\(\.created_on\)/u,
+    "Cloudflare returns the latest active deployment first; do not sort the first page and select an older entry");
   assert.match(reserveBlock, /active_version_id=.*versions\[0\]\.version_id/u);
   assert.match(reserveBlock, /active_deployment_created_on=.*created_on/u);
   assert.ok(traffic < released);
   assert.doesNotMatch(releaseWorkflow, /RUSTY_WORKFLOW_ACTIVATED_AT:\s*\$\{\{\s*steps\.promote_candidate\.outputs\.promoted_at/);
   assert.equal(releaseWorkflow.includes('post-release-monitor:'), false);
   assert.doesNotMatch(releaseWorkflow, /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
+});
+
+test('current production CPU gate selects only the first deployment in Cloudflare response envelope', () => {
+  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
+  const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
+  const block = releaseWorkflow.slice(reserve, authorised);
+  const selectorStart = block.indexOf("active_deployment=\\"$(jq -cer '");
+  const selectorEnd = block.indexOf("' <<< \\"$deployments\\")", selectorStart);
+  assert.ok(selectorStart >= 0 && selectorEnd > selectorStart,
+    'active deployment jq selector must be present and extractable');
+  const selector = block.slice(selectorStart + "active_deployment=\\"$(jq -cer '".length, selectorEnd).trim();
+
+  const latest = {
+    id: 'latest-deployment',
+    created_on: '2026-12-28T00:06:36.713533Z',
+    versions: [{ version_id: 'latest-version', percentage: 100 }]
+  };
+  const older = {
+    id: 'older-deployment',
+    created_on: '2026-12-27T12:38:55.620648Z',
+    versions: [{ version_id: 'older-version', percentage: 100 }]
+  };
+  const fixture = { success: true, result: { deployments: [latest, older] } };
+  const evaluate = value => spawnSync(
+    'jq',
+    ['-n', '-e', '--argjson', 'input', JSON.stringify(value), '$input | ' + selector],
+    { encoding: 'utf8' }
+  );
+  const accepted = evaluate(fixture);
+  assert.equal(accepted.status, 0, `valid latest deployment must pass: ${accepted.stderr}`);
+  assert.equal(JSON.parse(accepted.stdout).id, 'latest-deployment',
+    'the newest first entry must be selected, never the oldest entry on the page');
+
+  const splitTraffic = structuredClone(fixture);
+  splitTraffic.result.deployments[0].versions = [
+    { version_id: 'latest-a', percentage: 50 },
+    { version_id: 'latest-b', percentage: 50 }
+  ];
+  const rejected = evaluate(splitTraffic);
+  assert.notEqual(rejected.status, 0,
+    'a split-traffic latest deployment must fail closed even when an older deployment had 100% traffic');
 });
 
 test('final Workflow inventory jq filter parses and rejects active instances', () => {
