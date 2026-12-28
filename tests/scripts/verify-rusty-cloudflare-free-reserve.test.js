@@ -1727,15 +1727,18 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
         const body = JSON.parse(options.body);
         graphqlQueries.push(body);
         if (body.query.includes('workersInvocationsScheduled')) {
-          const firstWindow = body.variables.cpuStart === cpuStart;
-          const secondWindow = body.variables.cpuStart === midpoint;
+          const firstWindow = body.variables.cpuStart === cpuStart && body.variables.cpuUntil === midpoint;
+          const secondWindow = body.variables.cpuStart === midpoint && body.variables.cpuUntil === cpuUntil;
           let windowGroups;
           if (firstWindow || secondWindow) {
             windowGroups = (firstWindow ? cpuGroups.slice(0, 48) : cpuGroups.slice(48, 96))
               .filter(group =>
                 !omittedSlots.has(Math.floor(Date.parse(group?.scheduledDatetime ?? '') / 60_000)));
           } else {
-            const targetSlot = Math.floor(Date.parse(body.variables.cpuStart) / 60_000);
+            const requestedSlot = Math.floor(Date.parse(body.variables.cpuStart) / 60_000);
+            const targetSlot = omittedSlots.has(requestedSlot)
+              ? requestedSlot
+              : (omittedSlots.size === 1 ? [...omittedSlots][0] : requestedSlot);
             const attempt = targetedAttemptCounts.get(targetSlot) ?? 0;
             targetedAttemptCounts.set(targetSlot, attempt + 1);
             const scripted = targetedResponsesByAttempt?.[Math.min(attempt, targetedResponsesByAttempt.length - 1)];
@@ -1869,16 +1872,23 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     .every(query => /orderBy: \[datetime_ASC\]/u.test(query.query)));
   assert.deepEqual(retryDelays, [20_000]);
 
-  const retryTargetedQueries = graphqlQueries.filter(query =>
-    query.query.includes('workersInvocationsScheduled') &&
-    query.variables.cpuStart !== cpuStart &&
-    query.variables.cpuStart !== midpoint
-  );
+  const retryTargetedQueries = graphqlQueries.filter(query => {
+    const isFirstWindow = query.variables.cpuStart === cpuStart && query.variables.cpuUntil === midpoint;
+    const isSecondWindow = query.variables.cpuStart === midpoint && query.variables.cpuUntil === cpuUntil;
+    return query.query.includes('workersInvocationsScheduled') && !isFirstWindow && !isSecondWindow;
+  });
   assert.equal(retryTargetedQueries.length, 2);
   assert.ok(retryTargetedQueries[0].query.includes('scheduledDatetime_geq: $cpuStart'));
-  assert.ok(retryTargetedQueries[1].query.includes('datetime_geq: $cpuStart'));
-  assert.doesNotMatch(retryTargetedQueries[1].query, /scriptName:/u,
-    'the one-minute fallback omits the server-side Worker filter and validates scriptName locally');
+  assert.ok(retryTargetedQueries[1].query.includes('scheduledDatetime_geq: $cpuStart'));
+  assert.ok(retryTargetedQueries[1].query.includes('scriptName: "rusty-moltbook-live"'));
+  assert.deepEqual(
+    [retryTargetedQueries[1].variables.cpuStart, retryTargetedQueries[1].variables.cpuUntil],
+    [
+      new Date(Date.parse(cpuStart) - 24 * 60 * 60 * 1_000).toISOString().replace('.000Z', 'Z'),
+      midpoint
+    ],
+    'attempt 2 uses the affected partition plus the preceding 24-hour scheduledDatetime window'
+  );
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
@@ -1913,7 +1923,8 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   }), /1,000-row cap/u);
   const cappedQueries = graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled'));
   assert.equal(cappedQueries.length, 3);
-  assert.ok(cappedQueries[2].query.includes('datetime_geq: $cpuStart'));
+  assert.ok(cappedQueries[2].query.includes('scheduledDatetime_geq: $cpuStart'));
+  assert.equal(Date.parse(cappedQueries[2].variables.cpuUntil) - Date.parse(cappedQueries[2].variables.cpuStart), 48 * 60 * 60 * 1_000);
   assert.equal(observabilityQueries.length, 0);
   assert.deepEqual(retryDelays, [20_000]);
 
