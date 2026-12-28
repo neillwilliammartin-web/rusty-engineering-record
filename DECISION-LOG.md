@@ -1799,3 +1799,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: run that editorial-rejection lookup only when a valid slot key exists. For a legacy job without one, continue to derive the original London slot date from `scheduledAt`, `sourceId` or the durable job ID, then expire only if it is previous-day and has no saved public-action intent. Preserve the saved-intent GET-only path.
 - Add an offline regression that fails if the draft repository is called with a missing slot key and confirms no public write or draft is created.
 - Candidate-only; no production state or public Moltbook activity changed.
+
+## 2026-12-28T01:01:31Z — close the legacy missing-slot first-pass edge case
+
+- Patched `src/application/heartbeat-engine.js` in `d845dc712dc34e38edccaba08a01f7c635eb3f4f`: the first-pass editorial-rejection lookup now runs only when a valid `postSlotKey` exists. Legacy posts without that field continue to the date-based expiry path instead of querying the draft repository with `undefined`.
+- Added `tests/unit/heartbeat-engine.test.js` regression in `e8a292518f6bb1137d5f692852fc18fe4f48c635`: a previous-day legacy job with a prior editorial rejection and no slot key expires with no draft lookup, no saved intent and zero public writes.
+- Existing saved-intent guard remains unchanged: if a public-action intent exists, the job is preserved for GET-only reconciliation. No production changes or public actions were made.
