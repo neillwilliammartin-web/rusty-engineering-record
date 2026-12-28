@@ -2859,3 +2859,10 @@ Continue root-level `rusty-` after `rusty-moltbook-read-recovery-final-20261214`
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-newton-unit-alias-verification-20261214` with the next five refs. Keep production v479 unchanged. The next eligible natural Cron remains 00:45 UTC; observe only the genuine scheduled run and require public rendered verification before PASS.
+
+
+## 2026-12-28T00:39:14Z UTC — PR #1504 second CI failure: regression fixture consumed the continuation reserve
+
+- The heartbeat ID fixture is now valid, but the new test still fails before reaching the additional selection: its default research schedule runs too many offline discovery units, leaving the Workflow at/over the existing `stepCount <= 43` continuation guard. Exact failure: `preparationCalls` was 1 rather than 3. Existing safety guard behaved as designed; no source assertion failed.
+- Correct the test harness only: schedule no research feed/discovery work for this focused continuation test so it leaves the same reserved Workflow-step budget available as the production scenario. Keep the source guard and all production limits unchanged. Re-run exact-head CI.
+- First-pass writing and offline CPU profile remain green. Fast feedback and source CI are red only on this single new regression test. PR remains draft/unmerged; production unchanged. No live action.
