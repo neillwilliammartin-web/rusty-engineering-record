@@ -1,3 +1,12 @@
+## 2026-12-28T23:59:00Z UTC — post-change audit: Workflow post proof restored
+
+- Restored `hasExactPublicListing(post)` to require exact rendered public-profile evidence: profile listed, rendered listing confirmed, and an approved rendered-profile source.
+- The Workflow recovery projection now agrees with the application engine and heartbeat report. A visible rendered post without a green badge counts as published; API-only profile data and badge-only evidence do not.
+- Existing API-only negative and rendered-visible/unbadged positive regressions remain in place. The current consolidated candidate is still unmerged and undeployed.
+- No production Worker, Workflow, Cron, D1/KV, Moltbook content, challenge, secret, model, or account state changed.
+
+---
+
 ## 2026-12-28T23:58:15Z UTC — pre-change audit: do not weaken rendered-post proof in Workflow projection
 
 - Latest commit `f314e7582dd0ee5d78f9ea721c7273fee74f7572` changed `hasExactPublicListing(post)` back to `profileListed === true` only. This repeats the API-only visibility regression already documented at 23:28 and 23:50.
