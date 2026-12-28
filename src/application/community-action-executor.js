@@ -30,15 +30,9 @@ function publicReadbackState(readback, intent) {
   if (readback?.available !== true || readback?.authoritative !== true ||
       typeof readback.visible !== 'boolean') return 'unavailable';
   if (!readback.visible) return 'not-visible';
-  if (intent?.kind === 'thread-participation') {
-    const listingConfirmed = readback.threadListed === true ||
-      (readback.profileListed === true && readback.parentRelationConfirmed === true);
-    // The exact public thread/profile relationship is sufficient to confirm
-    // publication. The separate green badge is not a publication requirement.
-    return listingConfirmed ? 'visible' : 'visible-unverified';
-  }
-  // Authoritative public visibility is success; challenge/badge metadata is
-  // retained separately and must never cause a visible item to be resent.
+  // Authoritative exact public visibility is publication success for every
+  // public action kind. Challenge/badge metadata is separate and cannot turn
+  // an already-visible post or comment into a failed or retryable write.
   return 'visible';
 }
 
