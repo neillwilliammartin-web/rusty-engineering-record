@@ -570,6 +570,15 @@ test('a fully Verified public action readback clears the earlier submitted hold'
   }, { workUnit: null }, 'not-pending'), 'completed');
 });
 
+test('publicly visible content without a green badge does not create a heartbeat hold', () => {
+  assert.equal(workflowHeartbeatReportStatus({
+    status: 'complete',
+    publicActionStatus: 'published',
+    publicActionReadbackStatus: 'visible-unverified',
+    replyWorkPendingCount: 0
+  }, { workUnit: null }, 'completed'), 'completed');
+});
+
 test('API-visible public actions without an exact public listing remain held in the heartbeat report', () => {
   const statuses = derivePublicActionWorkflowStatuses(
     { status: 'submitted', job: { id: 'action-2', kind: 'ordinary-comment', state: 'running' } },
