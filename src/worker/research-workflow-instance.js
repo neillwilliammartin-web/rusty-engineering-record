@@ -1341,8 +1341,11 @@ export function derivePublicActionWorkflowStatuses(submissionOutcome, readbackOu
   const evidence = readbackOutcome.publicReadbackEvidence ?? {};
   const publicListingConfirmed = hasExactPublicListing(kind, evidence);
   if (publicListingConfirmed) {
-    const badgeOnlyHold = readbackOutcome.resolution?.reason === 'comment-visible-verification-pending' ||
-      job?.reason === 'comment-visible-verification-pending';
+    const badgeOnlyHold = readbackOutcome.publicReadback === 'visible-unverified' ||
+      ['comment-visible-verification-pending', 'public-comment-visible-verification-pending',
+        'post-visible-verification-pending', 'public-post-visible-verification-pending'].includes(
+        readbackOutcome.resolution?.reason ?? job?.reason
+      );
     const status = job?.state === 'completed' || badgeOnlyHold
       ? 'published' : 'published-with-hold';
     return Object.freeze({ publicActionStatus: status, publicActionReadbackStatus: status });
