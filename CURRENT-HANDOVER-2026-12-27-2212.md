@@ -2610,3 +2610,11 @@ Continue root-level `rusty-` from `rusty-heartbeat-watchdog-20261217` with the n
 - D1-specific pre-merge gate passes. Mark PR #1503 ready for review, then merge the exact unchanged head as the authorised owner action to start the existing controlled release workflow. Do not manually deploy or upload anything.
 - Workflow remains responsible for fresh D1/Free reserve, 48-hour natural Cron history, account-wide AI/request reserve, Workflow inventory, no-write/no-migration checks, exact artifact, staging, binding/Cron verification, final 100% traffic and bundle readback. Any failed step must stop promotion; automatic rollback remains disabled.
 - No production or public Moltbook action has yet occurred in this preflight. No manual heartbeat, challenge replay, D1/KV write/migration or direct Worker upload.
+
+
+## 2026-12-28T00:04:21Z — PR #1503 merged; controlled release workflow handoff
+
+- PR #1503 was marked ready and merged by the authorised repository owner after the post-midnight D1 reserve preflight. Exact candidate head remained `a8342528e35d63c305a106224c3dc1de90bf5ebf`; merge commit `08349add29e31132a74057461584103896234728`.
+- GitHub confirms PR #1503 closed/merged at 2026-12-28T00:04:21Z; dedicated release branch `rusty-production-release-20261211` now resolves to exact merge commit `08349add29e31132a74057461584103896234728`.
+- The merge is the single approval action that should start `.github/workflows/deploy-live-release.yml`. Initial commit-specific Actions lookup returned no run yet; do not infer workflow completion or production deployment from the merge alone. Continue polling the exact merge commit's release workflow.
+- Production state remains unverified at this checkpoint. Do not perform manual Worker upload, staging, Workflow activation, traffic change, D1/KV write/migration, heartbeat or public Moltbook action. The controlled workflow alone may perform its documented gated deployment sequence; if any gate fails, keep production unchanged.
