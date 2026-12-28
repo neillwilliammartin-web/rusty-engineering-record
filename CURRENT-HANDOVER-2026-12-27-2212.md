@@ -2533,3 +2533,15 @@ Continue root-level `rusty-` from `rusty-first-pass-writing-rebased-20261217` wi
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-cross-day-thread-readback-reservation-20261217` with: `rusty-d1-comment-repair-20261212`, `rusty-d1-migration-20261215`, `rusty-deep-verification-wrappers-20261212`, `rusty-deterministic-verification-fallback-20261212`, `rusty-diagnostics-followup-20261211`. Check each source/archive SHA and PR head; preserve D1 migration, evidence and diagnostic branches unless a merged successor with no unique tail is proved.
+
+
+## 2026-12-28T00:00:38.235Z UTC — candidate/ prefix complete (107 originals)
+
+- Screened the final 26 candidate/ originals. All 26 existing archive refs independently re-read at exact source SHAs; no new archive refs. Candidate pagination: first page 100, second page 7, final cursor page empty. All 107 candidate/ refs are now screened.
+- Preserve closed-unmerged #154/#137, #953, #131/#132, #128, #612/#609 and all no-PR current-base writing-cue/verification/runtime-default branches. Keep unique later tails: #174 two-state branch +2 beyond merged PR head; #944 seven-source branch +1. Merged exact-head items include #189/#706/#139/#1095/#147/#200/#129/#1134/#608/#607. Stale-reservation-scope is ancestor of production but branch-protection/tag/workflow checks remain unavailable, so original remains.
+- RECYCLE-BIN.md candidate completion entry committed and read back: 22a5f9b43f293841576b107215384fe4a2412571.
+- No new refs or original ref mutations; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Move to release/ prefix (17 known originals) in bounded batches, checking exact archive refs, PR state/head and any unique tails. Keep the live release/after-d1-reset-20261228 candidate and its PR #1503 entirely separate; do not merge or deploy as part of cleanup. After release/, check residual root-level prefixes and verify the reusable Notion/Canva project records without claiming Canva is reconciled unless visually checked.
