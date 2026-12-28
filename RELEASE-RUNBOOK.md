@@ -1,3 +1,10 @@
+## 2026-12-28T23:26:10Z UTC — post-change audit: visibility and first-pair challenge handling
+
+- Changed report-level post publication evidence so an exact public profile listing is sufficient. Rendered-listing and green Verified badge proof remain separate verification metadata; strict verification metrics still use the full rendered proof path.
+- Corrected the OCR-noisy two-claw regression: when the independent first pair cannot both pass local evidence checks, the candidate is quarantined, no answer is submitted, and no model repair/retry occurs. The fixture now asserts exactly two independent first-pair reads, zero AI fallback calls, and zero answer submissions.
+- Extended the reporting regression to assert that a pre-submission abandoned challenge is counted as an abandoned candidate, not as a rejected answer. A publicly visible post still counts as published even when its badge is absent.
+- Kept PR #1552 in draft while the exact-head CI suite is rerun. No production code was deployed, no live heartbeat or Moltbook challenge was replayed, and no public content or production database state was changed.
+
 ## 2026-12-28T23:34:11Z UTC — daily-capacity fixture corrected; badge-free readback test naming clarified
 
 - Updated the badge-free visible-post reporting fixture to independently prove the already-exhausted shared comment allowance: all 50 counted comments/replies are publicly visible and none are held/invisible. This keeps the 50/day safety gate intact while isolating the post's publication outcome.
