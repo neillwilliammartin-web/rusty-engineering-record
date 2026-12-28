@@ -1545,8 +1545,10 @@ export async function readPublicActionWorkUnit({
             ? { evidence: result.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
         }
       : null;
+    const readbackRemoteId = typeof result?.remoteId === 'string' ? result.remoteId
+      : typeof submissionResult?.remoteId === 'string' ? submissionResult.remoteId : null;
     const exactPublicVisibility = result?.available === true && result?.visible === true &&
-      typeof result?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(result.remoteId);
+      typeof readbackRemoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(readbackRemoteId);
     // Publication is established by exact public visibility, not by the
     // separate challenge badge. Keep challengeVerificationStatus in the
     // evidence so challenge failures remain measurable without blocking work.
@@ -1558,8 +1560,8 @@ export async function readPublicActionWorkUnit({
     if (result?.metrics && typeof result.metrics === 'object' && !Array.isArray(result.metrics)) {
       publicMetrics = result.metrics;
     }
-    const remoteId = typeof result?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(result.remoteId)
-      ? result.remoteId : null;
+    const remoteId = typeof readbackRemoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(readbackRemoteId)
+      ? readbackRemoteId : null;
     const threadPostId = intent.kind === 'post' ? remoteId
       : (intent.payload?.postId ?? intent.payload?.post_id ?? intent.sourceId);
     const safeThreadPostId = typeof threadPostId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(threadPostId)
