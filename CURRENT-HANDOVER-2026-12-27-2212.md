@@ -2665,3 +2665,14 @@ Continue root-level `rusty-` after `rusty-inbox-pagination-overlay-20261211` wit
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-error-reporting-20261217` with `rusty-exact-candidate-promotion-20261212`, `rusty-exact-single-backslash-regression-20261212`, `rusty-expire-stale-notification-cursors-20261217`, `rusty-explicit-force-product-cue-20261218`, and `rusty-final-budget-regression-20261212`. Preserve force-safety and budget regression work unless merged successors with no unique tails are proven.
+
+
+## 2026-12-28T00:08:34.202Z UTC — root-level `rusty-` cleanup batch 21
+
+- Five inbox/initial-discussion/budget-telemetry refs screened; all five source/archive pairs exact. #19/#206/#896 merged; #853 closed-unmerged; #623 closed-unmerged with three unique commits beyond PR head in writing-service/research-cycle code. Preserve unique and unmerged work.
+- RECYCLE-BIN.md batch-21 record committed/read back: a438e39eae1f13096c205583e98ffddf6b88dfac after a 409 refetch/reconcile.
+- No new archive refs or original-ref changes; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-internal-action-budget-telemetry-20261219` with the next five refs; preserve diagnostic and owner-review branches.
