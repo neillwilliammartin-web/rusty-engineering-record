@@ -837,6 +837,67 @@ test('readback-only recovery returns public verification status separately from 
   assert.equal(recoveredBudget.uncertain, 0);
 });
 
+test('readback recovery counts an exact rendered comment card as published without its green badge', async () => {
+  const now = '2026-12-07T12:00:00.000Z';
+  const h = createHarness({ now });
+  let submissions = 0;
+  let readbacks = 0;
+  h.ports.platform.submit = async intent => {
+    submissions += 1;
+    return {
+      accepted: true, status: 201, remoteId: 'recovered-visible-comment',
+      verificationRequired: true, verificationStatus: 'pending', verified: false,
+      submittedAt: now, actionId: intent.id
+    };
+  };
+  h.ports.platform.readPublic = async () => {
+    readbacks += 1;
+    if (readbacks === 1) return {
+      available: false, visible: false, verified: false,
+      verificationStatus: 'unknown', evidence: 'temporary-readback-unavailable'
+    };
+    return {
+      available: true, visible: true, verified: false,
+      verificationStatus: 'unknown',
+      remoteId: 'recovered-visible-comment',
+      threadListed: false,
+      profileListed: false,
+      readbackSource: 'public-post-page-html',
+      renderedVerificationStatus: 'unverified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html',
+        commentId: 'recovered-visible-comment',
+        found: true,
+        verified: false,
+        evidence: 'exact public comment card matched; green badge absent'
+      },
+      evidence: 'exact rendered public comment card found without green badge'
+    };
+  };
+  const jobs = [job('recovered-visible-comment', 'ordinary-comment', 2, now)];
+  const first = await engine.runHeartbeat({
+    runId: 'recovered-visible-comment-no-badge-first', leaseMs: 60_000,
+    jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(first.job.state, 'deferred');
+  h.clock.set('2026-12-07T12:30:00.000Z');
+  jobs[0] = first.job;
+  const second = await engine.runHeartbeat({
+    runId: 'recovered-visible-comment-no-badge-second', leaseMs: 60_000,
+    jobs, heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(second.readbackOnlyRecovery, true);
+  assert.equal(second.publicReadback, 'visible-unverified');
+  assert.equal(second.resolution.state, 'visible');
+  assert.equal(second.job.state, 'completed');
+  assert.equal(second.publicVerificationStatus, 'unknown');
+  assert.equal(second.publicWrites, 0);
+  assert.equal(submissions, 1, 'a visible comment must never be resubmitted because its badge is absent');
+  const recoveredBudget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', h.clock.now());
+  assert.equal(recoveredBudget.used, 1);
+  assert.equal(recoveredBudget.uncertain, 0);
+});
+
 test('publicly visible posts and comments count as published without a green badge', () => {
   for (const kind of ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']) {
     const intent = createPublicActionIntent({
