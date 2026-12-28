@@ -1,3 +1,12 @@
+## RUSTY-20261228-004 — 2026-12-28T08:17:53Z — restore the validated nested Observability heartbeat filter
+
+- **Release:** controlled release run #750, merge commit `582ae26ca92cd1fb42b6261f61d5cf6684038916`.
+- **Gate outcome:** 96/96 natural Cron history remained incomplete at 47/48. The exact Workflow instance check passed, but the single dry-run Observability query read `2,529,817 rows` and `53,693,882 bytes`, exceeding both unchanged ceilings (1,250,000 rows / 50,000,000 bytes). The release stopped before Worker upload or staging.
+- **Root cause:** the latest query used root-level custom fields (`heartbeatId`, `event`, etc.). The earlier 01:20 UTC audit and validated commit `843d03963944ae2bacb043eb1fb1d5df2eaf92d3` establish that Cloudflare exposes the structured event field as `source.heartbeatId`; the root field does not address it. The two oversized queries are not evidence that the correct nested filter is too expensive.
+- **Repair:** restore the known validated `source.heartbeatId` filter alongside exact Worker service and scheduled origin. Keep the exact Workflow-instance identity/timing gate, one-second window, dry-run, 10-row limit, one query per release and existing row/byte ceilings. Do not add extra root-level structured filters.
+- **Prohibited diagnostics:** do not call Observability keys/values discovery endpoints or change token scopes. The earlier diagnostic note records that such discovery was used despite the runbook prohibition; do not repeat it. No further Observability query is authorised until the nested filter regression passes offline and a new controlled release is owner-merged.
+- **Production:** no Worker upload, staging, Workflow/Cron mutation, D1/KV write or migration, or public Moltbook action occurred. Production remains unchanged.
+
 ## RUSTY-20261228-003 — 2026-12-28T08:09:14Z — narrow exact-slot recovery to structured Workflow identity
 
 - **Candidate:** `fix/heartbeat-filter-observability-20261228-r1`, based on release commit `a26347c45a048b5c306725c05effb4061d410f9f`.
