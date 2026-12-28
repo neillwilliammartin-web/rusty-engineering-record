@@ -1066,7 +1066,7 @@ test('public action events with the same stable action ID are counted once', () 
     heartbeatId: 'hb-duplicate-public-action-events',
     startedAt: '2026-12-20T10:00:00.000Z',
     updatedAt: '2026-12-20T10:01:00.000Z',
-    status: 'completed-with-holds',
+    status: 'completed',
     events: [
       createHeartbeatEvent({
         id: 'action-attempted', heartbeatId: 'hb-duplicate-public-action-events',
@@ -1076,11 +1076,11 @@ test('public action events with the same stable action ID are counted once', () 
       }),
       createHeartbeatEvent({
         id: 'action-visible', heartbeatId: 'hb-duplicate-public-action-events',
-        at: '2026-12-20T10:00:20.000Z', type: 'public-action-held',
+        at: '2026-12-20T10:00:20.000Z', type: 'public-action-confirmed',
         description: 'The same comment is visible but verification is pending.',
         details: {
           actionKind: 'thread-participation', actionId: 'joined-comment-42',
-          attempted: true, publicReadbackVisible: true,
+          attempted: true, remoteId: 'joined-comment-42', threadListed: true, publicReadbackVisible: true,
           publicReadbackStatus: 'visible-unverified',
           publicVerificationStatus: 'pending'
         }
@@ -1091,7 +1091,8 @@ test('public action events with the same stable action ID are counted once', () 
   assert.equal(report.counts.publicActionsVisible, 1);
   assert.equal(report.counts.commentActionsAttempted, 1);
   assert.equal(report.counts.commentActionsVisible, 1);
-  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.equal(report.counts.commentActionsNotVerified, 0);
+  assert.equal(report.counts.commentsConfirmed, 1);
   assert.equal(report.heldPublicActions.length, 0);
   assert.equal(report.visibleButUnverifiedActions.length, 1);
 });
@@ -1506,7 +1507,7 @@ test('heartbeat report expands up to three per-action readbacks from one durable
             details: {
               actionId: 'recovery-unverified-three',
               actionKind: 'thread-participation',
-              attempted: false,
+              attempted: false, remoteId: 'recovery-unverified-three', threadListed: true,
               readbackOnlyRecovery: true,
               publicReadbackStatus: 'visible-unverified',
               publicReadbackVisible: true,
@@ -1541,7 +1542,7 @@ test('heartbeat report expands up to three per-action readbacks from one durable
   assert.equal(report.publicActionReadbacks.length, 3);
   assert.equal(report.counts.publicActionsAttempted, 1, 'readback-only recovery must not count as a new submission');
   assert.equal(report.counts.publicActionsVisible, 2);
-  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 2);
   assert.equal(report.visibleButUnverifiedActions.length, 1);
   assert.deepEqual(report.visibleButUnverifiedActions.map(item => item.actionId), ['recovery-unverified-three']);
   assert.match(formatHeartbeatReport(report), /verified-one/u);
