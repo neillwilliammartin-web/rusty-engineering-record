@@ -1528,9 +1528,6 @@ export function createWorkflowPublicActionEvent({ heartbeatId, at, evidence } = 
         : ['not-visible', 'readback-pending', 'readback-unresolved', 'unavailable',
             'evidence-unavailable', 'readback-recovery-lease-unavailable']
           .includes(evidence.publicReadbackStatus) ? 'public-action-held' : 'public-action-attempted';
-  const challengeAcceptedButBadgeUnobservable = visible && badgeRequired &&
-    evidence.challengeVerificationStatus === 'verified' &&
-    evidence.badgeObservationStatus === 'comment-not-present-in-static-html';
   const description = !attempted
     ? 'Readback-only evidence was updated for public ' + evidence.actionKind + ' action ' +
       evidence.actionId + '; no new public submission was made in this heartbeat.'
