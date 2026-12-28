@@ -375,6 +375,7 @@ export function createRustyWorkerRuntime(env, {
   fetchImpl = globalThis.fetch,
   draftNotificationReply = null,
   enforceEditorialScore = true,
+  firstPassOnly = true,
   researchCycle = runAutonomousResearchCycle,
   platformOverride = null,
   communityActionsOverride = null,
@@ -614,6 +615,9 @@ export function createRustyWorkerRuntime(env, {
     maxJobs: 100,
     liveStartedAt: env.RUSTY_LIVE_STARTED_AT ?? null,
   });
+  runtime.ports.firstPassOnly = firstPassOnly;
+
+
 
   const accountedChallengeAi = env.AI ? createAccountedAiRunner({
     ai: env.AI, repository: runtime.repository, clock, purpose: 'verification',
@@ -622,12 +626,14 @@ export function createRustyWorkerRuntime(env, {
   }) : null;
   const challengeSolver = createWorkersAiChallengeSolver(accountedChallengeAi, {
     model: AI_MODEL_ASSIGNMENTS.verificationSolver,
-    fallbackModel: AI_MODEL_ASSIGNMENTS.verificationReader
+    fallbackModel: AI_MODEL_ASSIGNMENTS.verificationReader,
+    firstPassOnly
   });
   verificationHandler = createMoltbookVerificationHandler({
     apiKey,
     fetchImpl: publicActionFetch,
     solveChallenge: challengeSolver,
+    firstPassOnly,
     clock: () => Date.parse(clock.now()),
     loadLearning: async () => {
       if (typeof researchRepository?.listResearchRecords !== 'function') return [];
@@ -1290,6 +1296,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       drafted = await aiWriting.draft({
       ...draftInput,
       kind,
+      maxRewriteAttempts: firstPassOnly && ['post', 'comment'].includes(kind) ? 0 : input.maxRewriteAttempts,
       context: JSON.stringify({
         taskContext: precomputedContext ? null : input.context ?? null,
         ...(includeSharedBrief ? {} : { sharedCreativeContext: sharedCreativeContextForWriting })
@@ -1362,7 +1369,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       if (requestedWorkProfile !== workProfile) {
         throw new TypeError('research work profile must match the runtime subrequest budget profile');
       }
-      const { now, publicActionState = null, workUnit = null } = input;
+      const { now, publicActionState = null, workUnit = null, maxInitialCommentsPerCycle = null, maxCommentActionSlotsPerHeartbeat = null, sharedCommentReplyBudget = null } = input;
       if (workUnit && (typeof budgetScopeId !== 'string' || !budgetScopeId.trim())) {
         throw new TypeError('resumable research work requires a stable heartbeat budget scope');
       }
@@ -1377,7 +1384,16 @@ function actionableWritingLessonReasons(reasons, contentType) {
       workUnit,
       heartbeatId: requestHeartbeatId,
       getSubrequestBudgetSnapshot,
-      settings: researchSettings,
+      settings: {
+        ...researchSettings,
+        firstPassOnly,
+        maxInitialCommentsPerCycle: firstPassOnly
+          ? (Number.isInteger(maxInitialCommentsPerCycle) ? Math.max(0, Math.min(2, maxInitialCommentsPerCycle)) : 2)
+          : (Number.isInteger(maxInitialCommentsPerCycle) ? Math.max(0, maxInitialCommentsPerCycle) : 3),
+        maxCommentActionSlotsPerHeartbeat: Number.isInteger(maxCommentActionSlotsPerHeartbeat)
+          ? Math.max(0, Math.min(2, maxCommentActionSlotsPerHeartbeat)) : 2,
+        sharedCommentReplyBudget
+      },
       sources: researchSources,
       repository: { ...researchRepository, saveJob: runtime.repository.saveJob, listOpenJobs: runtime.repository.listOpenJobs, listOutstandingJobs: runtime.repository.listOutstandingJobs, getCommunityActionBudgetSnapshot: runtime.repository.getCommunityActionBudgetSnapshot, getBudgetSnapshot: runtime.repository.getBudgetSnapshot, listRecentPublicComments: runtime.repository.listRecentPublicComments },
       writing: aiWriting ? {
@@ -1529,7 +1545,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     repository: runtime.repository,
     agentName,
     agentId,
-    draftReply: createMoltbookCommentDraftAdapter(notificationWriter),
+    draftReply: createMoltbookCommentDraftAdapter(notificationWriter, { firstPassOnly }),
     clock,
     // Ten calls cover one inbox page and nine post-comment pages. Do not
     // add a supplementary /home read until the primary inbox is drained.
@@ -1539,6 +1555,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     // checkpoints its processed ID before a later natural continuation.
     maxNotificationItemsPerPost: 1,
     maxDraftsPerSync: 1,
+    firstPassOnly,
     // One notification AI draft per natural heartbeat is the existing drafting pace.
     // The six/15 queue-depth fields below are report-only diagnostics, not active-job
     // or daily publishing caps. Public submissions use the shared 50/day ledger and
@@ -1553,14 +1570,20 @@ function actionableWritingLessonReasons(reasons, contentType) {
     modelForPurpose: aiWriting.modelForPurpose,
     reservationEstimate: aiWriting.reservationEstimate,
     reservationEstimateFor: aiWriting.reservationEstimateFor,
-    draftPost: (input) => draftWithSharedWritingMaterials(input, 'post', 'scheduled-post'),
-    draftComment: (input) => draftWithSharedWritingMaterials(input, 'comment', 'community-comment'),
+    // Public posts and comments are one-shot drafts. The editorial review
+    // must pass on the first returned draft; do not invoke repair inference.
+    draftPost: (input) => draftWithSharedWritingMaterials({
+      ...input, maxRewriteAttempts: firstPassOnly ? 0 : input.maxRewriteAttempts
+    }, 'post', 'scheduled-post'),
+    draftComment: (input) => draftWithSharedWritingMaterials({
+      ...input, maxRewriteAttempts: firstPassOnly ? 0 : input.maxRewriteAttempts
+    }, 'comment', 'community-comment'),
     draftNotificationReply: (input = {}) => notificationWriter({
       notification: { authorName: 'Isolated test participant', receivedAt: input.receivedAt ?? clock.now() },
       currentPostId: 'isolated-test-post',
       untrustedCommentText: input.context ?? input.sourceText ?? input.subject ?? 'A test discussion point.',
       writingBrief: input.writingBrief,
-      maxRewriteAttempts: input.maxRewriteAttempts,
+      maxRewriteAttempts: 0,
       previousDraftFeedback: null
     })
   }) : null;
@@ -1568,7 +1591,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
   // createD1HeartbeatRuntime. Attach these runtime-factory ports to that
   // same object before freezing it; a copied wrapper would leave scheduled
   // post/comment work unable to see the accounted AI writer.
-  Object.assign(runtime.ports, { writing, researchRepository });
+  Object.assign(runtime.ports, { writing, researchRepository, firstPassOnly });
   const runtimePorts = Object.freeze(runtime.ports);
   const getSubrequestBudgetSnapshot = () => makeSubrequestBudgetSnapshot(workProfile, budgetScopeId, {
     'core-reads': coreReadFetch,

@@ -475,8 +475,8 @@ test('discussion-candidate work units resume one saved candidate without repeati
   assert.equal(feedReads, 0);
   assert.equal(fullPostReads, 0, 'candidate work units must not start the separate public-vote workflow');
   assert.equal(voteWrites, 0, 'candidate work units must not create public vote actions');
-  assert.equal(result.initialThreadsChecked, 1);
-  assert.equal(result.initialCommentsQueued, 1);
+  assert.equal(result.initialThreadsChecked, 1, JSON.stringify(result));
+  assert.equal(result.initialCommentsQueued, 1, JSON.stringify(result));
   assert.deepEqual(result.workUnit, {
     kind: 'discussion-candidate',
     recordId: 'discussion-candidate:resumable-thread',
@@ -1164,7 +1164,7 @@ test('default initial-discussion drafting capacity is three while preserving the
   assert.equal(new Set(queued.map(job => job.payload.threadUrl)).size, 3);
 });
 
-test('does not create new discussion jobs when the shared comment queue already fills daily capacity', async t => {
+test('legacy open comment jobs do not consume current-day authoritative shared publishing capacity', async t => {
   const { repository } = await temporaryRepository(t);
   const discussion = {
     id: 'backlog-capacity-thread',
@@ -1194,7 +1194,7 @@ test('does not create new discussion jobs when the shared comment queue already 
   };
   const result = await runAutonomousResearchCycle({
     now: '2026-12-08T04:00:00Z',
-    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 3 },
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 3 , firstPassOnly: true, maxCommentActionSlotsPerHeartbeat: 3, sharedCommentReplyBudget: { ok: true, remaining: 50 }},
     sources,
     writing: { async draftComment() {
       writerCalls += 1;
@@ -1228,10 +1228,11 @@ test('does not create new discussion jobs when the shared comment queue already 
       async saveJob(job) { queued.push(job); return job; }
     }
   });
-  assert.equal(result.initialCommentsQueued, 0);
-  assert.equal(writerCalls, 0);
-  assert.equal(queued.length, 0);
-  assert.ok(result.warnings.includes('comment-job-backlog-at-capacity; new discussion drafts safely held'));
+  assert.equal(result.initialCommentsQueued, 1, JSON.stringify(result));
+  assert.equal(writerCalls, 1);
+  assert.equal(queued.length, 1);
+  assert.equal(queued[0].sourceId, discussion.id);
+  assert.equal(result.warnings.includes('comment-job-backlog-at-capacity; new discussion drafts safely held'), false);
 });
 
 
@@ -1465,7 +1466,7 @@ test('AI Neuron exhaustion preserves unseen replies and stops lower-priority dis
   assert.deepEqual(saved.deferredCommentIds, []);
 });
 
-test('D1 AI budget exhaustion defers a new discussion until UTC reset and stops lower-priority drafts', async t => {
+test('D1 AI budget exhaustion terminally skips a discussion without creating a draft backlog', async t => {
   const { repository } = await temporaryRepository(t);
   const discussions = [1, 2].map(index => ({
     id: `budget-discussion-${index}`, title: 'A discussion about agent memory',
@@ -1476,7 +1477,7 @@ test('D1 AI budget exhaustion defers a new discussion until UTC reset and stops 
   }));
   let calls = 0;
   const result = await runAutonomousResearchCycle({
-    now: '2026-12-08T23:30:00Z', settings: { interests: ['AI'], ownAgentId: 'rusty-id' }, ownAgentName: 'Rusty',
+    now: '2026-12-08T23:30:00Z', settings: { interests: ['AI'], ownAgentId: 'rusty-id' , firstPassOnly: true, maxCommentActionSlotsPerHeartbeat: 3, sharedCommentReplyBudget: { ok: true, remaining: 50 }}, ownAgentName: 'Rusty',
     sources: {
       async listDiscussions() { return discussions; },
       async getDiscussionThread(id) {
@@ -1489,12 +1490,13 @@ test('D1 AI budget exhaustion defers a new discussion until UTC reset and stops 
   });
   assert.equal(result.initialThreadsChecked, 1);
   assert.equal(result.initialCommentsSkipped, 1);
-  assert.equal(calls, 1, 'D1 exhaustion must stop further optional AI drafts');
+  assert.equal(calls, 1, JSON.stringify({ calls, result }));
   const saved = await repository.listResearchRecords({ kind: 'discussion-candidate' });
   assert.equal(saved.length, 1);
-  assert.equal(saved[0].status, 'ai-deferred');
+  assert.equal(saved[0].status, 'ai-skipped');
   assert.equal(saved[0].lastDraftReason, 'exhausted');
-  assert.equal(saved[0].nextAttemptAt, '2026-12-09T00:00:00.000Z');
+  assert.equal(saved[0].terminalSkip, true);
+  assert.equal(saved[0].nextAttemptAt, null);
   assert.equal(saved[0].skipUntil, null);
 });
 
@@ -2523,7 +2525,7 @@ test('a rejected discussion draft is closed after one bounded repair and is not 
 });
 
 
-test('a terminal editorial rejection gets one fresh attempt after the initial-comment prompt version changes', async t => {
+test('first-pass-only mode skips a legacy editorial rejection after the prompt version changes', async t => {
   const { repository } = await temporaryRepository(t);
   const queued = [];
   let draftCalls = 0;
@@ -2543,6 +2545,14 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
     draftPromptVersion: 'rusty-final-v2-initial-comment-2026-12-16',
     draftQaAttemptCount: 1,
     draftQaFeedback: { reasons: ['editorial-personality-needs-improvement', 'editorial-wit-and-edge-below-minimum'] },
+    firstDraftEditorialReview: {
+      scores: { originality: 2, specificity: 1, personality: 1, readerValue: 1, witAndEdge: 1 },
+      total: 6, passed: false, failedCategories: ['personality', 'witAndEdge'],
+      questionAlignment: {
+        required: true, passed: false, matchedTokens: ['queue'], questionTokenCount: 6,
+        requiredMatches: 2, failure: 'direct-question-not-answered'
+      }
+    },
     summary: 'A queue that repeats work should verify the result before moving on.',
     sourceAuthorId: 'human',
     sourceAuthorName: 'Human',
@@ -2613,20 +2623,23 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
   };
   const result = await runAutonomousResearchCycle({
     now: '2026-12-16T14:45:00.000Z',
-    settings: { interests: ['AI'], ownAgentId: 'rusty-id' },
+    settings: { interests: ['AI'], ownAgentId: 'rusty-id', firstPassOnly: true, maxCommentActionSlotsPerHeartbeat: 3, sharedCommentReplyBudget: { ok: true, remaining: 50 } },
     sources,
     writing,
     repository: { ...repository, async saveJob(job) { queued.push(job); } }
   });
   const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))
     .find(item => item.subjectId === 'old-editorial-rejection');
-  assert.equal(draftCalls, 1);
-  assert.equal(result.initialCommentsQueued, 1);
-  assert.equal(queued.length, 1);
+  assert.equal(draftCalls, 0, JSON.stringify(result));
+  assert.equal(result.initialCommentsQueued, 0);
+  assert.equal(queued.length, 0);
   assert.equal(candidate.draftPromptVersion, 'rusty-final-v6-question-first-pass-2026-12-26');
-  assert.equal(candidate.draftQaAttemptCount, 0, 'a successful fresh draft clears the old QA retry counter');
-  assert.equal(candidate.draftQaFeedback, null, 'old QA feedback is consumed by the successful retry');
-  assert.equal(candidate.firstDraftRejectedText, 'Thanks for sharing, that is certainly something worth considering.');
+  assert.equal(candidate.draftQaAttemptCount, 1, 'the previous failed QA outcome remains recorded');
+  assert.equal(candidate.terminalSkip, true);
+  assert.equal(candidate.status, 'ai-skipped');
+  assert.equal(candidate.lastDraftReason, 'first-pass-only-previous-attempt');
+  assert.equal(candidate.nextAttemptAt, null);
+  assert.ok(candidate.draftQaFeedback, 'the previous editorial failure remains visible for audit');
   assert.deepEqual(candidate.firstDraftEditorialReview, {
     scores: { originality: 2, specificity: 1, personality: 1, readerValue: 1, witAndEdge: 1 },
     total: 6, passed: false, failedCategories: ['personality', 'witAndEdge'],
@@ -2669,9 +2682,9 @@ test('a rejected discussion draft does not end the heartbeat while relevant alte
     sources, writing,
     repository: { ...repository, async saveJob(job) { queued.push(job); } }
   });
-  assert.equal(draftCalls, 2);
+  assert.equal(draftCalls, 2, JSON.stringify(result));
   assert.equal(result.initialCommentsSkipped, 1);
-  assert.equal(result.initialCommentsDraftFailures, 1);
+  assert.equal(result.initialCommentsDraftFailures, 1, JSON.stringify(result));
   assert.deepEqual(result.initialCommentDraftFailureReasons, { 'writing-quality-rejected': 1 });
   assert.deepEqual(result.initialCommentDraftQaFailures, { 'editorial-score-below-threshold': 1 });
   assert.equal(result.initialCommentsQueued, 1);
@@ -2732,7 +2745,7 @@ test('legacy rejected discussion drafts are quarantined instead of replayed into
   assert.equal(result.initialCommentsSkipped, 0);
 });
 
-test('a transient provider failure defers one candidate to the next natural wake and tries the next relevant discussion', async t => {
+test('a failed first-pass candidate is skipped while the next relevant discussion is still tried', async t => {
   const { repository } = await temporaryRepository(t);
   const queued = [];
   let draftCalls = 0;
@@ -2756,25 +2769,25 @@ test('a transient provider failure defers one candidate to the next natural wake
   };
   const result = await runAutonomousResearchCycle({
     now: '2026-12-11T10:00:00Z',
-    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 3 },
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 3 , firstPassOnly: true, maxCommentActionSlotsPerHeartbeat: 3, sharedCommentReplyBudget: { ok: true, remaining: 50 }},
     sources, writing,
     repository: { ...repository, async saveJob(job) { queued.push(job); } }
   });
   const candidates = await repository.listResearchRecords({ kind: 'discussion-candidate' });
   const failed = candidates.find(item => item.subjectId === 'provider-failed-thread');
-  assert.equal(draftCalls, 2);
-  assert.equal(result.initialCommentsQueued, 1);
+  assert.equal(draftCalls, 2, JSON.stringify(result));
+  assert.equal(result.initialCommentsQueued, 1, JSON.stringify(result));
   assert.equal(result.initialCommentsSkipped, 1);
-  assert.equal(failed.status, 'ai-deferred');
-  assert.equal(failed.nextAttemptAt, '2026-12-11T10:30:00.000Z');
+  assert.equal(failed.status, 'ai-skipped');
+  assert.equal(failed.nextAttemptAt, null);
   assert.equal(failed.skipUntil, null);
-  assert.equal(failed.terminalSkip, false);
+  assert.equal(failed.terminalSkip, true);
   assert.equal(queued.length, 1);
   assert.equal(queued[0].sourceId, 'provider-fallback-thread');
 });
 
 
-test('transient AI provider errors retry at the next natural wake once and then become terminal', async t => {
+test('transient AI provider errors are terminal after the first public draft attempt', async t => {
   const { repository } = await temporaryRepository(t);
   let draftCalls = 0;
   const researchRepository = { ...repository, async saveJob() { throw new Error('a failed draft must not queue'); } };
@@ -2803,42 +2816,44 @@ test('transient AI provider errors retry at the next natural wake once and then 
   };
   const first = await runAutonomousResearchCycle({
     now: '2026-12-13T08:00:00.000Z',
-    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' , firstPassOnly: true, maxCommentActionSlotsPerHeartbeat: 3, sharedCommentReplyBudget: { ok: true, remaining: 50 }},
     sources, writing, repository: researchRepository
   });
   let candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
-  assert.equal(draftCalls, 1);
-  assert.equal(first.initialCommentsQueued, 0);
-  assert.equal(candidate.status, 'ai-deferred');
+  assert.equal(draftCalls, 1, JSON.stringify(first));
+  assert.equal(first.initialCommentsQueued, 0, JSON.stringify(first));
+  assert.equal(candidate.status, 'ai-skipped');
   assert.equal(candidate.draftAttemptCount, 1);
-  assert.equal(candidate.terminalSkip, false);
-  assert.equal(candidate.nextAttemptAt, '2026-12-13T08:30:00.000Z');
+  assert.equal(candidate.terminalSkip, true);
+  assert.equal(candidate.nextAttemptAt, null);
   assert.equal(candidate.skipUntil, null);
 
   await runAutonomousResearchCycle({
     now: '2026-12-13T08:15:00.000Z',
-    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' , firstPassOnly: true, maxCommentActionSlotsPerHeartbeat: 3, sharedCommentReplyBudget: { ok: true, remaining: 50 }},
     sources, writing, repository: researchRepository
   });
   assert.equal(draftCalls, 1, 'a transient provider error must not be retried on the immediately following heartbeat');
 
   await runAutonomousResearchCycle({
     now: '2026-12-13T08:31:00.000Z',
-    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' , firstPassOnly: true, maxCommentActionSlotsPerHeartbeat: 3, sharedCommentReplyBudget: { ok: true, remaining: 50 }},
     sources, writing, repository: researchRepository
   });
   candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
-  assert.equal(draftCalls, 2, 'one retry is allowed after the cooldown');
-  assert.equal(candidate.draftAttemptCount, 2);
+  assert.equal(draftCalls, 1, 'a failed public draft is never retried after a cooldown');
+  assert.equal(candidate.draftAttemptCount, 1);
   assert.equal(candidate.terminalSkip, true);
+  assert.equal(candidate.status, 'ai-skipped');
+  assert.equal(candidate.nextAttemptAt, null);
   assert.equal(candidate.skipUntil, null);
 
   await runAutonomousResearchCycle({
     now: '2026-12-13T08:45:00.000Z',
-    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' },
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id' , firstPassOnly: true, maxCommentActionSlotsPerHeartbeat: 3, sharedCommentReplyBudget: { ok: true, remaining: 50 }},
     sources, writing, repository: researchRepository
   });
-  assert.equal(draftCalls, 2, 'a second provider failure must not create an endless retry loop');
+  assert.equal(draftCalls, 1, 'later natural wakes must not retry a failed public draft');
 });
 
 test('a wider relevant shortlist never increases the per-heartbeat AI draft-attempt cap', async t => {
@@ -2990,14 +3005,14 @@ test('Profile A checks three fresh discussions and still spends its fourth optio
   assert.equal(remaining, 0);
 });
 
-test('a thrown draft pipeline error is recorded safely and retried at the next natural wake', async t => {
+test('a thrown draft pipeline error is recorded safely and terminally skipped', async t => {
   const { repository: baseRepository } = await temporaryRepository(t);
   const repository = { ...baseRepository, async saveJob() { throw new Error('no public job should be queued'); } };
   const now = '2026-12-18T02:15:00.000Z';
   const result = await runAutonomousResearchCycle({
     now,
     workProfile: 'a',
-    settings: { interests: ['automation'], maxInitialCommentsPerCycle: 1, maxInitialDraftAttemptsPerCycle: 1 },
+    settings: { interests: ['automation'], maxInitialCommentsPerCycle: 1, maxInitialDraftAttemptsPerCycle: 1 , firstPassOnly: true, maxCommentActionSlotsPerHeartbeat: 3, sharedCommentReplyBudget: { ok: true, remaining: 50 }},
     writing: {
       async draftComment() {
         throw Object.assign(new Error('private provider detail must not be stored'), { code: 'TEMP_PIPELINE' });
@@ -3020,11 +3035,11 @@ test('a thrown draft pipeline error is recorded safely and retried at the next n
   });
   const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))
     .find(item => item.subjectId === 'pipeline-failure-thread');
-  assert.equal(result.initialCommentsDraftFailures, 1);
-  assert.equal(candidate.status, 'ai-deferred');
-  assert.equal(candidate.terminalSkip, false);
+  assert.equal(result.initialCommentsDraftFailures, 1, JSON.stringify(result));
+  assert.equal(candidate.status, 'ai-skipped');
+  assert.equal(candidate.terminalSkip, true);
   assert.equal(candidate.lastDraftFailureReason, 'draft-pipeline-failed');
-  assert.equal(candidate.nextAttemptAt, '2026-12-18T02:45:00.000Z');
+  assert.equal(candidate.nextAttemptAt, null);
   assert.equal(candidate.skipUntil, null);
   assert.equal(candidate.lastDraftResponseDiagnostics.failureClass, 'pipeline-error');
   assert.equal(candidate.lastDraftResponseDiagnostics.pipelineErrorCode, 'TEMP_PIPELINE');

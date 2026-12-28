@@ -305,8 +305,12 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           job.state IN ('queued','deferred')
           OR (
             job.state='held'
-            AND json_extract(job.payload_json,'$.reason')='public-action-intent-conflict'
-            AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply')
+            AND json_extract(job.payload_json,'$.reason') IN (
+              'public-action-intent-conflict',
+              'submission-accepted-verification-passed-readback-pending',
+              'stale-action-public-outcome-could-not-be-confirmed'
+            )
+            AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','thread-participation')
             AND EXISTS (
               SELECT 1 FROM rusty_runtime_records AS intent
               WHERE intent.record_type='action_intent'

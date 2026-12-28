@@ -3202,7 +3202,7 @@ function findStructuredSolverPayload(value, depth = 0) {
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL, fallbackModel = FALLBACK_CHALLENGE_SOLVER_MODEL, providerModel = null, fallbackAttempted = false } = {}) {
+export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL, fallbackModel = FALLBACK_CHALLENGE_SOLVER_MODEL, providerModel = null, fallbackAttempted = false, firstPassOnly = false } = {}) {
   return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
     const independent = pass % 2 === 1
       ? 'Independent parse A: find each full source number phrase and operation cue; prove two distinct operands.'
@@ -3260,7 +3260,9 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       'Keep compound numbers whole. Factor of N multiplies; “total” alone is no cue. Only unitless speed changes inherit a grounded speed unit; distance never becomes speed.',
       'Confidence must be a JSON number 0.95–1.0 only when evidence is clear; otherwise hold.',
       'Flat JSON only: exactly operandA, operandB, operator, confidence, aE, bE, opE, qE. Numeric fields are bare numbers; evidence fields are plain strings. No wrappers, error keys or prose.',
-      'After rejection, parse independently; never reuse a previous answer.',
+      firstPassOnly
+        ? 'If the source does not make the answer certain on this first pass, return a hold signal; do not guess.'
+        : 'After rejection, parse independently; never reuse a previous answer.',
       correction,
       'Puzzle:', JSON.stringify(puzzle)
     ].filter(Boolean);
@@ -3305,7 +3307,7 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       // Provider/network failures may use one separately-accounted fallback.
       // Never spend a second reservation when the actual problem is our own
       // daily budget or quota lock.
-      if (usedFallback || /budget|quota|reservation/iu.test(failureCode)) throw error;
+      if (firstPassOnly || usedFallback || /budget|quota|reservation/iu.test(failureCode)) throw error;
       activeModel = alternateModel;
       usedFallback = true;
       r = await ai.run(activeModel, solverInput(activeModel));
@@ -3366,13 +3368,13 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const finishReason = safeText(r?.finish_reason ?? r?.choices?.[0]?.finish_reason ?? r?.stop_reason, 40);
     const parsedIncomplete = !parsed || !Number.isFinite(parsed.confidence) ||
       !hasUsableOperator || !hasUsableConfidence || !hasGroundedEvidence;
-    if (!usedFallback &&
+    if (!firstPassOnly && !usedFallback &&
         (modelReturnedError || parsedIncomplete || ['length', 'max_tokens', 'max_output_tokens'].includes(finishReason))) {
       // Truncated JSON, malformed operands, missing confidence or ungrounded
       // evidence get one independent, separately-accounted fallback parse.
       // Well-formed but semantically ambiguous challenges remain fail-closed.
       const fallbackSolver = createWorkersAiChallengeSolver(ai, {
-        model, fallbackModel, providerModel: alternateModel, fallbackAttempted: true
+        model, fallbackModel, providerModel: alternateModel, fallbackAttempted: true, firstPassOnly
       });
       return fallbackSolver(challengeText, { pass, previousFailures, repairAttempt });
     }
@@ -3424,7 +3426,8 @@ export function createMoltbookVerificationHandler({
   saveChallenge = null,
   clock = () => Date.now(),
   timeoutMs = 12000,
-  maxResponseBytes = 256000
+  maxResponseBytes = 256000,
+  firstPassOnly = false
 } = {}) {
   if (typeof apiKey !== 'string' || !apiKey.trim()) throw new TypeError('Moltbook API key is required');
   if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl must be a function');
@@ -3747,50 +3750,53 @@ export function createMoltbookVerificationHandler({
       }
     }));
     attempts.push(settled[0].attempt, settled[1].attempt);
-    // Retry one transient solver error only when the other independent
-    // first-pass parse already produced a locally valid solution. If both
-    // first passes failed (or neither is valid), another pair of model calls
-    // cannot establish first-pair reliability and only burns the protected
-    // verification allowance. Never repeat a public verification submission.
-    const rejectedFirstPasses = settled.filter(result => result.status === 'rejected').length;
-    const hasIndependentValidFirstPass = settled.some(result =>
-      result.status === 'fulfilled' && result.solution
-    );
-    const retryableSolverIndices = rejectedFirstPasses === 1 && hasIndependentValidFirstPass
-      ? [0, 1].filter(index => settled[index].status === 'rejected')
-      : [];
-    for (const index of retryableSolverIndices) {
-      if (expiry <= clock() + 5_000) continue;
-      const retryPass = index === 0 ? 5 : 6;
-      try {
-        const raw = await solveChallenge(challenge.challengeText, { pass: retryPass, previousFailures });
-        const output = deriveGroundedEvidence(normalizeChallengeSolverOutput(raw), challenge.challengeText);
-        const solution = checkedSolution(output, challenge.challengeText);
-        const attempt = summarizeSolverOutput(output, retryPass, challenge.challengeText);
-        attempts.push(attempt);
-        if (!solution) {
-          const malformed = output?._parseFailed === true || output?._error;
-          await saveFailureLearning(
-            malformed ? 'challenge-solver-failed' : 'challenge-solution-failed-local-checks',
-            attempt
-          );
+    if (!firstPassOnly) {
+      // Retry one transient solver error only when the other independent
+      // first-pass parse already produced a locally valid solution. If both
+      // first passes failed (or neither is valid), another pair of model calls
+      // cannot establish first-pair reliability and only burns the protected
+      // verification allowance. Never repeat a public verification submission.
+      const rejectedFirstPasses = settled.filter(result => result.status === 'rejected').length;
+      const hasIndependentValidFirstPass = settled.some(result =>
+        result.status === 'fulfilled' && result.solution
+      );
+      const retryableSolverIndices = rejectedFirstPasses === 1 && hasIndependentValidFirstPass
+        ? [0, 1].filter(index => settled[index].status === 'rejected')
+        : [];
+      for (const index of retryableSolverIndices) {
+        if (expiry <= clock() + 5_000) continue;
+        const retryPass = index === 0 ? 5 : 6;
+        try {
+          const raw = await solveChallenge(challenge.challengeText, { pass: retryPass, previousFailures });
+          const output = deriveGroundedEvidence(normalizeChallengeSolverOutput(raw), challenge.challengeText);
+          const solution = checkedSolution(output, challenge.challengeText);
+          const attempt = summarizeSolverOutput(output, retryPass, challenge.challengeText);
+          attempts.push(attempt);
+          if (!solution) {
+            const malformed = output?._parseFailed === true || output?._error;
+            await saveFailureLearning(
+              malformed ? 'challenge-solver-failed' : 'challenge-solution-failed-local-checks',
+              attempt
+            );
+          }
+          settled[index] = {
+            status: output?._error === 'model-returned-error' ? 'rejected' : 'fulfilled',
+            reason: output?._error === 'model-returned-error' ? 'model-returned-error' : null,
+            value: output, solution, attempt
+          };
+        } catch (error) {
+          if (isD1DailyResourceLimitError(error)) throw error;
+          const output = deriveGroundedEvidence(normalizeChallengeSolverOutput({
+            _error: 'solver-call-failed',
+            _rawResponse: safeText(error?.message, 300)
+          }), challenge.challengeText);
+          const attempt = summarizeSolverOutput(output, retryPass, challenge.challengeText);
+          attempts.push(attempt);
+          await saveFailureLearning('challenge-solver-failed', attempt);
+          settled[index] = { status: 'rejected', reason: error, value: output, solution: null, attempt };
         }
-        settled[index] = {
-          status: output?._error === 'model-returned-error' ? 'rejected' : 'fulfilled',
-          reason: output?._error === 'model-returned-error' ? 'model-returned-error' : null,
-          value: output, solution, attempt
-        };
-      } catch (error) {
-        if (isD1DailyResourceLimitError(error)) throw error;
-        const output = deriveGroundedEvidence(normalizeChallengeSolverOutput({
-          _error: 'solver-call-failed',
-          _rawResponse: safeText(error?.message, 300)
-        }), challenge.challengeText);
-        const attempt = summarizeSolverOutput(output, retryPass, challenge.challengeText);
-        attempts.push(attempt);
-        await saveFailureLearning('challenge-solver-failed', attempt);
-        settled[index] = { status: 'rejected', reason: error, value: output, solution: null, attempt };
       }
+  
     }
     let solverFailed = settled.some(result => result.status === 'rejected');
     const outputs = settled.map(result => result.value);
@@ -3864,52 +3870,54 @@ export function createMoltbookVerificationHandler({
         attempts[0].evidence?.operation === attempts[1].evidence?.operation &&
         attempts[0].evidence?.question === attempts[1].evidence?.question);
 
-    // Rusty gets one bounded correction opportunity for correctable local
-    // failures. The failed checks are fed back as learning guidance; no answer
-    // is submitted unless both final parses pass and agree. Provider-call
-    // failures are not retried here, and this loop cannot repeat.
-    for (const index of [0, 1]) {
-      const current = index === 0 ? first : second;
-      if (repeatedGroundedUnitConflict || repeatedGroundedOperationFailure || current || settled[index].status !== 'fulfilled' || expiry <= clock() + 5000) continue;
-      const failedAttempt = settled[index].attempt;
-      const repairPass = index === 0 ? 3 : 4;
-      const repairLearning = [{
-        status: 'failed',
-        reason: 'challenge-solution-failed-local-checks',
-        solverAttempts: [failedAttempt]
-      }, ...previousFailures].slice(0, 32);
-      let repairOutput;
-      try {
-        repairOutput = await solveChallenge(challenge.challengeText, {
-          pass: repairPass,
-          previousFailures: repairLearning,
-          repairAttempt: 1
-        });
-      } catch (error) {
-        if (isD1DailyResourceLimitError(error)) throw error;
-        solverFailed = true;
-        repairOutput = {
-          _error: 'solver-call-failed',
-          _rawResponse: safeText(error?.message, 300)
-        };
-      }
-      const repaired = deriveGroundedEvidence(normalizeChallengeSolverOutput(repairOutput), challenge.challengeText);
-      const repairedAttempt = summarizeSolverOutput(repaired, repairPass, challenge.challengeText);
-      attempts.push(repairedAttempt);
-      const repairedSolution = checkedSolution(repaired, challenge.challengeText);
-      if (!repairedSolution) {
-        await saveFailureLearning(
-          repairOutput?._error || repairOutput?._parseFailed
-            ? 'challenge-solver-failed' : 'challenge-solution-failed-local-checks',
-          repairedAttempt
-        );
-      }
-      if (index === 0) {
-        first = repairedSolution;
-        if (first) firstPass = repairPass;
-      } else {
-        second = repairedSolution;
-        if (second) secondPass = repairPass;
+    if (!firstPassOnly) {
+      // Rusty gets one bounded correction opportunity for correctable local
+      // failures. The failed checks are fed back as learning guidance; no answer
+      // is submitted unless both final parses pass and agree. Provider-call
+      // failures are not retried here, and this loop cannot repeat.
+      for (const index of [0, 1]) {
+        const current = index === 0 ? first : second;
+        if (repeatedGroundedUnitConflict || repeatedGroundedOperationFailure || current || settled[index].status !== 'fulfilled' || expiry <= clock() + 5000) continue;
+        const failedAttempt = settled[index].attempt;
+        const repairPass = index === 0 ? 3 : 4;
+        const repairLearning = [{
+          status: 'failed',
+          reason: 'challenge-solution-failed-local-checks',
+          solverAttempts: [failedAttempt]
+        }, ...previousFailures].slice(0, 32);
+        let repairOutput;
+        try {
+          repairOutput = await solveChallenge(challenge.challengeText, {
+            pass: repairPass,
+            previousFailures: repairLearning,
+            repairAttempt: 1
+          });
+        } catch (error) {
+          if (isD1DailyResourceLimitError(error)) throw error;
+          solverFailed = true;
+          repairOutput = {
+            _error: 'solver-call-failed',
+            _rawResponse: safeText(error?.message, 300)
+          };
+        }
+        const repaired = deriveGroundedEvidence(normalizeChallengeSolverOutput(repairOutput), challenge.challengeText);
+        const repairedAttempt = summarizeSolverOutput(repaired, repairPass, challenge.challengeText);
+        attempts.push(repairedAttempt);
+        const repairedSolution = checkedSolution(repaired, challenge.challengeText);
+        if (!repairedSolution) {
+          await saveFailureLearning(
+            repairOutput?._error || repairOutput?._parseFailed
+              ? 'challenge-solver-failed' : 'challenge-solution-failed-local-checks',
+            repairedAttempt
+          );
+        }
+        if (index === 0) {
+          first = repairedSolution;
+          if (first) firstPass = repairPass;
+        } else {
+          second = repairedSolution;
+          if (second) secondPass = repairPass;
+        }
       }
     }
 

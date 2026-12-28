@@ -29,9 +29,12 @@ export function classifyWritingDraftOutcome(result, kind) {
       (result.firstAttemptDiagnostics.editorialReview && typeof result.firstAttemptDiagnostics.editorialReview === 'object'));
   const firstAttemptAccepted = result?.accepted === true &&
     Number(result?.repairAttempts ?? 0) === 0;
+  const noRepairWasAttempted = Number(result?.repairAttempts ?? 0) === 0;
   const firstAttemptQualityCheckCompleted = firstAttemptAccepted ||
     Boolean(firstAttemptDraftDiagnostics) ||
     Boolean(firstAttemptEditorialReview && typeof firstAttemptEditorialReview === 'object') ||
+    (noRepairWasAttempted && (Boolean(finalDraftDiagnostics) ||
+      Boolean(finalEditorialReview && typeof finalEditorialReview === 'object'))) ||
     COMPLETED_FIRST_ATTEMPT_FAILURES.has(result?.firstAttemptFailure);
   // Repair diagnostics describe the final draft; they cannot qualify an output-limited first attempt.
   const finalQualityCheckCompleted = result?.accepted === true ||

@@ -28,8 +28,9 @@ const NOTIFICATION_REPLY_FAIRNESS_DELAY_MS = 30 * 60_000;
 // Keep a missed scheduled slot recoverable through the same-day window and
 // for less than 24 hours into the next London day; never publish stale slots.
 const POST_RECOVERY_WINDOW_MS = 24 * 60 * 60_000;
-const SCHEDULED_POST_REPAIR_LIMIT = 1;
-const MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN = 10;
+const SCHEDULED_POST_REPAIR_LIMIT = 0;
+const MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN = 50;
+const COMMENT_JOB_IMMEDIATE_WINDOW_MS = 30 * 60_000;
 const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
 const READBACK_HELD_POST_EXPIRY_REASONS = new Set([
   'public-readback-not-confirmed',
@@ -780,6 +781,54 @@ async function expireStaleScheduledPosts(input, ports, now) {
       READBACK_HELD_POST_EXPIRY_REASONS.has(candidate.reason);
     if (candidate.kind !== 'post' || !candidate.payload?.postSlotKey ||
         (!queuedOrDeferred && !heldForReadback)) continue;
+    const hasPriorEditorialRejection = candidate.reason === 'ai-post-writing-quality-repair-retry' ||
+      candidate.reason === 'ai-post-draft-repair-retry' ||
+      candidate.reason === 'scheduled-post-editorial-recovery-ready' ||
+      candidate.reason === 'ai-post-writing-quality-rejected' ||
+      candidate.payload?.postDraftFailureReason === 'ai-post-writing-quality-rejected' ||
+      (Array.isArray(candidate.payload?.postDraftQaFeedback?.errors) && candidate.payload.postDraftQaFeedback.errors.length > 0) ||
+      Number(candidate.payload?.postDraftRecoveryPreviousAttemptCount ?? 0) > 0;
+    if (ports.firstPassOnly && queuedOrDeferred && hasPriorEditorialRejection) {
+      let savedIntent;
+      let savedOutcome;
+      try {
+        if (typeof ports.storage.getPublicActionIntent !== 'function') continue;
+        savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
+        if (typeof ports.storage.getPublicOutcome === 'function') {
+          savedOutcome = await ports.storage.getPublicOutcome(candidate.id);
+        }
+      } catch (error) {
+        if (isD1DailyResourceLimitError(error)) throw error;
+        continue;
+      }
+      if (savedIntent || savedOutcome) continue;
+      let savedDraft = null;
+      try {
+        if (typeof ports.ideaRepository?.getPostDraftBySlot === 'function') {
+          savedDraft = await ports.ideaRepository.getPostDraftBySlot(candidate.payload.postSlotKey);
+        }
+      } catch (error) {
+        if (isD1DailyResourceLimitError(error)) throw error;
+        continue;
+      }
+      const savedDraftIsApproved = savedDraft && typeof savedDraft.text === 'string' &&
+        savedDraft.text.trim() && savedDraft.editorialReview?.passed === true;
+      if (!savedDraftIsApproved) {
+        const base = candidate.state === 'deferred' ? transitionJob(candidate, 'queued') : candidate;
+        const terminal = recreateJob(base, {
+          state: 'held',
+          reason: 'ai-post-writing-quality-rejected-terminal',
+          nextAttemptAt: null,
+          payload: {
+            ...(candidate.payload ?? {}),
+            postDraftFailureReason: 'ai-post-writing-quality-rejected',
+            postSlotRecoveryPending: false
+          }
+        });
+        await replaceAndSave(input, ports, candidate, terminal);
+        continue;
+      }
+    }
     let scheduledLondonDate = null;
     if (typeof candidate.scheduledAt === 'string') {
       try { scheduledLondonDate = getLondonDate(candidate.scheduledAt); }
@@ -847,10 +896,9 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
   let recoveredThisHeartbeat = 0;
   // Recover one held slot per heartbeat so retries cannot crowd out today's
   // five scheduled originals or queue past the remaining daily allowance.
-  // Technical failures retain their short bounded retry count. Editorially
-  // rejected slots may receive fresh Gemma drafts on later natural heartbeats
-  // throughout the recovery window, carrying saved QA feedback. The normal
-  // 7/10 gate, daily cap and no-intent guard still apply; weak drafts never post.
+  // Technical failures with no generated draft retain one bounded retry.
+  // In first-pass-only mode, editorially rejected drafts are terminal and are
+  // never sent back to Gemma. Legacy mode keeps the historical recovery path.
   const recoverableReasons = new Set([
     'ai-post-writing-quality-rejected',
     'ai-post-ai-provider-error',
@@ -867,9 +915,14 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     const technicalRetries = Number(payload.postDraftTechnicalRetryCount ?? 0);
     const recoveryAttempts = Number(payload.postSlotRecoveryAttemptCount ?? 0);
     const originalFailureReason = payload.postDraftFailureReason ?? candidate?.reason;
-    const editorialRecovery = originalFailureReason === 'ai-post-writing-quality-rejected';
-    const maxDraftAttempts = editorialRecovery
-      ? 48 : EDITORIAL_SCORE_RULES.rewriteLimit;
+    const editorialRecovery = originalFailureReason === 'ai-post-writing-quality-rejected' ||
+      (Array.isArray(payload.postDraftQaFeedback?.errors) && payload.postDraftQaFeedback.errors.length > 0) ||
+      Number(payload.postDraftRecoveryPreviousAttemptCount ?? 0) > 0 ||
+      (draftAttempts > 0 && technicalRetries === 0);
+    // In the live first-pass-only runtime, editorially rejected public posts
+    // are terminal. Legacy harnesses can still exercise the older recovery path.
+    if (editorialRecovery && ports.firstPassOnly) continue;
+    const maxDraftAttempts = editorialRecovery ? 48 : EDITORIAL_SCORE_RULES.rewriteLimit;
     const recoveryLimitReached = editorialRecovery ? recoveryAttempts >= 48
       : recoveryAttempts >= 2 && !(originalFailureReason === 'ai-post-ai-response-output-limited' &&
         payload.postDraftRecoveryVersion !== POST_DRAFT_RECOVERY_VERSION &&
@@ -2439,36 +2492,44 @@ export async function runHeartbeat(input, ports) {
     }
     return selected;
   };
-  const staleDiscussionJobIdsChecked = new Set();
+  const staleCommentJobIdsChecked = new Set();
   const expireStaleDiscussionJobs = async () => {
-    if (staleDiscussionJobIdsChecked.size >= MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN ||
+    if (staleCommentJobIdsChecked.size >= MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN ||
         typeof ports.storage.listPublicActionStatesForJobs !== 'function') return;
     const candidates = input.jobs
-      .filter(candidate => candidate?.kind === 'thread-participation' &&
+      .filter(candidate =>
+        ['thread-participation', 'ordinary-comment', 'notification-reply'].includes(candidate?.kind) &&
         ['queued', 'deferred'].includes(candidate.state) &&
         !candidate.payload?.communityReservationKey &&
-        !staleDiscussionJobIdsChecked.has(candidate.id))
-      .sort((a, b) => (Date.parse(a.scheduledAt ?? a.createdAt ?? '') || 0) -
-        (Date.parse(b.scheduledAt ?? b.createdAt ?? '') || 0))
-      .slice(0, MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN - staleDiscussionJobIdsChecked.size);
+        !staleCommentJobIdsChecked.has(candidate.id))
+      .sort((a, b) => (Date.parse(a.createdAt ?? a.scheduledAt ?? '') || 0) -
+        (Date.parse(b.createdAt ?? b.scheduledAt ?? '') || 0))
+      .slice(0, MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN - staleCommentJobIdsChecked.size);
     const stale = [];
+    const currentNowMs = Date.parse(now);
     for (const candidate of candidates) {
-      staleDiscussionJobIdsChecked.add(candidate.id);
-      let candidateRecord = null;
-      if (!candidate.payload?.sourceCreatedAt && typeof ports.storage.getResearchRecord === 'function') {
+      staleCommentJobIdsChecked.add(candidate.id);
+      const createdAtMs = Date.parse(candidate.createdAt ?? candidate.scheduledAt ?? '');
+      let sourceCreatedAtMs = Date.parse(candidate.payload?.sourceCreatedAt ?? '');
+      if (candidate.kind === 'thread-participation' && !Number.isFinite(sourceCreatedAtMs) &&
+          typeof ports.storage.getResearchRecord === 'function' &&
+          typeof candidate.sourceId === 'string' && candidate.sourceId.trim()) {
         try {
-          candidateRecord = await ports.storage.getResearchRecord('discussion-candidate:' + candidate.sourceId);
+          const candidateRecord = await ports.storage.getResearchRecord(
+            'discussion-candidate:' + candidate.sourceId
+          );
+          sourceCreatedAtMs = Date.parse(candidateRecord?.sourceCreatedAt ?? candidateRecord?.createdAt ?? '');
         } catch (error) {
           if (isD1DailyResourceLimitError(error)) throw error;
-          continue;
         }
       }
-      const sourceCreatedAt = candidate.payload?.sourceCreatedAt ??
-        candidateRecord?.sourceCreatedAt ?? null;
-      const sourceCreatedAtMs = Date.parse(sourceCreatedAt ?? '');
-      const currentNowMs = Date.parse(now);
-      if (!Number.isFinite(sourceCreatedAtMs) || !Number.isFinite(currentNowMs) || sourceCreatedAtMs > currentNowMs) continue;
-      if (currentNowMs - sourceCreatedAtMs > DISCUSSION_MAX_AGE_HOURS * 60 * 60_000) stale.push(candidate);
+      const jobExpired = Number.isFinite(createdAtMs) && Number.isFinite(currentNowMs) &&
+        currentNowMs - createdAtMs >= COMMENT_JOB_IMMEDIATE_WINDOW_MS;
+      const sourceExpired = candidate.kind === 'thread-participation' &&
+        Number.isFinite(sourceCreatedAtMs) && Number.isFinite(currentNowMs) &&
+        sourceCreatedAtMs <= currentNowMs &&
+        currentNowMs - sourceCreatedAtMs > DISCUSSION_MAX_AGE_HOURS * 60 * 60_000;
+      if (jobExpired || sourceExpired) stale.push({ ...candidate, staleExpiryReason: sourceExpired ? 'discussion-expired' : 'comment-expired-before-immediate-publish' });
     }
     if (!stale.length) return;
     let states;
@@ -2482,10 +2543,10 @@ export async function runHeartbeat(input, ports) {
       .filter(state => state?.intent).map(state => state.jobId));
     for (const candidate of stale) {
       if (jobsWithPublicIntent.has(candidate.id) || candidate.payload?.communityReservationKey) continue;
-      const expired = transitionJob(candidate, 'failed', {
-        reason: 'discussion-expired',
-        nextAttemptAt: null,
-        updatedAt: now
+      const { staleExpiryReason, ...jobToExpire } = candidate;
+      const expired = transitionJob(jobToExpire, 'failed', {
+        reason: staleExpiryReason ?? 'comment-expired-before-immediate-publish',
+        nextAttemptAt: null
       });
       const saved = await ports.storage.updateJob(expired);
       if (saved === false) continue;
@@ -2494,10 +2555,10 @@ export async function runHeartbeat(input, ports) {
     }
   };
   const refreshOpenJobs = async () => {
-    const refreshed = typeof ports.storage.listDueJobs === 'function'
-      ? await ports.storage.listDueJobs(refreshClock(), 500)
-      : typeof ports.storage.listOpenJobs === 'function'
-        ? await ports.storage.listOpenJobs(500) : null;
+    const refreshed = typeof ports.storage.listOpenJobs === 'function'
+      ? await ports.storage.listOpenJobs(500)
+      : typeof ports.storage.listDueJobs === 'function'
+        ? await ports.storage.listDueJobs(refreshClock(), 500) : null;
     if (refreshed) input.jobs.splice(0, input.jobs.length, ...refreshed);
     now = refreshClock();
     await expireStaleDiscussionJobs();
@@ -2770,6 +2831,37 @@ export async function runHeartbeat(input, ports) {
     draftHistory.sort((a, b) =>
       (Date.parse(a?.createdAt ?? '') || 0) - (Date.parse(b?.createdAt ?? '') || 0)
     );
+    const savedSlotDraftIsApproved = savedSlotDraft &&
+      typeof savedSlotDraft.text === 'string' && savedSlotDraft.text.trim() &&
+      savedSlotDraft.editorialReview?.passed === true;
+    const priorPostDraftAttempts = Number(job.payload?.postDraftAttemptCount ?? 0);
+    const hasPriorEditorialRejection = job.reason === 'ai-post-writing-quality-repair-retry' ||
+      job.reason === 'ai-post-draft-repair-retry' ||
+      job.reason === 'scheduled-post-editorial-recovery-ready' ||
+      job.reason === 'ai-post-writing-quality-rejected' ||
+      job.payload?.postDraftFailureReason === 'ai-post-writing-quality-rejected' ||
+      (Array.isArray(job.payload?.postDraftQaFeedback?.errors) && job.payload.postDraftQaFeedback.errors.length > 0) ||
+      Number(job.payload?.postDraftRecoveryPreviousAttemptCount ?? 0) > 0;
+    if (ports.firstPassOnly && hasPriorEditorialRejection && !savedSlotDraftIsApproved) {
+      const base = job.state === 'deferred' ? transitionJob(job, 'queued') : job;
+      const held = recreateJob(base, {
+        state: 'held',
+        reason: 'ai-post-writing-quality-rejected-terminal',
+        nextAttemptAt: null,
+        payload: {
+          ...job.payload,
+          postDraftFailureReason: 'ai-post-writing-quality-rejected',
+          postDraftAttemptCount: Math.max(1, Number.isFinite(priorPostDraftAttempts) ? priorPostDraftAttempts : 0),
+          postSlotRecoveryPending: false
+        }
+      });
+      await replaceAndSave(input, ports, job, held);
+      return finish(input, ports, now, 'held', {
+        job: held, reason: held.reason,
+        validationErrors: Array.isArray(job.payload?.postDraftQaFeedback?.errors)
+          ? job.payload.postDraftQaFeedback.errors : []
+      });
+    }
     let draft = selectPostDraft(selected.card, {
       history: draftHistory,
       createdAt: now,
@@ -3042,7 +3134,7 @@ export async function runHeartbeat(input, ports) {
             responseDiagnostics, editorialReview: generated?.editorialReview
           });
         }
-        if (reason === 'writing-quality-rejected' && qualityErrors.length && repairsUsed < SCHEDULED_POST_REPAIR_LIMIT) {
+        if (!ports.firstPassOnly && reason === 'writing-quality-rejected' && qualityErrors.length && repairsUsed < SCHEDULED_POST_REPAIR_LIMIT) {
           const nextAttemptAt = nextOfficialCronWake(nowMs);
           const deferred = recreateJob(job, {
             state: 'deferred', reason: 'ai-post-writing-quality-repair-retry', nextAttemptAt,
@@ -3073,7 +3165,7 @@ export async function runHeartbeat(input, ports) {
                 state: 'held', reason: `ai-post-${reason}`,
                 payload: {
                   ...job.payload,
-                  postDraftAttemptCount: repairsUsed,
+                  postDraftAttemptCount: draftAttemptCount,
                   postDraftQaFeedback: { errors: qualityErrors },
                   postDraftModel: generated?.model ?? generated?.aiWriting?.model ?? responseDiagnostics?.providerModel ?? null,
                   postDraftModelSource: (generated?.model ?? generated?.aiWriting?.model ?? responseDiagnostics?.providerModel)
@@ -3108,7 +3200,7 @@ export async function runHeartbeat(input, ports) {
             editorialReview: draft.editorialReview
           });
         }
-        if (draft.reason === 'ai-post-draft-failed-validation' && validationErrors.length && repairsUsed < 1) {
+        if (!ports.firstPassOnly && draft.reason === 'ai-post-draft-failed-validation' && validationErrors.length && repairsUsed < 1) {
           const nextAttemptAt = nextOfficialCronWake(nowMs);
           const deferred = recreateJob(job, {
             state: 'deferred',
@@ -3133,7 +3225,7 @@ export async function runHeartbeat(input, ports) {
               reason: draft.reason,
               payload: {
                 ...job.payload,
-                postDraftAttemptCount: repairsUsed,
+                postDraftAttemptCount: draftAttemptCount,
                 postDraftQaFeedback: { errors: validationErrors },
                 postDraftModel: draft.aiModel ?? draft.responseDiagnostics?.providerModel ?? null,
                 postDraftModelSource: (draft.aiModel ?? draft.responseDiagnostics?.providerModel)

@@ -2700,7 +2700,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       if (repaired) return { ...repaired, ...(criticReview ? { criticReview } : {}) };
       return { accepted: false, reason: 'writing-quality-rejected', neurons: settled + (Number(criticReview?.neurons) || 0), wordCount,
         draftDiagnostics: diagnostics, editorialReview, criticReview, rejectedText: safeRejectedDraftText(text) ?? undefined,
-        responseDiagnostics: markContentRejected(responseDiagnostics), repairAttempts: repairAttempt };
+        responseDiagnostics: markContentRejected(responseDiagnostics), repairAttempts: repairAttempt,
+        firstAttemptFailure: 'writing-quality-rejected',
+        firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics) };
     }
     if (editorialReview && !editorialReview.passed) {
       // The content-type minimum is authoritative; 8/10 remains a target, while comment personality/wit scores guide improvement rather than blocking useful replies.
@@ -2722,7 +2724,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       if (repaired) return { ...repaired, ...(criticReview ? { criticReview } : {}) };
       return { accepted: false, reason: 'writing-quality-rejected', neurons: settled + (Number(criticReview?.neurons) || 0),
         wordCount, draftDiagnostics: diagnostics, editorialReview, criticReview,
-        rejectedText: safeRejectedDraftText(text) ?? undefined, responseDiagnostics: markContentRejected(responseDiagnostics), repairAttempts: repairAttempt };
+        rejectedText: safeRejectedDraftText(text) ?? undefined, responseDiagnostics: markContentRejected(responseDiagnostics), repairAttempts: repairAttempt,
+        firstAttemptFailure: 'writing-quality-rejected',
+        firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics) };
     }
     if (criticRepairReasons.length) {
       const diagnostics = { ...qualityDiagnostics, reasons: criticRepairReasons, editorialReview, criticReview };
@@ -2733,7 +2737,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         neurons: (Number(repaired.neurons) || 0) + settled + (Number(criticReview?.neurons) || 0), criticReview };
       return { accepted: false, reason: 'writing-critic-rejected', neurons: settled + (Number(criticReview?.neurons) || 0),
         wordCount, editorialReview, criticReview, responseDiagnostics: markContentRejected(responseDiagnostics),
-        repairAttempts: repairAttempt };
+        repairAttempts: repairAttempt,
+        firstAttemptFailure: 'independent-critic-requested-revision',
+        firstAttemptDiagnostics: captureFirstAttemptDiagnostics({
+          ...qualityDiagnostics, reasons: criticRepairReasons, editorialReview, criticReview
+        }) };
     }
     return { accepted: true, text, neurons: settled + (Number(criticReview?.neurons) || 0), usageVerified: measured !== null, model: resolvedModel,
       ...(editorialReview ? { editorialReview } : {}),

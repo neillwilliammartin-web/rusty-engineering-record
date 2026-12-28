@@ -2508,7 +2508,7 @@ test('uncertain community reply is rechecked after restart without a second publ
   await runtime.repository.saveJob(createJob({
     id: 'uncertain-conversation-reply', idempotencyKey: 'uncertain-conversation-reply-key',
     priority: 3, reason: 'follow up in a joined conversation', kind: 'thread-participation',
-    sourceId: 'conversation-thread', createdAt: joinedAt, scheduledAt: joinedAt,
+    sourceId: 'conversation-thread', createdAt: clock.now(), scheduledAt: clock.now(),
     payload: {
       threadId: 'conversation-thread', threadTitle: 'A good discussion',
       threadUrl: 'https://www.moltbook.com/post/conversation-thread',
