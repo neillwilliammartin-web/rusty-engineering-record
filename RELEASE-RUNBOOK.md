@@ -785,3 +785,15 @@ The controlled release requires two distinct GitHub Actions secrets. `CLOUDFLARE
 - **Regression:** visible notification reply without rendered badge is asserted as published/confirmed (1), but verified (0).
 - **Safety:** no changes to challenge submission, public-action caps, resource budgets, or production state.
 - **Validation:** latest exact-head Source CI, fast PR feedback, offline challenge checks and CPU profile are pending after this reporting-only correction.
+
+## 2026-12-28T23:20:28.321Z — exact-public-visibility reconciliation and first-pass challenge review
+
+- **User clarification:** a post/comment that is publicly visible to the user is successfully published even when the green Verified badge is absent. The defect of interest is content failing to publish because Rusty fails Moltbook's challenge.
+- **Publication evidence boundary retained:** a post requires exact rendered public-profile listing evidence; a comment requires exact public thread listing, exact profile-parent relation, or the exact rendered comment card tied to its remote ID. A generic API `visible` flag alone is not enough.
+- **Badge policy:** exact public listing confirms publication. The green badge remains a separate optional diagnostic/verified-example signal and must not turn a published action into a hold or trigger resubmission.
+- **Reporting correction:** public-action counts and held/not-verified metrics now reconcile all events by stable action ID, so an early attempt record is not counted as failed after a later exact public readback confirms the same action. Exact listing remains mandatory.
+- **Challenge safety:** production runtime defaults to `firstPassOnly=true`; the existing regression test verifies two independent first-pass readings only, with no repair/retry or answer POST when they disagree. No challenge submissions occurred in the reviewed 10:45–13:15 UTC window, so no live solver failure is claimed from that window.
+- **Current test adjustments:** plain-English post fixture now includes exact anonymous rendered profile listing; follow fixture includes exact following-list evidence; notification reply lacking any exact public listing remains held rather than being falsely counted as published.
+- **Candidate:** PR #1552 on `fix/profile-b-deferred-research-checkpoint-20261228-r1`. Latest change reconciles stable action IDs and exact listing evidence; full exact-head validation remains pending. PR #1554 is superseded/closed; retain its branch, do not merge it.
+- **Safety:** no production writes, public posts/comments, synthetic heartbeat, challenge replay, manual trigger, Worker restart/pause, D1/KV mutation, paid resource, secret exposure, or Barry Onions changes.
+
