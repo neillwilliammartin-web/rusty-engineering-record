@@ -8977,3 +8977,12 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Recorded #575 first-pass reliability as merged/exact.
 - Preserved closed-unmerged #645 notification-writing CI, #516 first-pass release and #662 release-fix; #662's non-null merge_commit_sha did not override merged=false. Preserved no-PR release-candidate-v2 for owner/successor review.
 - All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No release deployment, synthetic heartbeat, draft replay, challenge replay or public Moltbook action.
+
+
+## 2026-12-28T00:17:24.604Z UTC — pre-action review: first-pass writing quality variants (five refs)
+
+- Independently re-read all five current source/archive pairs; every current tip exactly matches its existing archive alias. The candidate-final branch uses the shared-head snapshot, also referenced by the final-v2 and writing-candidate-isolated aliases in the existing register.
+- `rusty-first-pass-writing-quality-candidate-final-20261217` is merged PR #600; its shared head is also recorded as superseding PR #599. Treat #600 as the canonical merged result for this exact SHA.
+- `rusty-first-pass-writing-fix-20261216` is closed unmerged in both #506 and #508; preserve the single original branch and both PR histories.
+- `rusty-first-pass-writing-quality-20261217` (#592), its v2 branch (#593), and `rusty-first-pass-writing-quality-final2-20261217` (#596) are closed unmerged; preserve all three distinct candidate histories. Non-null merge_commit_sha fields do not override merged=false.
+- No new archive refs proposed; no source refs changed. No draft replay, editorial benchmark, release or public Moltbook action.
