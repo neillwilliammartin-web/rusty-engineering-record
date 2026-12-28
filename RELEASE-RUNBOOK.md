@@ -1,3 +1,13 @@
+## 2026-12-28T23:50:20.870Z UTC — post-fix audit: require rendered posts-tab proof in stale recovery
+
+- Changed `src/application/community-action-executor.js` in commit `d2fa8fce315fc95e56d5ff462aa80fe5f33a3203`.
+- Post readback now returns public visibility only when `profileListed === true`, `renderedListed === true`, and `profileReadbackSource` identifies the rendered public-profile posts-tab read. Exact rendered listing still counts as published without a green badge. API-only profile fallback now remains unavailable/uncertain and cannot settle or trigger a resubmission.
+- Comment and follow branches were left unchanged. The existing stale-recovery regression test already asserts API-only post fallback remains held, non-retryable and causes zero public writes; existing rendered-post fixtures exercise accepted rendered sources.
+- Commit was created after the pre-fix audit at 2026-12-28T23:50:20.870Z; PR remains draft and unmerged. Initial offline CPU profile workflow for the code commit was queued; exact final-head validation is still required. No test result is claimed yet.
+- No production Worker/Workflow/Cron change, public Moltbook action, D1/KV mutation, manual heartbeat, challenge replay, resource/cap change, secret change or release trigger.
+
+---
+
 ## 2026-12-28T23:50:00.896Z UTC — pre-fix audit: API-only post listing must remain uncertain
 
 - Exact candidate head reviewed: `069cdbc69a11b7904786745f7d91a369fddf91a8`.
