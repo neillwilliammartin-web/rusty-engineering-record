@@ -331,6 +331,40 @@ test('legacy public submission refuses transport when preparation cannot be clai
   assert.equal(submissions, 0);
 });
 
+test('API-only profile data does not prove a post is publicly visible', async () => {
+  const intent = {
+    id: 'workflow-api-only-post',
+    idempotencyKey: 'moltbook:workflow-api-only-post',
+    kind: 'post',
+    sourceId: 'slot-api-only',
+    payload: { text: 'A post returned by API but absent from rendered profile listing.' }
+  };
+  const platform = {
+    async readPublic() {
+      return {
+        available: true, visible: true, verified: true,
+        remoteId: 'api-only-remote-post',
+        verificationStatus: 'verified',
+        profileListed: true,
+        renderedListed: false,
+        profileReadbackSource: 'anonymous-public-profile-api-only',
+        renderedVerificationStatus: 'unknown',
+        renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: false, verified: false },
+        evidence: 'API-only profile listing; rendered profile listing unavailable'
+      };
+    }
+  };
+  const observed = await engine.readPublicActionWorkUnit({
+    platform, intent, submissionResult: { remoteId: 'api-only-remote-post' },
+    transportOutcome: 'accepted', nowProvider: () => '2026-12-22T00:30:02.000Z'
+  });
+  assert.equal(observed.publicReadback, 'unavailable');
+  assert.equal(observed.resolution.state, 'uncertain');
+  assert.equal(observed.publicReadbackEvidence.visible, true);
+  assert.equal(observed.publicReadbackEvidence.profileReadbackSource, 'anonymous-public-profile-api-only');
+  assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.found, false);
+});
+
 test('an exact rendered public profile listing proves post visibility without a green badge', async () => {
   const intent = {
     id: 'workflow-api-only-post',
