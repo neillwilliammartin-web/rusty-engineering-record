@@ -1,3 +1,10 @@
+## 2026-12-28T23:49:12.980Z — stale recovery: legacy uncertain actions without evidence get one bounded GET
+
+- Exact-head offline CPU-profile run `52411178126` failed the new API-only post stale-recovery regression: the D1 inspection query treated every terminal uncertain job as resolved for lease purposes, even when it had never saved public-readback evidence. This prevented the runtime's bounded readback recovery from seeing that legacy action.
+- The inspection filter now treats a terminal uncertain action as complete only when saved public-readback evidence exists. A terminal uncertain action with no evidence remains eligible for one bounded GET-only reconciliation. After that GET, even an unavailable result is persisted, so later wakes do not repeat it. Existing two-actions-per-pass cap, no-resubmit behavior, usage settlement and community reservation safeguards remain unchanged.
+- Stage 56 and Stage 62 were re-read before this change. Their confirmed/uncertain separation and lease-release guarantees remain intact for actions with saved evidence; this is a narrow exception for legacy records that have no readback evidence at all.
+- Regression fixture already asserts one GET, held outcome for API-only visibility, lease release, and no second GET on the following recovery pass. No live heartbeat, Moltbook request, challenge, public write, production D1/KV mutation, or deployment was performed.
+
 ## 2026-12-28T23:43:41.356Z — test correction: API-only held event asserts stable fields
 
 - The latest exact-head CPU-profile failure was limited to an assertion for optional `details.visible`, which the event mapper does not emit. The same fixture already checks the authoritative fields: `confirmed=false`, `publicReadbackVisible=false`, `publicReadbackStatus=unavailable`, and `resolution=uncertain`. Removed only the unsupported optional-field assertion.
