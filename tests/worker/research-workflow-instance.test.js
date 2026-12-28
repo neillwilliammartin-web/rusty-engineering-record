@@ -3774,6 +3774,9 @@ test('a terminally expired discussion continuation does not strand a fresh notif
       nextHeartbeatAt: null,
       lastPublicWriteAt: null
     });
+    // Keep this focused continuation test below the existing 43-step reserve;
+    // the real discovery lane is covered by its separate workflow tests.
+    instance.researchRepository.getSchedule = async () => '2026-12-28T01:00:00.000Z';
     return instance;
   };
 
