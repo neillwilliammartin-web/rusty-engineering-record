@@ -1,3 +1,10 @@
+## 2026-12-28T23:37:18Z UTC — stale quarantined-post recovery regression added
+
+- Added an engine-level regression for the exact production failure pattern: an old scheduled post was already accepted, its challenge was quarantined without an answer submission, and a later exact rendered profile listing confirmed it was publicly visible without the green badge.
+- The regression requires the readback-only recovery to complete the old job as published, preserve the badge as separate unverified metadata, make exactly one GET readback, record zero public writes, and never call the POST submitter.
+- Existing coordinator regression also proves that a matching visible quarantined post is isolated while independent fresh comments/replies proceed; the candidate's comment-only continuation does not let that old post monopolise the next eligible contribution slot.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook content, secrets, model assignment, resource limits, manual heartbeat, challenge replay, merge, release or deployment occurred. This is an offline regression only.
+
 ## 2026-12-28T23:36:02Z UTC — stale visible post jobs identified as a comment-throughput blocker
 
 - Re-read exact Workflow public-action steps for the 10:45–13:15 review window. No new public writes occurred. Multiple steps were repeatedly processing previously accepted scheduled posts, including `scheduled-post:2026-12-23:mischief-humour` and `scheduled-post:2026-12-25:provocative-opinion`, plus a previously accepted notification reply.
