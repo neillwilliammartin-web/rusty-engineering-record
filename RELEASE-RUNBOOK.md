@@ -1,3 +1,15 @@
+## 2026-12-28T08:09:14Z UTC — structured heartbeat filter repair candidate
+
+Release #749 stopped after the exact Workflow instance was verified but the Observability query exceeded the unchanged row-read ceiling. Candidate `fix/heartbeat-filter-observability-20261228-r1` now filters the same one-second dry-run query by the structured Workflow-start event emitted in `src/worker/scheduled-handler.js`: exact `event`, `heartbeatId`, `workflowInstanceId`, `workflowName` and `cron`, plus Worker service and scheduled origin. The incorrect invocation-level `$metadata.message` filter is removed. One query per release, 10-row response limit, 1,250,000-row and 50 MB read ceilings remain. Tests assert the exact filter set and no invocation-message filter. Await all exact-head CI before merging; no release marker exists for this candidate yet.
+
+## 2026-12-28T08:08:36Z UTC — release #749 stopped on Observability row-read ceiling
+
+The exact Workflow instance lookup for the missing `2026-12-27T07:45:00Z` Cron record passed. The single dry-run Observability query then reported 2,262,541 rows read and 38,744,439 bytes, exceeding the unchanged 1,250,000-row ceiling (bytes remained below 50,000,000). Release #749 failed closed before upload/staging. Do not raise limits or repeat this query.
+
+The next candidate should filter the structured `logger.info` event emitted by `src/worker/scheduled-handler.js` using its exact `event`, `heartbeatId`, `workflowInstanceId`, `workflowName` and `cron` fields, rather than relying on the invocation-level `$metadata.message` filter. Keep the exact one-second interval, dry-run, 10-row response limit and one-query release budget. Cloudflare docs confirm structured JSON fields are indexed and usable as filters. Do not call keys/values discovery endpoints or change token scopes; their published permission requires Observability Write.
+
+No production state changed. Regression coverage, exact-head CI and a new marker-only controlled release are required before any retry.
+
 ## 2026-12-28T07:57:41Z UTC — exact missing Cron CPU slot recovery candidate prepared
 
 - Release #748 failed before upload at the required 96/96 natural Cron history gate: 47/48 in the second partition. The three existing bounded GraphQL attempts for 2026-12-27T07:45:00Z returned zero exact Rusty matches; the run log confirms no Observability query was made.

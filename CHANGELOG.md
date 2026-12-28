@@ -1,3 +1,20 @@
+## RUSTY-20261228-003 — 2026-12-28T08:09:14Z — narrow exact-slot recovery to structured Workflow identity
+
+- **Candidate:** `fix/heartbeat-filter-observability-20261228-r1`, based on release commit `a26347c45a048b5c306725c05effb4061d410f9f`.
+- **Change:** keep the exact Workflow-instance GET and all identity/timing checks. Replace the invocation-level `$metadata.message` Cron filter with exact structured custom-log fields emitted by the existing scheduled handler: `event=rusty-workflow-instance-started`, `heartbeatId=<exact deterministic ID>`, `workflowInstanceId=<same ID>`, `workflowName=rusty-research-workflow`, and `cron=15,45 * * * *`, while retaining exact Worker service and scheduled origin.
+- **Reason:** Cloudflare's Workers Logs documentation confirms structured JSON fields are indexed and may be filtered as keys. The previous filter still read 2,262,541 rows because it selected by invocation message rather than the unique structured Workflow-start event.
+- **Unchanged limits:** one exact-slot dry-run query per release; one-second Workflow-start window; 10-row response limit; 1,250,000-row and 50,000,000-byte ceilings. Do not retry the same query or increase the limits.
+- **Validation:** regression asserts all seven exact filters and explicitly rejects the invocation-level message filter. Exact-head Source CI, first-pass writing and fast feedback are pending. No deployment has been triggered.
+
+## RUSTY-20261228-002 — 2026-12-28T08:08:36Z — exact-slot Observability recovery exceeded row-read ceiling
+
+- **Release:** controlled release run #749, merge commit `a26347c45a048b5c306725c05effb4061d410f9f`.
+- **Gate outcome:** 96/96 scheduled Cron verification remained incomplete at 47/48. The exact Workflow instance lookup for `2026-12-27T07:45:00Z` passed its identity and timing checks. Its one dry-run Observability query returned `rows_read=2,262,541` and `bytes_read=38,744,439`; the existing 1,250,000-row limit was exceeded while the 50,000,000-byte limit was not. The release stopped before candidate upload or staging.
+- **No workaround:** do not increase either ceiling, repeat the same query, or broaden the search. No production Worker, Workflow, Cron, D1/KV or public Moltbook state changed.
+- **Evidence-led next repair:** source `src/worker/scheduled-handler.js` emits a structured `logger.info` object with `event`, `heartbeatId`, `workflowInstanceId`, `workflowName` and `cron`. Cloudflare's Workers Logs docs state that structured JSON fields are indexed and can be filtered as keys. The current query filters `$metadata.message` (the invocation message) rather than the structured heartbeat event, so the next candidate will replace that filter with exact structured-event fields for the verified heartbeat. Keep the same one-second interval, dry-run mode, one-query-per-release budget, 10-row response limit and 1,250,000-row / 50,000,000-byte ceilings.
+- **Credentials:** do not use the Observability `keys` or `values` discovery endpoints; their published API permission requires Observability Write. No token scope changes are authorised. GraphQL remains on the Account Analytics token; REST reads remain on the deployment token.
+- **Validation:** this is an incident record and repair plan only. New exact-head regression tests and CI are pending. No retry of the failed production gate is authorised until the structured filter is validated offline and merged through the normal controlled path.
+
 ## RUSTY-20261228-001 — 2026-12-28T07:57:41Z — add exact, bounded recovery for the missing natural Cron CPU record
 
 - **Incident:** controlled release run #748 failed closed at 47/48 natural scheduled Cron records. Three bounded GraphQL lookups for 2026-12-27 07:45 UTC returned no exact Rusty row. The run log confirms no Workers Observability query was attempted.

@@ -2025,8 +2025,15 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   assert.deepEqual(observabilityQueries[0].parameters.filters, [
     { key: '$metadata.service', operation: 'eq', type: 'string', value: 'rusty-moltbook-live' },
     { key: '$metadata.origin', operation: 'eq', type: 'string', value: 'scheduled' },
-    { key: '$metadata.message', operation: 'eq', type: 'string', value: '15,45 * * * *' }
+    { key: 'event', operation: 'eq', type: 'string', value: 'rusty-workflow-instance-started' },
+    { key: 'heartbeatId', operation: 'eq', type: 'string', value: expectedHeartbeatId },
+    { key: 'workflowInstanceId', operation: 'eq', type: 'string', value: expectedHeartbeatId },
+    { key: 'workflowName', operation: 'eq', type: 'string', value: 'rusty-research-workflow' },
+    { key: 'cron', operation: 'eq', type: 'string', value: '15,45 * * * *' }
   ]);
+  assert.ok(observabilityQueries[0].parameters.filters.every(filter =>
+    filter.key !== '$metadata.message'),
+  'the invocation-level Cron message must not replace the exact structured Workflow-start identity filter');
   assert.equal(observabilityQueries[0].queryId, 'rusty-scheduled-cpu-' + expectedHeartbeatId);
   assert.ok(recoveredFromObservabilityAuthLog.filter(entry => entry.url.endsWith('/graphql'))
     .every(entry => entry.authorization === 'Bearer analytics-read-token'));

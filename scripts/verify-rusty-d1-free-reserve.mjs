@@ -731,7 +731,11 @@ async function recoverScheduledCpuSlotFromObservability(fetchImpl, headers, acco
           filters: [
             { key: '$metadata.service', operation: 'eq', type: 'string', value: EXPECTED_WORKER_SCRIPT_NAME },
             { key: '$metadata.origin', operation: 'eq', type: 'string', value: 'scheduled' },
-            { key: '$metadata.message', operation: 'eq', type: 'string', value: EXPECTED_CRON_SCHEDULE }
+            { key: 'event', operation: 'eq', type: 'string', value: 'rusty-workflow-instance-started' },
+            { key: 'heartbeatId', operation: 'eq', type: 'string', value: heartbeatId },
+            { key: 'workflowInstanceId', operation: 'eq', type: 'string', value: heartbeatId },
+            { key: 'workflowName', operation: 'eq', type: 'string', value: EXPECTED_WORKFLOW_NAME },
+            { key: 'cron', operation: 'eq', type: 'string', value: EXPECTED_CRON_SCHEDULE }
           ],
           filterCombination: 'and'
         }
