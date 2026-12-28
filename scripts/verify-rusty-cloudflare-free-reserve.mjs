@@ -16,7 +16,8 @@ async function main() {
   const result = await runCloudflareFreeReserveCheck({
     token: process.env.CLOUDFLARE_API_TOKEN,
     accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
-    workflowActivatedOn
+    workflowActivatedOn,
+    skipCpuChecks: process.env.RUSTY_SKIP_CPU_CHECKS === '1'
   });
   process.stdout.write(JSON.stringify(
     withWorkflowResourceVerification(result, workflowActivatedOn),
