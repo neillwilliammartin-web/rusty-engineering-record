@@ -532,7 +532,7 @@ test('current production CPU gate uses the latest deployment and rejects split t
     'the first deployment must be selected rather than sorting to an older entry');
   const version = evaluate(active, versionFilter);
   assert.equal(version.status, 0, `single 100% version must pass: ${version.stderr}`);
-  assert.equal(version.stdout.trim(), 'latest-version');
+  assert.equal(JSON.parse(version.stdout.trim()), 'latest-version');
 
   const splitTraffic = structuredClone(fixture);
   splitTraffic.result.deployments[0].versions = [
