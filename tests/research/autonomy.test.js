@@ -41,7 +41,7 @@ test('discussion ranking accepts fresh open prompts and matches interests on wor
     {
       id: 'open-question', title: 'A practical question about a new AI tool',
       summary: 'I have tried this AI tool for a week and found two unexpected problems. What would you change first?',
-      tags: [], communityPrompt: true, commentCount: 3,
+      tags: [], communityPrompt: true, communitySource: true, commentCount: 3,
       createdAt: '2026-12-11T19:00:00.000Z'
     },
     {
@@ -58,7 +58,7 @@ test('discussion ranking accepts fresh open prompts and matches interests on wor
     {
       id: 'crowded-open-question', title: 'A practical question with too many replies',
       summary: 'I tried this tool and want to know what you think about it.',
-      tags: [], communityPrompt: true, commentCount: 21,
+      tags: [], communityPrompt: true, communitySource: true, commentCount: 21,
       createdAt: '2026-12-11T19:00:00.000Z'
     }
   ], { interests: ['ai'], maxPerHeartbeat: 5, maxAgeHours: 72, maxComments: 80, now: '2026-12-11T20:00:00.000Z' });
