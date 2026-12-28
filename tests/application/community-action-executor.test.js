@@ -215,14 +215,14 @@ test('community executor passes submission verification into readback and persis
 });
 
 
-test('readback-only recovery keeps a visible but unverified discussion reply held', async () => {
+test('readback-only recovery completes a publicly visible discussion reply without a badge', async () => {
   const now = '2026-12-18T19:00:00.000Z';
   const job = createJob({
     id: 'thread-visible-unverified-recovery',
     idempotencyKey: 'thread-visible-unverified-recovery-key',
     priority: 2,
     state: 'queued',
-    reason: 'recover a visible reply whose badge is pending',
+    reason: 'recover a visible reply whose badge is absent',
     kind: 'thread-participation',
     sourceId: 'post-123',
     payload: {
@@ -282,11 +282,11 @@ test('readback-only recovery keeps a visible but unverified discussion reply hel
   const result = await executeCommunityActionJob({
     job, now, storage, communityActions, jobs: [job], readbackOnly: true
   });
-  assert.equal(result.status, 'held');
-  assert.equal(result.job.state, 'held');
-  assert.equal(result.resolution.state, 'uncertain');
-  assert.equal(result.resolution.reason, 'comment-visible-verification-pending');
-  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.status, 'completed');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.resolution.reason, 'public-readback-visible');
+  assert.equal(result.publicReadback, 'visible');
   assert.equal(result.publicWrites, 0);
   assert.equal(result.readbackOnlyRecovery, true);
   assert.equal(submitCalls, 0);
@@ -294,7 +294,7 @@ test('readback-only recovery keeps a visible but unverified discussion reply hel
   assert.equal(uncertainCalls, 0);
   assert.equal(settleCalls, 1, 'public visibility settles the allowance while verification remains pending');
   assert.equal(outcomes.length, 1);
-  assert.equal(updatedJobs.at(-1).state, 'held');
+  assert.equal(updatedJobs.at(-1).state, 'completed');
 });
 
 test('community executor propagates nested D1 exhaustion before any public action', async () => {
@@ -489,7 +489,7 @@ test('an attempted thread comment with unavailable public readback is not counte
   assert.equal(updatedJobs.at(-1).state, 'held');
 });
 
-test('a rendered green badge without exact thread or profile-parent listing remains unverified', async () => {
+test('exact public visibility is sufficient even when rendered badge metadata is unavailable', async () => {
   const { result, updatedJobs } = await runThreadActionWithReadback({
     available: true,
     authoritative: true,
@@ -506,14 +506,14 @@ test('a rendered green badge without exact thread or profile-parent listing rema
     },
     readbackSource: 'public-agent-profile-comments+rendered-public-post-page'
   });
-  assert.equal(result.status, 'held');
-  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.status, 'completed');
+  assert.equal(result.publicReadback, 'visible');
   assert.equal(result.ordinaryCommentsSent, 1);
-  assert.equal(result.job.state, 'held');
-  assert.equal(updatedJobs.at(-1).state, 'held');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(updatedJobs.at(-1).state, 'completed');
 });
 
-test('a badge for a different comment ID cannot verify a joined discussion reply', async () => {
+test('a badge mismatch does not undo exact public visibility of a joined discussion reply', async () => {
   const { result } = await runThreadActionWithReadback({
     available: true,
     authoritative: true,
@@ -531,12 +531,12 @@ test('a badge for a different comment ID cannot verify a joined discussion reply
     },
     readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page'
   });
-  assert.equal(result.status, 'held');
-  assert.equal(result.publicReadback, 'visible-unverified');
-  assert.equal(result.job.state, 'held');
+  assert.equal(result.status, 'completed');
+  assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.job.state, 'completed');
 });
 
-test('a visible but unverified thread comment counts as sent but remains held for verification', async () => {
+test('a visible thread comment completes even when challenge badge metadata is pending', async () => {
   const { result, updatedJobs } = await runThreadActionWithReadback({
     available: true,
     authoritative: true,
@@ -546,12 +546,12 @@ test('a visible but unverified thread comment counts as sent but remains held fo
     remoteId: 'comment-accounting-123',
     evidence: 'public-comment-visible-but-green-verification-not-confirmed'
   });
-  assert.equal(result.status, 'held');
-  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.status, 'completed');
+  assert.equal(result.publicReadback, 'visible');
   assert.equal(result.ordinaryCommentsAttempted, 1);
-  assert.equal(result.ordinaryCommentsSent, 1, 'public visibility counts even while the green badge is pending');
-  assert.equal(result.job.state, 'held');
-  assert.equal(updatedJobs.at(-1).state, 'held');
+  assert.equal(result.ordinaryCommentsSent, 1, 'public visibility counts without a green badge');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(updatedJobs.at(-1).state, 'completed');
 });
 
 
