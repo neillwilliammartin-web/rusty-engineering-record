@@ -475,7 +475,7 @@ function buildScheduledWakeSummaries(events) {
     event.details, event.details?.actionKind ?? event.details?.jobKind
   );
   const confirmed = (event) => publicVisible(event) &&
-    (requiresPublicVerification(event) ? verificationConfirmed(event) : isFollowAction(event));
+    (requiresPublicVerification(event) || isFollowAction(event));
   const expandedEvents = [];
   for (const event of events) {
     expandedEvents.push(event);
@@ -950,9 +950,7 @@ export function buildHeartbeatReport({
   const requiresPublicVerification = (event) =>
     actionKind('post')(event) || isCommentAction(event);
   const confirmed = (event) => publicVisible(event) && (
-    requiresPublicVerification(event)
-      ? verificationConfirmed(event)
-      : actionKind('follow-agent')(event)
+    requiresPublicVerification(event) || actionKind('follow-agent')(event)
   );
   const notVerified = (event) => attempted(event) && !definitivelyNotVisible(event) &&
     requiresPublicVerification(event) && !verificationConfirmed(event);
