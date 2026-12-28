@@ -362,7 +362,10 @@ jobs:
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live/deployments")"
           jq -e '.success == true and (.result.deployments | type == "array" and length > 0)' <<< "$deployments" >/dev/null
           active_deployment="$(jq -cer '
-            .result.deployments | sort_by(.created_on) | last // empty
+            .result.deployments[0]
+            | select((.versions | type) == "array"
+              and (.created_on | type) == "string"
+              and (.created_on | length) > 0)
           ' <<< "$deployments")"
           active_version_id="$(jq -er '
             [.versions[] | select(.percentage == 100)]
