@@ -1,9 +1,29 @@
-# Current resume checkpoint — 2026-12-28T02:10:29.452Z
+# Current resume checkpoint — 2026-12-28T02:14:15.126Z
 
-- Release #743 failed closed at the same 07:45 UTC scheduled Cron evidence slot after 3 exact scheduledDatetime reads returned 0/1; no production change occurred.
-- Cloudflare connector read-only GraphQL checks returned 48/48 for the same 24-hour window and 1/1 for the exact minute, including the 07:45:46Z successful Rusty row at 4,576 µs. This remains diagnostic only and is not substituted into release evidence.
-- Current hypothesis is that the GitHub Actions credential path's server-side scriptName filter excludes this record. Regression tests now require exact-minute recovery to omit that filter and select locally by exact scheduled minute plus Rusty scriptName, without counting unrelated Workers.
-- Next implement the bounded targeted query, retain all 96/96, 3 attempts 20 seconds apart, exact Worker/status/Cron/CPU checks and fail-closed behaviour; run all exact-head checks, merge only if green, then use the normal controlled release workflow. No direct upload, manual dispatch, D1/KV write, migration, Workflow/Cron mutation, heartbeat replay or public Moltbook action.
+- PR #1517 is the single active candidate for the repeated 07:45 scheduled-Cron GraphQL discrepancy. It adds a separate exact-minute query without the server-side `scriptName` filter; the response is locally filtered to the exact Rusty Worker and scheduled minute.
+- The normal 24-hour audit queries remain unchanged and still require 48/48 each (96/96 total). The targeted query remains one minute, `limit: 1000`, three total attempts 20 seconds apart; 1,000 returned rows fail closed as possibly truncated. The recovered row passes the same Worker/status/Cron/time/uniqueness/CPU checks.
+- PR tests prove the targeted query omits the server-side filter, selects the Rusty row when unrelated Workers are also returned, and rejects a possibly truncated response. Exact-head Source CI, first-pass writing, fast feedback and offline CPU profiling must all pass before merge.
+- The PR includes the normal release-marker update, so an owner-merged exact-head candidate will trigger only the existing controlled production release workflow. No manual dispatch or direct upload.
+- Preserve 96/96, strict current-version CPU below 10 ms, Cloudflare Free/D1 reserves, no D1/KV writes or migrations, no broad Observability fallback, no external connector result substitution, no heartbeat replay and no public Moltbook test action.
+- Production remains Worker v479 / 100% traffic. No Worker upload, staging, Workflow/binding/Cron change or production data mutation has occurred.
+
+---
+
+- Release #743 correctly identified v479 and passed D1 Free reserve. It failed closed at 47/48 in the second 24-hour scheduled CPU window; three exact 07:45 GraphQL reads returned 0/1. No CPU acceptance, upload, staging, Workflow mutation or traffic promotion occurred.
+- Independent Cloudflare connector queries with the same account, Worker and exact one-minute scheduledDatetime bounds returned the 07:45:46Z row (4.576 ms), with and without the scriptName filter. The cause of the GitHub Actions vs connector discrepancy remains unproven.
+- New candidate should add `Cache-Control: no-cache, no-store`, `Pragma: no-cache`, and `cache: 'no-store'` to GraphQL POSTs, plus safe `cf-cache-status`/`age` diagnostics for scheduled CPU queries. Preserve 96/96, exact scheduledDatetime filters, three attempts, 20-second spacing, request budgets and fail-closed handling. No broad fallback or additional request.
+- Production remains v479 / 100%; no Worker upload, D1/KV write/migration, Workflow mutation, Cron change or public Moltbook action occurred.
+
+---
+
+# Current resume checkpoint — 2026-12-28T02:10:09.638Z
+
+- PR #1516 merged as `82fee6a069fff1f84feb80f00f354e520fa6c152`; all exact-head PR checks passed. The production-branch Source CI, first-pass writing regression, full offline suite, reproducible production builds, isolated D1/KV dry-runs and offline CPU profile also passed.
+- Controlled release #743 failed closed at the 96/96 natural Cron completeness gate. Partition 2 returned 47/48; three exact one-minute `scheduledDatetime_geq/lt` reads for 2026-12-27 07:45 UTC returned 0/1.
+- The same exact read-only GraphQL query and bounds through the connected Cloudflare path returned the actual 07:45:46Z record: Worker `rusty-moltbook-live`, successful Cron `15,45 * * * *`, CPU 4,576 µs. Do not substitute connector evidence into the release artifact or bypass the gate.
+- The discrepancy has repeated in releases #742 and #743. Investigate the difference between the GitHub Actions Cloudflare request path and the connected Cloudflare read path; root cause is unresolved. Do not assume token permissions or query code is responsible without evidence.
+- Production remains Worker v479, version `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8`, deployment `a88aeabd-1398-4ce9-a708-3793adf375f2`, 100% traffic. D1 reserve passed (10 DBs, 237,604 rows read, 1,872 writes). No Worker upload, staging, Workflow activation/mutation, binding/Cron change, D1/KV write/migration or public Moltbook action occurred.
+- Preserve 96/96, the three exact-minute attempts spaced 20 seconds apart, below-10-ms current-version CPU, Free/D1 reserves, no broad Observability fallback and all other gates. No manual dispatch or direct upload.
 
 ---
 

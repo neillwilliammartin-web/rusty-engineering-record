@@ -1852,6 +1852,8 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   assert.ok(targetedQueries[0].query.includes('orderBy: [datetime_ASC]'));
   assert.doesNotMatch(targetedQueries[0].query, /scriptName:\s*"rusty-moltbook-live"/u,
     'exact-slot recovery must not use the server-side scriptName filter; validate the Worker locally');
+  assert.match(targetedQueries[0].query, /\n\s*scriptName\s*\n/u,
+    'targeted recovery must return scriptName for exact local Worker selection');
 
   graphqlQueries.length = 0;
   const foreignWorker = { ...fullCpuGroups[7], scriptName: 'unrelated-worker' };
@@ -1867,6 +1869,23 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   });
   assert.equal(recoveredWithForeign.scheduledCpuSampleCount, 96,
     'the exact Rusty record must be selected and unrelated Workers must not count as duplicates');
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  const cappedForeignRows = Array.from({ length: 1000 }, (_, index) => ({
+    ...fullCpuGroups[7],
+    scriptName: `unrelated-worker-${index}`
+  }));
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [cappedForeignRows]
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), /reached the 1000-row limit and may be truncated/u);
+  assert.deepEqual(retryDelays, [], 'a possibly truncated exact-minute response fails immediately');
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;

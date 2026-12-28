@@ -559,3 +559,12 @@ Release #742 stopped before upload because one natural Cron slot was absent from
 
 ---
 
+
+
+## 2026-12-28T02:14:15.126Z — owner-approved controlled release trigger for PR #1517
+
+**Candidate:** exact-minute Cron CPU recovery omits only the server-side Worker filter on the single missing-minute query, then selects exactly one `rusty-moltbook-live` record locally by scheduled minute. The 48-hour partition queries and 96/96 requirement remain unchanged.
+
+**Safeguards:** three exact-minute attempts 20 seconds apart; query limit 1,000 with fail-closed truncation guard; full Worker/status/Cron/time/uniqueness/CPU validation; no broad Observability fallback or external evidence substitution. Strict current-version CPU remains below 10 ms. Cloudflare Free/D1 reserves, no-write/migration, idle, binding, Workflow, unchanged Cron, immutable artifact and final 100% traffic checks remain mandatory.
+
+**Release state:** this marker is included so the owner-merged PR triggers the existing guarded release workflow. It is not a deployment claim or permission to bypass any gate. Production remains v479 / 100% until Cloudflare confirms a later exact version and bundle. No manual dispatch, direct upload, D1/KV write, migration, Workflow/Cron mutation, heartbeat replay or public Moltbook action.

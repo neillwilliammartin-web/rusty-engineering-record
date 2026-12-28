@@ -548,3 +548,8 @@ Cloudflare documents that the first element of `result.deployments` is the lates
 
 ---
 
+
+
+## 28 December 2026 — exact-minute recovery selects the Worker locally
+
+The two 24-hour scheduled CPU audit partitions continue to use the server-side `scriptName: rusty-moltbook-live` filter and must independently return 48/48 (96/96 total). If a uniquely identified minute is missing, the targeted one-minute recovery query keeps the same exact `scheduledDatetime_geq/lt` bounds and `limit: 1000`, but deliberately omits the server-side `scriptName` filter. It selects `scriptName` in the response and locally accepts only rows whose scheduled timestamp is in the exact missing minute and whose `scriptName` is exactly `rusty-moltbook-live`. Unrelated Workers in that minute do not count as Rusty matches. If 1,000 rows are returned, the response may be truncated and the release fails closed. Exactly one Rusty row is still required; the original full-window evaluator then validates Worker identity, success status, approved Cron, timestamp, uniqueness and CPU. Preserve three total targeted attempts 20 seconds apart, the 96/96 gate, no broad Observability fallback and all other release gates.
