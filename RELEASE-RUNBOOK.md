@@ -1,3 +1,9 @@
+## 2026-12-28T23:52:30Z UTC — pre-change audit: terminal API-only action is still absent from recovery result
+
+- The latest CPU profile still reports the API-only stale-post regression after the one-shot marker selector was added. The source now selects terminal uncertain actions when `staleRecoveryReadback !== true`, and the test's saved evidence has no such marker.
+- Re-read the repository's bounded `inspectStaleRun` SQL and runtime filter. The remaining uncertainty is whether the test action is being returned in `staleRun.actions` with the expected owner state/resolution, or is excluded before the runtime selector. Add a focused assertion of the inspection result to expose the exact state rather than weakening the safety predicate blindly.
+- Keep API-only posts held/unconfirmed, preserve one GET-only recovery attempt, persist the one-shot marker, and never resubmit. No production state or public action changed.
+
 ## 2026-12-28T23:52:01Z UTC — pre-change audit: latest full-suite and CPU-profile failures
 
 - Exact-head Source CI run `52411763003` and CPU profile `52411763025` failed. The failures fall into two isolated areas.
