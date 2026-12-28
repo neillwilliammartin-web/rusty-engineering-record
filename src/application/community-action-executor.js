@@ -365,7 +365,7 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     verificationRequired: submissionEvidence?.verificationRequired === true,
     verificationStatus: submissionEvidence?.verificationStatus ?? 'unknown',
     verificationReason: submissionEvidence?.verificationReason ?? null,
-    publicVerificationStatus: readback?.verificationStatus ?? 'unknown',
+    publicVerificationStatus,
     publicWrites: 0,
     ordinaryCommentsSent: 0,
     reconciledExistingReservation: true,
