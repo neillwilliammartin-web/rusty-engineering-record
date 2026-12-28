@@ -1,3 +1,16 @@
+## 2026-12-28T13:30:46.197Z UTC — single consolidated candidate opened as PR #1552
+
+- Candidate branch: `fix/profile-b-deferred-research-checkpoint-20261228-r1`, targeting `rusty-production-release-20261211`.
+- PR: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1552
+- Exact PR head: `a0fa95cebaeb16267dcfeee23f32b21bb986918a`; base: `477cd570ab7cd3fef726ff2b5001d549b0f6e572`.
+- Changed files: `src/worker/research-workflow-instance.js`, `src/worker/research-workflow-coordinator.js`, `tests/worker/research-workflow-instance.test.js`, and `RELEASE-RUNBOOK.md`. No other candidate PR was opened.
+- Validation at this checkpoint: first-pass writing regression passed (run 52305221564). Source CI (52305221434), offline CPU profile (52305221460), and fast PR feedback (52305221471) were still running. Exact-head full offline test suite was in progress.
+- Production remains unchanged: Worker v481, version `bd323fbe-0d2c-4c28-88b9-2953f914b311`, 100% traffic; Cron `15,45 * * * *`.
+- No merge, release trigger, deployment, production database write, manual heartbeat, public action, challenge replay, or Observability query occurred.
+- Next: collect exact-head results for all required checks. If any fail, fix only within PR #1552 and rerun gates on the new exact head. Do not merge/deploy until all gates pass.
+
+---
+
 ## 2026-12-28T13:26:55.378Z UTC — resumed six-heartbeat review; decision to create one consolidated candidate
 
 - **Event/recorded time:** 2026-12-28T13:26:55.378Z UTC (GitHub source precision for this decision).
