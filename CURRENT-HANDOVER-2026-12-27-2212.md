@@ -2891,3 +2891,15 @@ Continue root-level `rusty-` after `rusty-notification-first-pass-checker-alignm
 - Third exact-head CI attempt still stops at the same integration-fixture assertion (`preparationCalls=1`), before the new branch can be exercised. The natural-slot date correction did not reduce the pre-action Workflow step count enough. The production `stepCount <= 43` guard is intentionally unchanged.
 - Replace the brittle full-workflow fixture with a small pure regression test around an exported `shouldRunAdditionalCommentContinuation` predicate used directly by the workflow. Assert the exact expired-thread/zero-write case is eligible and that lease loss, step ceiling, three-write cap, held/uncertain jobs, or any other failure reason remain ineligible. Retain the existing integration tests for end-to-end workflow behavior.
 - This is a testability-only adjustment; no live workflow or production state change. PR #1504 remains draft/unmerged.
+
+
+## 2026-12-28T00:45:07.256Z UTC — branch-cleanup reconciliation: batches 29–31
+
+- Reconciled batch 29: #293 live branch tip is one commit behind its merge commit (no branch-only commits); #294 remains closed-unmerged and carries a divergent final verification/read-retry candidate; #291 has a unique test-only commit and remains protected; #115 remains protected for its explicit nested-value quarantine safety decision; #312 is merged but its merge-tree comparison remains divergent, so retain the exact source snapshot pending equivalence proof. RECYCLE-BIN.md correction committed/read back as `fcf74bbbd3c1d71315cdc67fbd017d6978b18aa0`.
+- Batch 30 comparison correction: #98 has 16 unique branch commits versus #97 merge and remains protected despite its superseded description; #245 is merged with 0 ahead / 1 behind; #637 is closed-unmerged with unique notification-sync code/tests; v2 notification fairness has one unique test commit after merged #634; #670 is merged at its exact PR head and its archive is retained. RECYCLE-BIN.md correction committed/read back as `714a5cc221e041a2ea83dab325a398aaac3cb34a`.
+- Batch 31: #638 page-cursor/saved-replies is closed-unmerged and protected; #124 notification resource retry is merged at its exact PR head; page-completion guard and page-retry branches have no PR and remain protected/unclassified; retry-attempt diagnostics is historical test-only evidence and remains protected. All five existing archive aliases independently matched live tips. RECYCLE-BIN.md batch 31 committed/read back: `ea4bb9245bac769bb094d3e7c590df23ee633c0a`.
+- No source refs deleted, moved, rewritten or force-updated; no new archive refs created in batches 29–31. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-notification-retry-attempt-diagnostics-20261213` with the next five refs: retryable-v5 current, rebased, recovery, exact-verification, and speedtime-guard. Keep the release at the last verified production state; do not trigger or fabricate a heartbeat. Separately, PR #1504 remains draft/unmerged with its new regression test still failing at setup; production is unchanged.
