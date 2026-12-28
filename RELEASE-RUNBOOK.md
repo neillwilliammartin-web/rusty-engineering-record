@@ -677,3 +677,12 @@ The controlled release requires two distinct GitHub Actions secrets. `CLOUDFLARE
 - Other window events are not code defects and remain safely handled: the 11:15 Moltbook 403 `geo_blocked` is not retried or bypassed; request-budget deferrals stay within existing Free-plan caps; the 11:15 editorial rejection remains held without retry; visible public items without a rendered green Verified badge remain quarantined and are never resubmitted. No new post/comment/reply was published in this six-heartbeat window.
 - Production baseline independently read back: Worker version 481 (`bd323fbe-0d2c-4c28-88b9-2953f914b311`), deployment `46c8434e-106d-4dbb-9dd4-2c9402ecb95c`, 100% traffic; Cron remains `15,45 * * * *`. Candidate base is release branch head `477cd570ab7cd3fef726ff2b5001d549b0f6e572`.
 - No production Worker, Workflow, Cron, D1, KV, secrets, model, quota, public action or deployment changes. No synthetic heartbeat, manual trigger, Observability scan or challenge replay.
+
+## 2026-12-28T13:30:41Z UTC — deferred research checkpoint fix implemented; validation pending
+
+- Candidate branch: `fix/deferred-research-checkpoint-20261228-r1`, based on exact release-branch head `477cd570ab7cd3fef726ff2b5001d549b0f6e572`.
+- Source change commit: `85465562b21e5e61d3936f091d1922066935bd21`. Test change commit: `e765663c94764f666801d69c8c01bcaacb628b28`.
+- Replaced the overloaded boolean with `protectedResearchStopStatus`, preserving the original `incomplete` or `deferred` result. Both statuses still stop the same-wake research loop and allow independent notification processing. Only `incomplete` remains uncheckpointed; `deferred` now remains checkpointed for heartbeat finalisation.
+- Updated the Profile B deferred RSS and discovery regressions to require `outcome.status='deferred'`, `researchStepStatus='deferred'` and `researchPhaseCheckpointed=true`. Both continue to require `completed-with-holds`, no same-wake later research unit, and the deferred source/feed not being finalised. The separate incomplete-work test still requires `researchPhaseCheckpointed=false`.
+- No request/step/CPU/D1/KV/AI/public-action limits or retry rules changed. No Worker, Workflow, Cron, production data, secret, model, or public activity changed.
+- Exact-head CI, first-pass writing, offline CPU profile and controlled-release checks are **PENDING**. This candidate is not merged or deployed.
