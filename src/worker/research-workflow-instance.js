@@ -62,6 +62,31 @@ export function collectResearchJobIdsFromOutcomes(...outcomes) {
   ));
 }
 
+export function shouldRunAdditionalCommentContinuation({
+  readbackRecoveryContinuationEligible = false,
+  completedPublicActionContinuationEligible = false,
+  continuationFoundWork = false,
+  continuationOutcome = null,
+  publicWrites = 0,
+  followOnLeaseStillOwned = false,
+  stepCount = 0
+} = {}) {
+  const terminalExpiredDiscussionSkip = continuationFoundWork &&
+    continuationOutcome?.job?.kind === 'thread-participation' &&
+    continuationOutcome.job.state === 'failed' &&
+    continuationOutcome.job.reason === 'discussion-expired' &&
+    Number(continuationOutcome.publicWrites ?? 0) === 0;
+  return (
+    (readbackRecoveryContinuationEligible &&
+      continuationFoundWork &&
+      Number(continuationOutcome?.publicWrites ?? 0) > 0) ||
+    (completedPublicActionContinuationEligible && terminalExpiredDiscussionSkip)
+  ) &&
+    Number(publicWrites ?? 0) < 3 &&
+    followOnLeaseStillOwned &&
+    Number(stepCount) <= 43;
+}
+
 export function collectHeartbeatReportJobIds(result) {
   return safeWorkflowJobIds([
     ...(Array.isArray(result?.researchJobIds) ? result.researchJobIds : []),
@@ -1007,24 +1032,17 @@ async function runResearchWorkflowWork({
       followOnLeaseStartedAtMs <= followOnFinishedAtMs &&
       followOnFinishedAtMs < followOnLeaseExpiresAtMs &&
       followOnDeadlineStillValid;
-    // A terminally expired discussion candidate made no public write and
-    // must not consume the only continuation slot ahead of a fresh reply.
-    // After a genuine first public write, allow one final bounded comment-only
-    // selection when that continuation only retires an expired thread job.
-    const terminalExpiredDiscussionSkip = continuationFoundWork &&
-      continuationOutcome.job?.kind === 'thread-participation' &&
-      continuationOutcome.job?.state === 'failed' &&
-      continuationOutcome.job?.reason === 'discussion-expired' &&
-      Number(continuationOutcome.publicWrites ?? 0) === 0;
-    const canRunAdditionalCommentContinuation = (
-      (readbackRecoveryContinuationEligible &&
-        continuationFoundWork &&
-        Number(continuationOutcome.publicWrites ?? 0) > 0) ||
-      (completedPublicActionContinuationEligible && terminalExpiredDiscussionSkip)
-    ) &&
-      Number(workflowEnvelope.publicWrites ?? 0) < 3 &&
-      followOnLeaseStillOwned &&
-      workflowEnvelope.stepCount <= 43;
+    // Keep the continuation policy in one pure helper so its safety limits
+    // can be tested independently from the full durable-step fixture.
+    const canRunAdditionalCommentContinuation = shouldRunAdditionalCommentContinuation({
+      readbackRecoveryContinuationEligible,
+      completedPublicActionContinuationEligible,
+      continuationFoundWork,
+      continuationOutcome,
+      publicWrites: workflowEnvelope.publicWrites,
+      followOnLeaseStillOwned,
+      stepCount: workflowEnvelope.stepCount
+    });
 
     if (canRunAdditionalCommentContinuation) {
       const lastPublicWriteAtMs = Date.parse(workflowEnvelope.lastPublicWriteAt ?? '');
