@@ -62,6 +62,17 @@ export function collectResearchJobIdsFromOutcomes(...outcomes) {
   ));
 }
 
+export function isReadbackRecoveryContinuationEligible({
+  recoveredActionKind,
+  safeNotificationReplyRecovery = false,
+  readbackOnlyRecovery = false,
+  publicWrites = 0
+} = {}) {
+  return (recoveredActionKind === 'thread-participation' || recoveredActionKind === 'post' ||
+      safeNotificationReplyRecovery === true) &&
+    readbackOnlyRecovery === true && Number(publicWrites ?? 0) === 0;
+}
+
 export function shouldRunAdditionalCommentContinuation({
   readbackRecoveryContinuationEligible = false,
   completedPublicActionContinuationEligible = false,
@@ -80,7 +91,7 @@ export function shouldRunAdditionalCommentContinuation({
     (readbackRecoveryContinuationEligible &&
       continuationFoundWork &&
       Number(continuationOutcome?.publicWrites ?? 0) > 0) ||
-    (completedPublicActionContinuationEligible && terminalExpiredDiscussionSkip)
+    ((completedPublicActionContinuationEligible || readbackRecoveryContinuationEligible) && terminalExpiredDiscussionSkip)
   ) &&
     Number(publicWrites ?? 0) < 3 &&
     followOnLeaseStillOwned &&
@@ -797,10 +808,12 @@ async function runResearchWorkflowWork({
     leaseStartedAtMs <= actionFinishedAtMs &&
     actionFinishedAtMs < leaseExpiresAtMs &&
     leaseDeadlineStillValid;
-  const readbackRecoveryContinuationEligible =
-    (recoveredActionKind === 'thread-participation' || safeNotificationReplyRecovery) &&
-    initialPublicActionOutcome?.readbackOnlyRecovery === true &&
-    Number(initialPublicActionOutcome?.publicWrites ?? 0) === 0;
+  const readbackRecoveryContinuationEligible = isReadbackRecoveryContinuationEligible({
+    recoveredActionKind,
+    safeNotificationReplyRecovery,
+    readbackOnlyRecovery: initialPublicActionOutcome?.readbackOnlyRecovery === true,
+    publicWrites: initialPublicActionOutcome?.publicWrites ?? 0
+  });
   const completedPublicActionContinuationEligible =
     Number(initialPublicActionOutcome?.publicWrites ?? 0) > 0 &&
     initialPublicActionOutcome?.readbackOnlyRecovery !== true;
@@ -1383,6 +1396,10 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
     renderedVerificationStatus: typeof saved?.renderedVerificationStatus === 'string'
       ? saved.renderedVerificationStatus : 'unknown',
     renderedBadgeEvidence: renderedBadge,
+    readbackMismatchFields: Array.isArray(saved?.mismatchFields)
+      ? [...new Set(saved.mismatchFields.filter(field =>
+          ['id', 'content', 'title', 'author', 'timestamp', 'deleted', 'spam'].includes(field)))].slice(0, 7)
+      : [],
     readbackSource: typeof saved?.readbackSource === 'string'
       ? saved.readbackSource
       : typeof saved?.profileReadbackSource === 'string' ? saved.profileReadbackSource : null,
