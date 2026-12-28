@@ -1882,3 +1882,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Exact read-only evidence was gathered using the bounded telemetry values endpoint for heartbeat rusty-online-20261227074500000: the scheduled event matched rusty-moltbook-live, cron 15,45 * * * *, outcome ok, and script version c70ceabc-5787-4002-b9e1-24e62c4aa582. CPU values were 4 ms and 0 ms; use the conservative maximum of 4 ms. The exact Workflow instance GET corroborated heartbeatId, scheduledAt 07:45:00Z, Profile B and start 07:45:49.948Z; Workflow completed successfully.
 - Decision: replace raw telemetry/query invocation retrieval with seven bounded telemetry/values lookups over the exact 60-second slot, filtered by service, scheduled origin and exact heartbeatId, plus one exact Workflow-instance GET. Require one heartbeat, successful scheduled event, exact Cron, one script version, same-minute scheduled time and maximum CPU below 10 ms. Keep the one-slot-per-release recovery budget; fail closed on missing or inconsistent values.
 - No broad log search, D1 query/write/migration, public action, synthetic heartbeat, Worker upload, production promotion, Cron/Workflow modification, restart or pause was performed. Production remains Worker v479 at 100% traffic.
+
+
+## 2026-12-28T01:19:37.076Z — prove exact Observability service and origin metadata as well
+
+- Tightened the bounded exact-slot CPU recovery to read and require the returned $metadata.service and $metadata.origin values themselves, in addition to filtering on them. The recovered row must explicitly identify rusty-moltbook-live and scheduled origin before its CPU sample is accepted.
+- The exact fallback is now nine bounded value lookups over one minute plus one exact Workflow-instance GET; no raw invocation rows or broad telemetry query are fetched. The conservative maximum CPU across exact returned values remains the acceptance value.
+- Added test fixtures/assertions for both metadata values. Candidate-only; no production changes or public activity.

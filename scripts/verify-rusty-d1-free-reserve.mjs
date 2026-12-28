@@ -563,6 +563,8 @@ async function recoverScheduledCpuSlotFromObservability(fetchImpl, headers, acco
   let values;
   try {
     const keys = [
+      ['$metadata.service', 'string'],
+      ['$metadata.origin', 'string'],
       ['heartbeatId', 'string'],
       ['$workers.cpuTimeMs', 'number'],
       ['$workers.outcome', 'string'],
@@ -592,7 +594,10 @@ async function recoverScheduledCpuSlotFromObservability(fetchImpl, headers, acco
   const scheduledTimes = values['$workers.event.scheduledTime'].map(value =>
     safeAnalyticsNumber(value, 'Observability scheduled time')
   );
-  requireCondition(heartbeatIds.length === 1 && heartbeatIds[0] === heartbeatId &&
+  requireCondition(values['$metadata.service'].length === 1 &&
+    values['$metadata.service'][0] === EXPECTED_WORKER_SCRIPT_NAME &&
+    values['$metadata.origin'].length === 1 && values['$metadata.origin'][0] === 'scheduled' &&
+    heartbeatIds.length === 1 && heartbeatIds[0] === heartbeatId &&
     outcomes.length === 1 && outcomes[0] === 'ok' &&
     eventTypes.length === 1 && eventTypes[0] === 'scheduled' &&
     crons.length === 1 && crons[0] === EXPECTED_CRON_SCHEDULE &&

@@ -1654,6 +1654,8 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     const cron = '15,45 * * * *';
     return {
       values: {
+        '$metadata.service': ['rusty-moltbook-live'],
+        '$metadata.origin': ['scheduled'],
         heartbeatId: [heartbeatId],
         '$workers.cpuTimeMs': [4, 0],
         '$workers.outcome': ['ok'],
@@ -1851,12 +1853,13 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     sleep: async milliseconds => retryDelays.push(milliseconds)
   });
   assert.equal(recoveredFromObservability.scheduledCpuSampleCount, 96);
-  assert.equal(observabilityQueries.length, 7, 'only seven bounded exact-value lookups are permitted for one missing slot');
+  assert.equal(observabilityQueries.length, 9, 'only nine bounded exact-value lookups are permitted for one missing slot');
   const expectedHeartbeatId = 'rusty-online-' + new Date(observabilityScheduledAt).toISOString()
     .slice(0, 16).replace(/[-:T]/gu, '') + '00000';
   assert.deepEqual(observabilityQueries.map(query => query.key), [
-    'heartbeatId', '$workers.cpuTimeMs', '$workers.outcome', '$workers.eventType',
-    '$workers.event.cron', '$workers.scriptVersion.id', '$workers.event.scheduledTime'
+    '$metadata.service', '$metadata.origin', 'heartbeatId', '$workers.cpuTimeMs',
+    '$workers.outcome', '$workers.eventType', '$workers.event.cron',
+    '$workers.scriptVersion.id', '$workers.event.scheduledTime'
   ]);
   for (const query of observabilityQueries) {
     assert.deepEqual(query.timeframe, {
@@ -1890,7 +1893,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
   }), /Observability Read permission.*HTTP 403/u);
-  assert.equal(observabilityQueries.length, 7);
+  assert.equal(observabilityQueries.length, 9);
   assert.equal(workflowInstanceQueries.length, 0);
 
   graphqlQueries.length = 0;
