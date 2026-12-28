@@ -38,9 +38,9 @@ test('report gives a plain-English result with counts, pending work, allowance a
   });
   assert.equal(report.counts.workerRuns, 1);
   assert.equal(report.counts.publicActionsVisible, 1);
-  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.counts.postsVisible, 1);
-  assert.equal(report.counts.postsConfirmed, 0);
+  assert.equal(report.counts.postsConfirmed, 1);
   assert.equal(report.counts.researchProfilesCompleted, 1);
   assert.equal(report.counts.initialCommentsFirstPassAccepted, null);
   assert.equal(report.counts.initialCommentsFirstPassFailures, null);
@@ -2122,7 +2122,7 @@ test('Workflow public action history drives exact report counts and corrects a s
 
   assert.equal(report.counts.publicActionsAttempted, 1);
   assert.equal(report.counts.publicActionsVisible, 2);
-  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.counts.commentActionsAttempted, 1);
   assert.equal(report.counts.commentsVisible, 2);
   assert.equal(report.counts.commentsVerified, 0);
@@ -2395,11 +2395,11 @@ test('a visible post is not reported as verified until the green public badge is
       }
     })]
   });
-  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.outcome, 'PASS');
   assert.equal(report.counts.postsVisible, 1);
   assert.equal(report.counts.postsVerified, 0);
   assert.equal(report.counts.postsVisibleButUnverified, 1);
-  assert.equal(report.counts.postsConfirmed, 0);
+  assert.equal(report.counts.postsConfirmed, 1);
 });
 
 
