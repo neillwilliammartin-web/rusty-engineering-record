@@ -1,3 +1,12 @@
+## RUSTY-20261228-005 — 2026-12-28T08:18:35Z — restore exact nested source.heartbeatId filter
+
+- **Candidate:** `fix/nested-observability-heartbeat-filter-20261228-r1`, based on release head `582ae26ca92cd1fb42b6261f61d5cf6684038916`.
+- **Evidence:** earlier audited fix at commit `843d03963944ae2bacb043eb1fb1d5df2eaf92d3` explicitly establishes that the structured Workflow-start event's heartbeat identifier is exposed to Workers Observability as `source.heartbeatId`, not root-level `heartbeatId`. Its exact-slot implementation and regression asserted this nested path.
+- **Correction:** replace the ineffective root-level custom-field filters with the previously validated `source.heartbeatId` filter only, retaining exact Worker service and scheduled-origin metadata. The helper still requires exact Workflow identity/timing and correlated start + successful CPU rows.
+- **Unchanged query safeguards:** one-second interval, dry-run, 10-row limit, one query per release, 1,250,000-row / 50,000,000-byte ceilings. No retries, wider time range, extra custom filters or limit increase.
+- **Validation:** regression now asserts the exact nested key and rejects both root-level `heartbeatId` and `$metadata.message`. Exact-head Source CI, first-pass writing, fast feedback and offline CPU profile are pending. No release marker exists for this candidate.
+- **Prohibition:** do not repeat the earlier out-of-runbook Observability keys/values discovery; no token scope changes. Do not rerun release #750's query.
+
 ## RUSTY-20261228-004 — 2026-12-28T08:17:53Z — restore the validated nested Observability heartbeat filter
 
 - **Release:** controlled release run #750, merge commit `582ae26ca92cd1fb42b6261f61d5cf6684038916`.
