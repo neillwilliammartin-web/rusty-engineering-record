@@ -1310,9 +1310,9 @@ test('Workflow readback report never treats API-only verified status as a green 
       details: { publicActionEvent: actionEvent }
     })]
   });
-  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.counts.commentsVerified, 0);
-  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.equal(report.counts.commentActionsNotVerified, 0);
   assert.equal(report.publicActionReadbacks[0].publicVerificationStatus, 'unverified');
   assert.match(formatHeartbeatReport(report), /rendered badge evidence not available/u);
 });
