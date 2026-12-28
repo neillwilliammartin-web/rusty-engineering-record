@@ -43,28 +43,10 @@ export function resolvePublicAction(intent, transportOutcome, publicReadback) {
   if (!readbacks.has(publicReadback)) throw new TypeError('unknown public readback');
 
   if (publicReadback === 'visible-unverified') {
-    // Public posts stay in readback-only recovery until their challenge is
-    // confirmed. An independently visible comment is complete for the owner,
-    // but remains ineligible for positive-example capture until verification.
-    if (intent.kind === 'post') {
-      return {
-        state: 'uncertain',
-        retryable: false,
-        reason: 'post-visible-verification-pending'
-      };
-    }
-    if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind)) {
-      return {
-        state: 'uncertain',
-        retryable: false,
-        reason: 'comment-visible-verification-pending'
-      };
-    }
-    return {
-      state: 'uncertain',
-      retryable: false,
-      reason: 'public-action-visible-verification-pending'
-    };
+    // Exact public listing/readback is publication success. The badge remains
+    // separate verification metadata and is required only for positive-example
+    // capture; its absence must never hold or resend visible content.
+    return { state: 'visible', retryable: false, reason: 'public-readback-confirmed' };
   }
   if (publicReadback === 'visible') {
     return { state: 'visible', retryable: false, reason: 'public-readback-confirmed' };
