@@ -1,4 +1,11 @@
-# Current resume checkpoint — 2026-12-28T02:21:58.528Z
+# Current resume checkpoint — 2026-12-28T02:22:56.920Z
+
+- PR #1525 remains the sole candidate. The bounded fallback now rejects the entire targeted result if any returned Rusty row has an invalid scheduledDatetime before accepting an exact slot.
+- Regression coverage includes an unrelated Worker with a malformed timestamp (ignored) and a malformed Rusty row beside a valid exact row (fail closed). The datetime fallback still requires the exact scheduled minute, exact Rusty script, and actual datetime in the same minute.
+- Preserve 96/96, two 24-hour scheduledDatetime partitions, three attempts/20 seconds, 1,000-row cap, current-version CPU below 10 ms, offline CPU profile, D1/Free reserves, no broad Observability fallback, no connector substitution, no D1/KV writes/migrations, no Workflow/Cron changes and no public Moltbook activity.
+- Re-run exact-head Source CI, fast feedback, first-pass writing and offline CPU profile before merge. Production remains v479 / 100%.
+
+---
 
 - PR #1525 is the single active candidate, rebuilt from the current release-branch snapshot and synced with the latest documentation checkpoint. It preserves both 24-hour scheduledDatetime partitions and the 96/96 requirement.
 - Within the existing three targeted attempts spaced 20 seconds apart: attempt 1 uses the exact-minute scheduledDatetime query; attempt 2 uses the exact-minute datetime_geq/lt fallback without server-side scriptName; attempt 3 returns to scheduledDatetime. Local checks require the exact scheduled minute and exact rusty-moltbook-live script; attempt 2 additionally requires datetime in the same minute.

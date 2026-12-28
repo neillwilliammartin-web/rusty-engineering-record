@@ -639,10 +639,13 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountI
         `Targeted Cloudflare CPU lookup for ${new Date(scheduledAt).toISOString()} omitted scheduled records.`);
       requireCondition(lookupGroups.length < 1000,
         `Targeted Cloudflare CPU lookup for ${new Date(scheduledAt).toISOString()} reached the 1000-row limit and may be truncated; release fails closed.`);
-      const validTimestampCount = lookupGroups.filter(group =>
+      const workerGroups = lookupGroups.filter(group => group?.scriptName === 'rusty-moltbook-live');
+      const validTimestampCount = workerGroups.filter(group =>
         Number.isFinite(Date.parse(group?.scheduledDatetime ?? ''))
       ).length;
-      const exactScheduledMinuteRows = lookupGroups.filter(group => {
+      requireCondition(validTimestampCount === workerGroups.length,
+        `Targeted Cloudflare CPU lookup for ${new Date(scheduledAt).toISOString()} returned Rusty rows with invalid scheduled timestamps; release fails closed.`);
+      const exactScheduledMinuteRows = workerGroups.filter(group => {
         const timestamp = Date.parse(group?.scheduledDatetime ?? '');
         return Number.isFinite(timestamp) && Math.floor(timestamp / 60_000) === slot;
       });

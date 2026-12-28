@@ -2059,3 +2059,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Reviewed the new targeted fallback regression before opening the PR. Corrected the test's escaped GraphQL-string regexes so they assert the literal `$cpuStart`/`$cpuUntil` variables and exact query text rather than backslash characters.
 - The exact-head test now covers the three-attempt sequence (scheduledDatetime, datetime fallback, scheduledDatetime), the local Rusty Worker match, rejection of a datetime outside the exact minute, rejection of unrelated Worker-only rows, duplicate rejection, the 1,000-row truncation guard and the existing no-Observability fallback.
 - No runtime code changed in this follow-up; exact-head Source CI, fast feedback, first-pass writing and offline CPU profile remain pending. No merge or deployment.
+
+## 2026-12-28T02:22:56.920Z — reject malformed Rusty timestamps in the datetime fallback
+
+- Review of the bounded fallback found that a malformed `scheduledDatetime` on an additional Rusty row could be ignored if another Rusty row matched the missing minute. That would make duplicate/completeness evidence ambiguous.
+- The verifier now filters returned rows to the exact Rusty Worker, requires every returned Rusty row to have a valid `scheduledDatetime`, and only then evaluates the exact scheduled-minute match. Unrelated Workers remain excluded from the Rusty timestamp validation; exact duplicate checks and the attempt-2 datetime-minute check remain in force.
+- Regression coverage now includes an unrelated Worker with malformed timestamp (ignored safely) and a malformed Rusty row beside a valid exact row (fails closed). No 96/96, CPU, retry, reserve, staging or traffic gate is relaxed.

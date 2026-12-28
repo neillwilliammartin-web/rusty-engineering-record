@@ -1853,7 +1853,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
-  const foreignWorker = { ...fullCpuGroups[7], scriptName: 'unrelated-worker' };
+  const foreignWorker = { ...fullCpuGroups[7], scriptName: 'unrelated-worker', scheduledDatetime: 'not-a-date' };
   const recoveredAfterRetry = await runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
@@ -1946,6 +1946,22 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     sleep: async milliseconds => retryDelays.push(milliseconds)
   }), /reached the 1000-row limit and may be truncated/u);
   assert.deepEqual(retryDelays, [20_000], 'a possibly truncated fallback fails immediately after its single allowed fallback attempt');
+
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  const malformedRustyRow = { ...fullCpuGroups[7], scheduledDatetime: 'not-a-date' };
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], [fullCpuGroups[7], malformedRustyRow]]
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), /Rusty rows with invalid scheduled timestamps/u);
+  assert.deepEqual(retryDelays, [20_000],
+    'a malformed Rusty scheduled timestamp must fail closed on the fallback attempt');
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
