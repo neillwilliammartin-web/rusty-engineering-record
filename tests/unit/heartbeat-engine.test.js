@@ -4385,6 +4385,83 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
 });
 
 
+test('readback-only recovery completes a publicly listed quarantined post without a badge', async () => {
+  const createdAt = '2026-12-23T10:00:00.000Z';
+  const now = '2026-12-28T11:15:00.000Z';
+  const h = createHarness({ now });
+  const id = 'old-quarantined-visible-post';
+  const idempotencyKey = 'moltbook:' + id;
+  const remoteId = 'remote-quarantined-visible-post';
+  const payload = { text: 'The exact post previously accepted by Moltbook.' };
+  const intent = createPublicActionIntent({
+    id, idempotencyKey, kind: 'post', sourceId: 'scheduled-post-slot',
+    payload, createdAt
+  });
+  h.storage.intents.push(intent);
+  h.storage.outcomes.push({
+    actionId: id,
+    idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible-unverified',
+    publicReadbackEvidence: {
+      available: true, visible: true, remoteId,
+      profileListed: true, renderedListed: true,
+      profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
+      verificationStatus: 'quarantined', readbackAt: now
+    },
+    submissionEvidence: {
+      status: 201, remoteId, submittedAt: createdAt,
+      accepted: true, verified: false, verificationRequired: true,
+      verificationStatus: 'quarantined',
+      verificationReason: 'force-direction-ambiguous',
+      verificationAnswerWasSubmitted: false,
+      verificationAttemptCount: 0
+    },
+    recordedAt: now,
+    resolution: { state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending' }
+  });
+  const oldJob = createJob({
+    id, idempotencyKey, priority: 1, state: 'held',
+    reason: 'post-visible-verification-pending', nextAttemptAt: null,
+    kind: 'post', sourceId: 'scheduled-post-slot', payload,
+    scheduledAt: createdAt, createdAt
+  });
+  let readbackCalls = 0;
+  let submitCalls = 0;
+  h.ports.platform.submit = async () => {
+    submitCalls += 1;
+    throw new Error('readback recovery must never resubmit the quarantined post');
+  };
+  h.ports.platform.readPublic = async (_actionId, savedIntent, submission) => {
+    readbackCalls += 1;
+    assert.equal(savedIntent.id, id);
+    assert.equal(submission.remoteId, remoteId);
+    return {
+      available: true, visible: true, verified: false, remoteId,
+      verificationStatus: 'quarantined',
+      profileListed: true, renderedListed: true,
+      profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
+      evidence: 'exact-rendered-public-profile-post-visible-without-green-badge'
+    };
+  };
+
+  const result = await engine.runHeartbeat({
+    runId: 'recover-old-quarantined-visible-post',
+    leaseMs: 60_000,
+    jobs: [oldJob],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.resolution.reason, 'public-readback-confirmed');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(readbackCalls, 1);
+  assert.equal(submitCalls, 0);
+});
+
 test('fresh public comments run before a held notification-reply readback recovery', async () => {
   const now = '2026-12-13T15:15:00.000Z';
   const h = createHarness({ now, visibleIds: ['fresh-comment'] });
