@@ -1,3 +1,10 @@
+## 2026-12-28T23:28:12Z UTC — third validation failure triage: duplicate visible-action report rows
+
+- The latest offline CPU-profile job ran 120 heartbeat-reporting tests: 119 passed, one failed. The remaining failure is the visible-but-unverified action list returning two rows for one stable action ID (submission event plus its later public-readback event). Publication counts are already deduplicated correctly; this is a report-list deduplication defect.
+- The same run confirms the prior corrections: API-only post profile data is no longer treated as rendered public visibility; exact rendered-profile listing without a badge counts as published; missing badge metadata does not fail the heartbeat; the challenge and research offline regression suite passed; first-pass writing passed.
+- Planned repair: deduplicate `visibleButUnverifiedActions` by stable action ID, retaining the latest exact readback event. Preserve separate event-level audit history in `publicActionReadbacks`. Do not change publication status, badge requirements, retry rules or resource limits.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook content, secret, model assignment, account settings or public-action state changed. No manual heartbeat, challenge replay, merge, release or deployment occurred.
+
 ## 2026-12-28T23:21:50.526Z UTC — challenge failure diagnosis before solver change
 
 - Reviewed the exact saved challenge-learning records for the 17:45 and 22:15 natural comment actions using two parameterised, read-only D1 queries (12 rows read in total across the targeted challenge/learning lookups; zero rows written). These queries are diagnostic only, not heartbeat evidence.
