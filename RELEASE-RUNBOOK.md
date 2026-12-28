@@ -1,3 +1,10 @@
+## 2026-12-28T23:41:02Z UTC — post-change audit: rendered visibility restored
+
+- Restored the report-level post visibility predicate to require exact rendered profile evidence: `profileListed === true`, `renderedListed === true`, and one of the approved rendered profile sources. This confirms the post is actually present on the public page.
+- Green Verified badge evidence is not required to count the rendered-visible post as published. It remains required only for the separate verified metrics. API-only profile responses and a badge without the correct public listing relation remain insufficient.
+- The two CPU-profile failures are directly covered by the existing API-only and badge-without-listing tests; the badge-free rendered post regression remains unchanged. Fresh exact-head CI is required.
+- No production action, database write, live challenge, manual heartbeat, release, merge or deployment was performed.
+
 ## 2026-12-28T23:39:06Z UTC — post-visibility predicate mismatch found in final CPU-profile run
 
 - The latest offline CPU-profile job ran 120 heartbeat-reporting tests: 118 passed, two failed. Both failures traced to a source/test mismatch in `hasExactPublicListing`: the source still treated `profileListed=true` alone as a publicly visible post, despite the regression contract requiring the rendered public-profile posts tab as proof of what the user can actually see.
