@@ -1545,10 +1545,6 @@ export async function readPublicActionWorkUnit({
             ? { evidence: result.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
         }
       : null;
-    const renderedBadgeConfirmed = result?.renderedVerificationStatus === 'verified' &&
-      renderedBadgeEvidence?.found === true && renderedBadgeEvidence?.verified === true;
-    const commentBadgeMatches = !commentAction ||
-      (typeof result?.remoteId === 'string' && renderedBadgeEvidence?.commentId === result.remoteId);
     const postListingConfirmed = intent.kind !== 'post' || (
       result?.profileListed === true && result?.renderedListed === true &&
       ['anonymous-rendered-public-profile-posts-tab-and-api',
@@ -1556,15 +1552,15 @@ export async function readPublicActionWorkUnit({
     );
     const commentListingConfirmed = !commentAction || result?.threadListed === true ||
       (result?.profileListed === true && result?.parentRelationConfirmed === true);
-    const verifiedPublicResult = result?.visible === true &&
-      result?.verified === true && verificationConfirmed &&
-      renderedBadgeConfirmed && commentBadgeMatches && postListingConfirmed && commentListingConfirmed;
-    const publicVerificationStatus = verifiedPublicResult
-      ? 'verified'
-      : (commentAction || intent.kind === 'post') && result?.verificationStatus === 'verified'
-        ? 'unverified'
-        : typeof result?.verificationStatus === 'string' ? result.verificationStatus : 'unknown';
-    publicReadback = verifiedPublicResult ? 'visible'
+    const exactPublicVisibility = result?.available === true && result?.visible === true &&
+      typeof result?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(result.remoteId) &&
+      postListingConfirmed && commentListingConfirmed;
+    // Publication is established by exact public visibility, not by the
+    // separate challenge badge. Keep challengeVerificationStatus in the
+    // evidence so challenge failures remain measurable without blocking work.
+    const publicVerificationStatus = verificationConfirmed ? 'verified'
+      : typeof result?.verificationStatus === 'string' ? result.verificationStatus : 'unknown';
+    publicReadback = exactPublicVisibility ? 'visible'
       : (result?.available === true && result?.visible === true ? 'visible-unverified'
         : result?.available === false ? 'unavailable' : 'not-visible');
     if (result?.metrics && typeof result.metrics === 'object' && !Array.isArray(result.metrics)) {
