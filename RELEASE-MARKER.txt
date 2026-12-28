@@ -1,3 +1,9 @@
+## 2026-12-28T01:55:01.368Z — repair current Worker deployment preflight response parsing
+
+The controlled release preflight now follows Cloudflare's documented deployments response envelope (`result.deployments`) and uses the first list entry, which Cloudflare documents as the latest deployment actively serving traffic. It requires that exact latest deployment to contain one version at 100% and a valid `created_on` timestamp. It must fail closed rather than choose an older deployment. Regression coverage includes the actual response shape, latest-first ordering, and rejection of split latest traffic. No CPU threshold, sample count, Free/D1 reserve, artifact, Workflow, Cron or promotion gate is relaxed. The owner-merged marker triggers the existing controlled release workflow; it does not authorize a manual upload or bypass.
+
+---
+
 ## 2026-12-28T01:39:39Z — owner-approved Option A: CPU gate follows current production deployment
 
 **Policy:** retain the full 96/96 natural Cron history as immutable audit evidence. Apply strict below-10-ms Cron p95 and maximum only to samples scheduled at or after the latest exact 100%-traffic production deployment timestamp, including subsequent deployments. Historical samples from retired Worker versions remain visible but do not block current release CPU acceptance.
