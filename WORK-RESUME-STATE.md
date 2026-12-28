@@ -1,3 +1,13 @@
+# Current resume checkpoint — 2026-12-28T01:55:01.368Z
+
+- Release #741 failed closed before CPU verification, upload, staging, Workflow mutation or traffic change because the new preflight read the Cloudflare deployments API envelope incorrectly.
+- Cloudflare OpenAPI and a fresh read-only API response confirmed `result.deployments`, with the first item explicitly being the latest deployment actively serving traffic. Current production remains Worker v479, version `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8`, deployment `a88aeabd-1398-4ce9-a708-3793adf375f2`, 100% traffic.
+- New candidate branch: `fix/rusty-current-worker-deployment-envelope-20261228`. It validates `result.deployments`, selects only element 0, and fails closed unless the latest deployment has exactly one version at 100% and a valid timestamp. A regression test proves correct first-entry selection and rejection of split traffic even when older deployments show 100%.
+- The candidate also updates the release marker so its owner-merge will trigger the existing controlled workflow. Run exact-head Source CI, first-pass writing, fast feedback, offline verification and offline CPU profile; merge only after all pass. No manual release dispatch or direct upload.
+- No production Worker, D1/KV, Cron, Workflow or Moltbook public activity was changed by release #741 or this repair.
+
+---
+
 # Current resume checkpoint — 2026-12-28T01:54:12.641Z
 
 - Release #741 failed closed before CPU verification, upload, staging, Workflow mutation or traffic change. Exact Cloudflare D1 reserve checks passed.
