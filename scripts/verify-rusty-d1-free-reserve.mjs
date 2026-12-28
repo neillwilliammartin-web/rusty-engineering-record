@@ -865,8 +865,8 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   });
   // Cloudflare may expose only Workflow-level analytics for this account.
   // Missing or sampled per-step CPU telemetry is NOT AVAILABLE, not a measured
-  // CPU regression. Keep Cron CPU p95/max, Workflow failure outcomes and
-  // account-wide Free reserve checks mandatory. When complete unsampled
+  // CPU regression. Workflow failure outcomes and account-wide Free reserves
+  // remain mandatory; historical Cron CPU is diagnostic only. When complete unsampled
   // STEP_SUCCESS samples exist, readWorkflowStepCpu still enforces the
   // existing per-step p95 and max thresholds.
   requireCondition(Array.isArray(cpuGroups),
