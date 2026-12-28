@@ -1,3 +1,10 @@
+# Current resume checkpoint — 2026-12-28T01:41:14Z
+
+- PR #1511 title now carries the required `[Owner-approved release lifecycle]` marker, matching the explicit Option A approval. The first re-run still used the pre-edit title from its original event payload and failed the protected-workflow parity guard; it did not reach build or deployment.
+- A fresh exact-head synchronization is being triggered after the title change so the guard evaluates the approved title. Keep PR #1511 unmerged until exact-head CI, fast feedback, writing regression and offline CPU profile pass.
+
+---
+
 # Current resume checkpoint — 2026-12-28T01:39:39Z
 
 ## Approved Option A implemented in PR #1511
