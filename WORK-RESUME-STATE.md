@@ -1,3 +1,12 @@
+## 2026-12-28T23:15:17.643Z UTC — remaining CPU-profile assertion is a case-sensitive wording mismatch
+
+- **Evidence:** the notification-reply summary now correctly reports `1` publicly visible/published and `0` verified; the recorded-counts section correctly reports `notification replies confirmed: 1`.
+- **Failure cause:** the existing test still expected the capitalised phrase `Notification replies confirmed: 1`, while the formatter emits the recorded metric in lower case. The separate summary already asserts the public-visible and badge-verified split.
+- **Decision:** correct the assertion to match the existing recorded-count wording; do not alter report semantics or add redundant text.
+- **No production changes:** test-only correction, candidate branch only.
+
+---
+
 ## 2026-12-28T23:14:24.090Z UTC — notification reply badge count corrected separately from publication
 
 - **CI evidence:** latest CPU-profile reporting tests found the notification reply summary printed `Verified: 1` by reusing `notificationRepliesConfirmed`, even though the exact public comment was visible and the rendered green badge was not confirmed.
