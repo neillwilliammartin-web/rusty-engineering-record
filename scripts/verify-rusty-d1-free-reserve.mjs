@@ -731,11 +731,9 @@ async function recoverScheduledCpuSlotFromObservability(fetchImpl, headers, acco
           filters: [
             { key: '$metadata.service', operation: 'eq', type: 'string', value: EXPECTED_WORKER_SCRIPT_NAME },
             { key: '$metadata.origin', operation: 'eq', type: 'string', value: 'scheduled' },
-            { key: 'event', operation: 'eq', type: 'string', value: 'rusty-workflow-instance-started' },
-            { key: 'heartbeatId', operation: 'eq', type: 'string', value: heartbeatId },
-            { key: 'workflowInstanceId', operation: 'eq', type: 'string', value: heartbeatId },
-            { key: 'workflowName', operation: 'eq', type: 'string', value: EXPECTED_WORKFLOW_NAME },
-            { key: 'cron', operation: 'eq', type: 'string', value: EXPECTED_CRON_SCHEDULE }
+            // Cloudflare exposes the structured Workflow-start event beneath source;
+            // root-level heartbeatId does not target this field and can scan the whole window.
+            { key: 'source.heartbeatId', operation: 'eq', type: 'string', value: heartbeatId }
           ],
           filterCombination: 'and'
         }
