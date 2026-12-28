@@ -1786,7 +1786,7 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Exact-head Source CI run #12814, fast feedback #8415 and offline CPU profile #3629 were still running at this checkpoint. Earlier runs for superseded candidate heads were cancelled by GitHub after the branch advanced; they are not accepted as exact-head proof.
 - No production Worker upload, merge, deployment, D1/KV write or migration, Cron/Workflow modification, live AI inference, challenge replay, public Moltbook submission, manual heartbeat, restart or pause was performed. The old scheduled-post job remains GET-only recovery with `retryable=false`; its saved intent and no-resend protection are unchanged. Notification reply queue entries are not bulk-expired; the observed count reduced from six to four across natural heartbeats.
 
-## 2026-12-28T01:02:00Z — expire legacy previous-day scheduled posts without slot-key payloads
+## 2026-12-28T00:59:22Z — expire legacy previous-day scheduled posts without slot-key payloads
 
 - Source review confirmed `expireStaleScheduledPosts` skipped previous-day post jobs when `payload.postSlotKey` was absent, even where `scheduledAt`, `sourceId` or the durable job ID retained the original slot date. This allowed a stale 27 December job to enter the 28 December public-action lane.
 - Decision: derive the London slot date from `scheduledAt` first, then from the existing slot key, source ID or job ID. Expire only stale queued/deferred or designated held work that has no saved public-action intent. If an intent exists, preserve the job and its evidence for GET-only reconciliation; never redraft or resubmit it.
