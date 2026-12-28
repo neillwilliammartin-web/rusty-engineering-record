@@ -1,3 +1,13 @@
+## 2026-12-28T23:50:00.896Z UTC — pre-fix audit: API-only post listing must remain uncertain
+
+- Exact candidate head reviewed: `069cdbc69a11b7904786745f7d91a369fddf91a8`.
+- The latest Source CI and offline CPU profile both exposed the same stale-recovery regression: a post fixture with `profileListed: true`, `renderedListed: false`, and source `public-profile-api-only-fallback` was reconciled instead of remaining held. The Source CI test run had 83/84 passing.
+- Re-read the exact test and `publicReadbackState` implementation. Comment actions require exact public listing proof, but the post branch currently falls through to generic authoritative API visibility. This contradicts the runbook rule that posts require an exact rendered public-profile posts-tab listing.
+- Planned narrow fix: for post intents require `profileListed === true`, `renderedListed === true`, and an approved rendered public-profile-posts-tab source. A rendered post listing still counts as published without a green badge. API-only records remain uncertain/held and GET-only. Do not alter comment proof, follow proof, challenge handling, quotas or public-action pacing.
+- No production deployment, public write, D1/KV mutation, manual heartbeat, challenge replay, resource/cap change, secret change, merge or release trigger occurred.
+
+---
+
 ## 2026-12-29T00:14:10Z UTC — post-change audit: stale recovery GET is explicitly one-shot
 
 - Changed the stale-action selector to re-read every terminal uncertain action until its evidence carries `staleRecoveryReadback:true`. This includes old API-only/incomplete evidence from the original attempt, not just completely missing evidence.
