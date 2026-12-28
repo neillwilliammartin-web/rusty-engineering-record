@@ -806,9 +806,9 @@ export function buildHeartbeatReport({
         : event.type === 'public-action-held' || visible ? 'public-action-held' : 'public-action-attempted',
       description: visible
         ? 'Public ' + event.details.actionKind + ' action ' + event.details.actionId +
-          ' is visible, but a rendered green Verified badge is not confirmed.'
+          ' is publicly visible; green-badge metadata is not confirmed.'
         : 'Public ' + event.details.actionKind + ' action ' + event.details.actionId +
-          ' has no confirmed rendered green Verified badge; public success is not claimed.',
+          ' has no exact public listing; publication is not confirmed.',
       details: {
         ...event.details,
         publicVerificationStatus: visible ? 'unverified' : 'unknown',
@@ -1205,7 +1205,7 @@ export function buildHeartbeatReport({
   const descriptions = actionEvents
     .filter((event) => ['worker-step-finished', 'research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed', 'public-action-confirmed', 'public-action-held', 'public-action-readback-updated', 'error-detected', 'notification-inbox-unavailable', 'profile-check-unavailable', 'worker-step-failed', 'research-profile-failed', 'research-profile-execution-failed'].includes(event.type))
     .map((event) => event.type === 'public-action-held' && publicVisible(event) && !verificationConfirmed(event)
-      ? 'A public action is visible on Moltbook, but the green Verified badge has not been confirmed.'
+      ? 'A public action is visible on Moltbook; green-badge metadata is separate.'
       : event.description);
   const scheduledWakes = buildScheduledWakeSummaries(normalizedEvents);
   const latestWorkflowSummary = normalizedEvents.slice().reverse()
@@ -1640,7 +1640,7 @@ export function buildHeartbeatReport({
     .map(event => ({
       at: event.at,
       description: cleanLine(event.description) ??
-        'A public action is visible on Moltbook, but the green Verified badge has not been confirmed.',
+        'A public action is visible on Moltbook; green-badge metadata is separate.',
       actionKind: cleanLine(event.details?.actionKind),
       actionId: cleanLine(event.details?.actionId),
       publicReadbackStatus: cleanLine(event.details?.publicReadbackStatus),
