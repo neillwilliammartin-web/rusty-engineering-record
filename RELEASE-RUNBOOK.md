@@ -1,3 +1,9 @@
+## 2026-12-28T01:55:01.368Z — current Worker deployment identity lookup
+
+The Cloudflare `GET /accounts/{account_id}/workers/scripts/{script_name}/deployments` response stores its list at `result.deployments`. Cloudflare documents that the first item is the latest deployment actively serving traffic. Before CPU acceptance, validate that this property is a non-empty array and inspect only index 0. Require exactly one version at 100%, a non-empty version ID, and a valid `created_on` timestamp. Do not sort the first page or select an older deployment if the latest entry is ambiguous or split; fail closed. Keep the deployment API read-only and preserve every other release gate.
+
+---
+
 ## 2026-12-27T12:40:50.195Z UTC — PR #1498 released as Worker v477; natural acceptance pending
 
 - PR #1498 merged exact tested head `6a79ae372775969325f238781db4a1b2ad461c19` into base `a4ad9c43f4db154d837fd7ccbad7368f848efa5b`; merge SHA `74826fcd114089ceed6db9891286edf7d74e262a`. Source CI 2,508/2,508; fast feedback 2,377/2,377; focused regressions 192/192; release approval 11/11; writing, offline verification and offline CPU profile all PASS.
