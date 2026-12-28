@@ -3520,6 +3520,11 @@ test('a budget-deferred Profile B RSS feed stops same-wake research but does not
   assert.equal(outcome.envelope.phase, 'complete');
   assert.ok(outcome.envelope.completedWorkUnitKeys.includes('rss-feed:b:federal-reserve-press'));
   assert.equal(outcome.envelope.completedWorkUnitKeys.includes('rss-feed:b:sec-press-releases'), false);
+  const reportEvent = calls.repository.events.find(event => event.type === 'heartbeat-report-updated');
+  assert.equal(reportEvent.details.workflowSummary.researchPhaseCheckpointed, true);
+  assert.ok(calls.repository.reports[0].pendingWork.some(item =>
+    item.includes('was safely deferred by its request budget') &&
+    item.includes('b:federal-reserve-press')));
   assert.equal(workflowHeartbeatReportStatus(outcome, outcome.envelope, outcome.heartbeatCompletionStatus), 'completed-with-holds');
 });
 
@@ -3558,6 +3563,11 @@ test('a budget-deferred Profile B discovery source stops same-wake research but 
   assert.equal(outcome.envelope.completedWorkUnitKeys.includes(
     'discussion-discovery:discussion-discovery:' + heartbeatId
   ), false, 'the deferred discovery scan must not be finalised in the same heartbeat');
+  const reportEvent = calls.repository.events.find(event => event.type === 'heartbeat-report-updated');
+  assert.equal(reportEvent.details.workflowSummary.researchPhaseCheckpointed, true);
+  assert.ok(calls.repository.reports[0].pendingWork.some(item =>
+    item.includes('was safely deferred by its request budget') &&
+    item.includes(heartbeatId + ':posts:new')));
   assert.equal(workflowHeartbeatReportStatus(outcome, outcome.envelope, outcome.heartbeatCompletionStatus), 'completed-with-holds');
 });
 
