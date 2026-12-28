@@ -1,3 +1,11 @@
+## 2026-12-28T23:32:40Z UTC — final report-test fixture diagnosis
+
+- The latest candidate offline CPU-profile job ran 120 heartbeat-reporting tests: 119 passed, one failed. The remaining failure is not the badge/publication logic: the badge-free visible-post test also marked the shared daily comment allowance as fully used but omitted the required 50/50 per-action public visibility proof. The daily-capacity safety gate correctly returned FAIL.
+- Correct the fixture to provide the already-defined complete capacity proof (`publiclyVisible=50`, `heldOrInvisible=0`) so the test isolates the intended condition: one exact rendered-profile post listing with no green badge counts as published, while badge verification remains zero.
+- Keep the daily capacity fail-closed tests unchanged. No weakening of the 50/day shared cap or its per-action readback requirement.
+- Exact challenge first-pass, offline verification and first-pass writing checks passed on the preceding candidate; the full Source CI/fast-feedback runs were cancelled by newer exact-head updates. Re-run all checks after this fixture correction.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook content, secrets, model assignment, resource limits, manual heartbeat, challenge replay, merge, release or deployment occurred.
+
 ## 2026-12-28T23:24:26Z UTC — pre-change audit: consolidated-candidate CI findings
 
 - Reviewed the latest exact-head CI results for PR #1552 (`0c23376ec576c7c183403a69cb8846c17a087527`). First-pass writing passed. Offline challenge verification failed one fixture; CPU profile failed the same focused heartbeat-reporting regression. Source CI and fast feedback were still queued at the time of review.
