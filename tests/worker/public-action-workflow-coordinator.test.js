@@ -2733,7 +2733,7 @@ test('a held job with a definitive not-visible outcome closes its marker without
 });
 
 
-test('legacy terminal visible outcome without rendered badge proof is rechecked GET-only', async () => {
+test('legacy terminal visible outcome without rendered badge proof stays published without another GET', async () => {
   const step = durableStep();
   const calls = [];
   const legacyJob = { ...job, state: 'running' };
@@ -2812,11 +2812,9 @@ test('legacy terminal visible outcome without rendered badge proof is rechecked 
 
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.job.state, 'completed');
-  assert.equal(result.readbackPerformed, true);
+  assert.equal(result.readbackPerformed, false);
   assert.equal(result.readbackOnlyRecovery, true);
   assert.deepEqual(calls, [
-    ['GET', actionId],
-    ['record-outcome', 'visible'],
     ['update-job', 'completed', 'public-readback-confirmed-during-recovery']
   ]);
 });
