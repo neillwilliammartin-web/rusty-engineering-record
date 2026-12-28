@@ -1847,13 +1847,20 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   const missingSlotMinute = Math.floor(Date.parse(fullCpuGroups[7].scheduledDatetime) / 60_000);
   graphqlQueries.length = 0;
   retryDelays.length = 0;
+  const recoveryAuthLog = [];
   const recovered = await runCloudflareFreeReserveCheck({
-    token: 'test-token',
+    token: 'deployment-token',
+    analyticsToken: 'analytics-read-token',
     accountId: 'test-account',
-    fetchImpl: makeFetch({ omitSlotMinute: missingSlotMinute }),
+    fetchImpl: makeFetch({ omitSlotMinute: missingSlotMinute, authLog: recoveryAuthLog }),
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
   });
+  assert.ok(recoveryAuthLog.filter(entry => entry.url.endsWith('/graphql'))
+    .every(entry => entry.authorization === 'Bearer analytics-read-token'),
+    'targeted recovery GraphQL reads must also use the separate analytics token');
+  assert.ok(recoveryAuthLog.filter(entry => !entry.url.endsWith('/graphql'))
+    .every(entry => entry.authorization === 'Bearer deployment-token'));
   assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 3);
   assert.deepEqual(retryDelays, []);
   assert.equal(recovered.scheduledCpuSampleCount, 96);

@@ -619,7 +619,7 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, analyticsHeaders,
         : SCHEDULED_CPU_ANALYTICS_QUERY;
       const lookupResponse = await requestCloudflareJson(fetchImpl, url, {
         method: 'POST',
-        headers,
+        headers: analyticsHeaders,
         body: JSON.stringify({
           query: lookupQuery,
           variables: {

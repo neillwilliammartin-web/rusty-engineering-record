@@ -2090,3 +2090,8 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - The release verifier now requires `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN` and uses it for every GraphQL analytics request only. The existing `CLOUDFLARE_API_TOKEN` remains responsible for Worker settings, Workflow, deployment and D1 REST operations. The workflow fails before staging if the new secret is absent.
 - Verifier-only script changes are excluded from the automatic production-release path; this PR does not alter `RELEASE-MARKER.txt` and cannot deploy. The token is not created, printed, copied or moved by this change. Owner must supply an account-scoped Account Analytics: Read secret before a separate marker PR can run.
 - All 96/96, current-version below-10-ms CPU, offline CPU profile, Free/D1 reserve, no-write/migration, staging, Workflow, binding, Cron and 100% traffic gates remain unchanged.
+
+## 2026-12-28T02:35:36.987Z — fix the targeted helper's stale header variable
+
+- Exact-head Source CI on the analytics-credential PR found one implementation error: `recoverMissingScheduledCpuSlots` had been renamed to accept `analyticsHeaders`, but its fetch options still referenced the old undefined `headers` variable. The full suite reported 2,533 passed and one failure at that line; all earlier checks remained safe and no production action occurred.
+- Correct the targeted GraphQL request to use `analyticsHeaders`, and extend regression coverage to assert that both normal and targeted GraphQL reads use the analytics token while REST reads continue using the deployment token.

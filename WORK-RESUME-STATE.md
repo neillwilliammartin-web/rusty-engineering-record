@@ -1,4 +1,11 @@
-# Current resume checkpoint — 2026-12-28T02:33:53.103Z
+# Current resume checkpoint — 2026-12-28T02:35:36.987Z
+
+- PR #1530 exact-head Source CI found one failure: `recoverMissingScheduledCpuSlots` still referenced the old undefined `headers` variable after its parameter was renamed to `analyticsHeaders`. 2,533 tests passed; one failed. The failure was confined to offline validation; no upload or production action occurred.
+- The targeted helper now uses `analyticsHeaders`. Regression coverage also asserts that targeted GraphQL requests use the analytics token and REST requests retain the deployment token.
+- Re-run exact-head Source CI, fast PR feedback, first-pass writing and offline CPU profile. Do not merge until all pass. The new analytics secret is still owner-provided; never print or request it in chat.
+- No RELEASE-MARKER change; this PR cannot deploy. Production remains v479 / 100%.
+
+---
 
 - PR #1530 now wires a distinct account-scoped read-only `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN` into all GraphQL analytics reads. The existing `CLOUDFLARE_API_TOKEN` remains in use for Worker settings, Workflow, deployment and D1 REST operations.
 - The workflow fails closed before staging if the analytics secret is missing. Verifier-only changes are excluded from the automatic production release path; no release marker is changed in this PR.
