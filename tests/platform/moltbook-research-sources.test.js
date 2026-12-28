@@ -360,6 +360,42 @@ test('Profile B runs all seven protected discovery sources on every wake', async
   assert.equal(result.diagnostics.sources.filter(source => source.status === 'available').length, 7);
 });
 
+test('Profile B durable discovery uses one single-attempt request for each of its seven protected sources', async () => {
+  const feedCalls = [];
+  const searchCalls = [];
+  const client = {
+    async getPublicPostsOnce(options) {
+      feedCalls.push(options);
+      return { posts: [] };
+    },
+    async getPublicPosts() { throw new Error('Profile B must not use the retrying public-feed method'); },
+    async searchOnce(query, options) {
+      searchCalls.push({ query, options });
+      return { posts: [] };
+    },
+    async search() { throw new Error('Profile B must not use the retrying search method'); },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
+  const plan = planDiscussionDiscoverySources({
+    now: '2026-12-21T00:45:00.000Z', workProfile: 'b', hasSearch: true
+  });
+  assert.equal(plan.length, 7);
+  const results = [];
+  for (const source of plan) {
+    results.push(await sources.readDiscussionDiscoverySourceWorkUnit({
+      source, limit: 50, workProfile: 'b', allowSearches: true
+    }));
+  }
+  assert.equal(feedCalls.length, 5, 'three global feeds and two community feeds each use one GET');
+  assert.equal(searchCalls.length, 2, 'both protected searches each use one GET');
+  assert.equal(results.length, 7);
+  assert.ok(results.every(result => result.status === 'available'));
+  assert.deepEqual(results.map(result => result.sourceId), plan.map(source => source.sourceId));
+});
+
 test('broad human-interest searches retain fresh posts outside configured technical interests', async () => {
   const calls = [];
   const everydayPost = {
