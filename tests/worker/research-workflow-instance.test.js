@@ -2673,7 +2673,7 @@ test('Profile B makes a comment-only continuation after its first public write w
         job: { id: actionId, kind: first ? 'notification-reply' : 'thread-participation', state: 'completed' },
         resolution: { state: 'visible', retryable: false, reason: 'public-thread-listing-confirmed' },
         publicReadback: 'visible',
-        publicVerificationStatus: 'pending',
+        publicVerificationStatus: 'unverified',
         publicReadbackEvidence: publicEvidence(first ? 'remote-first-comment' : 'remote-second-comment'),
         heartbeatState,
         pendingHeartbeatCompletion,
