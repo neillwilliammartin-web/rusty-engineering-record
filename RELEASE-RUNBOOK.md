@@ -566,3 +566,8 @@ Changes to `scripts/verify-rusty-d1-free-reserve.mjs` or `tests/scripts/verify-r
 
 ---
 
+
+
+## 2026-12-28T02:33:53.103Z — separate Cloudflare analytics credential
+
+The controlled release requires two distinct GitHub Actions secrets. `CLOUDFLARE_API_TOKEN` retains the existing deployment/Worker/D1/Workflow REST permissions. `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN` must be a separate token scoped to the Rusty account with **Account Analytics: Read** only; it is used exclusively for GraphQL analytics. Do not paste either token into chat or logs. If the analytics secret is absent, the pre-upload reserve gate fails closed. Changes to the reserve verifier itself are excluded from the automatic release path; after the secret is confirmed, use a separate owner-approved release-marker PR.

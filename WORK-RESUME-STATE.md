@@ -1,4 +1,12 @@
-# Current resume checkpoint — 2026-12-28T02:32:45.434Z
+# Current resume checkpoint — 2026-12-28T02:33:53.103Z
+
+- PR #1530 now wires a distinct account-scoped read-only `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN` into all GraphQL analytics reads. The existing `CLOUDFLARE_API_TOKEN` remains in use for Worker settings, Workflow, deployment and D1 REST operations.
+- The workflow fails closed before staging if the analytics secret is missing. Verifier-only changes are excluded from the automatic production release path; no release marker is changed in this PR.
+- Owner action required if not already present: add GitHub Actions secret `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN` using a separate token with Account Analytics: Read scoped to the Rusty account. Do not send the token in chat. After the secret is present and PR checks pass, merge the wiring PR, then use a separate marker PR for the normal controlled release.
+- Preserve 96/96 natural Cron history, current-version CPU below 10 ms, offline CPU profile, Cloudflare Free/D1 reserves, no-write/migration, staging, Workflow, binding, Cron and 100% traffic gates.
+- Production remains v479 / 100%; no upload, staging activation, Workflow mutation, Cron change, D1/KV write or public Moltbook action.
+
+---
 
 - PR #1530 is the single owner-approved candidate for separating Cloudflare analytics and deployment credentials. It contains test-first regressions; the implementation is not yet added, so the expected first CI run should expose the missing wiring.
 - New secret name: CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN. It must be a separate account-scoped token with Account Analytics: Read only. Keep CLOUDFLARE_API_TOKEN for REST deployment, Worker settings, Workflow and D1 operations. Never paste either token into chat or logs.

@@ -2083,3 +2083,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Release #745 showed the one-minute datetime fallback also returned zero rows from GitHub Actions, while the connected Cloudflare read still returned the missing historical record. This is now a credential/request-path visibility discrepancy, not a query-filter or HTTP-cache problem.
 - Add regression coverage before implementation: the CLI must require and trim `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN`; GraphQL reads must use that separate token; Worker settings and Workflow REST reads must continue using `CLOUDFLARE_API_TOKEN`; and verifier-only changes must not trigger a production release.
 - The analytics token is read-only and account-scoped. Do not create, print, copy or move credentials. Do not change the 96/96 gate, current-version CPU threshold, offline profile, D1/Free reserve or any deployment gate.
+
+## 2026-12-28T02:33:53.103Z — separate account analytics credential wired
+
+- Release #745 proved that changing the bounded query filter does not recover the missing historical row through the GitHub Actions credential, while the independent Cloudflare read can see it. Cache status was DYNAMIC. The next fix separates analytics read access from deployment permissions.
+- The release verifier now requires `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN` and uses it for every GraphQL analytics request only. The existing `CLOUDFLARE_API_TOKEN` remains responsible for Worker settings, Workflow, deployment and D1 REST operations. The workflow fails before staging if the new secret is absent.
+- Verifier-only script changes are excluded from the automatic production-release path; this PR does not alter `RELEASE-MARKER.txt` and cannot deploy. The token is not created, printed, copied or moved by this change. Owner must supply an account-scoped Account Analytics: Read secret before a separate marker PR can run.
+- All 96/96, current-version below-10-ms CPU, offline CPU profile, Free/D1 reserve, no-write/migration, staging, Workflow, binding, Cron and 100% traffic gates remain unchanged.
