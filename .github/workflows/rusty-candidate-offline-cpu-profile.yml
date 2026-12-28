@@ -27,6 +27,11 @@ on:
       - 'tests/platform/moltbook-verification.test.js'
       - 'src/platform/moltbook-research-sources.js'
       - 'tests/platform/moltbook-research-sources.test.js'
+      - 'src/platform/moltbook-read-client.js'
+      - 'tests/platform/moltbook-read-client.test.js'
+      - 'src/persistence/d1-heartbeat-runtime.js'
+      - 'tests/persistence/d1-heartbeat-runtime.test.js'
+      - 'tests/application/community-action-executor.test.js'
       - 'tests/worker/runtime-factory.test.js'
       - 'src/worker/research-workflow-entrypoint.js'
       - 'src/worker/index.js'
@@ -157,6 +162,10 @@ jobs:
           tests/research/due-joined-conversations.test.js \
           tests/research/discussion-discovery-context.test.js \
           tests/unit/heartbeat-engine.test.js \
+          tests/persistence/d1-heartbeat-runtime.test.js \
+          tests/application/community-action-executor.test.js \
+          tests/platform/moltbook-read-client.test.js \
+          tests/platform/moltbook-research-sources.test.js \
           tests/worker/runtime-factory.test.js
           do
           test_name="${test_file##*/}"
