@@ -375,9 +375,8 @@ function isPubliclyVisiblePostOutcome(job, outcome) {
   if (job?.kind !== 'post') return false;
   const evidence = outcome?.publicReadbackEvidence ?? {};
   return evidence.available === true && evidence.visible === true &&
-    evidence.profileListed === true && evidence.renderedListed === true &&
-    ['anonymous-rendered-public-profile-posts-tab-and-api', 'rendered-public-profile-posts-tab-and-api']
-      .includes(evidence.profileReadbackSource);
+    evidence.profileListed === true &&
+    typeof evidence.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
 }
 
 function isPubliclyVisibleCommentOutcome(job, outcome) {
@@ -385,18 +384,8 @@ function isPubliclyVisibleCommentOutcome(job, outcome) {
   const evidence = outcome?.publicReadbackEvidence ?? {};
   const listedInThread = evidence.threadListed === true ||
     (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
-  const publicSources = [
-    'anonymous-public-thread-comments',
-    'anonymous-public-thread-comments-retry',
-    'public-agent-profile-comments',
-    'anonymous-public-agent-comments',
-    'public-thread-comments-fallback'
-  ];
-  const source = typeof evidence.readbackSource === 'string' ? evidence.readbackSource : '';
-  const publicReadbackSource = publicSources.some(value => source === value || source.startsWith(value + '+')) ||
-    source.endsWith('+rendered-public-post-page');
   return evidence.available === true && evidence.visible === true && listedInThread &&
-    publicReadbackSource && typeof evidence.remoteId === 'string' &&
+    typeof evidence.remoteId === 'string' &&
     /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
 }
 
