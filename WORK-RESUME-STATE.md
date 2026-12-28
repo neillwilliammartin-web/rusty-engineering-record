@@ -1,4 +1,11 @@
-# Current resume checkpoint — 2026-12-28T02:31:31.655Z
+# Current resume checkpoint — 2026-12-28T02:32:19.768Z
+
+- Release #745 failed closed again: the attempt-2 one-minute datetime query also returned zero rows through the GitHub Actions credential. Independent Cloudflare connector reads still see the historical row. No upload, staging, Workflow, Cron or traffic action occurred; production remains v479 / 100%.
+- The next fix is a separate account-scoped read-only `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN` for all GraphQL analytics reads; retain `CLOUDFLARE_API_TOKEN` for deployment, Worker settings, Workflow and D1 REST operations.
+- Test-first regressions are added for required/trimmed analytics token, GraphQL-vs-REST credential separation, and no automatic release trigger from verifier-only changes. The protected-workflow PR title must start `[Owner-approved release lifecycle]`; no release marker in this PR.
+- Do not create or expose tokens. If the new secret is absent, ask the owner to add it in GitHub Actions secrets. Only after that, create a separate release-marker PR and run the normal controlled release. Keep 96/96, below-10-ms current-version CPU, offline profile, D1/Free reserves and all other gates.
+
+---
 
 - PR #1529 merged. Release #745 passed exact-head Source CI, first-pass writing, fast feedback, offline CPU profile, artifact/proof checks, dry-runs, no-write/migration checks and D1 Free reserve, but failed closed at scheduled CPU completeness.
 - The GitHub Actions path still returns 47/48; all three bounded exact-minute reads (scheduledDatetime, datetime fallback without server-side scriptName, scheduledDatetime) returned 0 Rusty rows. Responses were `DYNAMIC` with no cache age.

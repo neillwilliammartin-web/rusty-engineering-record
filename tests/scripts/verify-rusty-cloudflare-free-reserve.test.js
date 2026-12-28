@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
+import { getCloudflareAccountAnalyticsToken, withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
 import {
   evaluateCloudflareFreeReserve,
   evaluateObservabilityReadBudget,
@@ -12,6 +12,13 @@ import {
 
 const since = '2026-12-22T00:00:00.000Z';
 const until = '2026-12-22T02:30:00.000Z';
+
+test('Cloudflare account analytics token is required and trimmed', () => {
+  assert.equal(getCloudflareAccountAnalyticsToken({
+    CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN: '  read-only-analytics-token  '
+  }), 'read-only-analytics-token');
+  assert.throws(() => getCloudflareAccountAnalyticsToken({}), /CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN is required/u);
+});
 
 
 function naturalCronSlots(from, until) {
@@ -1717,12 +1724,14 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     duplicateTarget = false,
     targetedResponsesByAttempt = null,
     observabilityResponse = null,
-    observabilityHttpStatus = 200
+    observabilityHttpStatus = 200,
+    authLog = []
   } = {}) => {
     const targetedAttemptCounts = new Map();
     const omittedSlots = new Set(omitSlotMinutes ?? (omitSlotMinute == null ? [] : [omitSlotMinute]));
     return async (url, options) => {
       const urlText = String(url);
+      authLog.push({ url: urlText, authorization: options.headers?.Authorization });
       if (urlText.endsWith('/graphql')) {
         const body = JSON.parse(options.body);
         graphqlQueries.push(body);
@@ -1791,14 +1800,23 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     };
   };
 
+  const authLog = [];
   const result = await runCloudflareFreeReserveCheck({
-    token: 'test-token',
+    token: 'deployment-token',
+    analyticsToken: 'analytics-read-token',
     accountId: 'test-account',
-    fetchImpl: makeFetch(),
+    fetchImpl: makeFetch({ authLog }),
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
   });
   assert.equal(graphqlQueries.length, 3);
+  assert.ok(authLog.filter(entry => entry.url.endsWith('/graphql')).length > 0);
+  assert.ok(authLog.filter(entry => entry.url.endsWith('/graphql'))
+    .every(entry => entry.authorization === 'Bearer analytics-read-token'),
+    'all GraphQL analytics reads must use the separate read-only analytics token');
+  assert.ok(authLog.filter(entry => !entry.url.endsWith('/graphql'))
+    .every(entry => entry.authorization === 'Bearer deployment-token'),
+    'Worker settings and Workflow REST reads must retain the deployment token');
   for (const query of graphqlQueries) {
     for (const key of ['start', 'end', 'cpuStart', 'cpuUntil', 'workflowCpuStart']) {
       const value = query.variables?.[key];
