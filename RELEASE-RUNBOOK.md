@@ -1,3 +1,10 @@
+## 2026-12-29T00:14:10Z UTC — post-change audit: stale recovery GET is explicitly one-shot
+
+- Changed the stale-action selector to re-read every terminal uncertain action until its evidence carries `staleRecoveryReadback:true`. This includes old API-only/incomplete evidence from the original attempt, not just completely missing evidence.
+- Every stale-recovery GET now receives a timestamp and the durable one-shot marker. The safe evidence serializer preserves that marker. A thrown or empty GET is converted to an explicit unavailable result with the same marker, so the action is not repeatedly fetched.
+- The exact API-only post regression now gets one fresh GET, remains held/unconfirmed because no rendered profile listing exists, and cannot be resubmitted. The two-action-per-wake cap and no-repeat behaviour are preserved.
+- No production state or public action changed. Exact-head CPU and full Source CI must be rerun.
+
 ## 2026-12-29T00:13:00Z UTC — pre-change audit: stale API-only post has old evidence but no recovery-readback marker
 
 - The latest CPU-profile run still fails `stale recovery does not treat an API-only profile post record as rendered publication`: the action has a saved API-only readback object, so the current selector's `!publicReadbackEvidence` condition excludes it and no fresh GET occurs.
