@@ -79,7 +79,7 @@ test('an already-following response completes the job without counting a new fol
     }
   };
   const result = await executeCommunityActionJob({ job, now, storage, communityActions, jobs: [job] });
-  assert.equal(result.status, 'processed');
+  assert.equal(result.status, 'completed');
   assert.equal(result.job.state, 'completed');
   assert.equal(result.publicWrites, 0);
   assert.equal(result.followsSent, 0);
@@ -190,7 +190,7 @@ test('community executor passes submission verification into readback and persis
   });
 
   assert.deepEqual(readbackSubmission, { ...submitResponse, submittedAt: now }, 'readback must receive the exact submission result plus its accepted timestamp');
-  assert.equal(result.status, 'processed');
+  assert.equal(result.status, 'completed');
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.job.state, 'completed');
