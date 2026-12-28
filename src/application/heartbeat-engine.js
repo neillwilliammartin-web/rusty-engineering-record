@@ -1590,18 +1590,18 @@ export async function readPublicActionWorkUnit({
     // A public profile listing or exact public comment card is enough to
     // establish publication. Rendered green-badge proof remains a separate,
     // stricter signal and must not be required to count a visible item.
-    const postListingConfirmed = intent.kind !== 'post' || result?.profileListed === true;
+    const postListingConfirmed = intent.kind !== 'post' || (
+      result?.profileListed === true && result?.renderedListed === true &&
+      ['anonymous-rendered-public-profile-posts-tab-and-api',
+        'rendered-public-profile-posts-tab-and-api'].includes(result?.profileReadbackSource)
+    );
     const commentListingConfirmed = !commentAction || result?.threadListed === true ||
       (result?.profileListed === true && result?.parentRelationConfirmed === true);
     const exactRenderedCommentVisible = commentAction &&
       renderedBadgeEvidence?.found === true &&
       typeof result?.remoteId === 'string' &&
       renderedBadgeEvidence.commentId === result.remoteId;
-    const verifiedPostListingConfirmed = intent.kind !== 'post' || (
-      result?.profileListed === true && result?.renderedListed === true &&
-      ['anonymous-rendered-public-profile-posts-tab-and-api',
-        'rendered-public-profile-posts-tab-and-api'].includes(result?.profileReadbackSource)
-    );
+    const verifiedPostListingConfirmed = postListingConfirmed;
     const verifiedPublicResult = result?.visible === true &&
       result?.verified === true && verificationConfirmed &&
       renderedBadgeConfirmed && commentBadgeMatches &&
