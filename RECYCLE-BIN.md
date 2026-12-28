@@ -9068,3 +9068,10 @@ No source refs deleted, moved, rewritten or force-updated. No new archive refs c
 - `rusty-heartbeat-report-research-proof-20261213` (#209) is closed unmerged; preserve.
 - `rusty-heartbeat-starvation-fix-20261211` has merged #16, closed-unmerged #15 and #25. Current source tip is eight commits beyond #16 and eleven beyond #15, across workflow, heartbeat engine/scheduler, D1, notification/read clients, research, worker and tests; #25 is closed unmerged at the current tip. Preserve the entire unique tail and all PR histories.
 - No new archive refs proposed; no source refs changed. No synthetic heartbeat, watchdog, D1/KV write, Worker/Workflow action or public Moltbook activity.
+
+
+## 2026-12-28T00:26:43.644Z UTC — post-action classification: heartbeat reliability, report evidence and starvation fixes
+
+- Recorded #23 reliability-fixes and #17 heartbeat-split as merged/exact; preserved no-PR heartbeat-reliability and closed-unmerged #209 report research proof.
+- Preserved the full heartbeat-starvation branch: its current tip has eight commits beyond merged #16 and eleven beyond closed-unmerged #15, while #25 is closed unmerged at the current tip. All workflow, heartbeat, D1, notification, research, worker and test changes remain intact.
+- All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No synthetic heartbeat, watchdog, D1/KV write, Worker/Workflow action or public Moltbook activity.
