@@ -1847,3 +1847,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Review of the latest exact-head run showed two remaining test failures: the initial-discussion output-limit regression still expected 256 tokens on the first attempt, and the scheduled-post critic prompt exceeded its protected 1,800-character allowance because the new discussion-only advisory rule was included for every purpose.
 - Decision: apply 384 tokens only to the initial-discussion first pass; retain 256 for any output-limited repair. Include the advisory critic-category explanation only for `initial-discussion-comment`, leaving the scheduled-post critic prompt and reservation unchanged.
 - This preserves the zero-rewrite live first-pass policy and does not add inference. No production state or public Moltbook activity changed.
+
+## 2026-12-28T01:05:06Z — restore critic-input object separator
+
+- Exact-head source inspection found the discussion-only advisory instruction had lost its trailing comma before the `output` field in the critic input object. This is a syntax defect, not a policy change.
+- Restored the object-property separator. No critic categories, output limits, prompts, queue behaviour or public-action safeguards were changed in this correction.
+- Candidate-only source correction. No production Worker, Workflow, D1/KV, Cron or Moltbook state changed.
