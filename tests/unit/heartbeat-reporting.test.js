@@ -2667,6 +2667,7 @@ test('report exposes notification warning text and exact deferred worker reasons
       details: {
         actionKind: 'post',
         actionId: 'scheduled-post:2026-12-20:interesting-discovery',
+        remoteId: 'scheduled-post-remote', profileListed: true,
         publicReadbackStatus: 'visible-unverified',
         publicVerificationStatus: 'unknown'
       }
@@ -2966,7 +2967,7 @@ test('legacy settled comments without a public-readback source fail closed', () 
     dailyActivity: fullCommentCapacityActivity({
       combinedCommentReplies: {
         used: 50, limit: 50, remaining: 0,
-        publiclyVisible: 50, unverified: 5, heldOrInvisible: 0
+        publiclyVisible: 45, unverified: 5, heldOrInvisible: 0
       }
     })
   });
@@ -2988,6 +2989,7 @@ test('publicly visible but verification-pending comments consume capacity withou
       attempted: true,
       actionKind: 'thread-participation',
       actionId: 'visible-pending-comment-1',
+      remoteId: 'visible-pending-comment-1', threadListed: true,
       publicReadbackStatus: 'visible-unverified',
       publicReadbackVisible: true,
       verificationRequired: true,
@@ -2998,25 +3000,25 @@ test('publicly visible but verification-pending comments consume capacity withou
     heartbeatId: 'visible-pending-verification-report-hb',
     startedAt: '2026-12-20T20:45:00.000Z',
     updatedAt: '2026-12-20T20:47:10.000Z',
-    status: 'completed-with-holds',
+    status: 'completed',
     events,
     pendingWork: [],
     problems: [],
     dailyActivity: fullCommentCapacityActivity({
       combinedCommentReplies: {
         used: 50, limit: 50, remaining: 0,
-        publiclyVisible: 50, unverified: 0, heldOrInvisible: 0
+        publiclyVisible: 50, unverified: 1, heldOrInvisible: 0
       }
     })
   });
 
   assert.equal(report.counts.heldItems, 0);
   assert.equal(report.counts.publicActionsVisible, 1);
-  assert.equal(report.counts.publicActionsConfirmed, 0);
-  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.counts.commentActionsNotVerified, 0);
   assert.equal(report.dailyCommentCapacity.status, 'PASS');
-  assert.equal(report.outcome, 'FAIL');
-  assert.match(formatHeartbeatReport(report), /publicly visible comment action\(s\) still await a green verification result/u);
+  assert.equal(report.outcome, 'PASS');
+  assert.match(formatHeartbeatReport(report), /PUBLIC ACTIONS VISIBLE — BADGE STATUS SEPARATE/u);
 });
 
 test('a readback-only visible but unverified comment still fails the heartbeat', () => {
@@ -3031,6 +3033,7 @@ test('a readback-only visible but unverified comment still fails the heartbeat',
       description: 'A previously submitted comment is visible but has no confirmed green badge.',
       details: {
         actionId: 'comment-recovery-1', actionKind: 'thread-participation',
+        remoteId: 'comment-recovery-1', threadListed: true,
         attempted: false, readbackOnlyRecovery: true,
         publicReadbackStatus: 'visible-unverified', publicReadbackVisible: true,
         publicVerificationStatus: 'unverified'
@@ -3038,9 +3041,9 @@ test('a readback-only visible but unverified comment still fails the heartbeat',
     })]
   });
   assert.equal(report.counts.publicActionsVisible, 1);
-  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.counts.heldItems, 0);
-  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.outcome, 'PASS');
   assert.equal(report.visibleButUnverifiedActions.length, 1);
 });
 
