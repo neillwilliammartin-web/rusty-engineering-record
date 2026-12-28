@@ -1,3 +1,12 @@
+## 2026-12-28T23:58:15Z UTC — pre-change audit: do not weaken rendered-post proof in Workflow projection
+
+- Latest commit `f314e7582dd0ee5d78f9ea721c7273fee74f7572` changed `hasExactPublicListing(post)` back to `profileListed === true` only. This repeats the API-only visibility regression already documented at 23:28 and 23:50.
+- The user's rule is public rendered visibility without a green badge, not API-only metadata. The application engine and heartbeat report require `profileListed`, `renderedListed`, and an approved rendered profile source. The Workflow projection must use the same evidence.
+- Restore the strict rendered-profile condition. Keep the existing positive test for rendered visible/unbadged publication and negative test for API-only listing. Do not relax the API-only safeguard.
+- No production state or public action changed.
+
+---
+
 ## 2026-12-28T23:36:03.652Z UTC — stale recovery must perform one readback for legacy uncertain reservations with no saved evidence
 
 - **Source CI evidence:** the exact rendered public comment-card stale-recovery regression failed because terminal jobs with an uncertain community reservation were excluded from `actionsToRecover` whenever their saved resolution was `uncertain`, even if no public readback evidence had ever been saved.
