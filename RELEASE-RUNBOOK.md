@@ -1,3 +1,12 @@
+## 2026-12-28T10:00:29Z UTC — exact historical Workflow failure blocks CPU analytics after PR #1546
+
+- Release #753 (commit 68a2dc1dc6029482977cffb86f963d339192bcce) passed exact-head source CI, first-pass writing regression, offline CPU profiling, production/staging configuration dry-runs, D1 migration exclusion, and read-only account-wide D1/Free reserve checks.
+- It stopped before candidate upload/staging at the current-production CPU gate. The gate recovered the missing 2026-12-27 07:45 Cron sample from exact Workflow + adaptive Cron evidence (one Cron request, zero errors, 4.576 ms), then rejected the exact 2026-12-28 07:45 Profile B `WORKFLOW_FAILURE` event.
+- PR #1546 had added the 07:45 Workflow instance to the exact historical error allowlist, but that allowlist was only applied to Workflow inventory. It was not passed into the CPU analytics reader, which therefore treated the known historical failure as a new CPU acceptance failure. A second latent mismatch was found: the inventory reader compared a verified historical instance's start time to the currently active production deployment timestamp, even though this incident occurred after that deployment and before the candidate release.
+- Focused repair: pass the exact API-verified historical instance IDs into Workflow CPU analytics; exclude only those exact IDs from successful-instance/per-step CPU statistics while reporting their count separately. Keep every other failed/unknown event fatal. Keep historical errored instances charged at the full 49-step daily reserve estimate. Remove only the invalid comparison against the current deployment timestamp; exact ID, Workflow version, scheduled/start/end times, Profile B, error text, step count and failed-step name remain independently verified.
+- Regression must prove that the exact 07:45 failure is reconciled, 11 other natural instances still meet per-step CPU thresholds, its 49-step reserve charge remains, and an unverified 08:15 failure still fails closed.
+- No production upload, staging activation, Workflow mutation, D1/KV write, public Moltbook action, synthetic heartbeat, manual Workflow dispatch, challenge replay, quota increase or production rollback. Production remains on 100%-traffic Worker version `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8`.
+
 
 ## 2026-12-28T09:49:33Z UTC — release #752 stopped before staging; Profile B recovery guard investigation
 
