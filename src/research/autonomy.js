@@ -127,13 +127,14 @@ export function rankDiscussions(discussions, {
       const phrase = String(tag).toLowerCase().replace(/[^a-z0-9]+/gu, ' ').trim();
       return phrase && searchable.includes(' ' + phrase + ' ');
     });
-    // Generic open questions still need an interest match. Broad human-interest
-    // search hits are a separate, explicit discovery signal: admit only fresh,
-    // low-crowd results returned by the rotating broad searches, not arbitrary
-    // unrelated posts from the global feed.
+    // Generic global-feed questions still need an interest match. A fresh
+    // open prompt from an explicitly selected community feed is a separate,
+    // bounded relevance signal; broad-search hits remain separately limited
+    // to fresh, low-crowd results from the rotating broad searches.
     const broadDiscovery = item.broadDiscovery === true && ageHours !== null && ageHours <= 24 && comments <= 20;
-    const communityPrompt = item.communityPrompt === true && ageHours !== null && ageHours <= 24 && comments <= 20 && matchedInterests.length > 0;
-    if (!matchedInterests.length && !broadDiscovery) return [];
+    const communityPrompt = item.communitySource === true && item.communityPrompt === true &&
+      ageHours !== null && ageHours <= 24 && comments <= 20;
+    if (!matchedInterests.length && !broadDiscovery && !communityPrompt) return [];
     // Configured-interest matches rank ahead of broad exploration, while a
     // deliberate human-interest hit can still fill a diverse shortlist.
     const relevance = matchedInterests.length ? Math.min(12, matchedInterests.length * 5) : 2;
@@ -145,7 +146,7 @@ export function rankDiscussions(discussions, {
     if (score < minScore) return [];
     const reasons = [];
     if (matchedInterests.length) reasons.push('matches: ' + matchedInterests.slice(0, 4).join(', '));
-    if (communityPrompt) reasons.push('fresh open question with room for a useful reply');
+    if (communityPrompt) reasons.push('fresh open question in a selected community with room for a useful reply');
     if (broadDiscovery && !matchedInterests.length) reasons.push('fresh broad human-interest search result');
     if (ageHours !== null) reasons.push(ageHours < 6 ? 'very recent' : ageHours < 24 ? 'recent' : 'within the 72-hour window');
     if (comments <= 8) reasons.push('room for a useful reply');
