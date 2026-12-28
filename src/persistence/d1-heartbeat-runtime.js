@@ -372,8 +372,8 @@ export function createD1HeartbeatRuntime({
             !action.outcomeRecorded ||
             pendingUsageJobIds.has(action.jobId) ||
             pendingCommunityActionKeys.has(action.intent.idempotencyKey) ||
-            (action.resolution?.state === 'visible' &&
-              uncertainCommunityActionKeys.has(action.intent.idempotencyKey))))
+            (uncertainCommunityActionKeys.has(action.intent.idempotencyKey) &&
+              (action.resolution?.state === 'visible' || !action.publicReadbackEvidence))))
         .slice(0, MAX_STALE_ACTIONS_PER_RECOVERY_PASS);
       const actionJobIds = [...new Set(actionsToRecover.map(action => action.jobId))];
       const jobsById = new Map();
@@ -440,6 +440,20 @@ export function createD1HeartbeatRuntime({
           } catch (error) {
             if (isD1DailyResourceLimitError(error)) throw error;
             confirmedVisible = false;
+            readback = {
+              available: false,
+              authoritative: false,
+              visible: false,
+              evidence: 'stale-public-readback-request-failed'
+            };
+          }
+          if (!readback || typeof readback !== 'object') {
+            readback = {
+              available: false,
+              authoritative: false,
+              visible: false,
+              evidence: 'stale-public-readback-unavailable'
+            };
           }
           publicReadback = readback;
         }
@@ -449,7 +463,7 @@ export function createD1HeartbeatRuntime({
             state:'uncertain',retryable:false,
             reason:'stale-action-public-outcome-could-not-be-confirmed'
           };
-          if (action.resolution?.state !== 'uncertain') {
+          if (action.resolution?.state !== 'uncertain' || publicReadback) {
             await repository.recordPublicOutcome(action.actionId,{
               transportOutcome:'unknown-before-recovery',
               publicReadback:stalePublicReadbackStatus(publicReadback, action.intent.kind),
