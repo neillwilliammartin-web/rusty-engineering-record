@@ -149,7 +149,7 @@ function safeHeartbeatFailureDetails(error) {
 function publicActionDescription({ confirmed, visibleUnverified, actionName, publicWrites, job, resolution }) {
   const reason = job?.reason ?? resolution?.reason ?? null;
   if (visibleUnverified) {
-    return `Rusty found the ${actionName} visible on Moltbook, but its Verified badge is not confirmed. It remains held for readback.`;
+    return `Rusty published the ${actionName}; it is publicly visible. Its separate Verified badge is not confirmed and does not affect publication.`;
   }
   if (job?.state === 'held' && reason === 'conversation-record-save-not-confirmed') {
     return 'Rusty confirmed the action was visible on Moltbook but held completion because its conversation record could not be saved.';
@@ -1094,9 +1094,9 @@ export function createD1HeartbeatRuntime({
           id: `${runId}:public-action:${result.job.id}`,
           heartbeatId: logicalHeartbeatId,
           at: finishedAt,
-          type: visibleUnverified ? 'public-action-held'
-            : confirmed ? 'public-action-confirmed'
-              : result.job.state === 'held' ? 'public-action-held' : 'public-action-attempted',
+          type: confirmed ? 'public-action-confirmed'
+            : result.resolution?.state === 'uncertain' || result.job.state === 'held'
+              ? 'public-action-held' : 'public-action-attempted',
           description: publicActionDescription({
             confirmed, visibleUnverified, actionName, publicWrites: result.publicWrites,
             job: result.job, resolution: result.resolution
