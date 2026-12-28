@@ -8900,3 +8900,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Five isolated-runtime/diagnostic refs screened; all five existing archive refs independently re-read at exact current source SHAs.
 - `rusty-isolated-ai-free-guard-20261212` has no PR; preserve the free-budget guard. #639 diagnostic-secret propagation and #658 isolated-route propagation are closed unmerged; preserve as isolated-proof/diagnostic history. #50 saved-proof and #49 smoke-assertion are merged with source equal to exact PR head/archive.
 - No secrets or credential values were opened or copied into this report. No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-28T00:09:59.957Z UTC — post-action classification: candidate promotion, challenge regression and budget safeguards
+
+- Recorded #120 exact single-backslash regression, #630 stale notification-cursor expiry and #777 explicit force-product cue as merged/exact.
+- Preserved closed-unmerged #58 exact candidate promotion and #68 final budget regression. #68's non-null merge_commit_sha did not override GitHub's merged=false status.
+- Concurrent RECYCLE-BIN.md edits were refetched and retained before appending this record.
+- All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No challenge replay, candidate deployment, budget test, production or public Moltbook action.
