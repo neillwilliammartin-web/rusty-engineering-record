@@ -2055,3 +2055,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Updated source-CI policy validation so the offline CPU profile is manual-dispatch only, no longer a pull-request or reusable-workflow trigger, and is not a required production-release job. Removed the obsolete release-path exclusion for the reserve-verifier script so the controlled release can be triggered by this fix.
 - The offline CPU profile remains available only as an optional manual diagnostic; it is not run automatically, required for PR approval, or required for production deployment.
 - Exact candidate head after this correction: `e5770bcaa073a692dee69678adff84622eda2f6f`; PR #1523. No production change has occurred.
+
+
+## 2026-12-28T02:22:12.973Z — correct source-CI assertion after first validation failure
+
+- The first validation after removing automatic CPU profile triggers failed because a second source-CI assertion still expected the old three-trigger set. Updated that assertion to require only `workflow_dispatch`, matching the manual-only diagnostic workflow. No application logic or production resources changed.
+- The corrected source-CI assertion is included in candidate head `2bc816d11e7f2f8d8212152bcf1102c842a22af1`; a fresh PR validation run is required on the final exact head before merge.
