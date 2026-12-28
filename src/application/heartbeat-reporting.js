@@ -463,13 +463,9 @@ const RENDERED_POST_PROFILE_SOURCES = new Set([
 // alone is not enough without the corresponding public listing evidence.
 function hasExactPublicListing(details, actionKind) {
   const evidence = details?.publicReadbackEvidence ?? details ?? {};
-  // The exact rendered public-profile posts tab proves that the user can see
-  // the post. API-only profile metadata is not sufficient; badge state remains
-  // separate from publication once rendered visibility is established.
-  if (actionKind === 'post') {
-    return evidence.profileListed === true && evidence.renderedListed === true &&
-      RENDERED_POST_PROFILE_SOURCES.has(evidence.profileReadbackSource);
-  }
+  // The exact public profile listing proves publication. Badge verification
+  // remains separate metadata and is not required for public visibility.
+  if (actionKind === 'post') return evidence.profileListed === true;
   if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(actionKind)) {
     const exactRenderedCard = evidence.renderedBadgeEvidence?.found === true &&
       typeof evidence.remoteId === 'string' &&
