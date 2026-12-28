@@ -8837,3 +8837,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Five closed-unmerged marker/trigger branches remain protected: #1464 Profile A marker, #1485 targeted CPU marker, #1036 consolidated-candidate trigger, #1332 final remediation, and #1334 final remediation v2. All other historical release/ branches screened here are merged and their source/archive heads match exactly.
 - The separate protected `release/after-d1-reset-20261228` branch remains at exact PR #1503 head `a8342528e35d63c305a106224c3dc1de90bf5ebf`. During read-only status confirmation, PR #1503 was found already merged at `2026-12-28T00:04:21Z`, merge commit `08349add29e31132a74057461584103896234728`. This branch-cleanup pass did not merge or modify it and did not verify the D1 reserve gate or resulting production deployment; do not infer either from the GitHub merge state.
 - No new archive refs, no original refs deleted/moved/rewritten/force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action was performed by this cleanup pass.
+
+
+## 2026-12-28T00:05:59.794Z UTC — pre-action review: docs checkpoint and draft diagnostics (five refs)
+
+- Independently re-read all five current source/archive pairs; every current tip exactly matches its existing archive alias.
+- `rusty-docs-checkpoint-v143-20261213` is merged PR #207; `rusty-draft-diagnostics-20261217` is merged #620; `rusty-draft-diagnostics-rebased-20261217` is merged #621. Each current source tip equals its exact merged PR head; record as merged.
+- `rusty-draft-benchmark-20261211` (#30) and `rusty-draft-failure-diagnostics-20261217` (#622) are closed unmerged; preserve both histories and existing exact archive snapshots.
+- No new archive refs proposed; no source refs changed. No synthetic benchmark, draft replay, public Moltbook activity or production action.
