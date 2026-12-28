@@ -166,6 +166,34 @@ test('recently used communities are deprioritised when alternative forums are av
   assert.equal(ranked[0].id, 'fresh-forum');
 });
 
+test('fresh open questions from selected community feeds can rank without an interest overlap', () => {
+  const ranked = rankDiscussions([
+    {
+      id: 'selected-community-open-question',
+      title: 'A question from the technology community',
+      summary: 'I have been trying to keep a small community project organised and the current tool keeps getting in the way. What would you change first?',
+      tags: [], communitySource: true, communityPrompt: true, commentCount: 1,
+      createdAt: '2026-12-11T09:50:00.000Z'
+    },
+    {
+      id: 'global-open-question',
+      title: 'A generic global-feed question',
+      summary: 'I have been trying to keep a small community project organised and the current tool keeps getting in the way. What would you change first?',
+      tags: [], communitySource: false, communityPrompt: true, commentCount: 1,
+      createdAt: '2026-12-11T09:50:00.000Z'
+    },
+    {
+      id: 'crowded-community-question',
+      title: 'A crowded community question',
+      summary: 'I have been trying to keep a small community project organised and the current tool keeps getting in the way. What would you change first?',
+      tags: [], communitySource: true, communityPrompt: true, commentCount: 21,
+      createdAt: '2026-12-11T09:50:00.000Z'
+    }
+  ], { interests: ['AI', 'agents'], maxPerHeartbeat: 5, now: '2026-12-11T10:00:00.000Z' });
+  assert.deepEqual(ranked.map(item => item.id), ['selected-community-open-question']);
+  assert.ok(ranked[0].selectionReasons.includes('fresh open question in a selected community with room for a useful reply'));
+});
+
 test('generic open prompts without interest overlap are excluded from discussion selection', () => {
   const ranked = rankDiscussions([
     {
