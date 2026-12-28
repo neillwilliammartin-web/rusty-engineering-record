@@ -2682,6 +2682,14 @@ test('stale recovery does not treat an API-only profile post record as rendered 
   await runtime.repository.acquireHeartbeatLease('profile-listed-post-no-badge-run', clock.now(), 60_000);
   clock.advanceBy(120_000);
 
+  const inspection = await runtime.inspectRecovery(clock.now());
+  const inspectedAction = inspection.staleRun?.actions?.find(action => action.jobId === job.id);
+  assert.ok(inspectedAction, 'the terminal uncertain intent must appear in bounded stale inspection: ' +
+    JSON.stringify(inspection.staleRun));
+  assert.equal(inspectedAction.jobState, 'held');
+  assert.equal(inspectedAction.resolution?.state, 'uncertain');
+  assert.notEqual(inspectedAction.publicReadbackEvidence?.staleRecoveryReadback, true);
+
   const recovered = await runtime.recoverStaleRun(clock.now());
   assert.equal(recovered.released, true, JSON.stringify(recovered));
   assert.deepEqual(recovered.reconciledActions, []);
