@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS } from '../../src/worker/fixtures/real-moltbook-challenge-replays.js';
-import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired, classifyVerificationDecision, editDistanceWithin } from '../../src/platform/moltbook-verification.js';
+import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL, FALLBACK_CHALLENGE_SOLVER_MODEL, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired, classifyVerificationDecision, editDistanceWithin } from '../../src/platform/moltbook-verification.js';
 const c={verification_code:'moltbook_verify_abc123',challenge_text:'A lobster swims at twenty metres per second then slows by five metres per second. What is the new speed?',expires_at:'2026-12-08T02:00:00Z'};
 const s={operandA:20,operator:'-',operandB:5,confidence:1,aE:'twenty metres per second',bE:'five metres per second',opE:'slows by',qE:'new speed',interpretation:'The swimmer slows by five metres per second.'};
 const response=(body,status=200)=>({ok:status>=200&&status<300,status,text:async()=>JSON.stringify(body)});
@@ -401,6 +401,43 @@ test('one transient solver-provider failure gets one bounded internal retry befo
   assert.ok(saved.some(record => record.status === 'failed' && record.reason === 'challenge-solver-failed'));
   assert.equal(saved.at(-1).status, 'verified');
   assert.deepEqual(saved.at(-1).verifiedInterpretation.solverPasses, [1, 6]);
+});
+
+test('production first-pass-only mode never retries a failed challenge parse or submits a one-use answer', async () => {
+  const modelCalls = [];
+  let verificationPosts = 0;
+  const solver = createWorkersAiChallengeSolver({
+    async run(model) {
+      modelCalls.push(model);
+      if (model === FALLBACK_CHALLENGE_SOLVER_MODEL) {
+        throw new Error('first-pass independent reader unavailable');
+      }
+      return { response: JSON.stringify(s) };
+    }
+  }, { firstPassOnly: true });
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'first-pass-only-test',
+    firstPassOnly: true,
+    clock: () => Date.parse('2026-12-08T01:00:00.000Z'),
+    solveChallenge: solver,
+    fetchImpl: async () => {
+      verificationPosts += 1;
+      return response({ success: true, content_type: 'comment', content_id: 'must-not-submit' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: c } },
+    { actionId: 'first-pass-only-challenge', kind: 'ordinary-comment' });
+
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'challenge-solver-failed');
+  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(result.answerSubmissionAttempted, false);
+  assert.equal(modelCalls.length, 2, 'only the two independent first-pass readers may run');
+  assert.deepEqual([...modelCalls].sort(), [
+    DEFAULT_CHALLENGE_SOLVER_MODEL,
+    FALLBACK_CHALLENGE_SOLVER_MODEL
+  ].sort());
+  assert.equal(verificationPosts, 0, 'an uncertain challenge is abandoned without submitting an answer');
 });
 
 test('holds the 14:46 live speed-change challenge when the change amount is explicitly distance-only', async () => {
