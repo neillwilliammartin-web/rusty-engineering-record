@@ -618,7 +618,8 @@ function buildScheduledWakeSummaries(events) {
       const actionKey = typeof actionId === 'string' && actionId.trim()
         ? 'action:' + actionId.trim() : 'event:' + String(event.id ?? wake.publicActionEvidence.size);
       const evidence = wake.publicActionEvidence.get(actionKey) ?? {
-        attempted: false, visible: false, confirmed: false, held: false
+        attempted: false, visible: false, confirmed: false,
+        verificationConfirmed: false, held: false
       };
       evidence.attempted ||= details.readbackOnlyRecovery !== true &&
         (details.attempted === true ||
@@ -627,6 +628,7 @@ function buildScheduledWakeSummaries(events) {
         event.type === 'public-action-readback-updated';
       evidence.visible ||= publicVisible(event);
       evidence.confirmed ||= confirmed(event);
+      evidence.verificationConfirmed ||= verificationConfirmed(event);
       evidence.held ||= ['public-action-held', 'public-action-readback-updated'].includes(event.type) &&
         !publicVisible(event);
       wake.publicActionEvidence.set(actionKey, evidence);
@@ -645,7 +647,7 @@ function buildScheduledWakeSummaries(events) {
         publicActionsVisible: actionEvidence.filter(item => item.visible).length,
         publicActionsConfirmed: actionEvidence.filter(item => item.confirmed).length,
         publicActionsHeld: actionEvidence.filter(item => item.held && !item.visible).length,
-        publicActionsPendingVerification: actionEvidence.filter(item => item.visible && !item.confirmed).length,
+        publicActionsPendingVerification: actionEvidence.filter(item => item.visible && !item.verificationConfirmed).length,
         publicActionsReadbackOnly: actionEvidence.filter(item => item.readbackOnlyRecovery).length,
         workerRunIds: [...wake.workerRunIds],
         researchProfiles: [...wake.researchProfiles],
@@ -1054,7 +1056,7 @@ export function buildHeartbeatReport({
       ['quarantined', 'failed'].includes(event.details?.verificationStatus) &&
       typeof event.details?.verificationReason === 'string'),
     postsVisible: countUniqueActions(actionEvents, (event) => publicVisible(event) && actionKind('post')(event)),
-    postsVerified: countUniqueActions(actionEvents, (event) => confirmed(event) && actionKind('post')(event)),
+    postsVerified: countUniqueActions(actionEvents, (event) => verificationConfirmed(event) && actionKind('post')(event)),
     postsVisibleButUnverified: countUniqueActions(actionEvents, (event) =>
       publicVisible(event) && actionKind('post')(event) && !verificationConfirmed(event)),
     postsConfirmed: countUniqueActions(actionEvents, (event) => confirmed(event) && actionKind('post')(event)),
