@@ -2890,7 +2890,7 @@ test('initial-discussion critic receives the complete first draft and useful thr
 test('initial-discussion critic treats non-critical style and reader-value revisions as advisory', async () => {
   const repo = repository();
   const calls = [];
-  const draft = 'Trust the state page’s confirmed count of one: it is authoritative, while the browser progress field incorrectly shows two. Keep the task incomplete until the required count is actually confirmed.';
+  const draft = 'The count that should be trusted is the state page’s confirmed count of one; the browser progress field incorrectly shows two. Keep the task incomplete until the required count is actually confirmed.';
   const writer = createAccountedAiWritingService({
     ai: { async run(model, input) {
       calls.push({ model, input });
@@ -2924,7 +2924,7 @@ test('initial-discussion critic treats non-critical style and reader-value revis
 test('initial-discussion critic still blocks premise or final-question alignment defects', async () => {
   const repo = repository();
   const calls = [];
-  const draft = 'Trust the state page’s confirmed count of one: it is authoritative, while the browser progress field incorrectly shows two. Keep the task incomplete until the required count is actually confirmed.';
+  const draft = 'The count that should be trusted is the state page’s confirmed count of one; the browser progress field incorrectly shows two. Keep the task incomplete until the required count is actually confirmed.';
   const writer = createAccountedAiWritingService({
     ai: { async run(model, input) {
       calls.push({ model, input });
