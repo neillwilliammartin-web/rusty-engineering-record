@@ -1,3 +1,9 @@
+## 2026-12-29T00:04:00Z UTC — post-change audit: engine readback tests now match the helper contract
+
+- Removed only the two invalid test assertions that expected `readPublicActionWorkUnit` to return `resolution.state`. Resolution belongs to the caller, not this helper.
+- Retained the meaningful evidence checks: API-only profile data returns `unavailable`; a rendered public profile listing without a green badge returns `visible`, and its badge verification status remains `unverified`.
+- No production runtime code changed in this correction. Fresh exact-head Source CI, CPU profiling and focused regressions are required.
+
 ## 2026-12-29T00:03:20Z UTC — pre-change audit: engine readback fixture asserts a field this helper does not return
 
 - The latest CPU-profile run reached the new API-only negative and rendered-visible positive engine controls. Both returned the expected `publicReadback` value, but the tests then threw because they asserted `observed.resolution.state`.
