@@ -9132,3 +9132,16 @@ Five source refs and their existing archive aliases were independently read back
 - `rusty-newton-unit-alias-verification-20261214` — merged PR #312. PR changes are confined to verification evidence parsing and tests. A direct branch-tip versus merge-commit comparison reports divergent ancestry and a non-empty verification-only diff despite the exact PR head being the live branch tip. **Retain/protect until merge-tree equivalence is independently resolved; do not infer redundancy from the merged PR label alone.**
 
 No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action in this batch.
+
+
+## 2026-12-28T00:39:17.624Z UTC — root-level `rusty-` lineage review, batch 30
+
+All five source tips and existing archive aliases were independently read back at identical SHAs. No new archive refs created.
+
+- `rusty-nine-out-of-ten-writing-20261212` — closed-unmerged PR #98 says superseded by merged #97, but direct comparison to #97's head shows 16 branch-only commits across writing service/spec, post writer, regression and replay tests. **Protect the unique tail; do not archive based on the PR description alone.**
+- `rusty-nonblocking-readback-v2-20261213` — merged PR #245; exact branch head equals merged PR head. **Confirmed merged and already snapshotted.**
+- `rusty-notification-backlog-fairness-20261217` — closed-unmerged PRs #632/#637 share the branch; #637 is one commit ahead of #632 with notification-sync test changes. **Protect both unmerged histories and latest branch tip.**
+- `rusty-notification-backlog-fairness-v2-20261217` — merged PR #634, but live branch tip is one unique notification-sync test commit beyond the merged PR head. **Protect the test tail; merged PR head and current tip remain separately identifiable.**
+- `rusty-notification-first-pass-checker-alignment-20261217` — merged PR #670; exact branch head equals merged PR head. **Confirmed merged and already snapshotted.**
+
+No original refs deleted, moved, rewritten or force-updated. No new archive refs. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action in this batch.
