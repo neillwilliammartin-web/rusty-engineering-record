@@ -1,3 +1,12 @@
+## 2026-12-28T23:36:03.652Z UTC — stale recovery must perform one readback for legacy uncertain reservations with no saved evidence
+
+- **Source CI evidence:** the exact rendered public comment-card stale-recovery regression failed because terminal jobs with an uncertain community reservation were excluded from `actionsToRecover` whenever their saved resolution was `uncertain`, even if no public readback evidence had ever been saved.
+- **Root cause:** the anti-repeat filter only re-included uncertain reservations when the saved resolution was already `visible`. That prevented a first GET-only recovery of older visible-unverified actions.
+- **Decision:** include a terminal uncertain reservation for one bounded GET-only reconciliation when no public readback evidence exists; after that GET, persist evidence (including an explicit unavailable result) so the same uncertain action is not repeatedly read every heartbeat. Continue to re-include saved-visible actions only when their reservation still needs settlement.
+- **Safety:** no POST or challenge retry is introduced. Keep the two-actions-per-pass cap and existing resource budgets. A visible exact card settles as published without a green badge; an unavailable readback stays held but stops monopolising subsequent heartbeats.
+
+---
+
 ## 2026-12-28T23:34:29.894Z UTC — final production event mapper still labelled visible comments as held
 
 - **Full Source CI evidence:** after the public visibility resolver correctly returned `resolution.state='visible'` for an exact public listing without a green badge, `src/persistence/d1-heartbeat-runtime.js` still used `visibleUnverified` to force event type `public-action-held`. Its plain-English description also said the action "remains held for readback".
