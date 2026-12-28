@@ -1472,8 +1472,6 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
     const publicVerificationStatus = badgeRequired
       ? badgeConfirmed ? 'verified' : visible ? 'unverified' : 'unknown'
       : rawPublicVerificationStatus;
-    const badgeOnlyHold = item.resolution?.reason === 'comment-visible-verification-pending' ||
-      item.reason === 'comment-visible-verification-pending';
     // Exact public listing means publication succeeded. Badge metadata and
     // unrelated job bookkeeping must not turn a visible item into a publication hold.
     const publicActionStatus = visible
