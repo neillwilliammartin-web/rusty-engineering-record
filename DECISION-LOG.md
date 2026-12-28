@@ -1,4 +1,4 @@
-## 2026-12-28T20:00:00Z — apply approved Option A to the current production Worker
+## 2026-12-28T01:39:39Z — apply approved Option A to the current production Worker
 
 - Owner-approved policy: preserve all 96/96 natural Cron records as the complete historical audit baseline, but apply the strict below-10-ms Cron p95 and maximum acceptance rule only to samples at or after the exact creation time of the latest 100%-traffic production deployment. All older Worker-version samples remain visible and retained, but cannot block a release as retired-version CPU.
 - The guarded release workflow now obtains the deployment list read-only, requires a single 100%-traffic version in the selected latest deployment, captures that deployment's `created_on` timestamp and version ID, and passes the timestamp to the existing activation-aware verifier. Missing, malformed or ambiguous deployment evidence fails closed. No CPU threshold, sample count, retry budget, D1/KV policy or promotion gate is relaxed.
