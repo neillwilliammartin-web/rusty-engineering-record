@@ -2866,3 +2866,14 @@ Continue root-level `rusty-` after `rusty-newton-unit-alias-verification-2026121
 - The heartbeat ID fixture is now valid, but the new test still fails before reaching the additional selection: its default research schedule runs too many offline discovery units, leaving the Workflow at/over the existing `stepCount <= 43` continuation guard. Exact failure: `preparationCalls` was 1 rather than 3. Existing safety guard behaved as designed; no source assertion failed.
 - Correct the test harness only: schedule no research feed/discovery work for this focused continuation test so it leaves the same reserved Workflow-step budget available as the production scenario. Keep the source guard and all production limits unchanged. Re-run exact-head CI.
 - First-pass writing and offline CPU profile remain green. Fast feedback and source CI are red only on this single new regression test. PR remains draft/unmerged; production unchanged. No live action.
+
+
+## 2026-12-28T00:39:43.152Z UTC — branch-cleanup continuation, root-level `rusty-` batch 30
+
+- Screened five refs after `rusty-newton-unit-alias-verification-20261214`; all five archive aliases independently matched the live source SHAs.
+- #245 readback-only pacing fix and #670 notification first-pass checker alignment are merged with exact branch heads. #98 writing branch remains protected: despite its superseded PR note, 16 unique branch commits remain relative to merged #97. #632/#637 notification fairness branches are closed-unmerged; #637 is one test commit ahead of #632, preserve. #634 is merged but its live v2 branch carries one unique notification-sync test commit beyond the merged PR head; protect that tail.
+- RECYCLE-BIN.md batch 30 committed/read back: `8496792f1e06e566b4f6b95702713923dc8ebd90`. No original refs changed.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-notification-first-pass-checker-alignment-20261217` with the next five refs. Keep release v479 at 100%; wait for the genuine 00:45 UTC scheduled heartbeat before operational acceptance checks. Do not trigger a heartbeat manually or create test public activity.
