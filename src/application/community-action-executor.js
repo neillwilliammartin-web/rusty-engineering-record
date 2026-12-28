@@ -33,22 +33,12 @@ function publicReadbackState(readback, intent) {
   if (intent?.kind === 'thread-participation') {
     const listingConfirmed = readback.threadListed === true ||
       (readback.profileListed === true && readback.parentRelationConfirmed === true);
-    const badgeMatchesExactComment = readback.renderedVerificationStatus === 'verified' &&
-      readback.renderedBadgeEvidence?.found === true &&
-      readback.renderedBadgeEvidence?.verified === true &&
-      typeof readback.remoteId === 'string' &&
-      readback.renderedBadgeEvidence.commentId === readback.remoteId;
-    // Public visibility counts as a sent attempt, but a joined discussion is
-    // verified only when its exact thread/profile relationship and its own
-    // rendered green badge are both tied to the exact remote comment ID.
-    if (readback.verified !== true || !listingConfirmed || !badgeMatchesExactComment) {
-      return 'visible-unverified';
-    }
-    return 'visible';
+    // The exact public thread/profile relationship is sufficient to confirm
+    // publication. The separate green badge is not a publication requirement.
+    return listingConfirmed ? 'visible' : 'visible-unverified';
   }
-  // Follow visibility has its own authoritative following-list evidence and
-  // does not use the comment badge requirement.
-  if (readback.verified === false) return 'visible-unverified';
+  // Authoritative public visibility is success; challenge/badge metadata is
+  // retained separately and must never cause a visible item to be resent.
   return 'visible';
 }
 
