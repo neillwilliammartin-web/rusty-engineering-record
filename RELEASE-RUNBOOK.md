@@ -1,3 +1,11 @@
+## 2026-12-29T00:18:20Z UTC — pre-change audit: D1 stale inspection omits terminal held jobs without reservations
+
+- The new regression on the current candidate failed with `heldActions=[]`: the runtime selector now includes terminal uncertain jobs without saved readback evidence, but `repository.inspectStaleRun` never returns a terminal held job unless it is also referenced by a running job, an open reservation, or a recent queued/deferred intent.
+- Source review of the bounded `action_owners` CTE confirms it currently unions running job IDs, queued/deferred intents created during the stale run, and owners of pending/uncertain reservations. It does not include terminal held/completed/failed jobs whose latest action outcome is `resolution.state='uncertain'` and has no `publicReadbackEvidence`.
+- Planned fix: add a bounded, indexed-owner join for at most 2,000 terminal jobs with an uncertain action outcome and no saved readback evidence. Keep `UNION` deduplication, the two-action-per-natural-wake recovery cap, and the existing exact GET-only recovery. Once a GET result or explicit unavailable record is saved, the next wake must not reselect the same job.
+- The existing D1 regression now exercises a held terminal post with no community reservation, no saved readback evidence, an API-only GET result, and a second wake proving no repeated request.
+- No production Worker/Workflow/Cron, D1/KV data, Moltbook content, secrets, model assignment, resource limit, manual heartbeat, challenge replay, merge, release or deployment occurred.
+
 ## 2026-12-29T00:09:10Z UTC — pre-change audit: separate comment publication from badge identity
 
 - The latest CPU-profile run found three legacy assertions in `community-action-executor.test.js` that still expect the former badge-gated states:
