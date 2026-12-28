@@ -3794,3 +3794,84 @@ test('comment-only continuation skips pending markers and existing recovery jobs
     ['due-jobs', now, 500]
   ]);
 });
+
+test('Profile B permits zero-write GET-only recovery of an existing post without permitting post submission', async () => {
+  const step = durableStep();
+  const calls = [];
+  const commentJob = { ...job, id: 'ordinary-comment:profile-b-recovery-gate', kind: 'ordinary-comment' };
+  const recoveredPost = {
+    ...job, id: 'post:profile-b-readback-only', kind: 'post',
+    idempotencyKey: 'moltbook:post:profile-b-readback-only', state: 'held'
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending', limit]);
+        return [];
+      },
+      async listDueJobs(at, limit) {
+        calls.push(['due-jobs', at, limit]);
+        return [commentJob];
+      }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ workProfile: 'b' }),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      assert.equal(input.workProfile, 'b');
+      assert.deepEqual(input.jobs.map(item => item.kind), ['ordinary-comment']);
+      return {
+        status: 'processed',
+        job: recoveredPost,
+        publicWrites: 0,
+        readbackOnlyRecovery: true,
+        publicReadback: 'visible-unverified',
+        resolution: { state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending' }
+      };
+    }
+  });
+
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.kind, 'post');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.envelope.phase, 'public-readback');
+  assert.deepEqual(calls, [['pending', 50], ['due-jobs', now, 500]]);
+});
+
+test('Profile B still rejects a non-comment recovery result that reports a public write', async () => {
+  const step = durableStep();
+  const commentJob = { ...job, id: 'ordinary-comment:profile-b-recovery-write-gate', kind: 'ordinary-comment' };
+  const recoveredPost = {
+    ...job, id: 'post:profile-b-readback-write-forbidden', kind: 'post',
+    idempotencyKey: 'moltbook:post:profile-b-readback-write-forbidden', state: 'held'
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() { return []; },
+      async listDueJobs() { return [commentJob]; }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
+  };
+
+  await assert.rejects(() => runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ workProfile: 'b' }),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async () => ({
+      status: 'processed',
+      job: recoveredPost,
+      publicWrites: 1,
+      readbackOnlyRecovery: true
+    })
+  }), /Profile B attempted a public action outside its comment-and-reply permission/u);
+});

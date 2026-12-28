@@ -1442,6 +1442,47 @@ test('fails closed when another active Workflow could consume account step allow
 });
 
 
+test('reconciles only the exact 07:45 Profile B readback-only permission-guard failure', () => {
+  const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
+    item.id === 'rusty-online-20261228074500000'
+  );
+  assert.ok(expected, 'the exact 07:45 incident must be in the narrow historical allowlist');
+  assert.equal(expected.resolvedByCommit, '0cdb27aeab8a79b2a2af3a6b507f9e51bb5a4dd7');
+  const error = { name: expected.errorName, message: expected.errorMessage };
+  const instance = {
+    params: {
+      heartbeatId: expected.id,
+      scheduledAt: expected.scheduledAt,
+      workProfile: expected.workProfile
+    },
+    trigger: { source: 'binding' },
+    versionId: expected.versionId,
+    start: expected.startedAt,
+    end: expected.endedAt,
+    status: 'errored',
+    success: false,
+    step_count: expected.stepCount,
+    error,
+    steps: [{
+      name: expected.failedStepName,
+      success: false,
+      attempts: [{ success: false, error }]
+    }]
+  };
+  assert.equal(
+    verifyHistoricalWorkflowInstance(instance, expected, '2026-12-28T10:00:00.000Z'),
+    expected.id
+  );
+  assert.throws(() => verifyHistoricalWorkflowInstance({
+    ...instance,
+    steps: [{ ...instance.steps[0], name: 'wrong-failed-step' }]
+  }, expected, '2026-12-28T10:00:00.000Z'), /exact approved historical incident/u);
+  assert.throws(() => verifyHistoricalWorkflowInstance({
+    ...instance,
+    error: { ...error, message: error.message + ' changed' }
+  }, expected, '2026-12-28T10:00:00.000Z'), /exact approved historical incident/u);
+});
+
 test('reconciles only the exact 01:45 D1 invocation-limit failure and both failed steps', () => {
   const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
     item.id === 'rusty-online-20261227014500000'
