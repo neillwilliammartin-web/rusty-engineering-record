@@ -930,6 +930,15 @@ export function buildHeartbeatReport({
     event.details?.visible === true || event.details?.confirmed === true ||
     event.details?.resolution === 'visible' || event.type === 'public-action-confirmed'
   );
+  const publicActionKey = (event) => {
+    const details = event.details ?? {};
+    const id = details.actionId ?? details.intentId ?? details.publicActionId ?? details.jobId;
+    return typeof id === 'string' && id.trim() ? 'action:' + id.trim() : null;
+  };
+  const visiblePublicActionKeys = new Set(actionEvents.filter(publicVisible)
+    .map(publicActionKey).filter(Boolean));
+  const isPubliclyPublished = (event) => publicVisible(event) ||
+    (publicActionKey(event) !== null && visiblePublicActionKeys.has(publicActionKey(event)));
   const attempted = (event) => isPublicActionEvent(event) && (
     event.details?.attempted === true ||
     event.type === 'public-action-attempted' || event.type === 'public-action-confirmed'
@@ -952,8 +961,8 @@ export function buildHeartbeatReport({
     actionKind('post')(event) || isCommentAction(event);
   // Public visibility is the publication success condition. Rendered badge
   // proof remains a separate diagnostic metric and is not a publishing gate.
-  const confirmed = (event) => publicVisible(event);
-  const notVerified = (event) => attempted(event) && !publicVisible(event) &&
+  const confirmed = (event) => isPubliclyPublished(event);
+  const notVerified = (event) => attempted(event) && !isPubliclyPublished(event) &&
     !definitivelyNotVisible(event) && requiresPublicVerification(event) &&
     !verificationConfirmed(event);
   const researchProfileEvents = normalizedEvents.filter(event =>
@@ -1023,19 +1032,19 @@ export function buildHeartbeatReport({
     commentActionsUnconfirmed: countUniqueActions(actionEvents, (event) => isCommentAction(event) && attempted(event) && !confirmed(event)),
     commentActionsNotVisible: countUniqueActions(actionEvents, (event) => isCommentAction(event) && definitivelyNotVisible(event)),
     commentActionsNotVerified: countUniqueActions(actionEvents, (event) =>
-      isCommentAction(event) && attempted(event) && !publicVisible(event) && !verificationConfirmed(event)),
+      isCommentAction(event) && attempted(event) && !isPubliclyPublished(event) && !verificationConfirmed(event)),
     verificationChallengeFailures: countUniqueActions(actionEvents, (event) =>
-      !publicVisible(event) && event.details?.verificationRequired === true &&
+      !isPubliclyPublished(event) && event.details?.verificationRequired === true &&
       ['quarantined', 'failed', 'rejected'].includes(event.details?.verificationStatus)),
     postsVisible: countUniqueActions(actionEvents, (event) => publicVisible(event) && actionKind('post')(event)),
-    postsVerified: countUniqueActions(actionEvents, (event) => confirmed(event) && actionKind('post')(event)),
+    postsVerified: countUniqueActions(actionEvents, (event) => verificationConfirmed(event) && actionKind('post')(event)),
     postsVisibleButUnverified: countUniqueActions(actionEvents, (event) =>
       publicVisible(event) && actionKind('post')(event) && !verificationConfirmed(event)),
     postsConfirmed: countUniqueActions(actionEvents, (event) => confirmed(event) && actionKind('post')(event)),
     commentsConfirmed: countUniqueActions(actionEvents, (event) => confirmed(event) &&
       ['ordinary-comment', 'thread-participation'].includes(event.details?.actionKind ?? event.details?.jobKind)),
     commentsVerified: countUniqueActions(actionEvents, (event) => isCommentAction(event) &&
-      confirmed(event) && verificationConfirmed(event)),
+      verificationConfirmed(event)),
     notificationRepliesConfirmed: countUniqueActions(actionEvents, (event) => confirmed(event) &&
       (event.details?.actionKind ?? event.details?.jobKind) === 'notification-reply'),
     followsConfirmed: countUniqueActions(actionEvents, (event) => confirmed(event) &&
