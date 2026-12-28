@@ -8791,3 +8791,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - `rusty-discussion-repair-ci-20261218` (#769) and `rusty-discussion-repair-compact-prompt-20261218` (#774) are both closed unmerged. #774 is four commits ahead of #769 with no commits unique to #769, but retain both closed-unmerged PR histories under the existing safeguards; no source ref deletion or archive addition.
 - `rusty-discussion-repair-diagnostic-20261218` (#771) and `rusty-discussion-repair-final-20261218b` (#773) are both closed unmerged and share current source SHA `83c54044105691cf739465443ff2223aa36dc980`. The #771 PR head is one commit behind the shared current tip, which is #773's head. Preserve both PR records and both original branch refs; the existing shared-head archive preserves the exact current tip.
 - No new archive refs proposed; no source refs changed. No production/runtime/public action.
+
+
+## 2026-12-28T00:02:59.635Z UTC — post-action classification: discussion context and repair candidates
+
+- Recorded #625 discussion-context isolation as merged/exact.
+- Preserved closed-unmerged #769 and #774; although #774 is four commits ahead of #769, neither closed-unmerged history is retired. Preserved closed-unmerged #771 and #773; their source branches share one current SHA and one exact archive snapshot, while #771's older PR head is one commit behind that shared tip.
+- All five original source refs remain unchanged; all five source/archive comparisons remain exact. No new archive refs, deletion, move, rewrite or force-update. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
