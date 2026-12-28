@@ -1,3 +1,9 @@
+## 2026-12-28T23:59:29.666Z — post-change audit: joined-thread recovery fixtures match durable state
+
+- Both failing offline CPU-profile fixtures now provide the durable `listOpenJobs` refresh used by the heartbeat engine. The held joined-thread case uses a D1-supported `pending` reservation instead of the obsolete `reserved` label.
+- The exact two-request readback lane and no-resubmit behavior are unchanged. This is a test-fixture alignment only; run the full exact-head suite before promotion.
+- No live heartbeat, public action, challenge, D1/KV production write, merge or deployment.
+
 ## 2026-12-28T23:59:06.665Z UTC — audit addendum: visible badge-unverified comments still excluded from diagnostic count
 
 - Rechecked commit `84be93227d280411530a14b148eca75fc048f3bd` and its CPU regression. It corrected the per-event `notVerified` predicate and removed the badge-only hold sentence, but the aggregate `commentActionsNotVerified` group still excludes groups containing any publicly visible action. That remaining exclusion keeps the expected count at zero for two visible comments with unverified badges.
