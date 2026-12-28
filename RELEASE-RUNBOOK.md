@@ -1,3 +1,14 @@
+## 2026-12-28T23:49:09.279Z UTC — pre-change audit: latest exact-head validation failures
+
+- Exact candidate head: `30b88a854afcf0f327bb480afce044b88759a3ae`.
+- First-pass writing and offline verification regressions passed. Full Source CI failed its offline suite (7 failures); the offline CPU profile failed its D1 stale-recovery regression (1 failure). Fast feedback was still running at the time of this audit.
+- Confirmed comment-status defects: a badge for a different remote comment ID is still returned as `verified`; a publicly listed comment without a green badge returns raw `pending` instead of separate `unverified` status. The normal action return still copies raw readback verification metadata. Reused-reservation recovery has an out-of-scope status variable in its partial-result branch and its normal result also copies raw verification metadata.
+- Other exact failures: stale D1 recovery did not select a terminal uncertain post with no reservation/evidence; public read allowlist regression did not account for the new bounded `getPublicPostsOnce` public-read method; two discussion discovery tests returned zero candidates where their fixtures expect one; Profile B continuation still mapped a publicly listed comment to legacy `visible-unverified`.
+- Next: inspect each failing source/test pair and correct code or stale fixtures only where the approved public-only, exact-listing, protected-request, no-DM and 21-second pacing contracts remain intact. Keep bounded two-action GET-only recovery and all daily/request caps. Re-run every required check on the final exact head.
+- No production Worker/Workflow/Cron, D1/KV data, Moltbook content, secret, model assignment, resource limit, manual heartbeat, challenge replay, merge or deployment occurred.
+
+---
+
 ## 2026-12-29T00:11:00Z UTC — post-change audit: comment badge identity separated from publication
 
 - Updated the community-action executor to report a comment as `verified` only when the rendered green badge is found, marked verified, and its comment ID exactly matches the readback's remote comment ID.
