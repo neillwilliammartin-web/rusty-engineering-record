@@ -560,3 +560,9 @@ Preserve the two 24-hour scheduledDatetime partitions and mandatory 96/96 comple
 
 ---
 
+## 2026-12-28T02:25:05.024Z — offline CPU profile trigger coverage
+
+Changes to `scripts/verify-rusty-d1-free-reserve.mjs` or `tests/scripts/verify-rusty-cloudflare-free-reserve.test.js` must trigger the offline CPU profile on pull requests. Keep those paths in `.github/workflows/rusty-candidate-offline-cpu-profile.yml` and retain a regression assertion in `tests/release-workflow-staging.test.mjs`.
+
+---
+
