@@ -1,3 +1,15 @@
+# Current resume checkpoint — 2026-12-28T01:39:39Z
+
+## Approved Option A implemented in PR #1511
+
+- PR #1511 now includes the Cloudflare GraphQL whole-second Time fix and the current-production-version CPU gate.
+- The guarded release workflow reads the current Worker deployment list, requires one version at 100% traffic in the latest deployment, captures its exact deployment timestamp and version ID, then passes that timestamp to the activation-aware CPU verifier.
+- Historical 96/96 Cron records remain required and preserved. Strict below-10-ms Cron p95 and maximum apply from the current production deployment onward; retired-version CPU remains audit-only. Missing/ambiguous deployment evidence fails closed.
+- Updated DECISION-LOG.md, RELEASE-MARKER.txt, RELEASE-RUNBOOK.md. PR #1511 remains draft pending exact-head CI, fast feedback, offline verification and offline CPU profile. No merge or deployment.
+- Production remains v479 at 100% per last verified baseline. No manual heartbeat, public Moltbook action, D1/KV write, migration, upload or traffic change.
+
+---
+
 # Current resume checkpoint — 2026-12-28T01:34:55Z
 
 ## Release #740 and GraphQL Time precision repair
