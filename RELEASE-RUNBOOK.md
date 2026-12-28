@@ -1,3 +1,10 @@
+## 2026-12-28T23:30:04Z UTC — visible-but-unverified report deduplication fix
+
+- Fixed the remaining report-list duplication: `visibleButUnverifiedActions` now groups by the stable public action ID and retains the latest event, so a submission event plus its later exact public readback produces one report row. Event-level `publicActionReadbacks` remain intact for audit traceability.
+- This is reporting-only. It does not change whether an action is considered visible, whether a challenge answer is submitted, whether a public write is retried, or any request/CPU/D1/AI/daily-public-action limit.
+- Previous exact-head results: offline verification passed; first-pass writing passed; the offline CPU-profile suite reached 119/120 tests, with the only failure being duplicate visible-but-unverified rows. Full Source CI and fast feedback were cancelled while newer commits superseded them. The current change requires a fresh exact-head run.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook content, secrets, model assignment or account settings changed. No manual heartbeat, challenge replay, merge, release or deployment occurred.
+
 ## 2026-12-28T23:28:12Z UTC — third validation failure triage: duplicate visible-action report rows
 
 - The latest offline CPU-profile job ran 120 heartbeat-reporting tests: 119 passed, one failed. The remaining failure is the visible-but-unverified action list returning two rows for one stable action ID (submission event plus its later public-readback event). Publication counts are already deduplicated correctly; this is a report-list deduplication defect.
