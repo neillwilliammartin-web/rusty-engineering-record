@@ -1853,3 +1853,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Exact-head source inspection found the discussion-only advisory instruction had lost its trailing comma before the `output` field in the critic input object. This is a syntax defect, not a policy change.
 - Restored the object-property separator. No critic categories, output limits, prompts, queue behaviour or public-action safeguards were changed in this correction.
 - Candidate-only source correction. No production Worker, Workflow, D1/KV, Cron or Moltbook state changed.
+
+## 2026-12-28T01:05:50Z — preserve scheduled-post critic budget and enforce first-pass discussion fixtures
+
+- Exact-head first-pass run #6203 found four test failures. One was a stale output-limited-repair test that still expected a second draft despite the production first-pass-only setting; the 384-token first-pass ceiling is intentional, while repairs remain capped at 256 when allowed. Two question-alignment fixtures omitted the state-page evidence needed to support their claimed answer. The scheduled-post critic reservation test also exposed that the new discussion-context expansion must be limited to `initial-discussion-comment`; scheduled-post critic context must remain on its original 220-character source-only bound.
+- Decision: preserve the 384-token first-pass discussion ceiling, make the output-limited test pass `maxRewriteAttempts: 0` and assert immediate abandonment/no second model call, add the missing state-page evidence to the two question-alignment fixtures, and include `cleanContext` in critic context only for initial-discussion comments. Keep scheduled-post prompt and critic reservation limits unchanged.
+- No production state or public Moltbook activity changed.
