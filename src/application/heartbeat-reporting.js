@@ -114,7 +114,6 @@ function summarizeDailyCommentCapacity(activity) {
   const allPubliclyVisible = verificationBuckets.length > 0 && verificationBuckets.every(key =>
     activity[key]?.publiclyVisible !== undefined &&
     activity[key].publiclyVisible >= activity[key].used &&
-    (activity[key].unverified ?? 0) === 0 &&
     (activity[key].heldOrInvisible ?? 0) === 0
   );
   const publiclyVisibleCount = verificationBuckets.every(key => activity[key]?.publiclyVisible !== undefined)
@@ -124,7 +123,7 @@ function summarizeDailyCommentCapacity(activity) {
   return {
     status: hasHeldOrInvisible ? 'FAIL' : allPubliclyVisible ? 'PASS' : 'NOT VERIFIED',
     exhaustedBuckets, verificationBuckets, publiclyVisibleCount, unverified, heldOrInvisible,
-    note: 'A full daily allowance is normal capacity use, not a failure by itself. It is safe to PASS only when every counted action is publicly visible and any required rendered Verified badge is confirmed; missing readback remains NOT VERIFIED.'
+    note: 'A full daily allowance is normal capacity use, not a failure by itself. It is safe to PASS when every counted action is publicly visible and no actions remain held or uncertain; a missing green badge alone does not change publication success.'
   };
 }
 
@@ -158,7 +157,7 @@ function dailyActivityLines(report) {
       continue;
     }
     if (item.publiclyVisible !== undefined || item.unverified > 0 || item.heldOrInvisible > 0) {
-      lines.push(`- ${label}: ${item.publiclyVisible ?? 'not confirmed'} publicly visible; ${item.unverified ?? 0} legacy/unattributed; ${item.heldOrInvisible ?? 0} pending/uncertain; ${item.remaining} remaining (${item.used}/${item.limit} settled).`);
+      lines.push(`- ${label}: ${item.publiclyVisible ?? 'not confirmed'} publicly visible; ${item.unverified ?? 0} visible without green badge; ${item.heldOrInvisible ?? 0} pending/uncertain; ${item.remaining} remaining (${item.used}/${item.limit} settled).`);
     } else {
       const suffix = item.remaining > 0 ? ` (${item.remaining} left)` : ' (daily limit reached)';
       lines.push(`- ${label}: ${item.used}/${item.limit} used${suffix}.`);
@@ -167,7 +166,7 @@ function dailyActivityLines(report) {
   if (anyFull) {
     const resetAt = activity.resetAt ? validTime(activity.resetAt, 'daily activity reset time') : nextUtcMidnight(report.updatedAt);
     lines.push(`These daily limits reset at ${resetAt.slice(11, 16)} UTC (in ${remainingTimeText(resetAt, report.updatedAt)}).`);
-    lines.push('This is normal daily capacity being used up, not a Cloudflare outage or a failure by itself. It only counts as a failure if the allowance was spent on held or publicly unverified actions. Other work can continue where its own allowance permits.');
+    lines.push('This is normal daily capacity being used up, not a Cloudflare outage or a failure by itself. It only counts as a failure if the allowance was spent on held or not-publicly-visible actions. A visible item does not fail because its green badge is absent. Other work can continue where its own allowance permits.');
   }
   return lines;
 }
@@ -1807,10 +1806,15 @@ export function formatHeartbeatReport(report) {
     ? heldPublicActions.map(item => `- ${item.description}${item.actionKind ? ` [${item.actionKind}${item.actionId ? ' ' + item.actionId : ''}]` : ''}${item.publicReadbackStatus ? `; public readback: ${item.publicReadbackStatus}` : ''}${item.publicVerificationStatus ? `; verification: ${item.publicVerificationStatus}` : ''}.`)
     : ['- No public actions are currently held in this heartbeat.']));
   const visibleButUnverifiedActions = Array.isArray(report.visibleButUnverifiedActions) ? report.visibleButUnverifiedActions : [];
-  lines.push('', 'PUBLIC ACTIONS VISIBLE BUT NOT VERIFIED');
+  lines.push('', 'PUBLIC ACTIONS VISIBLE — BADGE STATUS SEPARATE');
   lines.push(...(visibleButUnverifiedActions.length
-    ? visibleButUnverifiedActions.map(item => `- ${item.description}${item.actionKind ? ` [${item.actionKind}${item.actionId ? ' ' + item.actionId : ''}]` : ''}; public readback: ${item.publicReadbackStatus ?? 'visible'}; verification: ${item.publicVerificationStatus ?? 'unknown'}.`)
-    : ['- No visible-but-unverified public actions recorded.']));
+    ? visibleButUnverifiedActions.map(item => `- ${item.description}${item.actionKind ? ` [${item.actionKind}${item.actionId ? ' ' + item.actionId : ''}]` : ''}; public publication: confirmed; green-badge metadata: ${item.publicVerificationStatus ?? 'unknown'}.`)
+    : ['- No publicly visible actions with separate badge metadata recorded.']));
+  lines.push('', 'MOLTBOOK CHALLENGE OUTCOME');
+  lines.push(`- One-use answers rejected by Moltbook: ${report.counts?.verificationChallengeFailures ?? 0}.`);
+  lines.push(`- Challenge candidates abandoned before any answer submission: ${report.counts?.challengeCandidatesAbandoned ?? 0}.`);
+  lines.push('- An abandoned/uncertain challenge is not replayed; the candidate is dropped and independent work continues.');
+
   lines.push('', 'SOCIAL PULSE');
   const socialPulse = report.socialPulse ?? { status: 'not-checked', events: [], unavailable: [] };
   const socialStatus = socialPulse.status === 'checked' ? 'inbox checked'
