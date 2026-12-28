@@ -1,3 +1,12 @@
+# Current resume checkpoint — 2026-12-28T02:20:33.819Z
+
+- Production remains Worker v479 / 100%. Release #744 failed closed at 47/48; three exact 07:45 scheduledDatetime reads returned 0. No upload, staging, Workflow mutation or traffic change.
+- Cache-bypass code remains merged from PR #1519 but `cf-cache-status: DYNAMIC` confirms it did not resolve the discrepancy. A proposal to remove the 96/96 historical Cron completeness gate was closed; **96/96 remains mandatory**.
+- Rebuild the targeted recovery candidate from the current release branch, not an older branch snapshot. Preserve the two 24-hour scheduledDatetime queries. Within the existing three targeted attempts spaced 20 seconds apart, attempt 2 may use a one-minute datetime_geq/lt query without scriptName; locally accept only the exact Rusty scriptName and scheduledDatetime minute. Fail closed at the 1,000-row cap, duplicates or mismatch.
+- No production resource has changed. No Worker upload, D1/KV write/migration, Workflow mutation, Cron change, manual heartbeat or public Moltbook action.
+
+---
+
 # Current resume checkpoint — 2026-12-28T02:15:23Z
 
 - Release #744 passed D1 Free reserve and identified v479, but failed closed at 47/48; three exact scheduledDatetime reads for 07:45 returned 0. No upload, staging, Workflow mutation or traffic promotion.
