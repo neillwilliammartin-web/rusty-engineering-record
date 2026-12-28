@@ -2832,3 +2832,12 @@ Continue root-level `rusty-` after `rusty-moltbook-connection-ai-timeout-final2-
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-moltbook-read-recovery-final-20261214` with the next five refs. Production remains v479 at 100%; the next eligible natural Cron is 00:45 UTC. Do not manually trigger, replay or fabricate any heartbeat/public activity. Check only the natural run's exact heartbeat evidence and rendered public verification afterward.
+
+
+## 2026-12-28T00:34:24Z UTC — PR #1504 draft follow-up created
+
+- Created one focused draft PR: [#1504](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1504), branch `fix/rusty-expired-discussion-does-not-block-notification-reply-20261228`, base `rusty-production-release-20261211`.
+- Exact base remains production release commit `08349add29e31132a74057461584103896234728`; head `94c76b8d9d116f0e1c121f9a269fe9ff05602213`, 2 commits ahead / 0 behind, exactly two files changed (15 source additions / 3 deletions; 167 regression-test additions).
+- Change is narrow: after an initial genuine public write, permit one extra comment-only selection only if the continuation terminally fails a thread-participation job as `discussion-expired` with zero public writes. Existing 3-write cap, 21-second spacing, lease/deadline checks, step ceiling, comment-only filter, uncertain-action exclusions and no-resend policy remain in force.
+- Exact-head PR checks queued at creation: Rusty fast PR feedback #52195864440; first-pass writing regression #52195864470; Rusty source CI #52195864467; offline CPU profile #52195864468. No results claimed yet. PR remains DRAFT and unmerged.
+- Production remains on Worker version `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8` at 100%. No production Worker, Cloudflare, D1/KV, Workflow, Cron or Moltbook action. Do not merge until exact-head checks pass and controlled release gates pass.
