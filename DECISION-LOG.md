@@ -1,3 +1,12 @@
+## 2026-12-28T20:00:00Z — apply approved Option A to the current production Worker
+
+- Owner-approved policy: preserve all 96/96 natural Cron records as the complete historical audit baseline, but apply the strict below-10-ms Cron p95 and maximum acceptance rule only to samples at or after the exact creation time of the latest 100%-traffic production deployment. All older Worker-version samples remain visible and retained, but cannot block a release as retired-version CPU.
+- The guarded release workflow now obtains the deployment list read-only, requires a single 100%-traffic version in the selected latest deployment, captures that deployment's `created_on` timestamp and version ID, and passes the timestamp to the existing activation-aware verifier. Missing, malformed or ambiguous deployment evidence fails closed. No CPU threshold, sample count, retry budget, D1/KV policy or promotion gate is relaxed.
+- The verifier continues to require 96/96 natural scheduled Cron slots, exact identity/cron/status/uniqueness, and strict below-10-ms p95 and maximum for the current deployment and any later deployment samples in the lookback. Workflow per-step evidence retains its existing fail-closed/NOT AVAILABLE semantics.
+- This change is code and documentation only. No production heartbeat, public Moltbook action, D1/KV write, migration, Worker upload, manual dispatch or traffic change was performed.
+
+---
+
 ## 2026-12-27T12:40:50.195Z UTC — PR #1498 released as Worker v477; natural acceptance pending
 
 - PR #1498 merged exact tested head `6a79ae372775969325f238781db4a1b2ad461c19` into base `a4ad9c43f4db154d837fd7ccbad7368f848efa5b`; merge SHA `74826fcd114089ceed6db9891286edf7d74e262a`. Source CI 2,508/2,508; fast feedback 2,377/2,377; focused regressions 192/192; release approval 11/11; writing, offline verification and offline CPU profile all PASS.
