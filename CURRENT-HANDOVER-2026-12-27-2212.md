@@ -2841,3 +2841,10 @@ Continue root-level `rusty-` after `rusty-moltbook-read-recovery-final-20261214`
 - Change is narrow: after an initial genuine public write, permit one extra comment-only selection only if the continuation terminally fails a thread-participation job as `discussion-expired` with zero public writes. Existing 3-write cap, 21-second spacing, lease/deadline checks, step ceiling, comment-only filter, uncertain-action exclusions and no-resend policy remain in force.
 - Exact-head PR checks queued at creation: Rusty fast PR feedback #52195864440; first-pass writing regression #52195864470; Rusty source CI #52195864467; offline CPU profile #52195864468. No results claimed yet. PR remains DRAFT and unmerged.
 - Production remains on Worker version `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8` at 100%. No production Worker, Cloudflare, D1/KV, Workflow, Cron or Moltbook action. Do not merge until exact-head checks pass and controlled release gates pass.
+
+
+## 2026-12-28T00:36:15Z UTC — PR #1504 first CI failure and safe correction plan
+
+- Exact-head first-pass writing regression and offline CPU profile both passed. Rusty fast PR feedback and source CI failed only because the new regression fixture used a heartbeat ID with a suffix that did not match its natural 00:15 UTC schedule slot; validation rejected the fixture before exercising the continuation behavior. Source CI otherwise passed 2,514 of 2,515 tests.
+- No source-code assertion or production behavior failed in this run; the failing case is a test-fixture identity error. Correct the fixture to use a deterministic heartbeat ID matching `2026-12-28T00:15:00.000Z`, then rerun exact-head CI. Keep PR #1504 draft/unmerged; production unchanged.
+- No live heartbeat, challenge replay, Moltbook action, D1/KV query/write/migration, Worker upload or Workflow action.
