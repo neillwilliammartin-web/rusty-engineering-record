@@ -1,3 +1,12 @@
+# Current resume checkpoint — 2026-12-28T01:54:35.075Z
+
+- PR #1511 merged as `54c01b453a6939a406fab659ab80c4e6a0c3d469`; exact-head Source CI, writing regression and offline CPU profile passed.
+- Controlled release #741 failed closed before upload. Exact log: D1 reserve passed; deployment list lookup used the wrong response path. Cloudflare's documented response is `.result.deployments`, not `.result` as an array.
+- Fixed workflow to select newest deployment from `.result.deployments` and require exactly one version serving 100% traffic, then capture its version ID and exact `created_on`. If newest deployment is gradual or ambiguous, it fails closed. Added regression assertions.
+- Re-run source, first-pass, offline verification and CPU checks, then the normal controlled release workflow. Do not dispatch manually or bypass gates. No production upload, D1/KV write, migration, Workflow mutation, Cron change or traffic promotion occurred in release #741.
+
+---
+
 # Current resume checkpoint — 2026-12-28T01:54:12.641Z
 
 - Release #741 failed closed before CPU verification, upload, staging, Workflow mutation or traffic change. Exact Cloudflare D1 reserve checks passed.
