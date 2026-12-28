@@ -1,3 +1,11 @@
+
+
+## 2026-12-28T01:55:01.368Z — fix Cloudflare Worker deployment response parsing
+
+- Cloudflare OpenAPI confirms the deployments list response shape is `result.deployments`; the first element is the latest deployment actively serving traffic. A read-only response confirms the latest live deployment has one version at 100%.
+- Updated the controlled release preflight to validate the `result.deployments` array and inspect only `deployments[0]`. It now fails closed if the latest deployment is not exactly one version at 100% or has no valid creation timestamp; it cannot silently fall back to an older 100%-traffic deployment.
+- Added a jq-backed regression fixture with two deployments proving the newest first entry is selected and split traffic on that latest entry is rejected even if an older entry is 100%. All other CPU, 96/96, D1/Free, artifact, Workflow, Cron and promotion gates remain unchanged.
+- Candidate-only repair on `fix/rusty-current-worker-deployment-envelope-20261228`. No production resource has been changed. A new exact-head CI and normal controlled release are required.
 ## 2026-12-28T01:39:39Z — apply approved Option A to the current production Worker
 
 - Owner-approved policy: preserve all 96/96 natural Cron records as the complete historical audit baseline, but apply the strict below-10-ms Cron p95 and maximum acceptance rule only to samples at or after the exact creation time of the latest 100%-traffic production deployment. All older Worker-version samples remain visible and retained, but cannot block a release as retired-version CPU.
