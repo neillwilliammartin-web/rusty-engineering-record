@@ -1702,7 +1702,7 @@ test('permits only the two exact independently verified pre-release Workflow fai
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 98);
 });
 
-test('still blocks unknown, additional or post-activation errored Workflow instances', () => {
+test('still blocks unknown or additional errored Workflow instances', () => {
   const workflowWithOneError = activeRustyWorkflow({
     instances: {
       queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
