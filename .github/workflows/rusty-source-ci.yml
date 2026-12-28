@@ -136,7 +136,7 @@ jobs:
           cpu_profile_path = Path(".github/workflows/rusty-candidate-offline-cpu-profile.yml")
           cpu_profile_workflow = yaml.load(cpu_profile_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
           cpu_profile_events = set((cpu_profile_workflow.get("on") or {}).keys())
-          if cpu_profile_events != {"workflow_dispatch", "workflow_call", "pull_request"}:
+          if cpu_profile_events != {"workflow_dispatch"}:
               raise SystemExit(f"Offline CPU profile workflow has unexpected triggers: {sorted(cpu_profile_events)}")
           cpu_profile_job = (cpu_profile_workflow.get("jobs") or {}).get("profile-isolated-components") or {}
           cpu_profile_env = cpu_profile_job.get("env") or {}
