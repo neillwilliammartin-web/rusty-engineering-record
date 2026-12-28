@@ -1,3 +1,11 @@
+## 2026-12-29T00:06:12Z UTC — report regression fixture mismatch: API-only profile fallback
+
+- Latest CPU-profile run on the current candidate reported two heartbeat-reporting failures. Source inspection confirms the report predicate intentionally requires `profileListed=true`, `renderedListed=true`, and an approved rendered public-profile source for posts.
+- The first failing test is still named as an exact public listing but uses `public-profile-api-only-fallback` with `renderedListed=null`; its expected counts incorrectly claim publication. It must assert zero visible/confirmed posts and FAIL.
+- The mixed badge/listing test includes an exact rendered comment card whose `commentId` matches the remote comment ID (this counts as published without a badge), plus an API-only post with an unapproved profile source (this does not count as published). Expected confirmed actions: one, not two; post visibility: zero.
+- No source-policy change is needed. Keep exact rendered post evidence, exact thread/profile-parent/comment-card evidence, and badge-independent publication. The remaining fixes are regression-fixture assertions only.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook content, secrets, model assignment, resource limits, manual heartbeat, challenge replay, merge, release or deployment occurred.
+
 ## 2026-12-29T00:03:40Z UTC — API-only post fixture restored to fail closed
 
 - Restored the engine regression to match the consistent publication boundary: an API-only profile record with `profileListed=true` but no rendered posts-tab evidence is not sufficient to claim that the user can see the post. It remains `unavailable` / uncertain.
