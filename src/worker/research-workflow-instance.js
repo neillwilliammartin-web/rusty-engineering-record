@@ -1338,17 +1338,21 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
     : statuses.publicActionReadbackStatus ?? 'pending';
   const renderedBadge = renderedBadgeEvidenceFor(saved);
   const receiptResult = submissionOutcome?.receipt?.submissionResult ?? null;
-  const challengeVerificationStatus = typeof saved?.submissionVerificationStatus === 'string'
-    ? saved.submissionVerificationStatus
-    : typeof receiptResult?.verificationStatus === 'string' ? receiptResult.verificationStatus : 'unknown';
+  const challengeVerificationStatus = readbackOutcome?.publicVerificationStatus ??
+    (typeof saved?.submissionVerificationStatus === 'string'
+      ? saved.submissionVerificationStatus
+      : typeof receiptResult?.verificationStatus === 'string' ? receiptResult.verificationStatus : 'unknown');
   const badgeObservationStatus = badgeObservationStatusFor(renderedBadge);
   const remoteId = typeof saved?.remoteId === 'string' ? saved.remoteId : null;
   const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
     .includes(job.kind);
   const publicReadbackVisible = saved?.visible === true ||
-    ['visible', 'visible-unverified'].includes(publicReadbackStatus);  const rawVerificationStatus = readbackOutcome?.publicVerificationStatus ??
-    saved?.verificationStatus ?? submissionOutcome?.publicVerificationStatus ?? 'unknown';
-  const publicVerificationStatus = rawVerificationStatus;
+    ['visible', 'visible-unverified'].includes(publicReadbackStatus);
+  const renderedBadgeVerified = badgeRequired &&
+    hasExactRenderedBadge(job.kind, remoteId, saved, renderedBadge);
+  const publicVerificationStatus = badgeRequired
+    ? renderedBadgeVerified ? 'verified' : publicReadbackVisible ? 'unverified' : 'unknown'
+    : challengeVerificationStatus;
   const normalizedPublicReadbackStatus = publicReadbackVisible
     ? 'visible' : publicReadbackStatus;
   return Object.freeze({
@@ -1407,18 +1411,21 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
     const publicReadbackStatus = typeof item.publicReadback === 'string'
       ? item.publicReadback : 'unavailable';
     const resolution = item.resolution?.state ?? null;
-    const rawPublicVerificationStatus = item.publicVerificationStatus ??
-      saved?.verificationStatus ?? 'unknown';
     const renderedBadge = renderedBadgeEvidenceFor(saved);
-    const challengeVerificationStatus = typeof saved?.submissionVerificationStatus === 'string'
-      ? saved.submissionVerificationStatus : 'unknown';
+    const challengeVerificationStatus = item.challengeVerificationStatus ??
+      (typeof saved?.submissionVerificationStatus === 'string'
+        ? saved.submissionVerificationStatus : item.publicVerificationStatus ?? 'unknown');
     const badgeObservationStatus = badgeObservationStatusFor(renderedBadge);
     const remoteId = typeof saved?.remoteId === 'string' ? saved.remoteId : null;
     const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
       .includes(item.kind);
     const visible = saved?.visible === true ||
       ['visible', 'visible-unverified'].includes(publicReadbackStatus);
-    const publicVerificationStatus = rawPublicVerificationStatus;
+    const badgeConfirmed = badgeRequired &&
+      hasExactRenderedBadge(item.kind, remoteId, saved, renderedBadge);
+    const publicVerificationStatus = badgeRequired
+      ? badgeConfirmed ? 'verified' : visible ? 'unverified' : 'unknown'
+      : challengeVerificationStatus;
     const publicActionStatus = visible
       ? (badgeRequired ? 'published' : 'confirmed')
       : resolution === 'not-visible' ? 'not-visible' : 'readback-pending';
