@@ -1,3 +1,11 @@
+## 2026-12-28T23:14:01Z UTC — pre-change audit: publication evidence integration
+
+- Reviewed the exact-head full-suite failure log from PR #1552. The reserve change is already present on the consolidated branch and its regression tests now describe the four-request boundary. PR #1554 has been closed as a duplicate; PR #1552 is the sole draft candidate.
+- The full suite still exposes a real integration mismatch: `readPublicActionWorkUnit` computes `publicVisibilityConfirmed` from exact public listing evidence, but then chooses `visible-unverified` only from the green-badge-gated `verifiedPublicResult`. Consequently a publicly listed item can still be returned as `unavailable` or leave its job deferred, despite the separate visibility check.
+- The Workflow evidence/reporting helpers also apply stricter post/comment listing rules than the agreed public-visibility rule, and some regression fixtures still assert the old badge-as-publication-gate behaviour. Keep the distinction explicit: public visibility confirms publication; the green badge confirms challenge metadata only.
+- Planned repair: use exact public listing/card evidence to set publication status independently of badge state; retain strict badge correlation only for verified-example metrics. Preserve GET-only/no-resubmit rules when listing evidence is absent. Update all affected tests and reporting counts accordingly.
+- No production Worker, Workflow, Cron, D1/KV, Moltbook action, resource limit, secret, model, or account state was changed.
+
 ## 2026-12-28T13:45:33.496Z UTC — PR #1552 expanded candidate validation failure; exact-visibility boundary correction
 
 - PR #1552 head at review: `2edc901534547aa0bbbe9358913596f2f5f9156`; base `477cd570ab7cd3fef726ff2b5001d549b0f6e572`. This branch now includes the deferred-checkpoint fix plus separate publication/verification handling and first-pass-only challenge safeguards.
