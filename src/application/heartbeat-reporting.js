@@ -442,8 +442,13 @@ function hasExactPublicListing(details, actionKind) {
   const evidence = details?.publicReadbackEvidence ?? details ?? {};
   if (actionKind === 'post') return evidence.profileListed === true;
   if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(actionKind)) {
+    const exactRenderedCard = evidence.renderedBadgeEvidence?.found === true &&
+      typeof evidence.remoteId === 'string' &&
+      /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId) &&
+      evidence.renderedBadgeEvidence.commentId === evidence.remoteId;
     return evidence.threadListed === true ||
-      (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
+      (evidence.profileListed === true && evidence.parentRelationConfirmed === true) ||
+      exactRenderedCard;
   }
   if (actionKind === 'follow-agent') {
     return evidence.followingListed === true || evidence.following === true;
