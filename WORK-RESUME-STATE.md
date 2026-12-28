@@ -1,3 +1,13 @@
+## 2026-12-28T23:14:24.090Z UTC — notification reply badge count corrected separately from publication
+
+- **CI evidence:** latest CPU-profile reporting tests found the notification reply summary printed `Verified: 1` by reusing `notificationRepliesConfirmed`, even though the exact public comment was visible and the rendered green badge was not confirmed.
+- **Fix:** added `notificationRepliesVerified`, based only on exact rendered green-badge proof, and changed the plain-English `Verified:` label to use it. `notificationRepliesConfirmed` remains the publication-success count based on exact public visibility.
+- **Regression:** the visible notification reply test now asserts `notificationRepliesConfirmed=1` and `notificationRepliesVerified=0`, while retaining `notificationsReplied=1`.
+- **No production changes:** candidate-only report/test correction; no public action, synthetic heartbeat, D1/KV write, budget increase, or release.
+- **Next:** rerun the full exact-head Source CI, fast feedback, offline challenge checks and CPU profile on the new branch head.
+
+---
+
 ## 2026-12-28T23:13:50.787Z UTC — latest CPU-profile found one remaining badge-count presentation defect
 
 - **Latest exact-head evidence:** offline challenge fixtures passed; first-pass writing passed; the candidate CPU-profile ran the full reporting regression set and failed only on a notification-reply summary showing `Verified: 1` where the exact rendered badge evidence was absent.
