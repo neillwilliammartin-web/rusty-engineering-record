@@ -2028,3 +2028,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Updated the shared Cloudflare request helper so GraphQL POSTs use fetch cache mode `no-store`, request headers `Cache-Control: no-cache, no-store, max-age=0` and `Pragma: no-cache`. Scheduled CPU GraphQL responses now log only `cf-cache-status` and `age` metadata; credentials and response content are never logged.
 - Added a regression test that verifies the cache-bypass options and confirms the diagnostic log cannot expose the Authorization header. The query filters, 96/96 gate, three exact attempts, 20-second spacing, request limits, CPU thresholds and fail-closed behaviour are unchanged.
 - New owner-merged marker triggers the existing controlled release only after exact-head checks pass. No production resource has been changed.
+
+
+## 2026-12-28T02:15:23Z — release #744 disproves the cache hypothesis; use a bounded alternate timestamp lookup
+
+- Release #744 correctly identified production v479 and passed D1 Free reserve. The scheduled CPU query again returned 47/48, and all three exact scheduledDatetime lookups for 2026-12-27T07:45Z returned 0 rows. The release failed closed before CPU acceptance, upload, staging, Workflow mutation or traffic promotion.
+- The new cache-bypass directives were applied. GitHub Actions response metadata reported `cf-cache-status: DYNAMIC` and no `age` header for both 24-hour queries and all three targeted reads. This disproves the stale HTTP-cache hypothesis; the no-cache change did not recover the record.
+- Independent Cloudflare connector queries continue to return the exact 07:45:46Z row (4,576 µs), with and without the scriptName filter. The discrepancy remains specific to the release-run query path; do not claim a cause.
+- Next candidate: preserve the two 24-hour scheduledDatetime queries and the three-attempt/20-second targeted budget, but use attempt 2 as a single-minute `datetime_geq/lt` fallback without scriptName filtering. Locally accept only a row whose scriptName is exactly `rusty-moltbook-live` and whose scheduledDatetime is exactly the missing slot; reject capped (1,000-row) results, duplicates or any mismatch. Attempts 1 and 3 remain scheduledDatetime queries. No broad Observability scan, extra request, threshold relaxation or completeness waiver.
+- Production remains unchanged at v479 / 100%; no Worker upload, D1/KV write, migration, Workflow mutation, Cron change or public Moltbook action occurred.
