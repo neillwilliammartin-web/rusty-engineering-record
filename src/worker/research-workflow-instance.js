@@ -1291,11 +1291,15 @@ export function derivePublicActionWorkflowStatuses(submissionOutcome, readbackOu
   }
   const resolution = readbackOutcome.resolution?.state ?? null;
   const job = readbackOutcome.job ?? submissionOutcome?.job ?? null;
+  const kind = job?.kind ?? submissionOutcome?.job?.kind ?? null;
+  const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
+    .includes(kind);
   const evidence = readbackOutcome.publicReadbackEvidence ?? {};
   const visible = evidence.visible === true ||
     ['visible', 'visible-unverified'].includes(readbackOutcome.publicReadback);
   if (resolution === 'visible' || visible) {
-    const status = job?.state === 'completed' ? 'published' : 'published-with-hold';
+    const base = badgeRequired ? 'published' : 'confirmed';
+    const status = job?.state === 'completed' ? base : base + '-with-hold';
     return Object.freeze({ publicActionStatus: status, publicActionReadbackStatus: 'visible' });
   }
   if (resolution === 'not-visible') {
@@ -1417,7 +1421,7 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
       ['visible', 'visible-unverified'].includes(publicReadbackStatus);
     const publicVerificationStatus = rawPublicVerificationStatus;
     const publicActionStatus = visible
-      ? 'published' + (item.jobState === 'completed' ? '' : '-with-hold')
+      ? (badgeRequired ? 'published' : 'confirmed') + (item.jobState === 'completed' ? '' : '-with-hold')
       : resolution === 'not-visible' ? 'not-visible' : 'readback-pending';
     const normalizedPublicReadbackStatus = visible ? 'visible' : publicReadbackStatus;
     return Object.freeze({
