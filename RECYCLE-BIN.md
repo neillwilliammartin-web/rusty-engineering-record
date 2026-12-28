@@ -9027,3 +9027,13 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Recorded #100 five-comment-per-heartbeat branch as merged historical policy work only; it does not change the current 50/day or 3-per-heartbeat safeguards.
 - Preserved #94 merged model-history branch's 13-commit unique tail beyond the PR head. Preserved closed-unmerged #595 validated writing, #615 writing rebased and #849 writing-length/routing/heartbeat work.
 - All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No production/model change, heartbeat, draft replay or public Moltbook action.
+
+
+## 2026-12-28T00:23:51.729Z UTC — pre-action review: free subrequest, capacity, reliability and model-default branches (five refs)
+
+- Independently re-read all five current source/archive pairs; every current tip exactly matches its existing archive alias.
+- `rusty-free-subrequest-budget-20261217` (#631) is merged, but current source tip is five commits beyond the merged PR head across writing service/research code and tests; preserve the unique tail.
+- `rusty-full-day-capacity-20261217` (#586) is closed unmerged; preserve.
+- `rusty-full-reliability-20261211` has merged PR #4 and closed-unmerged PR #5 on the same branch name. Current source tip is 17 commits beyond #4's merged head and 14 commits beyond #5's head, across heartbeat, writing and verification implementation/tests. Preserve the unique current tail and both PR histories.
+- `rusty-gpt-oss-first-pass-default-20261216` (#511) and its b variant (#512) are closed unmerged. These historical proposals explicitly conflict with the standing Gemma 4 26B default; preserve only as historical evidence and do not activate, merge, deploy or adopt them.
+- No new archive refs proposed; no source refs changed. No model switch, production action, synthetic heartbeat, draft replay or public Moltbook activity.
