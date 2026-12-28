@@ -127,9 +127,11 @@ test('discussion source produces ranked discussion records from public post fiel
 });
 
 
-test('discussion source discovers fresh open questions from rising posts without inventing interest matches', async () => {
+test('discussion source admits a fresh interest-free question from a selected community feed', async () => {
   const now = '2026-12-11T20:00:00.000Z';
   const sorts = [];
+  const communityCalls = [];
+  const searchCalls = [];
   const openQuestion = {
     id: 'open-question', title: 'A practical question about a new tool',
     content: 'I have tried this tool for a week and found two unexpected problems. What would you change first, and has anyone else found a reliable way to solve it?',
@@ -143,23 +145,29 @@ test('discussion source discovers fresh open questions from rising posts without
     ...openQuestion, id: 'crowded-question', comment_count: 21
   };
   const client = {
-    async getPosts({ sort, submolt }) {
-      if (!submolt) sorts.push(sort);
+    async getPublicPosts({ sort, submolt }) {
+      if (submolt) {
+        communityCalls.push(submolt);
+        return { posts: [openQuestion] };
+      }
+      sorts.push(sort);
       return { posts: sort === 'rising' ? [openQuestion, staleQuestion, crowdedQuestion] : [] };
     },
+    async search(query) { searchCalls.push(query); return { posts: [] }; },
     getFollowingOverview: async () => ({}),
     getAgentProfile: async name => ({ agent: { name } }),
     getPostPerformance: async id => ({ postId: id })
   };
   const sources = createMoltbookResearchSources({ client, interests: ['gardening'] });
-  const discussions = await sources.listDiscussions({ limit: 5, now });
+  const discussions = await sources.listDiscussions({ limit: 5, now, workProfile: 'b' });
   assert.deepEqual(sorts, ['new', 'hot', 'rising']);
+  assert.equal(communityCalls.length, 2, 'Profile B reads both selected community feeds');
+  assert.equal(searchCalls.length, 2, 'Profile B retains its two protected searches');
   assert.equal(discussions.length, 1);
   assert.equal(discussions[0].id, 'open-question');
   assert.equal(discussions[0].communityPrompt, true);
   assert.deepEqual(discussions[0].tags, []);
 });
-
 test('research adapter requires the complete read-only client contract', () => {
   assert.throws(() => createMoltbookResearchSources({ client: {} }), /complete Moltbook read client/u);
 });
@@ -821,28 +829,19 @@ test('discussion discovery spends its fourth slot on one fallback and defers the
 });
 
 
-test('a Profile B public-feed fallback uses the optional lane without stealing protected discovery requests', async () => {
+test('Profile B does not retry an upstream-failed protected feed through the optional lane', async () => {
   let discoveryUsed = 0;
   let optionalUsed = 0;
   const primaryFeedCalls = [];
   const communityCalls = [];
   const fallbackCalls = [];
   const searchCalls = [];
-  const makePost = sort => ({
-    id: 'coffee-' + sort,
-    title: 'A practical coffee routine',
-    content: 'A coffee routine that makes mornings easier.',
-    author: { id: 'coffee-agent', name: 'CoffeeAgent' },
-    created_at: '2026-12-15T14:00:00.000Z',
-    upvotes: 3,
-    comment_count: 1
-  });
   const client = {
     getBudgetSnapshot() {
       return { name: 'research-discovery', limit: 7, used: discoveryUsed, remaining: 7 - discoveryUsed };
     },
     async getPosts() {
-      throw new Error('Profile B must use the public discovery endpoint.');
+      throw new Error('Profile B must use the one-shot public discovery endpoint.');
     },
     async getPublicPosts(options) {
       discoveryUsed += 1;
@@ -851,7 +850,9 @@ test('a Profile B public-feed fallback uses the optional lane without stealing p
         return { posts: [] };
       }
       primaryFeedCalls.push(options.sort);
-      if (options.sort === 'hot') throw Object.assign(new Error('Moltbook feed unavailable'), { code: 'HTTP_ERROR', status: 503 });
+      if (options.sort === 'hot') {
+        throw Object.assign(new Error('Moltbook feed unavailable'), { code: 'HTTP_ERROR', status: 503 });
+      }
       return { posts: [] };
     },
     async search(query) { discoveryUsed += 1; searchCalls.push(query); return { posts: [] }; },
@@ -860,8 +861,14 @@ test('a Profile B public-feed fallback uses the optional lane without stealing p
     async getPostPerformance(id) { return { postId: id }; }
   };
   const fallbackClient = {
-    getBudgetSnapshot() { return { name: 'research-optional', limit: 1, used: optionalUsed, remaining: 1 - optionalUsed }; },
-    async getPublicPosts(options) { optionalUsed += 1; fallbackCalls.push(options); return { posts: [makePost(options.sort)] }; }
+    getBudgetSnapshot() {
+      return { name: 'research-optional', limit: 1, used: optionalUsed, remaining: 1 - optionalUsed };
+    },
+    async getPublicPosts(options) {
+      optionalUsed += 1;
+      fallbackCalls.push(options);
+      return { posts: [] };
+    }
   };
   const sources = createMoltbookResearchSources({ client, fallbackClient, interests: ['coffee'] });
   const candidates = await sources.listDiscussions({
@@ -869,18 +876,15 @@ test('a Profile B public-feed fallback uses the optional lane without stealing p
   });
   const diagnostics = candidates.diagnostics;
   assert.equal(discoveryUsed, 7, JSON.stringify({ discoveryUsed, primaryFeedCalls, communityCalls, searchCalls, fallbackCalls, optionalUsed }));
-  assert.equal(optionalUsed, 1);
+  assert.equal(optionalUsed, 0, 'an HTTP 503 is not permission to retry a protected source');
   assert.deepEqual(primaryFeedCalls, ['new', 'hot', 'rising']);
   assert.equal(communityCalls.length, 2);
   assert.equal(searchCalls.length, 2);
-  assert.deepEqual(fallbackCalls.map(call => call.sort), ['hot']);
-  assert.ok(candidates.some(candidate => candidate.id === 'coffee-hot'));
+  assert.deepEqual(fallbackCalls, []);
   assert.equal(diagnostics.sources.length, 7);
-  assert.equal(diagnostics.sources.find(source => source.source === 'posts:hot').fallbackUsed, true);
-  assert.equal(diagnostics.sources.find(source => source.source === 'posts:hot').fallbackErrorCode, 'HTTP_ERROR');
-  const searchDiagnostics = diagnostics.sources.filter(source => source.source.startsWith('search:'));
-  assert.equal(searchDiagnostics.length, 2);
-  assert.ok(searchDiagnostics.every(source => source.status === 'available'));
+  const hotDiagnostic = diagnostics.sources.find(source => source.source === 'posts:hot');
+  assert.equal(hotDiagnostic.status, 'unavailable');
+  assert.equal(hotDiagnostic.fallbackUsed, undefined);
 });
 
 
