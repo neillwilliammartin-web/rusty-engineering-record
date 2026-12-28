@@ -553,13 +553,21 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         .flatMap(result => Array.isArray(result.posts) ? result.posts : [])
         .map(post => post?.id ?? post?.post_id)
         .filter(id => typeof id === 'string' && id.trim()));
+      const communityPostIds = new Set(communityPosts
+        .map(post => post?.id ?? post?.post_id)
+        .filter(id => typeof id === 'string' && id.trim()));
       const discovered = posts.flatMap(post => {
         const id = post?.id ?? post?.post_id;
         if (typeof id !== 'string' || !id.trim()) return [];
         const author = authorFrom(post);
         const matched = matchedInterests(post, interests);
         const broadDiscovery = broadDiscoveryIds.has(id);
-        const communityPrompt = !matched.length && isOpenConversationPrompt(post, { now });
+        const communitySource = communityPostIds.has(id);
+        // Only an explicitly selected submolt feed can contribute a fresh
+        // open question without an interest match; global-feed questions still
+        // need a configured interest or the separate broad-search signal.
+        const communityPrompt = communitySource && !matched.length &&
+          isOpenConversationPrompt(post, { now });
         if (!matched.length && !communityPrompt && !broadDiscovery) return [];
         return [{
           id,
@@ -568,6 +576,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           summary: typeof post.content === 'string' ? post.content : typeof post.content_preview === 'string' ? post.content_preview : '',
           tags: matched,
           communityPrompt,
+          communitySource,
           broadDiscovery,
           submolt: submoltNameFrom(post),
           authorId: author?.id ?? null,
