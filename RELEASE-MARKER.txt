@@ -1,3 +1,14 @@
+## 2026-12-28T07:50:16Z — owner-confirmed analytics secret added; retry guarded release
+
+- Owner confirmed that the separate `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN` secret has now been added after controlled release run #747 failed closed because the value was empty in that run's `production` environment.
+- The release workflow reads this credential from GitHub Actions secrets in the `production` environment and uses it only for account-scoped Cloudflare Analytics: Read checks. It remains separate from `CLOUDFLARE_API_TOKEN`, which is used for deployment and Worker/D1 REST operations.
+- This marker-only change requests a fresh ordinary owner-merged push through the existing guarded release workflow. It does not alter runtime code, credentials, permissions, D1/KV, Worker settings, Cron, Workflow resources or public Moltbook behaviour.
+- The release must repeat every existing gate, including exact-head Source CI, first-pass writing, immutable artifact verification, offline CPU profile, account-wide Cloudflare Free reserve, current-production CPU evidence, D1 reserve/no-write checks, unchanged Cron, idle-window and final 100%-traffic verification. Missing/empty secret, insufficient token scope, stale evidence or any failed gate must stop before promotion.
+- No manual workflow dispatch, synthetic heartbeat, challenge replay, direct Worker upload, production D1/KV write, migration or public Moltbook action is authorised by this marker.
+- Previous run #747 stopped before candidate upload/staging/promotion; production remains at the last independently confirmed version until a new exact-version Cloudflare readback proves otherwise.
+
+---
+
 ## 2026-12-28T01:39:39Z — owner-approved Option A: CPU gate follows current production deployment
 
 **Policy:** retain the full 96/96 natural Cron history as immutable audit evidence. Apply strict below-10-ms Cron p95 and maximum only to samples scheduled at or after the latest exact 100%-traffic production deployment timestamp, including subsequent deployments. Historical samples from retired Worker versions remain visible but do not block current release CPU acceptance.
