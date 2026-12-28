@@ -1883,3 +1883,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: filter the exact one-minute invocation query on `source.heartbeatId`, retaining the exact Worker service, scheduled origin, exact minute, invocation grouping, single-recovery-per-release limit, and existing 1.25m-row / 50MB read caps. Do not widen the caps, add a broad query, increase retries, or repeat the oversized live query.
 - Added an offline assertion for the exact nested field path and a regression proving the observed 2,538,969-row / 53,771,404-byte response remains rejected. No production telemetry query was repeated.
 - Cloudflare read-only deployment/version checks after the failed run confirmed Worker v479 version `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8` remains at 100% traffic; Cron and bindings are unchanged. Candidate-only patch; no Worker upload/deploy, D1/KV write, public Moltbook action, manual heartbeat, challenge replay or restart/pause.
+
+
+## 2026-12-28T01:18:30Z — include release-reserve logic in exact-head offline CPU-profile trigger
+
+- PR #1505 changes only the Cloudflare release-gate script, its offline tests and the decision log; the Worker runtime source/bundle is unchanged. The offline CPU-profile workflow's PR path filter did not include the release-reserve script/test, so it did not run on this exact PR head.
+- Decision: add those two paths to the existing offline CPU-profile workflow trigger. This ensures future release-reserve gate changes receive the same credential-free, offline-only profile before merge. No production workflow/deploy logic, resource limits or Worker source changes.
+- This adds no new runner type, secret, Cloudflare request or production action. Exact PR head will be revalidated after the trigger change.
