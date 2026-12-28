@@ -428,6 +428,7 @@ async function runResearchWorkflowWork({
   // keys after notifications; an incomplete unit is never retried in this run.
   let protectedResearchOutcome = null;
   let protectedResearchIncomplete = false;
+  let protectedResearchDeferred = false;
   let protectedResearchDeferredWorkUnit = null;
   let workflowEnvelope = envelope;
   if (payload.workProfile === 'b') {
@@ -469,23 +470,41 @@ async function runResearchWorkflowWork({
         envelope: workflowEnvelope
       });
     }
-    if (['incomplete', 'deferred'].includes(protectedResearchOutcome.status)) {
-      // Incomplete work retains its active pointer; a budget-deferred unit has
-      // already checkpointed its durable cursor and intentionally ends research
-      // for this wake. In both cases, independent notifications may continue,
-      // but the final same-wake research loop must not select later work.
+    if (protectedResearchOutcome.status === 'deferred') {
+      protectedResearchDeferred = true;
+      const deferredOutcome = [...(protectedResearchOutcome.outcomes ?? [])]
+        .reverse()
+        .find(outcome => outcome?.status === 'deferred' &&
+          typeof outcome.workUnitKind === 'string');
+      if (deferredOutcome) {
+        protectedResearchDeferredWorkUnit = Object.freeze({
+          kind: deferredOutcome.workUnitKind,
+          recordId: deferredOutcome.workUnitRecordId ?? null,
+          reason: 'protected-research-budget-deferred',
+          checkpointed: true
+        });
+      }
+    } else if (protectedResearchOutcome.status === 'incomplete') {
       protectedResearchIncomplete = true;
+    }
+    if (protectedResearchIncomplete || protectedResearchDeferred) {
+      // An incomplete unit retains its active pointer and is not checkpointed.
+      // A budget-deferred unit has already saved its durable cursor. Both stop
+      // same-wake research so notifications can continue without selecting
+      // later work against an exhausted request budget.
+      const deferReason = protectedResearchDeferred
+        ? 'protected-research-budget-deferred'
+        : 'protected-research-incomplete';
       if (workflowEnvelope.workUnit !== null) {
         const releasedResearch = releaseResearchWorkUnitForNotifications(
           workflowEnvelope,
-          'protected-research-incomplete'
+          deferReason
         );
         workflowEnvelope = releasedResearch.envelope;
         protectedResearchDeferredWorkUnit = releasedResearch.deferredWorkUnit;
       } else if (workflowEnvelope.phase === 'complete') {
-        // A budget-deferred RSS cursor has already been saved and the
-        // research loop intentionally ended. Re-open only the notification
-        // phase so independent inbox work can finish in this heartbeat.
+        // Re-open only the notification phase; the deferred research cursor
+        // remains saved and is resumed by a later natural heartbeat.
         workflowEnvelope = createHeartbeatWorkflowEnvelope({
           ...workflowEnvelope,
           phase: 'notification-page',
@@ -858,7 +877,15 @@ async function runResearchWorkflowWork({
           : workflowEnvelope,
         executedSteps: 0
       })
-    : researchStepBudget > 0
+    : protectedResearchDeferred
+      ? Object.freeze({
+          status: 'deferred',
+          envelope: workflowEnvelope.workUnit === null
+            ? createHeartbeatWorkflowEnvelope({ ...workflowEnvelope, phase: 'complete' })
+            : workflowEnvelope,
+          executedSteps: 0
+        })
+      : researchStepBudget > 0
       ? await runResearchWorkflowLoop({
           step,
           envelope: workflowEnvelope,
