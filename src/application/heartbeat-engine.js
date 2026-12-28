@@ -551,7 +551,7 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
     verificationConfirmed && renderedBadgeConfirmed && commentBadgeMatches &&
     postListingConfirmed && commentListingConfirmed;
   const publicVisibilityConfirmed = intent.kind === 'post'
-    ? readback?.profileListed === true
+    ? postListingConfirmed
     : commentAction
       ? commentListingConfirmed
       : readback?.visible === true;
@@ -1586,7 +1586,7 @@ export async function readPublicActionWorkUnit({
       result?.verified === true && verificationConfirmed &&
       renderedBadgeConfirmed && commentBadgeMatches && postListingConfirmed && commentListingConfirmed;
     const publicVisibilityConfirmed = intent.kind === 'post'
-      ? result?.profileListed === true
+      ? postListingConfirmed
       : commentAction
         ? commentListingConfirmed
         : result?.visible === true;
