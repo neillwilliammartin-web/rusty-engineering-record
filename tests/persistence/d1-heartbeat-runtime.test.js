@@ -2144,7 +2144,7 @@ test('runtime scheduled step connects the persisted :15/:45 controller to real h
 });
 
 
-test('visible-but-unverified post evidence is carried into the persisted heartbeat event and counts', async () => {
+test('visible post evidence is carried into the persisted heartbeat event as published', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-18T18:15:00.000Z');
   const platform = createFakePlatform();
@@ -2186,20 +2186,21 @@ test('visible-but-unverified post evidence is carried into the persisted heartbe
 
   const result = await runtime.runScheduledStep({ runId: 'visible-unverified-post-worker' });
   const report = await runtime.getHeartbeatReport(result.logicalHeartbeatId);
-  const actionEvent = report.events.find(event => event.type === 'public-action-held');
+  const actionEvent = report.events.find(event => event.type === 'public-action-confirmed');
 
   assert.ok(actionEvent);
-  assert.equal(actionEvent.details.confirmed, false);
+  assert.equal(actionEvent.details.confirmed, true);
   assert.equal(actionEvent.details.visible, true);
-  assert.equal(actionEvent.details.resolution, 'uncertain');
+  assert.equal(actionEvent.details.resolution, 'visible');
   assert.equal(actionEvent.details.publicReadbackVisible, true);
-  assert.equal(actionEvent.details.publicReadbackStatus, 'visible-unverified');
+  assert.equal(actionEvent.details.publicReadbackStatus, 'visible');
   assert.equal(actionEvent.details.publicVerificationStatus, 'pending');
   assert.equal(report.report.counts.postsVisible, 1);
-  assert.equal(report.report.counts.postsVisibleButUnverified, 1);
+  assert.equal(report.report.counts.postsVisibleButUnverified, 1,
+    'badge/challenge metadata remains diagnostic, not a publication hold');
   assert.equal(report.report.counts.postsVerified, 0);
-  assert.equal(report.report.counts.verificationChallengeFailures, 1);
-  assert.equal(report.report.outcome, 'FAIL');
+  assert.equal(report.report.counts.verificationChallengeFailures, 0);
+  assert.equal(report.report.outcome, 'PASS');
 });
 
 test('a deferred post with a future retry time is not reported as due work', async () => {
@@ -2430,7 +2431,7 @@ test('unconfirmed notification types remain held in the runtime without a public
   assert.equal(events.some(event => event.type === 'notification-retired'), false);
 });
 
-test('a visible but unverified notification reply stays held and is not acknowledged', async () => {
+test('a publicly visible notification reply is completed and acknowledged without a green badge', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-07T17:15:00.000Z');
   const platform = createFakePlatform();
@@ -2466,20 +2467,18 @@ test('a visible but unverified notification reply stays held and is not acknowle
     logicalHeartbeatId: 'logical-notification-17-15',
     scheduledSlot: '2026-12-07T17:15:00.000Z'
   });
-  assert.equal(result.job.state, 'deferred');
-  assert.equal(result.job.reason, 'submission-accepted-verification-passed-readback-pending');
+  assert.equal(result.job.state, 'completed');
   const notification = await runtime.repository.getNotification('moltbook-notification:comment-77');
   assert.ok(notification);
-  assert.equal(notification.acknowledgedAt, null);
+  assert.ok(notification.acknowledgedAt);
   assert.equal(notification.replyJobId, 'notification-reply:comment-77');
   const events = await runtime.repository.listHeartbeatEvents('logical-notification-17-15');
-  assert.equal(events.some((event) => event.type === 'notification-acknowledged'), false);
-  assert.equal(events.some((event) => event.type === 'notification-reply-confirmed'), false);
-  const actionEvent = events.find((event) => event.type === 'public-action-held');
+  assert.equal(events.some((event) => event.type === 'notification-acknowledged'), true);
+  assert.equal(events.some((event) => event.type === 'notification-reply-confirmed'), true);
+  const actionEvent = events.find((event) => event.type === 'public-action-confirmed');
   assert.ok(actionEvent);
   assert.equal(actionEvent.details.visible, true);
-  assert.equal(actionEvent.details.confirmed, false);
-  assert.equal(actionEvent.details.publicVerificationStatus, 'quarantined');
+  assert.equal(actionEvent.details.confirmed, true);
 });
 
 test('uncertain community reply is rechecked after restart without a second public submission', async () => {
