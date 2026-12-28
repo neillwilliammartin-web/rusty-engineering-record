@@ -1,4 +1,13 @@
-# Current resume checkpoint — 2026-12-28T02:03:08Z
+# Current resume checkpoint — 2026-12-28T02:10:09.638Z
+
+- PR #1516 merged as `82fee6a069fff1f84feb80f00f354e520fa6c152`; all exact-head PR checks passed. The production-branch Source CI, first-pass writing regression, full offline suite, reproducible production builds, isolated D1/KV dry-runs and offline CPU profile also passed.
+- Controlled release #743 failed closed at the 96/96 natural Cron completeness gate. Partition 2 returned 47/48; three exact one-minute `scheduledDatetime_geq/lt` reads for 2026-12-27 07:45 UTC returned 0/1.
+- The same exact read-only GraphQL query and bounds through the connected Cloudflare path returned the actual 07:45:46Z record: Worker `rusty-moltbook-live`, successful Cron `15,45 * * * *`, CPU 4,576 µs. Do not substitute connector evidence into the release artifact or bypass the gate.
+- The discrepancy has repeated in releases #742 and #743. Investigate the difference between the GitHub Actions Cloudflare request path and the connected Cloudflare read path; root cause is unresolved. Do not assume token permissions or query code is responsible without evidence.
+- Production remains Worker v479, version `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8`, deployment `a88aeabd-1398-4ce9-a708-3793adf375f2`, 100% traffic. D1 reserve passed (10 DBs, 237,604 rows read, 1,872 writes). No Worker upload, staging, Workflow activation/mutation, binding/Cron change, D1/KV write/migration or public Moltbook action occurred.
+- Preserve 96/96, the three exact-minute attempts spaced 20 seconds apart, below-10-ms current-version CPU, Free/D1 reserves, no broad Observability fallback and all other gates. No manual dispatch or direct upload.
+
+---
 
 - PR #1515's new regression test now parses and executes both jq filters. Source CI failed only because the test compared jq's JSON-quoted output (`"latest-version"`) to an unquoted string. The production selector returned the correct first/latest version.
 - Fix the assertion with `JSON.parse(version.stdout.trim())`, then rerun all exact-head checks. Do not merge until all pass.
