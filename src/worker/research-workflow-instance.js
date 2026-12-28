@@ -427,7 +427,7 @@ async function runResearchWorkflowWork({
   // A selected-but-not-started next unit is reselected from durable completion
   // keys after notifications; an incomplete unit is never retried in this run.
   let protectedResearchOutcome = null;
-  let protectedResearchIncomplete = false;
+  let protectedResearchStopStatus = null;
   let protectedResearchDeferredWorkUnit = null;
   let workflowEnvelope = envelope;
   if (payload.workProfile === 'b') {
@@ -470,11 +470,10 @@ async function runResearchWorkflowWork({
       });
     }
     if (['incomplete', 'deferred'].includes(protectedResearchOutcome.status)) {
-      // Incomplete work retains its active pointer; a budget-deferred unit has
-      // already checkpointed its durable cursor and intentionally ends research
-      // for this wake. In both cases, independent notifications may continue,
-      // but the final same-wake research loop must not select later work.
-      protectedResearchIncomplete = true;
+      // Both outcomes stop same-wake research and allow independent notifications.
+      // Preserve the exact status: incomplete work is not checkpointed, while a
+      // budget-deferred unit has already saved its durable cursor.
+      protectedResearchStopStatus = protectedResearchOutcome.status;
       if (workflowEnvelope.workUnit !== null) {
         const releasedResearch = releaseResearchWorkUnitForNotifications(
           workflowEnvelope,
@@ -850,9 +849,9 @@ async function runResearchWorkflowWork({
     });
   }
 
-  let outcome = protectedResearchIncomplete
+  let outcome = protectedResearchStopStatus !== null
     ? Object.freeze({
-        status: 'incomplete',
+        status: protectedResearchStopStatus,
         envelope: workflowEnvelope.workUnit === null
           ? createHeartbeatWorkflowEnvelope({ ...workflowEnvelope, phase: 'complete' })
           : workflowEnvelope,
