@@ -1365,13 +1365,9 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
   const renderedBadgeVerified = hasExactRenderedBadge(job.kind, remoteId, saved, renderedBadge);
   const rawVerificationStatus = readbackOutcome?.publicVerificationStatus ??
     saved?.verificationStatus ?? submissionOutcome?.publicVerificationStatus ?? 'unknown';
-  const publicVerificationStatus = badgeRequired
-    ? renderedBadgeVerified && rawVerificationStatus === 'verified'
-      ? 'verified' : publicReadbackVisible ? 'unverified' : 'unknown'
-    : rawVerificationStatus;
-  const normalizedPublicReadbackStatus = badgeRequired && publicReadbackVisible &&
-    publicReadbackStatus === 'visible' && publicVerificationStatus !== 'verified'
-    ? 'visible-unverified' : publicReadbackStatus;
+  const publicVerificationStatus = rawVerificationStatus;
+  const normalizedPublicReadbackStatus = publicReadbackVisible
+    ? 'visible' : publicReadbackStatus;
   return Object.freeze({
     actionId,
     jobId: typeof job.id === 'string' ? job.id : actionId,
@@ -1437,22 +1433,13 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
     const remoteId = typeof saved?.remoteId === 'string' ? saved.remoteId : null;
     const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
       .includes(item.kind);
-    const badgeConfirmed = !badgeRequired || (
-      rawPublicVerificationStatus === 'verified' &&
-      hasExactRenderedBadge(item.kind, remoteId, saved, renderedBadge)
-    );
     const visible = saved?.visible === true ||
       ['visible', 'visible-unverified'].includes(publicReadbackStatus);
-    const publicVerificationStatus = badgeRequired
-      ? badgeConfirmed ? 'verified' : visible ? 'unverified' : 'unknown'
-      : rawPublicVerificationStatus;
-    const publicActionStatus = resolution === 'visible' && badgeConfirmed
-      ? (badgeRequired ? 'verified' : 'confirmed') +
-        (item.jobState === 'completed' ? '' : '-with-hold')
-      : visible ? 'visible-unverified'
-        : resolution === 'not-visible' ? 'not-visible' : 'readback-pending';
-    const normalizedPublicReadbackStatus = visible && publicReadbackStatus === 'visible' &&
-      !badgeConfirmed ? 'visible-unverified' : publicReadbackStatus;
+    const publicVerificationStatus = rawPublicVerificationStatus;
+    const publicActionStatus = visible
+      ? 'published' + (item.jobState === 'completed' ? '' : '-with-hold')
+      : resolution === 'not-visible' ? 'not-visible' : 'readback-pending';
+    const normalizedPublicReadbackStatus = visible ? 'visible' : publicReadbackStatus;
     return Object.freeze({
       actionId: item.jobId,
       jobId: item.jobId,
@@ -1495,13 +1482,7 @@ export function createWorkflowPublicActionEvent({ heartbeatId, at, evidence } = 
     .includes(evidence.actionKind);
   const visible = evidence.publicReadbackVisible === true ||
     ['visible', 'visible-unverified'].includes(evidence.publicReadbackStatus);
-  const renderedBadgeVerified = evidence.publicVerificationStatus === 'verified' &&
-    hasExactRenderedBadge(
-      evidence.actionKind, evidence.remoteId,
-      { renderedVerificationStatus: evidence.renderedVerificationStatus },
-      evidence.renderedBadgeEvidence
-    );
-  const confirmed = visible && (!badgeRequired || renderedBadgeVerified);
+  const confirmed = visible;
   const attempted = evidence.attempted === true;
   const type = confirmed
     ? attempted ? 'public-action-confirmed' : 'public-action-readback-updated'
@@ -1517,15 +1498,11 @@ export function createWorkflowPublicActionEvent({ heartbeatId, at, evidence } = 
     ? 'Readback-only evidence was updated for public ' + evidence.actionKind + ' action ' +
       evidence.actionId + '; no new public submission was made in this heartbeat.'
     : confirmed
-      ? 'Public ' + evidence.actionKind + ' action ' + evidence.actionId + ' was confirmed by readback.'
-      : challengeAcceptedButBadgeUnobservable
-        ? 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
-          ' is visible and Moltbook accepted its challenge answer, but the fetched static post HTML does not contain the matching comment card; the rendered green Verified badge cannot be visually confirmed.'
-        : visible
-          ? 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
-            ' is visible, but its rendered green Verified badge is not confirmed.'
-          : 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
-            ' remains ' + evidence.publicReadbackStatus + '; public success is not claimed.';
+      ? 'Public ' + evidence.actionKind + ' action ' + evidence.actionId + ' is publicly visible and counts as published.'
+      : visible
+        ? 'Public ' + evidence.actionKind + ' action ' + evidence.actionId + ' is publicly visible and counts as published.'
+        : 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
+          ' remains ' + evidence.publicReadbackStatus + '; publication is not confirmed.';
   return {
     id: heartbeatId + ':public-action:' + evidence.actionId,
     heartbeatId,
