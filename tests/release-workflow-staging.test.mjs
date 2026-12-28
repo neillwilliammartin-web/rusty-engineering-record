@@ -469,7 +469,9 @@ test('pre-deployment reserve check does not treat Workflow resource creation as 
   const released = stepIndex('Record production deployment as RELEASED');
   const reserveBlock = releaseWorkflow.slice(reserve, authorised);
 
-  assert.ok(reserveBlock.includes('RUSTY_WORKFLOW_ACTIVATED_AT: ""'));
+  assert.match(reserveBlock, /RUSTY_WORKFLOW_ACTIVATED_AT=\"\$active_deployment_created_on\"/u);
+  assert.match(reserveBlock, /active_version_id=.*versions\[0\]\.version_id/u);
+  assert.match(reserveBlock, /active_deployment_created_on=.*created_on/u);
   assert.ok(traffic < released);
   assert.doesNotMatch(releaseWorkflow, /RUSTY_WORKFLOW_ACTIVATED_AT:\s*\$\{\{\s*steps\.promote_candidate\.outputs\.promoted_at/);
   assert.equal(releaseWorkflow.includes('post-release-monitor:'), false);
