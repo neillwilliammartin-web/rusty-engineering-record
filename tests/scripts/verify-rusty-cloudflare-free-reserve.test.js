@@ -1554,11 +1554,16 @@ test('excludes only the exact verified 07:45 historical Workflow failure from CP
     workflowResponse: activeRustyWorkflow({
       created_on: '2026-12-28T00:00:00.000Z',
       instances: {
-        queued: 0, running: 0, paused: 0, waiting: 0, errored: 0,
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
         complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
       }
     }),
-    workflowInstancesResponse: workflowInstancesResponse([]),
+    workflowInstancesResponse: workflowInstancesResponse([{
+      id: expected.id,
+      created_on: expected.startedAt,
+      status: 'errored',
+      trigger_source: 'binding'
+    }]),
     verifiedHistoricalErroredWorkflowInstanceIds: [expected.id],
     graphqlResponse: graphqlResponse({
       cpuStart,
