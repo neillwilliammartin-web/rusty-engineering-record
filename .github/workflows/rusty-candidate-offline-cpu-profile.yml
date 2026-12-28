@@ -58,6 +58,8 @@ on:
       - 'tests/rusty-observability-social-pulse-watchdog.test.mjs'
       - 'tests/rusty-cron-watchdog.test.mjs'
       - 'migrations/**'
+      - 'scripts/verify-rusty-d1-free-reserve.mjs'
+      - 'tests/scripts/verify-rusty-cloudflare-free-reserve.test.js'
       - '.github/workflows/rusty-candidate-offline-cpu-profile.yml'
 
 permissions:

@@ -1897,3 +1897,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Transplant the release-trigger fix into this candidate: include \`.github/workflows/deploy-live-release.yml\` and \`scripts/verify-rusty-d1-free-reserve.mjs\` in the push path filter, while keeping \`scripts/verify-rusty-release-approval.mjs\` excluded. Add a comment beside the structured scheduled-handler log documenting the nested source object. This comment has no runtime behavior; the workflow path change ensures the exact verifier-only fix triggers the guarded release.
 - Audit correction: after the first over-budget exact-slot \`invocations\` query (2,538,969 rows / 53,771,404 bytes), one diagnostic exact-slot \`events\` view was also attempted; it returned zero events but scanned 5,043,872 rows / 47,666,971 bytes. No further raw Observability query will be run. The bounded telemetry/values endpoint and exact Workflow-instance GET are the only recovery path.
 - PR #1508 contains duplicate trigger-only changes and will be closed as superseded after these changes are included here. No production Worker change, D1 write/migration, Cron/Workflow modification, public action, synthetic heartbeat, restart or pause has occurred.
+
+
+## 2026-12-28T01:22:23.409Z — include release-reserve verifier changes in the offline CPU-profile gate
+
+- The release-reserve script and its tests are intentionally offline-only, but the candidate offline CPU-profile workflow's PR path filter did not include either file. Without this path update, a release-gate-only PR could miss the same credential-free offline CPU profiling required for every candidate.
+- Add scripts/verify-rusty-d1-free-reserve.mjs and tests/scripts/verify-rusty-cloudflare-free-reserve.test.js to that workflow's pull_request paths. No new runner, secret, Cloudflare request, production action or CPU threshold is introduced.
+- Consolidate the exact-value fallback, guarded release path trigger and offline-profile trigger in PR #1507. PR #1509's duplicate trigger-only work is superseded and will be closed unmerged; retain its branch and audit evidence.
