@@ -1,3 +1,9 @@
+## 2026-12-28T23:43:41.356Z — test correction: API-only held event asserts stable fields
+
+- The latest exact-head CPU-profile failure was limited to an assertion for optional `details.visible`, which the event mapper does not emit. The same fixture already checks the authoritative fields: `confirmed=false`, `publicReadbackVisible=false`, `publicReadbackStatus=unavailable`, and `resolution=uncertain`. Removed only the unsupported optional-field assertion.
+- The stale comment recovery fixture already uses the correct `thread-participation` reservation action type on the current branch; the earlier CI run was on a preceding commit.
+- No production behavior changed; no live request, public write, challenge, D1/KV mutation, or deployment performed.
+
 ## 2026-12-28T23:41:43.931Z — test correction: readback helper does not resolve actions
 
 - Exact-head CPU profile run `52410103546` passed all prior visibility assertions except the API-only post negative fixture, which attempted to inspect `observed.resolution.state`.
