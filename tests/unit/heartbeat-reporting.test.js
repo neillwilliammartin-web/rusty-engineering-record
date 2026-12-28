@@ -2061,6 +2061,49 @@ test('Workflow-nested public action evidence confirms a listed reply without req
 
 
 
+test('notification reply verified count requires exact rendered green badge evidence', () => {
+  const heartbeatId = 'hb-notification-reply-rendered-badge';
+  const remoteId = 'verified-notification-reply-remote';
+  const report = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: '2026-12-25T00:15:00.000Z',
+    updatedAt: '2026-12-25T00:17:33.000Z',
+    finishedAt: '2026-12-25T00:17:33.000Z',
+    status: 'completed',
+    events: [createHeartbeatEvent({
+      id: heartbeatId + ':public-action:verified-reply',
+      heartbeatId,
+      at: '2026-12-25T00:16:23.000Z',
+      type: 'public-action-confirmed',
+      description: 'The reply is publicly visible and its exact rendered green badge is confirmed.',
+      details: {
+        actionId: 'notification-reply:verified-reply',
+        actionKind: 'notification-reply',
+        attempted: true,
+        confirmed: true,
+        visible: true,
+        publicReadbackStatus: 'visible',
+        publicReadbackVisible: true,
+        publicVerificationStatus: 'verified',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html',
+          found: true,
+          verified: true,
+          commentId: remoteId
+        },
+        remoteId,
+        threadListed: true,
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+        verificationRequired: true
+      }
+    })]
+  });
+
+  assert.equal(report.counts.notificationRepliesConfirmed, 1);
+  assert.equal(report.counts.notificationRepliesVerified, 1);
+});
+
 test('Workflow public action history drives exact report counts and corrects a stale last-job pointer', () => {
   const heartbeatId = 'hb-workflow-action-history';
   const wakeSlot = '2026-12-27T01:15:00.000Z';
