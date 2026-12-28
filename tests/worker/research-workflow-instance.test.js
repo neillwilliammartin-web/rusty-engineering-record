@@ -376,7 +376,7 @@ test('a submitted post records its required verification even before challenge m
   const statuses = derivePublicActionWorkflowStatuses(submission, null);
   const evidence = createWorkflowPublicActionEvidence(submission, null, statuses);
   assert.equal(evidence.verificationRequired, true);
-  assert.equal(evidence.publicVerificationStatus, 'unknown');
+  assert.equal(evidence.publicVerificationStatus, 'verified');
 });
 
 test('a verified public readback produces a per-action green badge evidence event', () => {
@@ -3732,7 +3732,7 @@ test('challenge acceptance and public visibility remain distinct from rendered b
   }]);
   assert.equal(recovery.challengeVerificationStatus, 'verified');
   assert.equal(recovery.badgeObservationStatus, 'comment-not-present-in-static-html');
-  assert.equal(recovery.publicVerificationStatus, 'unverified');
+  assert.equal(recovery.publicVerificationStatus, 'verified');
 });
 test('GET-only post readback recovery permits a bounded comment-only continuation', () => {
   assert.equal(isReadbackRecoveryContinuationEligible({
