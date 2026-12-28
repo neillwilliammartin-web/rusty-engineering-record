@@ -2441,18 +2441,17 @@ export async function commitNotificationInboxPageWorkUnit({
   }
 }
 
-export function inspectNotificationReplyQueue(records, { readFailed = false, limit = 500 } = {}) {
+export function inspectNotificationReplyQueue(records, { readFailed = false, joined = false, limit = 500 } = {}) {
   const unavailable = { available: false, pending: 0, outstanding: 0, held: 0 };
-  if (readFailed || !Array.isArray(records) || records.length >= limit) return unavailable;
+  if (readFailed || !joined || !Array.isArray(records) || records.length >= limit) return unavailable;
 
   const jobs = new Map();
   const knownStates = new Set(['queued', 'deferred', 'running', 'held', 'completed', 'failed']);
   for (const notification of records) {
     const rawJobId = notification?.replyJobId;
-    if (rawJobId == null || rawJobId === '') continue;
-    if (typeof rawJobId !== 'string') return unavailable;
+    if (rawJobId == null) continue;
+    if (typeof rawJobId !== 'string' || !rawJobId.trim()) return unavailable;
     const jobId = rawJobId.trim();
-    if (!jobId) continue;
 
     const linkedJob = notification?.linkedReplyJob;
     if (!linkedJob || linkedJob.id !== jobId || linkedJob.kind !== 'notification-reply' ||
@@ -2486,7 +2485,7 @@ export function createMoltbookNotificationSynchronizer({
   maxNotificationItemsPerPost = maxCommentsPerPost,
   maxDraftsPerSync = 5,
   firstPassOnly = false,
-  // Queue-depth fields are report-only diagnostics, never drafting or publishing gates.
+  // Queue-depth fields gate live first-pass drafting; held/readback-only work is diagnostic-only.
   maxPendingReplyJobs = maxDraftsPerSync,
   maxOutstandingReplyJobs = 15
 } = {}) {
@@ -3241,7 +3240,8 @@ export function createMoltbookNotificationSynchronizer({
       // Inbox coverage must not be coupled to the AI reply-draft allowance.
       let pendingNotificationRecords = [];
       let pendingNotificationReadFailed = false;
-      const listPendingNotifications = typeof repository.listPendingNotificationsWithJobs === 'function'
+      const pendingNotificationJobsJoined = typeof repository.listPendingNotificationsWithJobs === 'function';
+      const listPendingNotifications = pendingNotificationJobsJoined
         ? repository.listPendingNotificationsWithJobs.bind(repository)
         : typeof repository.listPendingNotifications === 'function'
           ? repository.listPendingNotifications.bind(repository) : null;
@@ -3681,6 +3681,7 @@ export function createMoltbookNotificationSynchronizer({
         // perform a second historical open-job scan just to size the reply queue.
         const replyQueue = inspectNotificationReplyQueue(pendingNotificationRecords, {
           readFailed: pendingNotificationReadFailed,
+          joined: pendingNotificationJobsJoined,
           limit: 500
         });
         summary.notificationReplyQueueChecked = replyQueue.available;

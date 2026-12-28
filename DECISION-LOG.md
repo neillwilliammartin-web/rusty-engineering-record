@@ -1826,3 +1826,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: use the existing bounded pending-notification join to count queued/deferred/running reply jobs; do not add a D1 query or historical open-job scan. Cap live drafting at one active pending reply (runtime maxPendingReplyJobs=1, maxOutstandingReplyJobs=1). Count held/readback-only jobs separately but do not let them block unrelated work. If the joined snapshot is missing, inconsistent or possibly truncated, fail closed for new drafts while continuing inbox scanning and cursor persistence.
 - Added pure queue-snapshot coverage and a live firstPassOnly regression proving a queued reply prevents another draft while a fresh inbox notification is still persisted. Existing compatibility-mode tests continue to cover held work and queue exhaustion.
 - Offline candidate change only. No existing pending jobs are bulk-expired or deleted. Shared 50/day publishing ledger, three-public-write-per-heartbeat ceiling, first-pass-only Gemma drafting and no-challenge-replay rules remain unchanged. Production remains Worker v479 at 100% traffic; no live Worker, Workflow, D1/KV, Cron or Moltbook operation was changed.
+
+
+## 2026-12-28T01:03:27Z — require proof that the queue snapshot includes linked jobs
+
+- Review of the new live queue gate found that the synchronizer can fall back to `listPendingNotifications()` when the joined `listPendingNotificationsWithJobs()` method is unavailable. Such a fallback cannot prove the state of existing reply jobs and must not be treated as an empty queue.
+- Decision: pass an explicit joined-snapshot provenance flag into the pure queue inspector and fail closed unless the linked-job join was actually used. Treat an empty/malformed `replyJobId` pointer as inconsistent rather than silently ignoring it. Keep the existing 500-row truncation guard, deduplication, active/held distinction, no-extra-query rule and one-active-reply cap.
+- Corrected the constructor comment to reflect that queue depth is now a live first-pass drafting gate. Added unit assertions for missing join provenance and malformed empty job pointers.
+- Candidate-only correction on PR #1504. Production remains Worker v479 at 100%; no production database or public Moltbook operation occurred.

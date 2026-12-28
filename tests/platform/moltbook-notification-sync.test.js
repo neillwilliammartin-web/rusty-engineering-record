@@ -13,14 +13,20 @@ test('notification reply queue snapshot counts active jobs and excludes held/rea
     { replyJobId: 'completed', linkedReplyJob: { id: 'completed', kind: 'notification-reply', state: 'completed' } },
     { replyJobId: 'failed', linkedReplyJob: { id: 'failed', kind: 'notification-reply', state: 'failed' } }
   ];
-  assert.deepEqual(inspectNotificationReplyQueue(records), {
+  assert.deepEqual(inspectNotificationReplyQueue(records, { joined: true }), {
     available: true, pending: 2, outstanding: 3, held: 1
   });
+  assert.equal(inspectNotificationReplyQueue(records).available, false,
+    'an unproven non-joined notification list must not authorise drafting');
+  assert.equal(inspectNotificationReplyQueue(records, { joined: false }).available, false);
   assert.equal(inspectNotificationReplyQueue([
     { replyJobId: 'orphan', linkedReplyJob: null }
-  ]).available, false, 'an unresolved saved job pointer must fail closed');
-  assert.equal(inspectNotificationReplyQueue(records, { readFailed: true }).available, false);
-  assert.equal(inspectNotificationReplyQueue(Array(500).fill({ replyJobId: null })).available, false,
+  ], { joined: true }).available, false, 'an unresolved saved job pointer must fail closed');
+  assert.equal(inspectNotificationReplyQueue([
+    { replyJobId: '', linkedReplyJob: null }
+  ], { joined: true }).available, false, 'a malformed empty job pointer must fail closed');
+  assert.equal(inspectNotificationReplyQueue(records, { joined: true, readFailed: true }).available, false);
+  assert.equal(inspectNotificationReplyQueue(Array(500).fill({ replyJobId: null }), { joined: true }).available, false,
     'a possibly truncated pending-notification snapshot must not authorise new drafting');
 });
 
