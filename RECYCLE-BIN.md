@@ -9045,3 +9045,16 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Preserved #4/#5 full-reliability history and its 17-commit current tail beyond #4 (14 beyond #5). Both PR records remain documented.
 - Preserved #511/#512 GPT-OSS-default proposals strictly as historical evidence; they remain closed unmerged and are not an approved model choice. Gemma 4 26B remains the standing default.
 - All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No model switch, production action, synthetic heartbeat, draft replay or public Moltbook activity.
+
+
+## 2026-12-28T00:25:39.581Z UTC — root-level `rusty-` lineage review, batch 26
+
+All five source tips and their pre-existing recycle-bin aliases were independently read; each source SHA exactly matches its archive alias. No duplicate archive refs were created.
+
+- `rusty-live-speed-delta-and-read-failover-20261214` — closed-unmerged PR #314. Compared with merged PR #313's merge commit: 8 branch-only commits / 1 commit behind. The branch carries separate GET failover and verification/read-client/notification/test changes explicitly described by #314 as work to be carried separately. **Protect; do not treat the duplicate PR closure as proof its work merged.** Exact archive alias already exists.
+- `rusty-live-speed-unit-fix-20261212` — closed-unmerged PR #73, marked superseded in its body by merged #93. Direct comparison against #93's merge commit still shows 16 branch-only commits across writing/verification docs, source and tests. **Protect pending content reconciliation; do not archive as redundant solely from the PR description.** Exact archive alias already exists.
+- `rusty-live-v58-reconciled` — no matching PR; comparison to current release history reports no common ancestor. **Protect as unclassified historical lineage.** Exact archive alias already exists.
+- `rusty-maintainer-skills-docs-20261219` — merged PR #880; the PR file list is confined to seven maintainer skill guides and the skills catalogue. Branch tip equals the merged PR head and has an exact archive alias. **Confirmed merged/docs-only snapshot; no further action required.**
+- `rusty-manual-production-release-20261211` — merged PR #40; PR files are confined to the isolated-deploy, live-release and source-CI workflows that established manual production release gating. Exact archive alias exists. **Retain the snapshot as important release-safety history; original ref remains unchanged.**
+
+No source refs deleted, moved, rewritten or force-updated. No new archive refs created. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action in this branch-cleanup batch.
