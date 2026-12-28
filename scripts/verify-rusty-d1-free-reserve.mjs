@@ -549,7 +549,7 @@ function summarizeTargetedScheduledSlots(groups) {
 }
 
 
-async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountId, window, windowNumber, response, {
+async function recoverMissingScheduledCpuSlots(fetchImpl, url, analyticsHeaders, accountId, window, windowNumber, response, {
   sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)),
   maxTargetedAttempts = 3,
   targetedRetryDelayMs = 20_000
@@ -595,7 +595,7 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountI
       const lookupUntil = useWideWindowFallback ? wideLookupUntil : exactLookupUntil;
       const lookupResponse = await requestCloudflareJson(fetchImpl, url, {
         method: 'POST',
-        headers,
+        headers: analyticsHeaders,
         body: JSON.stringify({
           query: SCHEDULED_CPU_ANALYTICS_QUERY,
           variables: {
@@ -1494,6 +1494,7 @@ export function evaluateCloudflareFreeReserve({
 
 export async function runCloudflareFreeReserveCheck({
   token,
+  analyticsToken = token,
   accountId,
   fetchImpl = fetch,
   now = new Date(),
@@ -1501,6 +1502,7 @@ export async function runCloudflareFreeReserveCheck({
   sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
 } = {}) {
   requireCondition(typeof token === 'string' && token.trim(), 'CLOUDFLARE_API_TOKEN is required.');
+  requireCondition(typeof analyticsToken === 'string' && analyticsToken.trim(), 'CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN is required.');
   requireCondition(typeof accountId === 'string' && accountId.trim(), 'CLOUDFLARE_ACCOUNT_ID is required.');
   requireCondition(typeof fetchImpl === 'function', 'fetch implementation is required.');
   const date = new Date(now);
@@ -1520,9 +1522,13 @@ export async function runCloudflareFreeReserveCheck({
     Authorization: 'Bearer ' + token.trim(),
     'Content-Type': 'application/json'
   };
+  const analyticsHeaders = {
+    Authorization: 'Bearer ' + analyticsToken.trim(),
+    'Content-Type': 'application/json'
+  };
   const accountAnalyticsResponse = await requestCloudflareJson(fetchImpl, CLOUDFLARE_API_BASE + '/graphql', {
     method: 'POST',
-    headers,
+    headers: analyticsHeaders,
     body: JSON.stringify({
       query: ACCOUNT_ANALYTICS_QUERY,
       variables: { accountTag: accountId.trim(), start: graphqlSince, end: graphqlUntil, cpuUntil, workflowCpuStart }
@@ -1541,7 +1547,7 @@ export async function runCloudflareFreeReserveCheck({
   for (const [index, window] of scheduledCpuWindows.entries()) {
     const response = await requestCloudflareJson(fetchImpl, CLOUDFLARE_API_BASE + '/graphql', {
       method: 'POST',
-      headers,
+      headers: analyticsHeaders,
       body: JSON.stringify({
         query: SCHEDULED_CPU_ANALYTICS_QUERY,
         variables: { accountTag: accountId.trim(), cpuStart: window.from, cpuUntil: window.to }
@@ -1550,7 +1556,7 @@ export async function runCloudflareFreeReserveCheck({
     scheduledCpuResponses.push(await recoverMissingScheduledCpuSlots(
       fetchImpl,
       CLOUDFLARE_API_BASE + '/graphql',
-      headers,
+      analyticsHeaders,
       accountId,
       window,
       index + 1,

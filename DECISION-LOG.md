@@ -2084,3 +2084,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - The 48-hour recovery range is derived from the affected 24-hour partition start minus 24 hours through that partition end. It is bounded to the adjacent history window and expected to contain at most the normal 96 scheduled Cron rows; the existing 1,000-row cap remains fail-closed.
 - The response is locally filtered to exact `rusty-moltbook-live` and exact `scheduledDatetime` minute. It must yield exactly one unique match. The 24-hour partitions, 96/96 requirement, three attempts, 20-second spacing, CPU acceptance, D1/Free reserves and no-Observability rule are unchanged. No raw telemetry, broad Observability query, additional request or release waiver is introduced.
 - Dedicated tests assert the attempt-2 48-hour bounds, exact scheduledDatetime filter, Worker filter, retry spacing and cap behaviour.
+
+
+## 2026-12-28T02:42:53.136Z — 48-hour fallback still cannot see the historical row; separate analytics token required
+
+- Release #746 used the bounded 48-hour scheduledDatetime fallback. Attempt 2 returned 95 valid Rusty rows, but still omitted the exact 27 December 07:45 slot; attempts 1 and 3 returned zero for that exact minute. All responses were DYNAMIC. The GitHub Actions credential therefore cannot see the historical record even across the bounded 48-hour scheduledDatetime range, while independent Cloudflare connector reads still can.
+- Release #746 failed closed before upload/staging/Workflow/Cron/traffic actions. Production independently rechecked as Worker v479 at 100% on deployment `a88aeabd-1398-4ce9-a708-3793adf375f2`; Cron remains `15,45 * * * *`.
+- Next step is separate account-scoped `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN` with Account Analytics: Read for GraphQL only; retain `CLOUDFLARE_API_TOKEN` for deployment/Worker/D1/Workflow REST. The token is owner-created and must never be pasted into chat. No release marker is included in the credential-wiring PR.

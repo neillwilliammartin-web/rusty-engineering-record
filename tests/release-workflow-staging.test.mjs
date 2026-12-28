@@ -144,8 +144,12 @@ test('account-wide Cloudflare Free reserve is checked before staging and release
     'normal natural-heartbeat reports are the monitor; do not create a separate observer job');
   assert.match(cloudflareFreeReserveCli, /runCloudflareFreeReserveCheck/);
   assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_API_TOKEN/);
+  assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN/);
+  assert.match(cloudflareFreeReserveCli, /getCloudflareAccountAnalyticsToken/);
   assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_ACCOUNT_ID/);
   assert.match(cloudflareFreeReserveCli, /RUSTY_WORKFLOW_ACTIVATED_AT/);
+  assert.match(releaseWorkflow, /CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN:\s*\$\{\{\s*secrets\.CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN\s*\}\}/u);
+  assert.match(releaseWorkflow, /["']!scripts\/verify-rusty-cloudflare-free-reserve\.mjs["']/u);
 });
 
 test('the first deployed version contains the class but remains on the existing legacy Cron path', () => {
