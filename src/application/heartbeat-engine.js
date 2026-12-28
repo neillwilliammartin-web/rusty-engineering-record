@@ -550,10 +550,18 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
   const verified = readback?.visible === true && readback?.verified === true &&
     verificationConfirmed && renderedBadgeConfirmed && commentBadgeMatches &&
     postListingConfirmed && commentListingConfirmed;
+  const publicVisibilityConfirmed = intent.kind === 'post'
+    ? readback?.profileListed === true
+    : commentAction
+      ? commentListingConfirmed
+      : readback?.visible === true;
   const publicReadback = definitiveNoPublicResult ? 'not-visible'
     : verified ? 'visible'
-      : (readback?.available === true && readback?.visible === true ? 'visible-unverified'
-        : readback?.available === false ? 'unavailable' : 'not-visible');
+      : (readback?.available === true && readback?.visible === true && publicVisibilityConfirmed
+        ? 'visible-unverified'
+        : readback?.available === false ||
+            (readback?.available === true && readback?.visible === true && !publicVisibilityConfirmed)
+          ? 'unavailable' : 'not-visible');
   const resolution = resolvePublicAction(intent, effectiveTransportOutcome, publicReadback);
   const remoteId = typeof readback?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId)
     ? readback.remoteId : submissionEvidence?.remoteId ?? null;
