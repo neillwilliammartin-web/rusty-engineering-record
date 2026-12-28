@@ -2176,6 +2176,7 @@ test('readback-only recovery is visible evidence, not a new public action attemp
           details: {
             actionId: 'notification-reply:prior-reply',
             actionKind: 'notification-reply',
+            remoteId: 'prior-reply-remote', threadListed: true,
             attempted: false,
             readbackOnlyRecovery: true,
             publicReadbackStatus: 'visible-unverified',
@@ -2191,11 +2192,11 @@ test('readback-only recovery is visible evidence, not a new public action attemp
   const wake = report.scheduledWakes[0];
   assert.equal(wake.publicActionsAttempted, 0);
   assert.equal(wake.publicActionsVisible, 1);
-  assert.equal(wake.publicActionsConfirmed, 0);
+  assert.equal(wake.publicActionsConfirmed, 1);
   assert.equal(wake.publicActionsPendingVerification, 1);
   assert.equal(wake.publicActionsReadbackOnly, 1);
   const formatted = formatHeartbeatReport(report);
-  assert.match(formatted, /0 attempted, 1 publicly visible, 0 Verified, 0 held, 1 awaiting verification, 1 readback-only recovery/u);
+  assert.match(formatted, /0 attempted, 1 publicly visible, 1 publicly confirmed, 0 held, 1 badge metadata pending, 1 readback-only recovery/u);
 });
 
 
@@ -2207,7 +2208,7 @@ test('a public POST followed by a GET in the same wake counts once and remains v
     startedAt: wakeSlot,
     updatedAt: '2026-12-25T00:17:33.000Z',
     finishedAt: '2026-12-25T00:17:33.000Z',
-    status: 'completed-with-holds',
+    status: 'completed',
     events: [createHeartbeatEvent({
       id: heartbeatId + ':workflow-report-updated',
       heartbeatId,
@@ -2218,7 +2219,7 @@ test('a public POST followed by a GET in the same wake counts once and remains v
         workerRunId: heartbeatId,
         wakeSlot,
         workflow: true,
-        workflowSummary: { workProfile: 'a', workflowStatus: 'completed-with-holds', workflowStepCount: 30 },
+        workflowSummary: { workProfile: 'a', workflowStatus: 'completed', workflowStepCount: 30 },
         publicActionEvent: {
           id: heartbeatId + ':public-action:same-wake-reply',
           heartbeatId,
@@ -2228,6 +2229,7 @@ test('a public POST followed by a GET in the same wake counts once and remains v
           details: {
             actionId: 'notification-reply:same-wake-reply',
             actionKind: 'notification-reply',
+            remoteId: 'same-wake-reply-remote', threadListed: true,
             attempted: true,
             readbackOnlyRecovery: false,
             publicReadbackStatus: 'visible-unverified',
@@ -2243,12 +2245,12 @@ test('a public POST followed by a GET in the same wake counts once and remains v
   const wake = report.scheduledWakes[0];
   assert.equal(wake.publicActionsAttempted, 1);
   assert.equal(wake.publicActionsVisible, 1);
-  assert.equal(wake.publicActionsConfirmed, 0);
+  assert.equal(wake.publicActionsConfirmed, 1);
   assert.equal(wake.publicActionsPendingVerification, 1);
   assert.equal(wake.publicActionsReadbackOnly, 0);
   assert.equal(report.counts.publicActionsAttempted, 1);
   assert.equal(report.counts.commentActionsAttempted, 1);
-  assert.equal(report.outcome, 'FAIL', 'visible-but-unverified must remain a heartbeat failure');
+  assert.equal(report.outcome, 'PASS', 'public visibility is publication success even without the green badge');
 });
 
 test('Workflow heartbeat reports reuse profile-check evidence and preserve unavailable notification values', () => {
