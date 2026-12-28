@@ -620,6 +620,7 @@ export async function runResearchWorkflowLoop({
       stepName,
       status: persisted.status,
       workUnitKind: persisted.workUnit?.kind ?? null,
+      workUnitRecordId: persisted.workUnit?.recordId ?? null,
       nextWorkUnitKind: persisted.nextWorkUnit?.kind ?? null,
       stepCount: current.stepCount,
       diagnostics: persisted.diagnostics ?? null
