@@ -1,3 +1,10 @@
+## 2026-12-28T23:54:20Z UTC — post-change audit: API-only fixtures restored to fail-closed
+
+- Restored the API-only post fixture to require rendered public evidence before counting a post as visible. It now expects zero visible/confirmed posts and a FAIL outcome, because the source is explicitly `public-profile-api-only-fallback`.
+- Updated the mixed comment/post fixture to count only the exact rendered comment card; the API-only post is not included in public-action counts.
+- The separate positive fixture for a post that is actually present in the rendered public profile, but lacks a green badge, remains the publication-success case. This matches the user’s clarified distinction exactly.
+- The strict report and Workflow predicates remain unchanged. No production state or public action changed; rerun exact-head CI.
+
 ## 2026-12-28T23:53:30Z UTC — pre-change audit: distinguish public page listing from API-only profile data
 
 - The latest CPU-profile run failed two reporting assertions because the API-only profile fallback fixture was renamed to “exact public profile listing” and changed to expect publication. Its actual evidence still has `profileReadbackSource: public-profile-api-only-fallback` and no rendered listing.
