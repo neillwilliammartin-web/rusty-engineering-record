@@ -2877,3 +2877,10 @@ Continue root-level `rusty-` after `rusty-newton-unit-alias-verification-2026121
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-notification-first-pass-checker-alignment-20261217` with the next five refs. Keep release v479 at 100%; wait for the genuine 00:45 UTC scheduled heartbeat before operational acceptance checks. Do not trigger a heartbeat manually or create test public activity.
+
+
+## 2026-12-28T00:41:32Z UTC — PR #1504 third CI failure: test still failed before continuation
+
+- The valid natural-slot ID and future research schedule were not sufficient: the regression still stopped at its first preparation call, so the extra selection was not reached. The existing `stepCount <= 43` guard remains intact; this is still a test-harness setup problem, not evidence that the source change passes.
+- Simplify the fixture further by using the already-established low-step natural slot used by adjacent passing integration tests (2026-12-21 20:15 UTC), with no extra schedule override. Re-run. Keep PR draft/unmerged and production unchanged.
+- Exact-head first-pass writing and offline CPU profile pass; source CI/fast feedback fail only on this new regression test. No live actions.
