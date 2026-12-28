@@ -1337,7 +1337,10 @@ export function derivePublicActionWorkflowStatuses(submissionOutcome, readbackOu
   const evidence = readbackOutcome.publicReadbackEvidence ?? {};
   const publicListingConfirmed = hasExactPublicListing(kind, evidence);
   if (publicListingConfirmed) {
-    const status = job?.state === 'completed' ? 'published' : 'published-with-hold';
+    const badgeOnlyHold = readbackOutcome.resolution?.reason === 'comment-visible-verification-pending' ||
+      job?.reason === 'comment-visible-verification-pending';
+    const status = job?.state === 'completed' || badgeOnlyHold
+      ? 'published' : 'published-with-hold';
     return Object.freeze({ publicActionStatus: status, publicActionReadbackStatus: status });
   }
   if (resolution === 'not-visible') {
@@ -1469,8 +1472,10 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
     const publicVerificationStatus = badgeRequired
       ? badgeConfirmed ? 'verified' : visible ? 'unverified' : 'unknown'
       : rawPublicVerificationStatus;
+    const badgeOnlyHold = item.resolution?.reason === 'comment-visible-verification-pending' ||
+      item.reason === 'comment-visible-verification-pending';
     const publicActionStatus = visible
-      ? (item.jobState === 'completed' ? 'published' : 'published-with-hold')
+      ? (item.jobState === 'completed' || badgeOnlyHold ? 'published' : 'published-with-hold')
       : resolution === 'not-visible' ? 'not-visible' : 'readback-pending';
     const normalizedPublicReadbackStatus = visible
       ? badgeConfirmed ? 'visible' : badgeRequired ? 'visible-unverified' : 'visible'
@@ -1532,9 +1537,13 @@ export function createWorkflowPublicActionEvent({ heartbeatId, at, evidence } = 
     ? 'Readback-only evidence was updated for public ' + evidence.actionKind + ' action ' +
       evidence.actionId + '; no new public submission was made in this heartbeat.'
     : confirmed
-      ? 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
-        ' was found in the exact public listing; rendered badge status is recorded separately as ' +
-        (evidence.publicVerificationStatus ?? 'unknown') + '.'
+      ? evidence.challengeVerificationStatus === 'verified' &&
+        evidence.badgeObservationStatus === 'comment-not-present-in-static-html'
+        ? 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
+          ' was found in the exact public listing and Moltbook accepted its one-use challenge answer; the rendered green badge was not observable in the fetched static HTML and remains separate verification metadata.'
+        : 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
+          ' was found in the exact public listing; rendered badge status is recorded separately as ' +
+          (evidence.publicVerificationStatus ?? 'unknown') + '.'
       : apiVisible
         ? 'The API returned public ' + evidence.actionKind + ' action ' + evidence.actionId +
           ', but an exact public listing was not confirmed; it remains GET-only and must not be resubmitted.'
