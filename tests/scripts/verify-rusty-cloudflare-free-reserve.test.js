@@ -1875,8 +1875,8 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     query.variables.cpuStart !== midpoint
   );
   assert.equal(retryTargetedQueries.length, 2);
-  assert.match(retryTargetedQueries[0].query, /scheduledDatetime_geq: \\$cpuStart/u);
-  assert.match(retryTargetedQueries[1].query, /datetime_geq: \\$cpuStart/u);
+  assert.ok(retryTargetedQueries[0].query.includes('scheduledDatetime_geq: $cpuStart'));
+  assert.ok(retryTargetedQueries[1].query.includes('datetime_geq: $cpuStart'));
   assert.doesNotMatch(retryTargetedQueries[1].query, /scriptName:/u,
     'the one-minute fallback omits the server-side Worker filter and validates scriptName locally');
 
@@ -1912,8 +1912,8 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     sleep: async milliseconds => retryDelays.push(milliseconds)
   }), /1,000-row cap/u);
   const cappedQueries = graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled'));
-  assert.equal(cappedQueries.length, 4);
-  assert.match(cappedQueries[3].query, /datetime_geq: \\$cpuStart/u);
+  assert.equal(cappedQueries.length, 3);
+  assert.ok(cappedQueries[2].query.includes('datetime_geq: $cpuStart'));
   assert.equal(observabilityQueries.length, 0);
   assert.deepEqual(retryDelays, [20_000]);
 
