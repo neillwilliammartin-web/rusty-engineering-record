@@ -187,21 +187,27 @@ function countEvents(events, predicate) {
   return events.filter(predicate).length;
 }
 
-function countUniqueActions(events, predicate) {
-  const seen = new Set();
-  let count = 0;
+function actionEventGroups(events) {
+  const groups = new Map();
   for (const event of events) {
-    if (!predicate(event)) continue;
     const details = event.details ?? {};
     const actionId = details.actionId ?? details.intentId ?? details.publicActionId ?? details.jobId;
     const key = typeof actionId === 'string' && actionId.trim()
       ? 'action:' + actionId.trim()
-      : 'event:' + String(event.id ?? count);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    count += 1;
+      : 'event:' + String(event.id ?? groups.size);
+    const group = groups.get(key) ?? [];
+    group.push(event);
+    groups.set(key, group);
   }
-  return count;
+  return [...groups.values()];
+}
+
+function countUniqueActionGroups(events, predicate) {
+  return actionEventGroups(events).filter(predicate).length;
+}
+
+function countUniqueActions(events, predicate) {
+  return countUniqueActionGroups(events, group => group.some(predicate));
 }
 
 function countHeldItems(events, status) {
@@ -642,7 +648,7 @@ function buildScheduledWakeSummaries(events) {
         ? 'action:' + actionId.trim() : 'event:' + String(event.id ?? wake.publicActionEvidence.size);
       const evidence = wake.publicActionEvidence.get(actionKey) ?? {
         attempted: false, visible: false, confirmed: false,
-        verificationConfirmed: false, held: false
+        requiresVerification: false, verificationConfirmed: false, held: false
       };
       evidence.attempted ||= details.readbackOnlyRecovery !== true &&
         (details.attempted === true ||
@@ -651,6 +657,7 @@ function buildScheduledWakeSummaries(events) {
         event.type === 'public-action-readback-updated';
       evidence.visible ||= publicVisible(event);
       evidence.confirmed ||= confirmed(event);
+      evidence.requiresVerification ||= requiresPublicVerification(event);
       evidence.verificationConfirmed ||= verificationConfirmed(event);
       evidence.held ||= ['public-action-held', 'public-action-readback-updated'].includes(event.type) &&
         !publicVisible(event);
@@ -670,7 +677,8 @@ function buildScheduledWakeSummaries(events) {
         publicActionsVisible: actionEvidence.filter(item => item.visible).length,
         publicActionsConfirmed: actionEvidence.filter(item => item.confirmed).length,
         publicActionsHeld: actionEvidence.filter(item => item.held && !item.visible).length,
-        publicActionsPendingVerification: actionEvidence.filter(item => item.visible && !item.verificationConfirmed).length,
+        publicActionsPendingVerification: actionEvidence.filter(item =>
+          item.visible && item.requiresVerification && !item.verificationConfirmed).length,
         publicActionsReadbackOnly: actionEvidence.filter(item => item.readbackOnlyRecovery).length,
         workerRunIds: [...wake.workerRunIds],
         researchProfiles: [...wake.researchProfiles],
@@ -1078,10 +1086,16 @@ export function buildHeartbeatReport({
     commentActionsAttempted: countUniqueActions(actionEvents, (event) => isCommentAction(event) && attempted(event)),
     commentActionsVisible: countUniqueActions(actionEvents, (event) => isCommentAction(event) && isPubliclyVisibleAction(event)),
     commentsVisible: countUniqueActions(actionEvents, (event) => isCommentAction(event) && isPubliclyVisibleAction(event)),
-    commentActionsUnconfirmed: countUniqueActions(actionEvents, (event) => isCommentAction(event) && attempted(event) && !confirmed(event)),
-    commentActionsNotVisible: countUniqueActions(actionEvents, (event) => isCommentAction(event) && definitivelyNotVisible(event)),
-    commentActionsNotVerified: countUniqueActions(actionEvents, (event) =>
-      isCommentAction(event) && notVerified(event)),
+    commentActionsUnconfirmed: countUniqueActionGroups(actionEvents, group =>
+      group.some(event => isCommentAction(event) && attempted(event)) &&
+      !group.some(event => isCommentAction(event) && isPubliclyVisibleAction(event))),
+    commentActionsNotVisible: countUniqueActionGroups(actionEvents, group =>
+      group.some(event => isCommentAction(event) && definitivelyNotVisible(event)) &&
+      !group.some(event => isCommentAction(event) && isPubliclyVisibleAction(event))),
+    commentActionsNotVerified: countUniqueActionGroups(actionEvents, group =>
+      group.some(event => isCommentAction(event) && notVerified(event)) &&
+      !group.some(event => isCommentAction(event) && isPubliclyVisibleAction(event)) &&
+      !group.some(event => isCommentAction(event) && verificationConfirmed(event))),
     verificationChallengeFailures: countUniqueActions(actionEvents, (event) =>
       !isPubliclyVisibleAction(event) && event.details?.verificationRequired === true &&
       event.details?.answerSubmissionAttempted === true &&
