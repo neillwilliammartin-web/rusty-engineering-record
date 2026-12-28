@@ -3760,8 +3760,9 @@ test('challenge acceptance is distinct from a rendered badge that static HTML ca
     publicReadback: 'visible-unverified',
     publicVerificationStatus: 'verified',
     publicReadbackEvidence: saved,
-    resolution: { state: 'uncertain', retryable: false }
+    resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' }
   }]);
+  assert.equal(recovery.publicActionStatus, 'published');
   assert.equal(recovery.challengeVerificationStatus, 'verified');
   assert.equal(recovery.badgeObservationStatus, 'comment-not-present-in-static-html');
   assert.equal(recovery.publicVerificationStatus, 'unverified');
