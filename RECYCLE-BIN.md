@@ -8925,3 +8925,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - `rusty-final-solver-normalization-20261212` (#90) is merged with current tip equal to exact PR head; record as merged.
 - `rusty-first-pass-contract-20261217` (#644) is closed unmerged; preserve. Its non-null merge_commit_sha does not override GitHub's merged=false status.
 - No new archive refs proposed; no source refs changed. No release deployment, synthetic challenge, test replay or public Moltbook action.
+
+
+## 2026-12-28T00:12:00.080Z UTC — post-action classification: final release candidates and first-pass contract
+
+- Preserved closed-unmerged #651 and #656 release candidates and #644 first-pass contract.
+- Recorded #90 solver normalization as merged/exact. Preserved #659 merged release-candidate branch's one unique follow-up commit in `src/research/research-cycle.js` beyond its merged PR head.
+- All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No release deployment, synthetic challenge, test replay or public Moltbook action.
