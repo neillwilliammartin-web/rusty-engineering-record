@@ -8893,3 +8893,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - `rusty-exact-single-backslash-regression-20261212` (#120), `rusty-expire-stale-notification-cursors-20261217` (#630), and `rusty-explicit-force-product-cue-20261218` (#777) are merged with current tips equal to exact PR heads; record as merged.
 - `rusty-exact-candidate-promotion-20261212` (#58) and `rusty-final-budget-regression-20261212` (#68) are closed unmerged; preserve both. For #68, GitHub reports merged=false despite a non-null merge_commit_sha; treat the authoritative merged flag as false and do not classify it as merged.
 - No new archive refs proposed; no source refs changed. No challenge replay, candidate deployment, budget test run, production or public Moltbook action.
+
+
+## 2026-12-28T00:09:39.978Z UTC — root-level `rusty-` branch audit, batch 22 (5 branches)
+
+- Five isolated-runtime/diagnostic refs screened; all five existing archive refs independently re-read at exact current source SHAs.
+- `rusty-isolated-ai-free-guard-20261212` has no PR; preserve the free-budget guard. #639 diagnostic-secret propagation and #658 isolated-route propagation are closed unmerged; preserve as isolated-proof/diagnostic history. #50 saved-proof and #49 smoke-assertion are merged with source equal to exact PR head/archive.
+- No secrets or credential values were opened or copied into this report. No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
