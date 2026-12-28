@@ -1,3 +1,10 @@
+## 2026-12-29T00:00:15Z UTC — post-change audit: engine and Workflow use rendered-post visibility
+
+- Rechecked the current consolidated branch after the API-only engine regression. The application engine now requires `profileListed`, `renderedListed`, and an approved rendered profile source before treating a post as visible; the Workflow recovery projection and heartbeat report use the same rule.
+- The badge-free rendered-post positive control and API-only negative control remain separate. A green badge is not required once the post is actually rendered on the public profile.
+- The stale visible-comment recovery path now requires exact thread/profile-parent or rendered-card evidence; with that proof it completes the job and settles reservations GET-only. API-only/uncertain cases remain held and do not trigger a second public write.
+- No production Worker/Workflow/Cron, D1/KV, public Moltbook content, secret, model assignment or account setting changed. Candidate remains unmerged and undeployed.
+
 ## 2026-12-28T23:59:40Z UTC — pre-change audit: application engine still trusts API-only post listing
 
 - The latest CPU-profile run on commit `8fc2d70374c28e070b12cf23f669706fd8aad6cf` failed the new engine regression: API-only profile data produced `publicReadback='visible'` instead of `unavailable`.
