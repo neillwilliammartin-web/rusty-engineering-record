@@ -1,3 +1,9 @@
+# Current handover pointer — 2026-12-28T13:41:29.790Z UTC
+
+Latest operational checkpoint: [CURRENT-HANDOVER-2026-12-28-1336.md](CURRENT-HANDOVER-2026-12-28-1336.md). It supersedes the 27 December handover for current production/review status; historical audit entries below remain preserved.
+
+---
+
 # Gemma and handoff archive SHA audit — 2026-12-27T21:52:14Z UTC
 
 Eight older archive records were independently re-read through GitHub after extracting each exact source branch, expected SHA and archive ref from its legacy-format register entry. **8/8 source refs and 8/8 archive refs matched the recorded exact SHA**:
