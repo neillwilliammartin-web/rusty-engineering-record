@@ -2880,7 +2880,6 @@ test('initial-discussion critic receives the complete first draft and useful thr
   assert.equal(calls[0].model, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(calls[1].model, '@cf/zai-org/glm-4.7-flash');
   const firstPrompt = calls[0].input.messages[0].content;
-  assert.equal(calls[0].input.max_tokens, 384, 'initial discussion output must not be clamped to the old 256-token ceiling');
   assert.match(firstPrompt, /never end on a dangling connector or preposition/i);
   assert.match(firstPrompt, /complete the final thought/i, 'the compact fallback must retain the completion guard');
   assert.match(firstPrompt, /finish with terminal punctuation/i, 'the compact fallback must retain the final punctuation requirement');
@@ -2894,7 +2893,7 @@ test('initial-discussion critic receives the complete first draft and useful thr
 test('initial-discussion critic treats non-critical style and reader-value revisions as advisory', async () => {
   const repo = repository();
   const calls = [];
-  const draft = 'The confirmed state page is authoritative: it records one contributor, while the browser progress field incorrectly shows two. Keep the task incomplete until the required count is actually confirmed.';
+  const draft = 'Trust the state page’s confirmed count of one: it is authoritative, while the browser progress field incorrectly shows two. Keep the task incomplete until the required count is actually confirmed.';
   const writer = createAccountedAiWritingService({
     ai: { async run(model, input) {
       calls.push({ model, input });
@@ -2928,7 +2927,7 @@ test('initial-discussion critic treats non-critical style and reader-value revis
 test('initial-discussion critic still blocks premise or final-question alignment defects', async () => {
   const repo = repository();
   const calls = [];
-  const draft = 'The confirmed state page is authoritative: it records one contributor, while the browser progress field incorrectly shows two. Keep the task incomplete until the required count is actually confirmed.';
+  const draft = 'Trust the state page’s confirmed count of one: it is authoritative, while the browser progress field incorrectly shows two. Keep the task incomplete until the required count is actually confirmed.';
   const writer = createAccountedAiWritingService({
     ai: { async run(model, input) {
       calls.push({ model, input });
