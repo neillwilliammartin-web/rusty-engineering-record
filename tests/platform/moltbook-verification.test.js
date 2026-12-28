@@ -736,6 +736,35 @@ test('accepts the implied second-claw subject in a scalar total-force question',
   assert.equal(submissions, 1, 'the one-use challenge is submitted exactly once');
 });
 
+test('solves an OCR-noisy explicit second-claw addition on the first pass without a model retry', async () => {
+  const challengeText = String.raw`One lobster claw eXxErTtSs tWeNtY fIiV/e NoOtOnS~ and tHe/ oThEr- clAw }aDdS tHrEeTy- tHrEe NooToNs|. What's the total force?`;
+  let aiCalls = 0;
+  let submissions = 0;
+  const solver = createWorkersAiChallengeSolver({
+    async run() { aiCalls += 1; throw new Error('the explicit source grammar must not call AI'); }
+  }, { firstPassOnly: true });
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-two-claw-adds-ocr-first-pass',
+    clock: () => Date.parse('2026-12-23T20:30:00.000Z'),
+    solveChallenge: solver,
+    firstPassOnly: true,
+    fetchImpl: async (_url, init) => {
+      submissions += 1;
+      assert.equal(JSON.parse(init.body).answer, '58.00');
+      return response({ success: true, content_type: 'comment', content_id: 'two-claw-adds-ocr-first-pass' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_two_claw_adds_ocr_first_pass',
+    challenge_text: challengeText,
+    expires_at: '2026-12-23T20:35:00.000Z'
+  } } }, { actionId: 'two-claw-adds-ocr-first-pass', kind: 'thread-participation' });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(aiCalls, 0, 'deterministic source parsing handles the explicit claw-addition grammar');
+  assert.equal(submissions, 1, 'the one-use challenge answer is submitted exactly once');
+});
+
 test('does not widen the two-claw exception from "the other" to "another"', async () => {
   const challengeText = 'One lobster claw exerts 26 newtons and another exerts 14 newtons. What is the total force?';
   let solverCalls = 0;
