@@ -1882,7 +1882,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
-  const foreignWorker = { ...fullCpuGroups[7], scriptName: 'unrelated-worker' };
+  const foreignWorker = { ...fullCpuGroups[7], scriptName: 'unrelated-worker', scheduledDatetime: 'not-a-date' };
   const recoveredWithForeign = await runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
@@ -1896,6 +1896,42 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   assert.equal(recoveredWithForeign.scheduledCpuSampleCount, 96,
     'an unrelated Worker row must not count as a duplicate or satisfy the missing Rusty slot');
   assert.deepEqual(retryDelays, []);
+
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  const wrongDatetimeRow = {
+    ...fullCpuGroups[7],
+    datetime: new Date(missingSlotMinute * 60_000 + 60_000).toISOString()
+  };
+  const recoveredAfterWrongDatetime = await runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], [wrongDatetimeRow], [fullCpuGroups[7]]]
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  });
+  assert.equal(recoveredAfterWrongDatetime.scheduledCpuSampleCount, 96);
+  assert.deepEqual(retryDelays, [20_000, 20_000],
+    'a fallback row whose actual datetime is outside the queried minute must not satisfy the slot');
+
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  const malformedRustyRow = { ...fullCpuGroups[7], scheduledDatetime: 'not-a-date' };
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], [fullCpuGroups[7], malformedRustyRow]]
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), /Rusty rows with invalid scheduled timestamps/u);
+  assert.deepEqual(retryDelays, [20_000],
+    'a malformed Rusty scheduled timestamp must fail closed before accepting a valid sibling row');
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;

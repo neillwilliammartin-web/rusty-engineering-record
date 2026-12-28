@@ -2058,3 +2058,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 - The offline CPU profile workflow did not trigger for the initial candidate because its pull_request path list omitted the D1 reserve verifier and its dedicated test file. Added both exact paths and a regression assertion so this class of release-gate change always receives the required offline CPU profile before merge.
 - This is a CI trigger correction only; it does not change the production Worker, CPU thresholds, 96/96 completeness, D1/Free reserves, retry count or release procedure.
+
+
+## 2026-12-28T02:27:27.648Z — test first: reject mismatched fallback time and malformed Rusty rows
+
+- The attempt-2 datetime fallback must not accept a row whose actual `datetime` is outside the exact queried minute, even if its `scheduledDatetime` matches the missing slot. It must continue to attempt 3 instead.
+- A malformed `scheduledDatetime` on any additional Rusty row must make the targeted response ambiguous and fail closed; an unrelated Worker with an invalid scheduled timestamp must not count as a Rusty row.
+- Add regression tests before implementation. Keep the exact 96/96 gate, 3 attempts/20 seconds, 1,000-row cap, CPU thresholds, Free/D1 reserves, and no-Observability-fallback rule unchanged.
