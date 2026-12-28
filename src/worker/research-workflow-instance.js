@@ -1474,8 +1474,10 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
       : rawPublicVerificationStatus;
     const badgeOnlyHold = item.resolution?.reason === 'comment-visible-verification-pending' ||
       item.reason === 'comment-visible-verification-pending';
+    // Exact public listing means publication succeeded. Badge metadata and
+    // unrelated job bookkeeping must not turn a visible item into a publication hold.
     const publicActionStatus = visible
-      ? (item.jobState === 'completed' || badgeOnlyHold ? 'published' : 'published-with-hold')
+      ? 'published'
       : resolution === 'not-visible' ? 'not-visible' : 'readback-pending';
     const normalizedPublicReadbackStatus = visible
       ? badgeConfirmed ? 'visible' : badgeRequired ? 'visible-unverified' : 'visible'
@@ -1592,7 +1594,7 @@ function workflowStatusNeedsHold(value) {
     'pending-cursor-commit', 'reply-work-pending', 'readback-recovery-pending',
     'readback-recovery-lease-unavailable', 'evidence-unavailable',
     'submission-lease-unavailable', 'safe-work-pending', 'prepared', 'started',
-    'submitted', 'visible-unverified', 'uncertain', 'not-visible', 'readback-pending',
+    'submitted', 'uncertain', 'not-visible', 'readback-pending',
     'readback-unresolved', 'verified-with-hold', 'confirmed-with-hold', 'published-with-hold',
     'queued', 'drafted', 'available',
     'profile-b-prepared-marker-deferred', 'non-profile-a-prepared-marker-deferred'
