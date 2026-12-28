@@ -1,3 +1,11 @@
+## 2026-12-28T23:34:11Z UTC — daily-capacity fixture corrected; badge-free readback test naming clarified
+
+- Updated the badge-free visible-post reporting fixture to independently prove the already-exhausted shared comment allowance: all 50 counted comments/replies are publicly visible and none are held/invisible. This keeps the 50/day safety gate intact while isolating the post's publication outcome.
+- Renamed the readback-only comment regression to state its actual expected behaviour: an exact publicly listed comment passes without a green badge hold. The assertions already require visible=1, confirmed=1, held=0, PASS, and one badge-metadata row.
+- This follows the latest CPU-profile result: 119/120 heartbeat-reporting tests passed; the only failure was the badge-free post fixture's missing daily-capacity proof, not the publication logic.
+- Next: exact-head full Source CI, fast feedback, offline verification, first-pass writing and offline CPU profile. Candidate remains draft PR #1552; no merge or deployment.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook content, secrets, model assignment, resource limits, manual heartbeat, challenge replay or public action changed.
+
 ## 2026-12-28T23:32:40Z UTC — final report-test fixture diagnosis
 
 - The latest candidate offline CPU-profile job ran 120 heartbeat-reporting tests: 119 passed, one failed. The remaining failure is not the badge/publication logic: the badge-free visible-post test also marked the shared daily comment allowance as fully used but omitted the required 50/50 per-action public visibility proof. The daily-capacity safety gate correctly returned FAIL.
