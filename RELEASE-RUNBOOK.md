@@ -1,3 +1,14 @@
+## 2026-12-28T01:16:50.269Z UTC — PR #1504 merged; controlled release held by oversized exact-slot CPU query
+
+- PR #1504 merged exact tested head `d23a0ef70aba5b4199c2cdbe227f58d489d3cdf7` as `6548597b6695eaf434993d325c748669b55c6cc8`. All exact-head writing, offline verification, offline CPU, fast-feedback and source CI checks passed; post-merge source CI and first-pass writing also passed.
+- Controlled release #52200216752 passed authorization, exact artifact/proof, dry-runs, no-migration/no-production-D1-write checks and D1 Free reserve. It stopped before upload/staging/promotion because the exact 48-hour scheduled CPU history was 47/48 and the single Workers Observability recovery scan exceeded the existing 1.25M-row / 50MB limit. No deployment step ran.
+- The missing natural 07:45 sample was already verified by successful release #52109503913: exact heartbeat `rusty-online-20261227074500000`, 4 ms CPU, successful outcome, version `c70ceabc-5787-4002-b9e1-24e62c4aa582`, 898,116 rows / 38,098,663 bytes. The current release's oversized scan is a query-efficiency regression, not evidence that the heartbeat itself is missing.
+- Follow-up PR restores the prior proven indexed `$workers.scriptName` / `$workers.eventType` filters while retaining exact heartbeat/time/Workflow correlation checks, 1.25M rows, 50MB, one Observability query, 96/96 natural samples and all CPU thresholds. No cap increase, sample fabrication or alternative data substitution.
+- Production independently remains Worker v479, version `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8`, deployment `a88aeabd-1398-4ce9-a708-3793adf375f2`, 100% traffic. Cron remains the last verified `15,45 * * * *`. No production upload, D1/KV write/migration, Workflow/Cron mutation or public Moltbook action occurred in failed release #52200216752.
+- Re-run exact-head tests and the normal controlled release only after the filter fix merges. If the exact read still exceeds either bound, stop again and leave production unchanged. After any successful promotion, independently verify bundle hash/version/100% traffic/bindings/Workflow/Cron and then wait for natural :15/:45 heartbeats before operational acceptance.
+
+---
+
 ## 2026-12-27T12:40:50.195Z UTC — PR #1498 released as Worker v477; natural acceptance pending
 
 - PR #1498 merged exact tested head `6a79ae372775969325f238781db4a1b2ad461c19` into base `a4ad9c43f4db154d837fd7ccbad7368f848efa5b`; merge SHA `74826fcd114089ceed6db9891286edf7d74e262a`. Source CI 2,508/2,508; fast feedback 2,377/2,377; focused regressions 192/192; release approval 11/11; writing, offline verification and offline CPU profile all PASS.

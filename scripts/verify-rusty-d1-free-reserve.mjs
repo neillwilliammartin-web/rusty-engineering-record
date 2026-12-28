@@ -110,6 +110,24 @@ const EXPECTED_CRON_SCHEDULE = '15,45 * * * *';
 const MAX_OBSERVABILITY_RECOVERIES_PER_RELEASE = 1;
 const MAX_OBSERVABILITY_QUERY_ROWS = 1_250_000;
 const MAX_OBSERVABILITY_QUERY_BYTES = 50_000_000;
+
+ // Keep this exact-slot scan on the indexed Worker invocation fields. The
+ // heartbeat ID and scheduled minute are verified against the returned rows
+ // below; filtering on the custom log field made Cloudflare scan far more data.
+export const OBSERVABILITY_SCHEDULED_CPU_FILTERS = Object.freeze([
+  Object.freeze({
+    key: '$workers.scriptName',
+    operation: 'eq',
+    type: 'string',
+    value: EXPECTED_WORKER_SCRIPT_NAME
+  }),
+  Object.freeze({
+    key: '$workers.eventType',
+    operation: 'eq',
+    type: 'string',
+    value: 'scheduled'
+  })
+]);
 const MAX_ERRORED_WORKFLOW_LIST_ATTEMPTS = 2;
 const ERRORED_WORKFLOW_LIST_RETRY_DELAY_MS = 1_000;
 export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
@@ -546,11 +564,7 @@ async function recoverScheduledCpuSlotFromObservability(fetchImpl, headers, acco
         dry: true,
         parameters: {
           datasets: ['cloudflare-workers'],
-          filters: [
-            { key: '$metadata.service', operation: 'eq', type: 'string', value: EXPECTED_WORKER_SCRIPT_NAME },
-            { key: '$metadata.origin', operation: 'eq', type: 'string', value: 'scheduled' },
-            { key: 'heartbeatId', operation: 'eq', type: 'string', value: heartbeatId }
-          ],
+          filters: OBSERVABILITY_SCHEDULED_CPU_FILTERS,
           filterCombination: 'and'
         }
       })

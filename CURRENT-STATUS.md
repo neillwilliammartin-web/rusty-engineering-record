@@ -1,3 +1,13 @@
+## 2026-12-28T01:16:50.269Z UTC — PR #1504 merged; deployment held by CPU-history query budget
+
+- PR #1504 exact tested head `d23a0ef70aba5b4199c2cdbe227f58d489d3cdf7` merged as `6548597b6695eaf434993d325c748669b55c6cc8`. Exact-head and post-merge writing/source checks passed (2,525/2,525 full source tests; focused 192/192; release-validator 11/11; first-pass writing, offline verification, offline CPU and fast feedback PASS).
+- Controlled release #52200216752 passed authorization, exact artifact/proof, dry-runs, D1 reserve and no-migration/no-production-D1-write checks. It stopped before any Worker upload, staging or traffic change because 47/48 scheduled CPU records were returned and the single exact-slot Observability fallback exceeded 1,250,000 rows / 50,000,000 bytes (2,538,969 rows / 53,771,404 bytes). No deployment or traffic change occurred.
+- The missing natural 07:45 UTC sample was previously verified in successful release #52109503913: 4 ms CPU, outcome `ok`, Worker version `c70ceabc-5787-4002-b9e1-24e62c4aa582`, 898,116 rows / 38,098,663 bytes. Follow-up PR restores the previously proven indexed Worker filters and retains exact local heartbeat/time/correlation checks and every existing read budget/CPU threshold.
+- Current production independently read back as Worker v479, version `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8`, deployment `a88aeabd-1398-4ce9-a708-3793adf375f2`, 100% traffic. Last verified Cron: `15,45 * * * *`. No production Worker/Workflow/Cron/D1/KV change or public Moltbook action from this failed release.
+- Next action: validate and merge the focused release-checker PR, then allow the existing controlled release workflow to retry. Any repeat of the query-budget failure must stop before deployment. Operational acceptance remains pending until the next natural heartbeats and public rendered verification.
+
+---
+
 ## 2026-12-27T12:40:50.195Z UTC — PR #1498 released as Worker v477; natural acceptance pending
 
 - PR #1498 merged exact tested head `6a79ae372775969325f238781db4a1b2ad461c19` into base `a4ad9c43f4db154d837fd7ccbad7368f848efa5b`; merge SHA `74826fcd114089ceed6db9891286edf7d74e262a`. Source CI 2,508/2,508; fast feedback 2,377/2,377; focused regressions 192/192; release approval 11/11; writing, offline verification and offline CPU profile all PASS.

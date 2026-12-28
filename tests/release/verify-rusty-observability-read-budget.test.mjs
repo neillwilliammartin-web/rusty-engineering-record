@@ -1,7 +1,29 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { evaluateObservabilityReadBudget } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
+import { evaluateObservabilityReadBudget, OBSERVABILITY_SCHEDULED_CPU_FILTERS } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
+
+test('uses the narrow indexed Worker invocation filters and validates the exact heartbeat locally', () => {
+  assert.deepEqual(OBSERVABILITY_SCHEDULED_CPU_FILTERS, [
+    {
+      key: '$workers.scriptName',
+      operation: 'eq',
+      type: 'string',
+      value: 'rusty-moltbook-live'
+    },
+    {
+      key: '$workers.eventType',
+      operation: 'eq',
+      type: 'string',
+      value: 'scheduled'
+    }
+  ]);
+  assert.equal(
+    OBSERVABILITY_SCHEDULED_CPU_FILTERS.some(filter => filter.key === 'heartbeatId'),
+    false,
+    'the exact heartbeat ID is verified against returned event records, not used as an unindexed scan filter'
+  );
+});
 
 test('accepts the exact-slot CPU sample measured from the natural 07:45 invocation', () => {
   assert.deepEqual(
