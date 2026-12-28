@@ -1,3 +1,9 @@
+## 2026-12-28T23:31:04.314Z UTC — pre-change audit: CPU-profile discussion-ranking fixture
+
+- The latest offline CPU-profile run on candidate head `87ac7957f76a4e91f8cdb9aaab43cbc8d80655b6` failed one isolated discussion-ranking test at `tests/research/autonomy.test.js:66`. The fixture marks a prompt as `communityPrompt=true` but omits `communitySource=true`; the current ranking policy deliberately requires both flags for a selected-community prompt, while broad-search results have their own bounded path.
+- Planned correction is test-fixture-only: mark the synthetic prompt as coming from a selected community source. Do not weaken the production relevance gate or broaden Profile B discovery.
+- The latest exact-head offline verification and first-pass writing workflows passed; source CI remains in progress. No production state, public content, D1/KV, resource limits, Worker/Workflow/Cron, or challenge state was changed.
+
 ## 2026-12-28T23:44:09Z UTC — discussion ranking fixture aligned with selected-source contract
 
 - Updated the fresh and crowded selected-community prompt fixtures to include `communitySource=true`, matching the actual research-source adapter contract. The unrelated generic sailing result remains unscoped and excluded.
