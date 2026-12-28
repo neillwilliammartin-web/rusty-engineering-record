@@ -191,7 +191,8 @@ function actionEventGroups(events) {
   const groups = new Map();
   for (const event of events) {
     const details = event.details ?? {};
-    const actionId = details.actionId ?? details.intentId ?? details.publicActionId ?? details.jobId;
+    const actionId = details.actionId ?? details.intentId ?? details.publicActionId ??
+      details.jobId ?? details.remoteId;
     const key = typeof actionId === 'string' && actionId.trim()
       ? 'action:' + actionId.trim()
       : 'event:' + String(event.id ?? groups.size);
@@ -214,7 +215,8 @@ function countHeldItems(events, status) {
   const heldKeys = new Set();
   const actionKey = event => {
     const details = event.details ?? {};
-    const id = details.actionId ?? details.intentId ?? details.publicActionId ?? details.jobId;
+    const id = details.actionId ?? details.intentId ?? details.publicActionId ??
+      details.jobId ?? details.remoteId;
     return typeof id === 'string' && id.trim() ? 'action:' + id.trim() : null;
   };
   const isPubliclyVisible = event => {
@@ -1682,9 +1684,10 @@ export function buildHeartbeatReport({
       readbackAt: cleanLine(event.details?.readbackAt),
       resolution: cleanLine(resolutionState(event))
     }));
-  const heldPublicActions = actionEvents
+  const heldPublicActions = [...new Map(actionEvents
     .filter(event => ['public-action-held', 'public-action-readback-updated'].includes(event.type) &&
       !isPubliclyVisibleAction(event))
+    .map(event => [publicActionKey(event) ?? 'event:' + String(event.id), event])).values()]
     .map(event => ({
       at: event.at,
       description: cleanLine(event.description) ?? 'A public action remains held for public readback.',
