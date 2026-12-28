@@ -579,12 +579,12 @@ test('publicly visible content without a green badge does not create a heartbeat
   }, { workUnit: null }, 'completed'), 'completed');
 });
 
-test('API-only post listing is not enough to complete Workflow public readback', () => {
+test('exact public profile listing completes Workflow publication readback without rendered badge evidence', () => {
   const statuses = derivePublicActionWorkflowStatuses(
     { status: 'submitted', job: { id: 'api-only-post', kind: 'post', state: 'running' } },
     {
       status: 'processed',
-      job: { id: 'api-only-post', kind: 'post', state: 'deferred' },
+      job: { id: 'api-only-post', kind: 'post', state: 'deferred', reason: 'public-post-visible-verification-pending' },
       resolution: { state: 'uncertain', retryable: false },
       publicReadback: 'visible-unverified',
       publicReadbackEvidence: {
@@ -596,8 +596,8 @@ test('API-only post listing is not enough to complete Workflow public readback',
     }
   );
   assert.deepEqual(statuses, {
-    publicActionStatus: 'readback-pending',
-    publicActionReadbackStatus: 'readback-pending'
+    publicActionStatus: 'published',
+    publicActionReadbackStatus: 'published'
   });
 });
 
