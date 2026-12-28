@@ -719,3 +719,15 @@ The controlled release requires two distinct GitHub Actions secrets. `CLOUDFLARE
 - **Candidate #1552 updates:** in addition to the deferred-research checkpoint fix, classify exact public visibility as publication success without a green badge, preserve GET-only handling for records lacking exact public listing evidence, and add one-shot production challenge regression coverage. No challenge replay or production activity was performed.
 - **Validation:** the prior full offline suite/CPU-profile run was interrupted by three outdated assertions that still expected visible-without-badge content to remain uncertain. Those assertions are being corrected to the user's explicit rule. The latest exact-head CI must pass in full; do not merge or deploy on the strength of earlier results.
 - **Production state:** unchanged at Worker v481 / version `bd323fbe-0d2c-4c28-88b9-2953f914b311`, 100% traffic, Cron `15,45 * * * *`. No merge or release trigger is authorised by this review.
+
+
+## 2026-12-28T23:12:51.312Z UTC — candidate comment-throughput and publication-metric corrections
+
+- **Evidence:** 2026-12-28 17:45 Profile B and 22:15 Profile A natural Workflow readbacks each had 7 authoritative-readback requests, 3 used, 4 remaining; the next eligible comment was deferred by a five-request minimum.
+- **Code decision:** adjust the minimum immediate readback reserve to 4, matching the bounded maximum fresh-comment readback path. Keep the lane limit at 7 and preserve the exact thread, propagation, profile and rendered-page readbacks. Add regression tests proving 4 remaining permits the next comment and 3 remaining still blocks.
+- **CI finding:** the first candidate CPU-profile run exposed reporting tests still expecting visible-without-badge items to be unpublished, plus a metric bug where `postsVerified` used publication confirmation rather than exact rendered verification.
+- **Reporting fix:** exact public visibility continues to drive `publicActionsConfirmed`/`postsConfirmed`; a separate `verificationConfirmed` flag drives badge metadata pending and `postsVerified`. This keeps published and badge-verified as distinct facts.
+- **Tests updated:** two publicly visible actions now count as two published actions; visible-without-badge items remain separate badge metadata; `postsVerified` remains zero without exact rendered proof; event wording says publicly visible.
+- **Candidate:** PR #1552, branch `fix/profile-b-deferred-research-checkpoint-20261228-r1`. Duplicate PR #1554 closed as superseded; its branch ref is retained.
+- **Safety:** no production deployment, public POST, synthetic heartbeat, manual trigger, D1/KV write, resource-limit increase, challenge replay, or secret change.
+- **Validation status at this entry:** first-pass writing and captured challenge fixture checks passed on the previous exact head. The latest exact-head full Source CI, fast feedback and CPU profile are running after the reporting correction; do not merge/deploy until all required gates pass.
