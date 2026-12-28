@@ -361,6 +361,7 @@ test('an exact public profile listing counts as visible without rendered badge m
   assert.equal(observed.publicReadback, 'visible-unverified');
   assert.equal(observed.resolution.state, 'visible');
   assert.equal(observed.resolution.reason, 'public-readback-confirmed');
+  assert.equal(observed.publicReadbackEvidence.visible, true);
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.found, false);
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, false);
 });
