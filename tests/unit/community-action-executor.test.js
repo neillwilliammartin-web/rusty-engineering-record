@@ -388,7 +388,7 @@ test('heartbeat executes a self-checked discussion job with intent-before-send, 
   assert.equal(h.heartbeatState.lastPublicWriteAt, now);
 });
 
-test('publicly visible comments remain held until platform verification is green', async () => {
+test('publicly visible comments complete without a green badge', async () => {
   const h = createHarness({ now });
   const { ports, calls, repository } = communityPorts(h, {
     submit: async () => ({
@@ -406,6 +406,8 @@ test('publicly visible comments remain held until platform verification is green
       remoteId: 'comment-pending-1',
       commentId: 'comment-pending-1',
       verificationStatus: 'pending',
+      threadListed: true,
+      readbackSource: 'anonymous-public-thread-comments',
       evidence: 'matching-public-comment-visible-but-verification-not-confirmed'
     })
   });
@@ -417,10 +419,9 @@ test('publicly visible comments remain held until platform verification is green
     heartbeatState: h.heartbeatState
   }, ports);
 
-  assert.equal(result.job.state, 'held');
-  assert.equal(result.job.reason, 'comment-visible-verification-pending');
+  assert.equal(result.job.state, 'completed');
   assert.equal(result.publicReadback, 'visible-unverified');
-  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.resolution.state, 'visible');
   assert.equal(result.resolution.retryable, false);
   assert.equal(calls.submits.length, 1, 'the visible comment is never submitted again');
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
