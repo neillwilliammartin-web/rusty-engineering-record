@@ -1,3 +1,10 @@
+## 2026-12-28T23:41:14.703Z UTC — pre-change audit: engine and Workflow API-only post fixtures
+
+- The exact CPU-profile run on candidate head `af995c9600ce674725facc27de19552e5168e408` failed one engine test because the fixture expected `visible-unverified` from an API-only profile record (`profileListed=true`, `renderedListed=null`, source `anonymous-public-profile-api-only`). The current application engine intentionally requires the approved rendered public-profile posts-tab evidence, so the correct result is `unavailable` / uncertain.
+- The Workflow test still asserts the same API-only post is published, but the Workflow projection intentionally applies the same rendered-profile requirement. Align both tests with the existing production policy; do not weaken the post-visibility gate.
+- Exact public comment thread listings, confirmed profile-parent relations and exact rendered comment cards remain sufficient publication evidence without a green badge. This correction concerns API-only posts only.
+- No production source, D1/KV, Worker/Workflow/Cron, public content or challenge state changed.
+
 ## 2026-12-28T23:39:58Z UTC — post-change audit: separate rendered publication, badge metadata and one-shot discovery
 
 - Restored the post visibility boundary consistently across the application engine, stale D1 recovery, heartbeat reporting and Workflow recovery projection: an exact rendered public-profile Posts-tab listing proves publication; an API-only profile record does not prove the user can see the post. A green Verified badge is not required for publication and remains a separate verification metric.
