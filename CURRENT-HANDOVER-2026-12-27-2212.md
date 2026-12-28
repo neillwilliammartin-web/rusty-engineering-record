@@ -2579,3 +2579,14 @@ Continue root-level `rusty-` after `rusty-diagnostics-followup-20261211` with: `
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-heartbeat-reliability-fixes-20261211` with the next five refs. Keep model selection, public limits and live-release safeguards unchanged.
+
+
+## 2026-12-28T00:03:48.092Z UTC — root-level `rusty-` cleanup batch 18
+
+- Five heartbeat/report/watchdog refs screened; all five source/archive pairs exact. #209/#676 closed-unmerged; #17/#21 merged. Heartbeat-starvation branch current tip is eight commits beyond merged #16 and eleven beyond #15, with unique workflow/release marker/heartbeat/D1/notification/writing/tests changes; preserve.
+- RECYCLE-BIN.md batch-18 record committed/read back: be415ef4d76757b38c6c57114b5388a003a358bc.
+- No new archive refs or original-ref changes; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Continue root-level `rusty-` from `rusty-heartbeat-watchdog-20261217` with the next five refs; preserve active release, diagnostic and owner-review branches.
