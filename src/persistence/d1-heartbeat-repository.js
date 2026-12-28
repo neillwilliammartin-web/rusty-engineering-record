@@ -670,9 +670,12 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const unresolvedActions=actions.filter((item)=>{
         const resolutionState=item.resolution?.state;
         if(['visible','not-visible'].includes(resolutionState)) return false;
-        // An uncertain outcome is terminal for recovery once its owning job is
-        // held or otherwise terminal. The public action is never auto-resubmitted.
-        if(resolutionState==='uncertain' && ['held','completed','failed'].includes(item.jobState)) return false;
+        // A terminal uncertain action with saved readback evidence needs no
+        // repeated GET. Legacy outcomes with no readback evidence still need one
+        // bounded read-only reconciliation before the stale lease can be released.
+        // The public action is never auto-resubmitted.
+        if(resolutionState==='uncertain' && ['held','completed','failed'].includes(item.jobState) &&
+            item.publicReadbackEvidence) return false;
         return true;
       });
       const orphanedCommunityReservations=communityReservations
