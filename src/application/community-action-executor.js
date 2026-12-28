@@ -210,9 +210,9 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     resolution = { state: 'visible', retryable: false, reason: 'reused-reservation-publicly-visible' };
     await storage.settleCommunityAction(reservation.idempotencyKey, { now, verifiedVisible: true });
   } else if (state === 'visible-unverified') {
-    resolution = { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' };
-    // The comment is publicly visible; only the separate challenge result is
-    // pending. Count the public action, but keep its verification state open.
+    resolution = { state: 'visible', retryable: false, reason: 'reused-reservation-publicly-visible' };
+    // Exact public visibility is publication success. The green badge is
+    // separate metadata and must not keep this reservation or job unresolved.
     await storage.settleCommunityAction(reservation.idempotencyKey, { now, verifiedVisible: true });
   } else if (state === 'not-visible' && safeToRetry) {
     resolution = { state: 'not-visible', retryable: true, reason: 'reused-reservation-publicly-not-visible-after-confirmed-unsent-or-rejected-transport' };
