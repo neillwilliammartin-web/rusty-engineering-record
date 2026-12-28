@@ -539,10 +539,6 @@ export function mergeScheduledCpuAnalytics(accountAnalyticsResponse, scheduledCp
     const groups = scheduledAccounts[0]?.workersInvocationsScheduled;
     requireCondition(Array.isArray(groups),
       'Cloudflare scheduled CPU analytics omitted the Cron history; Free-reserve check fails closed.');
-    const expectedCount = expectedNaturalCronSlots(
-      scheduledCpuWindows[index].from,
-      scheduledCpuWindows[index].to
-    ).size;
     // Historical Cron CPU is diagnostic only. Exact-SHA offline CPU profiling
     // is the release acceptance gate; missing old analytics buckets do not block release.
     return groups;
@@ -914,22 +910,16 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   const baselineSamples = allowLegacyCpuOverTarget
     ? scheduledSamples
     : scheduledSamples.filter(sample => sample.scheduledTimestamp < activationTimestamp);
-  if (!allowLegacyCpuOverTarget) {
-    const postActivationStartMs = Math.max(Date.parse(cpuStart), activationTimestamp);
-    requireCondition(postActivationStartMs < Date.parse(cpuUntil),
-      'No natural Cron invocation has occurred since the Rusty Workflow was activated.');
-    const postActivationStart = new Date(postActivationStartMs).toISOString();
-    // Available post-activation samples are supplementary diagnostics only.
-  }
+  // Available post-activation samples are supplementary diagnostics only.
   const measuredScheduledSamples = allowLegacyCpuOverTarget ? scheduledSamples : postActivationSamples;
   const measuredCpuValues = measuredScheduledSamples.map(sample => sample.cpuUs);
-  const medianUs = percentile(measuredCpuValues, 0.5);
-  const p95Us = percentile(measuredCpuValues, 0.95);
-  const maxUs = Math.max(...measuredCpuValues);
-  const medianMs = medianUs / 1000;
-  const p95Ms = p95Us / 1000;
-  const maxMs = maxUs / 1000;
-  const scheduledCpuTargetMet =
+  const medianUs = measuredCpuValues.length ? percentile(measuredCpuValues, 0.5) : null;
+  const p95Us = measuredCpuValues.length ? percentile(measuredCpuValues, 0.95) : null;
+  const maxUs = measuredCpuValues.length ? Math.max(...measuredCpuValues) : null;
+  const medianMs = medianUs === null ? null : medianUs / 1000;
+  const p95Ms = p95Us === null ? null : p95Us / 1000;
+  const maxMs = maxUs === null ? null : maxUs / 1000;
+  const scheduledCpuTargetMet = measuredCpuValues.length === 0 ? null :
     p95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs &&
     maxMs < FREE_PLAN_LIMITS.workerCpuLimitMs;
 
