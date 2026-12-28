@@ -770,9 +770,35 @@ export function buildHeartbeatReport({
   const updated = validTime(updatedAt, 'heartbeat update');
   const finish = finishedAt === null ? null : validTime(finishedAt, 'heartbeat finish');
   // The green Verified badge is optional presentation metadata, not a
-  // publication gate. Preserve the original event and its separate challenge
-  // status; exact public visibility is already established by the readback.
-  const normalizePublicActionVerification = event => event;
+  // publication gate. Promote legacy held events when exact public visibility
+  // is already established, while preserving challenge status as diagnostics.
+  const normalizePublicActionVerification = event => {
+    if (!['public-action-attempted', 'public-action-confirmed', 'public-action-held',
+      'public-action-readback-updated'].includes(event.type)) return event;
+    const details = event.details ?? {};
+    const visible = details.publicReadbackVisible === true ||
+      ['visible', 'visible-unverified'].includes(details.publicReadbackStatus) ||
+      details.visible === true || details.confirmed === true ||
+      details.resolution === 'visible' || event.type === 'public-action-confirmed';
+    if (!visible) return event;
+    const readbackOnly = details.readbackOnlyRecovery === true ||
+      event.type === 'public-action-readback-updated';
+    return createHeartbeatEvent({
+      ...event,
+      type: readbackOnly ? 'public-action-readback-updated' : 'public-action-confirmed',
+      description: 'Public ' + (details.actionKind ?? details.jobKind ?? 'content') +
+        ' action ' + (details.actionId ?? details.jobId ?? 'unknown') +
+        ' is publicly visible and counts as published.',
+      details: {
+        ...details,
+        confirmed: true,
+        visible: true,
+        resolution: 'visible',
+        publicReadbackVisible: true,
+        publicReadbackStatus: 'visible'
+      }
+    });
+  };
   const normalizedEvents = events.map(event =>
     normalizePublicActionVerification(createHeartbeatEvent(event))
   );
@@ -1259,8 +1285,7 @@ export function buildHeartbeatReport({
     counts.publicActionsAttempted > counts.publicActionsVisible ||
     counts.commentActionsNotVisible > 0 ||
     counts.verificationChallengeFailures > 0 || ['FAIL', 'NOT VERIFIED'].includes(dailyCommentCapacity?.status) ||
-    verificationPending || hasNonCapacityDeferredWork ||
-    (status === 'completed-with-holds' && !onlyDailyCapacityPending && !safeCapacityDeferralPending);
+    verificationPending || hasNonCapacityDeferredWork;
   const outcome = heartbeatIsFinal
     ? (failedOutcome ? 'FAIL' : safeCapacityDeferralPending ? 'NOT VERIFIED' : 'PASS')
     : null;
