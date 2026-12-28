@@ -1,3 +1,12 @@
+# Current resume checkpoint — 2026-12-28T02:34:40.460Z
+
+- Release #745 failed closed at 47/48; the one-minute datetime fallback also returned zero. Production remains v479 / 100% with no upload, staging, Workflow mutation or traffic promotion.
+- New candidate branch `fix/rusty-48h-targeted-cron-cpu-recovery-20261228`: attempt 1 and 3 remain exact one-minute scheduledDatetime queries; attempt 2 uses the same scheduledDatetime query over a bounded 48-hour window derived from the affected partition start minus 24 hours through partition end. It retains the exact Rusty Worker filter and local exact scheduledDatetime-minute matching.
+- The fallback must return exactly one unique Rusty row. A 1,000-row response, duplicate, wrong Worker or wrong slot fails closed. The 24-hour partitions and mandatory 96/96 completeness remain unchanged; 3 attempts/20 seconds unchanged; no Observability queries.
+- Run exact-head Source CI, fast feedback, first-pass writing and offline CPU profile. Merge only when all pass. Controlled release must independently verify all Free/D1 and current-version CPU gates before upload.
+
+---
+
 # Current resume checkpoint — 2026-12-28T02:29:20Z
 
 - Release #745 passed all source/artifact/dry-run/D1 Free reserve checks and offline CPU profile, but failed closed at 47/48 scheduled Cron records. Attempts 1 and 3 exact scheduledDatetime returned 0; attempt 2 one-minute datetime fallback without scriptName also returned 0. All responses were DYNAMIC/no age. No upload, staging, Workflow mutation or traffic promotion.
