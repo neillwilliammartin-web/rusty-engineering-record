@@ -566,3 +566,9 @@ Changes to `scripts/verify-rusty-d1-free-reserve.mjs` or `tests/scripts/verify-r
 
 ---
 
+## 2026-12-28T02:34:40.460Z — bounded 48-hour targeted recovery
+
+If an exact one-minute scheduledDatetime read returns no row, preserve the three targeted attempts spaced 20 seconds apart: attempt 1 exact one-minute scheduledDatetime; attempt 2 the same scheduledDatetime query over the adjacent 48-hour window (affected partition start minus 24 hours through partition end); attempt 3 exact one-minute scheduledDatetime. Keep the exact Worker filter and chronological ordering. Locally require exactly one `rusty-moltbook-live` row whose scheduledDatetime falls in the exact missing minute. Fail closed at the 1,000-row cap, on duplicates or any mismatch. This fallback does not replace the two 24-hour partitions or the 96/96 gate and never uses Workers Observability.
+
+---
+
