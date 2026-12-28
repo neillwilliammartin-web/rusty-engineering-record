@@ -65,6 +65,21 @@ function publicReadbackState(readback, intent) {
   return 'visible';
 }
 
+function publicCommentVerificationStatus(readback, intent, state) {
+  const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation']
+    .includes(intent?.kind);
+  if (!commentAction) return readback?.verificationStatus ?? 'unknown';
+  const remoteId = typeof readback?.remoteId === 'string' ? readback.remoteId : '';
+  const exactVerifiedCommentBadge = state === 'visible' &&
+    readback?.verificationStatus === 'verified' &&
+    readback?.renderedVerificationStatus === 'verified' &&
+    readback?.renderedBadgeEvidence?.found === true &&
+    readback?.renderedBadgeEvidence?.verified === true &&
+    /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId) &&
+    readback.renderedBadgeEvidence.commentId === remoteId;
+  return state === 'visible' ? exactVerifiedCommentBadge ? 'verified' : 'unverified' : 'unknown';
+}
+
 const SAFE_COMMUNITY_ACTION_ERROR_NAMES = new Set([
   'MoltbookCommunityActionError', 'TimeoutError', 'AbortError', 'TypeError', 'Error'
 ]);
@@ -227,6 +242,7 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
           readback = null;
         }
   const state = publicReadbackState(readback, intent);
+  const publicVerificationStatus = publicCommentVerificationStatus(readback, intent, state);
   const running = job.state === 'running'
     ? job
     : transitionJob(job, 'running', { reason: 'reconciling-existing-community-action-reservation' });
@@ -780,18 +796,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
 
   const attempted = !alreadyFollowingNoOp &&
     (!['not-sent', 'disabled'].includes(transportOutcome) || resolution.state === 'visible');
-  const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job.kind);
-  const exactVerifiedCommentBadge = commentAction && publicReadback === 'visible' &&
-    readback?.verificationStatus === 'verified' &&
-    readback?.renderedVerificationStatus === 'verified' &&
-    readback?.renderedBadgeEvidence?.found === true &&
-    readback?.renderedBadgeEvidence?.verified === true &&
-    typeof readback?.remoteId === 'string' &&
-    /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId) &&
-    readback.renderedBadgeEvidence.commentId === readback.remoteId;
-  const publicVerificationStatus = commentAction
-    ? publicReadback === 'visible' ? exactVerifiedCommentBadge ? 'verified' : 'unverified' : 'unknown'
-    : readback?.verificationStatus ?? 'unknown';
+  const publicVerificationStatus = publicCommentVerificationStatus(readback, intent, publicReadback);
   let conversationSaved = true;
   if (resolution.state === 'visible' && job.kind === 'thread-participation') {
     try { await saveConfirmedConversationRecord({ job, now: observedAt, readback, storage }); }
@@ -874,7 +879,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     verificationRequired: submissionEvidence.verificationRequired === true,
     verificationStatus: submissionEvidence.verificationStatus,
     verificationReason: submissionEvidence.verificationReason ?? null,
-    publicVerificationStatus: readback?.verificationStatus ?? 'unknown',
+    publicVerificationStatus,
     publicWrites: attempted ? 1 : 0,
     // Keep the per-heartbeat cap charged on attempts, but only call a comment
     // "sent" after authoritative public readback confirms it is visible.
