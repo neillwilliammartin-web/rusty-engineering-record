@@ -8815,3 +8815,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - `rusty-discussion-repair-final-ci-20261218` is closed-unmerged #770. Current branch tip is two commits beyond the PR head, both in `src/content/ai-writing-service.js`; preserve the unique tail.
 - `rusty-discussion-repair-rebased-20261218` (#768), `rusty-discussion-repair-tested-20261218` (#772), and `rusty-discussion-source-isolation-20261217` (#624) are closed unmerged; preserve all three and their exact branch histories.
 - No new archive refs proposed; no source refs changed. No production/runtime/public action.
+
+
+## 2026-12-28T00:04:33.306Z UTC — post-action classification: discussion repair CI, prompt scope and source isolation
+
+- Recorded #776 prompt-scope repair as merged/exact.
+- Preserved closed-unmerged #770 final-CI branch, including its two current-tip commits beyond the PR head in `src/content/ai-writing-service.js`; preserved #768 rebased repair, #772 tested repair and #624 source isolation as closed-unmerged histories.
+- All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
