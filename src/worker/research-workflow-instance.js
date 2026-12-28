@@ -1644,8 +1644,14 @@ function workflowPendingWork(result, envelope, reportStatus) {
   }
   if (result?.protectedResearchDeferredWorkUnit) {
     const item = result.protectedResearchDeferredWorkUnit;
-    pending.push('Protected research ' + item.kind + ' ' + (item.recordId ?? 'work unit') +
-      ' remains deferred (' + item.reason + '); it was not marked complete and will be reselected by the next natural heartbeat.');
+    if (item.checkpointed === true) {
+      pending.push('Protected research ' + item.kind + ' ' + (item.recordId ?? 'work unit') +
+        ' was safely deferred by its request budget (' + item.reason +
+        '); its saved checkpoint will resume on the next natural heartbeat.');
+    } else {
+      pending.push('Protected research ' + item.kind + ' ' + (item.recordId ?? 'work unit') +
+        ' remains unfinished (' + item.reason + '); it was not marked complete and will be reselected by the next natural heartbeat.');
+    }
   }
   for (const item of Array.isArray(result?.notificationDeferredWorkUnits)
     ? result.notificationDeferredWorkUnits : []) {
