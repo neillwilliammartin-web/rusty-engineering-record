@@ -8829,3 +8829,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Five held-post/readback refs screened; all five existing archive/source SHA pairs independently exact.
 - #240 held-listing diagnostics and #237 held-post recovery are merged; source equals PR head/archive. The two intent-gate names share exact head `b05a3148315036f19cab61f6e815eabfd2c250dc`: #239 is closed unmerged and explicitly superseded by merged #242. Keep both original aliases and the single shared exact archive snapshot. #244 held-post test correction is closed unmerged; preserve test evidence.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-28T00:05:39.552Z UTC — release/ guarded-trigger and remediation audit, batches 1–4 (17 originals)
+
+- All 17 release/ originals screened in four bounded batches; the next cursor page is empty. Fifteen existing archive refs independently read back at exact current source SHAs. The remaining historical branch, `release/trigger-final-heartbeat-remediation-v2-20261224`, has an exact archive of closed PR #1334's head, but its live source tip is three commits ahead; retain the three-commit tail and do not call the PR-head snapshot an exact current-tip archive.
+- Five closed-unmerged marker/trigger branches remain protected: #1464 Profile A marker, #1485 targeted CPU marker, #1036 consolidated-candidate trigger, #1332 final remediation, and #1334 final remediation v2. All other historical release/ branches screened here are merged and their source/archive heads match exactly.
+- The separate protected `release/after-d1-reset-20261228` branch remains at exact PR #1503 head `a8342528e35d63c305a106224c3dc1de90bf5ebf`. During read-only status confirmation, PR #1503 was found already merged at `2026-12-28T00:04:21Z`, merge commit `08349add29e31132a74057461584103896234728`. This branch-cleanup pass did not merge or modify it and did not verify the D1 reserve gate or resulting production deployment; do not infer either from the GitHub merge state.
+- No new archive refs, no original refs deleted/moved/rewritten/force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action was performed by this cleanup pass.
