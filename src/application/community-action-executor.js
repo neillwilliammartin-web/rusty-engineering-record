@@ -33,15 +33,18 @@ function publicReadbackState(readback, intent) {
   const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation']
     .includes(intent?.kind);
   if (commentAction) {
+    const validRemoteId = typeof readback.remoteId === 'string' &&
+      /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId);
+    const exactRenderedCard = validRemoteId &&
+      readback.renderedBadgeEvidence?.found === true &&
+      readback.renderedBadgeEvidence.commentId === readback.remoteId;
     const listingConfirmed = readback.threadListed === true ||
-      (readback.profileListed === true && readback.parentRelationConfirmed === true);
-    // An API-visible comment or a badge by itself is not proof that this exact
-    // comment is in a public thread/profile listing. Keep it GET-only until
-    // that relationship is confirmed; never convert it into a publish result.
+      (readback.profileListed === true && readback.parentRelationConfirmed === true) ||
+      exactRenderedCard;
+    // An exact rendered card tied to the remote comment ID is public visibility
+    // even when the green badge is absent. Otherwise require an exact thread or
+    // profile-parent listing; a bare API-visible flag is not enough.
     if (!listingConfirmed) return 'unavailable';
-    // The exact thread listing or confirmed profile-parent relation proves
-    // publication. A missing/mismatched green badge is separate metadata and
-    // must never hold or resubmit a comment that is already publicly visible.
     return 'visible';
   }
   // Follow visibility has its own authoritative following-list evidence and
