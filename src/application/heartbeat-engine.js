@@ -371,6 +371,35 @@ function isVerifiedPostOutcome(job, outcome) {
     badge.verified === true;
 }
 
+function isPubliclyVisiblePostOutcome(job, outcome) {
+  if (job?.kind !== 'post') return false;
+  const evidence = outcome?.publicReadbackEvidence ?? {};
+  return evidence.available === true && evidence.visible === true &&
+    evidence.profileListed === true && evidence.renderedListed === true &&
+    ['anonymous-rendered-public-profile-posts-tab-and-api', 'rendered-public-profile-posts-tab-and-api']
+      .includes(evidence.profileReadbackSource);
+}
+
+function isPubliclyVisibleCommentOutcome(job, outcome) {
+  if (!['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) return false;
+  const evidence = outcome?.publicReadbackEvidence ?? {};
+  const listedInThread = evidence.threadListed === true ||
+    (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
+  const publicSources = [
+    'anonymous-public-thread-comments',
+    'anonymous-public-thread-comments-retry',
+    'public-agent-profile-comments',
+    'anonymous-public-agent-comments',
+    'public-thread-comments-fallback'
+  ];
+  const source = typeof evidence.readbackSource === 'string' ? evidence.readbackSource : '';
+  const publicReadbackSource = publicSources.some(value => source === value || source.startsWith(value + '+')) ||
+    source.endsWith('+rendered-public-post-page');
+  return evidence.available === true && evidence.visible === true && listedInThread &&
+    publicReadbackSource && typeof evidence.remoteId === 'string' &&
+    /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
+}
+
 function isVerifiedCommentOutcome(job, outcome) {
   if (!['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) return false;
   const evidence = outcome?.publicReadbackEvidence ?? {};
@@ -634,7 +663,7 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
     }
   }
 
-  const writingQualityExampleSaved = outcomeSaved && resolution.state === 'visible'
+  const writingQualityExampleSaved = outcomeSaved && resolution.state === 'visible' && publicReadback === 'visible'
     ? await persistVerifiedWritingExample(
         ports, job, intent, publicReadback, publicReadbackEvidence, resolution, readbackAt
       )
@@ -3395,23 +3424,28 @@ export async function runHeartbeat(input, ports) {
   const previousOutcomeIsVerified = job.kind === 'post'
     ? isVerifiedPostOutcome(job, previousOutcome)
     : isVerifiedCommentOutcome(job, previousOutcome);
+  const previousOutcomeIsPubliclyVisible = job.kind === 'post'
+    ? isPubliclyVisiblePostOutcome(job, previousOutcome)
+    : isPubliclyVisibleCommentOutcome(job, previousOutcome);
 
   if (previousOutcome?.resolution?.state === 'visible' && supportedPublicKind &&
-      !previousOutcomeIsVerified) {
-    // Older releases could treat a retrievable-but-unlisted or challenge-pending
-    // item as complete. Re-read it only; never submit it a second time.
+      !previousOutcomeIsPubliclyVisible) {
+    // A legacy terminal state without exact public listing evidence is still
+    // rechecked GET-only. A missing green badge alone is not a publication failure.
     previousOutcome = {
       ...previousOutcome,
-      publicReadback: 'visible-unverified',
-      resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-proof-incomplete' }
+      publicReadback: 'unavailable',
+      resolution: { state: 'uncertain', retryable: false, reason: 'public-visibility-proof-incomplete' }
     };
   }
 
-  if (previousOutcome?.resolution?.state === 'visible' && previousOutcomeIsVerified) {
-    const writingQualityExampleSaved = await persistVerifiedWritingExample(
-      ports, job, intent, previousOutcome.publicReadback,
-      previousOutcome.publicReadbackEvidence, previousOutcome.resolution, now
-    );
+  if (previousOutcome?.resolution?.state === 'visible' && previousOutcomeIsPubliclyVisible) {
+    const writingQualityExampleSaved = previousOutcomeIsVerified
+      ? await persistVerifiedWritingExample(
+          ports, job, intent, previousOutcome.publicReadback,
+          previousOutcome.publicReadbackEvidence, previousOutcome.resolution, now
+        )
+      : null;
     if (writingQualityExampleSaved === false) {
       const deferred = deferWritingExampleCapture(job, nowMs);
       await replaceAndSave(input, ports, job, deferred);
