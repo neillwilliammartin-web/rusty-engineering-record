@@ -1517,12 +1517,6 @@ export function createWorkflowPublicActionEvent({ heartbeatId, at, evidence } = 
     .includes(evidence.actionKind);
   const visible = evidence.publicReadbackVisible === true;
   const apiVisible = evidence.apiReadbackVisible === true;
-  const renderedBadgeVerified = evidence.publicVerificationStatus === 'verified' &&
-    hasExactRenderedBadge(
-      evidence.actionKind, evidence.remoteId,
-      { renderedVerificationStatus: evidence.renderedVerificationStatus },
-      evidence.renderedBadgeEvidence
-    );
   // Publication success is exact public listing. The green badge remains a
   // separate verification signal and is not a publication prerequisite.
   const confirmed = visible;
