@@ -2590,3 +2590,23 @@ Continue root-level `rusty-` after `rusty-heartbeat-reliability-fixes-20261211` 
 ## Next safe step
 
 Continue root-level `rusty-` from `rusty-heartbeat-watchdog-20261217` with the next five refs; preserve active release, diagnostic and owner-review branches.
+
+
+## 2026-12-28T00:03:44Z — PR #1503 post-midnight release gate and pre-merge decision
+
+### Exact candidate and CI
+- PR #1503 remains the sole open PR; owner `neillwilliammartin-web`; draft at time of preflight; base `rusty-production-release-20261211` at exact current base SHA `2973b54d8572ef17714c18c74b250a92eaef9c69`; head `release/after-d1-reset-20261228` at exact current SHA `a8342528e35d63c305a106224c3dc1de90bf5ebf`; mergeable true.
+- Five exact-head Actions runs are completed/success: source CI #52131249622; fast PR feedback #52131249621; first-pass writing regression #52131249630; offline verification regression #52131249687; offline CPU profile #52131249644.
+- Candidate remains substantive (14 files; 720 additions / 559 deletions), not marker-only. Existing PR safeguards remain unchanged.
+
+### Fresh account-wide D1 Free reserve (read-only Cloudflare API)
+- Queried after UTC reset for `2026-12-28T00:00:00.000Z` through `2026-12-28T00:03:44Z`.
+- D1 Insights succeeded; exact query window returned 0 databases with usage, hence account-wide totals 0 rows read / 0 rows written. This is accepted by the repository evaluator only alongside a complete account database list proving required databases exist; no D1 row query or write was performed.
+- Account database inventory succeeded and was complete: 10/10 databases (Free-plan count ceiling 10). Required `rusty-balls-v1-live` and `rusty-isolated-clean-test-20261210` are present.
+- Account storage total 151,379,968 bytes (<3,750,000,000 protected working ceiling); largest DB 137,740,288 bytes (<375,000,000 protected working ceiling). D1 row read/write totals are below protected ceilings 3,750,000 / 75,000. All D1-specific evaluator predicates pass.
+- Cloudflare documents that usage is omitted for databases with no usage in the selected window; the exact UTC window and complete database list were checked. The controlled workflow will repeat this gate with its own fresh timestamp immediately before staging/promotion.
+
+### Decision before action
+- D1-specific pre-merge gate passes. Mark PR #1503 ready for review, then merge the exact unchanged head as the authorised owner action to start the existing controlled release workflow. Do not manually deploy or upload anything.
+- Workflow remains responsible for fresh D1/Free reserve, 48-hour natural Cron history, account-wide AI/request reserve, Workflow inventory, no-write/no-migration checks, exact artifact, staging, binding/Cron verification, final 100% traffic and bundle readback. Any failed step must stop promotion; automatic rollback remains disabled.
+- No production or public Moltbook action has yet occurred in this preflight. No manual heartbeat, challenge replay, D1/KV write/migration or direct Worker upload.
