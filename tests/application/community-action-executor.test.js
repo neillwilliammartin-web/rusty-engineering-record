@@ -296,6 +296,79 @@ test('readback-only recovery completes an exact thread-listed reply without a gr
   assert.equal(updatedJobs.at(-1).state, 'completed');
 });
 
+test('readback-only recovery completes an exact rendered comment card without a green badge', async () => {
+  const now = '2026-12-18T19:15:00.000Z';
+  const job = createJob({
+    id: 'thread-rendered-card-without-badge',
+    idempotencyKey: 'thread-rendered-card-without-badge-key',
+    priority: 2, state: 'queued', reason: 'recover an already visible rendered comment',
+    kind: 'thread-participation', sourceId: 'post-456',
+    payload: {
+      threadId: 'post-456', commentText: 'A public comment card without a badge.',
+      commentDraftEditorialReview: validCommentEditorialReview,
+      communityReservationKey: 'community-reservation-rendered-card'
+    },
+    scheduledAt: now, createdAt: now
+  });
+  const { communityReservationKey: _reservationKey, ...publicPayload } = job.payload;
+  const updatedJobs = [];
+  const outcomes = [];
+  let settleCalls = 0;
+  let submitCalls = 0;
+  let readbackCalls = 0;
+  const storage = {
+    async saveIntent() { return true; },
+    async getPublicActionIntent(id) {
+      return { id, idempotencyKey: job.idempotencyKey, kind: job.kind, sourceId: job.sourceId, payload: publicPayload, createdAt: now };
+    },
+    async getPublicOutcome() {
+      return { transportOutcome: 'accepted', submissionEvidence: {
+        accepted: true, verificationRequired: true, verificationStatus: 'quarantined',
+        verified: false, remoteId: 'rendered-card-comment-456'
+      } };
+    },
+    async recordOutcome(outcome) { outcomes.push(outcome); return true; },
+    async updateJob(updated) { updatedJobs.push(updated); return true; },
+    async reserveCommunityAction() { throw new Error('an existing reservation must be reused'); },
+    async getCommunityActionReservation() { return { idempotencyKey: 'community-reservation-rendered-card', status: 'reserved' }; },
+    async getBudgetSnapshot() { return { committed: 1, used: 1, pending: 0, uncertain: 0 }; },
+    async getCommunityActionBudgetSnapshot() { return { buckets: { ordinary_comment: { committed: 1, used: 1, pending: 0, uncertain: 0 } } }; },
+    async markCommunityActionUncertain() { return true; },
+    async settleCommunityAction() { settleCalls += 1; return true; },
+    async releaseCommunityAction() { return true; }
+  };
+  const communityActions = {
+    async submit() { submitCalls += 1; throw new Error('readback-only recovery must never submit'); },
+    async readback() {
+      readbackCalls += 1;
+      return {
+        available: true, authoritative: true, visible: true, verified: false,
+        verificationStatus: 'pending', remoteId: 'rendered-card-comment-456',
+        threadListed: false, profileListed: false,
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', found: true, verified: false,
+          commentId: 'rendered-card-comment-456'
+        },
+        evidence: 'exact rendered public comment card; green badge absent'
+      };
+    }
+  };
+  const result = await executeCommunityActionJob({
+    job, now, storage, communityActions, jobs: [job], readbackOnly: true
+  });
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(submitCalls, 0);
+  assert.equal(readbackCalls, 1);
+  assert.equal(settleCalls, 1);
+  assert.equal(outcomes.length, 1);
+  assert.equal(updatedJobs.at(-1).state, 'completed');
+});
+
 test('community executor propagates nested D1 exhaustion before any public action', async () => {
   const now = '2026-12-15T18:15:00.000Z';
   const job = createJob({
