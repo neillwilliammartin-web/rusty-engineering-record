@@ -1,3 +1,14 @@
+## 2026-12-28T23:17:02.828Z UTC — reporting assertions aligned; consolidated candidate awaiting clean final CI
+
+- Corrected `postsVerified` to require exact rendered green-badge evidence; `postsConfirmed` remains exact public visibility/publication.
+- Added a separate `verificationConfirmed` aggregation for badge metadata; scheduled-wake `publicActionsPendingVerification` now reports badge metadata without making publication a hold.
+- Added `notificationRepliesVerified`; the notification summary now reports visible/published replies separately from the green-badge `Verified` count.
+- Corrected the final report regression assertion to match the existing lower-case recorded-count label. The prior CPU-profile failure was an assertion wording mismatch, not a runtime failure.
+- Offline challenge regression checks and first-pass writing checks passed on the latest code/test head; the earlier Source CI/fast-feedback jobs were cancelled by subsequent exact-head updates before their full suites completed. A fresh complete CI set is required on the final doc/source head.
+- Candidate remains one open PR (#1552); superseded PR #1554 is closed and its branch ref retained. No production changes.
+
+---
+
 ## 2026-12-28T23:15:17.643Z UTC — remaining CPU-profile assertion is a case-sensitive wording mismatch
 
 - **Evidence:** the notification-reply summary now correctly reports `1` publicly visible/published and `0` verified; the recorded-counts section correctly reports `notification replies confirmed: 1`.
