@@ -8798,3 +8798,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Recorded #625 discussion-context isolation as merged/exact.
 - Preserved closed-unmerged #769 and #774; although #774 is four commits ahead of #769, neither closed-unmerged history is retired. Preserved closed-unmerged #771 and #773; their source branches share one current SHA and one exact archive snapshot, while #771's older PR head is one commit behind that shared tip.
 - All five original source refs remain unchanged; all five source/archive comparisons remain exact. No new archive refs, deletion, move, rewrite or force-update. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
+
+
+## 2026-12-28T00:03:30.402Z UTC — root-level `rusty-` branch audit, batch 18 (5 branches; reused heartbeat PRs)
+
+- Five heartbeat/report/watchdog refs screened; all five existing archive refs independently re-read at exact current source SHAs.
+- #209 heartbeat-report/research-proof is closed unmerged; preserve. #17 heartbeat split and #21 timetable are merged with source equal to exact PR head/archive. #676 independent watchdog is closed unmerged; preserve as historical proposal only and do not conduct manual/live watchdog experiments.
+- `rusty-heartbeat-starvation-fix-20261211` is a reused source branch associated with #15 (closed), #16 (merged) and #25 (closed unmerged). Current tip `59661d29fae05aa2d64811616d96af5f4cc6df4b` is eight commits beyond merged #16 head `a1c87ac5205463f19499651290313fbc0170b69b` and eleven beyond #15 head `ebb6ba085732e4744a3c0fb03f4f29fc9493ddf2`. The unique tail spans live-release workflow, release marker, heartbeat scheduler/engine, D1 runtime, notification sync, writing and tests. Preserve current branch and historical PRs; do not infer the merged #16 covers this later tip.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
