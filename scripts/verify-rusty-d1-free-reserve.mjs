@@ -1370,7 +1370,7 @@ function countRemainingScheduledHeartbeats(until) {
   return remaining;
 }
 
-function readRustyWorkerUsageModel(response) {
+function readRustyWorkerUsageModel(response, skipCpuChecks = false) {
   requireCondition(response?.success === true && response?.result &&
     typeof response.result.usage_model === 'string',
   'Cloudflare did not return the Rusty Worker usage model; £0 plan compatibility cannot be verified.');
@@ -1380,6 +1380,15 @@ function readRustyWorkerUsageModel(response) {
   // This does not waive any Free quota, CPU or release-reserve check.
   requireCondition(['bundled', 'standard'].includes(usageModel),
     `Rusty Worker usage model "${usageModel}" is not accepted for the Cloudflare Free-only / £0 operating constraint.`);
+  if (!skipCpuChecks) {
+    const cpuLimitMs = response.result.user_limits?.cpu_ms ?? null;
+    if (cpuLimitMs !== null) {
+      requireCondition(Number.isSafeInteger(cpuLimitMs) && cpuLimitMs > 0,
+        'Cloudflare returned an invalid Rusty Worker CPU limit.');
+      requireCondition(cpuLimitMs <= FREE_PLAN_LIMITS.workerCpuLimitMs,
+        `Rusty Worker CPU override ${cpuLimitMs} ms exceeds the Cloudflare Free-plan 10 ms allowance.`);
+    }
+  }
   return { workerUsageModel: usageModel };
 }
 
@@ -1405,7 +1414,7 @@ export function evaluateCloudflareFreeReserve({
       workflowCpuFrom >= cpuFrom && workflowCpuFrom < cpuTo,
       'Cloudflare Workflow invocation CPU lookback window is invalid.');
   }
-  const workerUsage = readRustyWorkerUsageModel(workerSettingsResponse);
+  const workerUsage = readRustyWorkerUsageModel(workerSettingsResponse, skipCpuChecks);
   const workflow = readWorkflowInventory(workflowResponse, {
     allowExpectedRustyActiveInstances: workflowActivatedOn !== null,
     verifiedHistoricalErroredWorkflowInstanceIds
@@ -1537,7 +1546,8 @@ export async function runCloudflareFreeReserveCheck({
   fetchImpl = fetch,
   now = new Date(),
   workflowActivatedOn = null,
-  sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
+  sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)),
+  skipCpuChecks = false
 } = {}) {
   requireCondition(typeof token === 'string' && token.trim(), 'CLOUDFLARE_API_TOKEN is required.');
   requireCondition(typeof accountId === 'string' && accountId.trim(), 'CLOUDFLARE_ACCOUNT_ID is required.');
@@ -1548,6 +1558,11 @@ export async function runCloudflareFreeReserveCheck({
   const until = date.toISOString();
   const graphqlSince = formatCloudflareGraphqlTime(since);
   const graphqlUntil = formatCloudflareGraphqlTime(until);
+  const cpuWindow = skipCpuChecks ? null : minuteAlignedCpuWindow(date);
+  const cpuStart = cpuWindow?.cpuStart ?? null;
+  const cpuUntil = cpuWindow?.cpuUntil ?? null;
+  const workflowCpuStart = skipCpuChecks ? null : formatCloudflareGraphqlTime(Date.parse(cpuUntil) -
+    FREE_PLAN_LIMITS.workflowCpuLookbackHours * 60 * 60 * 1000);
   const headers = {
     Authorization: 'Bearer ' + token.trim(),
     'Content-Type': 'application/json'
@@ -1556,11 +1571,29 @@ export async function runCloudflareFreeReserveCheck({
     method: 'POST',
     headers,
     body: JSON.stringify({
-      query: ACCOUNT_FREE_RESERVE_QUERY,
-      variables: { accountTag: accountId.trim(), start: graphqlSince, end: graphqlUntil }
+      query: skipCpuChecks ? ACCOUNT_FREE_RESERVE_QUERY : ACCOUNT_ANALYTICS_QUERY,
+      variables: skipCpuChecks
+        ? { accountTag: accountId.trim(), start: graphqlSince, end: graphqlUntil }
+        : { accountTag: accountId.trim(), start: graphqlSince, end: graphqlUntil, cpuUntil, workflowCpuStart }
     })
   }, 'account analytics');
-  const graphqlResponse = accountAnalyticsResponse;
+  let graphqlResponse = accountAnalyticsResponse;
+  if (!skipCpuChecks) {
+    const cpuMidpoint = formatCloudflareGraphqlTime(Date.parse(cpuStart) + 24 * 60 * 60 * 1000);
+    const scheduledCpuWindows = [{ from: cpuStart, to: cpuMidpoint }, { from: cpuMidpoint, to: cpuUntil }];
+    const scheduledCpuResponses = [];
+    for (const [index, window] of scheduledCpuWindows.entries()) {
+      const response = await requestCloudflareJson(fetchImpl, CLOUDFLARE_API_BASE + '/graphql', {
+        method: 'POST', headers,
+        body: JSON.stringify({ query: SCHEDULED_CPU_ANALYTICS_QUERY,
+          variables: { accountTag: accountId.trim(), cpuStart: window.from, cpuUntil: window.to } })
+      }, 'scheduled Worker CPU analytics');
+      scheduledCpuResponses.push(await recoverMissingScheduledCpuSlots(
+        fetchImpl, CLOUDFLARE_API_BASE + '/graphql', headers, accountId, window, index + 1, response, { sleep }
+      ));
+    }
+    graphqlResponse = mergeScheduledCpuAnalytics(accountAnalyticsResponse, scheduledCpuResponses, scheduledCpuWindows);
+  }
   const workerSettingsResponse = await requestCloudflareJson(fetchImpl,
     CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
       '/workers/scripts/rusty-moltbook-live/settings',
