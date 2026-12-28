@@ -528,3 +528,13 @@ When a 24-hour scheduled Cron query returns fewer rows than its exact expected :
 
 ### Exact-minute targeted recovery — 27 December 2026
 When a partition is missing one or more expected scheduled Cron slots, the verifier queries each missing slot's exact one-minute interval `[scheduledAt, scheduledAt + 1 minute)`, using explicit chronological ordering and requiring exactly one row with that scheduled minute. A zero-match result may be retried up to three total read-only attempts, 20 seconds apart. Multiple matches, GraphQL errors, malformed results or persistent zero matches fail closed. Every recovered row still passes the original 48-hour window, Worker identity, successful status, exact Cron, timestamp, uniqueness and CPU checks.
+
+
+## 28 December 2026 — Cloudflare GraphQL Time filters require second precision
+
+Cloudflare GraphQL Time filter boundaries for Workers analytics must be serialized at whole-second precision. Date.toISOString() emits a millisecond suffix such as .000Z; for the exact scheduled Cron query this format returned zero rows, while the identical query with the fractional component removed returned the actual 07:45:46Z record. Use the shared formatCloudflareGraphqlTime helper for all Time variables: account analytics start/end, scheduled CPU window bounds, exact one-minute retries, and Workflow CPU boundaries. Keep millisecond timestamps in internal evidence and REST query windows where appropriate; only GraphQL Time variables are normalized.
+
+The release gate continues to filter workersInvocationsScheduled by scheduledDatetime_geq/lt, not datetime_geq/lt. Keep 48/48 per 24-hour partition, 96/96 total, exact scheduled-minute matching, three zero-match targeted reads 20 seconds apart, and fail-closed behaviour. Do not restore the broad Workers Observability fallback or raise row/byte limits.
+
+CPU evidence remains activation-aware. With RUSTY_WORKFLOW_ACTIVATED_AT unset, the historical dataset is baseline-only and completeness is not a CPU PASS. After activation, scheduled Cron p95 and maximum must each be strictly below 10 ms, and Workflow per-step p95 and maximum must each be strictly below 10 ms.
+

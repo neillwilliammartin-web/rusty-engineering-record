@@ -1,3 +1,17 @@
+# Current resume checkpoint — 2026-12-28T01:34:55Z
+
+## Release #740 and GraphQL Time precision repair
+
+- Release #740 (run 52202590383) failed closed at the scheduled CPU evidence gate after the second 24-hour partition returned 47/48 and the three exact 07:45 retries returned 0/1. It stopped before Worker upload, staging, Workflow changes or promotion. Production remains Worker v479, version b75dd955-5dd4-4c11-a63c-b98dedd2f7e8, 100%; Cron unchanged.
+- Exact cause: Cloudflare GraphQL Time filters return no matching record when boundaries are serialized with milliseconds (.000Z). The identical 07:45 query returns the real 4.576 ms record when boundaries use whole-second precision (Z with no fractional component).
+- Sole active candidate branch: fix/rusty-graphql-time-second-precision-20261228, based on release head da03761a62b38aa70ba3a11c489c79ecacc6936a. It adds a shared second-precision formatter for all GraphQL Time variables, with unit and integration regressions. It does not change Worker runtime code, CPU thresholds, D1/KV, Workflow or Cron.
+- Preserve scheduledDatetime_geq/lt, exact-minute matching, 48/48 per partition, 96/96 total, three zero-match reads 20 seconds apart, and fail-closed behaviour. The broad Workers Observability fallback remains removed; no query budget is increased.
+- CPU baseline remains baseline-only while RUSTY_WORKFLOW_ACTIVATED_AT is unset; 96/96 completeness is not a CPU PASS. Post-activation scheduled Cron p95 and maximum, and Workflow per-step p95 and maximum, must each remain strictly below 10 ms.
+- Release marker path is the approved controlled-workflow trigger. Merge only after exact-head Source CI, first-pass writing, fast feedback, offline verification and CPU profile pass. No manual dispatch or direct upload.
+- No synthetic/manual heartbeat, challenge replay, public test write, Worker restart/pause, secret movement, paid service or Barry Onions changes.
+
+---
+
 # Current resume checkpoint — 2026-12-28T01:21:28Z
 
 ## Active release-gate repair

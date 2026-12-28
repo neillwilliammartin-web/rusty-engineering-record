@@ -1912,3 +1912,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 - Corrected the regression-test description and audit wording: on a missing slot in the first 24-hour partition, the verifier performs one initial partition read and up to three exact one-minute scheduledDatetime reads, then fails closed without querying the second partition. Four scheduled-CPU requests are therefore expected in the all-empty targeted fixture.
 - This is documentation/test wording only; request budget, retry count, p95 threshold and runtime behaviour are unchanged.
+
+
+## 2026-12-28T01:34:55Z — correct Cloudflare GraphQL Time precision; release #740 stopped before upload
+
+- Release #740 returned 47/48 for the second scheduled CPU partition and three exact 07:45 retries returned 0/1. It failed closed before upload or promotion; Worker v479 remains 100%.
+- Root cause was not a missing Cloudflare record or the scheduledDatetime field. The GraphQL Time variables were sent with millisecond suffixes from toISOString(), e.g. 2026-12-27T07:45:00.000Z. A direct exact query using that format returned zero; the same query using second precision without the fractional component returned the real 07:45:46Z row at 4,576 µs.
+- Candidate fix: shared formatCloudflareGraphqlTime truncates every GraphQL Time boundary to whole seconds and is used by the 48-hour windows, exact targeted retries, account analytics start/end and Workflow CPU boundaries. Unit and integration tests assert second precision. No changes to thresholds, scheduledDatetime filters, sample completeness, retry count/delay or Observability budget.
+- Correction to the 01:20 marker's p95-only statement: the 48-hour history is legacy baseline-only while RUSTY_WORKFLOW_ACTIVATED_AT is unset; it is not a CPU PASS. After activation, both scheduled Cron p95 and maximum, and Workflow per-step p95 and maximum, must each be strictly below 10 ms.
+- The RELEASE-MARKER path is the existing owner-approval trigger. No workflow path changes, no direct verifier-script trigger, no D1/KV write, migration, Worker upload, Workflow change, manual heartbeat, challenge replay or public Moltbook action.

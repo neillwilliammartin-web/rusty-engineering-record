@@ -4,6 +4,7 @@ import { withWorkflowResourceVerification } from '../../scripts/verify-rusty-clo
 import {
   evaluateCloudflareFreeReserve,
   evaluateObservabilityReadBudget,
+  formatCloudflareGraphqlTime,
   KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES,
   runCloudflareFreeReserveCheck,
   verifyHistoricalWorkflowInstance
@@ -1648,10 +1649,10 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
 
 test('partitions scheduled Cron CPU history and retries only empty exact targeted reads', async () => {
   const now = new Date('2026-12-27T08:50:00.000Z');
-  const cpuStart = '2026-12-25T08:40:00.000Z';
-  const midpoint = '2026-12-26T08:40:00.000Z';
-  const cpuUntil = '2026-12-27T08:40:00.000Z';
-  const workflowCpuStart = '2026-12-27T02:40:00.000Z';
+  const cpuStart = '2026-12-25T08:40:00Z';
+  const midpoint = '2026-12-26T08:40:00Z';
+  const cpuUntil = '2026-12-27T08:40:00Z';
+  const workflowCpuStart = '2026-12-27T02:40:00Z';
   const completeAnalytics = graphqlResponse({ cpuStart, cpuUntil, workflowCpuStart });
   const fullCpuGroups = completeAnalytics.data.viewer.accounts[0].workersInvocationsScheduled;
   const partialAnalytics = structuredClone(completeAnalytics);
@@ -1798,6 +1799,13 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     sleep: async milliseconds => retryDelays.push(milliseconds)
   });
   assert.equal(graphqlQueries.length, 3);
+  for (const query of graphqlQueries) {
+    for (const key of ['start', 'end', 'cpuStart', 'cpuUntil', 'workflowCpuStart']) {
+      const value = query.variables?.[key];
+      if (typeof value === 'string') assert.doesNotMatch(value, /\.\d{3}Z$/u,
+        `GraphQL Time variable ${key} must not include millisecond precision`);
+    }
+  }
   assert.match(graphqlQueries[0].query, /workersInvocationsAdaptive/u);
   assert.doesNotMatch(graphqlQueries[0].query, /workersInvocationsScheduled/u);
   assert.match(graphqlQueries[1].query, /workersInvocationsScheduled/u);
@@ -1831,8 +1839,8 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 3);
   assert.deepEqual(retryDelays, []);
   assert.equal(recovered.scheduledCpuSampleCount, 96);
-  const targetedStart = new Date(missingSlotMinute * 60_000).toISOString();
-  const targetedUntil = new Date((missingSlotMinute + 1) * 60_000).toISOString();
+  const targetedStart = formatCloudflareGraphqlTime(missingSlotMinute * 60_000);
+  const targetedUntil = formatCloudflareGraphqlTime((missingSlotMinute + 1) * 60_000);
   const targetedQueries = graphqlQueries.filter(query =>
     query.query.includes('workersInvocationsScheduled') &&
     query.variables.cpuStart !== cpuStart &&

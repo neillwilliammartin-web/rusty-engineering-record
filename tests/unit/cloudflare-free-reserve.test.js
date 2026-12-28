@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   evaluateCloudflareFreeReserve,
+  formatCloudflareGraphqlTime,
+  minuteAlignedCpuWindow,
   SCHEDULED_CPU_ANALYTICS_QUERY,
   FREE_PLAN_LIMITS,
   KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES,
@@ -15,6 +17,20 @@ const cpuStart = '2026-12-19T23:51:00.000Z';
 const cpuUntil = '2026-12-21T23:51:00.000Z';
 const workflowCpuStart = '2026-12-21T17:51:00.000Z';
 const activation = '2026-12-21T12:15:00.000Z';
+
+test('formats every Cloudflare GraphQL Time boundary at whole-second precision', () => {
+  assert.equal(formatCloudflareGraphqlTime('2026-12-27T07:45:00.000Z'), '2026-12-27T07:45:00Z');
+  assert.equal(formatCloudflareGraphqlTime('2026-12-27T07:45:00.987Z'), '2026-12-27T07:45:00Z');
+  assert.equal(formatCloudflareGraphqlTime(new Date('2026-12-27T07:45:00.999Z')), '2026-12-27T07:45:00Z');
+  assert.throws(() => formatCloudflareGraphqlTime('not-a-time'), /valid Cloudflare GraphQL Time boundary/u);
+});
+
+test('minute-aligned Cron CPU windows use second-precision GraphQL Time boundaries', () => {
+  assert.deepEqual(minuteAlignedCpuWindow(new Date('2026-12-28T01:32:45.678Z')), {
+    cpuStart: '2026-12-26T01:22:00Z',
+    cpuUntil: '2026-12-28T01:22:00Z'
+  });
+});
 
 function naturalSlots(from, to) {
   const fromMs = Date.parse(from);
