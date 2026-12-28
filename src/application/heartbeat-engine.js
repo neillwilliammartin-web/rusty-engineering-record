@@ -1528,10 +1528,10 @@ export async function readPublicActionWorkUnit({
       });
     }
     const readbackAt = timestamp(nowProvider());
-    const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind);
-    const verificationConfirmed = commentAction
-      ? result?.verificationStatus === 'verified'
-      : result?.verificationStatus === 'verified';
+    const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
+      .includes(intent.kind);
+    const challengeVerificationStatus = typeof result?.verificationStatus === 'string'
+      ? result.verificationStatus : 'unknown';
     const renderedBadgeEvidence = result?.renderedBadgeEvidence &&
       typeof result.renderedBadgeEvidence === 'object'
       ? {
@@ -1549,11 +1549,15 @@ export async function readPublicActionWorkUnit({
       : typeof submissionResult?.remoteId === 'string' ? submissionResult.remoteId : null;
     const exactPublicVisibility = result?.available === true && result?.visible === true &&
       typeof readbackRemoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(readbackRemoteId);
-    // Publication is established by exact public visibility, not by the
-    // separate challenge badge. Keep challengeVerificationStatus in the
-    // evidence so challenge failures remain measurable without blocking work.
-    const publicVerificationStatus = verificationConfirmed ? 'verified'
-      : typeof result?.verificationStatus === 'string' ? result.verificationStatus : 'unknown';
+    // Publication is established by exact public visibility. Keep the
+    // challenge result and optional rendered badge as separate evidence.
+    const renderedBadgeConfirmed = renderedBadgeEvidence?.found === true &&
+      renderedBadgeEvidence?.verified === true &&
+      (intent.kind === 'post' || typeof readbackRemoteId !== 'string' ||
+        renderedBadgeEvidence.commentId === readbackRemoteId);
+    const publicVerificationStatus = badgeRequired
+      ? renderedBadgeConfirmed ? 'verified' : exactPublicVisibility ? 'unverified' : 'unknown'
+      : challengeVerificationStatus;
     publicReadback = exactPublicVisibility ? 'visible'
       : (result?.available === true && result?.visible === true ? 'visible-unverified'
         : result?.available === false ? 'unavailable' : 'not-visible');
@@ -1579,7 +1583,10 @@ export async function readPublicActionWorkUnit({
       remoteId,
       threadPostId: safeThreadPostId,
       publicUrl,
-      verificationStatus: publicVerificationStatus,
+      verificationStatus: challengeVerificationStatus,
+      submissionVerificationStatus: challengeVerificationStatus,
+      publicVerificationStatus,
+      challengeVerificationStatus,
       ...(typeof result?.profileListed === 'boolean' ? { profileListed: result.profileListed } : {}),
       ...(typeof result?.renderedListed === 'boolean' ? { renderedListed: result.renderedListed } : {}),
       ...(typeof result?.parentRelationConfirmed === 'boolean'
