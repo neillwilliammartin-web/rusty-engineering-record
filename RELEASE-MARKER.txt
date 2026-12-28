@@ -1,3 +1,19 @@
+## 2026-12-28T08:12:27Z — owner-approved controlled release trigger for exact structured heartbeat filtering
+
+PR #1539 is merged at exact release commit `1ffa62d731d3137096013120ce961e8301cadd64`. Its exact-head Source CI/full offline suite, first-pass writing regression, fast PR feedback and offline CPU profile all passed. Post-merge Source CI and first-pass writing also passed.
+
+The previous controlled release #749 failed closed after the exact Workflow instance for `2026-12-27T07:45:00Z` was verified but its one dry-run Observability query read 2,262,541 rows / 38,744,439 bytes, exceeding the existing 1,250,000-row ceiling. No Worker upload or staging occurred.
+
+PR #1539 replaces the invocation-level `$metadata.message` filter with the exact structured Workflow-start event fields emitted by the existing scheduled handler: `event=rusty-workflow-instance-started`, exact `heartbeatId`, exact `workflowInstanceId`, `workflowName=rusty-research-workflow`, and `cron=15,45 * * * *`, retaining exact Worker service and scheduled origin. Regression tests assert all seven filters and reject the invocation-message filter.
+
+This marker-only PR triggers the normal owner-authorised controlled release workflow. It does not waive any gate. The workflow must pass exact-head CI and first-pass writing, offline CPU profile, immutable artifact/proof, reproducible build, Cloudflare Free and D1 reserves, 96/96 natural Cron history, current-production CPU acceptance, exact Workflow identity, the one-query Observability read budget, no-write/migration checks, idle/staging/Workflow/binding checks, unchanged Cron, and final exact bundle with 100% production traffic.
+
+The 1,250,000-row and 50,000,000-byte ceilings remain unchanged. The recovery remains dry-run only and limited to one exact-slot query per release. If the new structured filter still exceeds either ceiling or any other gate fails, stop before upload or promotion. No manual dispatch, direct Worker upload, D1/KV write or migration, synthetic heartbeat, challenge replay, public Moltbook action, token-scope change or automatic rollback is authorised.
+
+No production state has changed. Deployment can be reported only after this controlled workflow succeeds and independent Cloudflare readback confirms the exact candidate version at 100% traffic with the Cron unchanged.
+
+---
+
 ## 2026-12-28T07:50:16Z — owner-confirmed analytics secret added; retry guarded release
 
 - Owner confirmed that the separate `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN` secret has now been added after controlled release run #747 failed closed because the value was empty in that run's `production` environment.
