@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { requestCloudflareJson } from '../scripts/verify-rusty-d1-free-reserve.mjs';
 
 const sourceCiWorkflow = readFileSync(
   new URL('../.github/workflows/rusty-source-ci.yml', import.meta.url),
@@ -545,6 +546,49 @@ test('current production CPU gate uses the latest deployment and rejects split t
   const splitVersion = evaluate(JSON.parse(splitSelected.stdout), versionFilter);
   assert.notEqual(splitVersion.status, 0,
     'split traffic on the latest deployment must fail closed, even if an older deployment is 100%');
+});
+
+test('Cloudflare GraphQL CPU analytics bypasses caches and reports safe cache metadata', async () => {
+  const calls = [];
+  const messages = [];
+  const originalInfo = console.info;
+  console.info = (...args) => messages.push(args.join(' '));
+  try {
+    await requestCloudflareJson(
+      async (url, options) => {
+        calls.push({ url, options });
+        return {
+          ok: true,
+          status: 200,
+          headers: {
+            get(name) {
+              return ({ 'cf-cache-status': 'HIT', age: '42' })[name.toLowerCase()] ?? null;
+            }
+          },
+          json: async () => ({ data: { viewer: { accounts: [] } } })
+        };
+      },
+      'https://api.cloudflare.com/client/v4/graphql',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer test-secret-must-not-be-logged',
+          'Content-Type': 'application/json'
+        },
+        body: '{}'
+      },
+      'targeted scheduled Worker CPU lookup'
+    );
+  } finally {
+    console.info = originalInfo;
+  }
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].options.cache, 'no-store');
+  assert.equal(calls[0].options.headers['Cache-Control'], 'no-cache, no-store, max-age=0');
+  assert.equal(calls[0].options.headers.Pragma, 'no-cache');
+  assert.match(messages.join(' '), /response cache status: HIT; age: 42/u);
+  assert.doesNotMatch(messages.join(' '), /test-secret-must-not-be-logged|Bearer/u);
 });
 
 test('final Workflow inventory jq filter parses and rejects active instances', () => {
