@@ -337,7 +337,7 @@ test('release completion records RELEASED only after exact traffic and Cron veri
   assert.doesNotMatch(block, /VALIDATION VERIFIED/);
 });
 
-test('post-release heartbeat and CPU evidence do not hold the production promotion lock', () => {
+test('post-release heartbeat evidence does not hold the production promotion lock', () => {
   const promotionStart = releaseWorkflow.indexOf('  validate-and-deploy:');
   assert.ok(promotionStart >= 0);
   const promotionJob = releaseWorkflow.slice(promotionStart);
@@ -453,7 +453,7 @@ test('pre-deployment reserve check does not treat Workflow resource creation as 
   assert.doesNotMatch(releaseWorkflow, /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
 });
 
-test('current production CPU gate uses the latest deployment and rejects split traffic', () => {
+test('release reserve step reads the latest deployment for active Workflow accounting and rejects split traffic', () => {
   const reserve = stepIndex('Verify account-wide Cloudflare Free reserve');
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
   const block = releaseWorkflow.slice(reserve, authorised);
