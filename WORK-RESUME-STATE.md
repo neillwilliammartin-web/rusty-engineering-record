@@ -1,3 +1,13 @@
+## 2026-12-28T23:26:19.782Z UTC — explicit second-claw addition parser missed its own OCR normalisation
+
+- **Latest offline regression evidence:** after excluding the intentionally ambiguous mixed-speed fixture from the positive-solve matrix, the full verification suite exposed one genuine deterministic parser gap: `the other claw adds` is normalised by repeated-consonant collapse to `the other claw ads`, but the two-claw scalar-total recogniser still matched only `add/adds/added/adding`.
+- **Failure mode:** deterministic source parsing returned null; the offline fake solver then returned error-shaped model outputs, and the otherwise explicit 25 N + 33 N scalar-total challenge was quarantined. No Moltbook HTTP request or answer submission occurred.
+- **Decision:** make the narrowly scoped second-claw contribution recogniser accept the normalised `ad/ads/aded/ading` forms only in the explicit `the other claw` clause, retaining both Newton operands, first-claw exertion, total-force question, no-net/resultant, and one-use submission safeguards.
+- **Regression:** existing test asserts deterministic 58.00 result, zero AI calls, and exactly one fake submission. Keep the intentionally ambiguous mixed-speed fixture quarantined.
+- **No production changes:** candidate-only parser/test correction; no challenge replay to Moltbook.
+
+---
+
 ## 2026-12-28T23:24:15.894Z UTC — offline challenge regression workflow misclassified intentional quarantine
 
 - **CI evidence:** the full Moltbook verification test file passed. One isolated fixture, `mixed speed-change wording`, correctly returned `quarantined` / `safe-quarantine` with no Moltbook HTTP status or answer submission, and its test passed. The workflow nevertheless marked the isolated run as a failed captured challenge because it lists this intentionally ambiguous fixture among cases expected to solve.
