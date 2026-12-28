@@ -8782,3 +8782,12 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - `rusty-full-reliability-20261211` is a reused branch with merged #4 and closed-unmerged #5. Current tip `9cf848dfba4a6512065464ba7b343a4435363f50` is 17 commits beyond merged #4 head `7829c8deb5d0ef411f6dc6d2343554a3fec88db1` and 14 beyond #5 head `bdcf4b1faaef16ebd8c7e748f76af1bc004e5a26`; current unique tail changes heartbeat engine, writing service, Moltbook verification and regression tests. Preserve; do not treat the merged #4 as proof that current branch tip is fully merged.
 - GPT-OSS first-pass proposals #511/#512 are closed unmerged; retain as historical alternatives only. They do not override the controlling Gemma 4 26B model requirement. `rusty-heartbeat-reliability-20261211` has no PR; preserve. #23 heartbeat reliability fixes is merged and source equals exact PR head/archive.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-28T00:02:44.237Z UTC — pre-action review: discussion context and repair candidates (five refs)
+
+- Independently re-read all five current source refs and archive aliases; all current source/archive pairs match exact SHA. The diagnostic and final branch names share one current tip and one shared exact-SHA archive ref.
+- `rusty-discussion-context-isolation-20261217` is merged PR #625 with current tip equal to exact PR head; record as merged.
+- `rusty-discussion-repair-ci-20261218` (#769) and `rusty-discussion-repair-compact-prompt-20261218` (#774) are both closed unmerged. #774 is four commits ahead of #769 with no commits unique to #769, but retain both closed-unmerged PR histories under the existing safeguards; no source ref deletion or archive addition.
+- `rusty-discussion-repair-diagnostic-20261218` (#771) and `rusty-discussion-repair-final-20261218b` (#773) are both closed unmerged and share current source SHA `83c54044105691cf739465443ff2223aa36dc980`. The #771 PR head is one commit behind the shared current tip, which is #773's head. Preserve both PR records and both original branch refs; the existing shared-head archive preserves the exact current tip.
+- No new archive refs proposed; no source refs changed. No production/runtime/public action.
