@@ -1,3 +1,12 @@
+## 2026-12-29T00:02:00Z UTC — post-change audit: engine visibility positive and negative controls separated
+
+- The engine's positive post test now uses an actual rendered profile listing (`profileListed:true`, `renderedListed:true`, approved rendered source) and asserts publication with no green badge.
+- Added a separate API-only negative control. An API response that claims visible/profile-listed but lacks rendered listing proof remains `unavailable` and uncertain.
+- The engine predicate, Workflow projection and heartbeat report now share the same rendered-post visibility boundary. The badge is metadata, not a publication condition.
+- No production changes, live requests, public writes, D1/KV changes, or deployment.
+
+---
+
 ## 2026-12-29T00:01:10Z UTC — pre-change audit: engine positive-control fixture is still API-only
 
 - The latest CPU-profile run failed the engine visibility fixture because it expects `visible-unverified` from a response whose source is still `anonymous-public-profile-api-only` and whose `renderedListed` field is null.
