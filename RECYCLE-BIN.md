@@ -9119,3 +9119,16 @@ No original refs deleted, moved, rewritten or force-updated. No production, Clou
 - `rusty-manual-production-release-main-clean-20261211` (merged PR #41), `rusty-midnight-allowance-regressions-20261215` (merged #427), `rusty-moltbook-balanced-read-failover-20261214` (merged #315), and `rusty-moltbook-connection-ai-timeout-final2-20261214` (merged #303) each have an exact Git tree match with their recorded merge commit. Existing archive aliases preserve the merged tree; originals remain untouched.
 - `rusty-manual-production-release-main-20261211` (closed-unmerged PR #39) is protected. Although its controlled-release workflow file matches the clean merged branch, its source-CI workflow differs (the branch includes a release-workflow path trigger not present in PR #41's source-CI file). Keep this potentially useful unique CI change for review; do not classify as redundant.
 - A separate concurrent register update was preserved; no prior text was overwritten. No original refs changed; no production, Cloudflare, D1/KV, Worker/Workflow, or public Moltbook action.
+
+
+## 2026-12-28T00:36:44.745Z UTC — root-level `rusty-` lineage review, batch 29
+
+All five current source tips and existing archive refs were independently read back at identical SHAs. No new archive refs created.
+
+- `rusty-moltbook-read-recovery-release-20261214` — merged PR #293; exact branch head equals merged PR head. **Confirmed merged and already snapshotted.**
+- `rusty-moltbook-read-recovery-release-final-20261214` — closed-unmerged PR #294; shares exact head with closed-unmerged #292 and carries the final 13-rule verification-prompt / bounded GET-retry candidate. **Protect both original refs and shared exact snapshot; do not infer deployment.**
+- `rusty-moltbook-read-recovery-retest-20261214` — closed-unmerged PR #291; PR body says it is the same tested source as superseded #290, but remains unmerged. **Preserve as unmerged evidence; exact snapshot exists.**
+- `rusty-nested-model-values-20261212` — closed-unmerged PR #115. Its explicit safety decision rejects generic unique-numeric-leaf fallback because unknown nested wrappers remain semantically ambiguous; targeted alias work requires fresh source evidence. **Protect this safety evidence; no generic fallback is approved.**
+- `rusty-newton-unit-alias-verification-20261214` — merged PR #312; exact branch head equals merged PR head and the change is source-grounded Newton-unit OCR recognition with regression coverage. **Confirmed merged and already snapshotted.**
+
+No original refs deleted, moved, rewritten or force-updated. No new archive refs. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action in this batch.
