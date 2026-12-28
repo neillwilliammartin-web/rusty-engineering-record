@@ -1394,6 +1394,7 @@ test('an exact rendered comment card counts as published while an API-only post 
   });
   assert.equal(report.counts.publicActionsConfirmed, 1,
     'only the exact rendered public comment card proves publication');
+  assert.equal(report.counts.commentsConfirmed, 1);
   assert.equal(report.counts.commentsVerified, 0);
   assert.equal(report.counts.postsVerified, 0);
   assert.equal(report.counts.postsVisible, 0,
