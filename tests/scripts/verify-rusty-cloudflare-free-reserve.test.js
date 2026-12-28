@@ -1874,7 +1874,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
   }), /scheduledDatetime reads; release fails closed without a broad Observability scan/u);
-  assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 5);
+  assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 4, 'two 24-hour reads and two exact targeted reads are the only scheduled CPU queries in this bounded fixture');
   assert.equal(observabilityQueries.length, 0, 'missing slots must never trigger an account-wide Workers Observability scan');
   assert.deepEqual(retryDelays, [20_000, 20_000]);
 

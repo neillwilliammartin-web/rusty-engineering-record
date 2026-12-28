@@ -1899,3 +1899,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Exact-head first-pass writing run on candidate `570b0b491d90a1743aeb337aa749e60fe46d59eb` completed 156/157. The only failure was an over-specific assertion that the critic prompt must retain the generic context phrase `confirmed state record`; the bounded first-pass prompt correctly retained the complete final question and current-thread source text, but trimmed that optional summary phrase to protect the source reservation.
 - Replaced that assertion with a direct check that the critic receives the exact current-thread evidence phrase `The form reports "2 of 1 contributors"` as well as the complete final question. Existing assertions still require the full candidate, >220 and <=1,200 character discussion context, and first-pass-only/no-repair behaviour. No production code was changed for this test correction.
 - Candidate remains draft PR #1510. All exact-head checks must rerun on the final candidate SHA; no merge or production deployment is authorised until they pass.
+
+
+## 2026-12-28T01:26:04Z — align release-gate query-count assertion with actual bounded requests
+
+- Exact-head PR #1510 first-pass writing regression passed and offline CPU profile passed. Full source CI exposed one stale assertion in the scheduled CPU fallback regression: the fixture expected five GraphQL requests but the no-Observability path makes four scheduled-CPU requests in that scenario (two 24-hour partitions plus the two exact targeted reads actually recorded). The test already asserts the two 20-second retry delays and zero Observability requests.
+- Corrected only the expected request count and clarified the four-request shape. The 96/96 natural-slot gate, exact scheduledDatetime bounds, three-attempt fail-closed behaviour, 1.25m-row/50MB limits and no-Observability-fallback policy are unchanged.
+- Candidate-only. Production remains Worker v479 at 100%; no upload, D1/KV write, migration, Cron/Workflow change or public Moltbook action.
