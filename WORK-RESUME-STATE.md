@@ -1,3 +1,14 @@
+## 2026-12-28T23:10:29.070Z UTC — consolidated comment throughput finding added to the single candidate
+
+- **Evidence:** natural Profile B 17:45 and Profile A 22:15 heartbeat Workflow steps both had `authoritative-readback` limit 7, used 3, remaining 4, then deferred the next eligible comment before POST with `minimum-immediate-readback-reserve-unavailable`.
+- **Root cause:** `src/worker/public-action-workflow-coordinator.js` required 5 remaining requests. The configured fresh comment readback path is bounded to four GETs when production identity is present: exact thread lookup, one delayed propagation recheck, profile-comments fallback and public post-page fallback.
+- **Decision:** lower the minimum reserve to 4, without increasing the lane limit, changing the Free-plan budget, removing any readback check, or weakening the exact visibility requirements. This should allow a second eligible comment attempt in heartbeats where the first readback consumed three requests, while still blocking a write when fewer than four remain.
+- **Consolidation:** this repair is being applied to PR #1552's branch, which already contains the deferred-research checkpoint correction and the user's public-visibility/first-pass challenge rules. PR #1554 will be closed as superseded after the consolidated branch and its CI are verified.
+- **No production actions:** candidate-only source/test changes; no Worker deployment, public POST, D1/KV write, manual trigger or synthetic heartbeat.
+- **Validation next:** add tests for four remaining requests allowing the next comment and three remaining requests blocking it; run the full exact-head test/CI set.
+
+---
+
 # Current resume checkpoint — 2026-12-28T02:42:53.136Z
 
 - Release #746 failed closed at the same 27 December 07:45 UTC Cron CPU slot. The bounded 48-hour scheduledDatetime query returned 95 valid Rusty rows but not the missing slot; exact-minute attempts 1 and 3 returned zero. All API responses were DYNAMIC.
