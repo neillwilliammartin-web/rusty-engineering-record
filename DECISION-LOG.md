@@ -2052,3 +2052,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - For a missing slot only, the existing three attempts remain spaced 20 seconds apart: attempt 1 uses the original scheduledDatetime query; attempt 2 uses a one-minute datetime_geq/lt query without a server-side scriptName filter; attempt 3 returns to the original scheduledDatetime query.
 - Every targeted response is locally filtered to exact `scriptName === 'rusty-moltbook-live'` and exact scheduledDatetime minute. Other Workers and wrong slots are ignored. A 1,000-row response, duplicate Rusty matches or no exact match fails closed. The fallback is one minute only, not used for 24-hour windows, and not a broad Observability scan.
 - Added regression coverage in the dedicated Cloudflare reserve test suite for the fallback query, unrelated Worker rows, the 1,000-row cap, retry spacing and fail-closed behaviour. No CPU threshold, 96/96 completeness, reserve, retry or request-budget rule is relaxed.
+
+
+## 2026-12-28T02:25:05.024Z — ensure exact-head offline CPU profile runs for reserve-verifier changes
+
+- The offline CPU profile workflow did not trigger for the initial candidate because its pull_request path list omitted the D1 reserve verifier and its dedicated test file. Added both exact paths and a regression assertion so this class of release-gate change always receives the required offline CPU profile before merge.
+- This is a CI trigger correction only; it does not change the production Worker, CPU thresholds, 96/96 completeness, D1/Free reserves, retry count or release procedure.
