@@ -1099,9 +1099,10 @@ export function buildHeartbeatReport({
     commentActionsNotVisible: countUniqueActionGroups(actionEvents, group =>
       group.some(event => isCommentAction(event) && definitivelyNotVisible(event)) &&
       !group.some(event => isCommentAction(event) && isPubliclyVisibleAction(event))),
+    // Count badge-unverified attempts independently of public visibility.
+    // A visible comment may be published while its optional badge remains absent.
     commentActionsNotVerified: countUniqueActionGroups(actionEvents, group =>
       group.some(event => isCommentAction(event) && notVerified(event)) &&
-      !group.some(event => isCommentAction(event) && isPubliclyVisibleAction(event)) &&
       !group.some(event => isCommentAction(event) && verificationConfirmed(event))),
     verificationChallengeFailures: countUniqueActions(actionEvents, (event) =>
       !isPubliclyVisibleAction(event) && event.details?.verificationRequired === true &&
