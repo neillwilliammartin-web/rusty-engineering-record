@@ -150,7 +150,11 @@ function hasExactRenderedBadge(kind, remoteId, saved, badge) {
 
 function hasExactPublicListing(kind, saved) {
   if (!saved || typeof saved !== 'object') return false;
-  if (kind === 'post') return saved.profileListed === true;
+  if (kind === 'post') {
+    return saved.profileListed === true && saved.renderedListed === true &&
+      ['anonymous-rendered-public-profile-posts-tab-and-api',
+        'rendered-public-profile-posts-tab-and-api'].includes(saved.profileReadbackSource);
+  }
   if (COMMENT_PUBLIC_ACTION_KINDS.has(kind)) {
     const exactRenderedCard = saved.renderedBadgeEvidence?.found === true &&
       typeof saved.remoteId === 'string' &&
