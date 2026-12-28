@@ -1,3 +1,12 @@
+# Current resume checkpoint — 2026-12-28T01:53:31Z
+
+- PR #1511 merged as `54c01b453a6939a406fab659ab80c4e6a0c3d469`. Exact merged-commit Source CI, first-pass writing regression and offline CPU profile passed.
+- Controlled release #741 stopped fail-closed at the read-only current Worker deployment identity lookup, before CPU verification, upload, staging, Workflow mutation or traffic change. D1 Free reserve passed: 10 databases, 237,604 rows read, 1,872 rows written; storage and protected reserves remained within limits.
+- The jq selector found no deployment matching exactly one version at 100% traffic with a string `created_on`. Inspect the actual Cloudflare deployments response and API schema, then correct the selector only with evidence and regression tests. Do not bypass this gate or manually dispatch/upload.
+- Production was not changed by #741. Continue the normal controlled release from a new owner-authorized candidate only after exact-head checks pass.
+
+---
+
 # Current resume checkpoint — 2026-12-28T01:50:06Z
 
 - PR #1511 exact-head Source CI and fast PR feedback had one common failure: a test regex incorrectly escaped the dollar sign in the literal shell assignment `RUSTY_WORKFLOW_ACTIVATED_AT="$active_deployment_created_on"`. The workflow line itself was correct.
