@@ -9037,3 +9037,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - `rusty-full-reliability-20261211` has merged PR #4 and closed-unmerged PR #5 on the same branch name. Current source tip is 17 commits beyond #4's merged head and 14 commits beyond #5's head, across heartbeat, writing and verification implementation/tests. Preserve the unique current tail and both PR histories.
 - `rusty-gpt-oss-first-pass-default-20261216` (#511) and its b variant (#512) are closed unmerged. These historical proposals explicitly conflict with the standing Gemma 4 26B default; preserve only as historical evidence and do not activate, merge, deploy or adopt them.
 - No new archive refs proposed; no source refs changed. No model switch, production action, synthetic heartbeat, draft replay or public Moltbook activity.
+
+
+## 2026-12-28T00:24:20.515Z UTC — post-action classification: free subrequest, capacity, reliability and model-default branches
+
+- Preserved #631's five-commit current-tip tail beyond its merged head. Preserved closed-unmerged #586 full-day capacity work.
+- Preserved #4/#5 full-reliability history and its 17-commit current tail beyond #4 (14 beyond #5). Both PR records remain documented.
+- Preserved #511/#512 GPT-OSS-default proposals strictly as historical evidence; they remain closed unmerged and are not an approved model choice. Gemma 4 26B remains the standing default.
+- All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No model switch, production action, synthetic heartbeat, draft replay or public Moltbook activity.
