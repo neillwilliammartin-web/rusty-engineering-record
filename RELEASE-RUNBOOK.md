@@ -1,3 +1,11 @@
+## 2026-12-28T23:59:06.665Z UTC — audit addendum: visible badge-unverified comments still excluded from diagnostic count
+
+- Rechecked commit `84be93227d280411530a14b148eca75fc048f3bd` and its CPU regression. It corrected the per-event `notVerified` predicate and removed the badge-only hold sentence, but the aggregate `commentActionsNotVerified` group still excludes groups containing any publicly visible action. That remaining exclusion keeps the expected count at zero for two visible comments with unverified badges.
+- Narrow follow-up: remove only the aggregate `!group.some(isPubliclyVisibleAction)` exclusion from `commentActionsNotVerified`. Keep `!group.some(verificationConfirmed)` so verified badges are not counted; keep publication status, `commentActionsNotVisible`, and PASS/FAIL logic unchanged. Add/retain a regression proving visible comments count as published while badge-unverified count remains diagnostic-only.
+- Source CI run `52412664699` was cancelled by a later docs-only commit; latest full source suite must be rerun on the resulting source code (the code commit's CPU run is the current signal). No merge/deployment or production activity.
+
+---
+
 ## 2026-12-28T23:58:56.142Z — post-change audit: joined-thread readback fixtures use current durable contracts
 
 - Updated the two joined-thread readback regressions to model the heartbeat's durable job refresh through `listOpenJobs`. The fixtures also expose the bulk action-state lookup used by the current engine path.
