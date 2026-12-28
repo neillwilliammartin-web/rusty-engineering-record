@@ -2521,3 +2521,15 @@ Continue root-level `rusty-` after `rusty-exact-candidate-promotion-20261212` wi
 ## Next safe step
 
 Continue root-level `rusty-` from `rusty-first-pass-writing-rebased-20261217` with the next five refs from the current live cursor. Preserve unique first-pass tails and no-PR work.
+
+
+## 2026-12-28T00:00:02.420Z UTC — root-level rusty- branch cleanup continuation, batches 12–14
+
+- Batch 12: community-repair-release-current has no PR but is 11 commits behind merged #72 with no unique tail; marked superseded. #854 compact-first-pass-guidance merged/exact. #62, #64 and #311 closed unmerged and preserved. Five exact source/archive pairs.
+- Batch 13: #1040 older consolidated-candidate PR head is six commits behind merged #1041, no unique tail; marked superseded. #1041/#1043/#289/#1042 merged/exact. Preserve #1052 closed-unmerged; it diverges materially from closed-unmerged #1055. Five exact source/archive pairs.
+- Batch 14: preserve closed-unmerged #1045; preserve #1044 plus its two unique current-tip D1 reserve-verifier commits; preserve no-PR CPU preflight as independent history (no common ancestor established). #678 cron watchdog and #665 cross-day reservation are merged/exact. Five exact source/archive pairs.
+- RECYCLE-BIN.md latest verified post-action commit: 164658d2eb5e9bce1f1487c7bc7ca5f4e6465f6f. No new archive refs or original-ref changes.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-cross-day-thread-readback-reservation-20261217` with: `rusty-d1-comment-repair-20261212`, `rusty-d1-migration-20261215`, `rusty-deep-verification-wrappers-20261212`, `rusty-deterministic-verification-fallback-20261212`, `rusty-diagnostics-followup-20261211`. Check each source/archive SHA and PR head; preserve D1 migration, evidence and diagnostic branches unless a merged successor with no unique tail is proved.
