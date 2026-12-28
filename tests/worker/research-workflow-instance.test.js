@@ -3503,13 +3503,20 @@ test('a budget-deferred Profile B RSS feed stops same-wake research but does not
     runtimeFactory: calls.factory
   });
 
-  assert.equal(outcome.status, 'incomplete');
+  assert.equal(outcome.status, 'deferred');
   assert.equal(outcome.protectedResearchStatus, 'deferred');
   assert.deepEqual(calls.calls.researchUnits, ['rss-feed'],
     'the later same-wake research loop must not select SEC after Federal Reserve was deferred');
   assert.equal(calls.calls.events.includes('notification-inbox'), true,
     'independent notification processing must still run');
-  assert.equal(outcome.researchPhaseCheckpointed, false);
+  assert.equal(outcome.researchPhaseCheckpointed, true,
+    'a budget-deferred RSS cursor is durably checkpointed even though the feed remains pending');
+  assert.deepEqual(outcome.protectedResearchDeferredWorkUnit, {
+    kind: 'rss-feed',
+    recordId: 'b:federal-reserve-press',
+    reason: 'protected-research-budget-deferred',
+    checkpointed: true
+  });
   assert.equal(outcome.envelope.phase, 'complete');
   assert.ok(outcome.envelope.completedWorkUnitKeys.includes('rss-feed:b:federal-reserve-press'));
   assert.equal(outcome.envelope.completedWorkUnitKeys.includes('rss-feed:b:sec-press-releases'), false);
@@ -3530,13 +3537,20 @@ test('a budget-deferred Profile B discovery source stops same-wake research but 
     runtimeFactory: calls.factory
   });
 
-  assert.equal(outcome.status, 'incomplete');
+  assert.equal(outcome.status, 'deferred');
   assert.equal(outcome.protectedResearchStatus, 'deferred');
   assert.deepEqual(calls.calls.researchUnits, ['discussion-source'],
     'the post-notification loop must not attempt discovery finalisation after the search budget was deferred');
   assert.equal(calls.calls.events.includes('notification-inbox'), true,
     'independent notification processing must still run');
-  assert.equal(outcome.researchPhaseCheckpointed, false);
+  assert.equal(outcome.researchPhaseCheckpointed, true,
+    'a budget-deferred discovery source is durably checkpointed without finalising the scan');
+  assert.deepEqual(outcome.protectedResearchDeferredWorkUnit, {
+    kind: 'discussion-source',
+    recordId: heartbeatId + ':posts:new',
+    reason: 'protected-research-budget-deferred',
+    checkpointed: true
+  });
   assert.equal(outcome.envelope.phase, 'complete');
   assert.ok(outcome.envelope.completedWorkUnitKeys.includes(
     'discussion-source:' + heartbeatId + ':posts:new'
