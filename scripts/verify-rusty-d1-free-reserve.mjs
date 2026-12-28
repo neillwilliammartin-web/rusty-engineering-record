@@ -1660,7 +1660,7 @@ export async function runCloudflareFreeReserveCheck({
     graphqlResponse, workflowResponse, workflowInstancesResponse,
     workerSettingsResponse, since, until,
     workflowActivatedOn, verifiedHistoricalErroredWorkflowInstanceIds,
-    skipCpuChecks: true
+    skipCpuChecks
   });
 }
 
