@@ -4712,3 +4712,35 @@ test('shirty is accepted as OCR for thirty only when a measurement unit follows'
   assert.notEqual(result.status, 'verified');
   assert.equal(submissions.length, 0, 'an ordinary adjective must not become an invented thirty');
 });
+
+
+test('first-pass-only challenge handling abandons an uncertain candidate without repair or submission', async () => {
+  const passes = [];
+  const writes = [];
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'first-pass-only-abandon',
+    firstPassOnly: true,
+    clock: () => Date.parse('2026-12-08T01:50:00Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async (_text, { pass }) => {
+      passes.push(pass);
+      return pass === 1 ? { ...s, operandA: 999 } : { ...s };
+    },
+    fetchImpl: async (_url, init) => {
+      writes.push(JSON.parse(init.body));
+      throw new Error('uncertain first-pass candidate must never be submitted');
+    }
+  });
+
+  const result = await handler({ success: true, data: { verification: c } },
+    { actionId: 'first-pass-only-abandon', kind: 'comment' });
+
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.verified, false);
+  assert.deepEqual(passes, [1, 2], 'only the two independent first-pass readings are allowed');
+  assert.equal(writes.length, 0, 'no challenge answer is submitted unless both first-pass readings agree');
+  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(result.answerSubmissionAttempted, false);
+  assert.equal(saved.at(-1).challengeSloFirstPass, false);
+});
