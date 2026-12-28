@@ -736,7 +736,7 @@ test('accepts the implied second-claw subject in a scalar total-force question',
   assert.equal(submissions, 1, 'the one-use challenge is submitted exactly once');
 });
 
-test('abandons an OCR-noisy second-claw addition when the first independent pair cannot validate it', async () => {
+test('solves an OCR-noisy explicit second-claw addition on the independent first pair without a model retry', async () => {
   const challengeText = String.raw`One lobster claw eXxErTtSs tWeNtY fIiV/e NoOtOnS~ and tHe/ oThEr- clAw }aDdS tHrEeTy- tHrEe NooToNs|. What's the total force?`;
   let aiCalls = 0;
   let submissions = 0;
@@ -759,12 +759,14 @@ test('abandons an OCR-noisy second-claw addition when the first independent pair
     challenge_text: challengeText,
     expires_at: '2026-12-23T20:35:00.000Z'
   } } }, { actionId: 'two-claw-adds-ocr-first-pass', kind: 'thread-participation' });
-  assert.equal(result.status, 'quarantined', JSON.stringify(result.verificationAttempts));
-  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
-  assert.equal(result.verificationAttemptCount, 2, 'only the independent first pair is allowed');
-  assert.equal(result.answerSubmissionAttempted, false);
-  assert.equal(aiCalls, 0, 'no model retry is made after the first pair fails local checks');
-  assert.equal(submissions, 0, 'an uncertain one-use challenge is abandoned without submission');
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.verificationAttemptCount, 2, 'both independent first-pair interpretations are required');
+  assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks === true),
+    'both source-grounded interpretations must pass local checks before submission');
+  assert.deepEqual(result.verificationAttempts.map(attempt => attempt.pass), [1, 2]);
+  assert.equal(result.answerSubmissionAttempted, true);
+  assert.equal(aiCalls, 0, 'the deterministic source parser handles the OCR wording without a model retry');
+  assert.equal(submissions, 1, 'the one-use challenge answer is submitted exactly once');
 });
 
 test('does not widen the two-claw exception from "the other" to "another"', async () => {
