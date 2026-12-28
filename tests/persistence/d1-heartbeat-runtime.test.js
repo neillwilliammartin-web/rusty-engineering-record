@@ -2627,6 +2627,71 @@ test('held scheduled post intent conflict is loaded after restart and reconciled
   assert.equal((await restarted.repository.getJob(id)).state, 'completed');
 });
 
+test('stale recovery settles a post found in the public profile without requiring a green badge', async () => {
+  const clock = createFakeClock('2026-12-13T15:45:00.000Z');
+  const platform = createFakePlatform();
+  let readbackCalls = 0;
+  platform.readPublic = async actionId => {
+    readbackCalls += 1;
+    return {
+      available: true, authoritative: true, visible: true, verified: false,
+      verificationStatus: 'pending', remoteId: 'profile-listed-post-no-badge',
+      profileListed: true, renderedListed: false,
+      profileReadbackSource: 'public-profile-api-only-fallback',
+      evidence: 'exact post is present in the public profile listing; green badge absent'
+    };
+  };
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(), limits: limits(), clock, platform, notifications: null, research: null
+  });
+  const job = createJob({
+    id: 'scheduled-post:2026-12-13:profile-listed-without-badge',
+    idempotencyKey: 'post-slot:2026-12-13:profile-listed-without-badge',
+    priority: 1, state: 'held', reason: 'post-visible-verification-pending',
+    kind: 'post', sourceId: '2026-12-13:profile-listed-without-badge',
+    payload: { text: 'A post already present on the public profile.' },
+    scheduledAt: '2026-12-13T14:00:00.000Z',
+    createdAt: '2026-12-13T01:45:47.334Z'
+  });
+  await runtime.repository.saveJob(job);
+  await runtime.repository.savePublicActionIntent({
+    id: job.id, idempotencyKey: job.idempotencyKey, kind: 'post',
+    sourceId: job.sourceId, payload: job.payload,
+    createdAt: '2026-12-13T14:15:59.520Z', state: 'intent-saved'
+  }, job.id, 1);
+  await runtime.repository.recordOutcome({
+    actionId: job.id, idempotencyKey: job.idempotencyKey,
+    transportOutcome: 'accepted', publicReadback: 'visible-unverified',
+    publicReadbackEvidence: {
+      available: true, visible: true, verified: false,
+      remoteId: 'profile-listed-post-no-badge',
+      verificationStatus: 'pending', evidence: 'earlier profile badge check was inconclusive'
+    },
+    submissionEvidence: {
+      remoteId: 'profile-listed-post-no-badge',
+      submittedAt: '2026-12-13T14:16:05.653Z',
+      verificationRequired: true, verificationStatus: 'quarantined',
+      verified: false, answerSubmissionAttempted: false
+    },
+    resolution: { state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending' }
+  });
+  await runtime.repository.acquireHeartbeatLease('profile-listed-post-no-badge-run', clock.now(), 60_000);
+  clock.advanceBy(120_000);
+
+  const recovered = await runtime.recoverStaleRun(clock.now());
+  assert.equal(recovered.released, true, JSON.stringify(recovered));
+  assert.deepEqual(recovered.reconciledActions, [job.id]);
+  assert.deepEqual(recovered.heldActions, []);
+  assert.equal(readbackCalls, 1);
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
+  const outcome = await runtime.repository.getPublicOutcome(job.id);
+  assert.equal(outcome.publicReadback, 'visible');
+  assert.equal(outcome.resolution.state, 'visible');
+  assert.equal(outcome.publicReadbackEvidence.profileListed, true);
+  assert.equal(outcome.publicReadbackEvidence.verified, false);
+  assert.equal(platform.writes.length, 0, 'a post already publicly listed must never be resubmitted');
+});
+
 test('held intent conflict without a durable saved intent remains held and cannot create a new post', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-13T15:45:00.000Z');
