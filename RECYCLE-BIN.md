@@ -8954,3 +8954,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Recorded #616 current-base, #668 editorial-alignment and #627 final-brief as merged/exact.
 - Preserved closed-unmerged #649 notification-verified and #642 notification-writing branches with their exact archive snapshots.
 - All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No synthetic editorial tests, draft replay, production or public Moltbook action.
+
+
+## 2026-12-28T00:14:15.476Z UTC — root-level `rusty-` branch audit, batch 25 (5 branches)
+
+- Five live-comment/recovery/release-workflow refs screened; all five existing archive refs independently re-read at exact current source SHAs.
+- #238 live comment-quality PR is closed unmerged; current branch tip `0d22d85880a24243ff69eb58a20be35a00fbe8bd` is one commit beyond PR head `da7ef558a54d7bd9a3666f06fd9fa5250825fa9e`, changing AI-writing service code; preserve unique tail. #87/#89 live verification recovery PRs are closed unmerged; preserve. #243 comment-quality v2 and #11 guarded production release workflow are merged; source equals exact PR head/archive. The #11 workflow is historical and does not supersede current manual-only owner-confirmed release policy.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
