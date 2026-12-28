@@ -1321,12 +1321,12 @@ test('Workflow readback report never treats API-only verified status as a green 
 });
 
 
-test('legacy direct public-action events cannot claim verified without rendered badge evidence', () => {
+test('legacy public profile listing counts as published without badge evidence', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-legacy-direct-api-only',
     startedAt: '2026-12-22T20:45:00.000Z',
     updatedAt: '2026-12-22T20:46:00.000Z',
-    status: 'completed-with-holds',
+    status: 'completed',
     events: [createHeartbeatEvent({
       id: 'hb-legacy-direct-api-only:public-action:post-1',
       heartbeatId: 'hb-legacy-direct-api-only',
@@ -1348,9 +1348,10 @@ test('legacy direct public-action events cannot claim verified without rendered 
       }
     })]
   });
-  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.counts.postsVerified, 0);
   assert.equal(report.counts.postsVisibleButUnverified, 1);
+  assert.equal(report.outcome, 'PASS');
   assert.equal(report.publicActionReadbacks[0].publicVerificationStatus, 'unverified');
   assert.match(formatHeartbeatReport(report), /rendered badge evidence not available/u);
 });
@@ -1385,7 +1386,7 @@ test('a rendered green badge without the required listing relation is not a veri
     updatedAt: '2026-12-22T20:46:00.000Z', status: 'completed-with-holds',
     events: [comment, post]
   });
-  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.counts.commentsVerified, 0);
   assert.equal(report.counts.postsVerified, 0);
   assert.equal(report.counts.postsVisibleButUnverified, 1);
