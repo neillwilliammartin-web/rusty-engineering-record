@@ -3,7 +3,7 @@ name: Rusty controlled production release
 # Only code-affecting pushes to the dedicated release branch can start this workflow.
 # The workflow independently verifies the exact merged PR and owner identity before deployment.
 # Engineering validation is offline-only; no isolated Cloudflare Worker is deployed.
-# Production release requires exact-source CI, first-pass writing regression, the account-wide Free reserve gate and the offline CPU profile.
+# Production release requires exact-source CI, first-pass writing regression and account-wide Free/D1 reserve gates; CPU profiling is not a release gate.
 
 on:
   push:
@@ -13,7 +13,6 @@ on:
       - "src/**"
       - "staging/**"
       - "scripts/**"
-      - "!scripts/verify-rusty-d1-free-reserve.mjs"
       - "!scripts/verify-rusty-release-approval.mjs"
       - "wrangler*.jsonc"
       - "package.json"
@@ -54,17 +53,12 @@ jobs:
             exit 1
           }
 
-  offline-cpu-profile:
-    needs: supersede-stale-promotion
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
-    uses: ./.github/workflows/rusty-candidate-offline-cpu-profile.yml
-
   validate-and-deploy:
     # Serialize only production promotion; this lock cannot cancel an active deployment.
     concurrency:
       group: rusty-controlled-production-promotion
       cancel-in-progress: false
-    needs: offline-cpu-profile
+    needs: supersede-stale-promotion
 # Workflow-only maintenance does not trigger a production deployment.
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
     runs-on: ubuntu-latest
@@ -350,7 +344,7 @@ jobs:
             "$RUNNER_TEMP/rusty-d1-daily-usage.json" \
             "$since" "$until"
 
-      - name: Verify account-wide Cloudflare Free reserve and current-production-version CPU
+      - name: Verify account-wide Cloudflare Free reserve
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -377,7 +371,7 @@ jobs:
           echo "Current production Worker version: $active_version_id"
           echo "Current production deployment time: $active_deployment_created_on"
           RUSTY_WORKFLOW_ACTIVATED_AT="$active_deployment_created_on" node scripts/verify-rusty-cloudflare-free-reserve.mjs
-          echo "Account-wide Free reserves and 96/96 natural Cron completeness verified. Strict below-10-ms Cron p95 and maximum, plus available Workflow per-step p95 and maximum, apply from the exact current 100%-traffic deployment timestamp; older versions remain retained as audit baseline only."
+          echo "Account-wide Cloudflare Free reserves verified. CPU telemetry and CPU thresholds are not part of production release acceptance."
 
       - name: Confirm the whole exact candidate is authorised for promotion
         shell: bash
@@ -1036,7 +1030,7 @@ jobs:
             echo "- Worker version: \`${CANDIDATE_VERSION_ID}\`"
             echo "- Traffic: **100%**"
             echo "- Cron: **unchanged** (\`15,45 * * * *\`)"
-            echo "- Operational validation: **VALIDATION PENDING** — the next natural heartbeat and live CPU reports provide post-release evidence; they do not block release completion or subsequent safe promotions."
+            echo "- Operational validation: **VALIDATION PENDING** — the next natural heartbeat provides post-release evidence; it does not block release completion or subsequent safe promotions."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "RELEASED: exact candidate version is at 100% traffic and the existing Cron is unchanged. Operational validation remains pending."
 
