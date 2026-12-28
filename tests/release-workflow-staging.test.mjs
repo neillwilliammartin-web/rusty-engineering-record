@@ -27,6 +27,10 @@ const manualRollbackWorkflow = readFileSync(
   new URL('../.github/workflows/rusty-manual-emergency-rollback.yml', import.meta.url),
   'utf8'
 );
+const offlineCpuProfileWorkflow = readFileSync(
+  new URL('../.github/workflows/rusty-candidate-offline-cpu-profile.yml', import.meta.url),
+  'utf8'
+);
 const productionConfig = JSON.parse(readFileSync(
   new URL('../wrangler.production-live.jsonc', import.meta.url),
   'utf8'
@@ -39,6 +43,11 @@ const workflowEntrypoint = readFileSync(
   new URL('../src/worker/workflow/index.js', import.meta.url),
   'utf8'
 );
+
+test('offline CPU profile is triggered by Cloudflare reserve verifier and regression changes', () => {
+  assert.ok(offlineCpuProfileWorkflow.includes("scripts/verify-rusty-d1-free-reserve.mjs"));
+  assert.ok(offlineCpuProfileWorkflow.includes("tests/scripts/verify-rusty-cloudflare-free-reserve.test.js"));
+});
 
 test('Source CI and production release workflow definitions are valid YAML', () => {
   for (const relativePath of [

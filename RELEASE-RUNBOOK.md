@@ -554,3 +554,15 @@ When requesting Cloudflare GraphQL analytics, use fetch cache mode `no-store` an
 
 ---
 
+## 2026-12-28T02:23:02.571Z — bounded targeted CPU slot fallback
+
+Preserve the two 24-hour scheduledDatetime partitions and mandatory 96/96 completeness gate. For a missing natural Cron slot, use the existing three targeted attempts spaced 20 seconds apart: attempt 1 exact scheduledDatetime; attempt 2 one-minute datetime_geq/lt without scriptName; attempt 3 exact scheduledDatetime. Locally accept only exact `scriptName === 'rusty-moltbook-live'` and the exact scheduledDatetime minute. Ignore unrelated Workers and wrong slots. Fail closed if the one-minute result reaches 1,000 rows, if duplicate Rusty matches occur, or if no exact match is returned. Never widen the minute, use this fallback for 24-hour windows, or invoke broad Observability.
+
+---
+
+## 2026-12-28T02:25:05.024Z — offline CPU profile trigger coverage
+
+Changes to `scripts/verify-rusty-d1-free-reserve.mjs` or `tests/scripts/verify-rusty-cloudflare-free-reserve.test.js` must trigger the offline CPU profile on pull requests. Keep those paths in `.github/workflows/rusty-candidate-offline-cpu-profile.yml` and retain a regression assertion in `tests/release-workflow-staging.test.mjs`.
+
+---
+

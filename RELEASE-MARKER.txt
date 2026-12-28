@@ -565,3 +565,15 @@ The prior controlled release failed closed because one scheduled Cron row was ab
 
 ---
 
+## 2026-12-28T02:23:02.571Z — owner-approved controlled release retry with bounded targeted Cron recovery
+
+The two 24-hour scheduledDatetime partitions and mandatory 96/96 natural Cron completeness gate are unchanged. If a slot is missing, the existing three targeted attempts remain 20 seconds apart: scheduledDatetime, then a single-minute datetime_geq/lt fallback without scriptName, then scheduledDatetime again. The fallback locally accepts only exact `rusty-moltbook-live` plus the exact scheduledDatetime minute. Other Workers/wrong slots are ignored; a 1,000-row result, duplicate Rusty match or missing exact slot fails closed. No extra request, wider time window, broad Observability scan, CPU threshold change or reserve waiver is introduced. This marker triggers only the existing owner-merged controlled release.
+
+---
+
+## 2026-12-28T02:25:05.024Z — ensure offline CPU profile is part of exact-head candidate checks
+
+The offline CPU profile workflow now triggers when the Cloudflare D1 reserve verifier or its dedicated tests change, with regression coverage for both paths. This is CI-only and does not change any production gate. The controlled release remains owner-merged and must independently pass the 96/96 and current-version CPU checks before upload.
+
+---
+

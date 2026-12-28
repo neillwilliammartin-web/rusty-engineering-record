@@ -1,3 +1,20 @@
+# Current resume checkpoint — 2026-12-28T02:25:05.024Z
+
+- Added the D1 reserve verifier and dedicated reserve test file to the offline CPU profile workflow's pull_request path list. Added a regression test for those triggers. This ensures the exact-head offline CPU profile runs before merge for this release-gate change.
+- The candidate retains the bounded attempt-2 datetime fallback, local exact Rusty/scheduled-slot verification, 1,000-row fail-closed cap, and unchanged 96/96 + three attempts/20-second spacing.
+- Await fresh exact-head Source CI, fast feedback, first-pass writing and offline CPU profile. Merge only when all pass; controlled release must independently verify all production gates.
+
+---
+
+# Current resume checkpoint — 2026-12-28T02:23:02.571Z
+
+- Candidate branch `fix/rusty-targeted-cpu-slot-fallback-20261228-v2` implements a bounded second-attempt fallback for a missing scheduled Cron slot. Attempt 1 and 3 use the existing exact scheduledDatetime query; attempt 2 uses one-minute datetime_geq/lt without scriptName, then locally requires exact Rusty scriptName and scheduledDatetime minute.
+- The fallback is capped at 999 returned rows; a 1,000-row result, duplicate Rusty match or no exact slot fails closed. It is never used for 24-hour windows. The two scheduledDatetime partitions and 96/96 requirement remain unchanged; three attempts and 20-second spacing remain unchanged.
+- Dedicated tests cover the alternate query, unrelated Worker rows, 1,000-row cap, retry spacing and fail-closed behaviour. Run exact-head Source CI, fast feedback, first-pass writing and offline CPU profile; merge only when all pass. Controlled release must independently pass 96/96 and current-version CPU before upload.
+- Production remains v479 / 100%; no Worker upload, D1/KV write/migration, Workflow mutation, Cron change or public Moltbook action occurred.
+
+---
+
 # Current resume checkpoint — 2026-12-28T02:20:33.819Z
 
 - Production remains Worker v479 / 100%. Release #744 failed closed at 47/48; three exact 07:45 scheduledDatetime reads returned 0. No upload, staging, Workflow mutation or traffic change.
