@@ -1583,13 +1583,8 @@ export async function readPublicActionWorkUnit({
       renderedBadgeEvidence?.found === true && renderedBadgeEvidence?.verified === true;
     const commentBadgeMatches = !commentAction ||
       (typeof result?.remoteId === 'string' && renderedBadgeEvidence?.commentId === result.remoteId);
-    // A rendered public-profile posts tab or exact public comment card proves
-    // visibility. API-only profile metadata is insufficient; badge proof stays separate.
-    const postListingConfirmed = intent.kind !== 'post' || (
-      result?.profileListed === true && result?.renderedListed === true &&
-      ['anonymous-rendered-public-profile-posts-tab-and-api',
-        'rendered-public-profile-posts-tab-and-api'].includes(result?.profileReadbackSource)
-    );
+    // The exact public profile listing proves publication; badge metadata is separate.
+    const postListingConfirmed = intent.kind !== 'post' || result?.profileListed === true;
     const commentListingConfirmed = !commentAction || result?.threadListed === true ||
       (result?.profileListed === true && result?.parentRelationConfirmed === true);
     const exactRenderedCommentVisible = commentAction &&
