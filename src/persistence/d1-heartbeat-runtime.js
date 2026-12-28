@@ -56,6 +56,7 @@ function safeStalePublicReadbackEvidence(readback) {
     visible: readback.visible === true,
     verified: readback.verified === true
   };
+  if (readback.staleRecoveryReadback === true) result.staleRecoveryReadback = true;
   const readbackAtMs = Date.parse(readback.readbackAt ?? '');
   if (Number.isFinite(readbackAtMs)) {
     result.readbackAt = new Date(readbackAtMs).toISOString();
@@ -372,9 +373,9 @@ export function createD1HeartbeatRuntime({
             !action.outcomeRecorded ||
             pendingUsageJobIds.has(action.jobId) ||
             pendingCommunityActionKeys.has(action.intent.idempotencyKey) ||
-            (action.resolution?.state === 'uncertain' && !action.publicReadbackEvidence) ||
+            (action.resolution?.state === 'uncertain' && action.publicReadbackEvidence?.staleRecoveryReadback !== true) ||
             (uncertainCommunityActionKeys.has(action.intent.idempotencyKey) &&
-              (action.resolution?.state === 'visible' || !action.publicReadbackEvidence))))
+              (action.resolution?.state === 'visible' || action.publicReadbackEvidence?.staleRecoveryReadback !== true))))
         .slice(0, MAX_STALE_ACTIONS_PER_RECOVERY_PASS);
       const actionJobIds = [...new Set(actionsToRecover.map(action => action.jobId))];
       const jobsById = new Map();
@@ -445,6 +446,8 @@ export function createD1HeartbeatRuntime({
               available: false,
               authoritative: false,
               visible: false,
+              readbackAt: at,
+              staleRecoveryReadback: true,
               evidence: 'stale-public-readback-request-failed'
             };
           }
@@ -453,9 +456,16 @@ export function createD1HeartbeatRuntime({
               available: false,
               authoritative: false,
               visible: false,
+              readbackAt: at,
+              staleRecoveryReadback: true,
               evidence: 'stale-public-readback-unavailable'
             };
           }
+          readback = {
+            ...readback,
+            readbackAt: typeof readback.readbackAt === 'string' ? readback.readbackAt : at,
+            staleRecoveryReadback: true
+          };
           publicReadback = readback;
         }
 
