@@ -1,3 +1,10 @@
+## 2026-12-29T00:08:34Z UTC — report fixtures reconciled with rendered visibility boundary
+
+- Corrected the API-only profile fallback report fixture: with `profileListed=true` but an unapproved API-only source and no rendered posts-tab evidence, it now asserts zero confirmed/visible posts and a FAIL outcome.
+- Corrected the mixed report fixture: the exact rendered comment card tied to its remote ID is counted as one published comment even without a green badge; the API-only post in the same heartbeat is not counted as visible. The heartbeat remains FAIL because the post attempt lacks public visibility proof.
+- No production source change was required. Application engine, D1 recovery and Workflow projection already require the approved rendered public-profile evidence for posts and exact thread/profile-parent/rendered-card evidence for comments.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook content, secrets, model assignment, resource limits, manual heartbeat, challenge replay, merge, release or deployment occurred.
+
 ## 2026-12-29T00:06:12Z UTC — report regression fixture mismatch: API-only profile fallback
 
 - Latest CPU-profile run on the current candidate reported two heartbeat-reporting failures. Source inspection confirms the report predicate intentionally requires `profileListed=true`, `renderedListed=true`, and an approved rendered public-profile source for posts.
