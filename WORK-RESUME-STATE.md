@@ -1,20 +1,22 @@
-# Current resume checkpoint — 2026-12-28T02:21:00.057Z
+# Current resume checkpoint — 2026-12-28T02:21:58.528Z
 
-- Candidate branch `fix/rusty-cron-cpu-targeted-datetime-fallback-20261228` now contains the bounded three-attempt sequence: scheduledDatetime, exact-minute datetime fallback, scheduledDatetime.
-- Tests assert exact query filters, local Rusty Worker and scheduled-minute matching, rejection of wrong-minute datetime and unrelated Workers, duplicate rejection, and fail-closed behaviour at the 1,000-row cap. Test-string regexes were corrected before PR creation.
-- Exact-head Source CI, fast feedback, first-pass writing and offline CPU profile have not yet run on the final head. Do not merge until all pass.
-- All release safeguards remain: 96/96 natural Cron slots, three targeted attempts 20 seconds apart, strict current-version CPU below 10 ms, Cloudflare Free/D1 reserves, no broad Observability fallback, no connector-result substitution, no manual dispatch/direct upload, no D1/KV writes/migrations, no Workflow/Cron mutation, no heartbeat replay and no public Moltbook action.
-- Production remains v479 / 100%; release #744 failed closed before upload or promotion.
+- PR #1525 is the single active candidate, rebuilt from the current release-branch snapshot and synced with the latest documentation checkpoint. It preserves both 24-hour scheduledDatetime partitions and the 96/96 requirement.
+- Within the existing three targeted attempts spaced 20 seconds apart: attempt 1 uses the exact-minute scheduledDatetime query; attempt 2 uses the exact-minute datetime_geq/lt fallback without server-side scriptName; attempt 3 returns to scheduledDatetime. Local checks require the exact scheduled minute and exact rusty-moltbook-live script; attempt 2 additionally requires datetime in the same minute.
+- Fail closed on unrelated Worker rows, wrong-minute datetime, duplicates, malformed responses or a 1,000-row potentially truncated response. The recovered row still passes the full Worker/status/Cron/time/uniqueness/CPU validator. No extra request or broad Observability fallback.
+- Cache-bypass directives and safe cache metadata logging from PR #1519 remain in place; release #744 proved they did not solve the missing row (DYNAMIC/no age, still 47/48).
+- Exact-head Source CI, fast feedback, first-pass writing and offline CPU profile must all pass. The release marker triggers only the existing controlled release after owner merge. No manual dispatch, direct upload, connector-result substitution, D1/KV write/migration, Workflow/Cron mutation, heartbeat replay or public Moltbook action.
+- Production remains v479 / 100%. Keep 96/96, strict current-version CPU below 10 ms, Cloudflare Free/D1 reserves and every existing release gate.
+
+---
+
+- Production remains Worker v479 / 100%. Release #744 failed closed at 47/48; three exact 07:45 scheduledDatetime reads returned 0. No upload, staging, Workflow mutation or traffic change.
+- Cache-bypass code remains merged from PR #1519 but `cf-cache-status: DYNAMIC` confirms it did not resolve the discrepancy. A proposal to remove the 96/96 historical Cron completeness gate was closed; **96/96 remains mandatory**.
+- Rebuild the targeted recovery candidate from the current release branch, not an older branch snapshot. Preserve the two 24-hour scheduledDatetime queries. Within the existing three targeted attempts spaced 20 seconds apart, attempt 2 may use a one-minute datetime_geq/lt query without scriptName; locally accept only the exact Rusty scriptName and scheduledDatetime minute. Fail closed at the 1,000-row cap, duplicates or mismatch.
+- No production resource has changed. No Worker upload, D1/KV write/migration, Workflow mutation, Cron change, manual heartbeat or public Moltbook action.
 
 ---
 
-- PR #1521 is the single active candidate. It preserves the two 24-hour `scheduledDatetime` partitions and 96/96 gate, and uses the existing three targeted attempts as: (1) exact-minute scheduledDatetime query, (2) exact-minute datetime fallback without server-side scriptName, (3) scheduledDatetime query again.
-- Every recovered row is locally checked for exact scheduledDatetime minute and exact `rusty-moltbook-live` script. The middle fallback additionally requires `datetime` in the same minute. Other Workers, delayed rows from other minutes, duplicates or mismatches do not count. A 1,000-row response fails closed as potentially truncated.
-- No additional request: three attempts remain 20 seconds apart. The recovered row still passes the full Worker/status/Cron/time/uniqueness/CPU validation. Cache-bypass directives and safe cache metadata logging from PR #1519 remain in place.
-- Exact-head Source CI, fast feedback, first-pass writing and offline CPU profile must all pass. The marker triggers only the existing guarded release after owner merge. No manual dispatch, direct upload, broad Observability fallback, connector-result substitution, D1/KV write/migration, Workflow/Cron mutation, heartbeat replay or public Moltbook action.
-- Production remains v479 / 100%. The 96/96 completeness gate, strict current-version CPU below 10 ms, Cloudflare Free/D1 reserves and all other release gates remain mandatory.
-
----
+# Current resume checkpoint — 2026-12-28T02:15:23Z
 
 - Release #744 passed D1 Free reserve and identified v479, but failed closed at 47/48; three exact scheduledDatetime reads for 07:45 returned 0. No upload, staging, Workflow mutation or traffic promotion.
 - Cache bypass was applied, but GitHub Actions reported `cf-cache-status: DYNAMIC` and no `age` header for both partition and targeted reads. The cache hypothesis is disproved; do not retain it as the explanation.

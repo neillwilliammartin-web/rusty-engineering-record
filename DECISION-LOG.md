@@ -2039,10 +2039,17 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Production remains unchanged at v479 / 100%; no Worker upload, D1/KV write, migration, Workflow mutation, Cron change or public Moltbook action occurred.
 
 
+## 2026-12-28T02:20:33.819Z — reconcile targeted fallback implementation with current release baseline
+
+- The prior cache-bypass PR remains merged; `cf-cache-status: DYNAMIC` confirms it did not recover the missing row, but the headers are harmless and remain in the current baseline. Earlier checkpoint wording that described them as reverted applied only to an unmerged candidate, not production.
+- The historical Cron CPU completeness gate remains mandatory at 96/96. A separate proposal to remove it was closed and is not part of the release branch. Do not remove or weaken this gate.
+- A previous targeted-fallback candidate was closed because its test edits were based on an outdated release-branch snapshot. Rebuild from the current release head and add the recovery behaviour plus regression coverage in the dedicated Cloudflare reserve test file. Keep the 96/96 requirement, 3 attempts/20 seconds, and exact Worker/scheduled-slot checks.
+
+
 ## 2026-12-28T02:19:03.611Z — implement single bounded datetime fallback for the missing natural Cron slot
 
 - Release #744 showed the cache-bypass fix was not the cause: all GraphQL responses were `DYNAMIC` with no cache age, yet the exact scheduledDatetime slot remained absent. No release gate was relaxed.
-- PR #1521 preserves both 24-hour `scheduledDatetime` queries and the 96/96 completeness requirement. Within the existing three targeted attempts only, attempt 1 uses the current exact-minute `scheduledDatetime` query, attempt 2 uses a single-minute `datetime_geq/lt` fallback without server-side `scriptName`, and attempt 3 returns to the original `scheduledDatetime` query.
+- PR #1525 preserves both 24-hour `scheduledDatetime` queries and the 96/96 completeness requirement. Within the existing three targeted attempts only, attempt 1 uses the current exact-minute `scheduledDatetime` query, attempt 2 uses a single-minute `datetime_geq/lt` fallback without server-side `scriptName`, and attempt 3 returns to the original `scheduledDatetime` query.
 - The fallback response includes `scheduledDatetime` and `scriptName`; local matching requires exact `scheduledDatetime` minute and exact `scriptName === rusty-moltbook-live`. For attempt 2 it additionally requires `datetime` to fall in the same queried minute. Unrelated Workers, delayed rows from other minutes, duplicates or any mismatch cannot satisfy the missing slot.
 - The targeted query remains one minute and `limit: 1000`; 1,000 returned rows fail closed as potentially truncated. No extra request is added: the same three attempts and 20-second spacing are retained. The recovered row still passes the unchanged full validator for Worker, success status, approved Cron, timestamps, uniqueness and CPU.
 - No broad Observability fallback, connector-result substitution, threshold relaxation, 96/96 waiver, D1/KV write/migration, manual dispatch, direct upload, Workflow/Cron mutation, heartbeat replay or public Moltbook action. Production remains v479 / 100% until the controlled release independently passes all gates.

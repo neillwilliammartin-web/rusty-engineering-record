@@ -567,7 +567,7 @@ The prior controlled release failed closed because one scheduled Cron row was ab
 
 
 
-## 2026-12-28T02:19:03.611Z — owner-approved controlled release trigger for PR #1521
+## 2026-12-28T02:19:03.611Z — owner-approved controlled release trigger for PR #1525
 
 **Candidate:** preserve the two 24-hour scheduledDatetime queries and 96/96 requirement. Within the existing three targeted attempts: scheduledDatetime query, one-minute datetime fallback without server-side Worker filter, then scheduledDatetime query again. Locally require exact scheduled minute, exact Rusty script, and for the fallback exact datetime minute. Fail closed on 1,000-row cap, duplicates or mismatch.
 
