@@ -1646,7 +1646,9 @@ export function buildHeartbeatReport({
       actionKind: cleanLine(event.details?.actionKind),
       actionId: cleanLine(event.details?.actionId),
       publicReadbackStatus: cleanLine(event.details?.publicReadbackStatus),
-      publicVerificationStatus: cleanLine(event.details?.publicVerificationStatus)
+      publicVerificationStatus: verificationConfirmed(event) ? 'verified' : 'unverified',
+      challengeVerificationStatus: cleanLine(event.details?.challengeVerificationStatus ??
+        event.details?.verificationStatus) ?? 'unknown'
     }));
   const report = {
     heartbeatId: heartbeatId.trim(),
