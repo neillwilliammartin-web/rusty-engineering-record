@@ -358,7 +358,7 @@ test('an exact public profile listing counts as visible without rendered badge m
     platform, intent, submissionResult: { remoteId: 'api-only-remote-post' },
     transportOutcome: 'accepted', nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
-  assert.equal(observed.publicReadback, 'visible-unverified');
+  assert.equal(observed.publicReadback, 'visible');
   assert.equal(observed.resolution.state, 'visible');
   assert.equal(observed.resolution.reason, 'public-readback-confirmed');
   assert.equal(observed.publicReadbackEvidence.visible, true);
@@ -400,7 +400,7 @@ test('Workflow readback does not promote a page-only green badge without exact t
     transportOutcome: 'accepted',
     nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
-  assert.equal(observed.publicReadback, 'visible-unverified');
+  assert.equal(observed.publicReadback, 'visible');
   assert.equal(observed.publicReadbackEvidence.renderedVerificationStatus, 'verified',
     'the rendered badge fact remains recorded');
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, true);
@@ -890,7 +890,7 @@ test('readback recovery counts an exact rendered comment card as published witho
     jobs, heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(second.readbackOnlyRecovery, true);
-  assert.equal(second.publicReadback, 'visible-unverified');
+  assert.equal(second.publicReadback, 'visible');
   assert.equal(second.resolution.state, 'visible');
   assert.equal(second.job.state, 'completed');
   assert.equal(second.publicVerificationStatus, 'unknown');
@@ -1082,7 +1082,7 @@ test('a publicly visible comment counts as published even when its green badge i
     jobs: [job('visible-pending-badge', 'ordinary-comment', 2, now)],
     heartbeatState: h.heartbeatState
   }, h.ports);
-  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.publicReadback, 'visible');
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.job.state, 'completed');
   const budget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', now);
@@ -3007,10 +3007,10 @@ test('a public post visible without a green badge is completed and never resubmi
   assert.equal(result.job.state, 'completed');
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.resolution.reason, 'public-readback-confirmed');
-  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.publicReadback, 'visible');
   assert.equal(result.publicReadbackEvidence.visible, true);
   assert.equal(result.publicReadbackEvidence.verificationStatus, 'pending');
-  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible-unverified');
+  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible');
   assert.equal(h.heartbeatState.postCountByUtcDate?.['2026-12-09'] ?? 0, 1,
     'the daily safety cap still counts the public submission attempt');
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.visible, true);
@@ -3038,11 +3038,11 @@ test('a public comment without a green badge still counts as published', async (
     jobs: [job('comment-no-green', 'ordinary-comment', 2, now)],
     heartbeatState: h.heartbeatState
   }, h.ports);
-  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.publicReadback, 'visible');
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.verificationStatus, 'not-required');
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.job.state, 'completed');
-  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible-unverified');
+  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible');
 });
 
 test('a visible comment completes and does not block the next heartbeat post', async () => {
@@ -3094,7 +3094,7 @@ test('a visible comment completes and does not block the next heartbeat post', a
   assert.equal(held.job.state, 'completed');
   assert.equal(held.resolution.state, 'visible');
   assert.equal(held.resolution.reason, 'public-readback-confirmed');
-  assert.equal(held.publicReadback, 'visible-unverified');
+  assert.equal(held.publicReadback, 'visible');
 
   h.clock.set('2026-12-09T09:15:00.000Z');
   const postNow = '2026-12-09T09:15:00.000Z';
@@ -4382,7 +4382,7 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
   assert.equal(result.readbackOnlyRecovery, true);
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.resolution.reason, 'public-readback-confirmed');
-  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.publicReadback, 'visible');
   assert.equal(result.job.state, 'completed');
   assert.equal(result.publicWrites, 0);
   assert.equal(readbackCalls, 1);
@@ -4458,7 +4458,7 @@ test('readback-only recovery settles a quarantined post once rendered public vis
   }, h.ports);
 
   assert.equal(result.readbackOnlyRecovery, true);
-  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.publicReadback, 'visible');
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.resolution.reason, 'public-readback-confirmed');
   assert.equal(result.job.state, 'completed');
