@@ -8961,3 +8961,12 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Five live-comment/recovery/release-workflow refs screened; all five existing archive refs independently re-read at exact current source SHAs.
 - #238 live comment-quality PR is closed unmerged; current branch tip `0d22d85880a24243ff69eb58a20be35a00fbe8bd` is one commit beyond PR head `da7ef558a54d7bd9a3666f06fd9fa5250825fa9e`, changing AI-writing service code; preserve unique tail. #87/#89 live verification recovery PRs are closed unmerged; preserve. #243 comment-quality v2 and #11 guarded production release workflow are merged; source equals exact PR head/archive. The #11 workflow is historical and does not supersede current manual-only owner-confirmed release policy.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-28T00:15:19.608Z UTC — pre-action review: first-pass release and reliability variants (five refs)
+
+- Independently re-read all five current source/archive pairs; every current tip exactly matches its existing archive alias.
+- `rusty-first-pass-reliability-20261216` (#575) is merged with current source tip equal to exact PR head; record as merged.
+- `rusty-first-pass-notification-writing-ci-20261217` (#645), `rusty-first-pass-release-20261216` (#516), and `rusty-first-pass-release-fix-20261217` (#662) are closed unmerged; preserve all three. #662 has a non-null merge_commit_sha but GitHub reports merged=false; preserve.
+- `rusty-first-pass-release-candidate-v2-20261217` has no matching PR; preserve pending owner/successor review.
+- No new archive refs proposed; no source refs changed. No release deployment, synthetic heartbeat, draft replay, challenge replay or public Moltbook action.
