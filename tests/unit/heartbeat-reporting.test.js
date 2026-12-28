@@ -2452,6 +2452,7 @@ test('a publicly visible post counts as published without a green badge', () => 
     startedAt: '2026-12-18T16:00:00.000Z',
     updatedAt: '2026-12-18T16:01:00.000Z',
     status: 'completed',
+    dailyActivity: fullCommentCapacityActivity(),
     events: [createHeartbeatEvent({
       id: 'visible-unverified-post', heartbeatId: 'hb-visible-unverified-post',
       at: '2026-12-18T16:01:00.000Z', type: 'public-action-confirmed',
@@ -2725,8 +2726,11 @@ test('report exposes notification warning text and exact deferred worker reasons
         actionId: 'scheduled-post:2026-12-20:interesting-discovery',
         remoteId: 'scheduled-post-remote', profileListed: true, renderedListed: true,
         profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
+        publicReadbackVisible: true,
         publicReadbackStatus: 'visible-unverified',
-        publicVerificationStatus: 'unknown'
+        publicVerificationStatus: 'unknown',
+        confirmed: true,
+        resolution: 'visible'
       }
     }),
     createHeartbeatEvent({
