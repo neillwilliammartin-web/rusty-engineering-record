@@ -8822,3 +8822,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Recorded #776 prompt-scope repair as merged/exact.
 - Preserved closed-unmerged #770 final-CI branch, including its two current-tip commits beyond the PR head in `src/content/ai-writing-service.js`; preserved #768 rebased repair, #772 tested repair and #624 source isolation as closed-unmerged histories.
 - All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
+
+
+## 2026-12-28T00:04:49.922Z UTC — root-level `rusty-` branch audit, batch 19 (5 branches)
+
+- Five held-post/readback refs screened; all five existing archive/source SHA pairs independently exact.
+- #240 held-listing diagnostics and #237 held-post recovery are merged; source equals PR head/archive. The two intent-gate names share exact head `b05a3148315036f19cab61f6e815eabfd2c250dc`: #239 is closed unmerged and explicitly superseded by merged #242. Keep both original aliases and the single shared exact archive snapshot. #244 held-post test correction is closed unmerged; preserve test evidence.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
