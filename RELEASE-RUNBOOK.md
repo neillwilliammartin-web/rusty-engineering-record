@@ -1,3 +1,12 @@
+## 2026-12-28T23:24:36Z UTC — badge-independent publication correction committed
+
+- Corrected the heartbeat final-outcome predicate: a missing green badge no longer counts as a publication failure when an attempted comment/post is confirmed by exact public listing. A heartbeat still fails closed when an attempted action lacks exact visibility or when visibility evidence is internally inconsistent.
+- Confirmed post visibility remains strict: it requires profile-listed plus rendered-listed evidence from an accepted rendered public-profile source. API-only profile data does not independently establish public visibility.
+- Kept the green-badge count separate from publication counts. Visible-but-unverified items remain reported in the badge-metadata metric; they are not held or resubmitted solely for lacking the badge.
+- Reconciled reporting fixtures: exact public thread listing is counted as publication; unknown action kinds without a recognised listing stay unconfirmed; follow confirmation requires following-list evidence; notification replies without exact public listing remain held.
+- Latest changes are on the single draft candidate PR #1552, branch `fix/profile-b-deferred-research-checkpoint-20261228-r1`. No production deployment or public action was performed. Exact-head full suite, first-pass writing, offline verification and CPU-profile checks must be rerun after the final commit; prior CPU-profile failure was five heartbeat-reporting assertions on the earlier head, not a production CPU result.
+- No Cloudflare resource limits, daily caps, AI model, Cron, Workflow resource, D1/KV state, secret, Moltbook content or account configuration changed. No manual heartbeat, challenge replay, production experiment, merge or deployment occurred.
+
 ## 2026-12-28T23:22:10Z UTC — pre-change audit: badge metadata must not fail visible publication
 
 - Resumed at the exact-head validation checkpoint for PR #1552, commit `8dce6d3680f4155a52dae173a053782b20738aba`. Offline verification and first-pass writing passed; Source CI/fast feedback were cancelled during superseding updates; offline CPU-profile job exposed five heartbeat-reporting assertion failures.
