@@ -2648,7 +2648,7 @@ test('stale recovery does not treat an API-only profile post record as rendered 
   const job = createJob({
     id: 'scheduled-post:2026-12-13:profile-listed-without-badge',
     idempotencyKey: 'post-slot:2026-12-13:profile-listed-without-badge',
-    priority: 1, state: 'running', reason: 'post-visible-verification-pending',
+    priority: 1, state: 'held', reason: 'post-visible-verification-pending',
     kind: 'post', sourceId: '2026-12-13:profile-listed-without-badge',
     payload: { text: 'A post already present on the public profile.' },
     scheduledAt: '2026-12-13T14:00:00.000Z',
@@ -2662,12 +2662,7 @@ test('stale recovery does not treat an API-only profile post record as rendered 
   }, job.id, 1);
   await runtime.repository.recordOutcome({
     actionId: job.id, idempotencyKey: job.idempotencyKey,
-    transportOutcome: 'accepted', publicReadback: 'visible-unverified',
-    publicReadbackEvidence: {
-      available: true, visible: true, verified: false,
-      remoteId: 'profile-listed-post-no-badge',
-      verificationStatus: 'pending', evidence: 'earlier profile badge check was inconclusive'
-    },
+    transportOutcome: 'accepted', publicReadback: 'unavailable',
     submissionEvidence: {
       remoteId: 'profile-listed-post-no-badge',
       submittedAt: '2026-12-13T14:16:05.653Z',
@@ -2686,10 +2681,18 @@ test('stale recovery does not treat an API-only profile post record as rendered 
   assert.equal(readbackCalls, 1);
   assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
   const outcome = await runtime.repository.getPublicOutcome(job.id);
-  assert.equal(outcome.publicReadback, 'visible-unverified');
+  assert.equal(outcome.publicReadback, 'unavailable');
+  assert.equal(outcome.publicReadbackEvidence.profileListed, true);
+  assert.equal(outcome.publicReadbackEvidence.renderedListed, false);
   assert.equal(outcome.resolution.state, 'uncertain');
   assert.equal(outcome.resolution.retryable, false);
   assert.equal(platform.writes.length, 0, 'an API-only post record must never trigger a resubmission');
+
+  await runtime.repository.acquireHeartbeatLease('profile-listed-post-no-badge-run-2', clock.now(), 60_000);
+  clock.advanceBy(120_000);
+  const retried = await runtime.recoverStaleRun(clock.now());
+  assert.equal(retried.released, true, JSON.stringify(retried));
+  assert.equal(readbackCalls, 1, 'persisted unavailable evidence prevents repeated GETs on later wakes');
 });
 
 test('held intent conflict without a durable saved intent remains held and cannot create a new post', async () => {
