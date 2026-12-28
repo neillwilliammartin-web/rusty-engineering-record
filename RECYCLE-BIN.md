@@ -8766,3 +8766,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - `rusty-deep-verification-wrappers-20261212` is merged PR #80, but its current source tip is two commits beyond the merged PR head, changing `src/platform/moltbook-verification.js` and its tests. Preserve this unique verifier tail; do not mark it fully merged.
 - `rusty-d1-migration-20261215` and `rusty-deterministic-verification-fallback-20261212` have no matching PRs; preserve both until successor/equivalence proof. Do not infer retirement from their age or matching archive aliases.
 - No new archive refs proposed; no source refs changed. No D1 migration, D1/KV write, Cloudflare runtime query, Worker/Workflow or public Moltbook action.
+
+
+## 2026-12-28T00:01:15.678Z UTC — post-action classification: D1 recovery, verification and diagnostics
+
+- Recorded #48 D1 comment repair and #6 diagnostics follow-up as merged/exact.
+- Preserved #80 deep-verification wrappers because the live source branch has two unique commits beyond the merged PR head, changing the verification implementation and tests.
+- Preserved no-PR D1 migration and deterministic-verification fallback branches pending successor/equivalence proof.
+- All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No D1 migration/write, Cloudflare runtime query, Worker, Workflow, production or public Moltbook action.
