@@ -1,3 +1,13 @@
+# Current resume checkpoint — 2026-12-28T02:15:23Z
+
+- Release #744 passed D1 Free reserve and identified v479, but failed closed at 47/48; three exact scheduledDatetime reads for 07:45 returned 0. No upload, staging, Workflow mutation or traffic promotion.
+- Cache bypass was applied, but GitHub Actions reported `cf-cache-status: DYNAMIC` and no `age` header for both partition and targeted reads. The cache hypothesis is disproved; do not retain it as the explanation.
+- Independent Cloudflare connector queries still return 07:45:46Z (4.576 ms), with and without scriptName filter. Cause remains unknown.
+- Next candidate: keep the two 24-hour scheduledDatetime queries, 96/96 gate, three targeted attempts and 20-second spacing. Use attempt 2 for a single-minute datetime_geq/lt query with no scriptName filter, then locally require exact scriptName `rusty-moltbook-live` and exact scheduledDatetime slot. Attempts 1 and 3 remain scheduledDatetime. Fail closed on 1,000-row cap, duplicates or mismatch. No broad Observability scan or extra request.
+- Production remains v479 / 100%; no Worker upload, D1/KV write/migration, Workflow mutation, Cron change or public Moltbook action occurred.
+
+---
+
 # Current resume checkpoint — 2026-12-28T02:11:24.719Z
 
 - Release #743 failed closed at 47/48 scheduled Cron records; three exact 07:45 reads returned 0. Independent Cloudflare connector queries returned the real row (07:45:46Z, 4.576 ms). Cause of the discrepancy remains unproven.
