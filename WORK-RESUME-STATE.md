@@ -1,3 +1,12 @@
+# Current resume checkpoint — 2026-12-28T01:57:55Z
+
+- Release #742 correctly identified production Worker v479 and deployment a88aeabd-1398-4ce9-a708-3793adf375f2, version b75dd955-5dd4-4c11-a63c-b98dedd2f7e8, created 2026-12-28T00:06:36.713533Z. D1 Free reserve passed: 10 DBs, 237,604 reads, 1,872 writes, storage within reserve.
+- It failed closed at 96/96 Cron completeness: window 2 was 47/48; three exact 07:45 GraphQL reads returned 0/1. It stopped before CPU gate, upload, staging, Workflow mutation or traffic promotion. No broad Observability scan occurred.
+- An independent read-only exact-minute GraphQL query with the same account tag, Worker, whole-second bounds and scheduledDatetime filter returned the real 07:45:46Z row (success, 4,576 µs). Diagnose why release-run reads differed; preserve 96/96, three attempts, 20-second spacing, read budgets and fail-closed behaviour.
+- Production remains unchanged. No Worker upload, D1/KV write/migration, Workflow or Cron change, manual heartbeat or public Moltbook action occurred.
+
+---
+
 # Current resume checkpoint — 2026-12-28T01:54:35.075Z
 
 - PR #1511 merged as `54c01b453a6939a406fab659ab80c4e6a0c3d469`; exact-head Source CI, writing regression and offline CPU profile passed.
