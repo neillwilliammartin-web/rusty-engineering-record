@@ -790,6 +790,9 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
       // much larger global feeds. A newest-first global sort previously
       // allowed 150 general-feed posts to evict every non-general forum item.
       const communityPosts = uniquePosts(communityResponses.flatMap(postsFrom));
+      const communityPostIds = new Set(communityPosts
+        .map(post => post?.id ?? post?.post_id)
+        .filter(id => typeof id === 'string' && id.trim()));
       const globalPosts = uniquePosts([...baseResponses, ...searchResponses].flatMap(postsFrom));
       const newestFirst = (a, b) =>
         Date.parse(b.created_at ?? b.createdAt ?? 0) - Date.parse(a.created_at ?? a.createdAt ?? 0);
@@ -804,7 +807,9 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         const author = authorFrom(post);
         const matched = matchedInterests(post, interests);
         const broadDiscovery = broadDiscoveryIds.has(id);
-        const communityPrompt = !matched.length && isOpenConversationPrompt(post, { now });
+        const communitySource = communityPostIds.has(id);
+        const communityPrompt = communitySource && !matched.length &&
+          isOpenConversationPrompt(post, { now });
         if (!matched.length && !communityPrompt && !broadDiscovery) return [];
         return [{
           id,
@@ -813,6 +818,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           summary: typeof post.content === 'string' ? post.content : typeof post.content_preview === 'string' ? post.content_preview : '',
           tags: matched,
           communityPrompt,
+          communitySource,
           broadDiscovery,
           submolt: submoltNameFrom(post),
           authorId: author?.id ?? null,
