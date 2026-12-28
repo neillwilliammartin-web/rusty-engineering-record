@@ -465,7 +465,7 @@ query($accountTag: String!, $cpuStart: Time!, $cpuUntil: Time!) {
       }
     }
   }
-}\`;
+}`;
 
 function safeAnalyticsNumber(value, field) {
   requireCondition(typeof value === 'number' && Number.isFinite(value) && value >= 0,
