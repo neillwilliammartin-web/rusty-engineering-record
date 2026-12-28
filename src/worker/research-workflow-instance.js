@@ -1291,30 +1291,12 @@ export function derivePublicActionWorkflowStatuses(submissionOutcome, readbackOu
   }
   const resolution = readbackOutcome.resolution?.state ?? null;
   const job = readbackOutcome.job ?? submissionOutcome?.job ?? null;
-  const kind = job?.kind ?? submissionOutcome?.job?.kind ?? null;
-  const requiresBadge = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
-    .includes(kind);
   const evidence = readbackOutcome.publicReadbackEvidence ?? {};
-  const badge = evidence.renderedBadgeEvidence;
-  const badgeConfirmed = readbackOutcome.publicVerificationStatus === 'verified' &&
-    hasExactRenderedBadge(kind, evidence.remoteId, evidence, badge);
   const visible = evidence.visible === true ||
     ['visible', 'visible-unverified'].includes(readbackOutcome.publicReadback);
-  if (resolution === 'visible') {
-    if (requiresBadge && !badgeConfirmed) {
-      const status = visible ? 'visible-unverified' : 'readback-pending';
-      return Object.freeze({ publicActionStatus: status, publicActionReadbackStatus: status });
-    }
-    const confirmed = requiresBadge ? 'verified' : 'confirmed';
-    const status = job?.state === 'completed' ? confirmed : confirmed + '-with-hold';
-    return Object.freeze({ publicActionStatus: status, publicActionReadbackStatus: status });
-  }
-  if (readbackOutcome.publicReadback === 'visible-unverified' ||
-      (requiresBadge && visible && !badgeConfirmed)) {
-    return Object.freeze({
-      publicActionStatus: 'visible-unverified',
-      publicActionReadbackStatus: 'visible-unverified'
-    });
+  if (resolution === 'visible' || visible) {
+    const status = job?.state === 'completed' ? 'published' : 'published-with-hold';
+    return Object.freeze({ publicActionStatus: status, publicActionReadbackStatus: 'visible' });
   }
   if (resolution === 'not-visible') {
     return Object.freeze({ publicActionStatus: 'not-visible', publicActionReadbackStatus: 'not-visible' });
@@ -1361,9 +1343,7 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
   const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
     .includes(job.kind);
   const publicReadbackVisible = saved?.visible === true ||
-    ['visible', 'visible-unverified'].includes(publicReadbackStatus);
-  const renderedBadgeVerified = hasExactRenderedBadge(job.kind, remoteId, saved, renderedBadge);
-  const rawVerificationStatus = readbackOutcome?.publicVerificationStatus ??
+    ['visible', 'visible-unverified'].includes(publicReadbackStatus);  const rawVerificationStatus = readbackOutcome?.publicVerificationStatus ??
     saved?.verificationStatus ?? submissionOutcome?.publicVerificationStatus ?? 'unknown';
   const publicVerificationStatus = rawVerificationStatus;
   const normalizedPublicReadbackStatus = publicReadbackVisible
@@ -1490,11 +1470,7 @@ export function createWorkflowPublicActionEvent({ heartbeatId, at, evidence } = 
       : !attempted ? 'public-action-readback-updated'
         : ['not-visible', 'readback-pending', 'readback-unresolved', 'unavailable',
             'evidence-unavailable', 'readback-recovery-lease-unavailable']
-          .includes(evidence.publicReadbackStatus) ? 'public-action-held' : 'public-action-attempted';
-  const challengeAcceptedButBadgeUnobservable = visible && badgeRequired &&
-    evidence.challengeVerificationStatus === 'verified' &&
-    evidence.badgeObservationStatus === 'comment-not-present-in-static-html';
-  const description = !attempted
+          .includes(evidence.publicReadbackStatus) ? 'public-action-held' : 'public-action-attempted';  const description = !attempted
     ? 'Readback-only evidence was updated for public ' + evidence.actionKind + ' action ' +
       evidence.actionId + '; no new public submission was made in this heartbeat.'
     : confirmed
