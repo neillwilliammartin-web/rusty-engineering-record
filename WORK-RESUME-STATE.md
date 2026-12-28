@@ -1,3 +1,11 @@
+## 2026-12-28T23:24:15.894Z UTC — offline challenge regression workflow misclassified intentional quarantine
+
+- **CI evidence:** the full Moltbook verification test file passed. One isolated fixture, `mixed speed-change wording`, correctly returned `quarantined` / `safe-quarantine` with no Moltbook HTTP status or answer submission, and its test passed. The workflow nevertheless marked the isolated run as a failed captured challenge because it lists this intentionally ambiguous fixture among cases expected to solve.
+- **Decision:** remove only `mixed speed-change wording` from the positive-solve case matrix. Keep the full test-file run, which already asserts that ambiguous mixed-operation wording is safely quarantined. Do not relax the solver or force an answer.
+- **Safety:** offline test workflow only; no challenge was sent to Moltbook and no production state changed.
+
+---
+
 ## 2026-12-28T23:22:53.534Z UTC — deduplicate visible-without-badge report entries by stable action ID
 
 - **Latest CPU-profile evidence:** after action-history aggregation fixes, all reporting assertions passed except `visibleButUnverifiedActions.length` in the duplicate stable-action test (actual 2, expected 1).
