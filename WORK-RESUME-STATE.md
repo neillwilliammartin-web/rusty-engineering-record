@@ -1,3 +1,45 @@
+# Current resume checkpoint — 2026-12-28T01:50:06Z
+
+- PR #1511 exact-head Source CI and fast PR feedback had one common failure: a test regex incorrectly escaped the dollar sign in the literal shell assignment `RUSTY_WORKFLOW_ACTIVATED_AT="$active_deployment_created_on"`. The workflow line itself was correct.
+- Replaced the regex with a direct literal `includes()` assertion. Commit: `c679f7317ced349773d02802746f1afda950f748`.
+- Re-run all required exact-head checks on this SHA. Do not merge until Source CI, fast feedback, first-pass writing regression, offline verification and offline CPU profile pass. Then use only the existing owner-approved controlled release marker/merge path; do not dispatch or upload manually.
+- Production has not been changed by this repair. No manual/synthetic heartbeat, public Moltbook action, D1/KV write, migration, secret change, or Barry Onions action.
+
+---
+
+# Current resume checkpoint — 2026-12-28T01:41:14Z
+
+- PR #1511 title now carries the required `[Owner-approved release lifecycle]` marker, matching the explicit Option A approval. The first re-run still used the pre-edit title from its original event payload and failed the protected-workflow parity guard; it did not reach build or deployment.
+- A fresh exact-head synchronization is being triggered after the title change so the guard evaluates the approved title. Keep PR #1511 unmerged until exact-head CI, fast feedback, writing regression and offline CPU profile pass.
+
+---
+
+# Current resume checkpoint — 2026-12-28T01:39:39Z
+
+## Approved Option A implemented in PR #1511
+
+- PR #1511 now includes the Cloudflare GraphQL whole-second Time fix and the current-production-version CPU gate.
+- The guarded release workflow reads the current Worker deployment list, requires one version at 100% traffic in the latest deployment, captures its exact deployment timestamp and version ID, then passes that timestamp to the activation-aware CPU verifier.
+- Historical 96/96 Cron records remain required and preserved. Strict below-10-ms Cron p95 and maximum apply from the current production deployment onward; retired-version CPU remains audit-only. Missing/ambiguous deployment evidence fails closed.
+- Updated DECISION-LOG.md, RELEASE-MARKER.txt, RELEASE-RUNBOOK.md. PR #1511 remains draft pending exact-head CI, fast feedback, offline verification and offline CPU profile. No merge or deployment.
+- Production remains v479 at 100% per last verified baseline. No manual heartbeat, public Moltbook action, D1/KV write, migration, upload or traffic change.
+
+---
+
+# Current resume checkpoint — 2026-12-28T01:34:55Z
+
+## Release #740 and GraphQL Time precision repair
+
+- Release #740 (run 52202590383) failed closed at the scheduled CPU evidence gate after the second 24-hour partition returned 47/48 and the three exact 07:45 retries returned 0/1. It stopped before Worker upload, staging, Workflow changes or promotion. Production remains Worker v479, version b75dd955-5dd4-4c11-a63c-b98dedd2f7e8, 100%; Cron unchanged.
+- Exact cause: Cloudflare GraphQL Time filters return no matching record when boundaries are serialized with milliseconds (.000Z). The identical 07:45 query returns the real 4.576 ms record when boundaries use whole-second precision (Z with no fractional component).
+- Sole active candidate branch: fix/rusty-graphql-time-second-precision-20261228, based on release head da03761a62b38aa70ba3a11c489c79ecacc6936a. It adds a shared second-precision formatter for all GraphQL Time variables, with unit and integration regressions. It does not change Worker runtime code, CPU thresholds, D1/KV, Workflow or Cron.
+- Preserve scheduledDatetime_geq/lt, exact-minute matching, 48/48 per partition, 96/96 total, three zero-match reads 20 seconds apart, and fail-closed behaviour. The broad Workers Observability fallback remains removed; no query budget is increased.
+- CPU baseline remains baseline-only while RUSTY_WORKFLOW_ACTIVATED_AT is unset; 96/96 completeness is not a CPU PASS. Post-activation scheduled Cron p95 and maximum, and Workflow per-step p95 and maximum, must each remain strictly below 10 ms.
+- Release marker path is the approved controlled-workflow trigger. Merge only after exact-head Source CI, first-pass writing, fast feedback, offline verification and CPU profile pass. No manual dispatch or direct upload.
+- No synthetic/manual heartbeat, challenge replay, public test write, Worker restart/pause, secret movement, paid service or Barry Onions changes.
+
+---
+
 # Current resume checkpoint — 2026-12-28T01:21:28Z
 
 ## Active release-gate repair

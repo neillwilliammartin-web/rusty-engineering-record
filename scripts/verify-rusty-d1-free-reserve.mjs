@@ -9,6 +9,17 @@ function requireCondition(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+export function formatCloudflareGraphqlTime(value) {
+  const timestamp = value instanceof Date
+    ? value.getTime()
+    : typeof value === 'number'
+      ? value
+      : Date.parse(value);
+  if (!Number.isFinite(timestamp)) throw new TypeError('valid Cloudflare GraphQL Time boundary required');
+  return new Date(Math.floor(timestamp / 1_000) * 1_000).toISOString().replace(/\.000Z$/u, 'Z');
+}
+
+
 function count(value, field, source) {
   // D1 Insights marks usage counters as optional. Missing values are not zero:
   // they mean the account-wide usage response is incomplete and must fail closed.
@@ -554,8 +565,8 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountI
   const recoveredGroups = [...groups];
   for (const slot of missingSlots) {
     const scheduledAt = slot * 60_000;
-    const lookupStart = new Date(scheduledAt).toISOString();
-    const lookupUntil = new Date(scheduledAt + 60_000).toISOString();
+    const lookupStart = formatCloudflareGraphqlTime(scheduledAt);
+    const lookupUntil = formatCloudflareGraphqlTime(scheduledAt + 60_000);
     let recovered = null;
     for (let attempt = 1; attempt <= maxTargetedAttempts; attempt += 1) {
       const lookupResponse = await requestCloudflareJson(fetchImpl, url, {
@@ -683,7 +694,7 @@ export function minuteAlignedCpuWindow(now, {
     throw new TypeError('valid CPU history window limits required');
   const cpuUntilMs = Math.floor((timestamp - ingestionDelayMinutes * 60_000) / 60_000) * 60_000;
   const cpuStartMs = cpuUntilMs - lookbackHours * 60 * 60_000;
-  return { cpuStart: new Date(cpuStartMs).toISOString(), cpuUntil: new Date(cpuUntilMs).toISOString() };
+  return { cpuStart: formatCloudflareGraphqlTime(cpuStartMs), cpuUntil: formatCloudflareGraphqlTime(cpuUntilMs) };
 }
 
 export function expectedNaturalCronSlots(from, until) {
@@ -1469,13 +1480,15 @@ export async function runCloudflareFreeReserveCheck({
   requireCondition(Number.isFinite(date.getTime()), 'Free-reserve check requires a valid current timestamp.');
   const since = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())).toISOString();
   const until = date.toISOString();
+  const graphqlSince = formatCloudflareGraphqlTime(since);
+  const graphqlUntil = formatCloudflareGraphqlTime(until);
   // Cloudflare's scheduled-invocation analytics can lag the most recent Cron.
   // End the 48-hour CPU window ten minutes behind wall-clock time so the
   // newest scheduled slot has time to appear; daily account totals still use
   // the current 'until' timestamp above.
   const { cpuStart, cpuUntil } = minuteAlignedCpuWindow(date);
-  const workflowCpuStart = new Date(Date.parse(cpuUntil) -
-    FREE_PLAN_LIMITS.workflowCpuLookbackHours * 60 * 60 * 1000).toISOString();
+  const workflowCpuStart = formatCloudflareGraphqlTime(Date.parse(cpuUntil) -
+    FREE_PLAN_LIMITS.workflowCpuLookbackHours * 60 * 60 * 1000);
   const headers = {
     Authorization: 'Bearer ' + token.trim(),
     'Content-Type': 'application/json'
@@ -1485,14 +1498,14 @@ export async function runCloudflareFreeReserveCheck({
     headers,
     body: JSON.stringify({
       query: ACCOUNT_ANALYTICS_QUERY,
-      variables: { accountTag: accountId.trim(), start: since, end: until, cpuUntil, workflowCpuStart }
+      variables: { accountTag: accountId.trim(), start: graphqlSince, end: graphqlUntil, cpuUntil, workflowCpuStart }
     })
   }, 'account analytics');
   // Cloudflare can return a partial scheduled-invocation field when it is
   // combined with other analytics datasets. Fetch the 96-slot Cron history
   // separately, then merge only that field; the evaluator still verifies
   // every expected slot and fails closed on any incomplete response.
-  const cpuMidpoint = new Date(Date.parse(cpuStart) + 24 * 60 * 60 * 1000).toISOString();
+  const cpuMidpoint = formatCloudflareGraphqlTime(Date.parse(cpuStart) + 24 * 60 * 60 * 1000);
   const scheduledCpuWindows = [
     { from: cpuStart, to: cpuMidpoint },
     { from: cpuMidpoint, to: cpuUntil }

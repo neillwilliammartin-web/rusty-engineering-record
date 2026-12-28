@@ -4,6 +4,7 @@ import { withWorkflowResourceVerification } from '../../scripts/verify-rusty-clo
 import {
   evaluateCloudflareFreeReserve,
   evaluateObservabilityReadBudget,
+  formatCloudflareGraphqlTime,
   KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES,
   runCloudflareFreeReserveCheck,
   verifyHistoricalWorkflowInstance
@@ -1648,10 +1649,10 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
 
 test('partitions scheduled Cron CPU history and retries only empty exact targeted reads', async () => {
   const now = new Date('2026-12-27T08:50:00.000Z');
-  const cpuStart = '2026-12-25T08:40:00.000Z';
-  const midpoint = '2026-12-26T08:40:00.000Z';
-  const cpuUntil = '2026-12-27T08:40:00.000Z';
-  const workflowCpuStart = '2026-12-27T02:40:00.000Z';
+  const cpuStart = '2026-12-25T08:40:00Z';
+  const midpoint = '2026-12-26T08:40:00Z';
+  const cpuUntil = '2026-12-27T08:40:00Z';
+  const workflowCpuStart = '2026-12-27T02:40:00Z';
   const completeAnalytics = graphqlResponse({ cpuStart, cpuUntil, workflowCpuStart });
   const fullCpuGroups = completeAnalytics.data.viewer.accounts[0].workersInvocationsScheduled;
   const partialAnalytics = structuredClone(completeAnalytics);
@@ -1798,6 +1799,13 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     sleep: async milliseconds => retryDelays.push(milliseconds)
   });
   assert.equal(graphqlQueries.length, 3);
+  for (const query of graphqlQueries) {
+    for (const key of ['start', 'end', 'cpuStart', 'cpuUntil', 'workflowCpuStart']) {
+      const value = query.variables?.[key];
+      if (typeof value === 'string') assert.doesNotMatch(value, /\.\d{3}Z$/u,
+        `GraphQL Time variable ${key} must not include millisecond precision`);
+    }
+  }
   assert.match(graphqlQueries[0].query, /workersInvocationsAdaptive/u);
   assert.doesNotMatch(graphqlQueries[0].query, /workersInvocationsScheduled/u);
   assert.match(graphqlQueries[1].query, /workersInvocationsScheduled/u);
@@ -1831,8 +1839,8 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 3);
   assert.deepEqual(retryDelays, []);
   assert.equal(recovered.scheduledCpuSampleCount, 96);
-  const targetedStart = new Date(missingSlotMinute * 60_000).toISOString();
-  const targetedUntil = new Date((missingSlotMinute + 1) * 60_000).toISOString();
+  const targetedStart = formatCloudflareGraphqlTime(missingSlotMinute * 60_000);
+  const targetedUntil = formatCloudflareGraphqlTime((missingSlotMinute + 1) * 60_000);
   const targetedQueries = graphqlQueries.filter(query =>
     query.query.includes('workersInvocationsScheduled') &&
     query.variables.cpuStart !== cpuStart &&
@@ -2280,10 +2288,10 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   assert.match(graphBody.query, /cpuTime/);
   assert.match(graphBody.query, /sampleInterval/);
   assert.equal(graphBody.variables.accountTag, 'test-account');
-  assert.equal(graphBody.variables.start, since);
-  assert.equal(graphBody.variables.end, until);
-  assert.equal(graphBody.variables.cpuUntil, '2026-12-22T02:20:00.000Z');
-  assert.equal(graphBody.variables.workflowCpuStart, '2026-12-21T20:20:00.000Z');
+  assert.equal(graphBody.variables.start, '2026-12-22T00:00:00Z');
+  assert.equal(graphBody.variables.end, '2026-12-22T02:30:00Z');
+  assert.equal(graphBody.variables.cpuUntil, '2026-12-22T02:20:00Z');
+  assert.equal(graphBody.variables.workflowCpuStart, '2026-12-21T20:20:00Z');
   assert.equal(Date.parse(graphBody.variables.cpuUntil) - Date.parse(graphBody.variables.workflowCpuStart), 6 * 60 * 60 * 1000);
 
   const scheduledBodies = calls.slice(1, 3).map(call => JSON.parse(call.options.body));
@@ -2294,8 +2302,8 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
     /cpuTimeUs/u.test(body.query) &&
     /orderBy: \[datetime_ASC\]/u.test(body.query)));
   assert.deepEqual(scheduledBodies.map(body => [body.variables.cpuStart, body.variables.cpuUntil]), [
-    ['2026-12-20T02:20:00.000Z', '2026-12-21T02:20:00.000Z'],
-    ['2026-12-21T02:20:00.000Z', '2026-12-22T02:20:00.000Z']
+    ['2026-12-20T02:20:00Z', '2026-12-21T02:20:00Z'],
+    ['2026-12-21T02:20:00Z', '2026-12-22T02:20:00Z']
   ]);
   assert.ok(scheduledBodies.every(body => body.variables.accountTag === 'test-account'));
   assert.equal(Date.parse(scheduledBodies[0].variables.cpuUntil) - Date.parse(scheduledBodies[0].variables.cpuStart), 24 * 60 * 60 * 1000);

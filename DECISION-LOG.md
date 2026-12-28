@@ -1,3 +1,12 @@
+## 2026-12-28T01:39:39Z — apply approved Option A to the current production Worker
+
+- Owner-approved policy: preserve all 96/96 natural Cron records as the complete historical audit baseline, but apply the strict below-10-ms Cron p95 and maximum acceptance rule only to samples at or after the exact creation time of the latest 100%-traffic production deployment. All older Worker-version samples remain visible and retained, but cannot block a release as retired-version CPU.
+- The guarded release workflow now obtains the deployment list read-only, requires a single 100%-traffic version in the selected latest deployment, captures that deployment's `created_on` timestamp and version ID, and passes the timestamp to the existing activation-aware verifier. Missing, malformed or ambiguous deployment evidence fails closed. No CPU threshold, sample count, retry budget, D1/KV policy or promotion gate is relaxed.
+- The verifier continues to require 96/96 natural scheduled Cron slots, exact identity/cron/status/uniqueness, and strict below-10-ms p95 and maximum for the current deployment and any later deployment samples in the lookback. Workflow per-step evidence retains its existing fail-closed/NOT AVAILABLE semantics.
+- This change is code and documentation only. No production heartbeat, public Moltbook action, D1/KV write, migration, Worker upload, manual dispatch or traffic change was performed.
+
+---
+
 ## 2026-12-27T12:40:50.195Z UTC — PR #1498 released as Worker v477; natural acceptance pending
 
 - PR #1498 merged exact tested head `6a79ae372775969325f238781db4a1b2ad461c19` into base `a4ad9c43f4db154d837fd7ccbad7368f848efa5b`; merge SHA `74826fcd114089ceed6db9891286edf7d74e262a`. Source CI 2,508/2,508; fast feedback 2,377/2,377; focused regressions 192/192; release approval 11/11; writing, offline verification and offline CPU profile all PASS.
@@ -1912,3 +1921,23 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 - Corrected the regression-test description and audit wording: on a missing slot in the first 24-hour partition, the verifier performs one initial partition read and up to three exact one-minute scheduledDatetime reads, then fails closed without querying the second partition. Four scheduled-CPU requests are therefore expected in the all-empty targeted fixture.
 - This is documentation/test wording only; request budget, retry count, p95 threshold and runtime behaviour are unchanged.
+
+
+## 2026-12-28T01:34:55Z — correct Cloudflare GraphQL Time precision; release #740 stopped before upload
+
+- Release #740 returned 47/48 for the second scheduled CPU partition and three exact 07:45 retries returned 0/1. It failed closed before upload or promotion; Worker v479 remains 100%.
+- Root cause was not a missing Cloudflare record or the scheduledDatetime field. The GraphQL Time variables were sent with millisecond suffixes from toISOString(), e.g. 2026-12-27T07:45:00.000Z. A direct exact query using that format returned zero; the same query using second precision without the fractional component returned the real 07:45:46Z row at 4,576 µs.
+- Candidate fix: shared formatCloudflareGraphqlTime truncates every GraphQL Time boundary to whole seconds and is used by the 48-hour windows, exact targeted retries, account analytics start/end and Workflow CPU boundaries. Unit and integration tests assert second precision. No changes to thresholds, scheduledDatetime filters, sample completeness, retry count/delay or Observability budget.
+- Correction to the 01:20 marker's p95-only statement: the 48-hour history is legacy baseline-only while RUSTY_WORKFLOW_ACTIVATED_AT is unset; it is not a CPU PASS. After activation, both scheduled Cron p95 and maximum, and Workflow per-step p95 and maximum, must each be strictly below 10 ms.
+- The RELEASE-MARKER path is the existing owner-approval trigger. No workflow path changes, no direct verifier-script trigger, no D1/KV write, migration, Worker upload, Workflow change, manual heartbeat, challenge replay or public Moltbook action.
+
+## 2026-12-28T01:40:30Z — explicit owner approval for protected release-workflow policy change
+
+- The owner explicitly approved Option A in conversation. The PR title is being marked with the repository's required `[Owner-approved release lifecycle]` prefix so the protected-workflow parity guard can recognize this single authorized change. This is an approval signal, not a bypass: exact-head CI, offline CPU profile, all other gates and the normal controlled release remain mandatory.
+
+
+## 2026-12-28T01:50:06Z — repair the exact-head activation timestamp regression assertion
+
+- Exact-head Source CI and fast PR feedback on `fac1de360ceaaf4ca54b72cd72ab5249d79c149a` failed only because the test regex escaped the shell variable's dollar sign incorrectly. The workflow line itself is correct: `RUSTY_WORKFLOW_ACTIVATED_AT="$active_deployment_created_on"`.
+- Replaced the fragile regex assertion with a literal `String.includes()` check for that exact shell assignment. No production workflow, release logic, threshold, safety gate or runtime code changed.
+- Fix committed on the existing PR #1511 branch as `c679f7317ced349773d02802746f1afda950f748`. Exact-head CI, fast feedback, first-pass writing and offline CPU profile must all pass on this new SHA before merge. No production action has been taken.
