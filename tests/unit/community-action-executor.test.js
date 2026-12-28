@@ -633,7 +633,7 @@ test('an accepted uncertain transport is never resent when recovery readback is 
   assert.equal(budget.buckets.ordinary_comment.remaining, 49);
 });
 
-test('reused uncertain action stays held when public readback finds it visible but verification-pending', async () => {
+test('reused uncertain action completes when exact thread listing confirms visibility without a badge', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls } = communityPorts(h, {
     readback: async () => ({
