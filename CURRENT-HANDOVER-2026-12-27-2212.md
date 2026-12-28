@@ -2697,3 +2697,14 @@ Continue root-level `rusty-` after `rusty-internal-action-budget-telemetry-20261
 - Workflow output explicitly records: RELEASED, exact candidate version at 100%, Cron unchanged; operational validation remains pending.
 - Wait for the next genuine natural 00:15 UTC heartbeat. Do not manually invoke, synthesize, replay, or send test public actions. Review its natural run evidence and public Moltbook rendered readback; green rendered Verified badge is still required for PASS. Until then the deployment is RELEASED, not yet live-operationally accepted.
 - No D1/KV write/migration, no manual Worker upload, no manual traffic adjustment, no manual heartbeat, no challenge replay and no public Moltbook test action was performed.
+
+
+## 2026-12-28T00:10:01.103Z UTC — root-level `rusty-` cleanup batch 22
+
+- Five isolated-runtime/diagnostic refs screened; all five source/archive pairs exact. #639/#658 closed-unmerged; #50/#49 merged; no-PR AI-free guard retained. No secret values inspected or reported.
+- RECYCLE-BIN.md batch-22 record committed/read back: cc38d289abe11f1fbf9d7c40dd0c741af5a64d66.
+- No new archive refs or original-ref changes; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-isolated-smoke-assertion-20261212` with the next five refs; preserve isolated-proof and diagnostic work.
