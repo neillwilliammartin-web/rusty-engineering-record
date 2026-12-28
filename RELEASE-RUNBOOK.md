@@ -1,3 +1,10 @@
+## 2026-12-28T23:44:10Z UTC — post-change audit: Workflow post recovery matches rendered visibility
+
+- Aligned the Workflow recovery projection with the application engine: a post is considered publicly visible only when it is present in the rendered profile posts tab, with `profileListed === true`, `renderedListed === true`, and an approved rendered source.
+- Added two Workflow regressions: API-only profile listing remains readback-pending; a rendered public profile listing without a green badge completes publication readback. This keeps the user's rule precise: visible on the public page is published; badge metadata is separate.
+- Existing comment recovery evidence remains unchanged and continues to require an exact thread listing, confirmed profile-parent relation, or exact rendered comment card matched to its remote ID.
+- No public write, challenge replay, live heartbeat, production database change, Worker/Workflow/Cron edit or deployment was performed. Fresh exact-head Source CI and CPU profiling are required.
+
 ## 2026-12-28T23:42:15Z UTC — pre-change audit: Workflow status must use the same rendered-post evidence
 
 - Compared the shared publication predicate with the Workflow status projection. The application engine correctly requires `profileListed`, `renderedListed`, and an approved rendered-profile source for posts, and the heartbeat report has now been restored to that same rule.
