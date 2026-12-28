@@ -1,3 +1,13 @@
+# Current resume checkpoint — 2026-12-28T02:17:54.446Z
+
+- Release #744 failed closed at 47/48; three scheduledDatetime reads for 07:45 returned 0. The no-cache hypothesis was disproved by `cf-cache-status: DYNAMIC`; the cache-bypass changes are reverted in this candidate.
+- New candidate branch `fix/rusty-scheduled-cpu-targeted-fallback-20261228`: attempt 1 and 3 remain exact scheduledDatetime one-minute queries; attempt 2 uses a one-minute datetime_geq/lt query without scriptName. Locally accept only exact `scriptName === 'rusty-moltbook-live'` and exact scheduledDatetime minute. Ignore other workers/wrong slots; fail closed at 1,000 returned rows or on duplicates/mismatch.
+- Three attempts and 20-second spacing are unchanged. The fallback is not used for 24-hour windows; no broad Observability scan, extra request, completeness waiver or threshold relaxation.
+- Offline regression tests cover exact-slot recovery and 1,000-row cap. Run Source CI, fast feedback, first-pass writing and offline CPU profile; merge only when all pass. Controlled release must independently verify 96/96 and current-version CPU before upload.
+- Production remains v479 / 100%; no Worker upload, D1/KV write/migration, Workflow mutation, Cron change or public Moltbook action occurred.
+
+---
+
 # Current resume checkpoint — 2026-12-28T02:15:23Z
 
 - Release #744 passed D1 Free reserve and identified v479, but failed closed at 47/48; three exact scheduledDatetime reads for 07:45 returned 0. No upload, staging, Workflow mutation or traffic promotion.
