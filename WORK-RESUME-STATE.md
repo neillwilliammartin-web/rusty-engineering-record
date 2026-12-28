@@ -1,3 +1,13 @@
+## 2026-12-28T13:31:53.160Z UTC — exact-head full-suite test assertion failure; correction identified before patch
+
+- PR #1552 exact head `a0fa95cebaeb16267dcfeee23f32b21bb986918a`: targeted research/editorial regressions passed; first-pass writing passed; offline CPU profile passed.
+- Full offline suite ran 2,534 tests: 2,532 passed, 2 failed. Both failures were new test assertions at the deferred RSS and discovery tests; each attempted to read `reports[0].pendingWork`, which is not the report schema field. No runtime regression was reported by the test output.
+- Read `src/application/heartbeat-reporting.js`: `buildHeartbeatReport` stores the pending-work list as `stillWaiting` (not `pendingWork`). The intended assertion is to check `reports[0].stillWaiting` for the safe budget-deferred wording and exact work-unit ID.
+- **Decision:** correct only the two test assertions to the actual report schema; do not change runtime logic or resource/public-action safeguards. Then rerun all exact-head gates on the updated PR head.
+- No merge, deployment, production mutation or public action.
+
+---
+
 ## 2026-12-28T13:30:46.197Z UTC — single consolidated candidate opened as PR #1552
 
 - Candidate branch: `fix/profile-b-deferred-research-checkpoint-20261228-r1`, targeting `rusty-production-release-20261211`.
