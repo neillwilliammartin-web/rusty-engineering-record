@@ -1298,8 +1298,7 @@ export function derivePublicActionWorkflowStatuses(submissionOutcome, readbackOu
   const visible = evidence.visible === true ||
     ['visible', 'visible-unverified'].includes(readbackOutcome.publicReadback);
   if (resolution === 'visible' || visible) {
-    const base = badgeRequired ? 'published' : 'confirmed';
-    const status = job?.state === 'completed' ? base : base + '-with-hold';
+    const status = badgeRequired ? 'published' : 'confirmed';
     return Object.freeze({ publicActionStatus: status, publicActionReadbackStatus: 'visible' });
   }
   if (resolution === 'not-visible') {
@@ -1421,7 +1420,7 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
       ['visible', 'visible-unverified'].includes(publicReadbackStatus);
     const publicVerificationStatus = rawPublicVerificationStatus;
     const publicActionStatus = visible
-      ? (badgeRequired ? 'published' : 'confirmed') + (item.jobState === 'completed' ? '' : '-with-hold')
+      ? (badgeRequired ? 'published' : 'confirmed')
       : resolution === 'not-visible' ? 'not-visible' : 'readback-pending';
     const normalizedPublicReadbackStatus = visible ? 'visible' : publicReadbackStatus;
     return Object.freeze({
