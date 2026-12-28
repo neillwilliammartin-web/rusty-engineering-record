@@ -328,6 +328,8 @@ async function startScheduledWorkflow({ controller, env, scheduledTime, logger, 
     return failedWakeResult(details, 'workflow-instance-invalid');
   }
   if (typeof logger?.info === 'function') {
+    // Workers Observability stores these structured fields under `source`;
+    // the release verifier reads the exact heartbeat ID from this source object.
     logger.info({
       event: 'rusty-workflow-instance-started',
       cron: controller.cron,

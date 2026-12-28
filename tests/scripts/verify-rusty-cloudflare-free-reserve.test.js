@@ -1669,12 +1669,16 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
         result: {
           status: 'complete',
           success: true,
+          error: null,
+          trigger: { source: 'binding' },
           params: {
             heartbeatId,
             scheduledAt: new Date(scheduledAt).toISOString(),
             workProfile: 'b'
           },
           start: new Date(scheduledAt + 49_358).toISOString(),
+          end: new Date(scheduledAt + 147_185).toISOString(),
+          step_count: 29,
           output: { heartbeatId, workProfile: 'b', status: 'incomplete' }
         }
       }
@@ -1877,6 +1881,27 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   assert.equal(workflowInstanceQueries.length, 1);
   assert.ok(workflowInstanceQueries[0].endsWith('/workflows/rusty-research-workflow/instances/' + expectedHeartbeatId));
   assert.deepEqual(retryDelays, [20_000, 20_000]);
+
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  observabilityQueries.length = 0;
+  workflowInstanceQueries.length = 0;
+  const incompleteInstance = observabilityFixture(observabilityScheduledAt).workflowInstance;
+  incompleteInstance.result.status = 'running';
+  incompleteInstance.result.success = null;
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], [], []],
+      observabilityValues: observabilityFixture(observabilityScheduledAt).values,
+      workflowInstanceResponse: incompleteInstance
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), /completed natural binding-triggered run/u);
+  assert.equal(workflowInstanceQueries.length, 1);
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;

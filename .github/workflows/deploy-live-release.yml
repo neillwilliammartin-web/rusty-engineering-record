@@ -10,10 +10,10 @@ on:
     branches:
       - rusty-production-release-20261211
     paths:
+      - ".github/workflows/deploy-live-release.yml"
       - "src/**"
       - "staging/**"
       - "scripts/**"
-      - "!scripts/verify-rusty-d1-free-reserve.mjs"
       - "!scripts/verify-rusty-release-approval.mjs"
       - "wrangler*.jsonc"
       - "package.json"

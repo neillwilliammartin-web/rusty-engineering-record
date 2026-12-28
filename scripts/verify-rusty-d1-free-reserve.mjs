@@ -631,12 +631,18 @@ async function recoverScheduledCpuSlotFromObservability(fetchImpl, headers, acco
   const instance = workflowResponse?.result;
   const workflowScheduledAt = Date.parse(instance?.params?.scheduledAt ?? '');
   const workflowStartedAt = Date.parse(instance?.start ?? '');
+  const workflowEndedAt = Date.parse(instance?.end ?? '');
   requireCondition(workflowResponse?.success === true && instance &&
+    instance.status === 'complete' &&
+    instance.success === true &&
+    instance.error == null &&
+    instance.trigger?.source === 'binding' &&
     instance.params?.heartbeatId === heartbeatId &&
     workflowScheduledAt === scheduledAt &&
     Number.isFinite(workflowStartedAt) && Math.floor(workflowStartedAt / 60_000) === expectedSlot &&
+    Number.isFinite(workflowEndedAt) && workflowEndedAt >= workflowStartedAt &&
     ['a', 'b'].includes(instance.params?.workProfile),
-  'The exact Workflow instance did not corroborate the scheduled time/profile for ' + heartbeatId + '.');
+  'The exact Workflow instance did not corroborate a completed natural binding-triggered run at the scheduled time/profile for ' + heartbeatId + '.');
 
   console.info(
     '[rusty-release] Workers Observability recovered exact slot ' + heartbeatId +
