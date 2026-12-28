@@ -334,7 +334,7 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
       verificationRequired: submissionEvidence?.verificationRequired === true,
       verificationStatus: submissionEvidence?.verificationStatus ?? 'unknown',
       verificationReason: submissionEvidence?.verificationReason ?? null,
-      publicVerificationStatus: readback?.verificationStatus ?? 'unknown',
+      publicVerificationStatus,
       publicWrites: 0, ordinaryCommentsSent: 0, reconciledExistingReservation: true,
       readbackOnlyRecovery: true, readbackRequestUsed: true,
       followedRecordSaved, followStateSaved
@@ -768,6 +768,18 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
 
   const attempted = !alreadyFollowingNoOp &&
     (!['not-sent', 'disabled'].includes(transportOutcome) || resolution.state === 'visible');
+  const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job.kind);
+  const exactVerifiedCommentBadge = commentAction && publicReadback === 'visible' &&
+    readback?.verificationStatus === 'verified' &&
+    readback?.renderedVerificationStatus === 'verified' &&
+    readback?.renderedBadgeEvidence?.found === true &&
+    readback?.renderedBadgeEvidence?.verified === true &&
+    typeof readback?.remoteId === 'string' &&
+    /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId) &&
+    readback.renderedBadgeEvidence.commentId === readback.remoteId;
+  const publicVerificationStatus = commentAction
+    ? publicReadback === 'visible' ? exactVerifiedCommentBadge ? 'verified' : 'unverified' : 'unknown'
+    : readback?.verificationStatus ?? 'unknown';
   let conversationSaved = true;
   if (resolution.state === 'visible' && job.kind === 'thread-participation') {
     try { await saveConfirmedConversationRecord({ job, now: observedAt, readback, storage }); }
