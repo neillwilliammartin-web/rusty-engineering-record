@@ -1,3 +1,7 @@
+## 2026-12-28T08:18:35Z UTC — restore validated nested source.heartbeatId path
+
+The earlier 01:20 UTC audit and exact commit `843d03963944ae2bacb043eb1fb1d5df2eaf92d3` confirm the Workers Observability filter must use `source.heartbeatId`. Release #750 failed closed with 2,529,817 rows / 53,693,882 bytes after using root-level structured fields. The new candidate restores the previously validated nested key, with only Worker service and scheduled-origin metadata filters. Exact Workflow identity/timing, one-second dry-run, 10-row response limit, one-query budget and existing 1.25m-row / 50 MB ceilings remain. Regression asserts the nested key and rejects root-level heartbeatId and invocation-message filters. Await exact-head CI; do not use prohibited keys/values discovery or repeat a production query.
+
 ## 2026-12-28T08:17:53Z UTC — release #750 stopped; restore nested source.heartbeatId
 
 Release #750 failed closed: the exact Workflow check passed, but the single dry-run Observability query read 2,529,817 rows / 53,693,882 bytes, exceeding the unchanged 1,250,000-row / 50,000,000-byte ceilings. No upload or staging occurred.
