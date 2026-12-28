@@ -1,3 +1,12 @@
+## 2026-12-28T23:34:29.894Z UTC — final production event mapper still labelled visible comments as held
+
+- **Full Source CI evidence:** after the public visibility resolver correctly returned `resolution.state='visible'` for an exact public listing without a green badge, `src/persistence/d1-heartbeat-runtime.js` still used `visibleUnverified` to force event type `public-action-held`. Its plain-English description also said the action "remains held for readback".
+- **Decision:** publication event type must follow the resolution state: exact visible => `public-action-confirmed`; uncertain/unavailable => held; other unsent/rejected cases => attempted. Keep a separate badge-metadata flag and description for visible-but-unverified items, but never label them held.
+- **Expected outcome:** visible comments/posts count as published; missing green badge remains metadata only; truly unlisted/API-only content remains held/unconfirmed.
+- **No production changes:** candidate-only event/reporting correction.
+
+---
+
 ## 2026-12-28T23:28:05.562Z UTC — restore rendered proof for public post visibility
 
 - **CPU-profile evidence:** two report regressions show API-only public profile post listings are being counted as published even when no rendered profile-post listing is available.
