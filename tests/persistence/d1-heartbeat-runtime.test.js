@@ -2168,6 +2168,7 @@ test('individual-post API visibility without public profile listing is not count
     remoteId: 'visible-unverified-post-id',
     verificationStatus: 'pending',
     profileListed: false,
+    renderedListed: false,
     profileVerificationStatus: 'unknown',
     apiVerificationStatus: 'pending',
     readbackSource: 'authenticated-individual-post-api',
@@ -2649,7 +2650,7 @@ test('stale recovery does not treat an API-only profile post record as rendered 
   const job = createJob({
     id: 'scheduled-post:2026-12-13:profile-listed-without-badge',
     idempotencyKey: 'post-slot:2026-12-13:profile-listed-without-badge',
-    priority: 1, state: 'held', reason: 'post-visible-verification-pending',
+    priority: 1, state: 'running', reason: 'post-visible-verification-pending',
     kind: 'post', sourceId: '2026-12-13:profile-listed-without-badge',
     payload: { text: 'A post already present on the public profile.' },
     scheduledAt: '2026-12-13T14:00:00.000Z',
@@ -2977,7 +2978,7 @@ test('stale recovery reconciles an exact rendered public comment card without a 
     id: 'stale-comment-visible-without-badge',
     idempotencyKey: 'stale-comment-visible-without-badge-key',
     priority: 1, reason: 'interrupted comment with exact public card',
-    kind: 'ordinary-comment', sourceId: 'thread-visible-without-badge',
+    kind: 'thread-participation', sourceId: 'thread-visible-without-badge',
     payload: { text: 'A comment already visible on the public page.' },
     createdAt: clock.now(), scheduledAt: clock.now()
   });
@@ -2988,7 +2989,7 @@ test('stale recovery reconciles an exact rendered public comment card without a 
   }, job.id, 1);
   const key = job.idempotencyKey + ':community:' + clock.now().slice(0, 10) + ':first-attempt';
   const reserved = await runtime.repository.reserveCommunityAction({
-    idempotencyKey: key, actionType: 'ordinary-comment', now: clock.now()
+    idempotencyKey: key, actionType: 'thread-participation', now: clock.now()
   });
   assert.equal(reserved.ok, true);
   await runtime.repository.markCommunityActionUncertain(key, clock.now());
