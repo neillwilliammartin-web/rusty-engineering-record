@@ -1,3 +1,12 @@
+## 2026-12-28T10:06:07.864Z UTC — PR #1547 merged; exact historical Workflow CPU verifier repair passed
+
+- PR #1547 merged into `rusty-production-release-20261211` at exact merge commit `31d099d51b461292a1a94c1b0475a83a8e765d1b`.
+- Exact PR-head checks all passed: 2,534/2,534 full offline tests, fast PR feedback, first-pass writing, 40 offline CPU profiles, reproducible production build, exact prebuilt candidate artifact verification and isolated D1/KV binding dry-runs.
+- Post-merge Source CI and first-pass writing also passed on the exact merge commit.
+- The repair propagates the independently verified historical errored Workflow IDs into CPU analytics, excludes only those exact IDs from successful-instance/per-step CPU measurements, reports the exclusion count, and keeps each errored instance charged at 49 steps in the daily reserve estimate. Unknown or unverified failures still fail closed. The exact historical error is not treated as a successful Workflow.
+- Because the controlled release workflow deliberately excludes direct reserve-verifier changes from its push trigger, the next step is a separate marker-only PR to request the ordinary owner-approved controlled release. No manual dispatch or direct deployment is authorised.
+- Production remains Worker v479 / version `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8`, 100% traffic; Cron remains `15,45 * * * *`. No upload, staging, D1/KV write/migration, Workflow/Cron mutation, synthetic heartbeat, challenge replay or public Moltbook action has occurred.
+
 ## 2026-12-28T10:03:07Z UTC — correct the unknown-failure regression fixture
 
 - Exact-head source CI ran 2,534 offline tests: 2,533 passed and one new regression assertion failed. The production logic correctly rejected the test's second case earlier in the Workflow inventory gate because that fixture supplied one verified historical ID but zero errored instances.
