@@ -1,4 +1,11 @@
-# Current resume checkpoint — 2026-12-28T02:32:19.768Z
+# Current resume checkpoint — 2026-12-28T02:32:45.434Z
+
+- PR #1530 is the single owner-approved candidate for separating Cloudflare analytics and deployment credentials. It contains test-first regressions; the implementation is not yet added, so the expected first CI run should expose the missing wiring.
+- New secret name: CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN. It must be a separate account-scoped token with Account Analytics: Read only. Keep CLOUDFLARE_API_TOKEN for REST deployment, Worker settings, Workflow and D1 operations. Never paste either token into chat or logs.
+- No RELEASE-MARKER change is included. Merging this verifier/workflow wiring cannot deploy; a separate marker PR is required after the secret exists.
+- Preserve 96/96, below-10-ms current-version CPU, offline CPU profile, Cloudflare Free/D1 reserves, no-write/migration, staging, Workflow, binding, Cron and 100% traffic gates.
+
+---
 
 - Release #745 failed closed again: the attempt-2 one-minute datetime query also returned zero rows through the GitHub Actions credential. Independent Cloudflare connector reads still see the historical row. No upload, staging, Workflow, Cron or traffic action occurred; production remains v479 / 100%.
 - The next fix is a separate account-scoped read-only `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN` for all GraphQL analytics reads; retain `CLOUDFLARE_API_TOKEN` for deployment, Worker settings, Workflow and D1 REST operations.
