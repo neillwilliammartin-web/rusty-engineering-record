@@ -3733,3 +3733,170 @@ test('challenge acceptance is distinct from a rendered badge that static HTML ca
   assert.equal(recovery.badgeObservationStatus, 'comment-not-present-in-static-html');
   assert.equal(recovery.publicVerificationStatus, 'unverified');
 });
+
+test('a terminally expired discussion continuation does not strand a fresh notification reply', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const researchCalls = { count: 0 };
+  const runId = 'rusty-online-20261228001500000-expired-discussion-continuation';
+  const slot = '2026-12-28T00:15:00.000Z';
+  const leaseExpiresAt = '2026-12-28T01:15:00.000Z';
+  const activeRun = { runId, startedAt: slot, leaseExpiresAt };
+  const profileCheckSummary = { available: true, checkedAt: slot, wakeSlot: slot };
+  const firstCompletion = {
+    finishedAt: '2026-12-28T00:15:40.000Z',
+    finalStatus: 'processed',
+    completionReason: 'public-action-processed',
+    deadlineReached: false
+  };
+  const expiredCompletion = {
+    finishedAt: '2026-12-28T00:16:10.000Z',
+    finalStatus: 'processed',
+    completionReason: 'discussion-expired',
+    deadlineReached: false
+  };
+  const finalCompletion = {
+    finishedAt: '2026-12-28T00:16:50.000Z',
+    finalStatus: 'processed',
+    completionReason: 'public-action-processed',
+    deadlineReached: false
+  };
+  const postId = 'scheduled-post:2026-12-28:participation';
+  const expiredThreadId = 'thread-expired-before-notification-reply';
+  const replyId = 'notification-reply:fresh-after-expired-discussion';
+  let preparationCalls = 0;
+  let readbackCalls = 0;
+  const baseRuntimeFactory = publicActionReadyRuntimeFactory(runtime, researchCalls);
+  const runtimeFactory = (env, options) => {
+    const instance = baseRuntimeFactory(env, options);
+    instance.repository.getHeartbeatState = async () => ({
+      activeRun,
+      nextHeartbeatAt: null,
+      lastPublicWriteAt: null
+    });
+    return instance;
+  };
+
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId: runId, scheduledAt: slot, workProfile: 'a' } },
+    step,
+    env: {},
+    runtimeFactory,
+    publicActionPreparationStep: async ({
+      envelope, leaseContinuation, profileCheckSummary: reusedProfileCheck, commentOnlyContinuation
+    }) => {
+      preparationCalls += 1;
+      if (preparationCalls === 1) {
+        assert.equal(leaseContinuation, undefined);
+        return createSubmittedContinuationOutcome({
+          envelope,
+          actionId: postId,
+          jobKind: 'post',
+          writtenAt: '2026-12-28T00:15:20.000Z',
+          completion: firstCompletion,
+          activeRun,
+          profileCheckSummary
+        });
+      }
+
+      assert.deepEqual(leaseContinuation, { runId, startedAt: slot, leaseExpiresAt });
+      assert.deepEqual(reusedProfileCheck, profileCheckSummary);
+      assert.equal(commentOnlyContinuation, true);
+      if (preparationCalls === 2) {
+        assert.equal(envelope.publicWrites, 1);
+        return {
+          status: 'processed',
+          job: { id: expiredThreadId, kind: 'thread-participation', state: 'failed', reason: 'discussion-expired' },
+          publicWrites: 0,
+          readbackOnlyRecovery: false,
+          pendingHeartbeatCompletion: expiredCompletion,
+          heartbeatState: { activeRun, lastPublicWriteAt: '2026-12-28T00:15:20.000Z' },
+          profileCheckSummary,
+          envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+            phase: 'research-discovery',
+            workUnit: null,
+            completedWorkUnit: true,
+            subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+          })
+        };
+      }
+
+      assert.equal(preparationCalls, 3);
+      assert.ok(researchCalls.count > 0, 'the additional selection runs after the research lane');
+      assert.equal(envelope.publicWrites, 1, 'the expired discussion made no public write');
+      return createSubmittedContinuationOutcome({
+        envelope,
+        actionId: replyId,
+        jobKind: 'notification-reply',
+        writtenAt: '2026-12-28T00:16:40.000Z',
+        completion: finalCompletion,
+        activeRun,
+        profileCheckSummary
+      });
+    },
+    publicActionReadbackStep: async ({ envelope, heartbeatState, pendingHeartbeatCompletion }) => {
+      readbackCalls += 1;
+      assert.equal(heartbeatState.activeRun.runId, runId);
+      if (readbackCalls === 1) {
+        assert.equal(envelope.phase, 'public-readback');
+        assert.equal(pendingHeartbeatCompletion.finishedAt, firstCompletion.finishedAt);
+        return {
+          status: 'processed',
+          actionId: postId,
+          job: { id: postId, kind: 'post', state: 'completed' },
+          publicWrites: 0,
+          publicReadback: 'not-visible',
+          publicVerificationStatus: 'unknown',
+          resolution: { state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending' },
+          publicReadbackEvidence: {
+            available: true, visible: false, remoteId: 'remote-post-pending',
+            verificationStatus: 'unknown', renderedVerificationStatus: 'unknown'
+          },
+          heartbeatState,
+          pendingHeartbeatCompletion: firstCompletion,
+          envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+            phase: 'research-discovery',
+            workUnit: null,
+            completedWorkUnit: true,
+            subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+          })
+        };
+      }
+
+      assert.equal(readbackCalls, 2);
+      assert.equal(pendingHeartbeatCompletion.finishedAt, finalCompletion.finishedAt);
+      return {
+        status: 'processed',
+        actionId: replyId,
+        job: { id: replyId, kind: 'notification-reply', state: 'completed' },
+        publicWrites: 0,
+        publicReadback: 'visible-unverified',
+        publicVerificationStatus: 'unverified',
+        resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' },
+        publicReadbackEvidence: {
+          available: true, visible: true, remoteId: 'remote-notification-reply',
+          commentId: 'remote-notification-reply', threadListed: true,
+          renderedVerificationStatus: 'unknown'
+        },
+        heartbeatState,
+        pendingHeartbeatCompletion: finalCompletion,
+        envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+          phase: 'research-discovery',
+          workUnit: null,
+          completedWorkUnit: true,
+          subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+        })
+      };
+    }
+  });
+
+  assert.equal(preparationCalls, 3, 'a terminal expired discussion must not consume the final bounded comment-only selection');
+  assert.equal(readbackCalls, 2);
+  assert.equal(outcome.publicActionWrites, 2, 'one original post plus one independent notification reply');
+  assert.deepEqual(outcome.publicActionJobIds, [postId, replyId]);
+  assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, finalCompletion.finishedAt);
+  assert.equal(outcome.envelope.publicWrites, 2);
+  assert.ok(outcome.envelope.stepCount <= 48, 'the additional bounded selection stays inside the Workflow step ceiling');
+  assert.equal(outcome.envelope.phase, 'complete');
+});
+
