@@ -643,6 +643,43 @@ test('post readback falls back to the exact unauthenticated public post when aut
   assert.equal(result.evidence, 'individual-post-visible-but-not-profile-listed');
 });
 
+test('individual post readback accepts exact author ID without a display name but rejects a conflicting name', async () => {
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getAgentProfile() {
+        throw Object.assign(new Error('profile list remains geo blocked'), { status: 403, failureCategory: 'geo_blocked' });
+      },
+      async getPosts() {
+        throw Object.assign(new Error('profile list remains geo blocked'), { status: 403, failureCategory: 'geo_blocked' });
+      },
+      async getPost(id) {
+        return { success: true, data: { post: {
+          id, title: 'A fresh post', content: 'The exact text.',
+          author: id === 'post-name-missing'
+            ? { id: 'rusty-1' }
+            : { id: 'rusty-1', name: 'another-agent' },
+          verification_status: 'pending', created_at: '2026-12-07T12:00:03.000Z'
+        } } };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const exactAction = intent('post', 'slot', {
+    text: 'The exact text.', title: 'A fresh post'
+  }, 'action-name-missing');
+  const exact = await platform.readPublic(exactAction.id, exactAction, { remoteId: 'post-name-missing' });
+  assert.equal(exact.visible, true, 'the exact stable author ID is sufficient when the API omits the display name');
+  assert.equal(exact.verified, false, 'identity matching must not bypass the green rendered Verified badge');
+  assert.equal(exact.verificationStatus, 'pending');
+
+  const conflictingAction = intent('post', 'slot', {
+    text: 'The exact text.', title: 'A fresh post'
+  }, 'action-conflicting-name');
+  const conflicting = await platform.readPublic(conflictingAction.id, conflictingAction, { remoteId: 'post-conflicting-name' });
+  assert.equal(conflicting.visible, false, 'an explicit conflicting author name must remain a hard mismatch');
+  assert.deepEqual(conflicting.mismatchFields, ['author']);
+});
 test('post readback only confirms exact content, Rusty author and matching time', async () => {
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',

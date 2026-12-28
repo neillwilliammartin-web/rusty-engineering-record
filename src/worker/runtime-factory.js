@@ -1556,12 +1556,12 @@ function actionableWritingLessonReasons(reasons, contentType) {
     maxNotificationItemsPerPost: 1,
     maxDraftsPerSync: 1,
     firstPassOnly,
-    // One notification AI draft per natural heartbeat is the existing drafting pace.
-    // The six/15 queue-depth fields below are report-only diagnostics, not active-job
-    // or daily publishing caps. Public submissions use the shared 50/day ledger and
-    // the existing three-action-per-heartbeat ceiling.
-    maxPendingReplyJobs: 6,
-    maxOutstandingReplyJobs: 15
+    // The live first-pass path gates new drafts using the already-loaded pending-
+    // notification join. Keep at most one active queued/deferred/running reply;
+    // held/readback-only work does not consume the slot or starve unrelated work.
+    // The shared 50/day ledger and three-action-per-heartbeat ceiling still govern publication.
+    maxPendingReplyJobs: 1,
+    maxOutstandingReplyJobs: 1
   });
 
   const writing = aiWriting ? Object.freeze({

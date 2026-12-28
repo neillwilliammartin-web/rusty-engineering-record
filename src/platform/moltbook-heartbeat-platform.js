@@ -423,8 +423,17 @@ export function createMoltbookHeartbeatPlatform({
   const authorMatches = (item) => {
     const author = object(item?.author) ?? object(item?.agent) ?? object(item?.created_by);
     const authorId = author?.id ?? item?.author_id ?? item?.agent_id ?? null;
-    return authorName(item) === expectedAgent &&
-      (!expectedAgentId || (authorId !== null && authorId !== undefined && String(authorId) === expectedAgentId));
+    const reportedName = authorName(item);
+    const hasReportedName = typeof reportedName === 'string' && reportedName.trim().length > 0;
+    if (expectedAgentId) {
+      const stableIdMatches = authorId !== null && authorId !== undefined &&
+        String(authorId) === expectedAgentId;
+      // Some individual-post API responses expose the stable author ID but omit
+      // the display name. Trust the exact configured ID only when no conflicting
+      // name is supplied; never let a matching name override a wrong/missing ID.
+      return stableIdMatches && (!hasReportedName || reportedName.trim() === expectedAgent);
+    }
+    return hasReportedName && reportedName.trim() === expectedAgent;
   };
   const submolt = text(defaultSubmolt, 'defaultSubmolt', 80);
   if (!readClient || typeof readClient.getOwnProfile !== 'function' ||
@@ -1024,11 +1033,20 @@ export function createMoltbookHeartbeatPlatform({
     const timeMatches = matchesTimestamp(post, intent.createdAt);
     const notDeleted = post?.is_deleted !== true && post?.deleted_at == null;
     const notSpam = post?.is_spam !== true;
-    const visible = postIdMatches && contentMatches && titleMatches && authorIsCorrect && timeMatches && notDeleted && notSpam;
+    const mismatchFields = [
+      ...(!postIdMatches ? ['id'] : []),
+      ...(!contentMatches ? ['content'] : []),
+      ...(!titleMatches ? ['title'] : []),
+      ...(!authorIsCorrect ? ['author'] : []),
+      ...(!timeMatches ? ['timestamp'] : []),
+      ...(!notDeleted ? ['deleted'] : []),
+      ...(!notSpam ? ['spam'] : [])
+    ];
+    const visible = mismatchFields.length === 0;
     if (!visible) {
       return {
         available: true, visible: false, verified: false, remoteId: String(postId),
-        verificationStatus: verificationStatusOf(post),
+        verificationStatus: verificationStatusOf(post), mismatchFields,
         evidence: 'individual-post-id-content-author-time-or-state-mismatch',
         readbackSource: result.readbackSource
       };

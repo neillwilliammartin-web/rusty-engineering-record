@@ -62,6 +62,42 @@ export function collectResearchJobIdsFromOutcomes(...outcomes) {
   ));
 }
 
+export function isReadbackRecoveryContinuationEligible({
+  recoveredActionKind,
+  safeNotificationReplyRecovery = false,
+  readbackOnlyRecovery = false,
+  publicWrites = 0
+} = {}) {
+  return (recoveredActionKind === 'thread-participation' || recoveredActionKind === 'post' ||
+      safeNotificationReplyRecovery === true) &&
+    readbackOnlyRecovery === true && Number(publicWrites ?? 0) === 0;
+}
+
+export function shouldRunAdditionalCommentContinuation({
+  readbackRecoveryContinuationEligible = false,
+  completedPublicActionContinuationEligible = false,
+  continuationFoundWork = false,
+  continuationOutcome = null,
+  publicWrites = 0,
+  followOnLeaseStillOwned = false,
+  stepCount = 0
+} = {}) {
+  const terminalExpiredDiscussionSkip = continuationFoundWork &&
+    continuationOutcome?.job?.kind === 'thread-participation' &&
+    continuationOutcome.job.state === 'failed' &&
+    continuationOutcome.job.reason === 'discussion-expired' &&
+    Number(continuationOutcome.publicWrites ?? 0) === 0;
+  return (
+    (readbackRecoveryContinuationEligible &&
+      continuationFoundWork &&
+      Number(continuationOutcome?.publicWrites ?? 0) > 0) ||
+    ((completedPublicActionContinuationEligible || readbackRecoveryContinuationEligible) && terminalExpiredDiscussionSkip)
+  ) &&
+    Number(publicWrites ?? 0) < 3 &&
+    followOnLeaseStillOwned &&
+    Number(stepCount) <= 43;
+}
+
 export function collectHeartbeatReportJobIds(result) {
   return safeWorkflowJobIds([
     ...(Array.isArray(result?.researchJobIds) ? result.researchJobIds : []),
@@ -772,10 +808,12 @@ async function runResearchWorkflowWork({
     leaseStartedAtMs <= actionFinishedAtMs &&
     actionFinishedAtMs < leaseExpiresAtMs &&
     leaseDeadlineStillValid;
-  const readbackRecoveryContinuationEligible =
-    (recoveredActionKind === 'thread-participation' || safeNotificationReplyRecovery) &&
-    initialPublicActionOutcome?.readbackOnlyRecovery === true &&
-    Number(initialPublicActionOutcome?.publicWrites ?? 0) === 0;
+  const readbackRecoveryContinuationEligible = isReadbackRecoveryContinuationEligible({
+    recoveredActionKind,
+    safeNotificationReplyRecovery,
+    readbackOnlyRecovery: initialPublicActionOutcome?.readbackOnlyRecovery === true,
+    publicWrites: initialPublicActionOutcome?.publicWrites ?? 0
+  });
   const completedPublicActionContinuationEligible =
     Number(initialPublicActionOutcome?.publicWrites ?? 0) > 0 &&
     initialPublicActionOutcome?.readbackOnlyRecovery !== true;
@@ -1007,12 +1045,17 @@ async function runResearchWorkflowWork({
       followOnLeaseStartedAtMs <= followOnFinishedAtMs &&
       followOnFinishedAtMs < followOnLeaseExpiresAtMs &&
       followOnDeadlineStillValid;
-    const canRunAdditionalCommentContinuation = readbackRecoveryContinuationEligible &&
-      continuationFoundWork &&
-      Number(continuationOutcome.publicWrites ?? 0) > 0 &&
-      Number(workflowEnvelope.publicWrites ?? 0) < 3 &&
-      followOnLeaseStillOwned &&
-      workflowEnvelope.stepCount <= 43;
+    // Keep the continuation policy in one pure helper so its safety limits
+    // can be tested independently from the full durable-step fixture.
+    const canRunAdditionalCommentContinuation = shouldRunAdditionalCommentContinuation({
+      readbackRecoveryContinuationEligible,
+      completedPublicActionContinuationEligible,
+      continuationFoundWork,
+      continuationOutcome,
+      publicWrites: workflowEnvelope.publicWrites,
+      followOnLeaseStillOwned,
+      stepCount: workflowEnvelope.stepCount
+    });
 
     if (canRunAdditionalCommentContinuation) {
       const lastPublicWriteAtMs = Date.parse(workflowEnvelope.lastPublicWriteAt ?? '');
@@ -1353,6 +1396,10 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
     renderedVerificationStatus: typeof saved?.renderedVerificationStatus === 'string'
       ? saved.renderedVerificationStatus : 'unknown',
     renderedBadgeEvidence: renderedBadge,
+    readbackMismatchFields: Array.isArray(saved?.mismatchFields)
+      ? [...new Set(saved.mismatchFields.filter(field =>
+          ['id', 'content', 'title', 'author', 'timestamp', 'deleted', 'spam'].includes(field)))].slice(0, 7)
+      : [],
     readbackSource: typeof saved?.readbackSource === 'string'
       ? saved.readbackSource
       : typeof saved?.profileReadbackSource === 'string' ? saved.profileReadbackSource : null,

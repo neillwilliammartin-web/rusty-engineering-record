@@ -8,7 +8,9 @@ import {
   createWorkflowPublicActionEvent,
   createWorkflowPublicActionRecoveryEvidence,
   derivePublicActionWorkflowStatuses,
+  isReadbackRecoveryContinuationEligible,
   runResearchWorkflowInstance,
+  shouldRunAdditionalCommentContinuation,
   workflowHeartbeatReportStatus
 } from '../../src/worker/research-workflow-instance.js';
 import { advanceHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
@@ -3733,3 +3735,107 @@ test('challenge acceptance is distinct from a rendered badge that static HTML ca
   assert.equal(recovery.badgeObservationStatus, 'comment-not-present-in-static-html');
   assert.equal(recovery.publicVerificationStatus, 'unverified');
 });
+test('GET-only post readback recovery permits a bounded comment-only continuation', () => {
+  assert.equal(isReadbackRecoveryContinuationEligible({
+    recoveredActionKind: 'post', readbackOnlyRecovery: true, publicWrites: 0
+  }), true, 'a previously accepted post may be checked by GET and then allow unrelated fresh comment work');
+  assert.equal(isReadbackRecoveryContinuationEligible({
+    recoveredActionKind: 'post', readbackOnlyRecovery: true, publicWrites: 1
+  }), false, 'a recovery with a public write in this wake must not use the readback-only allowance');
+  assert.equal(isReadbackRecoveryContinuationEligible({
+    recoveredActionKind: 'post', readbackOnlyRecovery: false, publicWrites: 0
+  }), false, 'a normal post submission is not a readback-only recovery');
+  assert.equal(isReadbackRecoveryContinuationEligible({
+    recoveredActionKind: 'ordinary-comment', readbackOnlyRecovery: true, publicWrites: 0
+  }), false, 'unapproved recovery kinds must not gain the continuation');
+  assert.equal(isReadbackRecoveryContinuationEligible({
+    recoveredActionKind: 'notification-reply', safeNotificationReplyRecovery: true,
+    readbackOnlyRecovery: true, publicWrites: 0
+  }), true, 'a notification reply with its exact safe recovery receipt retains the existing bounded continuation');
+});
+
+test('public readback mismatch fields survive into heartbeat evidence', () => {
+  const actionId = 'post-readback-mismatch';
+  const submission = {
+    status: 'readback-recovery-pending',
+    actionId,
+    publicWrites: 0,
+    readbackOnlyRecovery: true,
+    job: { id: actionId, kind: 'post', state: 'deferred' }
+  };
+  const readback = {
+    status: 'processed',
+    actionId,
+    readbackOnlyRecovery: true,
+    job: { id: actionId, kind: 'post', state: 'deferred' },
+    publicReadback: 'not-visible',
+    publicVerificationStatus: 'pending',
+    publicReadbackEvidence: {
+      available: true, visible: false, remoteId: 'remote-post-mismatch',
+      verificationStatus: 'pending', mismatchFields: ['author', 'timestamp', 'untrusted-field'],
+      readbackAt: scheduledAt
+    },
+    resolution: { state: 'uncertain', retryable: false }
+  };
+  const evidence = createWorkflowPublicActionEvidence(submission, readback);
+  assert.deepEqual(evidence.readbackMismatchFields, ['author', 'timestamp']);
+});
+
+test('expired discussion skips allow one bounded fresh-reply selection without weakening safety gates', () => {
+  const base = {
+    readbackRecoveryContinuationEligible: false,
+    completedPublicActionContinuationEligible: true,
+    continuationFoundWork: true,
+    continuationOutcome: {
+      job: { kind: 'thread-participation', state: 'failed', reason: 'discussion-expired' },
+      publicWrites: 0
+    },
+    publicWrites: 1,
+    followOnLeaseStillOwned: true,
+    stepCount: 40
+  };
+
+  assert.equal(shouldRunAdditionalCommentContinuation(base), true,
+    'a terminal zero-write discussion expiry after a genuine first write must allow one fresh comment/reply selection');
+  assert.equal(shouldRunAdditionalCommentContinuation({ ...base, publicWrites: 3 }), false,
+    'the three-public-write heartbeat ceiling remains absolute');
+  assert.equal(shouldRunAdditionalCommentContinuation({ ...base, followOnLeaseStillOwned: false }), false,
+    'a lost or expired lease must prevent a further selection');
+  assert.equal(shouldRunAdditionalCommentContinuation({ ...base, stepCount: 44 }), false,
+    'the existing Workflow step reserve must remain enforced');
+  assert.equal(shouldRunAdditionalCommentContinuation({
+    ...base,
+    continuationOutcome: {
+      job: { kind: 'thread-participation', state: 'held', reason: 'discussion-expired' },
+      publicWrites: 0
+    }
+  }), false, 'held or uncertain work must not be treated as a terminal skip');
+  assert.equal(shouldRunAdditionalCommentContinuation({
+    ...base,
+    continuationOutcome: {
+      job: { kind: 'thread-participation', state: 'failed', reason: 'provider-error' },
+      publicWrites: 0
+    }
+  }), false, 'only the exact discussion-expired terminal reason permits another selection');
+  assert.equal(shouldRunAdditionalCommentContinuation({
+    ...base,
+    completedPublicActionContinuationEligible: false
+  }), false, 'a terminal skip cannot create a continuation without an initial public write');
+  assert.equal(shouldRunAdditionalCommentContinuation({
+    ...base,
+    readbackRecoveryContinuationEligible: true,
+    completedPublicActionContinuationEligible: false,
+    continuationOutcome: {
+      job: { kind: 'thread-participation', state: 'failed', reason: 'discussion-expired' },
+      publicWrites: 0
+    },
+    publicWrites: 0
+  }), true, 'a terminal expired discussion after GET-only recovery must not consume the fresh-reply selection');
+  assert.equal(shouldRunAdditionalCommentContinuation({
+    ...base,
+    readbackRecoveryContinuationEligible: true,
+    completedPublicActionContinuationEligible: false,
+    continuationOutcome: { publicWrites: 1 }
+  }), true, 'the existing readback-recovery continuation path remains available');
+});
+

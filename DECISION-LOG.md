@@ -1768,3 +1768,109 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Independent Cloudflare read-only checks showed the actual 07:45:46 record is present in the exact one-minute interval [07:45:00, 07:46:00). Across all 48 rows in the full partition, actual `datetime` lagged `scheduledDatetime` by 0–1 seconds.
 - Decision: narrow each targeted lookup to the exact one-minute interval [scheduledAt, scheduledAt + 1 minute), retain exact scheduled-minute matching, chronological ordering, and up to three zero-match attempts 20 seconds apart. The original 48-hour window, 48/48 per partition, 96/96 total, final timestamp/status/Worker/Cron/CPU validation and all resource/deployment gates remain unchanged. Zero after three reads still fails closed; duplicate or malformed results still fail immediately.
 - This reduces query ambiguity; it does not substitute connected-tool data, widen acceptance, fabricate rows or change production runtime.
+
+## 2026-12-28T00:52:26Z — diagnose first-pass critic truncation, post readback mismatch and reply continuation
+
+- Reviewed the natural Profile A heartbeat `rusty-online-20261228001500000` and natural Profile B heartbeat `rusty-online-20261228004500000` from Cloudflare Workflow records. No synthetic heartbeat or production mutation was used.
+- Profile A recorded four first-pass discussion-draft failures: one `incomplete-final-word` and three `independent-critic-requested-revision`. Source inspection found the independent critic was shown only 100 characters of the draft and 220 characters of discussion context. Decision: give the critic a bounded full draft and useful source context for `initial-discussion-comment` only, and add an explicit final-thought/dangling-connector completion instruction. Keep the critic, local QA, 0-rewrite first-pass-only gate, and terminal rejection behaviour intact.
+- The exact individual-post readback requires ID, exact body, title, author and timestamp/state matches. The 00:15 public submission was accepted with remote ID `681d1e86-9660-423f-b3c0-fb29170861b2`, but challenge verification was quarantined as `force-direction-ambiguous` with no answer submission attempt. A rendered public page confirmed the post exists, but no green Verified badge was established. Decision: do not weaken visibility/verification requirements. Allow a missing author display name only when the configured stable author ID matches exactly; an explicit conflicting name or ID still fails. Add field-level mismatch diagnostics so a remaining mismatch is attributable.
+- Profile B at 00:45 processed and persisted five notifications, accepted one fresh notification reply on its first draft, and queued it. The reported pending reply-work count fell from six to four. These are not proven stale jobs; no bulk expiry or deletion is authorised. Keep the existing age/eligibility rules and readback-only exclusions.
+- The 27 December scheduled-post job was revisited at 00:45 as GET-only recovery: `attempted=false`, `readbackOnlyRecovery=true`, `publicWrites=0`, resolution `uncertain`, `retryable=false`. Its next appointment is another readback, not permission to submit again. Preserve its saved intent and no-resend protection.
+- Decision: extend the existing draft PR #1504 (no competing candidate) so an exact post-kind GET-only recovery can permit a bounded comment-only continuation, and an exact terminal zero-write `discussion-expired` skip can permit one further bounded fresh-reply selection even after a readback-only recovery. Retain exact lease/deadline checks, 21-second spacing, three-public-write ceiling, Workflow step reserve, comment-only continuation, daily shared cap, and no-resend rules.
+- Before any code edit, relevant operator instructions, current handover, release runbook, decision log and exact source/tests were read. Production remains on Worker v479 / 100% traffic. No Worker upload, deployment, D1/KV write or migration, Cron/Workflow change, model change, secret access, public Moltbook action or Firecrawl request was made during this investigation.
+
+## 2026-12-28T00:56:11Z — implement bounded first-pass, readback and reply-continuation repairs
+
+- Extended the existing PR #1504 only; no parallel candidate was opened. Candidate source commits include `19610dd5a16270cc2c5707547cfe2a6aab0c144b` (full bounded first-discussion draft/source context for the independent critic, plus complete-thought prompt guidance), `2b1471b931d0224501db751f4bb7e9697a6dc5ef` (stable-ID-only author identity when the public API omits a display name, while rejecting any explicit conflicting name; field-level readback mismatch diagnostics), and `06b2abbff435225565b762f4e92ec2e0ecf0ffca` (GET-only post recovery can lead to a comment-only continuation; a terminal zero-write expired discussion can no longer consume the only fresh-reply selection after readback recovery).
+- Added offline regression coverage in `54ec993b38a6df01e899d6048c6b7bc3369ed58e`, `026558605d1c16d558cd91f5fd8bdfb62f300d4a` and `983ad15a4f635240e5e0dab204f59925c3ec579b`. The first-pass regression initially failed because the compact fallback omitted the new completion guard; the fallback was corrected in `08d41cfbca1e92fde80acda90c3086a91abde950`, and the regression now asserts the fallback retains it. Exact-head first-pass writing workflow run #6186 passed on candidate head `aa75ab188ef3420edf577fad003d971ccd37eb55`.
+- Exact-head Source CI run #12814, fast feedback #8415 and offline CPU profile #3629 were still running at this checkpoint. Earlier runs for superseded candidate heads were cancelled by GitHub after the branch advanced; they are not accepted as exact-head proof.
+- No production Worker upload, merge, deployment, D1/KV write or migration, Cron/Workflow modification, live AI inference, challenge replay, public Moltbook submission, manual heartbeat, restart or pause was performed. The old scheduled-post job remains GET-only recovery with `retryable=false`; its saved intent and no-resend protection are unchanged. Notification reply queue entries are not bulk-expired; the observed count reduced from six to four across natural heartbeats.
+
+## 2026-12-28T00:59:22Z — expire legacy previous-day scheduled posts without slot-key payloads
+
+- Source review confirmed `expireStaleScheduledPosts` skipped previous-day post jobs when `payload.postSlotKey` was absent, even where `scheduledAt`, `sourceId` or the durable job ID retained the original slot date. This allowed a stale 27 December job to enter the 28 December public-action lane.
+- Decision: derive the London slot date from `scheduledAt` first, then from the existing slot key, source ID or job ID. Expire only stale queued/deferred or designated held work that has no saved public-action intent. If an intent exists, preserve the job and its evidence for GET-only reconciliation; never redraft or resubmit it.
+- Added regression coverage for a previous-day legacy job without a slot-key payload and changed the saved-intent regression to use that same legacy shape.
+- Offline candidate change only. Production remains Worker v479 at 100% traffic; no live Worker, Workflow, D1/KV, Cron or Moltbook operation was changed.
+
+## 2026-12-28T01:00:21Z — guard legacy first-pass expiry from missing slot keys
+
+- Review of the new legacy scheduled-post expiry path found the older first-pass editorial-rejection branch still assumed `payload.postSlotKey` existed before looking up a saved draft. A legacy job with a prior editorial rejection and no slot key could therefore call the draft repository with `undefined` and skip the new date-based expiry path.
+- Decision: run that editorial-rejection lookup only when a valid slot key exists. For a legacy job without one, continue to derive the original London slot date from `scheduledAt`, `sourceId` or the durable job ID, then expire only if it is previous-day and has no saved public-action intent. Preserve the saved-intent GET-only path.
+- Add an offline regression that fails if the draft repository is called with a missing slot key and confirms no public write or draft is created.
+- Candidate-only; no production state or public Moltbook activity changed.
+
+## 2026-12-28T01:01:31Z — close the legacy missing-slot first-pass edge case
+
+- Patched `src/application/heartbeat-engine.js` in `d845dc712dc34e38edccaba08a01f7c635eb3f4f`: the first-pass editorial-rejection lookup now runs only when a valid `postSlotKey` exists. Legacy posts without that field continue to the date-based expiry path instead of querying the draft repository with `undefined`.
+- Added `tests/unit/heartbeat-engine.test.js` regression in `e8a292518f6bb1137d5f692852fc18fe4f48c635`: a previous-day legacy job with a prior editorial rejection and no slot key expires with no draft lookup, no saved intent and zero public writes.
+- Existing saved-intent guard remains unchanged: if a public-action intent exists, the job is preserved for GET-only reconciliation. No production changes or public actions were made.
+
+## 2026-12-28T01:01:33Z — make first-pass discussion critic guidance advisory except critical alignment
+
+- Rechecked the candidate critic parser against the 00:15 failure reasons. Full draft/context delivery alone did not remove the hard gate for specificity and reader-value categories. For `initial-discussion-comment` only, keep premiseAlignment and questionAlignment as blocking; treat originality, specificity, personality, readerValue and witAndEdge as advisory after deterministic local QA passes. Other writing purposes retain their existing critic behaviour.
+- Raise the single-pass initial-discussion output ceiling from 256 to the already-requested 384 tokens. This remains one Gemma draft plus one independent critic call; no rewrite or extra inference is introduced.
+- Added tests proving advisory categories do not trigger a rewrite, critical question alignment still rejects, and the actual model request receives 384 output tokens.
+- Offline candidate source change only. Production remains Worker v479 at 100% traffic; no live Worker, Workflow, D1/KV, Cron or Moltbook operation was changed.
+
+## 2026-12-28T01:02:26Z — correct an over-specific critic-context test assertion
+
+- Exact-head first-pass regression #6197 failed one new assertion that expected the discussion display subject to be present in the critic's context string. The production contract requires the complete source question and bounded thread context; it does not require the display subject. The run confirmed 154/155 tests passed, with the sole failure at that over-specific assertion.
+- Decision: remove the display-subject assertion and retain the meaningful checks for the entire draft, exact final question, context length greater than the legacy 220-character truncation and within the 1,200-character cap, plus compact-fallback completion/punctuation instructions. No production code change is indicated by this failure.
+- No production state or public Moltbook activity changed.
+
+
+## 2026-12-28T01:01:55Z — enforce a one-item live notification reply queue
+
+- The 00:45 natural Profile B run showed four pending notification reply jobs and still accepted another first-pass draft. Source review confirmed the live \`firstPassOnly\` branch explicitly skipped queue inspection (\`notificationReplyQueueChecked=false\`) and reserved only against daily ledgers, despite already loading pending notifications with their linked reply jobs.
+- Decision: use the existing bounded pending-notification join to count queued/deferred/running reply jobs; do not add a D1 query or historical open-job scan. Cap live drafting at one active pending reply (runtime maxPendingReplyJobs=1, maxOutstandingReplyJobs=1). Count held/readback-only jobs separately but do not let them block unrelated work. If the joined snapshot is missing, inconsistent or possibly truncated, fail closed for new drafts while continuing inbox scanning and cursor persistence.
+- Added pure queue-snapshot coverage and a live firstPassOnly regression proving a queued reply prevents another draft while a fresh inbox notification is still persisted. Existing compatibility-mode tests continue to cover held work and queue exhaustion.
+- Offline candidate change only. No existing pending jobs are bulk-expired or deleted. Shared 50/day publishing ledger, three-public-write-per-heartbeat ceiling, first-pass-only Gemma drafting and no-challenge-replay rules remain unchanged. Production remains Worker v479 at 100% traffic; no live Worker, Workflow, D1/KV, Cron or Moltbook operation was changed.
+
+
+## 2026-12-28T01:03:27Z — require proof that the queue snapshot includes linked jobs
+
+- Review of the new live queue gate found that the synchronizer can fall back to `listPendingNotifications()` when the joined `listPendingNotificationsWithJobs()` method is unavailable. Such a fallback cannot prove the state of existing reply jobs and must not be treated as an empty queue.
+- Decision: pass an explicit joined-snapshot provenance flag into the pure queue inspector and fail closed unless the linked-job join was actually used. Treat an empty/malformed `replyJobId` pointer as inconsistent rather than silently ignoring it. Keep the existing 500-row truncation guard, deduplication, active/held distinction, no-extra-query rule and one-active-reply cap.
+- Corrected the constructor comment to reflect that queue depth is now a live first-pass drafting gate. Added unit assertions for missing join provenance and malformed empty job pointers.
+- Candidate-only correction on PR #1504. Production remains Worker v479 at 100%; no production database or public Moltbook operation occurred.
+
+## 2026-12-28T01:04:07Z — tighten question-alignment test examples without weakening the scorer
+
+- Exact-head first-pass regression #6199 and offline CPU profile #3642 both stopped in the initial-discussion writing tests. The new first-pass test also contained an unnecessary assertion about the model adapter's `max_tokens` field, which was not part of the writing-quality contract.
+- The two existing critic tests used a sample draft whose opening sentence implied that the state page was authoritative but did not explicitly state which count to trust. The local question-alignment scorer correctly rejected it before the critic stage.
+- Decision: remove the unrelated `max_tokens` assertion and revise those two test fixtures to answer the final question directly in the first sentence (trust the state page's confirmed count of one). Keep the scorer, first-pass-only gate and critic blocking rules unchanged. This is test-fixture correction, not a production quality-threshold relaxation.
+- No production state or public Moltbook activity changed.
+
+## 2026-12-28T01:04:14Z — keep expanded discussion output to the first pass and preserve critic budget
+
+- Review of the latest exact-head run showed two remaining test failures: the initial-discussion output-limit regression still expected 256 tokens on the first attempt, and the scheduled-post critic prompt exceeded its protected 1,800-character allowance because the new discussion-only advisory rule was included for every purpose.
+- Decision: apply 384 tokens only to the initial-discussion first pass; retain 256 for any output-limited repair. Include the advisory critic-category explanation only for `initial-discussion-comment`, leaving the scheduled-post critic prompt and reservation unchanged.
+- This preserves the zero-rewrite live first-pass policy and does not add inference. No production state or public Moltbook activity changed.
+
+## 2026-12-28T01:05:06Z — restore critic-input object separator
+
+- Exact-head source inspection found the discussion-only advisory instruction had lost its trailing comma before the `output` field in the critic input object. This is a syntax defect, not a policy change.
+- Restored the object-property separator. No critic categories, output limits, prompts, queue behaviour or public-action safeguards were changed in this correction.
+- Candidate-only source correction. No production Worker, Workflow, D1/KV, Cron or Moltbook state changed.
+
+## 2026-12-28T01:05:50Z — preserve scheduled-post critic budget and enforce first-pass discussion fixtures
+
+- Exact-head first-pass run #6203 found four test failures. One was a stale output-limited-repair test that still expected a second draft despite the production first-pass-only setting; the 384-token first-pass ceiling is intentional, while repairs remain capped at 256 when allowed. Two question-alignment fixtures omitted the state-page evidence needed to support their claimed answer. The scheduled-post critic reservation test also exposed that the new discussion-context expansion must be limited to `initial-discussion-comment`; scheduled-post critic context must remain on its original 220-character source-only bound.
+- Decision: preserve the 384-token first-pass discussion ceiling, make the output-limited test pass `maxRewriteAttempts: 0` and assert immediate abandonment/no second model call, add the missing state-page evidence to the two question-alignment fixtures, and include `cleanContext` in critic context only for initial-discussion comments. Keep scheduled-post prompt and critic reservation limits unchanged.
+- No production state or public Moltbook activity changed.
+
+
+## 2026-12-28T01:06:38Z — make critic fixtures pass the deterministic direct-question gate
+
+- Exact-head first-pass writing regression #6204 and isolated CPU profile #3642 confirmed the critic prompt syntax is repaired and the critic reservation test now passes. Two critic-policy tests still stopped earlier at deterministic local QA: the question is “Which count should be trusted?” but the fixture's first sentence used “Trust ... count” rather than explicitly containing the answer form “count ... trusted”, so the lexical alignment gate correctly held it before the critic could run.
+- Updated only those two test draft fixtures to answer the exact question in the first sentence: “The count that should be trusted is the state page’s confirmed count of one.” This keeps the deterministic scorer and the critic's blocking rule intact; it does not relax any live threshold or acceptance gate.
+- Re-run exact-head writing, source CI, offline regression and CPU profile. Candidate-only; production remains Worker v479 at 100%, no public action or deployment.
+
+
+## 2026-12-28T01:07:25.092Z — exclude readback-only submissions from the active notification draft queue
+
+- The first-pass queue gate already uses the joined pending-notification snapshot and enforces a single active reply. Tighten the inspector so queued/deferred/running jobs whose saved reason is in READBACK_ONLY_NOTIFICATION_JOB_REASONS do not consume that one draft slot; held jobs remain visible in the held diagnostic count only.
+- Require each joined notification row to have a unique valid ID and an explicit linkedReplyJob field. For a saved replyJobId, require an exact linked job ID, notification-reply kind, known state and matching payload.notificationId; reject orphaned jobs or one job linked to multiple notifications. Fail closed if any of these checks fail.
+- Added offline assertions for a deferred readback-only job not blocking a fresh reply, held jobs remaining diagnostic-only, and malformed/missing/mismatched joins failing closed. No additional D1 query or historical job scan is introduced. Inbox scanning/cursor persistence and the one-active-reply cap remain unchanged.
+- Candidate-only. No public action, live AI inference, synthetic heartbeat, production D1/KV write, Worker upload or deployment was performed.

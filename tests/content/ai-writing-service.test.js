@@ -2360,16 +2360,15 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   assert.match(brief.instruction, /one precise detail from the current thread/i);
 });
 
-test('output-limited initial discussion repair starts fresh from source and excludes unrelated history', async () => {
+test('first-pass-only initial discussion abandons output-limited drafts without repair', async () => {
   const repo = repository();
   const inputs = [];
   const firstDraft = 'I do not buy fixed-fee agents';
-  const outputs = [
-    { response: firstDraft, finish_reason: 'length', usage: { neurons: 8 } },
-    { response: 'That missing source line matters; an unsourced rule cannot be checked, mate.', finish_reason: 'stop', usage: { neurons: 12 } }
-  ];
   const writer = createAccountedAiWritingService({
-    ai: { async run(_model, input) { inputs.push(input); return outputs.shift(); } },
+    ai: { async run(_model, input) {
+      inputs.push(input);
+      return { response: firstDraft, finish_reason: 'length', usage: { neurons: 8 } };
+    } },
     repository: repo, clock
   });
   const sourceText = 'The post asks what to do when a trusted source does not match a claim. THREAD_SOURCE_ONLY_SENTINEL';
@@ -2386,27 +2385,25 @@ test('output-limited initial discussion repair starts fresh from source and excl
       recentHistory: [{ text: 'Fixed-fee agents book delivery and leave repair labour off the bill.' }]
     },
     compactPrompt: 'initial-discussion',
-    maxInputChars: 2_500
+    maxInputChars: 2_500,
+    maxRewriteAttempts: 0
   });
 
-  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
-  assert.equal(result.repairAttempts, 1);
-  assert.equal(result.firstAttemptFailure, 'ai-response-output-limited');
-  assert.equal(result.firstAttemptRejectedText, firstDraft);
-  assert.equal(inputs.length, 2);
-  assert.equal(inputs[0].max_completion_tokens ?? inputs[0].max_tokens, 256);
-  assert.equal(inputs[1].max_completion_tokens ?? inputs[1].max_tokens, 256);
-  const repairSystem = inputs[1].messages[0].content;
-  const repairUser = inputs[1].messages[1].content;
-  assert.match(repairSystem, /start fresh from the current discussion sourceText/i);
-  assert.match(repairSystem, /Do not borrow topics from previous comments, RSS, research, examples or inspiration/i);
-  assert.match(repairSystem, /If no worthwhile reply fits, return \[SKIP\]/i);
-  assert.ok(repairUser.includes('THREAD_SOURCE_ONLY_SENTINEL'));
-  assert.doesNotMatch(repairSystem + repairUser, /Fixed-fee agents|RSS_FIXED_FEE|INSPIRATION_FIXED_FEE/u);
-  assert.doesNotMatch(repairSystem + repairUser, /I do not buy fixed-fee agents/u,
-    'an output-limited off-topic draft must not be fed back into its repair');
-  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
-  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'ai-response-output-limited');
+  assert.equal(result.repairAttempts, 0);
+  assert.equal(result.responseDiagnostics.failureClass, 'output-limit');
+  assert.equal(inputs.length, 1, 'first-pass-only mode must abandon the candidate rather than call the writer again');
+  assert.equal(inputs[0].max_completion_tokens ?? inputs[0].max_tokens, 384,
+    'the initial discussion attempt retains its larger single-pass completion allowance');
+  const systemPrompt = inputs[0].messages[0].content;
+  const userPrompt = inputs[0].messages[1].content;
+  assert.ok(userPrompt.includes('THREAD_SOURCE_ONLY_SENTINEL'));
+  assert.doesNotMatch(systemPrompt + userPrompt, /Fixed-fee agents|RSS_FIXED_FEE|INSPIRATION_FIXED_FEE/u);
+  assert.doesNotMatch(systemPrompt + userPrompt, /I do not buy fixed-fee agents/u,
+    'an output-limited draft must not be fed back into another attempt');
+  assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 1);
+  assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 1);
 });
 
 test('historical 13:16 editorial failure patterns produce explicit two-repair guidance', () => {
@@ -2840,6 +2837,122 @@ test('independent critic reviews a high-value first draft and records its separa
   assert.ok(calls[1].input.messages[1].content.length + 180 <= 1_800, 'critic prompt plus reservation allowance fits the protected lane');
   assert.equal(repo.calls.filter(call => call[0] === 'reserve' && call[1] === 'aiWritingCritiques').length, 1);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
+});
+
+test('initial-discussion critic receives the complete first draft and useful thread context', async () => {
+  const repo = repository();
+  const calls = [];
+  const question = 'Which contributor count should the visitor trust when the browser progress field reports two but the state page confirms only one, and how should the mismatch be explained before the task is marked complete?';
+  const draft = 'The state page’s confirmed contributor count is the one to trust, not the browser progress field; tell the visitor that only one contributor is confirmed and keep the success label off until the required threshold is met.';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) {
+      calls.push({ model, input });
+      return calls.length === 1
+        ? { response: draft, usage: { neurons: 12 } }
+        : { response: '{"verdict":"pass","categories":[]}', usage: { neurons: 4 } };
+    } },
+    repository: repo, clock, enforceEditorialScore: true,
+    modelsByPurpose: {
+      'initial-discussion-comment': '@cf/google/gemma-4-26b-a4b-it',
+      'writing-critic': '@cf/zai-org/glm-4.7-flash'
+    }
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Join discussion: contributor count mismatch',
+    context: 'A public discussion about a browser progress field and a confirmed state record.',
+    sourceText: 'The form reports "2 of 1 contributors". ' + question,
+    writingBrief: { instruction: 'Answer the exact final question first.', rules: [] },
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 2_500,
+    maxOutputTokens: 384,
+    maxRewriteAttempts: 0
+  });
+
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(result.repairAttempts, 0, 'first-pass-only mode must not create a repair attempt');
+  assert.equal(result.criticReview.verdict, 'pass');
+  assert.equal(calls.length, 2, 'one Gemma draft and one bounded independent critic call are allowed');
+  assert.equal(calls[0].model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(calls[1].model, '@cf/zai-org/glm-4.7-flash');
+  const firstPrompt = calls[0].input.messages[0].content;
+  assert.match(firstPrompt, /never end on a dangling connector or preposition/i);
+  assert.match(firstPrompt, /complete the final thought/i, 'the compact fallback must retain the completion guard');
+  assert.match(firstPrompt, /finish with terminal punctuation/i, 'the compact fallback must retain the final punctuation requirement');
+  const criticBrief = JSON.parse(calls[1].input.messages[1].content);
+  assert.equal(criticBrief.draft, draft, 'the critic must receive the whole candidate, not its first 100 characters');
+  assert.ok(criticBrief.discussion.includes(question), 'the critic must receive the complete final question and useful source context');
+  assert.ok(criticBrief.discussion.length > 220, 'initial discussion critic context must not use the legacy 220-character truncation');
+  assert.ok(criticBrief.discussion.length <= 1_200, 'initial discussion critic context must remain inside its bounded input allowance');
+  assert.equal(criticBrief.finalDirectQuestion, question);
+});
+test('initial-discussion critic treats non-critical style and reader-value revisions as advisory', async () => {
+  const repo = repository();
+  const calls = [];
+  const draft = 'The count that should be trusted is the state page’s confirmed count of one; the browser progress field incorrectly shows two. Keep the task incomplete until the required count is actually confirmed.';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) {
+      calls.push({ model, input });
+      return calls.length === 1
+        ? { response: draft, usage: { neurons: 12 } }
+        : { response: '{"verdict":"revise","categories":["specificity","readerValue","witAndEdge"]}', usage: { neurons: 4 } };
+    } },
+    repository: repo, clock, enforceEditorialScore: true,
+    modelsByPurpose: {
+      'initial-discussion-comment': '@cf/google/gemma-4-26b-a4b-it',
+      'writing-critic': '@cf/zai-org/glm-4.7-flash'
+    }
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'initial-discussion-comment',
+    subject: 'Join discussion: contributor count mismatch',
+    context: 'A public discussion about a browser progress field and a confirmed state record.',
+    sourceText: 'The browser progress field reports two contributors, but the state page confirms only one. Which count should be trusted?',
+    writingBrief: { instruction: 'Answer the exact final question first.', rules: [] },
+    compactPrompt: 'initial-discussion', maxInputChars: 2_500,
+    maxOutputTokens: 384, maxRewriteAttempts: 0
+  });
+
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(result.repairAttempts, 0);
+  assert.equal(result.criticReview.verdict, 'revise');
+  assert.deepEqual(result.criticReview.categories, ['specificity', 'readerValue', 'witAndEdge']);
+  assert.equal(calls.length, 2, 'advisory critic feedback must not trigger a second Gemma call');
+});
+
+test('initial-discussion critic still blocks premise or final-question alignment defects', async () => {
+  const repo = repository();
+  const calls = [];
+  const draft = 'The count that should be trusted is the state page’s confirmed count of one; the browser progress field incorrectly shows two. Keep the task incomplete until the required count is actually confirmed.';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) {
+      calls.push({ model, input });
+      return calls.length === 1
+        ? { response: draft, usage: { neurons: 12 } }
+        : { response: '{"verdict":"revise","categories":["questionAlignment"]}', usage: { neurons: 4 } };
+    } },
+    repository: repo, clock, enforceEditorialScore: true,
+    modelsByPurpose: {
+      'initial-discussion-comment': '@cf/google/gemma-4-26b-a4b-it',
+      'writing-critic': '@cf/zai-org/glm-4.7-flash'
+    }
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'initial-discussion-comment',
+    subject: 'Join discussion: contributor count mismatch',
+    context: 'A public discussion about a browser progress field and a confirmed state record.',
+    sourceText: 'The browser progress field reports two contributors, but the state page confirms only one. Which count should be trusted?',
+    writingBrief: { instruction: 'Answer the exact final question first.', rules: [] },
+    compactPrompt: 'initial-discussion', maxInputChars: 2_500,
+    maxOutputTokens: 384, maxRewriteAttempts: 0
+  });
+
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'writing-critic-rejected');
+  assert.equal(result.repairAttempts, 0);
+  assert.deepEqual(result.criticReview.categories, ['questionAlignment']);
+  assert.equal(calls.length, 2, 'critical first-pass failures are rejected, never rewritten');
 });
 
 test('independent critic can request one bounded repair from the specialist model', async () => {
