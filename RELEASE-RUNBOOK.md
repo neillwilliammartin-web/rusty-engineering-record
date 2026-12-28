@@ -1,3 +1,13 @@
+
+
+## 2026-12-28T23:17:02.828Z UTC — consolidated candidate reporting assertions reconciled
+
+- Separated publication success from badge verification in heartbeat reports: `publicActionsConfirmed`/`postsConfirmed` count exact public visibility, while `postsVerified` and `notificationRepliesVerified` require exact rendered green-badge proof.
+- Scheduled-wake badge metadata pending is now derived from `verificationConfirmed`, not publication confirmation. Visible content remains published and does not create a publication hold.
+- Updated reporting regressions to assert the visible notification reply as published (1) and badge-verified (0), and aligned the plain-text count assertion with the existing lowercase recorded-count label.
+- Offline challenge regression checks and first-pass writing checks passed. Prior full Source CI and fast feedback attempts were cancelled by newer exact-head updates before full suite completion; final clean runs are still required.
+- Candidate: PR #1552 only. Duplicate PR #1554 remains closed with branch retained. No merge, release marker, deployment or production write.
+
 ## 2026-12-28T23:14:01Z UTC — pre-change audit: publication evidence integration
 
 - Reviewed the exact-head full-suite failure log from PR #1552. The reserve change is already present on the consolidated branch and its regression tests now describe the four-request boundary. PR #1554 has been closed as a duplicate; PR #1552 is the sole draft candidate.
