@@ -475,8 +475,9 @@ function buildScheduledWakeSummaries(events) {
   const verificationConfirmed = (event) => hasCompleteRenderedPublicProof(
     event.details, event.details?.actionKind ?? event.details?.jobKind
   );
-  const confirmed = (event) => publicVisible(event) &&
-    (requiresPublicVerification(event) ? verificationConfirmed(event) : isFollowAction(event));
+  // Wake totals track whether the item was published, not whether a
+  // separate green badge was observed.
+  const confirmed = (event) => publicVisible(event);
   const expandedEvents = [];
   for (const event of events) {
     expandedEvents.push(event);
