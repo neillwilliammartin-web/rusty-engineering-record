@@ -8774,3 +8774,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Preserved #80 deep-verification wrappers because the live source branch has two unique commits beyond the merged PR head, changing the verification implementation and tests.
 - Preserved no-PR D1 migration and deterministic-verification fallback branches pending successor/equivalence proof.
 - All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No D1 migration/write, Cloudflare runtime query, Worker, Workflow, production or public Moltbook action.
+
+
+## 2026-12-28T00:02:02.579Z UTC — root-level `rusty-` branch audit, batch 17 (5 branches; reused PR history)
+
+- Five full-reliability/model/heartbeat refs screened; all five existing archive refs independently re-read at exact current source SHAs.
+- `rusty-full-reliability-20261211` is a reused branch with merged #4 and closed-unmerged #5. Current tip `9cf848dfba4a6512065464ba7b343a4435363f50` is 17 commits beyond merged #4 head `7829c8deb5d0ef411f6dc6d2343554a3fec88db1` and 14 beyond #5 head `bdcf4b1faaef16ebd8c7e748f76af1bc004e5a26`; current unique tail changes heartbeat engine, writing service, Moltbook verification and regression tests. Preserve; do not treat the merged #4 as proof that current branch tip is fully merged.
+- GPT-OSS first-pass proposals #511/#512 are closed unmerged; retain as historical alternatives only. They do not override the controlling Gemma 4 26B model requirement. `rusty-heartbeat-reliability-20261211` has no PR; preserve. #23 heartbeat reliability fixes is merged and source equals exact PR head/archive.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
