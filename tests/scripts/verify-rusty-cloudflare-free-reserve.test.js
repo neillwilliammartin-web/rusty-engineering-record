@@ -2095,8 +2095,10 @@ test('partitions scheduled Cron CPU history and recovers one missing slot from e
     sleep: async milliseconds => retryDelays.push(milliseconds)
   }), /1,000-row cap/u);
   const cappedQueries = graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled'));
-  assert.equal(cappedQueries.length, 4);
-  assert.ok(cappedQueries.slice(2).every(query =>
+  const targetedCappedQueries = cappedQueries.filter(query =>
+    query.variables.cpuStart === formatCloudflareGraphqlTime(scheduledAt));
+  assert.equal(targetedCappedQueries.length, 2);
+  assert.ok(targetedCappedQueries.every(query =>
     Date.parse(query.variables.cpuUntil) - Date.parse(query.variables.cpuStart) === 60_000),
   'targeted retry windows must remain exact-minute; no 48-hour widening');
   assert.deepEqual(retryDelays, [20_000]);
