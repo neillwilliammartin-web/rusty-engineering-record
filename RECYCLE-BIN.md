@@ -8908,3 +8908,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Preserved closed-unmerged #58 exact candidate promotion and #68 final budget regression. #68's non-null merge_commit_sha did not override GitHub's merged=false status.
 - Concurrent RECYCLE-BIN.md edits were refetched and retained before appending this record.
 - All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No challenge replay, candidate deployment, budget test, production or public Moltbook action.
+
+
+## 2026-12-28T00:11:06.124Z UTC — root-level `rusty-` branch audit, batch 23 (5 branches)
+
+- Five isolated smoke/allowlist/version-handshake refs screened; all five existing archive refs independently re-read at exact current source SHAs.
+- #47 isolated source allowlist and #46 manual-only/exact-commit validation workflow are merged; source equals exact PR head/archive. #51 secret-bearing Worker-version handshake is closed unmerged; preserve. No-PR `rusty-isolated-smoke-proof-20261212` and `rusty-isolated-version-handshake-final-20261212` remain protected as isolated validation evidence. Do not expose secret-bearing values or run live smoke/heartbeat tests.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
