@@ -1,3 +1,11 @@
+## 2026-12-28T23:57:22Z UTC — post visibility rule reconciled with owner's clarification
+
+- Applied the explicit owner rule to posts: an exact authoritative public-profile listing (`profileListed=true`) is sufficient evidence of publication even when the rendered posts-tab parser or green-badge parser is unavailable. Badge verification remains separate metadata.
+- The application engine and heartbeat report now use that exact public-profile listing as the publication boundary. This is not a generic API-success shortcut: a submission receipt alone, a missing remote ID, or no exact profile listing still does not prove publication.
+- Updated the engine regression to assert that an exact public profile listing with no rendered badge metadata resolves to `visible-unverified` / `visible`, rather than being treated as unpublished. The separate visible post regression continues to prove completion without resubmission.
+- Comment visibility remains based on exact thread listing, exact profile-parent relation, or an exact rendered comment card with matching remote ID. No green badge is required for publication.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook content, secrets, model assignment, resource limits, manual heartbeat, challenge replay, merge, release or deployment occurred.
+
 ## 2026-12-28T23:51:05Z UTC — post-change audit: report visibility predicate restored
 
 - Restored the report-level post visibility rule to require exact rendered public profile evidence (`profileListed`, `renderedListed`, approved rendered source). A green badge is not required for publication, but API-only listing data and badge-only observations remain insufficient.
