@@ -1956,3 +1956,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - A fresh read-only Cloudflare API response confirms the current first deployment is `a88aeabd-1398-4ce9-a708-3793adf375f2`, created `2026-12-28T00:06:36.713533Z`, with exactly one version `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8` at 100%.
 - The release #741 selector incorrectly treated `result` as an array and sorted matching entries to select the last (oldest) entry. This was an implementation defect in the new preflight, not evidence of a production state change. The fail-closed check stopped before CPU verification, upload, staging or promotion; production remains unchanged.
 - Repair plan: validate `.result.deployments` and inspect only index 0, requiring exactly one version at 100% plus a valid `created_on`; add regression tests that reject the old envelope and prevent selecting an older deployment. Keep all other release gates unchanged.
+
+
+## 2026-12-28T01:54:35.075Z — correct Cloudflare deployments list response parsing; release #741 fail-closed
+
+- Controlled release #741 stopped before upload at the read-only deployment identity gate. Exact job logs showed the D1 reserve passed; the deployment response was parsed as though `.result` were an array. Cloudflare's List Worker Deployments response nests the array at `.result.deployments`.
+- Corrected the workflow to read `.result.deployments`, select the newest deployment by `created_on`, then require exactly one version in that newest deployment with `percentage == 100`. This fails closed if the newest deployment is gradual or ambiguous; it does not silently fall back to an older full-traffic deployment. Version ID and exact creation timestamp remain required.
+- Added regression assertions for the documented response path, newest-deployment selection and exactly-one-100%-traffic-version selector. No production resource was changed; release #741 stopped before candidate upload, staging, Workflow mutation or traffic promotion.
+- Cloudflare API schema reference: List Worker Deployments response uses `result.deployments`. Exact release #741 job log showed the selector failed before the CPU verifier. Next controlled release must independently re-run all gates.
