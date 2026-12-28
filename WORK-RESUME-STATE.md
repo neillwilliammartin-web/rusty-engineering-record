@@ -1,3 +1,16 @@
+## 2026-12-28T23:08:07.616Z UTC — comment throughput root cause confirmed; consolidated candidate repair
+
+- **Production evidence:** natural heartbeat 2026-12-28 17:45 Profile B and 22:15 Profile A each completed the first comment submission/readback lane, then the next independent prepared comment was deferred before POST with `minimum-immediate-readback-reserve-unavailable`.
+- **Exact budgets:** both had `authoritative-readback` limit 7, used 3, remaining 4. The coordinator required 5 before authorising a new submission. This prevented another comment despite four requests remaining.
+- **Code path:** `src/worker/public-action-workflow-coordinator.js` sets `MINIMUM_IMMEDIATE_PUBLIC_READBACK_REQUESTS=5`. Fresh comment readback uses at most four bounded GETs with production identity configured: exact public thread read, one delayed propagation recheck, public profile-comments fallback, and public post-page fallback. The fifth-request reserve is therefore unnecessarily conservative by one and contradicts the actual bounded path.
+- **Decision:** lower only the immediate reserve to four (not the lane limit), preserving all existing GET-only fallbacks and the 7-request Free-plan ceiling. Add regression tests proving remaining 4 permits the next comment and remaining 3 still blocks it.
+- **Additional consistency repair:** treat exact public visibility without a green badge as published throughout reused-reservation and legacy readback paths; never re-open already-visible work solely for a badge. No resubmission.
+- **Unchanged safeguards:** two comment slots/drafts per heartbeat, no more than three public writes, 21-second gap, shared 50/day ledger, Profile B comment/reply-only permissions, first-pass challenge handling, no challenge replay, and no increase to Cloudflare quotas.
+- **No production changes:** this is a candidate-only code/test change. No live Worker action, D1 write, synthetic heartbeat, or manual trigger.
+- **Next:** patch source and focused regression tests, run exact-head CI/offline tests and inspect the diff before any merge/deploy decision.
+
+---
+
 # Current resume checkpoint — 2026-12-28T02:42:53.136Z
 
 - Release #746 failed closed at the same 27 December 07:45 UTC Cron CPU slot. The bounded 48-hour scheduledDatetime query returned 95 valid Rusty rows but not the missing slot; exact-minute attempts 1 and 3 returned zero. All API responses were DYNAMIC.
