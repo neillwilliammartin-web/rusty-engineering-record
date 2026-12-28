@@ -1,3 +1,11 @@
+## 2026-12-28T23:17:33.384Z UTC — add positive control for verified notification reply metric
+
+- **Reason:** the prior regression proves a visible reply without a rendered badge is published but not verified. Add the complementary positive control to ensure a reply with an exact matching rendered green badge increments both publication and verified counts.
+- **Scope:** test-only change in `tests/unit/heartbeat-reporting.test.js`; require exact remote comment ID, exact thread listing, allowed rendered-readback source, and matching badge comment ID.
+- **Safety:** no source runtime behaviour, live request, public action, or production state changes.
+
+---
+
 ## 2026-12-28T23:17:02.828Z UTC — reporting assertions aligned; consolidated candidate awaiting clean final CI
 
 - Corrected `postsVerified` to require exact rendered green-badge evidence; `postsConfirmed` remains exact public visibility/publication.
