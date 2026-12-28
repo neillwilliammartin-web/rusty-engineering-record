@@ -2058,3 +2058,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 - The offline CPU profile workflow did not trigger for the initial candidate because its pull_request path list omitted the D1 reserve verifier and its dedicated test file. Added both exact paths and a regression assertion so this class of release-gate change always receives the required offline CPU profile before merge.
 - This is a CI trigger correction only; it does not change the production Worker, CPU thresholds, 96/96 completeness, D1/Free reserves, retry count or release procedure.
+
+
+## 2026-12-28T02:27:45.321Z — harden datetime fallback against malformed and out-of-minute Rusty rows
+
+- PR #1529 now validates every returned Rusty row has a parseable `scheduledDatetime`; malformed Rusty timestamps fail closed rather than being ignored while another row is accepted.
+- On the middle `datetime_geq/lt` fallback only, every Rusty row whose `scheduledDatetime` is the missing minute must also have a parseable `datetime` in that same minute. A wrong-minute or malformed invocation timestamp fails closed immediately; attempts 1 and 3 retain scheduledDatetime semantics for delayed invocations.
+- Regression tests cover fallback recovery with unrelated Workers present, foreign-only fallback followed by third-attempt recovery, malformed scheduledDatetime, datetime outside the exact invocation minute, duplicate rows and the 1,000-row truncation cap. The offline CPU profile trigger added by this PR remains enabled for reserve-verifier/test changes.
+- No extra query, no broader lookup, no change to 96/96, no retry-budget change, no cache-gate weakening and no production action.

@@ -644,15 +644,26 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountI
       const validTimestampCount = workerGroups.filter(group =>
         Number.isFinite(Date.parse(group?.scheduledDatetime ?? ''))
       ).length;
-      const matches = workerGroups.filter(group => {
+      requireCondition(validTimestampCount === workerGroups.length,
+        `Targeted Cloudflare CPU lookup for ${new Date(scheduledAt).toISOString()} returned Rusty rows with invalid scheduledDatetime; release fails closed.`);
+      const exactScheduledMinuteRows = workerGroups.filter(group => {
         const timestamp = Date.parse(group?.scheduledDatetime ?? '');
         return Number.isFinite(timestamp) && Math.floor(timestamp / 60_000) === slot;
       });
+      if (attempt === 2) {
+        const invalidDatetimeRows = exactScheduledMinuteRows.filter(group => {
+          const timestamp = Date.parse(group?.datetime ?? '');
+          return !Number.isFinite(timestamp) || Math.floor(timestamp / 60_000) !== slot;
+        });
+        requireCondition(invalidDatetimeRows.length === 0,
+          `Targeted Cloudflare datetime fallback for ${new Date(scheduledAt).toISOString()} returned Rusty rows outside the exact invocation minute; release fails closed.`);
+      }
+      const matches = exactScheduledMinuteRows;
       console.info(
         `[rusty-release] targeted scheduled CPU lookup for ${new Date(scheduledAt).toISOString()} attempt ${attempt}/${maxTargetedAttempts} (${queryFilter} filter): ${matches.length}/1 exact Rusty matches (${workerGroups.length} Rusty rows returned; ${validTimestampCount} valid scheduled timestamps; returned slots [${summarizeTargetedScheduledSlots(workerGroups)}]; query window [${lookupStart}, ${lookupUntil})).`
       );
       requireCondition(matches.length <= 1,
-        `Targeted Cloudflare CPU lookup for missing slot ${new Date(scheduledAt).toISOString()} returned ${matches.length} matching actual records; exactly one is required.`);
+        `Targeted Cloudflare CPU lookup for missing slot ${new Date(scheduledAt).toISOString()} returned ${matches.length} matching Rusty records; exactly one is required.`);
       if (matches.length === 1) {
         recovered = matches[0];
         break;

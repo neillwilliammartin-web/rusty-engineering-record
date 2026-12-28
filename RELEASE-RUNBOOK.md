@@ -566,3 +566,8 @@ Changes to `scripts/verify-rusty-d1-free-reserve.mjs` or `tests/scripts/verify-r
 
 ---
 
+
+
+### Additional fail-closed checks for the datetime fallback
+
+Every Rusty row returned by a targeted lookup must have a parseable `scheduledDatetime`. On attempt 2 only, any Rusty row whose scheduled timestamp is the missing minute must also have a parseable `datetime` in that same minute; otherwise the fallback response is inconsistent and the release fails closed. Attempts 1 and 3 do not require `datetime` to match the scheduled minute because delayed invocations can legitimately have different timestamps. Unrelated Workers are excluded by exact local `scriptName` matching. Preserve the 1,000-row cap, duplicate detection and existing full evaluator.

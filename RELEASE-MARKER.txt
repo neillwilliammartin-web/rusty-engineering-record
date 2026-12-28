@@ -577,3 +577,8 @@ The offline CPU profile workflow now triggers when the Cloudflare D1 reserve ver
 
 ---
 
+
+
+## 2026-12-28T02:27:45.321Z — PR #1529 fallback hardening
+
+The exact-minute `datetime` fallback must locally validate the exact Rusty Worker, exact scheduled minute and exact invocation minute. All returned Rusty scheduled timestamps must be parseable. Wrong-minute/malformed timestamps, duplicates or 1,000-row truncation fail closed. Attempts 1 and 3 remain scheduledDatetime queries; attempt 2 remains the single datetime fallback. The 96/96 gate, three attempts, cache bypass, offline CPU profile, Free/D1 reserves and all controlled-release safeguards remain unchanged.

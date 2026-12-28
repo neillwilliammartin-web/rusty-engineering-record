@@ -1822,7 +1822,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     [cpuStart, midpoint],
     [midpoint, cpuUntil]
   ]);
-  assert.deepEqual(retryDelays, []);
+  assert.deepEqual(retryDelays, [20_000, 20_000], 'foreign-only fallback does not satisfy the slot; the third scheduledDatetime read recovers it');
   assert.equal(result.scheduledCpuSampleCount, 96);
   assert.equal(result.scheduledCpuBaselineSampleCount, 96);
 
@@ -1853,12 +1853,13 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
+  const foreignWorker = { ...fullCpuGroups[7], scriptName: 'unrelated-worker', scheduledDatetime: 'not-a-date' };
   const recoveredAfterRetry = await runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
     fetchImpl: makeFetch({
       omitSlotMinute: missingSlotMinute,
-      targetedResponsesByAttempt: [[], [fullCpuGroups[7]]]
+      targetedResponsesByAttempt: [[], [foreignWorker, fullCpuGroups[7]]]
     }),
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
@@ -1868,6 +1869,40 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   assert.ok(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled'))
     .every(query => /orderBy: \[datetime_ASC\]/u.test(query.query)));
   assert.deepEqual(retryDelays, [20_000]);
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  const wrongDatetimeRow = {
+    ...fullCpuGroups[7],
+    datetime: new Date((missingSlotMinute + 1) * 60_000).toISOString()
+  };
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], [wrongDatetimeRow]]
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), /outside the exact invocation minute/u);
+  assert.deepEqual(retryDelays, [20_000],
+    'a Rusty row returned by the datetime fallback outside that exact minute fails closed');
+
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  const malformedRustyRow = { ...fullCpuGroups[7], scheduledDatetime: 'not-a-date' };
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], [fullCpuGroups[7], malformedRustyRow]]
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), /invalid scheduledDatetime/u);
+  assert.deepEqual(retryDelays, [20_000],
+    'a malformed Rusty scheduled timestamp cannot be ignored in favour of another row');
 
   const retryTargetedQueries = graphqlQueries.filter(query =>
     query.query.includes('workersInvocationsScheduled') &&
@@ -1882,13 +1917,12 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
-  const foreignWorker = { ...fullCpuGroups[7], scriptName: 'unrelated-worker' };
   const recoveredWithForeign = await runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
     fetchImpl: makeFetch({
       omitSlotMinute: missingSlotMinute,
-      targetedResponsesByAttempt: [[foreignWorker, fullCpuGroups[7]]]
+      targetedResponsesByAttempt: [[], [foreignWorker], [fullCpuGroups[7]]]
     }),
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
@@ -1942,7 +1976,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     fetchImpl: makeFetch({ omitSlotMinute: missingSlotMinute, duplicateTarget: true }),
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
-  }), /returned 2 matching actual records/u);
+  }), /returned 2 matching Rusty records/u);
   assert.deepEqual(retryDelays, []);
 
   graphqlQueries.length = 0;

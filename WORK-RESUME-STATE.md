@@ -1,4 +1,12 @@
-# Current resume checkpoint — 2026-12-28T02:25:05.024Z
+# Current resume checkpoint — 2026-12-28T02:27:45.321Z
+
+- PR #1529 is the sole candidate. Its middle exact-minute `datetime` fallback now locally validates exact `scriptName`, exact scheduled minute, and exact invocation minute. Every returned Rusty row must have a parseable `scheduledDatetime`; malformed values fail closed.
+- Attempts 1 and 3 remain `scheduledDatetime` queries; attempt 2 remains one `datetime_geq/lt` query without server-side Worker filter. Three total attempts remain 20 seconds apart. The 96/96 partitions, 1,000-row cap, duplicate checks and full Worker/status/Cron/time/CPU validation are unchanged.
+- Tests cover fallback success with unrelated Workers, foreign-only fallback followed by third-attempt recovery, malformed scheduled timestamps, wrong-minute invocation timestamps, duplicates and the 1,000-row cap. Offline CPU profile workflow is included for these verifier/test changes.
+- Exact-head Source CI, fast feedback, first-pass writing and offline CPU profile must pass before merge. The marker triggers only the existing guarded release after owner merge.
+- Production remains v479 / 100%. No manual dispatch, direct upload, broad Observability fallback, connector-result substitution, D1/KV write/migration, Workflow/Cron mutation, heartbeat replay or public Moltbook action.
+
+---
 
 - Added the D1 reserve verifier and dedicated reserve test file to the offline CPU profile workflow's pull_request path list. Added a regression test for those triggers. This ensures the exact-head offline CPU profile runs before merge for this release-gate change.
 - The candidate retains the bounded attempt-2 datetime fallback, local exact Rusty/scheduled-slot verification, 1,000-row fail-closed cap, and unchanged 96/96 + three attempts/20-second spacing.
