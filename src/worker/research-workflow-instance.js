@@ -1405,8 +1405,9 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
     ? renderedBadgeVerified && rawVerificationStatus === 'verified'
       ? 'verified' : publicReadbackVisible ? 'unverified' : 'unknown'
     : rawVerificationStatus;
+  // Exact public listing is publication success; badge quality is reported separately.
   const normalizedPublicReadbackStatus = publicReadbackVisible
-    ? badgeRequired && publicVerificationStatus !== 'verified' ? 'visible-unverified' : 'visible'
+    ? 'visible'
     : ['visible', 'visible-unverified'].includes(publicReadbackStatus) ? 'unavailable' : publicReadbackStatus;
   return Object.freeze({
     actionId,
