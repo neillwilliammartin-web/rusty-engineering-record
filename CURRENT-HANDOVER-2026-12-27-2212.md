@@ -2781,3 +2781,21 @@ Continue root-level `rusty-` after `rusty-live-release-workflow-20261211` with t
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-manual-production-release-20261211` with the next five refs. In parallel, wait for the genuine 00:45Z scheduled heartbeat before checking rendered Moltbook public readback and the green Verified badge. Keep the release marked RELEASED / operational acceptance pending until that evidence exists. No runtime or public actions in branch cleanup.
+
+
+## 2026-12-28T00:27:13.553Z UTC — root-level rusty- branch cleanup continuation, batches 20–28
+
+- Batch 20: #120 single-backslash regression, #630 stale cursor expiry and #777 force-product cue merged/exact; preserve closed-unmerged #58 candidate promotion and #68 budget regression.
+- Batch 21: preserve closed-unmerged #651/#656 release candidates and #644 first-pass contract; #90 solver normalization merged/exact; #659 merged but current tip has one unique research-cycle commit beyond PR head.
+- Batch 22: #616 current-base, #668 editorial alignment and #627 final brief merged/exact; preserve closed-unmerged #649 notification-verified and #642 notification-writing.
+- Batch 23: preserve closed-unmerged #645 notification-writing CI, #516 first-pass release and #662 release-fix; #575 reliability merged/exact; no-PR release-candidate-v2 retained.
+- Batch 24: #600 candidate-final merged and supersedes #599 at identical head; preserve closed-unmerged #506/#508, #592/#593 and #596 writing variants.
+- Batch 25: #599 explicitly superseded by #600; preserve closed-unmerged #594/#598/#597/#640. #598/#597/#640 each carry unique current-tip code/test commits beyond their PR heads.
+- Batch 26: #100 five-comment cap merged historical-only; #94 model branch merged but current tip has 13 unique commits beyond PR head; preserve #595/#615/#849 closed-unmerged.
+- Batch 27: #631 free-subrequest branch merged but current tip has five unique commits; preserve #586 closed-unmerged; preserve #4/#5 full-reliability history and its 17-commit current tail; preserve #511/#512 GPT-OSS proposals as historical-only and not approved.
+- Batch 28: #23 reliability-fixes and #17 heartbeat-split merged/exact; preserve no-PR heartbeat reliability and closed-unmerged #209. Heartbeat-starvation branch has eight commits beyond merged #16, eleven beyond #15; #25 closed-unmerged at current tip. Preserve all unique workflow/heartbeat/D1/worker/test work.
+- RECYCLE-BIN.md latest verified post-action commit: 5457ebb77f2c86c5c204d73ec13e652d9ce2cba1. No new archive refs or original-ref changes; no synthetic heartbeat, model switch, production, Cloudflare, D1/KV, Worker/Workflow or public Moltbook action.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-heartbeat-starvation-fix-20261211` with `rusty-heartbeat-timetable-20261211`, `rusty-heartbeat-watchdog-20261217`, `rusty-held-listing-test-fix-20261213`, `rusty-held-post-intent-gate-20261213` and `rusty-held-post-intent-gate-final-20261213`. Preserve all watchdog/heartbeat and held-post safety histories; do not run a watchdog or synthetic heartbeat.
