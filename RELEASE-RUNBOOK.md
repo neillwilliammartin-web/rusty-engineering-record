@@ -1,3 +1,14 @@
+## 2026-12-28T23:57:08.623Z UTC — post-change audit: recovery and publication-status corrections
+
+- Updated `src/application/community-action-executor.js` in commit `c45a479b51cdc39772580202d8cc5634d6cff1ab`: both reused-reservation and fresh action paths now derive comment badge status from the exact remote comment ID and rendered green badge. The normal result returns the derived status rather than raw provider metadata.
+- Updated `src/persistence/d1-heartbeat-runtime.js` in commit `b5737f0dc6e8cdbd639203a4b1863e56b9ef902d`: stale posts/comments without exact public listing proof are now unavailable/uncertain, not visible-unverified. Exact rendered post and exact comment listing/card proof remain published without a badge.
+- Updated `src/worker/research-workflow-instance.js` in commit `bd1328e0ce39050e3d402cd331b0919a49116a71`: exact public comment listing is reported as visible/published while badge quality remains separately unverified.
+- Updated offline fixtures: public read allowlist includes `getPublicPostsOnce` and `searchOnce` (`e8f91ad16958c0027680c92678c14e61211d393b`); Profile B discovery fixtures now prove selected-community question admission and one-request protected-feed behaviour (`f1a018a0bfacb70fcc816772accb4677dff36fe2`). The in-memory D1 runtime fixture applies migrations 0007–0009 in commit `442efd0a8985fe686c87f8bcc3d7b8f30f15d9df`.
+- Validation for final candidate head `f1a018a0bfacb70fcc816772accb4677dff36fe2`: first-pass writing passed; offline challenge/verification regressions passed; Source CI, offline CPU profile and fast PR feedback are running. No final pass is claimed until those runs finish.
+- No production Worker/Workflow/Cron, D1/KV data or migration, Moltbook public content, secrets, model, quota, manual heartbeat, challenge, merge or deployment changed.
+
+---
+
 ## 2026-12-28T23:56:05.977Z UTC — pre-fix audit: remaining exact-head recovery regressions
 
 - Latest candidate head at audit start: `af0fc30e6ab4f9944875e75e95adf1ad4ae3385f`. Offline CPU profile run `52412360130` on this candidate failed 2 of 144 tests; both are in `tests/unit/heartbeat-engine.test.js` (bounded joined-thread recovery and completed uncertain joined-discussion recovery). CPU profile generation/upload itself completed; benchmark comparisons were skipped because the test stage failed.
