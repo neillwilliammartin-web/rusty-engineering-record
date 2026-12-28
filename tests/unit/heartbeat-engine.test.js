@@ -331,7 +331,7 @@ test('legacy public submission refuses transport when preparation cannot be clai
   assert.equal(submissions, 0);
 });
 
-test('Workflow readback refuses to count an API-only post listing as a verified public success', async () => {
+test('Workflow readback refuses to count an API-only post listing as public visibility', async () => {
   const intent = {
     id: 'workflow-api-only-post',
     idempotencyKey: 'moltbook:workflow-api-only-post',
@@ -358,7 +358,8 @@ test('Workflow readback refuses to count an API-only post listing as a verified 
     platform, intent, submissionResult: { remoteId: 'api-only-remote-post' },
     transportOutcome: 'accepted', nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
-  assert.equal(observed.publicReadback, 'visible-unverified');
+  assert.equal(observed.publicReadback, 'unavailable');
+  assert.equal(observed.resolution.state, 'uncertain');
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.found, false);
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, false);
 });
@@ -2989,7 +2990,9 @@ test('a public post visible without a green badge is completed and never resubmi
   h.ports.platform.readPublic = async (_actionId, _intent, submission) => ({
     available: true, visible: true, verified: false,
     remoteId: submission.remoteId, verificationStatus: 'pending',
-    evidence: 'public-profile-post-visible-but-verification-not-confirmed'
+    profileListed: true, renderedListed: true,
+    profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
+    evidence: 'rendered-public-profile-post-visible-but-verification-not-confirmed'
   });
   const result = await engine.runHeartbeat({
     runId: 'run-visible-unverified',
