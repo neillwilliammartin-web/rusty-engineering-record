@@ -3454,7 +3454,11 @@ export async function runHeartbeat(input, ports) {
       previousOutcome.publicReadbackEvidence?.readbackAt ?? now
     );
     return finish(input, ports, now, 'processed', {
-      job: completed, resolution: previousOutcome.resolution, publicWrites: 0,
+      job: completed, resolution: previousOutcome.resolution,
+      publicReadback: previousOutcome.publicReadback,
+      publicVerificationStatus: previousOutcome.publicReadbackEvidence?.verificationStatus ?? 'unknown',
+      publicReadbackEvidence: previousOutcome.publicReadbackEvidence ?? null,
+      publicWrites: 0,
       ...(writingQualityExampleSaved === null ? {} : { writingQualityExampleSaved })
     });
   }
