@@ -2652,3 +2652,16 @@ Continue residual root-level namespaces not yet audited, starting with `rusty-` 
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-inbox-pagination-overlay-20261211` with the next five live refs; continue to protect inbox and recovery history until exact equivalence is demonstrated.
+
+
+## 2026-12-28T00:08:20.561Z UTC — root-level rusty- branch cleanup continuation, batches 16–19
+
+- Batch 16: #625 discussion-context isolation merged/exact. Preserve #769/#774 closed-unmerged repair variants; #774 is four commits ahead of #769. Preserve #771/#773 closed-unmerged; their source branches share one current tip and exact shared archive; #771's PR head is one commit behind.
+- Batch 17: #776 prompt-scope repair merged/exact. Preserve #770 final-CI branch with two unique commits beyond closed PR head; preserve #768 rebased, #772 tested and #624 source-isolation closed-unmerged branches. Five exact source/archive pairs.
+- Batch 18: #207 docs checkpoint, #620 draft diagnostics and #621 rebased diagnostics merged/exact. Preserve #30 draft benchmark and #622 draft-failure diagnostics closed-unmerged. Five exact source/archive pairs.
+- Batch 19: draft-failure-persistence-v2 points to exact #621 merge commit; #103 live editorial gate and #675 error reporting merged/exact. Preserve #97 editorial branch's eight-commit unique tail beyond merged PR head and #210 prompt recovery closed-unmerged. Five exact source/archive pairs.
+- RECYCLE-BIN.md latest post-action record verified: b1f2141807e72a46438bcab5bc9d9abcafd31b65. No new archive refs or original-ref changes; no synthetic benchmark, draft replay, production or public Moltbook action.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-error-reporting-20261217` with `rusty-exact-candidate-promotion-20261212`, `rusty-exact-single-backslash-regression-20261212`, `rusty-expire-stale-notification-cursors-20261217`, `rusty-explicit-force-product-cue-20261218`, and `rusty-final-budget-regression-20261212`. Preserve force-safety and budget regression work unless merged successors with no unique tails are proven.
