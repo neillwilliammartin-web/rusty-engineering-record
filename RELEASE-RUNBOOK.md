@@ -1,3 +1,10 @@
+## 2026-12-28T23:58:56.142Z — post-change audit: joined-thread readback fixtures use current durable contracts
+
+- Updated the two joined-thread readback regressions to model the heartbeat's durable job refresh through `listOpenJobs`. The fixtures also expose the bulk action-state lookup used by the current engine path.
+- Replaced the legacy `reserved` status in the held-recovery fixture with the D1-supported `pending` status. No production readback lane, two-request cap, comment limit, or public-action logic changed.
+- The CPU profile failure was isolated to the old fixtures' incomplete durable-state model and unsupported reservation status. Re-run the exact candidate suite before considering the consolidated PR ready.
+- No live heartbeat, Moltbook request, challenge, public write, production D1/KV mutation, merge or deployment.
+
 ## 2026-12-28T23:58:38.913Z UTC — post-fix audit: publication and badge metrics separated
 
 - Reporting-only correction committed to PR #1552 at `84be93227d280411530a14b148eca75fc048f3bd` after pre-fix audit `5fa13a5dc7e99d09c049c79c77df5e2fcbb6f690`.
