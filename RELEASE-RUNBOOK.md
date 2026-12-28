@@ -1,4 +1,13 @@
 
+## 2026-12-28T09:59:26Z UTC — release #753 stopped on post-activation Workflow failure event
+
+- Release run #753 (commit 68a2dc1dc6029482977cffb86f963d339192bcce) passed exact-source authorization, artifact and offline-proof checks, production/staging dry-runs, no-D1-migration checks, no-production-D1-modification checks, and account-wide D1 reserve checks. The final Cloudflare Free/CPU gate stopped before any Worker upload or staging.
+- The exact 2026-12-28 07:45 Workflow error was independently verified by the Cloudflare instance API and the new exact historical allowlist, but the CPU acceptance path separately treats every post-activation WORKFLOW_FAILURE event as fatal. The instance started after the current production Worker deployment at 2026-12-28T00:06:36.713533Z, so the existing pre-activation-only rule correctly blocked it.
+- Source diagnosis: this is the same exact Profile B coordinator permission-guard incident fixed by PR #1546. The heartbeat engine allows existing GET-only recovery of any action kind, while the coordinator had rejected that zero-write readback. The exact failed step and metadata are recorded; no general failure suppression is justified.
+- Follow-up repair: add an explicit allowPostActivation flag only to this exact incident after the PR #1546 source repair. The CPU gate may exclude only that exact verified instance from successful CPU samples, while still requiring its exact WORKFLOW_FAILURE event and exact API metadata. The instance remains counted at the full 49-step ceiling in the daily Free-plan projection. All other unverified or post-activation failures continue to fail closed.
+- Production remains on Worker version b75dd955-5dd4-4c11-a63c-b98dedd2f7e8 at 100% traffic. No candidate upload, staging activation, production Workflow mutation, D1/KV write, public Moltbook action, synthetic heartbeat, manual Workflow dispatch, quota increase or manual rollback was performed.
+
+
 ## 2026-12-28T09:49:33Z UTC — release #752 stopped before staging; Profile B recovery guard investigation
 
 - Controlled release #752 (commit e9f3ba9ebe5001e5a2b25703e4977f867f37eab1) stopped at the account-wide Free/CPU/Workflow reserve gate. D1 account usage and protected read/write/storage reserves passed. No candidate upload, staging activation, Workflow resource creation or production promotion ran.
