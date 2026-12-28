@@ -5024,6 +5024,41 @@ test('previous-day scheduled-post jobs expire instead of being backfilled on an 
   assert.equal(h.storage.jobs.some(job => job.reason === 'scheduled-post-next-day-recovery-ready'), false);
 });
 
+test('previous-day legacy scheduled-post jobs without postSlotKey expire instead of being backfilled', async () => {
+  const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const now = '2026-12-16T02:45:00.000Z';
+  const slot = createDailyPostSlots('2026-12-15')[0];
+  const legacy = createJob({
+    id: 'scheduled-post:' + slot.key,
+    idempotencyKey: 'legacy-post-slot:' + slot.key,
+    priority: 1,
+    state: 'queued',
+    reason: 'prepared-action-not-started-retry',
+    nextAttemptAt: null,
+    kind: 'post',
+    sourceId: slot.key,
+    payload: { postSlotName: slot.name },
+    scheduledAt: slot.scheduledAtUtc,
+    createdAt: slot.scheduledAtUtc
+  });
+  const h = createHarness({ now });
+  const result = await engine.runHeartbeat({
+    runId: 'previous-day-legacy-post-no-backfill',
+    leaseMs: 60_000,
+    jobs: [legacy],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, h.ports);
+
+  const expired = h.storage.jobs.find(job => job.id === legacy.id);
+  assert.equal(expired.state, 'held');
+  assert.equal(expired.reason, 'scheduled-post-slot-expired');
+  assert.equal(expired.nextAttemptAt, null);
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.storage.intents.length, 0);
+  assert.equal(result.publicWrites, 0);
+});
+
 test('a stale held scheduled post with a saved public intent is never expired or redrafted', async () => {
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
   const now = '2026-12-16T00:15:00.000Z';
@@ -5038,7 +5073,7 @@ test('a stale held scheduled post with a saved public intent is never expired or
     nextAttemptAt: null,
     kind: 'post',
     sourceId: slot.key,
-    payload: { postSlotName: slot.name, postSlotKey: slot.key, text: 'The original saved public post.' },
+    payload: { postSlotName: slot.name, text: 'The original saved public post.' },
     scheduledAt: slot.scheduledAtUtc,
     createdAt: slot.scheduledAtUtc
   });

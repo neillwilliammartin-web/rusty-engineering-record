@@ -779,8 +779,9 @@ async function expireStaleScheduledPosts(input, ports, now) {
     const queuedOrDeferred = ['queued', 'deferred'].includes(candidate.state);
     const heldForReadback = candidate.state === 'held' &&
       READBACK_HELD_POST_EXPIRY_REASONS.has(candidate.reason);
-    if (candidate.kind !== 'post' || !candidate.payload?.postSlotKey ||
-        (!queuedOrDeferred && !heldForReadback)) continue;
+    if (candidate.kind !== 'post' || (!queuedOrDeferred && !heldForReadback)) continue;
+    const postSlotKey = typeof candidate.payload?.postSlotKey === 'string'
+      ? candidate.payload.postSlotKey : null;
     const hasPriorEditorialRejection = candidate.reason === 'ai-post-writing-quality-repair-retry' ||
       candidate.reason === 'ai-post-draft-repair-retry' ||
       candidate.reason === 'scheduled-post-editorial-recovery-ready' ||
@@ -838,8 +839,17 @@ async function expireStaleScheduledPosts(input, ports, now) {
       }
     }
     if (!scheduledLondonDate) {
-      const keyDate = /^(\\d{4}-\\d{2}-\\d{2}):/.exec(candidate.payload.postSlotKey)?.[1];
-      if (keyDate && Number.isFinite(Date.parse(keyDate + 'T12:00:00Z'))) scheduledLondonDate = keyDate;
+      // Legacy scheduled-post jobs may predate payload.postSlotKey. Recover
+      // their London slot date from durable source/id rather than allowing an
+      // old queued job to be backfilled into a later day's heartbeat.
+      for (const identity of [postSlotKey, candidate.sourceId, candidate.id]) {
+        if (typeof identity !== 'string') continue;
+        const keyDate = /(?:^|:)([0-9]{4}-[0-9]{2}-[0-9]{2})(?=:|$)/.exec(identity)?.[1];
+        if (keyDate && Number.isFinite(Date.parse(keyDate + 'T12:00:00Z'))) {
+          scheduledLondonDate = keyDate;
+          break;
+        }
+      }
     }
     if (!scheduledLondonDate || scheduledLondonDate >= todayLondon) continue;
 
@@ -854,7 +864,8 @@ async function expireStaleScheduledPosts(input, ports, now) {
       continue;
     }
     if (savedIntent) continue;
-    if (await preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs, savedIntent)) continue;
+    if (postSlotKey &&
+        await preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs, savedIntent)) continue;
 
     const expiredPayload = {
       ...(candidate.payload ?? {}),
