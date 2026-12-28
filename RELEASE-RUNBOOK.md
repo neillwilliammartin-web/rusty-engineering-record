@@ -1,3 +1,11 @@
+## 2026-12-29T00:16:08Z UTC — terminal uncertain stale recovery regression added
+
+- Updated the API-only stale-post regression to use a terminal `held` job with an uncertain saved outcome but no saved public-readback evidence and no community reservation.
+- The test now proves the bounded selector performs exactly one GET-only readback, rejects the API-only profile record as public visibility, persists explicit `unavailable` evidence, keeps the job held, makes zero public writes, and does not repeat the GET on the next stale wake.
+- This covers the source fix already present in `d1-heartbeat-runtime.js`: terminal uncertain actions without saved readback evidence are eligible for one bounded recovery GET independent of community-reservation state. Saved evidence prevents repeated GETs.
+- Two-action-per-wake recovery bound, reservation ordering, exact rendered post visibility, comment thread/card visibility, no-resubmit policy, Cloudflare Free limits and daily publication caps remain unchanged.
+- No production Worker/Workflow/Cron, D1/KV data, Moltbook content, secrets, model assignment, resource limit, manual heartbeat, challenge replay, merge, release or deployment occurred.
+
 ## 2026-12-29T00:07:10Z UTC — post-change audit: first stale GET is now scheduled for terminal uncertain jobs
 
 - Expanded the bounded stale-recovery selector so any terminal uncertain action with no saved public readback evidence is eligible for one GET-only reconciliation, even if it has no open community reservation.
