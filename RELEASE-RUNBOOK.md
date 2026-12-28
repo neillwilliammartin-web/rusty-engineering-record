@@ -1,3 +1,10 @@
+## 2026-12-29T00:11:00Z UTC — post-change audit: comment badge identity separated from publication
+
+- Updated the community-action executor to report a comment as `verified` only when the rendered green badge is found, marked verified, and its comment ID exactly matches the readback's remote comment ID.
+- An exact rendered comment card or exact public thread/profile-parent listing still proves publication even if the badge is absent or belongs to another comment. In those cases the public readback is `visible` and the separate verification status is `unverified`.
+- Updated regressions for exact rendered-card visibility, mismatched badge ID, and a publicly listed comment without a green badge. Existing page-only/unlisted safeguards remain in the engine, Workflow and readback tests.
+- No public action, live challenge, D1/KV production write, Worker/Workflow/Cron change or deployment occurred.
+
 ## 2026-12-29T00:18:20Z UTC — pre-change audit: D1 stale inspection omits terminal held jobs without reservations
 
 - The new regression on the current candidate failed with `heldActions=[]`: the runtime selector now includes terminal uncertain jobs without saved readback evidence, but `repository.inspectStaleRun` never returns a terminal held job unless it is also referenced by a running job, an open reservation, or a recent queued/deferred intent.
