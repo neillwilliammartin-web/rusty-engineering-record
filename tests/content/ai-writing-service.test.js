@@ -2881,6 +2881,7 @@ test('initial-discussion critic receives the complete first draft and useful thr
   const firstPrompt = calls[0].input.messages[0].content;
   assert.match(firstPrompt, /never end on a dangling connector or preposition/i);
   assert.match(firstPrompt, /complete the final thought/i, 'the compact fallback must retain the completion guard');
+  assert.match(firstPrompt, /finish with terminal punctuation/i, 'the compact fallback must retain the final punctuation requirement');
   const criticBrief = JSON.parse(calls[1].input.messages[1].content);
   assert.equal(criticBrief.draft, draft, 'the critic must receive the whole candidate, not its first 100 characters');
   assert.ok(criticBrief.discussion.includes(question), 'the critic must receive the complete final question and useful source context');
