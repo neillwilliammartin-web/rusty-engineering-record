@@ -1,3 +1,15 @@
+## 2026-12-28T13:45:33.496Z UTC — PR #1552 expanded candidate validation failure; exact-visibility boundary correction
+
+- PR #1552 head at review: `2edc901534547aa0bbbe9358913596f2f5f9156`; base `477cd570ab7cd3fef726ff2b5001d549b0f6e572`. This branch now includes the deferred-checkpoint fix plus separate publication/verification handling and first-pass-only challenge safeguards.
+- Source CI [52306632772](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52306632772) FAILED in the full suite; fast feedback [52306632713](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52306632713) FAILED on the same four assertions. First-pass writing [52306632690](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52306632690), offline CPU profile [52306632743](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52306632743), and offline verification [52306632779](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52306632779) passed.
+- The failing fixtures used API-level `visible=true` without exact public listing evidence, while the updated domain resolver correctly treats `visible-unverified` as publication success. The caller currently emits `visible-unverified` too broadly. This is a genuine evidence-classification gap: API-visible alone is not exact public visibility.
+- **Required correction:** emit `visible-unverified` only when exact public listing evidence exists (post: profile-listed plus rendered-listed from an accepted public profile source; comment: exact thread listing or profile listing with parent relation). If the API says visible but exact listing is absent, preserve `available/visible` metadata but classify public readback as unavailable/uncertain and keep recovery GET-only. If exact listing exists without a green badge, count publication as successful while keeping badge metadata unverified and excluding it from positive-example capture.
+- Update regression fixtures to cover both sides: exact public listing + missing badge => publication completed, verification metadata unverified; API-visible without exact listing => uncertain/GET-only, no acknowledgement or resend. Keep one-use challenge failure as immediate abandonment with zero answer retry.
+- PR #1553 is a three-file checkpoint-only subset; it remains open temporarily while #1552 is corrected. No PR closed yet.
+- No production state, public write, challenge replay, manual trigger, D1/KV mutation, merge or deployment.
+
+---
+
 ## 2026-12-28T13:36:09.991Z UTC — PR #1552 exact-head validation passed (no release action)
 
 - **Exact PR head:** `e3992234bb3867ebeb7fd0895412dc019f287f56`; base `rusty-production-release-20261211` at `477cd570ab7cd3fef726ff2b5001d549b0f6e572`.
