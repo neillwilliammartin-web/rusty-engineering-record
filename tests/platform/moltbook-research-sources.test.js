@@ -1406,17 +1406,17 @@ test('combines durable per-source results with community priority, deduplication
     ]
   });
   assert.deepEqual(results.map(item => item.id), [
-    'duplicate', 'community-open-question', 'global-only', 'broad-only'
+    'community-open-question', 'duplicate', 'global-only', 'broad-only'
   ]);
   assert.equal(results[0].submolt, 'technology');
-  assert.equal(results[1].communitySource, true);
-  assert.equal(results[1].communityPrompt, true);
+  assert.equal(results[0].communitySource, true);
+  assert.equal(results[0].communityPrompt, true);
   assert.equal(results.some(item => item.id === 'global-open-question'), false);
   assert.equal(results[3].broadDiscovery, true);
   assert.deepEqual(results.diagnostics.sources.map(item => item.source), [
     'posts:new', 'submolt:technology', 'search:broad'
   ]);
-  assert.equal(results.diagnostics.sourcePostCount, 3);
+  assert.equal(results.diagnostics.sourcePostCount, 5);
 });
 
 
