@@ -1934,3 +1934,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 ## 2026-12-28T01:40:30Z — explicit owner approval for protected release-workflow policy change
 
 - The owner explicitly approved Option A in conversation. The PR title is being marked with the repository's required `[Owner-approved release lifecycle]` prefix so the protected-workflow parity guard can recognize this single authorized change. This is an approval signal, not a bypass: exact-head CI, offline CPU profile, all other gates and the normal controlled release remain mandatory.
+
+
+## 2026-12-28T01:50:06Z — repair the exact-head activation timestamp regression assertion
+
+- Exact-head Source CI and fast PR feedback on `fac1de360ceaaf4ca54b72cd72ab5249d79c149a` failed only because the test regex escaped the shell variable's dollar sign incorrectly. The workflow line itself is correct: `RUSTY_WORKFLOW_ACTIVATED_AT="$active_deployment_created_on"`.
+- Replaced the fragile regex assertion with a literal `String.includes()` check for that exact shell assignment. No production workflow, release logic, threshold, safety gate or runtime code changed.
+- Fix committed on the existing PR #1511 branch as `c679f7317ced349773d02802746f1afda950f748`. Exact-head CI, fast feedback, first-pass writing and offline CPU profile must all pass on this new SHA before merge. No production action has been taken.
