@@ -8806,3 +8806,12 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - #209 heartbeat-report/research-proof is closed unmerged; preserve. #17 heartbeat split and #21 timetable are merged with source equal to exact PR head/archive. #676 independent watchdog is closed unmerged; preserve as historical proposal only and do not conduct manual/live watchdog experiments.
 - `rusty-heartbeat-starvation-fix-20261211` is a reused source branch associated with #15 (closed), #16 (merged) and #25 (closed unmerged). Current tip `59661d29fae05aa2d64811616d96af5f4cc6df4b` is eight commits beyond merged #16 head `a1c87ac5205463f19499651290313fbc0170b69b` and eleven beyond #15 head `ebb6ba085732e4744a3c0fb03f4f29fc9493ddf2`. The unique tail spans live-release workflow, release marker, heartbeat scheduler/engine, D1 runtime, notification sync, writing and tests. Preserve current branch and historical PRs; do not infer the merged #16 covers this later tip.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-28T00:04:17.384Z UTC — pre-action review: discussion repair CI, prompt scope and source isolation (five refs)
+
+- Independently re-read all five current source/archive pairs; every current tip matches its existing archive alias exactly.
+- `rusty-discussion-repair-prompt-scope-20261218` is merged PR #776 with current tip equal to exact PR head; record as merged.
+- `rusty-discussion-repair-final-ci-20261218` is closed-unmerged #770. Current branch tip is two commits beyond the PR head, both in `src/content/ai-writing-service.js`; preserve the unique tail.
+- `rusty-discussion-repair-rebased-20261218` (#768), `rusty-discussion-repair-tested-20261218` (#772), and `rusty-discussion-source-isolation-20261217` (#624) are closed unmerged; preserve all three and their exact branch histories.
+- No new archive refs proposed; no source refs changed. No production/runtime/public action.
