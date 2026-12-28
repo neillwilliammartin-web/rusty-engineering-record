@@ -2848,3 +2848,14 @@ Continue root-level `rusty-` after `rusty-moltbook-read-recovery-final-20261214`
 - Exact-head first-pass writing regression and offline CPU profile both passed. Rusty fast PR feedback and source CI failed only because the new regression fixture used a heartbeat ID with a suffix that did not match its natural 00:15 UTC schedule slot; validation rejected the fixture before exercising the continuation behavior. Source CI otherwise passed 2,514 of 2,515 tests.
 - No source-code assertion or production behavior failed in this run; the failing case is a test-fixture identity error. Correct the fixture to use a deterministic heartbeat ID matching `2026-12-28T00:15:00.000Z`, then rerun exact-head CI. Keep PR #1504 draft/unmerged; production unchanged.
 - No live heartbeat, challenge replay, Moltbook action, D1/KV query/write/migration, Worker upload or Workflow action.
+
+
+## 2026-12-28T00:37:00.403Z UTC — branch-cleanup continuation, root-level `rusty-` batch 29
+
+- Screened five refs after `rusty-moltbook-read-recovery-final-20261214`; all five exact archive aliases were independently re-read and matched.
+- #293 read-recovery release and #312 Newton-unit OCR alias fix are merged; their branch heads equal merged PR heads. #294 final 13-rule candidate and #291 retest are closed-unmerged and remain protected. #115 nested-model-values remains protected because its explicit safety decision rejects an ambiguous generic nested numeric fallback.
+- RECYCLE-BIN.md batch 29 committed/read back: `eed8d01093f0b888c96e2759380347e715aa1328`. No original refs changed.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-newton-unit-alias-verification-20261214` with the next five refs. Keep production v479 unchanged. The next eligible natural Cron remains 00:45 UTC; observe only the genuine scheduled run and require public rendered verification before PASS.
