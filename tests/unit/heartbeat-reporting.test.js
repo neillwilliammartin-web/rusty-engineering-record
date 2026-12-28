@@ -26,7 +26,12 @@ test('report gives a plain-English result with counts, pending work, allowance a
     createHeartbeatEvent({
       id: 'event-2', heartbeatId: 'hb-1', at: '2026-12-07T14:16:00.000Z',
       type: 'public-action-confirmed', description: 'Rusty published a post and it appeared on his profile.',
-      details: { confirmed: true, attempted: true, actionKind: 'post', actionId: 'post-1', jobId: 'job-1' }
+      details: {
+        confirmed: true, attempted: true, actionKind: 'post', actionId: 'post-1', jobId: 'job-1',
+        remoteId: 'post-1', profileListed: true, renderedListed: true,
+        profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
+        publicReadbackVisible: true, publicReadbackStatus: 'visible'
+      }
     })
   ];
   const report = buildHeartbeatReport({
@@ -38,9 +43,9 @@ test('report gives a plain-English result with counts, pending work, allowance a
   });
   assert.equal(report.counts.workerRuns, 1);
   assert.equal(report.counts.publicActionsVisible, 1);
-  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.counts.postsVisible, 1);
-  assert.equal(report.counts.postsConfirmed, 0);
+  assert.equal(report.counts.postsConfirmed, 1);
   assert.equal(report.counts.researchProfilesCompleted, 1);
   assert.equal(report.counts.initialCommentsFirstPassAccepted, null);
   assert.equal(report.counts.initialCommentsFirstPassFailures, null);
@@ -1920,10 +1925,11 @@ test('only known follow actions are exempt from the public challenge badge requi
       })
     ]
   });
-  assert.equal(report.counts.publicActionsVisible, 2);
+  assert.equal(report.counts.publicActionsVisible, 1,
+    'the follow has exact listing evidence; the unknown action does not');
   assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 1);
-  assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 1);
+  assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 0);
   assert.equal(report.outcome, 'FAIL', 'unknown action kinds must not be silently counted as confirmed');
   assert.equal(report.counts.commentActionsNotVerified, 0);
 });
@@ -1984,8 +1990,8 @@ test('notification replies are confirmed by public listing; the green badge is s
   assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 3);
   assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 2);
-  assert.equal(report.scheduledWakes[0].publicActionsHeld, 0,
-    'visible-but-unverified replies are reported separately, not as invisible held actions');
+  assert.equal(report.scheduledWakes[0].publicActionsHeld, 1,
+    'the two visible replies are not held; the third reply lacks any exact public listing evidence');
 });
 
 
