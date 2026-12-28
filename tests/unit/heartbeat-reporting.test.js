@@ -2047,7 +2047,8 @@ test('Workflow-nested public action evidence confirms a listed reply without req
   assert.equal(report.counts.publicActionsVisible, 1);
   assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.counts.notificationsReplied, 1);
-  assert.equal(report.counts.notificationRepliesConfirmed, 1);
+  assert.equal(report.counts.notificationRepliesConfirmed, 1, 'public visibility confirms publication');
+  assert.equal(report.counts.notificationRepliesVerified, 0, 'missing rendered green badge is not verified');
   assert.equal(report.scheduledWakes.length, 1);
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 1);
   assert.equal(report.scheduledWakes[0].publicActionsVisible, 1);
