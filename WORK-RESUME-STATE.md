@@ -1,3 +1,13 @@
+## 2026-12-28T23:19:55.895Z UTC — expanded exact-head reporting regressions; aggregate action history correctly
+
+- **Latest CPU-profile evidence:** the new notification-reply verified-count positive control passed, but five older reporting fixtures still encode the former badge-gated publication semantics or omit exact listing evidence. A duplicate-event test also exposed that `commentActionsNotVerified` evaluates the earlier attempt event in isolation even when a later event for the same action proves visibility.
+- **Decision:** fix action-history aggregation so one action is evaluated across all its events; a later exact public readback must clear an earlier attempted-only state. Keep badge metadata separate from publication. Exclude follow actions from badge-pending counts because follows do not require the Moltbook comment/post challenge badge.
+- **Fixture updates:** add the exact profile listing to the legacy published-post fixture; update published/confirmed counts to reflect visibility; mark follow listing evidence explicitly; keep unknown/unlisted actions unconfirmed; count a notification reply without exact public listing as held.
+- **No production changes:** candidate source/tests only; no live actions, D1/KV writes, or resource changes.
+- **Next:** rerun full offline reporting suite and all exact-head gates after this final aggregation repair.
+
+---
+
 ## 2026-12-28T23:17:33.384Z UTC — add positive control for verified notification reply metric
 
 - **Reason:** the prior regression proves a visible reply without a rendered badge is published but not verified. Add the complementary positive control to ensure a reply with an exact matching rendered green badge increments both publication and verified counts.
