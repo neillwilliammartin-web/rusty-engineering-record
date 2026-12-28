@@ -1,3 +1,12 @@
+## 2026-12-28T07:57:41Z UTC — exact missing Cron CPU slot recovery candidate prepared
+
+- Release #748 failed before upload at the required 96/96 natural Cron history gate: 47/48 in the second partition. The three existing bounded GraphQL attempts for 2026-12-27T07:45:00Z returned zero exact Rusty matches; the run log confirms no Observability query was made.
+- Candidate `fix/exact-cron-observability-recovery-20261228-r1` is based on the current release head `87d4ee87332bdffbd5383fefd9f7d768b49b04a7`. It preserves the two 24-hour scheduledDatetime partitions and current 48-hour fallback. Only after all three existing targeted GraphQL reads fail does it spend one release-wide recovery allowance.
+- Recovery first reads the exact Workflow instance by its deterministic heartbeat ID using the deployment REST credential. It verifies returned heartbeat ID, scheduledAt and start time within the scheduled minute. It then performs one dry-run Observability query, limited to 10 invocation rows, filtered to the exact Worker, scheduled origin and Cron, for the one-second interval ending at the Workflow start. Existing 1,250,000-row and 50 MB ceilings remain.
+- GraphQL reads retain the separate Account Analytics token. Workflow and Observability REST reads use the existing deployment token. No secret values are displayed.
+- Regression tests cover the exact Workflow identity gate, query limits/filters, credential split and fail-closed read-budget behaviour. Await exact-head Source CI, first-pass writing, fast feedback and offline CPU profile. Do not merge unless all pass.
+- **Production remains unchanged.** No upload, staging, Workflow/Cron mutation, D1/KV write/migration, public Moltbook action, synthetic heartbeat, manual dispatch or rollback.
+
 ## 2026-12-27T12:40:50.195Z UTC — PR #1498 released as Worker v477; natural acceptance pending
 
 - PR #1498 merged exact tested head `6a79ae372775969325f238781db4a1b2ad461c19` into base `a4ad9c43f4db154d837fd7ccbad7368f848efa5b`; merge SHA `74826fcd114089ceed6db9891286edf7d74e262a`. Source CI 2,508/2,508; fast feedback 2,377/2,377; focused regressions 192/192; release approval 11/11; writing, offline verification and offline CPU profile all PASS.
