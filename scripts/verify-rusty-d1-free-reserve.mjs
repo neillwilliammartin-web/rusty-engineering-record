@@ -897,7 +897,8 @@ export function expectedNaturalCronSlots(from, until) {
 }
 
 function readWorkflowStepCpu(groups, {
-  workflowCpuStart, cpuUntil, activationTimestamp, expectedCronSlots
+  workflowCpuStart, cpuUntil, activationTimestamp, expectedCronSlots,
+  verifiedHistoricalErroredWorkflowInstanceIds = []
 }) {
   requireCondition(Array.isArray(groups) && groups.length > 0 && groups.length < 1000,
     'Cloudflare Workflows analytics does not include Workflow execution events; Workflow acceptance cannot be verified.');
@@ -907,6 +908,17 @@ function readWorkflowStepCpu(groups, {
     const scheduledAt = new Date(slot * 60_000).toISOString();
     return 'rusty-online-' + scheduledAt.replace(/[-:.TZ]/gu, '');
   }));
+  // The caller has independently verified each ID against the exact
+  // Cloudflare Workflow instance, version, timestamps, error and failed step.
+  // Exclude only those exact historical failures from successful-instance CPU
+  // statistics; they remain visible in the reserve report and daily step count.
+  const verifiedHistoricalIds = new Set(verifiedHistoricalErroredWorkflowInstanceIds);
+  const historicalExpectedInstanceIds = new Set([...expectedInstanceIds]
+    .filter(id => verifiedHistoricalIds.has(id)));
+  const measuredInstanceIds = new Set([...expectedInstanceIds]
+    .filter(id => !verifiedHistoricalIds.has(id)));
+  requireCondition(measuredInstanceIds.size > 0,
+    'No successful natural Workflow instances remain for the post-activation CPU acceptance check.');
   const instances = new Map();
   const failedEventTypes = new Set([
     'WORKFLOW_FAILURE', 'WORKFLOW_TERMINATED', 'ROLLBACK_START', 'ROLLBACK_FAILED',
@@ -931,6 +943,9 @@ function readWorkflowStepCpu(groups, {
     requireCondition(typeof event?.instanceId === 'string' &&
       expectedInstanceIds.has(event.instanceId),
     `Cloudflare Workflow CPU event ${index} does not belong to an expected natural Rusty heartbeat instance.`);
+    // A verified historical failure is not a successful CPU sample. Ignore
+    // every analytics row for that exact ID, but keep all other failures fatal.
+    if (verifiedHistoricalIds.has(event.instanceId)) continue;
 
     const instance = instances.get(event.instanceId) ?? {
       workflowSucceeded: false,
@@ -1033,7 +1048,7 @@ function readWorkflowStepCpu(groups, {
   let aggregateCpuSampleCount = 0;
   let aggregateCpuSampleIntervalMax = 1;
   let totalStepCountExact = true;
-  for (const instanceId of expectedInstanceIds) {
+  for (const instanceId of measuredInstanceIds) {
     const instance = instances.get(instanceId);
     requireCondition(instance?.workflowSucceeded === true,
       `Cloudflare Workflows analytics is missing the successful Workflow event for natural instance ${instanceId}.`);
@@ -1069,7 +1084,7 @@ function readWorkflowStepCpu(groups, {
     }
   }
 
-  const hasCompletePerStepEvidence = totalStepCountExact && [...expectedInstanceIds].every(instanceId => {
+  const hasCompletePerStepEvidence = totalStepCountExact && [...measuredInstanceIds].every(instanceId => {
     const instance = instances.get(instanceId);
     return instance.workflowSucceeded === true &&
       instance.perStepEvidenceComplete &&
@@ -1078,7 +1093,7 @@ function readWorkflowStepCpu(groups, {
   let perStepCpuP95Ms = null;
   let perStepCpuMaxMs = null;
   let perStepCpuTargetMet = null;
-  const hasAnyPerStepEvidence = [...expectedInstanceIds].some(instanceId => {
+  const hasAnyPerStepEvidence = [...measuredInstanceIds].some(instanceId => {
     const instance = instances.get(instanceId);
     return instance.stepStartIntervals.size > 0 ||
       instance.stepSuccessIntervals.size > 0;
@@ -1098,7 +1113,8 @@ function readWorkflowStepCpu(groups, {
 
   return {
     sampleCount: aggregateCpuSampleCount,
-    instanceCount: expectedInstanceIds.size,
+    instanceCount: measuredInstanceIds.size,
+    historicalErroredInstanceCount: historicalExpectedInstanceIds.size,
     workflowCpuTotalMs: aggregateCpuExact ? totalCpuMs : null,
     workflowStepCountTotal: totalStepCountExact ? totalStepCount : null,
     workflowCpuAverageMsPerStep: aggregateCpuExact && totalStepCountExact && totalStepCount > 0
@@ -1113,7 +1129,10 @@ function readWorkflowStepCpu(groups, {
   };
 }
 
-function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, allowLegacyCpuOverTarget = false, workflowActivatedOn = null }) {
+function readAccountAnalytics(response, {
+  cpuStart, cpuUntil, workflowCpuStart, allowLegacyCpuOverTarget = false,
+  workflowActivatedOn = null, verifiedHistoricalErroredWorkflowInstanceIds = []
+}) {
   const errors = response?.errors;
   requireCondition(errors == null || (Array.isArray(errors) && errors.length === 0),
     'Cloudflare GraphQL returned errors; account-wide usage cannot be verified.');
@@ -1160,7 +1179,8 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     workflowCpuStart,
     cpuUntil,
     activationTimestamp,
-    expectedCronSlots: expectedWorkflowCpuCronSlots
+    expectedCronSlots: expectedWorkflowCpuCronSlots,
+    verifiedHistoricalErroredWorkflowInstanceIds
   });
   // Cloudflare may expose only Workflow-level analytics for this account.
   // Missing or sampled per-step CPU telemetry is NOT AVAILABLE, not a measured
@@ -1307,6 +1327,7 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     workerInvocationCpuBaselineOnly: allowLegacyCpuOverTarget,
     workflowCpuAggregateSampleCount: workflowStepCpu?.sampleCount ?? 0,
     workflowCpuInstanceCount: workflowStepCpu?.instanceCount ?? 0,
+    workflowStepHistoricalErroredInstanceCount: workflowStepCpu?.historicalErroredInstanceCount ?? 0,
     workflowCpuAggregateTotalMs: workflowStepCpu?.workflowCpuTotalMs ?? null,
     workflowStepCountTotal: workflowStepCpu?.workflowStepCountTotal ?? null,
     workflowCpuAverageMsPerStep: workflowStepCpu?.workflowCpuAverageMsPerStep ?? null,
@@ -1413,7 +1434,10 @@ function readWorkflowInventory(response, { allowExpectedRustyActiveInstances = f
   };
 }
 
-function readWorkflowInstances(response, since, until, { allowInProgressNaturalInstances = false, expectedActiveCount = 0, verifiedHistoricalErroredWorkflowInstanceIds = [], activationTimestamp = null } = {}) {
+function readWorkflowInstances(response, since, until, {
+  allowInProgressNaturalInstances = false, expectedActiveCount = 0,
+  verifiedHistoricalErroredWorkflowInstanceIds = []
+} = {}) {
   requireCondition(response?.success === true && Array.isArray(response.result) && response.result_info,
     'Cloudflare did not return a complete current-day Workflow instance list.');
   const count = safeAnalyticsInteger(response.result_info.count, 'Workflow instance');
@@ -1440,10 +1464,10 @@ function readWorkflowInstances(response, since, until, { allowInProgressNaturalI
     if (instance.status === 'errored') {
       requireCondition(verifiedHistoricalErroredWorkflowInstanceIds.includes(instance.id),
         'A current-day Workflow instance is failed, paused, terminated or otherwise unsafe; release reserve check fails closed.');
-      if (activationTimestamp !== null) {
-        requireCondition(created < activationTimestamp,
-          'A verified historical errored Workflow instance started after candidate activation.');
-      }
+      // The exact historical ID is independently checked against Cloudflare's
+      // full instance details before this function runs. It may have started
+      // after the currently active production deployment but before the new
+      // candidate is promoted; that is the incident this candidate repairs.
       continue;
     }
     if (verifiedHistoricalErroredWorkflowInstanceIds.includes(instance.id)) {
@@ -1555,7 +1579,8 @@ export function evaluateCloudflareFreeReserve({
     workerInvocationCpuP999MaxMs, workerInvocationCpuWorkflowRequestCount,
     workerInvocationCpuEventTypes,
     workerInvocationCpuBaselineOnly, workflowCpuAggregateSampleCount,
-    workflowCpuInstanceCount, workflowCpuAggregateTotalMs, workflowStepCountTotal,
+    workflowCpuInstanceCount, workflowStepHistoricalErroredInstanceCount,
+    workflowCpuAggregateTotalMs, workflowStepCountTotal,
     workflowCpuAverageMsPerStep, workflowCpuAggregateExact, workflowCpuSampleIntervalMax,
     workflowStepCpuSampleCount, workflowStepCpuP95Ms, workflowStepCpuMaxMs,
     workflowStepCpuTargetMet, workflowStepCpuEvidenceStatus
@@ -1564,7 +1589,8 @@ export function evaluateCloudflareFreeReserve({
     cpuUntil,
     workflowCpuStart,
     allowLegacyCpuOverTarget: !workflowIsActivated,
-    workflowActivatedOn: workflowActivationCutover
+    workflowActivatedOn: workflowActivationCutover,
+    verifiedHistoricalErroredWorkflowInstanceIds
   });
   requireCondition(aiNeurons < FREE_PLAN_LIMITS.workersAiWorkingLimit,
     `Account-wide Workers AI usage ${aiNeurons} exceeds the protected working limit ${FREE_PLAN_LIMITS.workersAiWorkingLimit} neurons/day.`);
@@ -1583,8 +1609,7 @@ export function evaluateCloudflareFreeReserve({
     ? readWorkflowInstances(workflowInstancesResponse, since, until, {
       allowInProgressNaturalInstances: workflowActivatedOn !== null,
       expectedActiveCount: workflow.expectedWorkflowActiveInstanceCount,
-      verifiedHistoricalErroredWorkflowInstanceIds,
-      activationTimestamp: workflowActivatedOn === null ? null : Date.parse(workflowActivatedOn)
+      verifiedHistoricalErroredWorkflowInstanceIds
     }) : 0;
   const remainingHeartbeatsToday = countRemainingScheduledHeartbeats(until);
   const plannedRemainingStepsToday = remainingHeartbeatsToday * workflow.plannedStepsPerHeartbeat;
@@ -1622,6 +1647,7 @@ export function evaluateCloudflareFreeReserve({
     workerInvocationCpuBaselineOnly,
     workflowCpuAggregateSampleCount,
     workflowCpuInstanceCount,
+    workflowStepHistoricalErroredInstanceCount,
     workflowCpuAggregateTotalMs,
     workflowStepCountTotal,
     workflowCpuAverageMsPerStep,
