@@ -1,3 +1,11 @@
+## 2026-12-28T08:29:51Z UTC — replace Observability fallback with exact adaptive-Cron evidence
+
+Release #751 stopped before upload/staging: the nested source.heartbeatId Observability query still read 2,518,873 rows / 36,884,348 bytes, exceeding the unchanged 1.25m-row ceiling. No further Observability queries are authorised.
+
+The earlier 01:32 UTC audit confirms a one-minute exact-script workersInvocationsAdaptive query for 07:45–07:46 returned one successful eventType=cron group (requests=1, errors=0, p95=p999=4,576µs), while a separate RPC group was excluded. The exact Workflow instance confirms the natural 07:45 heartbeat and scheduled time.
+
+Next candidate removes the automatic Observability fallback. After three bounded exact-minute scheduled-dataset reads, make one exact-minute adaptive-Cron GraphQL query, joined to the exact Workflow instance. Require exactly one Cron group, success, one request, zero errors, timestamp within the minute, p95/p999 equal and below 10,000µs. Ignore RPC groups; fail closed on any ambiguity. Keep all three scheduled retries exact-minute (no 48-hour widening). GraphQL uses the existing Account Analytics read token; Workflow REST uses the deployment token. No token scope changes, no Observability keys/values endpoints, no further production query.
+
 ## 2026-12-28T08:18:35Z UTC — restore validated nested source.heartbeatId path
 
 The earlier 01:20 UTC audit and exact commit `843d03963944ae2bacb043eb1fb1d5df2eaf92d3` confirm the Workers Observability filter must use `source.heartbeatId`. Release #750 failed closed with 2,529,817 rows / 53,693,882 bytes after using root-level structured fields. The new candidate restores the previously validated nested key, with only Worker service and scheduled-origin metadata filters. Exact Workflow identity/timing, one-second dry-run, 10-row response limit, one-query budget and existing 1.25m-row / 50 MB ceilings remain. Regression asserts the nested key and rejects root-level heartbeatId and invocation-message filters. Await exact-head CI; do not use prohibited keys/values discovery or repeat a production query.

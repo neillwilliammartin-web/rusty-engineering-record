@@ -1,3 +1,13 @@
+## RUSTY-20261228-006 — 2026-12-28T08:29:51Z — replace unsafe Observability fallback with exact adaptive-Cron evidence
+
+- **Candidate:** `fix/adaptive-cron-recovery-20261228-r1`, based on release head `2d06280af777e8a7300ea04a16ba10a169019123`.
+- **Latest gate:** controlled release #751 failed closed after the nested `source.heartbeatId` Observability query still read 2,518,873 rows / 36,884,348 bytes, exceeding the unchanged 1,250,000-row ceiling. No upload or staging occurred.
+- **Prior audited evidence:** the 01:32 UTC engineering audit records the exact Workflow instance for `2026-12-27T07:45:00Z` (complete, successful, exact scheduledAt, started at 07:45:49.948Z) and a one-minute exact-script `workersInvocationsAdaptive` query for 07:45–07:46. It returned one `eventType=cron` group with requests=1, errors=0 and `cpuTimeP95=cpuTimeP999=4,576µs`; a separate high-CPU RPC group was explicitly excluded.
+- **Decision:** remove the automatic Workers Observability fallback entirely. After the three bounded exact-minute `workersInvocationsScheduled` reads return no row, perform one narrow one-minute GraphQL `workersInvocationsAdaptive` query for the exact Worker and scheduled minute, joined to the exact Workflow instance. Require exactly one Cron group, status success, one request, zero errors, timestamp inside the minute, and p95/p999 equal and below 10,000µs. RPC groups do not count. Fail closed on missing/multiple/ambiguous evidence.
+- **Query discipline:** all three scheduled retries remain exact-minute (no 48-hour widening); adaptive fallback is one query, no retries. GraphQL uses the existing Account Analytics read token; exact Workflow REST GET uses the deployment token. No Observability query, keys/values discovery, permission change or token-scope change.
+- **Unchanged gates:** 96/96 natural Cron completeness; below-10ms CPU; Cloudflare Free/D1 reserve; one exact Workflow instance; no D1/KV writes or migrations; no synthetic heartbeat; no public Moltbook action; no manual dispatch/direct upload; no automatic rollback.
+- **Validation:** offline tests pending for valid Cron recovery, RPC-only rejection, missing/mismatched Workflow, multiple Cron groups, non-success status, request/error counts and CPU at/above 10ms. No release marker exists for this candidate.
+
 ## RUSTY-20261228-005 — 2026-12-28T08:18:35Z — restore exact nested source.heartbeatId filter
 
 - **Candidate:** `fix/nested-observability-heartbeat-filter-20261228-r1`, based on release head `582ae26ca92cd1fb42b6261f61d5cf6684038916`.

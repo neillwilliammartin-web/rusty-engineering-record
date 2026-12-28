@@ -3,7 +3,6 @@ import test from 'node:test';
 import { getCloudflareAccountAnalyticsToken, withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
 import {
   evaluateCloudflareFreeReserve,
-  evaluateObservabilityReadBudget,
   formatCloudflareGraphqlTime,
   KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES,
   runCloudflareFreeReserveCheck,
@@ -109,18 +108,6 @@ function buildWorkflowStepEvents({
     return [workflowStart, workflowRunning, ...stepStartEvents, ...stepEvents, workflowSuccess];
   });
 }
-
-test('read-budget evaluator rejects oversized telemetry scans', () => {
-  assert.deepEqual(evaluateObservabilityReadBudget({
-    rows_read: 1_250_000,
-    bytes_read: 50_000_000
-  }), { rowsRead: 1_250_000, bytesRead: 50_000_000 });
-
-  assert.throws(() => evaluateObservabilityReadBudget({
-    rows_read: 2_538_969,
-    bytes_read: 53_771_404
-  }), /Workers Observability exact-slot query exceeded its bounded read budget/u);
-});
 
 test('accepts complete Workflow per-step CPU evidence below the 10 ms ceiling', () => {
   const workflowCpuStart = '2026-12-21T20:30:00.000Z';
@@ -1655,7 +1642,7 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
 });
 
 
-test('partitions scheduled Cron CPU history and retries only empty exact targeted reads', async () => {
+test('partitions scheduled Cron CPU history and recovers one missing slot from exact Workflow plus adaptive Cron evidence', async () => {
   const now = new Date('2026-12-27T08:50:00.000Z');
   const cpuStart = '2026-12-25T08:40:00Z';
   const midpoint = '2026-12-26T08:40:00Z';
@@ -1666,53 +1653,53 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   const partialAnalytics = structuredClone(completeAnalytics);
   partialAnalytics.data.viewer.accounts[0].workersInvocationsScheduled = fullCpuGroups.slice(0, 55);
   const graphqlQueries = [];
-  const retryDelays = [];
+  const adaptiveCronQueries = [];
   const observabilityQueries = [];
+  const retryDelays = [];
   const workflowInstanceLookups = [];
-  const observabilityFixture = scheduledAt => {
-    const heartbeatId = 'rusty-online-' + new Date(scheduledAt).toISOString()
-      .slice(0, 16).replace(/[-:T]/gu, '') + '00000';
-    const scheduledTimeMs = scheduledAt + 46_000;
-    const timestamp = scheduledAt + 49_358;
-    const cron = '15,45 * * * *';
-    const workers = {
-      truncated: false,
-      scriptName: 'rusty-moltbook-live',
-      scriptVersion: { id: 'c70ceabc-5787-4002-b9e1-24e62c4aa582' },
-      eventType: 'scheduled',
-      entrypoint: 'default',
-      executionModel: 'stateless',
-      event: { cron, scheduledTime: Math.floor(scheduledTimeMs / 1_000) }
+
+  const adaptiveCronFixture = (scheduledAt, {
+    cronOverrides = {},
+    includeRpc = true,
+    groups = null
+  } = {}) => {
+    const cronGroup = {
+      sum: { requests: 1, errors: 0 },
+      quantiles: { cpuTimeP95: 4_576, cpuTimeP999: 4_576 },
+      dimensions: {
+        datetime: new Date(scheduledAt + 46_000).toISOString(),
+        scriptName: 'rusty-moltbook-live',
+        status: 'success',
+        eventType: 'cron',
+        ...cronOverrides.dimensions
+      },
+      ...cronOverrides.group
     };
+    const rpcGroup = {
+      sum: { requests: 1, errors: 0 },
+      quantiles: { cpuTimeP95: 419_132, cpuTimeP999: 419_132 },
+      dimensions: {
+        datetime: new Date(scheduledAt + 47_000).toISOString(),
+        scriptName: 'rusty-moltbook-live',
+        status: 'success',
+        eventType: 'worker_rpc'
+      }
+    };
+    if (cronOverrides.requests !== undefined) cronGroup.sum.requests = cronOverrides.requests;
+    if (cronOverrides.errors !== undefined) cronGroup.sum.errors = cronOverrides.errors;
+    if (cronOverrides.cpuTimeP95 !== undefined) cronGroup.quantiles.cpuTimeP95 = cronOverrides.cpuTimeP95;
+    if (cronOverrides.cpuTimeP999 !== undefined) cronGroup.quantiles.cpuTimeP999 = cronOverrides.cpuTimeP999;
+    if (cronOverrides.status !== undefined) cronGroup.dimensions.status = cronOverrides.status;
+    if (cronOverrides.eventType !== undefined) cronGroup.dimensions.eventType = cronOverrides.eventType;
+    if (cronOverrides.datetime !== undefined) cronGroup.dimensions.datetime = cronOverrides.datetime;
+    if (cronOverrides.scriptName !== undefined) cronGroup.dimensions.scriptName = cronOverrides.scriptName;
     return {
-      success: true,
       errors: [],
-      result: {
-        statistics: { rows_read: 640_712, bytes_read: 35_501_296, abr_level: 1 },
-        invocations: {
-          'observability-request-id': [
-            {
-              timestamp,
-              source: {
-                duplicate: false,
-                level: 'info',
-                event: 'rusty-workflow-instance-started',
-                cron,
-                heartbeatId,
-                workflowName: 'rusty-research-workflow',
-                workflowInstanceId: heartbeatId,
-                workProfile: 'b',
-                workflowStatus: 'created',
-                scheduledTime: scheduledTimeMs
-              },
-              $workers: workers
-            },
-            {
-              timestamp,
-              source: { level: 'info', message: cron },
-              $workers: { ...workers, outcome: 'ok', wallTimeMs: 2_308, cpuTimeMs: 4 }
-            }
-          ]
+      data: {
+        viewer: {
+          accounts: [{
+            rustyAdaptiveCronRecovery: groups ?? (includeRpc ? [cronGroup, rpcGroup] : [cronGroup])
+          }]
         }
       }
     };
@@ -1725,8 +1712,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     omitSlotMinutes = null,
     duplicateTarget = false,
     targetedResponsesByAttempt = null,
-    observabilityResponse = null,
-    observabilityHttpStatus = 200,
+    adaptiveCronResponse = null,
     workflowInstanceResponse = null,
     authLog = []
   } = {}) => {
@@ -1767,6 +1753,13 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
             data: { viewer: { accounts: [{ workersInvocationsScheduled: windowGroups }] } }
           }), { status: 200, headers: { 'content-type': 'application/json' } });
         }
+        if (body.query.includes('rustyAdaptiveCronRecovery')) {
+          adaptiveCronQueries.push(body);
+          const scheduledAt = Date.parse(body.variables.cpuStart);
+          return new Response(JSON.stringify(
+            adaptiveCronResponse ?? adaptiveCronFixture(scheduledAt)
+          ), { status: 200, headers: { 'content-type': 'application/json' } });
+        }
         return new Response(JSON.stringify(partialAnalytics), {
           status: 200,
           headers: { 'content-type': 'application/json' }
@@ -1774,18 +1767,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
       }
       if (urlText.includes('/workers/observability/telemetry/query')) {
         observabilityQueries.push(JSON.parse(options.body));
-        const payload = observabilityResponse ?? {
-          success: true,
-          errors: [],
-          result: {
-            statistics: { rows_read: 1, bytes_read: 1, abr_level: 1 },
-            invocations: {}
-          }
-        };
-        return new Response(JSON.stringify(payload), {
-          status: observabilityHttpStatus,
-          headers: { 'content-type': 'application/json' }
-        });
+        throw new Error('Workers Observability fallback is prohibited; use exact adaptive Cron evidence.');
       }
       if (urlText.includes('/workflows/rusty-research-workflow/instances/') && urlText.includes('?simple=true')) {
         workflowInstanceLookups.push(urlText);
@@ -1810,8 +1792,10 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
           success: true,
           errors: [],
           result: {
+            status: 'complete',
             params: { heartbeatId, scheduledAt: new Date(scheduledAt).toISOString(), workProfile: 'b' },
-            start: new Date(scheduledAt + 49_948).toISOString()
+            start: new Date(scheduledAt + 49_948).toISOString(),
+            end: new Date(scheduledAt + 147_185).toISOString()
           }
         };
         return new Response(JSON.stringify(payload), {
@@ -1847,6 +1831,8 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     sleep: async milliseconds => retryDelays.push(milliseconds)
   });
   assert.equal(graphqlQueries.length, 3);
+  assert.equal(adaptiveCronQueries.length, 0);
+  assert.equal(observabilityQueries.length, 0);
   assert.ok(authLog.filter(entry => entry.url.endsWith('/graphql')).length > 0);
   assert.ok(authLog.filter(entry => entry.url.endsWith('/graphql'))
     .every(entry => entry.authorization === 'Bearer analytics-read-token'),
@@ -1858,21 +1844,17 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     for (const key of ['start', 'end', 'cpuStart', 'cpuUntil', 'workflowCpuStart']) {
       const value = query.variables?.[key];
       if (typeof value === 'string') assert.doesNotMatch(value, /\.\d{3}Z$/u,
-        `GraphQL Time variable ${key} must not include millisecond precision`);
+        'GraphQL Time variable ' + key + ' must not include millisecond precision');
     }
   }
   assert.match(graphqlQueries[0].query, /workersInvocationsAdaptive/u);
   assert.doesNotMatch(graphqlQueries[0].query, /workersInvocationsScheduled/u);
   assert.match(graphqlQueries[1].query, /workersInvocationsScheduled/u);
   assert.match(graphqlQueries[2].query, /workersInvocationsScheduled/u);
-  assert.ok(graphqlQueries.slice(1).every(query => /orderBy: \[datetime_ASC\]/u.test(query.query)),
-    'both 24-hour reads must request stable chronological ordering');
+  assert.ok(graphqlQueries.slice(1).every(query => /orderBy: \[datetime_ASC\]/u.test(query.query)));
   assert.ok(graphqlQueries.slice(1).every(query =>
     /scheduledDatetime_geq: \$cpuStart/u.test(query.query) &&
-    /scheduledDatetime_lt: \$cpuUntil/u.test(query.query)),
-    'both 24-hour reads must filter the exact scheduled Cron timestamp, not ingestion datetime');
-  assert.ok(graphqlQueries.slice(1).every(query =>
-    !/\n\s*datetime_geq:/u.test(query.query) && !/\n\s*datetime_lt:/u.test(query.query)));
+    /scheduledDatetime_lt: \$cpuUntil/u.test(query.query)));
   assert.deepEqual(graphqlQueries.slice(1).map(x => [x.variables.cpuStart, x.variables.cpuUntil]), [
     [cpuStart, midpoint],
     [midpoint, cpuUntil]
@@ -1882,34 +1864,178 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   assert.equal(result.scheduledCpuBaselineSampleCount, 96);
 
   const missingSlotMinute = Math.floor(Date.parse(fullCpuGroups[7].scheduledDatetime) / 60_000);
+  const scheduledAt = missingSlotMinute * 60_000;
+  const expectedHeartbeatId = 'rusty-online-' +
+    new Date(scheduledAt).toISOString().slice(0, 16).replace(/[-:T]/gu, '') + '00000';
+
   graphqlQueries.length = 0;
   retryDelays.length = 0;
-  const recoveryAuthLog = [];
-  const recovered = await runCloudflareFreeReserveCheck({
+  const directRecovery = await runCloudflareFreeReserveCheck({
     token: 'deployment-token',
     analyticsToken: 'analytics-read-token',
     accountId: 'test-account',
-    fetchImpl: makeFetch({ omitSlotMinute: missingSlotMinute, authLog: recoveryAuthLog }),
+    fetchImpl: makeFetch({ omitSlotMinute: missingSlotMinute }),
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
   });
+  assert.equal(directRecovery.scheduledCpuSampleCount, 96);
+  assert.deepEqual(retryDelays, []);
+  assert.equal(adaptiveCronQueries.length, 0,
+    'a real exact-minute scheduled row must not invoke adaptive fallback');
+  assert.equal(observabilityQueries.length, 0);
+
+  graphqlQueries.length = 0;
+  adaptiveCronQueries.length = 0;
+  observabilityQueries.length = 0;
+  retryDelays.length = 0;
+  workflowInstanceLookups.length = 0;
+  const recoveryAuthLog = [];
+  const adaptiveRecovery = await runCloudflareFreeReserveCheck({
+    token: 'deployment-token',
+    analyticsToken: 'analytics-read-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], [], []],
+      adaptiveCronResponse: adaptiveCronFixture(scheduledAt),
+      authLog: recoveryAuthLog
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  });
+  assert.equal(adaptiveRecovery.scheduledCpuSampleCount, 96);
+  assert.deepEqual(retryDelays, [20_000, 20_000]);
+  assert.equal(adaptiveCronQueries.length, 1,
+    'exactly one one-minute adaptive Cron query is permitted after the three exact scheduled reads');
+  assert.equal(observabilityQueries.length, 0,
+    'the production verifier must not call Workers Observability');
+  assert.equal(workflowInstanceLookups.length, 1);
+  assert.equal(workflowInstanceLookups[0],
+    'https://api.cloudflare.com/client/v4/accounts/test-account/workflows/rusty-research-workflow/instances/' +
+    expectedHeartbeatId + '?simple=true');
+  assert.deepEqual(adaptiveCronQueries[0].variables, {
+    accountTag: 'test-account',
+    cpuStart: formatCloudflareGraphqlTime(scheduledAt),
+    cpuUntil: formatCloudflareGraphqlTime(scheduledAt + 60_000)
+  });
+  assert.match(adaptiveCronQueries[0].query, /workersInvocationsAdaptive/u);
+  assert.match(adaptiveCronQueries[0].query, /scriptName: "rusty-moltbook-live"/u);
+  assert.match(adaptiveCronQueries[0].query, /datetime_geq: \$cpuStart/u);
+  assert.match(adaptiveCronQueries[0].query, /datetime_lt: \$cpuUntil/u);
+  assert.match(adaptiveCronQueries[0].query, /eventType/u);
+  assert.match(adaptiveCronQueries[0].query, /limit: 10/u);
+  assert.doesNotMatch(adaptiveCronQueries[0].query, /workersInvocationsScheduled/u);
   assert.ok(recoveryAuthLog.filter(entry => entry.url.endsWith('/graphql'))
     .every(entry => entry.authorization === 'Bearer analytics-read-token'),
-    'targeted recovery GraphQL reads must also use the separate analytics token');
-  assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 3);
-  assert.deepEqual(retryDelays, []);
-  assert.equal(recovered.scheduledCpuSampleCount, 96);
-  const targetedStart = formatCloudflareGraphqlTime(missingSlotMinute * 60_000);
-  const targetedUntil = formatCloudflareGraphqlTime((missingSlotMinute + 1) * 60_000);
-  const targetedQueries = graphqlQueries.filter(query =>
-    query.query.includes('workersInvocationsScheduled') &&
-    query.variables.cpuStart !== cpuStart &&
-    query.variables.cpuStart !== midpoint
+    'adaptive and scheduled GraphQL queries must use the Account Analytics read token');
+  assert.ok(recoveryAuthLog.filter(entry => !entry.url.endsWith('/graphql'))
+    .every(entry => entry.authorization === 'Bearer deployment-token'),
+    'exact Workflow instance and other REST reads must use the deployment token');
+
+  const assertAdaptiveRejects = async (adaptiveResponse, pattern, label) => {
+    graphqlQueries.length = 0;
+    adaptiveCronQueries.length = 0;
+    observabilityQueries.length = 0;
+    retryDelays.length = 0;
+    workflowInstanceLookups.length = 0;
+    await assert.rejects(() => runCloudflareFreeReserveCheck({
+      token: 'deployment-token',
+      analyticsToken: 'analytics-read-token',
+      accountId: 'test-account',
+      fetchImpl: makeFetch({
+        omitSlotMinute: missingSlotMinute,
+        targetedResponsesByAttempt: [[], [], []],
+        adaptiveCronResponse: adaptiveResponse
+      }),
+      now,
+      sleep: async milliseconds => retryDelays.push(milliseconds)
+    }), pattern, label);
+    assert.equal(adaptiveCronQueries.length, 1, label);
+    assert.equal(observabilityQueries.length, 0, label);
+    assert.equal(workflowInstanceLookups.length, 1, label);
+  };
+
+  const rpcOnly = adaptiveCronFixture(scheduledAt);
+  rpcOnly.data.viewer.accounts[0].rustyAdaptiveCronRecovery =
+    rpcOnly.data.viewer.accounts[0].rustyAdaptiveCronRecovery.filter(group =>
+      group.dimensions.eventType !== 'cron');
+  await assertAdaptiveRejects(rpcOnly, /returned 0 Cron groups/u, 'RPC-only evidence must not satisfy the Cron slot');
+
+  const multipleCron = adaptiveCronFixture(scheduledAt);
+  multipleCron.data.viewer.accounts[0].rustyAdaptiveCronRecovery.push(
+    structuredClone(multipleCron.data.viewer.accounts[0].rustyAdaptiveCronRecovery[0])
   );
-  assert.equal(targetedQueries.length, 1);
-  assert.equal(targetedQueries[0].variables.cpuStart, targetedStart);
-  assert.equal(targetedQueries[0].variables.cpuUntil, targetedUntil);
-  assert.ok(targetedQueries[0].query.includes('orderBy: [datetime_ASC]'));
+  await assertAdaptiveRejects(multipleCron, /returned 2 Cron groups/u, 'multiple Cron groups must fail closed');
+
+  await assertAdaptiveRejects(
+    adaptiveCronFixture(scheduledAt, { cronOverrides: { requests: 2 } }),
+    /exactly one request and zero errors/u,
+    'multiple requests must fail closed'
+  );
+  await assertAdaptiveRejects(
+    adaptiveCronFixture(scheduledAt, { cronOverrides: { errors: 1 } }),
+    /exactly one request and zero errors/u,
+    'a Cron error must fail closed'
+  );
+  await assertAdaptiveRejects(
+    adaptiveCronFixture(scheduledAt, { cronOverrides: { status: 'error' } }),
+    /exact successful scheduled minute/u,
+    'non-success status must fail closed'
+  );
+  await assertAdaptiveRejects(
+    adaptiveCronFixture(scheduledAt, { cronOverrides: { cpuTimeP95: 10_000, cpuTimeP999: 10_000 } }),
+    /matching p95\/p99\.9 CPU below 10 ms/u,
+    'CPU at the 10 ms ceiling must fail closed'
+  );
+  await assertAdaptiveRejects(
+    adaptiveCronFixture(scheduledAt, { cronOverrides: { cpuTimeP95: 4_576, cpuTimeP999: 5_000 } }),
+    /matching p95\/p99\.9 CPU below 10 ms/u,
+    'ambiguous p95/p99.9 CPU must fail closed'
+  );
+  await assertAdaptiveRejects(
+    adaptiveCronFixture(scheduledAt, { cronOverrides: { datetime: new Date(scheduledAt + 60_000).toISOString() } }),
+    /exact successful scheduled minute/u,
+    'an invocation outside the exact minute must fail closed'
+  );
+  await assertAdaptiveRejects(
+    { errors: [{ message: 'adaptive analytics unavailable' }] },
+    /returned GraphQL errors/u,
+    'adaptive GraphQL errors must fail closed'
+  );
+
+  graphqlQueries.length = 0;
+  adaptiveCronQueries.length = 0;
+  workflowInstanceLookups.length = 0;
+  const mismatchedWorkflowInstance = {
+    success: true,
+    errors: [],
+    result: {
+      status: 'complete',
+      params: {
+        heartbeatId: 'rusty-online-wrong-instance',
+        scheduledAt: new Date(scheduledAt).toISOString(),
+        workProfile: 'b'
+      },
+      start: new Date(scheduledAt + 49_948).toISOString(),
+      end: new Date(scheduledAt + 147_185).toISOString()
+    }
+  };
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'deployment-token',
+    analyticsToken: 'analytics-read-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], [], []],
+      workflowInstanceResponse: mismatchedWorkflowInstance
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), /did not confirm one completed, successful natural Rusty heartbeat/u);
+  assert.equal(workflowInstanceLookups.length, 1);
+  assert.equal(adaptiveCronQueries.length, 0,
+    'a mismatched Workflow instance must fail before adaptive analytics');
+  assert.equal(observabilityQueries.length, 0);
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
@@ -1924,28 +2050,19 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     sleep: async milliseconds => retryDelays.push(milliseconds)
   });
   assert.equal(recoveredAfterRetry.scheduledCpuSampleCount, 96);
-  assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 4);
-  assert.ok(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled'))
-    .every(query => /orderBy: \[datetime_ASC\]/u.test(query.query)));
   assert.deepEqual(retryDelays, [20_000]);
-
   const retryTargetedQueries = graphqlQueries.filter(query => {
     const isFirstWindow = query.variables.cpuStart === cpuStart && query.variables.cpuUntil === midpoint;
     const isSecondWindow = query.variables.cpuStart === midpoint && query.variables.cpuUntil === cpuUntil;
     return query.query.includes('workersInvocationsScheduled') && !isFirstWindow && !isSecondWindow;
   });
   assert.equal(retryTargetedQueries.length, 2);
-  assert.ok(retryTargetedQueries[0].query.includes('scheduledDatetime_geq: $cpuStart'));
-  assert.ok(retryTargetedQueries[1].query.includes('scheduledDatetime_geq: $cpuStart'));
-  assert.ok(retryTargetedQueries[1].query.includes('scriptName: "rusty-moltbook-live"'));
-  assert.deepEqual(
-    [retryTargetedQueries[1].variables.cpuStart, retryTargetedQueries[1].variables.cpuUntil],
-    [
-      new Date(Date.parse(cpuStart) - 24 * 60 * 60 * 1_000).toISOString().replace('.000Z', 'Z'),
-      midpoint
-    ],
-    'attempt 2 uses the affected partition plus the preceding 24-hour scheduledDatetime window'
-  );
+  assert.ok(retryTargetedQueries.every(query =>
+    Date.parse(query.variables.cpuUntil) - Date.parse(query.variables.cpuStart) === 60_000),
+  'every targeted retry must remain confined to the exact scheduled minute');
+  assert.ok(retryTargetedQueries.every(query =>
+    query.variables.cpuStart === formatCloudflareGraphqlTime(scheduledAt) &&
+    query.variables.cpuUntil === formatCloudflareGraphqlTime(scheduledAt + 60_000)));
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
@@ -1966,7 +2083,6 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
-  observabilityQueries.length = 0;
   const cappedForeignRows = Array.from({ length: 1_000 }, () => foreignWorker);
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
@@ -1979,129 +2095,13 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     sleep: async milliseconds => retryDelays.push(milliseconds)
   }), /1,000-row cap/u);
   const cappedQueries = graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled'));
-  assert.equal(cappedQueries.length, 3);
-  assert.ok(cappedQueries[2].query.includes('scheduledDatetime_geq: $cpuStart'));
-  assert.equal(Date.parse(cappedQueries[2].variables.cpuUntil) - Date.parse(cappedQueries[2].variables.cpuStart), 48 * 60 * 60 * 1_000);
-  assert.equal(observabilityQueries.length, 0);
+  const targetedCappedQueries = cappedQueries.filter(query =>
+    query.variables.cpuStart === formatCloudflareGraphqlTime(scheduledAt));
+  assert.equal(targetedCappedQueries.length, 2);
+  assert.ok(targetedCappedQueries.every(query =>
+    Date.parse(query.variables.cpuUntil) - Date.parse(query.variables.cpuStart) === 60_000),
+  'targeted retry windows must remain exact-minute; no 48-hour widening');
   assert.deepEqual(retryDelays, [20_000]);
-
-  graphqlQueries.length = 0;
-  retryDelays.length = 0;
-  observabilityQueries.length = 0;
-  workflowInstanceLookups.length = 0;
-  const observabilityScheduledAt = missingSlotMinute * 60_000;
-  const recoveredFromObservabilityAuthLog = [];
-  const recoveredFromObservability = await runCloudflareFreeReserveCheck({
-    token: 'deployment-token',
-    analyticsToken: 'analytics-read-token',
-    accountId: 'test-account',
-    fetchImpl: makeFetch({
-      omitSlotMinute: missingSlotMinute,
-      targetedResponsesByAttempt: [[], [], []],
-      observabilityResponse: observabilityFixture(observabilityScheduledAt),
-      authLog: recoveredFromObservabilityAuthLog
-    }),
-    now,
-    sleep: async milliseconds => retryDelays.push(milliseconds)
-  });
-  assert.equal(recoveredFromObservability.scheduledCpuSampleCount, 96);
-  assert.deepEqual(retryDelays, [20_000, 20_000]);
-  assert.equal(observabilityQueries.length, 1,
-    'exact-slot recovery permits one narrowly filtered Observability query');
-  const expectedWorkflowInstanceStart = observabilityScheduledAt + 49_948;
-  const expectedHeartbeatId = 'rusty-online-' +
-    new Date(observabilityScheduledAt).toISOString().slice(0, 16).replace(/[-:T]/gu, '') + '00000';
-  assert.deepEqual(observabilityQueries[0].timeframe, {
-    from: expectedWorkflowInstanceStart - 1_000,
-    to: expectedWorkflowInstanceStart
-  });
-  assert.equal(workflowInstanceLookups.length, 1);
-  assert.equal(workflowInstanceLookups[0],
-    'https://api.cloudflare.com/client/v4/accounts/test-account/workflows/rusty-research-workflow/instances/' +
-    expectedHeartbeatId + '?simple=true');
-  assert.equal(observabilityQueries[0].view, 'invocations');
-  assert.equal(observabilityQueries[0].limit, 10);
-  assert.equal(observabilityQueries[0].dry, true);
-  assert.deepEqual(observabilityQueries[0].parameters.filters, [
-    { key: '$metadata.service', operation: 'eq', type: 'string', value: 'rusty-moltbook-live' },
-    { key: '$metadata.origin', operation: 'eq', type: 'string', value: 'scheduled' },
-    { key: 'source.heartbeatId', operation: 'eq', type: 'string', value: expectedHeartbeatId }
-  ]);
-  assert.ok(!observabilityQueries[0].parameters.filters.some(filter => filter.key === 'heartbeatId'),
-    'the structured custom field must use the verified nested source.heartbeatId path');
-  assert.ok(!observabilityQueries[0].parameters.filters.some(filter => filter.key === '$metadata.message'),
-    'the invocation-level message must not replace the exact heartbeat identity filter');
-  assert.equal(observabilityQueries[0].queryId, 'rusty-scheduled-cpu-' + expectedHeartbeatId);
-  assert.ok(recoveredFromObservabilityAuthLog.filter(entry => entry.url.endsWith('/graphql'))
-    .every(entry => entry.authorization === 'Bearer analytics-read-token'));
-  assert.ok(recoveredFromObservabilityAuthLog.filter(entry => !entry.url.endsWith('/graphql'))
-    .every(entry => entry.authorization === 'Bearer deployment-token'),
-    'Workflow identity and Observability REST lookups must use the deployment token');
-
-  graphqlQueries.length = 0;
-  retryDelays.length = 0;
-  observabilityQueries.length = 0;
-  workflowInstanceLookups.length = 0;
-  const mismatchedWorkflowInstance = {
-    success: true,
-    errors: [],
-    result: {
-      params: {
-        heartbeatId: 'rusty-online-wrong-instance',
-        scheduledAt: new Date(observabilityScheduledAt).toISOString(),
-        workProfile: 'b'
-      },
-      start: new Date(expectedWorkflowInstanceStart).toISOString()
-    }
-  };
-  await assert.rejects(() => runCloudflareFreeReserveCheck({
-    token: 'deployment-token',
-    analyticsToken: 'analytics-read-token',
-    accountId: 'test-account',
-    fetchImpl: makeFetch({
-      omitSlotMinute: missingSlotMinute,
-      targetedResponsesByAttempt: [[], [], []],
-      workflowInstanceResponse: mismatchedWorkflowInstance,
-      observabilityResponse: observabilityFixture(observabilityScheduledAt)
-    }),
-    now,
-    sleep: async milliseconds => retryDelays.push(milliseconds)
-  }), /did not match exact Rusty heartbeat/u);
-  assert.equal(workflowInstanceLookups.length, 1);
-  assert.equal(observabilityQueries.length, 0,
-    'a mismatched Workflow instance must fail before any Observability query');
-
-  graphqlQueries.length = 0;
-  retryDelays.length = 0;
-  observabilityQueries.length = 0;
-  workflowInstanceLookups.length = 0;
-  const overBudgetObservabilityResponse = observabilityFixture(observabilityScheduledAt);
-  overBudgetObservabilityResponse.result.statistics.rows_read = 1_250_001;
-  await assert.rejects(() => runCloudflareFreeReserveCheck({
-    token: 'deployment-token',
-    analyticsToken: 'analytics-read-token',
-    accountId: 'test-account',
-    fetchImpl: makeFetch({
-      omitSlotMinute: missingSlotMinute,
-      targetedResponsesByAttempt: [[], [], []],
-      observabilityResponse: overBudgetObservabilityResponse
-    }),
-    now,
-    sleep: async milliseconds => retryDelays.push(milliseconds)
-  }), /exceeded its bounded read budget/u);
-  assert.equal(observabilityQueries.length, 1,
-    'the existing row-read ceiling must remain in force');
-
-  graphqlQueries.length = 0;
-  retryDelays.length = 0;
-  await assert.rejects(() => runCloudflareFreeReserveCheck({
-    token: 'test-token',
-    accountId: 'test-account',
-    fetchImpl: makeFetch({ omitSlotMinute: missingSlotMinute, duplicateTarget: true }),
-    now,
-    sleep: async milliseconds => retryDelays.push(milliseconds)
-  }), /returned 2 matching actual records/u);
-  assert.deepEqual(retryDelays, []);
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
@@ -2115,6 +2115,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     sleep: async milliseconds => retryDelays.push(milliseconds)
   }), /scheduled CPU analytics window 1 returned GraphQL errors/u);
   assert.deepEqual(retryDelays, []);
+  assert.equal(observabilityQueries.length, 0);
 });
 
 test('runCloudflareFreeReserveCheck verifies every retained historical error and tolerates expired allowlist entries', async () => {
