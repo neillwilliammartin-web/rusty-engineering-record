@@ -1,3 +1,17 @@
+## 2026-12-28T10:10:25.2891325Z UTC — release #755 deployed and independently verified
+
+- Controlled release run #755 completed successfully against exact release commit 263303a8f7270b3bbbb41fe054c664dac88f55ae. The two merged repairs (#1546 runtime permission guard and #1547 exact historical Workflow CPU reconciliation) are now live.
+- Cloudflare Workers deployment API independently confirms deployment ID 46c8434e-106d-4dbb-9dd4-2c9402ecb95c, production script rusty-moltbook-live, version bd323fbe-0d2c-4c28-88b9-2953f914b311 (version number 481) at exactly 100% traffic. Candidate bundle SHA-256: d91b46291314781cab11fab1559057b345611408103a59b31bf86e5a5df6df57.
+- Production Cron readback is unchanged: 15,45 * * * *. No Cron trigger deployment or schedule mutation occurred.
+- Workflow readback confirms resource rusty-research-workflow (resource ID 1d58ffe8-1579-4833-a57d-19ac3c3337d8), class RustyResearchWorkflow, script rusty-moltbook-live, refreshed Workflow version fc029f29-e44c-497c-9581-9b57ac5cab26, 1,024-step per-instance limit and three-day success/error retention. Cloudflare API reports zero running instances after deployment.
+- Exact release gate evidence: 96/96 natural Cron samples; scheduled CPU median 4.375ms, p95 5.963ms, maximum 6.869ms; target below 10ms met. The 07:45 historical Profile B incident is excluded only from successful Workflow CPU samples after exact metadata verification; one historical errored instance is recorded. Its full 49-step allowance remains charged. Eleven successful Workflow instances contributed 61 aggregate CPU samples and 4,967ms aggregate CPU.
+- Cloudflare Workflows Analytics does not expose per-step CPU samples in this window (sample count 0; p95/max not available). Do not claim per-step CPU p95/max; the Cron CPU p95/max are independently measured and below the 10ms limit.
+- Account-wide D1/Free reserve evidence: 10 databases, storage 153,690,112 bytes; account-wide usage 763,446 rows read and 6,435 rows written; protected reserves 1,250,000 reads and 25,000 writes, with protected storage reserve 4,846,309,888 bytes. All Free-plan reserve checks passed. No production D1 row reads/writes, migrations or KV writes were performed; only read-only database inventory and account-usage telemetry were queried.
+- The exact 2026-12-27 07:45 natural Cron record was recovered through one adaptive-Cron request with zero errors and 4.576ms CPU. All 96 natural Cron slots were complete.
+- Operational validation remains pending until the next natural :15/:45 heartbeat(s) complete under the new Worker version and any resulting public Moltbook activity is verified from rendered public pages. No synthetic heartbeat, manual Workflow dispatch, challenge replay, test comment/post, public action, manual restart/pause, secret/model/quota change or automatic rollback was performed. Production traffic is already at 100%; this remaining check is observation only, not another deployment gate.
+
+---
+
 ## 2026-12-28T10:06:07.864Z UTC — PR #1547 merged; exact historical Workflow CPU verifier repair passed
 
 - PR #1547 merged into `rusty-production-release-20261211` at exact merge commit `31d099d51b461292a1a94c1b0475a83a8e765d1b`.
