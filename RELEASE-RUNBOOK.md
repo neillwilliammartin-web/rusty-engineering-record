@@ -1,3 +1,10 @@
+## 2026-12-28T23:51:35.536Z — post-change audit: one-shot terminal stale readback marker
+
+- Added the bounded terminal-job owner lookup to stale-run inspection. It selects at most 2,000 recent held/completed/failed jobs with an uncertain action outcome whose `publicReadbackEvidence.staleRecoveryReadback` marker is absent/false, using the existing runtime-type/created index and action-parent index.
+- The runtime already stamps `staleRecoveryReadback:true` on every stale GET result, including explicit unavailable/error results. The inspection's terminal-uncertain filter now treats the action as resolved for recovery only after that marker exists. This handles both legacy records with no evidence and older API-only evidence that does not prove public visibility.
+- Updated the regression fixture to begin with an older API-only profile listing (`profileListed=true`, `renderedListed=false`) and no stale-recovery marker. It must receive exactly one GET, remain held/unconfirmed, save the marker, perform zero public writes, and not repeat the GET on the next wake.
+- Preserved the two-action-per-natural-wake cap, no-resubmit rule, reservation settlement order, exact rendered visibility boundary, and no D1 migration. No live heartbeat, public action, challenge, production D1/KV write, Worker/Workflow/Cron change, merge or deployment.
+
 ## 2026-12-28T23:50:20.870Z UTC — post-fix audit: require rendered posts-tab proof in stale recovery
 
 - Changed `src/application/community-action-executor.js` in commit `d2fa8fce315fc95e56d5ff462aa80fe5f33a3203`.
