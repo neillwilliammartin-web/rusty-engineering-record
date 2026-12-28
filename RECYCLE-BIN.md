@@ -9145,3 +9145,16 @@ All five source tips and existing archive aliases were independently read back a
 - `rusty-notification-first-pass-checker-alignment-20261217` — merged PR #670; exact branch head equals merged PR head. **Confirmed merged and already snapshotted.**
 
 No original refs deleted, moved, rewritten or force-updated. No new archive refs. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action in this batch.
+
+
+## 2026-12-28T00:42:48.622Z UTC — batch 30 comparison correction (supersedes summary above)
+
+A second pass checked exact merge commits and source-file diffs; the concise batch-30 summary above is superseded where it understates the divergence:
+
+- #98 versus #97 merge: comparison reports 16 commits unique to #98 and 3 merge-side commits. The file diff spans writing service/spec, post writer, and historical/replay/isolated tests. Keep protected pending content-level reconciliation; the superseded label alone is insufficient.
+- #245 versus its merge commit: 0 ahead / 1 behind, no branch-only commits. Merged and safely snapshotted.
+- #637 versus #634 merge: 10 candidate-only / 6 merge-side commits, with a 53-addition/16-deletion notification-sync change and 84-addition/1-deletion regression-test change. Protect as distinct closed-unmerged work.
+- Current v2 tip `d64c569c7e7bf64cbe7eade045a65be8e9cbcfad` is one commit ahead of merged #634 head `58e3a75c4ae2a3fa74b7d26737b030cd21232b86`; the extra commit changes only notification-sync tests (4 additions / 1 deletion). Protect this unique test tail.
+- #670 is merged and its current branch tip exactly equals the PR head. A merge-commit comparison is divergent and not sufficient to establish tree identity; retain its exact archive snapshot and classify by the verified merged PR/head relationship, without creating another alias.
+
+All five archive aliases still exactly match current source tips. No original refs changed; no runtime/production actions.
