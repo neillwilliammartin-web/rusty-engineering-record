@@ -579,6 +579,51 @@ test('publicly visible content without a green badge does not create a heartbeat
   }, { workUnit: null }, 'completed'), 'completed');
 });
 
+test('API-only post listing is not enough to complete Workflow public readback', () => {
+  const statuses = derivePublicActionWorkflowStatuses(
+    { status: 'submitted', job: { id: 'api-only-post', kind: 'post', state: 'running' } },
+    {
+      status: 'processed',
+      job: { id: 'api-only-post', kind: 'post', state: 'deferred' },
+      resolution: { state: 'uncertain', retryable: false },
+      publicReadback: 'visible-unverified',
+      publicReadbackEvidence: {
+        visible: true,
+        profileListed: true,
+        renderedListed: false,
+        profileReadbackSource: 'public-profile-api-only-fallback'
+      }
+    }
+  );
+  assert.deepEqual(statuses, {
+    publicActionStatus: 'readback-pending',
+    publicActionReadbackStatus: 'readback-pending'
+  });
+});
+
+test('rendered public post listing without a green badge completes publication readback', () => {
+  const statuses = derivePublicActionWorkflowStatuses(
+    { status: 'submitted', job: { id: 'visible-post', kind: 'post', state: 'running' } },
+    {
+      status: 'processed',
+      job: { id: 'visible-post', kind: 'post', state: 'completed' },
+      resolution: { state: 'visible', retryable: false },
+      publicReadback: 'visible-unverified',
+      publicVerificationStatus: 'pending',
+      publicReadbackEvidence: {
+        visible: true,
+        profileListed: true,
+        renderedListed: true,
+        profileReadbackSource: 'rendered-public-profile-posts-tab-and-api'
+      }
+    }
+  );
+  assert.deepEqual(statuses, {
+    publicActionStatus: 'published',
+    publicActionReadbackStatus: 'published'
+  });
+});
+
 test('API-visible public actions without an exact public listing remain held in the heartbeat report', () => {
   const statuses = derivePublicActionWorkflowStatuses(
     { status: 'submitted', job: { id: 'action-2', kind: 'ordinary-comment', state: 'running' } },
