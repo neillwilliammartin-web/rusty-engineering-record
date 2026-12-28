@@ -9088,3 +9088,13 @@ All five live source refs and their existing archive aliases were independently 
 - `rusty-moltbook-connection-ai-timeout-final2-20261214` — merged PR #303; bounded AI timeout and safe official-host GET failover, exact branch head equals PR head, existing archive alias verified. **Confirmed merged and already snapshotted.**
 
 No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action in this batch.
+
+
+## 2026-12-28T00:31:27.224Z UTC — content-level verification: live-speed / maintainer / manual-release lineage
+
+- Re-read the five current source refs and their already-registered archive aliases. All five source/archive pairs remain exact SHA matches; no archive ref needed creating.
+- `rusty-maintainer-skills-docs-20261219` (merged PR #880) and `rusty-manual-production-release-20261211` (merged PR #40) have Git tree IDs identical to their respective merge commits. Their archive snapshots preserve the complete merged content; no unique source content remains. Keep original refs untouched.
+- `rusty-live-speed-unit-fix-20261212` (closed-unmerged PR #73) is NOT safely redundant despite PR text saying superseded: its tree differs from merged successor PR #93, and it contains 16 source-only commits relative to PR #93's head, including writing/verifier changes. Protect it; do not archive as duplicate or delete.
+- `rusty-live-speed-delta-and-read-failover-20261214` (closed-unmerged PR #314) explicitly says the GET failover changes were carried separately while PR #313 merged only the speed-delta fix. Protect this branch because it contains distinct unmerged failover work.
+- `rusty-live-v58-reconciled` has no associated PR found; protect pending provenance/content review.
+- No original refs changed; no production, Cloudflare, D1/KV, Worker/Workflow, or public Moltbook action.
