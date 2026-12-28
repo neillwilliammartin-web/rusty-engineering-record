@@ -577,3 +577,9 @@ The offline CPU profile workflow now triggers when the Cloudflare D1 reserve ver
 
 ---
 
+## 2026-12-28T02:34:40.460Z — owner-approved controlled release retry with bounded 48-hour scheduled CPU fallback
+
+The failed one-minute datetime fallback is replaced only on targeted attempt 2 with a 48-hour `scheduledDatetime_geq/lt` query over the adjacent history window, retaining the exact Rusty Worker filter. Attempts 1 and 3 remain exact one-minute scheduledDatetime queries. The fallback is bounded to one adjacent 48-hour window and must locally return exactly one unique Rusty row at the exact missing scheduled minute; a 1,000-row result, duplicate, wrong Worker or wrong slot fails closed. The two 24-hour partitions and mandatory 96/96 completeness, three attempts, 20-second spacing, CPU thresholds, D1/Free reserves and no-Observability policy remain unchanged. This marker triggers only the existing owner-merged controlled release.
+
+---
+
