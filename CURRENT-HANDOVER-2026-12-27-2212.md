@@ -2799,3 +2799,15 @@ Continue root-level `rusty-` after `rusty-manual-production-release-20261211` wi
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-heartbeat-starvation-fix-20261211` with `rusty-heartbeat-timetable-20261211`, `rusty-heartbeat-watchdog-20261217`, `rusty-held-listing-test-fix-20261213`, `rusty-held-post-intent-gate-20261213` and `rusty-held-post-intent-gate-final-20261213`. Preserve all watchdog/heartbeat and held-post safety histories; do not run a watchdog or synthetic heartbeat.
+
+
+## 2026-12-28T00:29:49.659Z UTC — branch-cleanup continuation, root-level `rusty-` batch 27
+
+- Screened five refs after `rusty-manual-production-release-20261211`; all five current tips have exact pre-existing archive aliases, independently read back. No new aliases created.
+- Closed-unmerged #39 branch preserves one source-CI trigger path for changes to the live-release workflow that is absent from merged #41; keep protected. The #41 main workflow branch is merged and snapshotted.
+- #427 midnight allowance regression tests, #315 balanced official-host GET failover, and #303 bounded AI timeout/safe GET failover are merged; their live tips equal their respective PR heads and exact archive aliases were verified.
+- RECYCLE-BIN.md batch 27 committed/read back: `3b5d328009844709576162ae46125e2821631de4`. No original refs changed.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-moltbook-connection-ai-timeout-final2-20261214` with the next five refs. Keep production unchanged. The release remains v479 at 100%; wait for the genuine 00:45 UTC Cron heartbeat (the 00:15 slot predated deployment) and then perform GET-only evidence/readback. A green rendered Moltbook Verified badge remains mandatory for operational PASS.
