@@ -101,7 +101,7 @@ function buildWorkflowStepEvents({
   });
 }
 
-test('keeps exact-slot Observability fallback inside its row and byte read budget', () => {
+test('read-budget evaluator rejects oversized telemetry scans', () => {
   assert.deepEqual(evaluateObservabilityReadBudget({
     rows_read: 1_250_000,
     bytes_read: 50_000_000
@@ -1804,6 +1804,12 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   assert.match(graphqlQueries[2].query, /workersInvocationsScheduled/u);
   assert.ok(graphqlQueries.slice(1).every(query => /orderBy: \[datetime_ASC\]/u.test(query.query)),
     'both 24-hour reads must request stable chronological ordering');
+  assert.ok(graphqlQueries.slice(1).every(query =>
+    /scheduledDatetime_geq: \$cpuStart/u.test(query.query) &&
+    /scheduledDatetime_lt: \$cpuUntil/u.test(query.query)),
+    'both 24-hour reads must filter the exact scheduled Cron timestamp, not ingestion datetime');
+  assert.ok(graphqlQueries.slice(1).every(query =>
+    !/\n\s*datetime_geq:/u.test(query.query) && !/\n\s*datetime_lt:/u.test(query.query)));
   assert.deepEqual(graphqlQueries.slice(1).map(x => [x.variables.cpuStart, x.variables.cpuUntil]), [
     [cpuStart, midpoint],
     [midpoint, cpuUntil]
@@ -1858,90 +1864,18 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   graphqlQueries.length = 0;
   retryDelays.length = 0;
   observabilityQueries.length = 0;
-  const observabilityScheduledAt = missingSlotMinute * 60_000;
-  const recoveredFromObservability = await runCloudflareFreeReserveCheck({
-    token: 'test-token',
-    accountId: 'test-account',
-    fetchImpl: makeFetch({
-      omitSlotMinute: missingSlotMinute,
-      targetedResponsesByAttempt: [[], [], []],
-      observabilityResponse: observabilityFixture(observabilityScheduledAt)
-    }),
-    now,
-    sleep: async milliseconds => retryDelays.push(milliseconds)
-  });
-  assert.equal(recoveredFromObservability.scheduledCpuSampleCount, 96);
-  assert.equal(observabilityQueries.length, 1);
-  assert.deepEqual(observabilityQueries[0].timeframe, {
-    from: observabilityScheduledAt,
-    to: observabilityScheduledAt + 60_000
-  });
-  assert.equal(observabilityQueries[0].view, 'invocations');
-  assert.equal(observabilityQueries[0].limit, 50);
-  assert.equal(observabilityQueries[0].dry, true);
-  const expectedHeartbeatId = 'rusty-online-' + new Date(observabilityScheduledAt).toISOString()
-    .slice(0, 16).replace(/[-:T]/gu, '') + '00000';
-  assert.deepEqual(observabilityQueries[0].parameters.filters, [
-    { key: '$metadata.service', operation: 'eq', type: 'string', value: 'rusty-moltbook-live' },
-    { key: '$metadata.origin', operation: 'eq', type: 'string', value: 'scheduled' },
-    { key: 'source.heartbeatId', operation: 'eq', type: 'string', value: expectedHeartbeatId }
-  ]);
-  assert.equal(observabilityQueries[0].queryId, 'rusty-scheduled-cpu-rusty-online-' +
-    new Date(observabilityScheduledAt).toISOString().slice(0, 16).replace(/[-:T]/gu, '') + '00000');
-  assert.ok(!observabilityQueries[0].parameters.filters.some(filter => filter.key === 'heartbeatId'),
-    'the custom structured field must be addressed through source.heartbeatId, not a nonexistent root field');
-  assert.ok(!observabilityQueries[0].parameters.filters.some(filter => filter.key === '$metadata.trigger'));
-  assert.deepEqual(retryDelays, [20_000, 20_000]);
-
-  graphqlQueries.length = 0;
-  retryDelays.length = 0;
-  observabilityQueries.length = 0;
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
     fetchImpl: makeFetch({
       omitSlotMinute: missingSlotMinute,
-      targetedResponsesByAttempt: [[], [], []],
-      observabilityHttpStatus: 403
+      targetedResponsesByAttempt: [[], [], []]
     }),
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
-  }), /Observability Read permission.*HTTP 403/u);
-  assert.equal(observabilityQueries.length, 1);
-
-  graphqlQueries.length = 0;
-  retryDelays.length = 0;
-  observabilityQueries.length = 0;
-  const twoMissingSlotMinutes = [
-    Math.floor(Date.parse(fullCpuGroups[7].scheduledDatetime) / 60_000),
-    Math.floor(Date.parse(fullCpuGroups[8].scheduledDatetime) / 60_000)
-  ];
-  await assert.rejects(() => runCloudflareFreeReserveCheck({
-    token: 'test-token',
-    accountId: 'test-account',
-    fetchImpl: makeFetch({
-      omitSlotMinutes: twoMissingSlotMinutes,
-      targetedResponsesByAttempt: [[], [], []],
-      observabilityResponse: observabilityFixture(twoMissingSlotMinutes[0] * 60_000)
-    }),
-    now,
-    sleep: async milliseconds => retryDelays.push(milliseconds)
-  }), /Observability recovery budget exhausted; only one exact-slot Observability query is permitted per release/u);
-  assert.equal(observabilityQueries.length, 1);
-  assert.deepEqual(retryDelays, [20_000, 20_000, 20_000, 20_000]);
-
-  graphqlQueries.length = 0;
-  retryDelays.length = 0;
-  observabilityQueries.length = 0;
-  await assert.rejects(() => runCloudflareFreeReserveCheck({
-    token: 'test-token',
-    accountId: 'test-account',
-    fetchImpl: makeFetch({ cpuGroups: fullCpuGroups.slice(0, 95) }),
-    now,
-    sleep: async milliseconds => retryDelays.push(milliseconds)
-  }), /Workers Observability returned 0 invocation groups/u);
+  }), /scheduledDatetime reads; release fails closed without a broad Observability scan/u);
   assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 5);
-  assert.equal(observabilityQueries.length, 1);
+  assert.equal(observabilityQueries.length, 0, 'missing slots must never trigger an account-wide Workers Observability scan');
   assert.deepEqual(retryDelays, [20_000, 20_000]);
 
   graphqlQueries.length = 0;
