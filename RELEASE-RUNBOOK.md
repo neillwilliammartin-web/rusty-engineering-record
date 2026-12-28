@@ -1,3 +1,14 @@
+## 2026-12-28T23:17:24.162Z UTC — pre-validation audit: badge-independent recovery and heartbeat status
+
+- Resumed from the 23:14 UTC audit checkpoint on the sole consolidated candidate PR #1552, branch `fix/profile-b-deferred-research-checkpoint-20261228-r1`. Confirmed its existing four-request immediate readback reserve matches the bounded comment readback path; no resource limit was raised.
+- Reviewed the public comment-card parser: `findPublicPostComment` correlates the exact remote comment ID, Rusty's author and full visible content independently of the green badge. Its `found` field is exact card evidence; `verified` remains a separate badge signal.
+- Fixed the GET-only stale-action recovery path so an exact rendered comment card with matching remote ID counts as public visibility even when the badge is absent. The green badge remains required only for verified-example capture.
+- Fixed Workflow evidence/reporting so an exactly visible public action is recorded as `published`, and `visible-unverified` is no longer itself a heartbeat hold. Other genuine holds (uncertain visibility, pending work, failed steps, incomplete research, resource limits) remain unchanged.
+- Added regressions for recovery of a comment with an exact rendered card but no green badge, no second public POST, correct usage settlement, and a completed heartbeat when publication is visible but badge metadata is absent.
+- The previous exact-head CPU-profile job failed on a report-text assertion expecting a capitalised label while the formatter emitted lower-case text; this is a test/report wording mismatch, not CPU profiling evidence. Investigate the exact failing assertion and correct the test or formatter without changing metrics.
+- Latest code/test commit at this checkpoint: `8dce6d3680f4155a52dae173a053782b20738aba`. New exact-head validation runs are queued: source CI 52406807243, fast feedback 52406807270, offline verification 52406807284, writing 52406807317, offline CPU profile 52406807313.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook content, account settings, resource limits, secret, model assignment or public-action state was changed. No manual heartbeat, challenge replay, deployment, release marker or merge occurred.
+
 
 
 ## 2026-12-28T23:17:02.828Z UTC — consolidated candidate reporting assertions reconciled
