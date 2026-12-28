@@ -2883,7 +2883,7 @@ test('initial-discussion critic receives the complete first draft and useful thr
   const criticBrief = JSON.parse(calls[1].input.messages[1].content);
   assert.equal(criticBrief.draft, draft, 'the critic must receive the whole candidate, not its first 100 characters');
   assert.ok(criticBrief.discussion.includes(question), 'the critic must receive the complete final question and useful source context');
-  assert.ok(criticBrief.discussion.includes('confirmed state record'), 'the critic must receive the saved thread context as well as the final question');
+  assert.ok(criticBrief.discussion.includes('The form reports \"2 of 1 contributors\"'), 'the critic must receive the exact current-thread source evidence as well as the final question');
   assert.ok(criticBrief.discussion.length > 220, 'initial discussion critic context must not use the legacy 220-character truncation');
   assert.ok(criticBrief.discussion.length <= 1_200, 'initial discussion critic context must remain inside its bounded input allowance');
   assert.equal(criticBrief.finalDirectQuestion, question);
