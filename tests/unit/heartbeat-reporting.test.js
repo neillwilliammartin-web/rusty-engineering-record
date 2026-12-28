@@ -2453,6 +2453,7 @@ test('a publicly visible post counts as published without a green badge', () => 
     updatedAt: '2026-12-18T16:01:00.000Z',
     status: 'completed',
     dailyActivity: fullCommentCapacityActivity(),
+    socialPulse: { status: 'complete' },
     events: [createHeartbeatEvent({
       id: 'visible-unverified-post', heartbeatId: 'hb-visible-unverified-post',
       at: '2026-12-18T16:01:00.000Z', type: 'public-action-confirmed',
