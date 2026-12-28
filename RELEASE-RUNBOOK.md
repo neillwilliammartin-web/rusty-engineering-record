@@ -1,3 +1,10 @@
+## 2026-12-28T23:38:40Z UTC — correction: OCR claw challenge is now proven on the independent first pair
+
+- Reconciled the challenge regression with the narrow deterministic source-parser repair recorded above. The captured OCR wording now produces two independently accepted, source-grounded interpretations on passes 1 and 2; no Workers AI fallback or repair pass is used.
+- Corrected the test expectation accordingly: status verified, exactly two first-pair interpretations, both local checks accepted, zero AI model calls, and exactly one one-use answer submission. This is a synthetic offline fixture only, not a live Moltbook challenge replay.
+- The earlier 23:26:10Z note saying this OCR fixture should quarantine was superseded by the subsequent exact OCR source grammar and its offline regression. Ambiguous or unsupported challenge wording remains quarantined without a retry or answer submission.
+- The badge-free public profile listing and reporting assertions remain in place. The PR remains the only consolidated candidate; all changes are still unmerged and undeployed.
+
 ## 2026-12-28T23:37:18Z UTC — stale quarantined-post recovery regression added
 
 - Added an engine-level regression for the exact production failure pattern: an old scheduled post was already accepted, its challenge was quarantined without an answer submission, and a later exact rendered profile listing confirmed it was publicly visible without the green badge.
