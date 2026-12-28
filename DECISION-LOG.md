@@ -1941,3 +1941,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Exact-head Source CI and fast PR feedback on `fac1de360ceaaf4ca54b72cd72ab5249d79c149a` failed only because the test regex escaped the shell variable's dollar sign incorrectly. The workflow line itself is correct: `RUSTY_WORKFLOW_ACTIVATED_AT="$active_deployment_created_on"`.
 - Replaced the fragile regex assertion with a literal `String.includes()` check for that exact shell assignment. No production workflow, release logic, threshold, safety gate or runtime code changed.
 - Fix committed on the existing PR #1511 branch as `c679f7317ced349773d02802746f1afda950f748`. Exact-head CI, fast feedback, first-pass writing and offline CPU profile must all pass on this new SHA before merge. No production action has been taken.
+
+
+## 2026-12-28T01:53:31Z — controlled release #741 failed closed at current Worker deployment identification
+
+- PR #1511 merged as `54c01b453a6939a406fab659ab80c4e6a0c3d469`. Exact merged-commit Source CI, first-pass writing regression and offline CPU profile all passed. Controlled release #741 passed owner/branch authorization, exact artifact and offline-proof verification, source-config dry runs, no-migration/no-D1-write checks, and the account-wide D1 Free reserve check.
+- Release #741 stopped at **Verify account-wide Cloudflare Free reserve and current-production-version CPU**. The D1 reserve report showed 10 databases, 237,604 rows read, 1,872 rows written, and storage/reserves within limits. The subsequent read-only Worker deployments lookup returned data but the new jq selector produced no unambiguous single-version/100%-traffic deployment record, so the shell exited before the CPU verifier and before any upload, staging, Workflow mutation or traffic change.
+- This is a fail-closed stop. No production Worker version, D1/KV, Cron, Workflow or Moltbook public activity was changed by release #741. Do not bypass the deployment-identity gate. Investigate the exact Cloudflare deployments response shape and correct the selector with regression coverage before another controlled release.
