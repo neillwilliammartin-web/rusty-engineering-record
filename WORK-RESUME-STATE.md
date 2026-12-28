@@ -1,4 +1,12 @@
-# Current resume checkpoint — 2026-12-28T02:15:23Z
+# Current resume checkpoint — 2026-12-28T02:19:03.611Z
+
+- PR #1521 is the single active candidate. It preserves the two 24-hour `scheduledDatetime` partitions and 96/96 gate, and uses the existing three targeted attempts as: (1) exact-minute scheduledDatetime query, (2) exact-minute datetime fallback without server-side scriptName, (3) scheduledDatetime query again.
+- Every recovered row is locally checked for exact scheduledDatetime minute and exact `rusty-moltbook-live` script. The middle fallback additionally requires `datetime` in the same minute. Other Workers, delayed rows from other minutes, duplicates or mismatches do not count. A 1,000-row response fails closed as potentially truncated.
+- No additional request: three attempts remain 20 seconds apart. The recovered row still passes the full Worker/status/Cron/time/uniqueness/CPU validation. Cache-bypass directives and safe cache metadata logging from PR #1519 remain in place.
+- Exact-head Source CI, fast feedback, first-pass writing and offline CPU profile must all pass. The marker triggers only the existing guarded release after owner merge. No manual dispatch, direct upload, broad Observability fallback, connector-result substitution, D1/KV write/migration, Workflow/Cron mutation, heartbeat replay or public Moltbook action.
+- Production remains v479 / 100%. The 96/96 completeness gate, strict current-version CPU below 10 ms, Cloudflare Free/D1 reserves and all other release gates remain mandatory.
+
+---
 
 - Release #744 passed D1 Free reserve and identified v479, but failed closed at 47/48; three exact scheduledDatetime reads for 07:45 returned 0. No upload, staging, Workflow mutation or traffic promotion.
 - Cache bypass was applied, but GitHub Actions reported `cf-cache-status: DYNAMIC` and no `age` header for both partition and targeted reads. The cache hypothesis is disproved; do not retain it as the explanation.

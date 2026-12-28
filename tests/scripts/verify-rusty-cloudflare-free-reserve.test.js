@@ -1853,20 +1853,31 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
+  const foreignWorker = { ...fullCpuGroups[7], scriptName: 'unrelated-worker' };
   const recoveredAfterRetry = await runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
     fetchImpl: makeFetch({
       omitSlotMinute: missingSlotMinute,
-      targetedResponsesByAttempt: [[], [fullCpuGroups[7]]]
+      targetedResponsesByAttempt: [[], [foreignWorker, fullCpuGroups[7]]]
     }),
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
   });
   assert.equal(recoveredAfterRetry.scheduledCpuSampleCount, 96);
-  assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 4);
+  const retryTargetedQueries = graphqlQueries.filter(query =>
+    query.query.includes('workersInvocationsScheduled') &&
+    query.variables.cpuStart === targetedStart && query.variables.cpuUntil === targetedUntil);
+  assert.equal(retryTargetedQueries.length, 2);
+  assert.match(retryTargetedQueries[0].query, /scheduledDatetime_geq: \\$cpuStart/u);
+  assert.match(retryTargetedQueries[0].query, /scriptName:\\s*\"rusty-moltbook-live\"/u);
+  assert.match(retryTargetedQueries[1].query, /datetime_geq: \\$cpuStart/u);
+  assert.match(retryTargetedQueries[1].query, /datetime_lt: \\$cpuUntil/u);
+  assert.doesNotMatch(retryTargetedQueries[1].query, /scriptName:\\s*\"rusty-moltbook-live\"/u);
+  assert.match(retryTargetedQueries[1].query, /\\n\\s*scriptName\\s*\\n/u,
+    'the datetime fallback must return scriptName for local Worker validation');
   assert.ok(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled'))
-    .every(query => /orderBy: \[datetime_ASC\]/u.test(query.query)));
+    .every(query => /orderBy: \\[datetime_ASC\\]/u.test(query.query)));
   assert.deepEqual(retryDelays, [20_000]);
 
   graphqlQueries.length = 0;
@@ -1877,14 +1888,31 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     accountId: 'test-account',
     fetchImpl: makeFetch({
       omitSlotMinute: missingSlotMinute,
-      targetedResponsesByAttempt: [[], [], []]
+      targetedResponsesByAttempt: [[], [foreignWorker], []]
     }),
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
-  }), /scheduledDatetime reads; release fails closed without a broad Observability scan/u);
+  }), /bounded targeted reads; release fails closed without a broad Observability scan/u);
   assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 4, 'the first 24-hour partition plus three exact targeted reads are the only scheduled CPU queries; the second partition is not queried after fail-closed');
   assert.equal(observabilityQueries.length, 0, 'missing slots must never trigger an account-wide Workers Observability scan');
   assert.deepEqual(retryDelays, [20_000, 20_000]);
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  const cappedRows = Array.from({ length: 1000 }, (_, index) => ({
+    ...fullCpuGroups[7],
+    scriptName: `unrelated-worker-${index}`
+  }));
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], cappedRows]
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), /reached the 1000-row limit and may be truncated/u);
+  assert.deepEqual(retryDelays, [20_000], 'a possibly truncated fallback fails immediately after its single allowed fallback attempt');
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
@@ -1894,7 +1922,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     fetchImpl: makeFetch({ omitSlotMinute: missingSlotMinute, duplicateTarget: true }),
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
-  }), /returned 2 matching actual records/u);
+  }), /returned 2 matching Rusty records/u);
   assert.deepEqual(retryDelays, []);
 
   graphqlQueries.length = 0;

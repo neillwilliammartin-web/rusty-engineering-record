@@ -565,3 +565,12 @@ The prior controlled release failed closed because one scheduled Cron row was ab
 
 ---
 
+
+
+## 2026-12-28T02:19:03.611Z — owner-approved controlled release trigger for PR #1521
+
+**Candidate:** preserve the two 24-hour scheduledDatetime queries and 96/96 requirement. Within the existing three targeted attempts: scheduledDatetime query, one-minute datetime fallback without server-side Worker filter, then scheduledDatetime query again. Locally require exact scheduled minute, exact Rusty script, and for the fallback exact datetime minute. Fail closed on 1,000-row cap, duplicates or mismatch.
+
+**Safeguards:** no extra request; three attempts 20 seconds apart; full Worker/status/Cron/time/uniqueness/CPU validation; cache bypass remains enabled; no broad Observability fallback or external evidence substitution. Strict current-version CPU remains below 10 ms. Cloudflare Free/D1 reserves, no-write/migration, idle, bindings, Workflow, unchanged Cron, immutable artifact and final 100% traffic checks remain mandatory.
+
+**Release state:** this marker triggers only the existing guarded release after owner merge. It is not a deployment claim or permission to bypass any gate. Production remains v479 / 100% until Cloudflare confirms a later exact version and bundle. No manual dispatch, direct upload, D1/KV write, migration, Workflow/Cron mutation, heartbeat replay or public Moltbook action.

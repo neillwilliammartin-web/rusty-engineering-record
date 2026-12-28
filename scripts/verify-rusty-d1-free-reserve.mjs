@@ -446,7 +446,34 @@ query($accountTag: String!, $cpuStart: Time!, $cpuUntil: Time!) {
       }
     }
   }
-}`;
+`;
+
+// The middle targeted attempt uses the invocation timestamp as a bounded
+// alternate index. It still selects scheduledDatetime and scriptName, and
+// local validation below requires the exact scheduled minute and Rusty Worker.
+export const SCHEDULED_CPU_TARGETED_DATETIME_ANALYTICS_QUERY = `
+query($accountTag: String!, $cpuStart: Time!, $cpuUntil: Time!) {
+  viewer {
+    accounts(filter: { accountTag: $accountTag }) {
+      workersInvocationsScheduled(
+        limit: 1000,
+        filter: {
+          datetime_geq: $cpuStart,
+          datetime_lt: $cpuUntil
+        },
+        orderBy: [datetime_ASC]
+      ) {
+        cpuTimeUs
+        datetime
+        scheduledDatetime
+        scriptName
+        status
+        cron
+      }
+    }
+  }
+}
+`;
 
 function safeAnalyticsNumber(value, field) {
   requireCondition(typeof value === 'number' && Number.isFinite(value) && value >= 0,
@@ -591,7 +618,9 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountI
         method: 'POST',
         headers,
         body: JSON.stringify({
-          query: SCHEDULED_CPU_ANALYTICS_QUERY,
+          query: attempt === 2
+            ? SCHEDULED_CPU_TARGETED_DATETIME_ANALYTICS_QUERY
+            : SCHEDULED_CPU_ANALYTICS_QUERY,
           variables: {
             accountTag: accountId.trim(),
             cpuStart: lookupStart,
@@ -608,18 +637,27 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountI
       const lookupGroups = lookupAccounts[0]?.workersInvocationsScheduled;
       requireCondition(Array.isArray(lookupGroups),
         `Targeted Cloudflare CPU lookup for ${new Date(scheduledAt).toISOString()} omitted scheduled records.`);
+      requireCondition(lookupGroups.length < 1000,
+        `Targeted Cloudflare CPU lookup for ${new Date(scheduledAt).toISOString()} reached the 1000-row limit and may be truncated; release fails closed.`);
       const validTimestampCount = lookupGroups.filter(group =>
         Number.isFinite(Date.parse(group?.scheduledDatetime ?? ''))
       ).length;
-      const matches = lookupGroups.filter(group => {
+      const exactScheduledMinuteRows = lookupGroups.filter(group => {
         const timestamp = Date.parse(group?.scheduledDatetime ?? '');
         return Number.isFinite(timestamp) && Math.floor(timestamp / 60_000) === slot;
       });
+      const matches = exactScheduledMinuteRows.filter(group => {
+        if (group?.scriptName !== 'rusty-moltbook-live') return false;
+        if (attempt !== 2) return true;
+        const datetime = Date.parse(group?.datetime ?? '');
+        return Number.isFinite(datetime) && Math.floor(datetime / 60_000) === slot;
+      });
+      const targetedFilter = attempt === 2 ? 'datetime' : 'scheduledDatetime';
       console.info(
-        `[rusty-release] targeted scheduled CPU lookup for ${new Date(scheduledAt).toISOString()} attempt ${attempt}/${maxTargetedAttempts}: ${matches.length}/1 exact matches (${lookupGroups.length} rows returned; ${validTimestampCount} valid scheduled timestamps; returned slots [${summarizeTargetedScheduledSlots(lookupGroups)}]; query window [${lookupStart}, ${lookupUntil})).`
+        `[rusty-release] targeted scheduled CPU lookup for ${new Date(scheduledAt).toISOString()} attempt ${attempt}/${maxTargetedAttempts} (${targetedFilter} filter): ${matches.length}/1 exact Rusty matches (${lookupGroups.length} rows returned; ${exactScheduledMinuteRows.length} rows at the scheduled minute; ${validTimestampCount} valid scheduled timestamps; returned slots [${summarizeTargetedScheduledSlots(lookupGroups)}]; query window [${lookupStart}, ${lookupUntil})).`
       );
       requireCondition(matches.length <= 1,
-        `Targeted Cloudflare CPU lookup for missing slot ${new Date(scheduledAt).toISOString()} returned ${matches.length} matching actual records; exactly one is required.`);
+        `Targeted Cloudflare CPU lookup for missing slot ${new Date(scheduledAt).toISOString()} returned ${matches.length} matching Rusty records; exactly one is required.`);
       if (matches.length === 1) {
         recovered = matches[0];
         break;
@@ -634,7 +672,7 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountI
       await sleep(targetedRetryDelayMs);
     }
     requireCondition(recovered !== null,
-      `Targeted Cloudflare CPU lookup did not recover the exact missing slot ${new Date(scheduledAt).toISOString()} after ${maxTargetedAttempts} scheduledDatetime reads; release fails closed without a broad Observability scan.`);
+      `Targeted Cloudflare CPU lookup did not recover the exact missing slot ${new Date(scheduledAt).toISOString()} after ${maxTargetedAttempts} bounded targeted reads; release fails closed without a broad Observability scan.`);
     recoveredGroups.push(recovered);
     console.info(`[rusty-release] targeted scheduled CPU lookup for ${new Date(scheduledAt).toISOString()}: 1/1 actual record recovered.`);
   }

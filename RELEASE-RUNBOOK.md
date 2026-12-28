@@ -554,3 +554,8 @@ When requesting Cloudflare GraphQL analytics, use fetch cache mode `no-store` an
 
 ---
 
+
+
+## 28 December 2026 — bounded alternate timestamp lookup for one missing Cron slot
+
+Keep the two 24-hour scheduled CPU partitions unchanged: each must return 48/48 using `scheduledDatetime_geq/lt` and the exact `rusty-moltbook-live` Worker filter. If one uniquely missing minute needs recovery, retain the existing three attempts 20 seconds apart: attempt 1 uses the existing exact one-minute `scheduledDatetime` query; attempt 2 uses one exact-minute `datetime_geq/lt` fallback with no server-side `scriptName` filter; attempt 3 returns to the original exact one-minute `scheduledDatetime` query. The fallback selects `scheduledDatetime` and `scriptName` and is locally accepted only if both the scheduled timestamp and actual `datetime` fall in the queried minute and the script is exactly `rusty-moltbook-live`. Attempts 1 and 3 require the exact scheduled minute and Worker locally as well. Other Workers, delayed rows for different scheduled minutes, duplicates and mismatches do not count. Any 1,000-row response fails closed as potentially truncated. Exactly one matching Rusty row is required and must pass the unchanged full Worker/status/Cron/time/uniqueness/CPU validator. This is one of the three existing reads, not an extra request. Preserve 96/96, the no-broad-Observability rule, cache-bypass directives, Free/D1 reserves and every other release gate.
