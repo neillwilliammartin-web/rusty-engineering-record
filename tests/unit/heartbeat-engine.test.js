@@ -4595,6 +4595,7 @@ test('one held joined-thread recovery consumes at most the dedicated two-request
     jobId, intent: intents.get(jobId) ?? null, outcome: outcomes.get(jobId) ?? null
   }));
   h.storage.listOpenJobs = async () => jobs;
+  h.storage.listOpenJobs = async () => jobs;
   h.storage.getCommunityActionReservation = async key => ({
     idempotencyKey: key, actionType: 'thread-participation', status: 'pending', amount: 1
   });
@@ -5852,6 +5853,7 @@ test('completed uncertain joined-discussion jobs are reconciled by public readba
     createdAt: now, scheduledAt: now, payload
   });
   const jobs = [completed];
+  h.storage.listOpenJobs = async () => jobs;
 
   const result = await engine.runHeartbeat({
     runId: 'completed-uncertain-thread-readback-only',
