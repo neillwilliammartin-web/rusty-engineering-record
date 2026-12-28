@@ -1,3 +1,9 @@
+## 2026-12-28T23:41:43.931Z — test correction: readback helper does not resolve actions
+
+- Exact-head CPU profile run `52410103546` passed all prior visibility assertions except the API-only post negative fixture, which attempted to inspect `observed.resolution.state`.
+- The tested `readPublicActionWorkUnit` helper intentionally returns readback evidence only; action resolution is applied by the subsequent persistence/execution layer. The fixture now asserts the required boundary result (`publicReadback='unavailable'`) and does not inspect a resolution field the helper does not expose.
+- No production logic changed. API-only post data remains unconfirmed; rendered public profile listing without a green badge remains publication success. No live action, challenge, database mutation, or deployment performed.
+
 ## 2026-12-29T00:02:00Z UTC — post-change audit: engine visibility positive and negative controls separated
 
 - The engine's positive post test now uses an actual rendered profile listing (`profileListed:true`, `renderedListed:true`, approved rendered source) and asserts publication with no green badge.
