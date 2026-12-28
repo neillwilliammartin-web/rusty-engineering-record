@@ -583,3 +583,9 @@ The failed one-minute datetime fallback is replaced only on targeted attempt 2 w
 
 ---
 
+
+## 2026-12-28T07:38:00Z — owner-approved controlled release retry after analytics secret addition
+
+The owner has confirmed that the separate GitHub Actions secret `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN` has been added. PR #1533 is merged and wires this account-scoped read-only credential exclusively to Cloudflare GraphQL analytics; the existing `CLOUDFLARE_API_TOKEN` remains dedicated to deployment, Worker, Workflow and D1 REST operations. This marker change is the separate owner-merged trigger required by PR #1533. It does not expose or modify either secret.
+
+The controlled release must independently verify the secret is usable and rerun every existing gate from the exact merged commit: exact owner/PR/head checks, Source CI and first-pass writing, offline CPU profile, account-wide Cloudflare Free and D1 reserves, 96/96 natural Cron history, current-version CPU acceptance, Workflow inventory/error allowlist and idle checks, no-write/migration checks, immutable artifact, staging, final bundle/bindings/Cron readback and exactly 100% production traffic. Any missing credential, incomplete evidence or failed gate must stop before promotion and leave production unchanged. No manual dispatch, direct upload, synthetic heartbeat, challenge replay, D1/KV write or public Moltbook action is authorised by this marker.
