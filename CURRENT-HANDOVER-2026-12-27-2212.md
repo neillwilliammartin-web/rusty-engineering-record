@@ -2676,3 +2676,24 @@ Continue root-level `rusty-` after `rusty-error-reporting-20261217` with `rusty-
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-internal-action-budget-telemetry-20261219` with the next five refs; preserve diagnostic and owner-review branches.
+
+
+## 2026-12-28T00:08:12Z — PR #1503 controlled production release completed and independently verified
+
+### Merge and workflow
+- PR #1503 was marked ready and merged by authorised owner `neillwilliammartin-web` at 2026-12-28T00:04:21Z. Exact candidate head `a8342528e35d63c305a106224c3dc1de90bf5ebf`; merge/release commit `08349add29e31132a74057461584103896234728`.
+- Controlled production workflow run #52192203260 completed SUCCESS at 00:06:44Z: https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52192203260. All jobs/steps succeeded, including fresh offline CPU profile, owner/exact-head guard, exact-source artifact/proof, no-migration/no-D1-write checks, fresh account-wide D1/Free reserve, account-wide AI/request reserve, 48-hour natural Cron baseline, Workflow/error inventory, dry-runs, heartbeat-idle guards, legacy-safe staging, Workflow registration, final deployment and exact bundle/traffic/Cron readbacks.
+- Pre-merge D1 read-only snapshot at 00:03:44Z: usage window 00:00–00:03:44Z returned zero rows read/written and zero usage rows; complete account DB inventory was 10/10. Required live and isolated Rusty DBs present. Account storage 151,379,968 bytes; largest DB 137,740,288 bytes. All D1 protected ceilings passed. The controlled workflow independently repeated the fresh gate successfully.
+
+### Independent Cloudflare production readback
+- Worker `rusty-moltbook-live` deployed version **v479**, version ID `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8`.
+- Deployment ID `a88aeabd-1398-4ce9-a708-3793adf375f2`, created 00:06:36.713Z, single version at 100% traffic.
+- Exact deployed bundle index SHA-256: `028e49d69f77e03fa23d55c4fa008701645a42184cb14b00bc9fbaebcfa8aaa1`; release workflow verified this against the immutable approved artifact.
+- Existing Cron schedule independently read back as `15,45 * * * *`; schedule's created/modified timestamps remain 2026-12-11, confirming no schedule change.
+- Existing Workflow resource reused in place: `rusty-research-workflow`, ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`; new exact Workflow version `0f0cf266-0e28-4640-b348-111078a7427e`; class `RustyResearchWorkflow`, 1,024-step limit and existing retention preserved.
+- Live settings confirm the D1 DB binding, AI binding, Workflow binding, `RUSTY_WORKFLOW_REQUIRED=true`, `RUSTY_PUBLIC_ACTIONS_ENABLED=true`, `RUSTY_LIVE_TEST_MODE=false`, and existing Rusty agent identity. Secret values were not read or exposed. Cloudflare's `standard` usage-model label remains the account's user-confirmed Free-plan label; no paid plan change.
+
+### Operational acceptance still pending
+- Workflow output explicitly records: RELEASED, exact candidate version at 100%, Cron unchanged; operational validation remains pending.
+- Wait for the next genuine natural 00:15 UTC heartbeat. Do not manually invoke, synthesize, replay, or send test public actions. Review its natural run evidence and public Moltbook rendered readback; green rendered Verified badge is still required for PASS. Until then the deployment is RELEASED, not yet live-operationally accepted.
+- No D1/KV write/migration, no manual Worker upload, no manual traffic adjustment, no manual heartbeat, no challenge replay and no public Moltbook test action was performed.
