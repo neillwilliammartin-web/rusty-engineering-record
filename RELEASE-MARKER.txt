@@ -565,3 +565,9 @@ The prior controlled release failed closed because one scheduled Cron row was ab
 
 ---
 
+## 2026-12-28T02:17:54.446Z — owner-approved controlled release retry with one-minute datetime recovery fallback
+
+The prior release response was `cf-cache-status: DYNAMIC`; no-cache directives did not change the missing record and have been reverted. The targeted recovery now uses the original scheduledDatetime query on attempts 1 and 3, and a single-minute datetime_geq/lt query on attempt 2 only. That fallback omits scriptName from the API filter but locally accepts only the exact Rusty scriptName and exact scheduledDatetime slot. Other workers/wrong slots are ignored; a 1,000-row result, duplicate or mismatch fails closed. The two 24-hour completeness queries, 96/96 requirement, three attempts, 20-second spacing, CPU thresholds, D1/Free reserves and all other gates are unchanged. This marker triggers only the existing owner-merged controlled release.
+
+---
+
