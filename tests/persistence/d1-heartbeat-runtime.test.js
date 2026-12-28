@@ -2432,7 +2432,7 @@ test('unconfirmed notification types remain held in the runtime without a public
   assert.equal(events.some(event => event.type === 'notification-retired'), false);
 });
 
-test('a visible but unverified notification reply stays held and is not acknowledged', async () => {
+test('a notification reply without exact public thread listing stays held and is not acknowledged', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-07T17:15:00.000Z');
   const platform = createFakePlatform();
@@ -2469,7 +2469,7 @@ test('a visible but unverified notification reply stays held and is not acknowle
     scheduledSlot: '2026-12-07T17:15:00.000Z'
   });
   assert.equal(result.job.state, 'deferred');
-  assert.equal(result.job.reason, 'public-readback-unavailable');
+  assert.equal(result.job.reason, 'submission-accepted-verification-passed-readback-pending');
   const notification = await runtime.repository.getNotification('moltbook-notification:comment-77');
   assert.ok(notification);
   assert.equal(notification.acknowledgedAt, null);
@@ -2479,7 +2479,7 @@ test('a visible but unverified notification reply stays held and is not acknowle
   assert.equal(events.some((event) => event.type === 'notification-reply-confirmed'), false);
   const actionEvent = events.find((event) => event.type === 'public-action-held');
   assert.ok(actionEvent);
-  assert.equal(actionEvent.details.visible, true);
+  assert.equal(actionEvent.details.visible, false, 'API-only visibility without an exact public thread listing is not public confirmation');
   assert.equal(actionEvent.details.confirmed, false);
   assert.equal(actionEvent.details.publicVerificationStatus, 'quarantined');
 });
