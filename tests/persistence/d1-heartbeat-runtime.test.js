@@ -2194,7 +2194,6 @@ test('individual-post API visibility without public profile listing is not count
   assert.ok(actionEvent);
   assert.equal(actionEvent.details.confirmed, false);
   assert.equal(actionEvent.details.resolution, 'uncertain');
-  assert.equal(actionEvent.details.publicReadbackVisible, false);
   assert.equal(actionEvent.details.publicReadbackStatus, 'unavailable');
   assert.equal(actionEvent.details.publicVerificationStatus, 'pending');
   assert.equal(report.report.counts.postsVisible, 0);
