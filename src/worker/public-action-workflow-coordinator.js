@@ -360,27 +360,6 @@ function ownsActiveHeartbeatLease(state, heartbeatId, now) {
   return active?.runId === heartbeatId && Number.isFinite(expiry) && expiry > Date.parse(now);
 }
 
-function hasPersistedRenderedBadgeProof(kind, evidence) {
-  if (!evidence || evidence.available !== true || evidence.visible !== true ||
-      evidence.verificationStatus !== 'verified' ||
-      evidence.renderedVerificationStatus !== 'verified') return false;
-  const badge = evidence.renderedBadgeEvidence;
-  if (badge?.found !== true || badge?.verified !== true ||
-      typeof evidence.remoteId !== 'string' ||
-      !/^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId)) return false;
-  if (kind === 'post') {
-    return evidence.profileListed === true && evidence.renderedListed === true &&
-      ['anonymous-rendered-public-profile-posts-tab-and-api',
-        'rendered-public-profile-posts-tab-and-api'].includes(evidence.profileReadbackSource);
-  }
-  if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(kind)) {
-    const commentListingConfirmed = evidence.threadListed === true ||
-      (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
-    return commentListingConfirmed && badge.commentId === evidence.remoteId;
-  }
-  return true;
-}
-
 function recoveredHeartbeatCompletion(current, now, resolution, existing = null) {
   if (existing && typeof existing === 'object') {
     if (!existing.deadlineReached && existing.finalStatus === 'deferred' &&
