@@ -422,6 +422,18 @@ query($accountTag: String!, $start: Time!, $end: Time!, $cpuUntil: Time!, $workf
   }
 }`;
 
+// Production release reserve checks intentionally exclude all CPU telemetry.
+// AI neurons, request volume, Workflow capacity and D1 reserves remain enforced.
+const ACCOUNT_FREE_RESERVE_QUERY = `
+query($accountTag: String!, $start: Time!, $end: Time!) {
+  viewer {
+    accounts(filter: { accountTag: $accountTag }) {
+      aiInferenceAdaptiveGroups(limit: 100, filter: { datetime_geq: $start, datetime_lt: $end }) { sum { totalNeurons } }
+      workersInvocationsAdaptive(limit: 1000, filter: { datetime_geq: $start, datetime_lt: $end }) { sum { requests } }
+    }
+  }
+}`;
+
 // Filter by the actual scheduled Cron timestamp, not the analytics ingestion timestamp.
 // This preserves the exact scheduled minute when Cloudflare records a delayed invocation.
 export const SCHEDULED_CPU_ANALYTICS_QUERY = `
@@ -949,7 +961,7 @@ function readWorkflowStepCpu(groups, {
   };
 }
 
-function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, allowLegacyCpuOverTarget = false, workflowActivatedOn = null }) {
+function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, allowLegacyCpuOverTarget = false, workflowActivatedOn = null, skipCpuChecks = false }) {
   const errors = response?.errors;
   requireCondition(errors == null || (Array.isArray(errors) && errors.length === 0),
     'Cloudflare GraphQL returned errors; account-wide usage cannot be verified.');
@@ -958,6 +970,49 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     'Cloudflare GraphQL did not return exactly one account for the reserve check.');
   const aiGroups = accounts[0]?.aiInferenceAdaptiveGroups;
   const requestGroups = accounts[0]?.workersInvocationsAdaptive;
+  requireCondition(Array.isArray(aiGroups) && aiGroups.length < 100,
+    'Cloudflare Workers AI usage data is missing or may be truncated.');
+  requireCondition(Array.isArray(requestGroups) && requestGroups.length < 1000,
+    'Cloudflare Worker request usage data is missing or may be truncated.');
+  const aiNeurons = aiGroups.reduce((total, group) =>
+    total + safeAnalyticsNumber(group?.sum?.totalNeurons, 'account-wide Workers AI neurons'), 0);
+  const workerRequests = requestGroups.reduce((total, group) =>
+    total + safeAnalyticsInteger(group?.sum?.requests, 'account-wide Workers requests'), 0);
+  if (skipCpuChecks) return {
+    aiNeurons,
+    workerRequests,
+    scheduledCpuSampleCount: null,
+    scheduledCpuWindow: null,
+    scheduledCpuMedianMs: null,
+    scheduledCpuP95Ms: null,
+    scheduledCpuMaxMs: null,
+    scheduledCpuBaselineSampleCount: null,
+    scheduledCpuPostActivationSampleCount: null,
+    scheduledCpuActivationTime: null,
+    scheduledCpuTargetMet: null,
+    scheduledCpuBaselineOnly: null,
+    workflowCpuWindow: null,
+    workerInvocationCpuGroupCount: null,
+    workerInvocationCpuRequestCount: null,
+    workerInvocationCpuErrorCount: null,
+    workerInvocationCpuP95Ms: null,
+    workerInvocationCpuP999MaxMs: null,
+    workerInvocationCpuWorkflowRequestCount: null,
+    workerInvocationCpuEventTypes: [],
+    workerInvocationCpuBaselineOnly: null,
+    workflowCpuAggregateSampleCount: null,
+    workflowCpuInstanceCount: null,
+    workflowCpuAggregateTotalMs: null,
+    workflowStepCountTotal: null,
+    workflowCpuAverageMsPerStep: null,
+    workflowCpuAggregateExact: null,
+    workflowCpuSampleIntervalMax: null,
+    workflowStepCpuSampleCount: null,
+    workflowStepCpuP95Ms: null,
+    workflowStepCpuMaxMs: null,
+    workflowStepCpuTargetMet: null,
+    workflowStepCpuEvidenceStatus: 'not-checked-by-owner-direction'
+  };
   const rustyInvocationGroups = accounts[0]?.rustyWorkerInvocationsAdaptive;
   const workflowStepGroups = accounts[0]?.rustyWorkflowEvents;
   requireCondition(Array.isArray(workflowStepGroups) && workflowStepGroups.length < 1000,
@@ -1315,7 +1370,7 @@ function countRemainingScheduledHeartbeats(until) {
   return remaining;
 }
 
-function readRustyWorkerUsageModel(response) {
+function readRustyWorkerUsageModel(response, skipCpuChecks = false) {
   requireCondition(response?.success === true && response?.result &&
     typeof response.result.usage_model === 'string',
   'Cloudflare did not return the Rusty Worker usage model; £0 plan compatibility cannot be verified.');
@@ -1325,40 +1380,41 @@ function readRustyWorkerUsageModel(response) {
   // This does not waive any Free quota, CPU or release-reserve check.
   requireCondition(['bundled', 'standard'].includes(usageModel),
     `Rusty Worker usage model "${usageModel}" is not accepted for the Cloudflare Free-only / £0 operating constraint.`);
-  const cpuLimitMs = response.result.user_limits?.cpu_ms ?? null;
-  if (cpuLimitMs !== null) {
-    requireCondition(Number.isSafeInteger(cpuLimitMs) && cpuLimitMs > 0,
-      'Cloudflare returned an invalid Rusty Worker CPU limit.');
-    requireCondition(cpuLimitMs <= FREE_PLAN_LIMITS.workerCpuLimitMs,
-      `Rusty Worker CPU override ${cpuLimitMs} ms exceeds the Cloudflare Free-plan 10 ms allowance.`);
+  if (!skipCpuChecks) {
+    const cpuLimitMs = response.result.user_limits?.cpu_ms ?? null;
+    if (cpuLimitMs !== null) {
+      requireCondition(Number.isSafeInteger(cpuLimitMs) && cpuLimitMs > 0,
+        'Cloudflare returned an invalid Rusty Worker CPU limit.');
+      requireCondition(cpuLimitMs <= FREE_PLAN_LIMITS.workerCpuLimitMs,
+        `Rusty Worker CPU override ${cpuLimitMs} ms exceeds the Cloudflare Free-plan 10 ms allowance.`);
+    }
   }
-  return {
-    workerUsageModel: usageModel,
-    workerConfiguredCpuLimitMs: cpuLimitMs,
-    freeWorkerCpuLimitMs: FREE_PLAN_LIMITS.workerCpuLimitMs
-  };
+  return { workerUsageModel: usageModel };
 }
 
 export function evaluateCloudflareFreeReserve({
   graphqlResponse, workflowResponse, workflowInstancesResponse = null,
   workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart,
   workflowActivatedOn = null,
-  verifiedHistoricalErroredWorkflowInstanceIds = []
+  verifiedHistoricalErroredWorkflowInstanceIds = [],
+  skipCpuChecks = false
 }) {
   const from = Date.parse(since);
   const to = Date.parse(until);
   requireCondition(Number.isFinite(from) && Number.isFinite(to) && to > from,
     'Cloudflare account Free-reserve query window is invalid.');
-  const cpuFrom = Date.parse(cpuStart);
-  const cpuTo = Date.parse(cpuUntil);
-  requireCondition(Number.isFinite(cpuFrom) && Number.isFinite(cpuTo) &&
-    cpuFrom < cpuTo && cpuTo <= to,
-    'Cloudflare scheduled CPU lookback window is invalid.');
-  const workflowCpuFrom = Date.parse(workflowCpuStart);
-  requireCondition(Number.isFinite(workflowCpuFrom) &&
-    workflowCpuFrom >= cpuFrom && workflowCpuFrom < cpuTo,
-    'Cloudflare Workflow invocation CPU lookback window is invalid.');
-  const workerUsage = readRustyWorkerUsageModel(workerSettingsResponse);
+  if (!skipCpuChecks) {
+    const cpuFrom = Date.parse(cpuStart);
+    const cpuTo = Date.parse(cpuUntil);
+    requireCondition(Number.isFinite(cpuFrom) && Number.isFinite(cpuTo) &&
+      cpuFrom < cpuTo && cpuTo <= to,
+      'Cloudflare scheduled CPU lookback window is invalid.');
+    const workflowCpuFrom = Date.parse(workflowCpuStart);
+    requireCondition(Number.isFinite(workflowCpuFrom) &&
+      workflowCpuFrom >= cpuFrom && workflowCpuFrom < cpuTo,
+      'Cloudflare Workflow invocation CPU lookback window is invalid.');
+  }
+  const workerUsage = readRustyWorkerUsageModel(workerSettingsResponse, skipCpuChecks);
   const workflow = readWorkflowInventory(workflowResponse, {
     allowExpectedRustyActiveInstances: workflowActivatedOn !== null,
     verifiedHistoricalErroredWorkflowInstanceIds
@@ -1400,7 +1456,8 @@ export function evaluateCloudflareFreeReserve({
     cpuUntil,
     workflowCpuStart,
     allowLegacyCpuOverTarget: !workflowIsActivated,
-    workflowActivatedOn: workflowActivationCutover
+    workflowActivatedOn: workflowActivationCutover,
+    skipCpuChecks
   });
   requireCondition(aiNeurons < FREE_PLAN_LIMITS.workersAiWorkingLimit,
     `Account-wide Workers AI usage ${aiNeurons} exceeds the protected working limit ${FREE_PLAN_LIMITS.workersAiWorkingLimit} neurons/day.`);
@@ -1489,7 +1546,8 @@ export async function runCloudflareFreeReserveCheck({
   fetchImpl = fetch,
   now = new Date(),
   workflowActivatedOn = null,
-  sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
+  sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)),
+  skipCpuChecks = false
 } = {}) {
   requireCondition(typeof token === 'string' && token.trim(), 'CLOUDFLARE_API_TOKEN is required.');
   requireCondition(typeof accountId === 'string' && accountId.trim(), 'CLOUDFLARE_ACCOUNT_ID is required.');
@@ -1500,12 +1558,10 @@ export async function runCloudflareFreeReserveCheck({
   const until = date.toISOString();
   const graphqlSince = formatCloudflareGraphqlTime(since);
   const graphqlUntil = formatCloudflareGraphqlTime(until);
-  // Cloudflare's scheduled-invocation analytics can lag the most recent Cron.
-  // End the 48-hour CPU window ten minutes behind wall-clock time so the
-  // newest scheduled slot has time to appear; daily account totals still use
-  // the current 'until' timestamp above.
-  const { cpuStart, cpuUntil } = minuteAlignedCpuWindow(date);
-  const workflowCpuStart = formatCloudflareGraphqlTime(Date.parse(cpuUntil) -
+  const cpuWindow = skipCpuChecks ? null : minuteAlignedCpuWindow(date);
+  const cpuStart = cpuWindow?.cpuStart ?? null;
+  const cpuUntil = cpuWindow?.cpuUntil ?? null;
+  const workflowCpuStart = skipCpuChecks ? null : formatCloudflareGraphqlTime(Date.parse(cpuUntil) -
     FREE_PLAN_LIMITS.workflowCpuLookbackHours * 60 * 60 * 1000);
   const headers = {
     Authorization: 'Bearer ' + token.trim(),
@@ -1515,45 +1571,29 @@ export async function runCloudflareFreeReserveCheck({
     method: 'POST',
     headers,
     body: JSON.stringify({
-      query: ACCOUNT_ANALYTICS_QUERY,
-      variables: { accountTag: accountId.trim(), start: graphqlSince, end: graphqlUntil, cpuUntil, workflowCpuStart }
+      query: skipCpuChecks ? ACCOUNT_FREE_RESERVE_QUERY : ACCOUNT_ANALYTICS_QUERY,
+      variables: skipCpuChecks
+        ? { accountTag: accountId.trim(), start: graphqlSince, end: graphqlUntil }
+        : { accountTag: accountId.trim(), start: graphqlSince, end: graphqlUntil, cpuUntil, workflowCpuStart }
     })
   }, 'account analytics');
-  // Cloudflare can return a partial scheduled-invocation field when it is
-  // combined with other analytics datasets. Fetch the 96-slot Cron history
-  // separately, then merge only that field; the evaluator still verifies
-  // every expected slot and fails closed on any incomplete response.
-  const cpuMidpoint = formatCloudflareGraphqlTime(Date.parse(cpuStart) + 24 * 60 * 60 * 1000);
-  const scheduledCpuWindows = [
-    { from: cpuStart, to: cpuMidpoint },
-    { from: cpuMidpoint, to: cpuUntil }
-  ];
-  const scheduledCpuResponses = [];
-  for (const [index, window] of scheduledCpuWindows.entries()) {
-    const response = await requestCloudflareJson(fetchImpl, CLOUDFLARE_API_BASE + '/graphql', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        query: SCHEDULED_CPU_ANALYTICS_QUERY,
-        variables: { accountTag: accountId.trim(), cpuStart: window.from, cpuUntil: window.to }
-      })
-    }, 'scheduled Worker CPU analytics');
-    scheduledCpuResponses.push(await recoverMissingScheduledCpuSlots(
-      fetchImpl,
-      CLOUDFLARE_API_BASE + '/graphql',
-      headers,
-      accountId,
-      window,
-      index + 1,
-      response,
-      { sleep }
-    ));
+  let graphqlResponse = accountAnalyticsResponse;
+  if (!skipCpuChecks) {
+    const cpuMidpoint = formatCloudflareGraphqlTime(Date.parse(cpuStart) + 24 * 60 * 60 * 1000);
+    const scheduledCpuWindows = [{ from: cpuStart, to: cpuMidpoint }, { from: cpuMidpoint, to: cpuUntil }];
+    const scheduledCpuResponses = [];
+    for (const [index, window] of scheduledCpuWindows.entries()) {
+      const response = await requestCloudflareJson(fetchImpl, CLOUDFLARE_API_BASE + '/graphql', {
+        method: 'POST', headers,
+        body: JSON.stringify({ query: SCHEDULED_CPU_ANALYTICS_QUERY,
+          variables: { accountTag: accountId.trim(), cpuStart: window.from, cpuUntil: window.to } })
+      }, 'scheduled Worker CPU analytics');
+      scheduledCpuResponses.push(await recoverMissingScheduledCpuSlots(
+        fetchImpl, CLOUDFLARE_API_BASE + '/graphql', headers, accountId, window, index + 1, response, { sleep }
+      ));
+    }
+    graphqlResponse = mergeScheduledCpuAnalytics(accountAnalyticsResponse, scheduledCpuResponses, scheduledCpuWindows);
   }
-  const graphqlResponse = mergeScheduledCpuAnalytics(
-    accountAnalyticsResponse,
-    scheduledCpuResponses,
-    scheduledCpuWindows
-  );
   const workerSettingsResponse = await requestCloudflareJson(fetchImpl,
     CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
       '/workers/scripts/rusty-moltbook-live/settings',
@@ -1618,8 +1658,9 @@ export async function runCloudflareFreeReserveCheck({
   }
   return evaluateCloudflareFreeReserve({
     graphqlResponse, workflowResponse, workflowInstancesResponse,
-    workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart,
-    workflowActivatedOn, verifiedHistoricalErroredWorkflowInstanceIds
+    workerSettingsResponse, since, until,
+    workflowActivatedOn, verifiedHistoricalErroredWorkflowInstanceIds,
+    skipCpuChecks
   });
 }
 
