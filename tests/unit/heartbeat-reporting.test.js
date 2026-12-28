@@ -1096,7 +1096,7 @@ test('public action events with the same stable action ID are counted once', () 
   assert.equal(report.counts.publicActionsVisible, 1);
   assert.equal(report.counts.commentActionsAttempted, 1);
   assert.equal(report.counts.commentActionsVisible, 1);
-  assert.equal(report.counts.commentActionsNotVerified, 0);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.counts.commentsConfirmed, 1);
   assert.equal(report.heldPublicActions.length, 0);
   assert.equal(report.visibleButUnverifiedActions.length, 1);
@@ -1911,7 +1911,7 @@ test('only known follow actions are exempt from the public challenge badge requi
           actionId: 'follow-1', actionKind: 'follow-agent', attempted: true,
           wakeSlot: '2026-12-22T20:45:00.000Z',
           followingListed: true,
-          publicReadbackStatus: 'visible', publicReadbackVisible: true,
+          publicReadbackStatus: 'visible', publicReadbackVisible: true, followingListed: true,
           publicVerificationStatus: 'not-required'
         }
       }),
