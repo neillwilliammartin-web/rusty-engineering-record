@@ -414,17 +414,17 @@ export function createD1HeartbeatRuntime({
         let job = jobsById.get(action.jobId);
         if (!job || !['queued','deferred','running','held','completed','failed'].includes(job.state)) continue;
 
-        const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
+        const publicVisibilityEvidenceRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
           .includes(action.intent.kind);
-        const savedProofConfirmed = hasCompleteRenderedPublicProof(
+        const savedPublicVisibilityConfirmed = hasExactPublicVisibilityProof(
           action.publicReadbackEvidence, action.intent.kind
         );
-        // A legacy saved "visible" resolution may predate the complete listing
-        // + rendered green-badge gate. Reuse it only when all proof was saved.
+        // Reuse a saved visible resolution only when its exact public listing
+        // evidence was saved. A green badge is not required for publication.
         let confirmedVisible = action.resolution?.state === 'visible' &&
-          (!badgeRequired || savedProofConfirmed);
-        // Preserve the exact saved public evidence (including the remote comment ID)
-        // when a prior green-badge proof is sufficient to settle stale recovery.
+          (!publicVisibilityEvidenceRequired || savedPublicVisibilityConfirmed);
+        // Preserve exact saved public evidence (including the remote comment ID)
+        // when a prior public listing is sufficient to settle stale recovery.
         let publicReadback = confirmedVisible
           ? action.publicReadbackEvidence ?? null
           : null;
@@ -475,7 +475,7 @@ export function createD1HeartbeatRuntime({
           state:'visible',retryable:false,
           reason:'stale-action-recovered-by-positive-public-readback'
         };
-        if (action.resolution?.state !== 'visible' || (badgeRequired && !savedProofConfirmed)) {
+        if (action.resolution?.state !== 'visible' || (publicVisibilityEvidenceRequired && !savedPublicVisibilityConfirmed)) {
           await repository.recordPublicOutcome(action.actionId,{
             transportOutcome:'unknown-before-recovery',
             publicReadback:'visible',
