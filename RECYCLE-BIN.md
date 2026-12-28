@@ -8852,3 +8852,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Recorded #207 docs checkpoint, #620 draft diagnostics and #621 rebased draft diagnostics as merged/exact.
 - Preserved closed-unmerged #30 draft benchmark and #622 draft-failure diagnostics; their exact archive snapshots remain available.
 - All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No synthetic benchmark, draft replay, production or public Moltbook action.
+
+
+## 2026-12-28T00:06:36.407Z UTC — root-level `rusty-` branch audit, batch 20 (5 branches; six PR records)
+
+- Five historical-lessons/HQ/inbox refs screened; all five existing archive refs independently re-read at exact current source SHAs.
+- #12 historical-lessons integration and #27 safe inbox pagination are merged; source equals exact PR head/archive. The integrated historical-lessons branch also has validation-only closed PRs #13/#14 at earlier heads; preserve those PR records and the merged current tip. #10 historical lessons and #2 private HQ control room are closed unmerged; preserve. `rusty-inbox-every-wake-20261211` has no matching PR, but its tip is exactly merge commit `b61720249f122438ce055b7ba516e738d510588e` from merged heartbeat-split #17; archive snapshot is exact, original remains retained.
+- First register write encountered a 409 concurrent edit. Refetched latest content and appended this record without replacing concurrent work.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
