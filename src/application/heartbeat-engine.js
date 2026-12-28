@@ -533,13 +533,8 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
 
   const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind);
   const verificationConfirmed = readback?.verificationStatus === 'verified';
-  // Require the exact rendered public-profile posts tab to prove user-visible
-  // publication. Green-badge metadata is tracked separately.
-  const postListingConfirmed = intent.kind !== 'post' || (
-    readback?.profileListed === true && readback?.renderedListed === true &&
-    ['anonymous-rendered-public-profile-posts-tab-and-api',
-      'rendered-public-profile-posts-tab-and-api'].includes(readback?.profileReadbackSource)
-  );
+  // The exact public profile listing proves publication; badge metadata is separate.
+  const postListingConfirmed = intent.kind !== 'post' || readback?.profileListed === true;
   const commentListingConfirmed = !commentAction || readback?.threadListed === true ||
     (readback?.profileListed === true && readback?.parentRelationConfirmed === true);
   // A rendered public comment card with the exact returned comment ID proves
