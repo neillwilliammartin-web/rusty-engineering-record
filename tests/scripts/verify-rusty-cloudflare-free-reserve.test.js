@@ -2288,10 +2288,10 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   assert.match(graphBody.query, /cpuTime/);
   assert.match(graphBody.query, /sampleInterval/);
   assert.equal(graphBody.variables.accountTag, 'test-account');
-  assert.equal(graphBody.variables.start, since);
-  assert.equal(graphBody.variables.end, until);
-  assert.equal(graphBody.variables.cpuUntil, '2026-12-22T02:20:00.000Z');
-  assert.equal(graphBody.variables.workflowCpuStart, '2026-12-21T20:20:00.000Z');
+  assert.equal(graphBody.variables.start, '2026-12-22T00:00:00Z');
+  assert.equal(graphBody.variables.end, '2026-12-22T02:30:00Z');
+  assert.equal(graphBody.variables.cpuUntil, '2026-12-22T02:20:00Z');
+  assert.equal(graphBody.variables.workflowCpuStart, '2026-12-21T20:20:00Z');
   assert.equal(Date.parse(graphBody.variables.cpuUntil) - Date.parse(graphBody.variables.workflowCpuStart), 6 * 60 * 60 * 1000);
 
   const scheduledBodies = calls.slice(1, 3).map(call => JSON.parse(call.options.body));
@@ -2302,8 +2302,8 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
     /cpuTimeUs/u.test(body.query) &&
     /orderBy: \[datetime_ASC\]/u.test(body.query)));
   assert.deepEqual(scheduledBodies.map(body => [body.variables.cpuStart, body.variables.cpuUntil]), [
-    ['2026-12-20T02:20:00.000Z', '2026-12-21T02:20:00.000Z'],
-    ['2026-12-21T02:20:00.000Z', '2026-12-22T02:20:00.000Z']
+    ['2026-12-20T02:20:00Z', '2026-12-21T02:20:00Z'],
+    ['2026-12-21T02:20:00Z', '2026-12-22T02:20:00Z']
   ]);
   assert.ok(scheduledBodies.every(body => body.variables.accountTag === 'test-account'));
   assert.equal(Date.parse(scheduledBodies[0].variables.cpuUntil) - Date.parse(scheduledBodies[0].variables.cpuStart), 24 * 60 * 60 * 1000);
