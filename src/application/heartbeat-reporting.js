@@ -1025,9 +1025,10 @@ export function buildHeartbeatReport({
   const confirmed = (event) => isPubliclyVisibleAction(event) && (
     requiresPublicVerification(event) || actionKind('follow-agent')(event)
   );
-  const notVerified = (event) => attempted(event) && !isPubliclyVisibleAction(event) &&
-    !definitivelyNotVisible(event) && requiresPublicVerification(event) &&
-    !verificationConfirmed(event);
+  // Badge verification is independent of publication: an exact public
+  // listing can be visible while the optional green badge remains unverified.
+  const notVerified = (event) => attempted(event) &&
+    requiresPublicVerification(event) && !verificationConfirmed(event);
   const researchProfileEvents = normalizedEvents.filter(event =>
     ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type));
   const sumResearchProfileDetail = (key, { missingAsNull = false } = {}) => {
@@ -1294,8 +1295,8 @@ export function buildHeartbeatReport({
   if (counts.heldItems > 0) {
     cleanProblems.push('Held work remains unfinished; this heartbeat cannot be reported as PASS.');
   }
-  if (counts.commentActionsNotVerified > 0 && counts.commentActionsNotVisible === 0) {
-    cleanProblems.push(counts.commentActionsNotVerified + ' attempted comment action(s) still lack exact public listing evidence; keep them GET-only and do not resubmit.');
+  if (counts.commentActionsNotVisible > 0) {
+    cleanProblems.push(counts.commentActionsNotVisible + ' attempted comment action(s) lack exact public listing evidence; keep them GET-only and do not resubmit. Badge verification remains a separate diagnostic and does not change publication status.');
   }
   if (counts.unclassifiedNotificationsHeld > 0) {
     cleanProblems.push(counts.unclassifiedNotificationsHeld + ' unfamiliar notification(s) were held for safe classification; no reply or retirement was attempted.');
