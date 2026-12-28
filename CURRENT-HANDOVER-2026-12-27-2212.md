@@ -2884,3 +2884,10 @@ Continue root-level `rusty-` after `rusty-notification-first-pass-checker-alignm
 - The valid natural-slot ID and future research schedule were not sufficient: the regression still stopped at its first preparation call, so the extra selection was not reached. The existing `stepCount <= 43` guard remains intact; this is still a test-harness setup problem, not evidence that the source change passes.
 - Simplify the fixture further by using the already-established low-step natural slot used by adjacent passing integration tests (2026-12-21 20:15 UTC), with no extra schedule override. Re-run. Keep PR draft/unmerged and production unchanged.
 - Exact-head first-pass writing and offline CPU profile pass; source CI/fast feedback fail only on this new regression test. No live actions.
+
+
+## 2026-12-28T00:44:02Z UTC — PR #1504 regression strategy narrowed to the continuation predicate
+
+- Third exact-head CI attempt still stops at the same integration-fixture assertion (`preparationCalls=1`), before the new branch can be exercised. The natural-slot date correction did not reduce the pre-action Workflow step count enough. The production `stepCount <= 43` guard is intentionally unchanged.
+- Replace the brittle full-workflow fixture with a small pure regression test around an exported `shouldRunAdditionalCommentContinuation` predicate used directly by the workflow. Assert the exact expired-thread/zero-write case is eligible and that lease loss, step ceiling, three-write cap, held/uncertain jobs, or any other failure reason remain ineligible. Retain the existing integration tests for end-to-end workflow behavior.
+- This is a testability-only adjustment; no live workflow or production state change. PR #1504 remains draft/unmerged.
