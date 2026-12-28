@@ -1,3 +1,10 @@
+## 2026-12-29T00:03:40Z UTC — API-only post fixture restored to fail closed
+
+- Restored the engine regression to match the consistent publication boundary: an API-only profile record with `profileListed=true` but no rendered posts-tab evidence is not sufficient to claim that the user can see the post. It remains `unavailable` / uncertain.
+- Positive post publication remains proven by the exact rendered public-profile posts tab (`profileListed`, `renderedListed`, accepted rendered source), with no green badge requirement. Comment publication remains proven by exact thread listing, exact profile-parent relation or exact rendered comment card matched to its remote ID.
+- The 10:45–13:15 evidence still shows the repeated old jobs and lack of fresh comment drafts; this fixture correction does not change that operational diagnosis. The consolidated candidate continues to address the readback reserve mismatch, stale visible-action settlement, research checkpointing and first-pass challenge handling.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook content, secrets, model assignment, resource limits, manual heartbeat, challenge replay, merge, release or deployment occurred.
+
 ## 2026-12-28T23:36:11Z UTC — pre-change audit: Profile B discovery retry consumed a protected source slot
 
 - Inspected the exact 12:45 Profile B source-step outputs. The seven-source plan was: posts:new, posts:hot, posts:rising, two selected submolts, broad search, and agent-improvement search. The first six source work units completed except the final agent-improvement search, which was deferred because the research-discovery lane had already reached 7/7.
