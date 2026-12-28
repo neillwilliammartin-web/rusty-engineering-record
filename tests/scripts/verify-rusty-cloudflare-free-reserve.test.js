@@ -1907,6 +1907,28 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   retryDelays.length = 0;
   observabilityQueries.length = 0;
   workflowInstanceQueries.length = 0;
+  const partialWorkflowResponse = {
+    ...observabilityFixture(observabilityScheduledAt).workflowInstance,
+    errors: [{ message: 'partial Workflow response' }]
+  };
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], [], []],
+      observabilityValues: observabilityFixture(observabilityScheduledAt).values,
+      workflowInstanceResponse: partialWorkflowResponse
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), /completed natural binding-triggered run/u);
+  assert.equal(workflowInstanceQueries.length, 1);
+
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  observabilityQueries.length = 0;
+  workflowInstanceQueries.length = 0;
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',

@@ -1904,3 +1904,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - The release-reserve script and its tests are intentionally offline-only, but the candidate offline CPU-profile workflow's PR path filter did not include either file. Without this path update, a release-gate-only PR could miss the same credential-free offline CPU profiling required for every candidate.
 - Add scripts/verify-rusty-d1-free-reserve.mjs and tests/scripts/verify-rusty-cloudflare-free-reserve.test.js to that workflow's pull_request paths. No new runner, secret, Cloudflare request, production action or CPU threshold is introduced.
 - Consolidate the exact-value fallback, guarded release path trigger and offline-profile trigger in PR #1507. PR #1509's duplicate trigger-only work is superseded and will be closed unmerged; retain its branch and audit evidence.
+
+## 2026-12-28T01:23:30Z — verify flattened values key and complete Workflow response
+
+- Read-only exact-slot verification confirmed the Cloudflare telemetry/values endpoint exposes the heartbeat identifier as the flattened key `heartbeatId` (the raw invocation-query view uses the nested structured-log field `source.heartbeatId`). All nine exact values lookups returned the expected service, scheduled origin, heartbeat ID, CPU values [4, 0] ms, outcome, event type, Cron, version and scheduled time.
+- The exact Workflow GET returned success with an empty errors array, complete status, success=true, error=null, trigger.source=binding, matching heartbeatId/scheduledAt/Profile B, and valid start/end timestamps.
+- Strengthened the candidate to reject partial Workflow API responses as well as incomplete/failed/non-binding instances. Updated the scheduled-handler comment to document the difference between raw invocation fields and the bounded values endpoint. Added an offline regression for non-empty Workflow response errors.
+- No additional raw Observability query, broad search, production D1 query/write, Worker upload, public action, synthetic heartbeat or deployment.

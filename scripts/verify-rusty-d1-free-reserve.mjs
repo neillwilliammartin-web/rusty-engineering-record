@@ -632,7 +632,10 @@ async function recoverScheduledCpuSlotFromObservability(fetchImpl, headers, acco
   const workflowScheduledAt = Date.parse(instance?.params?.scheduledAt ?? '');
   const workflowStartedAt = Date.parse(instance?.start ?? '');
   const workflowEndedAt = Date.parse(instance?.end ?? '');
-  requireCondition(workflowResponse?.success === true && instance &&
+  requireCondition(workflowResponse?.success === true &&
+    (workflowResponse.errors == null ||
+      (Array.isArray(workflowResponse.errors) && workflowResponse.errors.length === 0)) &&
+    instance &&
     instance.status === 'complete' &&
     instance.success === true &&
     instance.error == null &&
