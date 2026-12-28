@@ -1394,8 +1394,10 @@ test('a rendered green badge without the required listing relation is not a veri
   assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.counts.commentsVerified, 0);
   assert.equal(report.counts.postsVerified, 0);
-  assert.equal(report.counts.postsVisibleButUnverified, 1);
-  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.equal(report.counts.postsVisibleButUnverified, 0,
+    'an API-only post listing is not exact public visibility evidence');
+  assert.equal(report.counts.commentActionsNotVerified, 0,
+    'the exact rendered comment card is public visibility even without a verified listing relation');
   assert.equal(report.outcome, 'FAIL');
 });
 
