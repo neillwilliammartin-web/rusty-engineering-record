@@ -3,6 +3,7 @@ import test from 'node:test';
 import { withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
 import {
   evaluateCloudflareFreeReserve,
+  evaluateObservabilityReadBudget,
   KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES,
   runCloudflareFreeReserveCheck,
   verifyHistoricalWorkflowInstance
@@ -99,6 +100,18 @@ function buildWorkflowStepEvents({
     return [workflowStart, workflowRunning, ...stepStartEvents, ...stepEvents, workflowSuccess];
   });
 }
+
+test('keeps exact-slot Observability fallback inside its row and byte read budget', () => {
+  assert.deepEqual(evaluateObservabilityReadBudget({
+    rows_read: 1_250_000,
+    bytes_read: 50_000_000
+  }), { rowsRead: 1_250_000, bytesRead: 50_000_000 });
+
+  assert.throws(() => evaluateObservabilityReadBudget({
+    rows_read: 2_538_969,
+    bytes_read: 53_771_404
+  }), /Workers Observability exact-slot query exceeded its bounded read budget/u);
+});
 
 test('accepts complete Workflow per-step CPU evidence below the 10 ms ceiling', () => {
   const workflowCpuStart = '2026-12-21T20:30:00.000Z';
@@ -1871,10 +1884,12 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   assert.deepEqual(observabilityQueries[0].parameters.filters, [
     { key: '$metadata.service', operation: 'eq', type: 'string', value: 'rusty-moltbook-live' },
     { key: '$metadata.origin', operation: 'eq', type: 'string', value: 'scheduled' },
-    { key: 'heartbeatId', operation: 'eq', type: 'string', value: expectedHeartbeatId }
+    { key: 'source.heartbeatId', operation: 'eq', type: 'string', value: expectedHeartbeatId }
   ]);
   assert.equal(observabilityQueries[0].queryId, 'rusty-scheduled-cpu-rusty-online-' +
     new Date(observabilityScheduledAt).toISOString().slice(0, 16).replace(/[-:T]/gu, '') + '00000');
+  assert.ok(!observabilityQueries[0].parameters.filters.some(filter => filter.key === 'heartbeatId'),
+    'the custom structured field must be addressed through source.heartbeatId, not a nonexistent root field');
   assert.ok(!observabilityQueries[0].parameters.filters.some(filter => filter.key === '$metadata.trigger'));
   assert.deepEqual(retryDelays, [20_000, 20_000]);
 

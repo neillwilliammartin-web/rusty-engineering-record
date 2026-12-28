@@ -549,7 +549,9 @@ async function recoverScheduledCpuSlotFromObservability(fetchImpl, headers, acco
           filters: [
             { key: '$metadata.service', operation: 'eq', type: 'string', value: EXPECTED_WORKER_SCRIPT_NAME },
             { key: '$metadata.origin', operation: 'eq', type: 'string', value: 'scheduled' },
-            { key: 'heartbeatId', operation: 'eq', type: 'string', value: heartbeatId }
+            // The structured logger field is nested under `source`; filtering the root key
+            // `heartbeatId` does not target this event field and can scan the whole minute.
+            { key: 'source.heartbeatId', operation: 'eq', type: 'string', value: heartbeatId }
           ],
           filterCombination: 'and'
         }
