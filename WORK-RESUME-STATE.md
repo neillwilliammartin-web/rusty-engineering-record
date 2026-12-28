@@ -1,4 +1,11 @@
-# Current resume checkpoint — 2026-12-28T02:19:59.652Z
+# Current resume checkpoint — 2026-12-28T02:20:33.214Z
+
+- PR #1521 now includes a regression for a valid exact Rusty row plus an additional malformed Rusty scheduledDatetime row. The implementation rejects the entire targeted result if any Rusty row has an invalid scheduledDatetime before accepting the exact slot.
+- The bounded fallback remains attempt 2 only, one-minute datetime filter, local exact scheduledDatetime + Worker matching; attempts 1 and 3 remain scheduledDatetime. Other workers are ignored; 1,000-row cap, duplicates, malformed Rusty timestamps and missing slots fail closed.
+- Keep 96/96, three attempts spaced 20 seconds, current-version CPU below 10 ms, offline CPU profile, D1/Free reserves and all other release gates. Reopen PR #1521 to trigger exact-head checks; merge only if all four pass, then allow only the normal controlled release.
+- Production remains v479 / 100%; no Worker upload, D1/KV write, migration, Workflow/Cron mutation or public Moltbook action.
+
+---
 
 - PR #1521 is the sole active candidate for the bounded one-minute datetime fallback; all four current checks passed before the latest review hardening.
 - Review found a malformed scheduledDatetime on an additional Rusty row could be ignored if another row matched the exact slot. A new regression test is being added first; implementation must reject any malformed Rusty timestamp before accepting the exact slot.

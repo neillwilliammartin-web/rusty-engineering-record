@@ -2051,3 +2051,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 - PR #1521 preserves 96/96, exact scheduledDatetime acceptance, three attempts, 20-second spacing, current-version CPU thresholds and all other release gates. Review of its new one-minute datetime retrieval fallback found one edge case: a malformed scheduledDatetime on an additional Rusty row could be ignored if a separate valid exact-slot row was also present.
 - Add a regression requiring every returned Rusty row in the targeted response to have a valid scheduledDatetime before any row is accepted. The exact-slot match, duplicate check and later Worker/status/Cron/CPU validation remain unchanged. This is fail-closed hardening only; no gate is relaxed.
+
+## 2026-12-28T02:20:33.214Z — reject malformed Rusty timestamps in the bounded fallback
+
+- The new regression was added before implementation. It models an exact valid Rusty row alongside an additional Rusty row whose `scheduledDatetime` is malformed. The previous fallback would have selected the valid row and silently ignored the malformed Rusty row.
+- The verifier now fails closed unless every returned Rusty row has a valid `scheduledDatetime`, before selecting the exact missing slot. It still accepts only one exact scheduled-minute match; the 1,000-row cap, three attempts/20 seconds, 96/96 completeness, current-version CPU threshold, D1/Free reserve and all other release gates are unchanged.
+- This is validation hardening only. No production resource, public Moltbook activity, secret or deployment state is changed.

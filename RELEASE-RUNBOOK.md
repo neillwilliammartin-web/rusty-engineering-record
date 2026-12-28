@@ -560,3 +560,8 @@ If a 24-hour scheduledDatetime partition is missing a small number of expected C
 
 ---
 
+
+
+## 2026-12-28T02:20:33.214Z — malformed fallback-row validation
+
+Before accepting a row from the one-minute datetime retrieval fallback, require every returned Rusty row to contain a valid scheduledDatetime. Then require exactly one row in the missing scheduled minute and continue through the normal Worker/status/Cron/timestamp/CPU validation. Malformed Rusty rows, duplicate exact matches, a 1,000-row result or a persistent zero result fail closed.

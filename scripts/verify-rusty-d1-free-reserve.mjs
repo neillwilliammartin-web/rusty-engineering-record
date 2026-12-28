@@ -627,6 +627,8 @@ export async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, a
       const validTimestampCount = workerGroups.filter(group =>
         Number.isFinite(Date.parse(group?.scheduledDatetime ?? ''))
       ).length;
+      requireCondition(validTimestampCount === workerGroups.length,
+        `Targeted Cloudflare CPU lookup for ${new Date(scheduledAt).toISOString()} returned Rusty rows with invalid scheduled timestamps; release fails closed.`);
       const matches = workerGroups.filter(group => {
         const timestamp = Date.parse(group?.scheduledDatetime ?? '');
         return Number.isFinite(timestamp) && Math.floor(timestamp / 60_000) === slot;
@@ -650,7 +652,7 @@ export async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, a
       await sleep(targetedRetryDelayMs);
     }
     requireCondition(recovered !== null,
-      `Targeted Cloudflare CPU lookup did not recover the exact missing slot ${new Date(scheduledAt).toISOString()} after ${maxTargetedAttempts} scheduledDatetime reads; release fails closed without a broad Observability scan.`);
+      `Targeted Cloudflare CPU lookup did not recover the exact missing slot ${new Date(scheduledAt).toISOString()} after ${maxTargetedAttempts} targeted reads; release fails closed without a broad Observability scan.`);
     recoveredGroups.push(recovered);
     console.info(`[rusty-release] targeted scheduled CPU lookup for ${new Date(scheduledAt).toISOString()}: 1/1 actual record recovered.`);
   }
