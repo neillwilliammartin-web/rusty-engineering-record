@@ -1,3 +1,10 @@
+## 2026-12-28T23:42:15Z UTC — pre-change audit: Workflow status must use the same rendered-post evidence
+
+- Compared the shared publication predicate with the Workflow status projection. The application engine correctly requires `profileListed`, `renderedListed`, and an approved rendered-profile source for posts, and the heartbeat report has now been restored to that same rule.
+- The Workflow projection helper `hasExactPublicListing` still accepts `profileListed === true` by itself for posts. That could classify an API-only profile response as visible and complete a stale post job even though no rendered public page evidence exists.
+- Align the Workflow projection with the application engine: require all three exact rendered-profile fields for posts. Keep comment evidence rules unchanged: exact thread listing, confirmed profile-parent relation, or an exact rendered comment card tied to the same remote ID.
+- Add a regression for API-only post listing remaining readback-pending, plus a rendered-visible post without a green badge resolving as visible-unverified. No production changes or public actions.
+
 ## 2026-12-28T23:28:09.667Z UTC — pre-change audit: exact public listing must drive stale recovery and post metrics
 
 - The latest offline CPU-profile run on commit `7bea8eae295ad46f0f385fe0114ef3bfdaf7d0c6` failed two reporting assertions: an API-only post profile record was being counted as publicly confirmed because `hasExactPublicListing` accepted `profileListed=true` without requiring the rendered public-profile posts-tab source; this inflated visible/confirmed counts.
