@@ -47,6 +47,18 @@ function publicReadbackState(readback, intent) {
     if (!listingConfirmed) return 'unavailable';
     return 'visible';
   }
+  // A scheduled post is public only when the exact item appears in the
+  // rendered public-profile posts tab. API-only profile metadata is not proof
+  // of user-visible publication. A green badge is not required.
+  if (intent?.kind === 'post') {
+    const renderedPostSource = [
+      'anonymous-rendered-public-profile-posts-tab-and-api',
+      'rendered-public-profile-posts-tab-and-api'
+    ].includes(readback.profileReadbackSource);
+    if (readback.profileListed !== true || readback.renderedListed !== true ||
+        !renderedPostSource) return 'unavailable';
+    return 'visible';
+  }
   // Follow visibility has its own authoritative following-list evidence and
   // does not use the comment badge requirement.
   if (readback.verified === false) return 'visible-unverified';
