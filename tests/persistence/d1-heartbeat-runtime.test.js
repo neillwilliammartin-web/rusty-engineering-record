@@ -2198,7 +2198,9 @@ test('individual-post API visibility without public profile listing is not count
   assert.equal(report.report.counts.postsVisible, 0);
   assert.equal(report.report.counts.postsVisibleButUnverified, 0);
   assert.equal(report.report.counts.postsVerified, 0);
-  assert.equal(report.report.counts.verificationChallengeFailures, 1);
+  assert.equal(report.report.counts.verificationChallengeFailures, 0,
+    'the challenge was abandoned before any one-use answer was submitted');
+  assert.equal(report.report.counts.challengeCandidatesAbandoned, 1);
   assert.equal(report.report.outcome, 'FAIL');
 });
 
