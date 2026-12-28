@@ -1,3 +1,11 @@
+# Current resume checkpoint — 2026-12-28T02:29:20Z
+
+- Release #745 passed all source/artifact/dry-run/D1 Free reserve checks and offline CPU profile, but failed closed at 47/48 scheduled Cron records. Attempts 1 and 3 exact scheduledDatetime returned 0; attempt 2 one-minute datetime fallback without scriptName also returned 0. All responses were DYNAMIC/no age. No upload, staging, Workflow mutation or traffic promotion.
+- Production remains v479 / 100%. No D1/KV write/migration, Worker upload, Cron/Workflow change or public Moltbook action occurred.
+- Next candidate: preserve 24-hour scheduledDatetime partitions and 96/96. Keep 3 attempts/20 seconds. Attempt 2 should use a bounded 48-hour scheduledDatetime query covering adjacent history and locally select exactly the missing Rusty slot; attempts 1 and 3 remain exact one-minute queries. Preserve exact scriptName, scheduledDatetime, uniqueness, CPU and 1,000-row fail-closed cap. No broad Observability scan or waiver.
+
+---
+
 # Current resume checkpoint — 2026-12-28T02:25:05.024Z
 
 - Added the D1 reserve verifier and dedicated reserve test file to the offline CPU profile workflow's pull_request path list. Added a regression test for those triggers. This ensures the exact-head offline CPU profile runs before merge for this release-gate change.
