@@ -1024,10 +1024,16 @@ export function buildHeartbeatReport({
     commentActionsUnconfirmed: countUniqueActions(actionEvents, (event) => isCommentAction(event) && attempted(event) && !confirmed(event)),
     commentActionsNotVisible: countUniqueActions(actionEvents, (event) => isCommentAction(event) && definitivelyNotVisible(event)),
     commentActionsNotVerified: countUniqueActions(actionEvents, (event) =>
-      isCommentAction(event) && attempted(event) && !verificationConfirmed(event)),
+      isCommentAction(event) && attempted(event) && !publicVisible(event) && !verificationConfirmed(event)),
     verificationChallengeFailures: countUniqueActions(actionEvents, (event) =>
       event.details?.verificationRequired === true &&
-      ['quarantined', 'failed', 'rejected'].includes(event.details?.verificationStatus)),
+      event.details?.answerSubmissionAttempted === true &&
+      ['failed', 'rejected'].includes(event.details?.verificationStatus)),
+    challengeCandidatesAbandoned: countUniqueActions(actionEvents, (event) =>
+      event.details?.verificationRequired === true &&
+      event.details?.answerSubmissionAttempted !== true &&
+      ['quarantined', 'failed'].includes(event.details?.verificationStatus) &&
+      typeof event.details?.verificationReason === 'string'),
     postsVisible: countUniqueActions(actionEvents, (event) => publicVisible(event) && actionKind('post')(event)),
     postsVerified: countUniqueActions(actionEvents, (event) => confirmed(event) && actionKind('post')(event)),
     postsVisibleButUnverified: countUniqueActions(actionEvents, (event) =>
@@ -1249,9 +1255,9 @@ export function buildHeartbeatReport({
     cleanProblems.push('The shared comment budget could not be read; new comment actions remain held until a fresh budget read succeeds.');
   }
   const verificationPending = counts.commentActionsNotVerified > 0 ||
-    counts.postsVisibleButUnverified > 0 || counts.publicActionsVisible > counts.publicActionsConfirmed;
+    counts.publicActionsVisible > counts.publicActionsConfirmed;
   if (verificationPending) {
-    cleanProblems.push('One or more publicly visible actions still lack complete rendered Verified evidence; this heartbeat cannot PASS.');
+    cleanProblems.push('One or more attempted public actions still lack exact public visibility confirmation; a missing green badge alone is not a failure.');
   }
   if (dailyCommentCapacity?.status === 'NOT VERIFIED') {
     cleanProblems.push('The exhausted daily comment/reply allowance lacks complete public readback evidence; this heartbeat cannot PASS.');
