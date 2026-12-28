@@ -1483,6 +1483,100 @@ test('reconciles only the exact 07:45 Profile B readback-only permission-guard f
   }, expected, '2026-12-28T10:00:00.000Z'), /exact approved historical incident/u);
 });
 
+test('excludes only the exact verified 07:45 historical Workflow failure from CPU acceptance', () => {
+  const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
+    item.id === 'rusty-online-20261228074500000'
+  );
+  assert.ok(expected);
+  const workflowCpuStart = '2026-12-28T03:50:00.000Z';
+  const cpuUntil = '2026-12-28T09:50:00.000Z';
+  const cpuStart = '2026-12-26T10:00:00.000Z';
+  const workflowActivatedOn = '2026-12-28T00:06:36.713Z';
+  const workflowStepEvents = buildWorkflowStepEvents({
+    workflowCpuStart,
+    cpuUntil,
+    activationTimestamp: workflowActivatedOn
+  }).filter(event => event.instanceId !== expected.id);
+  workflowStepEvents.push({
+    datetime: expected.endedAt,
+    eventType: 'WORKFLOW_FAILURE',
+    instanceId: expected.id,
+    sampleInterval: 1,
+    workflowName: 'rusty-research-workflow'
+  });
+  const result = evaluate({
+    since: '2026-12-28T00:00:00.000Z',
+    until: '2026-12-28T10:00:00.000Z',
+    cpuStart,
+    cpuUntil,
+    workflowCpuStart,
+    workflowActivatedOn,
+    workflowResponse: activeRustyWorkflow({
+      created_on: '2026-12-28T00:00:00.000Z',
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
+        complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowInstancesResponse: workflowInstancesResponse([{
+      id: expected.id,
+      created_on: expected.startedAt,
+      status: 'errored',
+      trigger_source: 'binding'
+    }]),
+    verifiedHistoricalErroredWorkflowInstanceIds: [expected.id],
+    graphqlResponse: graphqlResponse({
+      cpuStart,
+      cpuUntil,
+      workflowCpuStart,
+      workflowCpuSamples: Array.from({ length: 12 }, () => ({ p95: 1_000, p999: 1_000 })),
+      workflowCpuRequestsPerGroup: 45,
+      workflowCpuEventType: 'worker_rpc',
+      workflowStepEvents
+    })
+  });
+  assert.equal(result.workflowStepHistoricalErroredInstanceCount, 1);
+  assert.equal(result.workflowCpuInstanceCount, 11);
+  assert.equal(result.workflowStepCpuSampleCount, 11 * 46);
+  assert.equal(result.workflowStepCpuTargetMet, true);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 49,
+    'the historical failed instance remains charged at the full conservative step ceiling');
+  const unverified = workflowStepEvents.map(event => ({ ...event }));
+  const failureIndex = unverified.findIndex(event => event.eventType === 'WORKFLOW_FAILURE');
+  unverified[failureIndex].instanceId = 'rusty-online-20261228081500000';
+  assert.throws(() => evaluate({
+    since: '2026-12-28T00:00:00.000Z',
+    until: '2026-12-28T10:00:00.000Z',
+    cpuStart,
+    cpuUntil,
+    workflowCpuStart,
+    workflowActivatedOn,
+    workflowResponse: activeRustyWorkflow({
+      created_on: '2026-12-28T00:00:00.000Z',
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
+        complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowInstancesResponse: workflowInstancesResponse([{
+      id: expected.id,
+      created_on: expected.startedAt,
+      status: 'errored',
+      trigger_source: 'binding'
+    }]),
+    verifiedHistoricalErroredWorkflowInstanceIds: [expected.id],
+    graphqlResponse: graphqlResponse({
+      cpuStart,
+      cpuUntil,
+      workflowCpuStart,
+      workflowCpuSamples: Array.from({ length: 12 }, () => ({ p95: 1_000, p999: 1_000 })),
+      workflowCpuRequestsPerGroup: 45,
+      workflowCpuEventType: 'worker_rpc',
+      workflowStepEvents: unverified
+    })
+  }), /failed Workflow event WORKFLOW_FAILURE/u);
+});
+
 test('reconciles only the exact 01:45 D1 invocation-limit failure and both failed steps', () => {
   const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
     item.id === 'rusty-online-20261227014500000'
@@ -1613,7 +1707,7 @@ test('permits only the two exact independently verified pre-release Workflow fai
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 98);
 });
 
-test('still blocks unknown, additional or post-activation errored Workflow instances', () => {
+test('still blocks unknown or additional errored Workflow instances', () => {
   const workflowWithOneError = activeRustyWorkflow({
     instances: {
       queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
@@ -1642,44 +1736,9 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
     }),
     verifiedHistoricalErroredWorkflowInstanceIds: [knownHistoricalErroredInstanceId]
   }), /active or errored instances/);
-  assert.throws(() => evaluate({
-    ...currentDay,
-    until: '2026-12-23T14:15:00.000Z',
-    workflowActivatedOn: '2026-12-23T12:30:00.000Z',
-    cpuStart: '2026-12-21T14:15:00.000Z',
-    cpuUntil: '2026-12-23T14:15:00.000Z',
-    workflowCpuStart: '2026-12-23T08:15:00.000Z',
-    graphqlResponse: graphqlResponse({
-      cpuStart: '2026-12-21T14:15:00.000Z',
-      cpuUntil: '2026-12-23T14:15:00.000Z',
-      workflowCpuStart: '2026-12-23T08:15:00.000Z'
-    }),
-    workflowResponse: activeRustyWorkflow({
-      instances: {
-        queued: 0, running: 0, paused: 0, waiting: 0, errored: 2,
-        complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
-      }
-    }),
-    workflowInstancesResponse: workflowInstancesResponse([
-      historicalErroredInstance(), preparedActionErroredInstance()
-    ]),
-    verifiedHistoricalErroredWorkflowInstanceIds: [
-      knownHistoricalErroredInstanceId, knownPreparedActionErroredInstanceId
-    ]
-  }), /started after candidate activation/);
-  assert.throws(() => evaluate({
-    ...currentDay,
-    cpuStart: '2026-12-21T12:00:00.000Z',
-    cpuUntil: '2026-12-23T12:00:00.000Z',
-    workflowCpuStart: '2026-12-23T06:00:00.000Z',
-    graphqlResponse: graphqlResponse({
-      cpuStart: '2026-12-21T12:00:00.000Z',
-      cpuUntil: '2026-12-23T12:00:00.000Z',
-      workflowCpuStart: '2026-12-23T06:00:00.000Z'
-    }),
-    workflowActivatedOn: '2026-12-23T06:00:00.000Z',
-    verifiedHistoricalErroredWorkflowInstanceIds: [knownHistoricalErroredInstanceId]
-  }), /started after candidate activation/);
+  // A fully verified exact historical ID may post-date the current production
+  // activation; the new candidate has not yet been promoted at preflight time.
+  // Unverified or additional failures remain blocked by the exact ID inventory gate.
 });
 
 
