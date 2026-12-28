@@ -376,7 +376,7 @@ test('a submitted post records its required verification even before challenge m
   const statuses = derivePublicActionWorkflowStatuses(submission, null);
   const evidence = createWorkflowPublicActionEvidence(submission, null, statuses);
   assert.equal(evidence.verificationRequired, true);
-  assert.equal(evidence.publicVerificationStatus, 'verified');
+  assert.equal(evidence.publicVerificationStatus, 'unknown');
 });
 
 test('a verified public readback produces a per-action green badge evidence event', () => {
