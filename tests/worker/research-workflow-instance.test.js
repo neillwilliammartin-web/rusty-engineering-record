@@ -3706,7 +3706,7 @@ test('challenge acceptance and public visibility remain distinct from rendered b
   const evidence = createWorkflowPublicActionEvidence(submissionOutcome, readbackOutcome);
   assert.equal(evidence.challengeVerificationStatus, 'verified');
   assert.equal(evidence.badgeObservationStatus, 'comment-not-present-in-static-html');
-  assert.equal(evidence.publicVerificationStatus, 'unknown');
+  assert.equal(evidence.publicVerificationStatus, 'unverified');
   assert.equal(evidence.renderedBadgeEvidence.pageHtmlLength, 20480);
   assert.equal(evidence.renderedBadgeEvidence.commentIdPresentInHtml, false);
   assert.equal(evidence.renderedBadgeEvidence.exactCommentTextPresent, false);
@@ -3732,7 +3732,7 @@ test('challenge acceptance and public visibility remain distinct from rendered b
   }]);
   assert.equal(recovery.challengeVerificationStatus, 'verified');
   assert.equal(recovery.badgeObservationStatus, 'comment-not-present-in-static-html');
-  assert.equal(recovery.publicVerificationStatus, 'verified');
+  assert.equal(recovery.publicVerificationStatus, 'unverified');
 });
 test('GET-only post readback recovery permits a bounded comment-only continuation', () => {
   assert.equal(isReadbackRecoveryContinuationEligible({
