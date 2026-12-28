@@ -1314,7 +1314,11 @@ export function buildHeartbeatReport({
   if (sharedCommentBudgetUnavailable) {
     cleanProblems.push('The shared comment budget could not be read; new comment actions remain held until a fresh budget read succeeds.');
   }
-  const verificationPending = counts.commentActionsNotVerified > 0 ||
+  // Publication is judged by exact public visibility, not by badge metadata.
+  // Keep a hold only while an attempted action lacks exact visibility or a
+  // visibility record is internally inconsistent; a visible comment without a
+  // green badge remains published and is reported separately.
+  const verificationPending = counts.publicActionsAttempted > counts.publicActionsVisible ||
     counts.publicActionsVisible > counts.publicActionsConfirmed;
   if (verificationPending) {
     cleanProblems.push('One or more attempted public actions still lack exact public visibility confirmation; a missing green badge alone is not a failure.');
