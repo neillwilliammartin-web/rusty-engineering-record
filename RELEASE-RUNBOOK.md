@@ -1,3 +1,10 @@
+## 2026-12-29T00:13:00Z UTC — pre-change audit: stale API-only post has old evidence but no recovery-readback marker
+
+- The latest CPU-profile run still fails `stale recovery does not treat an API-only profile post record as rendered publication`: the action has a saved API-only readback object, so the current selector's `!publicReadbackEvidence` condition excludes it and no fresh GET occurs.
+- The saved evidence is not proof of rendered visibility, and it is not proof that stale recovery has already performed its one allowed reconciliation. A prior readback timestamp alone cannot distinguish the original attempt's evidence from a later stale-recovery GET.
+- Add an explicit `staleRecoveryReadback:true` marker to evidence produced by stale recovery. Re-include terminal uncertain actions until this marker exists, regardless of whether older partial/API-only evidence was saved. Persist the marker for both successful and explicit-unavailable GET results.
+- This keeps the first recovery GET bounded to once per action and prevents the same uncertain item from monopolising later wakes. Preserve the two-action-per-wake cap, exact rendered visibility requirements, no-resubmit rule and reservation ordering. No production state changed.
+
 ## 2026-12-28T23:49:09.279Z UTC — pre-change audit: latest exact-head validation failures
 
 - Exact candidate head: `30b88a854afcf0f327bb480afce044b88759a3ae`.
