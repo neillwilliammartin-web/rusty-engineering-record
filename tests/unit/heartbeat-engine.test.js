@@ -4300,6 +4300,8 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
       verified: false,
       remoteId: 'comment-from-current-day',
       verificationStatus: 'pending',
+      threadListed: true,
+      readbackSource: 'anonymous-public-thread-comments',
       evidence: 'public-comment-visible-but-verification-not-confirmed'
     };
   };
@@ -4312,11 +4314,10 @@ test('readback-only recovery uses the saved outcome timestamp for an old comment
   }, h.ports);
 
   assert.equal(result.readbackOnlyRecovery, true);
-  assert.equal(result.resolution.state, 'uncertain');
-  assert.equal(result.resolution.reason, 'comment-visible-verification-pending');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.resolution.reason, 'public-readback-confirmed');
   assert.equal(result.publicReadback, 'visible-unverified');
-  assert.equal(result.job.state, 'deferred');
-  assert.equal(result.job.reason, 'public-comment-visible-verification-pending');
+  assert.equal(result.job.state, 'completed');
   assert.equal(result.publicWrites, 0);
   assert.equal(readbackCalls, 1);
   assert.equal(submitCalls, 0);
