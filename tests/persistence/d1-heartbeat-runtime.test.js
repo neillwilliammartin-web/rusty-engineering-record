@@ -2194,7 +2194,8 @@ test('visible post evidence is carried into the persisted heartbeat event as pub
   assert.equal(actionEvent.details.resolution, 'visible');
   assert.equal(actionEvent.details.publicReadbackVisible, true);
   assert.equal(actionEvent.details.publicReadbackStatus, 'visible');
-  assert.equal(actionEvent.details.publicVerificationStatus, 'pending');
+  assert.equal(actionEvent.details.publicVerificationStatus, 'unverified');
+  assert.equal(actionEvent.details.challengeVerificationStatus, 'quarantined');
   assert.equal(report.report.counts.postsVisible, 1);
   assert.equal(report.report.counts.postsVisibleButUnverified, 1,
     'badge/challenge metadata remains diagnostic, not a publication hold');
