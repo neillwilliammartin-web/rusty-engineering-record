@@ -17,7 +17,11 @@ const MAX_STALE_ACTIONS_PER_RECOVERY_PASS = 2;
 
 function hasExactPublicVisibilityProof(evidence, actionKind) {
   if (evidence?.available !== true || evidence?.visible !== true) return false;
-  if (actionKind === 'post') return evidence.profileListed === true;
+  if (actionKind === 'post') {
+    return evidence.profileListed === true && evidence.renderedListed === true &&
+      ['anonymous-rendered-public-profile-posts-tab-and-api',
+        'rendered-public-profile-posts-tab-and-api'].includes(evidence.profileReadbackSource);
+  }
   if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(actionKind)) {
     const validRemoteId = typeof evidence.remoteId === 'string' &&
       /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
