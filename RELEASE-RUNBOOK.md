@@ -739,3 +739,12 @@ The controlled release requires two distinct GitHub Actions secrets. `CLOUDFLARE
 - **Candidate:** PR #1552, branch `fix/profile-b-deferred-research-checkpoint-20261228-r1`. Duplicate PR #1554 closed as superseded; its branch ref is retained.
 - **Safety:** no production deployment, public POST, synthetic heartbeat, manual trigger, D1/KV write, resource-limit increase, challenge replay, or secret change.
 - **Validation status at this entry:** first-pass writing and captured challenge fixture checks passed on the previous exact head. The latest exact-head full Source CI, fast feedback and CPU profile are running after the reporting correction; do not merge/deploy until all required gates pass.
+
+
+## 2026-12-28T23:14:31.580Z UTC — notification reply verified count separated from publication success
+
+- **CI evidence:** the offline CPU-profile regression run confirmed that the notification reply was publicly visible and published, but the formatted summary displayed `Verified: 1` by reusing the publication-success count.
+- **Fix:** added `notificationRepliesVerified`, derived only from exact rendered public badge proof. The summary now uses that metric for `Verified:`, while `notificationRepliesConfirmed` and `notificationsReplied` continue to reflect exact public visibility/publication.
+- **Regression:** visible notification reply without rendered badge is asserted as published/confirmed (1), but verified (0).
+- **Safety:** no changes to challenge submission, public-action caps, resource budgets, or production state.
+- **Validation:** latest exact-head Source CI, fast PR feedback, offline challenge checks and CPU profile are pending after this reporting-only correction.
