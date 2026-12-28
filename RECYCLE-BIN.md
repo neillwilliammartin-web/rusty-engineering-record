@@ -9158,3 +9158,16 @@ A second pass checked exact merge commits and source-file diffs; the concise bat
 - #670 is merged and its current branch tip exactly equals the PR head. A merge-commit comparison is divergent and not sufficient to establish tree identity; retain its exact archive snapshot and classify by the verified merged PR/head relationship, without creating another alias.
 
 All five archive aliases still exactly match current source tips. No original refs changed; no runtime/production actions.
+
+
+## 2026-12-28T00:44:45.728Z UTC — root-level `rusty-` lineage review, batch 31
+
+Five live source refs and their existing archive aliases were independently read back at identical SHAs. No new archive refs created.
+
+- `rusty-notification-page-completion-live-state-guard-20261217` — no matching PR found. Exact archive alias exists, but without a merged/superseded record or confirmed duplicate relationship it remains **protected as unclassified source history**.
+- `rusty-notification-page-cursor-saved-replies-20261217` — closed-unmerged PR #638. It adds bounded saved/home-activity retry work while keeping page completion tied to the current notifications page and its continuations. **Protect; no archive promotion based on age or closure.**
+- `rusty-notification-page-retry-20261217` — no matching PR found. Exact archive alias exists; **protect as unclassified retry-path work** pending an explicit source-level duplicate/merge proof.
+- `rusty-notification-resource-retry-20261212` — merged PR #124, exact branch tip equals PR head. The PR merge-commit comparison is divergent and shows notification-sync/test changes, but there are no commits beyond the verified merged PR head. **Treat as merged source snapshot; retain existing exact alias and do not create another.**
+- `rusty-notification-retry-attempt-diagnostics-20261213` — no matching PR found; existing register records this as a historical test-only diagnostic branch with 4 commits ahead / 3,693 behind production. Exact source/archive SHA match verified. **Protect as historical diagnostic evidence, not a release candidate.**
+
+No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action in this batch.
