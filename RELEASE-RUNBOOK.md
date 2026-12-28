@@ -1,3 +1,11 @@
+## 2026-12-28T23:24:26Z UTC — pre-change audit: consolidated-candidate CI findings
+
+- Reviewed the latest exact-head CI results for PR #1552 (`0c23376ec576c7c183403a69cb8846c17a087527`). First-pass writing passed. Offline challenge verification failed one fixture; CPU profile failed the same focused heartbeat-reporting regression. Source CI and fast feedback were still queued at the time of review.
+- The challenge fixture named “solves an OCR-noisy explicit second-claw addition on the first pass” does not currently produce two locally accepted independent parses. The handler correctly quarantines it and submits no answer. The fixture's expected `verified` outcome is inconsistent with the fail-closed first-pair rule. Correct the fixture to assert quarantine, two first-pair reads, zero answer POSTs, and no model retry; do not weaken challenge validation or retry policy.
+- The heartbeat-reporting fixture demonstrates the remaining public-visibility mismatch: a post present in the exact public profile listing is still subjected to the additional rendered-listing/source condition. Publication must be confirmed by `profileListed === true`; rendered green-badge proof remains separate and stricter.
+- Planned repairs: (1) simplify report-level post visibility to exact profile listing; (2) update the challenge regression to assert safe abandonment when the first independent pair cannot both be validated; (3) add assertions that an abandoned candidate does not count as a failed answer submission and that visible posts count as published without badge metadata.
+- PR #1552 is the sole consolidated candidate and has not been merged or deployed. No production Worker, Workflow, Cron, D1/KV state, Moltbook content, challenge, secret, model, or account state was changed.
+
 ## 2026-12-28T23:30:04Z UTC — visible-but-unverified report deduplication fix
 
 - Fixed the remaining report-list duplication: `visibleButUnverifiedActions` now groups by the stable public action ID and retains the latest event, so a submission event plus its later exact public readback produces one report row. Event-level `publicActionReadbacks` remain intact for audit traceability.
