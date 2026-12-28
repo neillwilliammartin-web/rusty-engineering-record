@@ -1,4 +1,11 @@
-# Current resume checkpoint — 2026-12-28T02:03:08Z
+# Current resume checkpoint — 2026-12-28T02:10:29.452Z
+
+- Release #743 failed closed at the same 07:45 UTC scheduled Cron evidence slot after 3 exact scheduledDatetime reads returned 0/1; no production change occurred.
+- Cloudflare connector read-only GraphQL checks returned 48/48 for the same 24-hour window and 1/1 for the exact minute, including the 07:45:46Z successful Rusty row at 4,576 µs. This remains diagnostic only and is not substituted into release evidence.
+- Current hypothesis is that the GitHub Actions credential path's server-side scriptName filter excludes this record. Regression tests now require exact-minute recovery to omit that filter and select locally by exact scheduled minute plus Rusty scriptName, without counting unrelated Workers.
+- Next implement the bounded targeted query, retain all 96/96, 3 attempts 20 seconds apart, exact Worker/status/Cron/CPU checks and fail-closed behaviour; run all exact-head checks, merge only if green, then use the normal controlled release workflow. No direct upload, manual dispatch, D1/KV write, migration, Workflow/Cron mutation, heartbeat replay or public Moltbook action.
+
+---
 
 - PR #1515's new regression test now parses and executes both jq filters. Source CI failed only because the test compared jq's JSON-quoted output (`"latest-version"`) to an unquoted string. The production selector returned the correct first/latest version.
 - Fix the assertion with `JSON.parse(version.stdout.trim())`, then rerun all exact-head checks. Do not merge until all pass.

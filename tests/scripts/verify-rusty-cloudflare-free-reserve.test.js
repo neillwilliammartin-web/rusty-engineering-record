@@ -1850,6 +1850,23 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   assert.equal(targetedQueries[0].variables.cpuStart, targetedStart);
   assert.equal(targetedQueries[0].variables.cpuUntil, targetedUntil);
   assert.ok(targetedQueries[0].query.includes('orderBy: [datetime_ASC]'));
+  assert.doesNotMatch(targetedQueries[0].query, /scriptName:\s*"rusty-moltbook-live"/u,
+    'exact-slot recovery must not use the server-side scriptName filter; validate the Worker locally');
+
+  graphqlQueries.length = 0;
+  const foreignWorker = { ...fullCpuGroups[7], scriptName: 'unrelated-worker' };
+  const recoveredWithForeign = await runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[foreignWorker, fullCpuGroups[7]]]
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  });
+  assert.equal(recoveredWithForeign.scheduledCpuSampleCount, 96,
+    'the exact Rusty record must be selected and unrelated Workers must not count as duplicates');
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;

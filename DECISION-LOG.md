@@ -2002,3 +2002,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 - The quote-parsing syntax error is fixed. The next exact-head Source CI reached the new jq fixture and failed only because jq `-e` emits a JSON-quoted version ID, while the test expected an unquoted string. The selector itself returned the correct latest version.
 - Update the assertion to parse jq stdout as JSON, then rerun exact-head checks. Production workflow remains unchanged; no merge or deployment.
+
+
+## 2026-12-28T02:10:29.452Z — release #743 repeats the exact scheduled-CPU read discrepancy
+
+- Controlled release #743 passed owner-merge authorization, exact-SHA source CI and writing checks, artifact/proof verification, dry-run configurations, no-migration/no-D1-write checks, D1 Free reserve, and offline CPU profiling. It then failed closed at the 96/96 scheduled Cron evidence gate: the 27 December 07:45 UTC slot was absent from the second 24-hour query and from all three exact one-minute retries. No upload, staging, Workflow, binding, Cron or traffic action occurred.
+- A bounded read-only Cloudflare connector query using the exact one-minute scheduledDatetime interval returned one successful `rusty-moltbook-live` record at 07:45:46Z (4,576 µs). The identical 24-hour scheduledDatetime query through the connector returned 48/48, including that slot. The GitHub Actions credential/query path continues to return 47/48 and 0/1 for the exact retry.
+- Diagnostic hypothesis: the GraphQL server-side `scriptName` filter may be excluding this record for the release credential, despite the returned row's exact scriptName. Test a strictly bounded exact-minute recovery query without that server-side filter, then locally require exactly one row with `scriptName === rusty-moltbook-live`, the exact scheduled minute, approved Cron, success status and valid CPU. Keep 96/96, three attempts 20 seconds apart, the existing query/read budgets and fail-closed behaviour unchanged. Do not use external connector results as release evidence and do not use Workers Observability fallback.
+- Production remains Worker v479 / 100% traffic. This commit adds regression tests only; no production resource or public Moltbook activity is changed.
