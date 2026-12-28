@@ -195,7 +195,8 @@ async function readPublicPostsWithFallback(client, options, {
   allowBudgetFallback = false
 } = {}) {
   try {
-    const primaryRead = primaryMethod === 'getPublicPostsOnce' ? client.getPublicPostsOnce
+    const primaryRead = primaryMethod === 'getPublicPostsOnce'
+      ? (client.getPublicPostsOnce ?? client.getPublicPosts)
       : primaryMethod === 'getPublicPosts' ? client.getPublicPosts : client.getPosts;
     if (typeof primaryRead !== 'function') throw new TypeError('The primary Moltbook feed reader is unavailable.');
     return await primaryRead.call(client, options);
@@ -213,7 +214,8 @@ async function readPublicPostsWithFallback(client, options, {
         (!allowFallback || !isPublicFeedFallbackEligible(primaryError))) ||
         (discoveryBudgetExhaustedBeforeSend && !allowBudgetFallback)) throw primaryError;
     const fallbackRead = fallbackMethod === 'getPublicPostsOnce'
-      ? fallbackClient?.getPublicPostsOnce : fallbackClient?.getPublicPosts;
+      ? (fallbackClient?.getPublicPostsOnce ?? fallbackClient?.getPublicPosts)
+      : fallbackClient?.getPublicPosts;
     if (typeof fallbackRead !== 'function') throw primaryError;
     // A final protected public submolt read may use the already-reserved optional
     // request only when the local discovery guard proves the primary request was
