@@ -26,7 +26,7 @@ function defer(job, reason, nextAttemptAt) {
   return transitionJob(base, 'deferred', { reason, nextAttemptAt });
 }
 
-function publicReadbackState(readback, intent) {
+function publicReadbackState(readback) {
   if (readback?.available !== true || readback?.authoritative !== true ||
       typeof readback.visible !== 'boolean') return 'unavailable';
   if (!readback.visible) return 'not-visible';
@@ -197,7 +197,7 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
           if (isD1DailyResourceLimitError(error)) throw error;
           readback = null;
         }
-  const state = publicReadbackState(readback, intent);
+  const state = publicReadbackState(readback);
   const running = job.state === 'running'
     ? job
     : transitionJob(job, 'running', { reason: 'reconciling-existing-community-action-reservation' });
@@ -653,7 +653,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
           if (isD1DailyResourceLimitError(error)) throw error;
           readback = null;
         }
-    publicReadback = publicReadbackState(readback, intent);
+    publicReadback = publicReadbackState(readback);
     submitResponse = submissionForReadback;
   }
   const resolution = resolvePublicAction(intent, transportOutcome, publicReadback);
