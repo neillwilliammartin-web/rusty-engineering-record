@@ -1,3 +1,11 @@
+## 2026-12-28T23:40:12Z UTC — pre-change audit: preserve rendered-public evidence boundary
+
+- The latest exact-head CPU profile isolated two regressions caused by the earlier report-helper simplification: an API-only profile listing was incorrectly counted as publicly visible, and a badge without the required listing relation could contribute to a public-action count.
+- Re-read the tests and the user's clarified rule. “Visible without a green badge” means the item is actually present on the rendered public Moltbook page/profile; API-only metadata is not sufficient proof that the user can see it. Badge presence/verification remains a separate signal after rendered visibility is established.
+- Restore the existing exact rendered-post-listing requirement (`profileListed`, `renderedListed`, and an approved rendered profile source) in the reporting helper. Do not change `hasCompleteRenderedPublicProof`, and do not make a badge alone establish visibility.
+- The badge-free visible-post fixture already supplies rendered listing evidence and remains valid. The API-only and badge-without-listing regressions must continue to fail closed.
+- No production Worker, Workflow, Cron, D1/KV, Moltbook content, secret, model assignment or resource limit was changed.
+
 ## 2026-12-28T23:38:40Z UTC — correction: OCR claw challenge is now proven on the independent first pair
 
 - Reconciled the challenge regression with the narrow deterministic source-parser repair recorded above. The captured OCR wording now produces two independently accepted, source-grounded interpretations on passes 1 and 2; no Workers AI fallback or repair pass is used.
