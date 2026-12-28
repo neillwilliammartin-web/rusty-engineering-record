@@ -206,12 +206,27 @@ function countUniqueActions(events, predicate) {
 
 function countHeldItems(events, status) {
   const heldKeys = new Set();
+  const actionKey = event => {
+    const details = event.details ?? {};
+    const id = details.actionId ?? details.intentId ?? details.publicActionId ?? details.jobId;
+    return typeof id === 'string' && id.trim() ? 'action:' + id.trim() : null;
+  };
+  const isPubliclyVisible = event => {
+    if (!['public-action-attempted', 'public-action-confirmed', 'public-action-held',
+      'public-action-readback-updated'].includes(event.type)) return false;
+    const details = event.details ?? {};
+    if (!hasExactPublicListing(details, details.actionKind ?? details.jobKind)) return false;
+    return details.publicReadbackVisible === true || details.visible === true ||
+      ['visible', 'visible-unverified'].includes(details.publicReadbackStatus) ||
+      ['visible', 'visible-unverified'].includes(details.readbackStatus) ||
+      details.confirmed === true || details.resolution === 'visible';
+  };
+  const visibleActionKeys = new Set(events.filter(isPubliclyVisible).map(actionKey).filter(Boolean));
   for (const event of events) {
     const details = event.details ?? {};
-    const publiclyVisible = details.publicReadbackVisible === true ||
-      details.visible === true ||
-      ['visible', 'visible-unverified'].includes(details.publicReadbackStatus) ||
-      ['visible', 'visible-unverified'].includes(details.readbackStatus);
+    const key = actionKey(event);
+    const publiclyVisible = isPubliclyVisible(event) ||
+      (key !== null && visibleActionKeys.has(key));
     const isHeld = !publiclyVisible && (
       ['public-action-held', 'public-action-readback-updated', 'work-item-held'].includes(event.type) ||
       details.held === true ||
@@ -225,9 +240,9 @@ function countHeldItems(events, status) {
       details.job?.state === 'paused'
     );
     if (!isHeld) continue;
-    const key = details.jobId ?? details.job?.id ?? details.actionId ?? details.intentId ??
+    const heldKey = details.jobId ?? details.job?.id ?? details.actionId ?? details.intentId ??
       details.reservationId ?? event.id ?? ('anonymous-held-' + heldKeys.size);
-    heldKeys.add(String(key));
+    heldKeys.add(String(heldKey));
   }
   if (heldKeys.size === 0 && ['held', 'paused'].includes(status)) {
     heldKeys.add('heartbeat-final-status');
