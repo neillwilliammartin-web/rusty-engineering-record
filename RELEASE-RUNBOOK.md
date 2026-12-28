@@ -1,3 +1,11 @@
+## 2026-12-28T23:39:06Z UTC — post-visibility predicate mismatch found in final CPU-profile run
+
+- The latest offline CPU-profile job ran 120 heartbeat-reporting tests: 118 passed, two failed. Both failures traced to a source/test mismatch in `hasExactPublicListing`: the source still treated `profileListed=true` alone as a publicly visible post, despite the regression contract requiring the rendered public-profile posts tab as proof of what the user can actually see.
+- This is not a badge requirement. Publication should count without the green badge, but only after exact rendered public visibility is established. API-only profile data must remain uncertain.
+- Planned source correction: require `profileListed=true`, `renderedListed=true`, and one of the accepted rendered profile source identifiers for post publication visibility. Preserve badge verification as separate metadata. The badge-free post regression already includes these rendered listing fields; the API-only fixture deliberately does not.
+- The other failing assertions are consequences of the same predicate and should resolve with this focused source correction. Keep comment listing/card rules, challenge first-pass handling, readback-only no-resubmit rules and all resource limits unchanged.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook content, secrets, model assignment, account settings, manual heartbeat, challenge replay, merge, release or deployment occurred.
+
 ## 2026-12-28T23:40:12Z UTC — pre-change audit: preserve rendered-public evidence boundary
 
 - The latest exact-head CPU profile isolated two regressions caused by the earlier report-helper simplification: an API-only profile listing was incorrectly counted as publicly visible, and a badge without the required listing relation could contribute to a public-action count.
