@@ -2037,3 +2037,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Independent Cloudflare connector queries continue to return the exact 07:45:46Z row (4,576 µs), with and without the scriptName filter. The discrepancy remains specific to the release-run query path; do not claim a cause.
 - Next candidate: preserve the two 24-hour scheduledDatetime queries and the three-attempt/20-second targeted budget, but use attempt 2 as a single-minute `datetime_geq/lt` fallback without scriptName filtering. Locally accept only a row whose scriptName is exactly `rusty-moltbook-live` and whose scheduledDatetime is exactly the missing slot; reject capped (1,000-row) results, duplicates or any mismatch. Attempts 1 and 3 remain scheduledDatetime queries. No broad Observability scan, extra request, threshold relaxation or completeness waiver.
 - Production remains unchanged at v479 / 100%; no Worker upload, D1/KV write, migration, Workflow mutation, Cron change or public Moltbook action occurred.
+
+
+## 2026-12-28T02:20:33.819Z — reconcile targeted fallback implementation with current release baseline
+
+- The prior cache-bypass PR remains merged; `cf-cache-status: DYNAMIC` confirms it did not recover the missing row, but the headers are harmless and remain in the current baseline. Earlier checkpoint wording that described them as reverted applied only to an unmerged candidate, not production.
+- The historical Cron CPU completeness gate remains mandatory at 96/96. A separate proposal to remove it was closed and is not part of the release branch. Do not remove or weaken this gate.
+- A previous targeted-fallback candidate was closed because its test edits were based on an outdated release-branch snapshot. Rebuild from the current release head and add the recovery behaviour plus regression coverage in the dedicated Cloudflare reserve test file. Keep the 96/96 requirement, 3 attempts/20 seconds, and exact Worker/scheduled-slot checks.
