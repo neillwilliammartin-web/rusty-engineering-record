@@ -64,7 +64,7 @@ test('discussion ranking accepts fresh open prompts and matches interests on wor
   ], { interests: ['ai'], maxPerHeartbeat: 5, maxAgeHours: 72, maxComments: 80, now: '2026-12-11T20:00:00.000Z' });
   assert.deepEqual(ranked.map(item => item.id), ['open-question']);
   assert.equal(ranked[0].communityPrompt, true);
-  assert.ok(ranked[0].selectionReasons.includes('fresh open question with room for a useful reply'));
+  assert.ok(ranked[0].selectionReasons.includes('fresh open question in a selected community with room for a useful reply'));
 });
 
 test('feed ingestion normalises items, rejects unsafe URLs and deduplicates', () => {
