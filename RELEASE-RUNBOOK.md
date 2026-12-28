@@ -1,3 +1,10 @@
+## 2026-12-28T23:50:20Z UTC — pre-change audit: restore strict rendered visibility in report projection
+
+- The latest CPU-profile run on commit `9527fd589d39b891d7b1fb3c47215057282291fe` failed the same two intentional safeguards: API-only profile data was counted as a visible post, and a badge without the approved rendered listing relation contributed to public-action counts.
+- Current branch inspection confirms the report-level `hasExactPublicListing(post)` predicate has again regressed to `profileListed === true` only, despite the earlier 23:40 and 23:41 audit entries and the application/Workflow helpers requiring rendered evidence.
+- Restore the strict post rule: `profileListed`, `renderedListed`, and one of the approved rendered-profile sources. Keep green-badge proof separate so a rendered-visible post without a badge counts as published. Preserve API-only and badge-without-listing tests unchanged.
+- This is a repeated integration regression, not a new Moltbook failure. No production state or public action changed.
+
 ## 2026-12-28T23:50:20Z UTC — post visibility engine-test fixture triage
 
 - The latest CPU-profile run on PR head `7f3833921ea9ae64bffd9f801a0e81a52019134d` ran 143 heartbeat-engine tests: 141 passed, two failed. Both failures are expected consequences of the stricter post-visibility boundary.
