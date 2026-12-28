@@ -1927,7 +1927,7 @@ test('only known follow actions are exempt from the public challenge badge requi
   assert.equal(report.counts.commentActionsNotVerified, 0);
 });
 
-test('notification replies require public badge evidence even when submission verification passed', () => {
+test('notification replies are confirmed by public listing; the green badge is separate metadata', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-notification-verification-field',
     startedAt: '2026-12-18T17:15:00.000Z',
@@ -1959,7 +1959,8 @@ test('notification replies require public badge evidence even when submission ve
           wakeSlot: '2026-12-18T17:15:00.000Z',
           actionKind: 'notification-reply', attempted: true, confirmed: true,
           resolution: 'visible', verificationRequired: true,
-          verificationStatus: 'verified', publicVerificationStatus: 'quarantined'
+          verificationStatus: 'verified', publicVerificationStatus: 'quarantined',
+          remoteId: 'comment-remote-notification-pending', threadListed: true
         }
       }),
       createHeartbeatEvent({
@@ -1975,13 +1976,13 @@ test('notification replies require public badge evidence even when submission ve
     ]
   });
   assert.equal(report.outcome, 'FAIL');
-  assert.equal(report.counts.publicActionsVisible, 3);
-  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.counts.publicActionsVisible, 2);
+  assert.equal(report.counts.publicActionsConfirmed, 2);
   assert.equal(report.counts.commentsVerified, 1);
-  assert.equal(report.counts.notificationRepliesConfirmed, 1);
-  assert.equal(report.counts.commentActionsNotVerified, 2);
+  assert.equal(report.counts.notificationRepliesConfirmed, 2);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 3);
-  assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 1);
+  assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 2);
   assert.equal(report.scheduledWakes[0].publicActionsHeld, 0,
     'visible-but-unverified replies are reported separately, not as invisible held actions');
 });
