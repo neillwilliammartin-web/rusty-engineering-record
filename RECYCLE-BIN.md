@@ -9058,3 +9058,13 @@ All five source tips and their pre-existing recycle-bin aliases were independent
 - `rusty-manual-production-release-20261211` — merged PR #40; PR files are confined to the isolated-deploy, live-release and source-CI workflows that established manual production release gating. Exact archive alias exists. **Retain the snapshot as important release-safety history; original ref remains unchanged.**
 
 No source refs deleted, moved, rewritten or force-updated. No new archive refs created. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action in this branch-cleanup batch.
+
+
+## 2026-12-28T00:26:21.169Z UTC — pre-action review: heartbeat reliability, report evidence and starvation fixes (five refs)
+
+- Independently re-read all five current source/archive pairs; every current tip exactly matches its existing archive alias.
+- `rusty-heartbeat-reliability-fixes-20261211` (#23) and `rusty-heartbeat-split-20261211` (#17) are merged with current tips equal to exact PR heads; record as merged.
+- `rusty-heartbeat-reliability-20261211` has no matching PR; preserve pending content/successor review.
+- `rusty-heartbeat-report-research-proof-20261213` (#209) is closed unmerged; preserve.
+- `rusty-heartbeat-starvation-fix-20261211` has merged #16, closed-unmerged #15 and #25. Current source tip is eight commits beyond #16 and eleven beyond #15, across workflow, heartbeat engine/scheduler, D1, notification/read clients, research, worker and tests; #25 is closed unmerged at the current tip. Preserve the entire unique tail and all PR histories.
+- No new archive refs proposed; no source refs changed. No synthetic heartbeat, watchdog, D1/KV write, Worker/Workflow action or public Moltbook activity.
