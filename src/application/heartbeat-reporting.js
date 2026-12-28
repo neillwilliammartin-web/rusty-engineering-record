@@ -438,6 +438,19 @@ const RENDERED_POST_PROFILE_SOURCES = new Set([
 
 // Keep report-level verification as strict as action finalisation: a badge
 // alone is not enough without the corresponding public listing evidence.
+function hasExactPublicListing(details, actionKind) {
+  const evidence = details?.publicReadbackEvidence ?? details ?? {};
+  if (actionKind === 'post') return evidence.profileListed === true;
+  if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(actionKind)) {
+    return evidence.threadListed === true ||
+      (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
+  }
+  if (actionKind === 'follow-agent') {
+    return evidence.followingListed === true || evidence.following === true;
+  }
+  return false;
+}
+
 function hasCompleteRenderedPublicProof(details, actionKind) {
   const badge = details?.renderedBadgeEvidence;
   if (details?.publicVerificationStatus !== 'verified' ||
@@ -467,10 +480,15 @@ function buildScheduledWakeSummaries(events) {
     event.details?.jobKind === 'post' || isCommentAction(event);
   const isFollowAction = (event) =>
     (event.details?.actionKind ?? event.details?.jobKind) === 'follow-agent';
-  const publicVisible = (event) => event.details?.publicReadbackVisible === true ||
-    ['visible', 'visible-unverified'].includes(event.details?.publicReadbackStatus) ||
-    event.details?.visible === true || event.details?.confirmed === true ||
-    event.details?.resolution === 'visible' || event.type === 'public-action-confirmed';
+  const publicVisible = (event) => {
+    const details = event.details ?? {};
+    const kind = details.actionKind ?? details.jobKind;
+    if (!hasExactPublicListing(details, kind)) return false;
+    return details.publicReadbackVisible === true ||
+      ['visible', 'visible-unverified'].includes(details.publicReadbackStatus) ||
+      details.visible === true || details.confirmed === true ||
+      details.resolution === 'visible' || event.type === 'public-action-confirmed';
+  };
   const verificationConfirmed = (event) => hasCompleteRenderedPublicProof(
     event.details, event.details?.actionKind ?? event.details?.jobKind
   );
@@ -923,12 +941,16 @@ export function buildHeartbeatReport({
   const isPublicActionEvent = (event) =>
     ['public-action-attempted', 'public-action-confirmed', 'public-action-held',
       'public-action-readback-updated'].includes(event.type);
-  const publicVisible = (event) => isPublicActionEvent(event) && (
-    event.details?.publicReadbackVisible === true ||
-    ['visible', 'visible-unverified'].includes(event.details?.publicReadbackStatus) ||
-    event.details?.visible === true || event.details?.confirmed === true ||
-    event.details?.resolution === 'visible' || event.type === 'public-action-confirmed'
-  );
+  const publicVisible = (event) => {
+    if (!isPublicActionEvent(event)) return false;
+    const details = event.details ?? {};
+    const kind = details.actionKind ?? details.jobKind;
+    if (!hasExactPublicListing(details, kind)) return false;
+    return details.publicReadbackVisible === true ||
+      ['visible', 'visible-unverified'].includes(details.publicReadbackStatus) ||
+      details.visible === true || details.confirmed === true ||
+      details.resolution === 'visible' || event.type === 'public-action-confirmed';
+  };
   const attempted = (event) => isPublicActionEvent(event) && (
     event.details?.attempted === true ||
     event.type === 'public-action-attempted' || event.type === 'public-action-confirmed'
@@ -942,8 +964,8 @@ export function buildHeartbeatReport({
     : event.details?.resolution?.state ?? event.details?.resolutionState ?? null;
   const definitivelyNotVisible = (event) => attempted(event) && !publicVisible(event) &&
     resolutionState(event) === 'not-visible';
-  // For posts and comments, internal submission success is not enough:
-  // only a public readback carrying the platform's Verified badge counts.
+  // Exact public listing confirms publication. The rendered green badge is
+  // separate verification metadata and is used only for verified-example counts.
   const verificationConfirmed = (event) => hasCompleteRenderedPublicProof(
     event.details, event.details?.actionKind ?? event.details?.jobKind
   );
