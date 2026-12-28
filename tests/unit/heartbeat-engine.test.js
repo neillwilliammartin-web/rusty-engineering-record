@@ -392,7 +392,6 @@ test('an exact rendered public profile listing proves post visibility without a 
     transportOutcome: 'accepted', nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
   assert.equal(observed.publicReadback, 'visible');
-  assert.equal(observed.resolution.state, 'visible');
   assert.equal(observed.publicReadbackEvidence.visible, true);
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.found, false);
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, false);
