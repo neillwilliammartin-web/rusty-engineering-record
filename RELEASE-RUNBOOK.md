@@ -1,3 +1,11 @@
+## 2026-12-28T23:50:20Z UTC — post visibility engine-test fixture triage
+
+- The latest CPU-profile run on PR head `7f3833921ea9ae64bffd9f801a0e81a52019134d` ran 143 heartbeat-engine tests: 141 passed, two failed. Both failures are expected consequences of the stricter post-visibility boundary.
+- The API-only post test currently expects `visible-unverified`, but its readback has `renderedListed=null` and source `anonymous-public-profile-api-only`. It must now expect `unavailable`/uncertain; API-only metadata cannot prove the user can see the post.
+- The badge-free visible-post test supplies no profile-listing evidence at all. Add exact `profileListed=true`, `renderedListed=true`, and the approved rendered-profile source to its readback fixture. Then it remains a published post despite missing badge metadata.
+- This is a fixture correction, not a relaxation of the source rule. The new stale quarantined-post regression already supplies the exact rendered listing and checks that recovery completes without another POST.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook content, secrets, model assignment, resource limits, manual heartbeat, challenge replay, merge, release or deployment occurred.
+
 ## 2026-12-28T23:55:00Z UTC — pre-change audit: public visibility must not be held for missing green badge
 
 - Reviewed all six natural Workflow instances from 10:45 through 13:15 UTC. 10:45 released the expired 07:45 lease without a new public write; later wakes repeatedly revisited old accepted post/comment actions and completed with holds. The 11:15 Profile A discovery finalizer recorded four `FORBIDDEN` source warnings and zero conversation checks. The 11:45 Profile B finalizer completed all seven protected discovery requests and three fresh-thread reads but recorded zero initial-comment drafts/accepted/failures. The 12:15 and 13:15 Profile A finalizers also recorded zero conversation checks and zero initial-comment drafts.
