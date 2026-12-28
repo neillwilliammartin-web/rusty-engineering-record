@@ -1,3 +1,17 @@
+## 2026-12-28T13:26:55.378Z UTC — resumed six-heartbeat review; decision to create one consolidated candidate
+
+- **Event/recorded time:** 2026-12-28T13:26:55.378Z UTC (GitHub source precision for this decision).
+- **Scope:** natural Profile B/A heartbeats 10:45, 11:15, 11:45, 12:15, 12:45 and 13:15 UTC on 2026-12-28; exact Workflow IDs checked read-only.
+- **Production baseline:** Worker v481, version `bd323fbe-0d2c-4c28-88b9-2953f914b311`, deployment `46c8434e-106d-4dbb-9dd4-2c9402ecb95c`, 100% traffic; Cron `15,45 * * * *`. Exact release merge SHA `263303a8f7270b3bbbb41fe054c664dac88f55ae`.
+- **Confirmed window findings:** stale lease released at 10:45; all six natural Workflow instances completed at the platform level; no public writes in the six runs; later notification pages persisted and cursors committed (10 at 12:15, 5 at 12:45, 10 at 13:15). Profile A 11:15 received Moltbook 403 `geo_blocked`, with no retry or alternate-host fallback. Profile B research had budget-deferred discovery/RSS units at 10:45, 11:45 and 12:45. Old posts remained visible but without the rendered green Verified badge; keep them quarantined and never resend.
+- **Confirmed code defect:** `src/worker/research-workflow-instance.js` treats both `incomplete` and `deferred` protected Profile B research outcomes as `protectedResearchIncomplete`. The deferred unit already has a durable checkpoint and its envelope is `phase=complete, workUnit=null`, but the finalizer is told `researchPhaseCheckpointed=false`; the heartbeat is incorrectly finalised as `workflow-research-phase-not-checkpointed`. Regression tests at `tests/worker/research-workflow-instance.test.js` currently encode this incorrect result for deferred RSS and discovery work.
+- **Decision:** create exactly one consolidated runtime candidate from the current `rusty-production-release-20261211` branch. Correct the distinction between incomplete work (no durable checkpoint; retain partial completion) and budget-deferred work (durably checkpointed; stop same-wake research, continue independent notifications, and complete heartbeat bookkeeping without marking the deferred task finished). Keep all resource caps, discovery limits, no-retry rules and public verification safeguards unchanged.
+- **Not code defects:** the 403 geo block is an external Moltbook access restriction; do not bypass it. Request-budget deferrals are bounded and must remain deferred. Missing green badges are correctly held and must not be resent. No production writes, synthetic runs, challenge replay, Observability query or manual trigger.
+- **Last confirmed action:** all six exact Workflow instances and relevant source/tests were inspected; no candidate branch created yet.
+- **Next action:** create one branch from the current runtime release line, patch the checkpoint classification and its regression tests, then run exact-head CI/offline checks before opening a single PR. No merge or deployment until all gates pass.
+
+---
+
 # Gemma and handoff archive SHA audit — 2026-12-27T21:52:14Z UTC
 
 Eight older archive records were independently re-read through GitHub after extracting each exact source branch, expected SHA and archive ref from its legacy-format register entry. **8/8 source refs and 8/8 archive refs matched the recorded exact SHA**:
