@@ -331,7 +331,7 @@ test('legacy public submission refuses transport when preparation cannot be clai
   assert.equal(submissions, 0);
 });
 
-test('API-only profile data does not prove a post is publicly visible', async () => {
+test('an exact public profile listing proves post visibility without a green badge', async () => {
   const intent = {
     id: 'workflow-api-only-post',
     idempotencyKey: 'moltbook:workflow-api-only-post',
@@ -358,8 +358,8 @@ test('API-only profile data does not prove a post is publicly visible', async ()
     platform, intent, submissionResult: { remoteId: 'api-only-remote-post' },
     transportOutcome: 'accepted', nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
-  assert.equal(observed.publicReadback, 'unavailable');
-  assert.equal(observed.resolution.state, 'uncertain');
+  assert.equal(observed.publicReadback, 'visible-unverified');
+  assert.equal(observed.resolution.state, 'visible');
   assert.equal(observed.publicReadbackEvidence.visible, true);
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.found, false);
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, false);
