@@ -1,3 +1,13 @@
+## 2026-12-28T23:58:23.309Z UTC — pre-fix audit: badge metric incorrectly excludes publicly visible comments
+
+- Current PR #1552 head at audit start: `8b79cecdad02faec403ccf00bac321cf4cfc10cc`. CPU profile run `52412600323` failed one of 57 worker workflow tests; exact failure is `tests/worker/research-workflow-instance.test.js:2706`, where `commentActionsNotVerified` was 0 instead of 2 for two exact thread-listed comments without a rendered green badge.
+- Root cause confirmed in `src/application/heartbeat-reporting.js`: `notVerified` incorrectly requires the action not to be publicly visible. This conflates publication with badge verification. The report count is intended to retain the two unverified-badge observations even when exact public listing confirms publication.
+- Planned correction: count attempted comment actions lacking complete rendered badge proof as not badge-verified regardless of publication; keep `commentActionsVisible` and `publicActionsVisible` driven by exact public listing. Change the report warning to depend on `commentActionsNotVisible`, not the badge-only count, so a missing badge never creates a publication hold or blocks PASS by itself.
+- Preserve exact rendered-post listing requirements, exact comment thread/profile-parent evidence, no badge publication gate, one-shot challenge answer policy, no retry/replay/queue, GET-only recovery, 50/day shared cap, 3 per heartbeat, 21-second pacing, Profile B discovery protections, Gemma 4 26B, £0 and Cloudflare Free.
+- No production Worker/Workflow/Cron, D1/KV, public Moltbook content, credentials, model, budgets, live heartbeat, challenge, merge or deployment changed. The planned code change is reporting-only.
+
+---
+
 ## 2026-12-28T23:57:53.847Z UTC — pre-change audit: update visible-but-unverified metric assertion
 
 - The latest offline CPU profile on source commit `f1a018a0bfacb70fcc816772accb4677dff36fe2` passed all but one test. The sole failure is an assertion in `tests/worker/research-workflow-instance.test.js` expecting `report.counts.commentActionsNotVerified === 2` for two comments that are now positively listed publicly.
