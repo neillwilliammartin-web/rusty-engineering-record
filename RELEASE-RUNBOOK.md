@@ -538,3 +538,7 @@ The release gate continues to filter workersInvocationsScheduled by scheduledDat
 
 CPU evidence remains activation-aware. With RUSTY_WORKFLOW_ACTIVATED_AT unset, the historical dataset is baseline-only and completeness is not a CPU PASS. After activation, scheduled Cron p95 and maximum must each be strictly below 10 ms, and Workflow per-step p95 and maximum must each be strictly below 10 ms.
 
+
+## 28 December 2026 — current-production-version CPU acceptance (owner-approved Option A)
+
+Keep all 96/96 natural Cron samples across the 48-hour lookback as complete historical audit evidence. Do not apply the strict CPU acceptance threshold to retired Worker versions. Before a controlled release, read the Cloudflare deployments endpoint for `rusty-moltbook-live`; select the latest deployment only when it contains exactly one version at 100% traffic; capture that deployment's `created_on` and version ID. Pass the exact deployment timestamp to `RUSTY_WORKFLOW_ACTIVATED_AT`. The verifier must continue to require all 96/96 slots, and must enforce scheduled Cron p95 and maximum each strictly below 10 ms on all samples at or after that timestamp, including subsequent versions. Missing, malformed or ambiguous deployment evidence fails closed. Preserve historical samples and all other release gates; do not bypass the controlled workflow.
