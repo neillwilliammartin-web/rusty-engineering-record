@@ -554,3 +554,9 @@ When requesting Cloudflare GraphQL analytics, use fetch cache mode `no-store` an
 
 ---
 
+## 2026-12-28T02:17:54.446Z — exact-minute scheduled CPU recovery fallback
+
+If a 24-hour scheduledDatetime partition is missing a small number of expected Cron slots, preserve the existing three targeted attempts spaced 20 seconds apart. Attempt 1 uses the exact one-minute scheduledDatetime filter; attempt 2 may use a one-minute datetime_geq/lt fallback without scriptName; attempt 3 returns to scheduledDatetime. For the fallback, locally accept only rows whose scriptName is exactly `rusty-moltbook-live` and whose scheduledDatetime is in the exact missing minute. Ignore other workers and wrong slots. Fail closed if the result reaches the 1,000-row cap, contains duplicates or does not contain exactly one match. Never use this fallback for the 24-hour windows, never widen the time range, and never substitute connector data or a broad Observability scan.
+
+---
+
