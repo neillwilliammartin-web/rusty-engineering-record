@@ -2046,3 +2046,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - The fallback response includes `scheduledDatetime` and `scriptName`; local matching requires exact `scheduledDatetime` minute and exact `scriptName === rusty-moltbook-live`. For attempt 2 it additionally requires `datetime` to fall in the same queried minute. Unrelated Workers, delayed rows from other minutes, duplicates or any mismatch cannot satisfy the missing slot.
 - The targeted query remains one minute and `limit: 1000`; 1,000 returned rows fail closed as potentially truncated. No extra request is added: the same three attempts and 20-second spacing are retained. The recovered row still passes the unchanged full validator for Worker, success status, approved Cron, timestamps, uniqueness and CPU.
 - No broad Observability fallback, connector-result substitution, threshold relaxation, 96/96 waiver, D1/KV write/migration, manual dispatch, direct upload, Workflow/Cron mutation, heartbeat replay or public Moltbook action. Production remains v479 / 100% until the controlled release independently passes all gates.
+
+## 2026-12-28T02:21:00.057Z — correct exact fallback test assertions before CI
+
+- Reviewed the new targeted fallback regression before opening the PR. Corrected the test's escaped GraphQL-string regexes so they assert the literal `$cpuStart`/`$cpuUntil` variables and exact query text rather than backslash characters.
+- The exact-head test now covers the three-attempt sequence (scheduledDatetime, datetime fallback, scheduledDatetime), the local Rusty Worker match, rejection of a datetime outside the exact minute, rejection of unrelated Worker-only rows, duplicate rejection, the 1,000-row truncation guard and the existing no-Observability fallback.
+- No runtime code changed in this follow-up; exact-head Source CI, fast feedback, first-pass writing and offline CPU profile remain pending. No merge or deployment.

@@ -1,4 +1,12 @@
-# Current resume checkpoint — 2026-12-28T02:19:03.611Z
+# Current resume checkpoint — 2026-12-28T02:21:00.057Z
+
+- Candidate branch `fix/rusty-cron-cpu-targeted-datetime-fallback-20261228` now contains the bounded three-attempt sequence: scheduledDatetime, exact-minute datetime fallback, scheduledDatetime.
+- Tests assert exact query filters, local Rusty Worker and scheduled-minute matching, rejection of wrong-minute datetime and unrelated Workers, duplicate rejection, and fail-closed behaviour at the 1,000-row cap. Test-string regexes were corrected before PR creation.
+- Exact-head Source CI, fast feedback, first-pass writing and offline CPU profile have not yet run on the final head. Do not merge until all pass.
+- All release safeguards remain: 96/96 natural Cron slots, three targeted attempts 20 seconds apart, strict current-version CPU below 10 ms, Cloudflare Free/D1 reserves, no broad Observability fallback, no connector-result substitution, no manual dispatch/direct upload, no D1/KV writes/migrations, no Workflow/Cron mutation, no heartbeat replay and no public Moltbook action.
+- Production remains v479 / 100%; release #744 failed closed before upload or promotion.
+
+---
 
 - PR #1521 is the single active candidate. It preserves the two 24-hour `scheduledDatetime` partitions and 96/96 gate, and uses the existing three targeted attempts as: (1) exact-minute scheduledDatetime query, (2) exact-minute datetime fallback without server-side scriptName, (3) scheduledDatetime query again.
 - Every recovered row is locally checked for exact scheduledDatetime minute and exact `rusty-moltbook-live` script. The middle fallback additionally requires `datetime` in the same minute. Other Workers, delayed rows from other minutes, duplicates or mismatches do not count. A 1,000-row response fails closed as potentially truncated.
