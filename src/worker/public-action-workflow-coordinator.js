@@ -24,10 +24,11 @@ import {
 
 const MAX_HEARTBEAT_MS = 30 * 60_000;
 
-// A fresh public item can consume five immediate-readback requests across the
-// exact thread lookup, propagation recheck and rendered post-page check. Never
-// authorise a new POST unless this reserve is still available.
-const MINIMUM_IMMEDIATE_PUBLIC_READBACK_REQUESTS = 5;
+// A fresh comment can consume at most four immediate-readback requests with
+// the configured production identity: exact thread lookup, propagation
+// recheck, profile-comments fallback and public post-page fallback. Never
+// authorise a new POST unless that full bounded path remains available.
+const MINIMUM_IMMEDIATE_PUBLIC_READBACK_REQUESTS = 4;
 
 function hasMinimumImmediatePublicReadbackCapacity(snapshot) {
   const lane = snapshot?.lanes?.['authoritative-readback'];
@@ -1375,13 +1376,8 @@ export async function runPublicActionReadbackStep({
         existingOutcome.idempotencyKey !== intent.idempotencyKey)) {
       throw new Error('public-action readback outcome conflicts with its exact saved intent');
     }
-    const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
-      .includes(job.kind);
-    const legacyVisibleWithoutBadge = existingOutcome?.resolution?.state === 'visible' &&
-      badgeRequired && !hasPersistedRenderedBadgeProof(job.kind, existingOutcome.publicReadbackEvidence);
     let outcome = null;
-    if (existingOutcome && existingOutcome.resolution?.state !== 'uncertain' &&
-        !legacyVisibleWithoutBadge) {
+    if (existingOutcome && existingOutcome.resolution?.state !== 'uncertain') {
       const usageReservationId = existingOutcome.submissionEvidence?.usageReservationId ??
         marker?.usageReservationId ?? null;
       await settlePublicActionUsageWorkUnit({
@@ -1454,22 +1450,7 @@ export async function runPublicActionReadbackStep({
         ? 'public-action-submission-marker-recovery'
         : 'orphaned-public-action-intent-recovery';
       const previousOutcome = existingOutcome
-        ? legacyVisibleWithoutBadge
-          ? {
-              ...existingOutcome,
-              // The prior "visible" record predates the rendered green-badge
-              // requirement. Treat it as uncertain only for this GET-only
-              // reconciliation; never trust it as a verified success.
-              transportOutcome: ['accepted', 'timeout', 'unknown-before-recovery']
-                .includes(existingOutcome.transportOutcome)
-                ? existingOutcome.transportOutcome : 'unknown-before-recovery',
-              resolution: {
-                state: 'uncertain',
-                retryable: false,
-                reason: 'legacy-visible-outcome-without-rendered-badge-proof'
-              }
-            }
-          : existingOutcome
+        ? existingOutcome
         : {
             actionId,
             idempotencyKey: intent.idempotencyKey,
