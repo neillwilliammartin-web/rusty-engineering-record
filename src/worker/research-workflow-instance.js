@@ -1338,7 +1338,7 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
     : statuses.publicActionReadbackStatus ?? 'pending';
   const renderedBadge = renderedBadgeEvidenceFor(saved);
   const receiptResult = submissionOutcome?.receipt?.submissionResult ?? null;
-  const challengeVerificationStatus = readbackOutcome?.publicVerificationStatus ??
+  const challengeVerificationStatus = readbackOutcome?.challengeVerificationStatus ??
     (typeof saved?.submissionVerificationStatus === 'string'
       ? saved.submissionVerificationStatus
       : typeof receiptResult?.verificationStatus === 'string' ? receiptResult.verificationStatus : 'unknown');
@@ -1414,7 +1414,8 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
     const renderedBadge = renderedBadgeEvidenceFor(saved);
     const challengeVerificationStatus = item.challengeVerificationStatus ??
       (typeof saved?.submissionVerificationStatus === 'string'
-        ? saved.submissionVerificationStatus : item.publicVerificationStatus ?? 'unknown');
+        ? saved.submissionVerificationStatus
+        : typeof item.verificationStatus === 'string' ? item.verificationStatus : 'unknown');
     const badgeObservationStatus = badgeObservationStatusFor(renderedBadge);
     const remoteId = typeof saved?.remoteId === 'string' ? saved.remoteId : null;
     const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
