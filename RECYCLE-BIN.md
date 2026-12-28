@@ -8993,3 +8993,14 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Recorded #600 as merged canonical candidate-final result, with #599 superseded at the same shared head.
 - Preserved closed-unmerged #506/#508 writing-fix histories, #592/#593 writing-quality variants, and #596 final2 variant. Their existing exact archive snapshots remain; no duplicate aliases added.
 - All five original source refs remain unchanged; all five source/archive comparisons remain exact. No new archive refs, deletion, move, rewrite or force-update. No draft replay, editorial benchmark, release or public Moltbook action.
+
+
+## 2026-12-28T00:19:31.920Z UTC — pre-action review: final writing-quality release variants (five refs)
+
+- Independently re-read all five current source/archive pairs; every current tip exactly matches its existing archive alias.
+- `rusty-first-pass-writing-quality-final-v2-20261217` (#599) shares exact head `cd94d337b9d6a1bd799e2c7f2162ef9b641b370d` with merged PR #600; #599 is explicitly superseded by #600. Propose marking #599 superseded, retaining the shared exact archive snapshot and all original refs.
+- `rusty-first-pass-writing-quality-final-20261217` (#594) is closed unmerged; preserve.
+- `rusty-first-pass-writing-quality-final-candidate-20261217` (#598) is closed unmerged; its current source tip is one commit beyond the PR head in `tests/content/ai-writing-service.test.js`; preserve the unique test tail.
+- `rusty-first-pass-writing-quality-release-candidate-20261217` (#597) is closed unmerged; its current source tip is one commit beyond the PR head in `tests/worker/runtime-factory.test.js`; preserve the unique test tail.
+- `rusty-first-pass-writing-quality-v251-20261217` (#640) is closed unmerged; its current source tip is two commits beyond the PR head in `src/content/ai-writing-service.js` and its tests; preserve the unique code/test tail.
+- No new archive refs proposed; no source refs changed. No draft replay, benchmark, release or public Moltbook action.
