@@ -468,9 +468,11 @@ function buildScheduledWakeSummaries(events) {
     ['visible', 'visible-unverified'].includes(event.details?.publicReadbackStatus) ||
     event.details?.visible === true || event.details?.confirmed === true ||
     event.details?.resolution === 'visible' || event.type === 'public-action-confirmed';
-  // Wake totals track whether the item was published, not whether a
-  // separate green badge was observed.
-  const confirmed = (event) => publicVisible(event);
+  // Wake totals track whether a known public action was published, not
+  // whether a separate green badge was observed.
+  const confirmed = (event) => publicVisible(event) && [
+    'post', 'ordinary-comment', 'notification-reply', 'thread-participation', 'follow-agent'
+  ].includes(event.details?.actionKind ?? event.details?.jobKind);
   const expandedEvents = [];
   for (const event of events) {
     expandedEvents.push(event);
@@ -955,7 +957,10 @@ export function buildHeartbeatReport({
     actionKind('post')(event) || isCommentAction(event);
   // Public visibility is the publication success condition. Rendered badge
   // proof remains a separate diagnostic metric and is not a publishing gate.
-  const confirmed = (event) => isPubliclyPublished(event);
+  const knownPublicAction = (event) => [
+    'post', 'ordinary-comment', 'notification-reply', 'thread-participation', 'follow-agent'
+  ].includes(event.details?.actionKind ?? event.details?.jobKind);
+  const confirmed = (event) => isPubliclyPublished(event) && knownPublicAction(event);
   const notVerified = (event) => attempted(event) && !isPubliclyPublished(event) &&
     !definitivelyNotVisible(event) && requiresPublicVerification(event) &&
     !verificationConfirmed(event);
@@ -1029,7 +1034,9 @@ export function buildHeartbeatReport({
       isCommentAction(event) && attempted(event) && !isPubliclyPublished(event) && !verificationConfirmed(event)),
     verificationChallengeFailures: countUniqueActions(actionEvents, (event) =>
       !isPubliclyPublished(event) && event.details?.verificationRequired === true &&
-      ['quarantined', 'failed', 'rejected'].includes(event.details?.verificationStatus)),
+      ['quarantined', 'failed', 'rejected'].includes(
+        event.details?.challengeVerificationStatus ?? event.details?.verificationStatus
+      )),
     postsVisible: countUniqueActions(actionEvents, (event) => publicVisible(event) && actionKind('post')(event)),
     postsVerified: countUniqueActions(actionEvents, (event) => verificationConfirmed(event) && actionKind('post')(event)),
     postsVisibleButUnverified: countUniqueActions(actionEvents, (event) =>
