@@ -1,3 +1,11 @@
+## 2026-12-28T23:09:49Z UTC — pre-change audit: comment publication reserve mismatch
+
+- Reviewed the exact natural Workflow steps for 17:45 and 22:15 UTC. Both reached the public-action coordinator with an eligible `thread-participation` job, but returned `public-readback-capacity-deferred` with zero public writes before entering the comment executor. Both snapshots had four authoritative-readback requests remaining.
+- Source review found `MINIMUM_IMMEDIATE_PUBLIC_READBACK_REQUESTS = 5`, while the existing coordinator regression tests explicitly specify that four remaining requests are sufficient and fewer than four must defer. This source/test mismatch explains these two missed comment opportunities; it is not evidence of a Moltbook challenge rejection because no challenge or public POST was attempted in either step.
+- The bounded comment readback path is capped at four requests with configured agent identity: exact public thread lookup, one delayed thread recheck when needed, profile-comments fallback, and public post-page positive-evidence fallback. It never authorises a resend when visibility is inconclusive.
+- Planned repair: align the coordinator reserve with the tested four-request bound, preserve the separate eight-request recovery lane, daily 50-action cap, three-action heartbeat cap, 21-second spacing, protected research allowances, first-pass challenge handling and all Cloudflare Free limits. No resource ceiling will be raised.
+- No production state, Worker, Workflow, Cron, D1/KV, Moltbook content or secret was changed during this investigation.
+
 ## 2026-12-28T10:11:50.759Z UTC — controlled release #52272568755 completed; independent Cloudflare readback passed
 
 - Owner-merged marker PR #1548 triggered the ordinary guarded release for exact merge commit `263303a8f7270b3bbbb41fe054c664dac88f55ae`. Controlled release #52272568755 completed successfully. Exact-commit Source CI and first-pass writing passed; the offline CPU profile passed; immutable artifact, embedded proof, reproducible build and isolated D1/KV binding dry-runs passed.
