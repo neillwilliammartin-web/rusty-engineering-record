@@ -1883,8 +1883,11 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   assert.ok(retryTargetedQueries[1].query.includes('scriptName: "rusty-moltbook-live"'));
   assert.deepEqual(
     [retryTargetedQueries[1].variables.cpuStart, retryTargetedQueries[1].variables.cpuUntil],
-    [cpuStart, cpuUntil],
-    'attempt 2 uses the bounded full 48-hour scheduledDatetime history window'
+    [
+      new Date(Date.parse(cpuStart) - 24 * 60 * 60 * 1_000).toISOString().replace('.000Z', 'Z'),
+      midpoint
+    ],
+    'attempt 2 uses the affected partition plus the preceding 24-hour scheduledDatetime window'
   );
 
   graphqlQueries.length = 0;
@@ -1921,7 +1924,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   const cappedQueries = graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled'));
   assert.equal(cappedQueries.length, 3);
   assert.ok(cappedQueries[2].query.includes('scheduledDatetime_geq: $cpuStart'));
-  assert.deepEqual([cappedQueries[2].variables.cpuStart, cappedQueries[2].variables.cpuUntil], [cpuStart, cpuUntil]);
+  assert.equal(Date.parse(cappedQueries[2].variables.cpuUntil) - Date.parse(cappedQueries[2].variables.cpuStart), 48 * 60 * 60 * 1_000);
   assert.equal(observabilityQueries.length, 0);
   assert.deepEqual(retryDelays, [20_000]);
 
