@@ -1,3 +1,13 @@
+## 2026-12-28T23:56:05.977Z UTC — pre-fix audit: remaining exact-head recovery regressions
+
+- Latest candidate head at audit start: `af0fc30e6ab4f9944875e75e95adf1ad4ae3385f`. Offline CPU profile run `52412360130` on this candidate failed 2 of 144 tests; both are in `tests/unit/heartbeat-engine.test.js` (bounded joined-thread recovery and completed uncertain joined-discussion recovery). CPU profile generation/upload itself completed; benchmark comparisons were skipped because the test stage failed.
+- Earlier Source CI run on parent candidate `442efd0a8985fe686c87f8bcc3d7b8f30f15d9df` had additional stale tests. Follow-up commits now apply migrations 0007–0009 in the in-memory recovery DB, update the one-shot GET-only public reader allowlist, correct community-feed discovery fixtures, and separate exact public comment listing from badge identity.
+- Remaining exact-head CPU failures: the bounded recovery result no longer exposes the expected `readbackOnlyRecovery` marker; the completed uncertain recovery test receives no `readbackRecoveries` collection despite expecting one exact GET-only readback, no submission, and reservation settlement. Inspect engine recovery selection/result shape before deciding whether implementation or fixture is stale; do not relax no-resubmit safeguards.
+- Independently confirmed in `createWorkflowPublicActionEvidence` that exact public thread/profile-parent/rendered comment listing is still serialized as `visible-unverified` when badge is absent. This is a genuine reporting defect: publication status must be `visible`; badge verification remains `unverified` as a separate field. Preserve exact remote-ID and parent/listing evidence.
+- Keep the PR draft and unmerged. No production Worker/Workflow/Cron, D1/KV, public Moltbook content, credentials, model, budgets, live heartbeat, challenge, or deployment changed. Next edits limited to the exact recovery result contract and publication-vs-badge reporting, with regressions and audit trail.
+
+---
+
 ## 2026-12-28T23:55:41.165Z UTC — pre-change audit: recovery result and publication-status defects
 
 - Exact PR head reviewed: `2d919927acd7ca2b866f3f259fbee92b7ade82a8`. Source CI run `52412119814` failed 21 offline tests; CPU-profile run `52412119896` failed two offline tests. First-pass writing and offline verification regressions passed; fast feedback was still running at audit time.
