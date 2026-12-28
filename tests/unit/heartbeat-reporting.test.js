@@ -1362,7 +1362,7 @@ test('API-only public profile listing does not substitute for rendered public vi
   assert.match(formatHeartbeatReport(report), /rendered badge evidence not available/u);
 });
 
-test('a rendered green badge without the required listing relation is not a verified public action', () => {
+test('an exact rendered comment card counts as published while an API-only post remains unconfirmed', () => {
   const heartbeatId = 'hb-badge-without-listing';
   const comment = createHeartbeatEvent({
     id: heartbeatId + ':comment', heartbeatId, at: '2026-12-22T20:46:00.000Z',
@@ -1392,13 +1392,13 @@ test('a rendered green badge without the required listing relation is not a veri
     updatedAt: '2026-12-22T20:46:00.000Z', status: 'completed-with-holds',
     events: [comment, post]
   });
-  assert.equal(report.counts.publicActionsConfirmed, 2,
-    'the exact public comment card and exact public profile listing prove publication');
+  assert.equal(report.counts.publicActionsConfirmed, 1,
+    'only the exact rendered public comment card proves publication');
   assert.equal(report.counts.commentsVerified, 0);
   assert.equal(report.counts.postsVerified, 0);
-  assert.equal(report.counts.postsVisible, 1,
-    'the exact public profile listing proves publication without badge proof');
-  assert.equal(report.counts.postsVisibleButUnverified, 1);
+  assert.equal(report.counts.postsVisible, 0,
+    'API-only profile data does not prove that the post is publicly visible');
+  assert.equal(report.counts.postsVisibleButUnverified, 0);
   assert.equal(report.counts.commentActionsNotVerified, 0,
     'the exact rendered comment card is public visibility even without a verified listing relation');
   assert.equal(report.outcome, 'FAIL');
