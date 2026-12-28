@@ -1,3 +1,15 @@
+## 2026-12-28T13:33:58.780Z UTC — user clarified public-visibility acceptance; consolidated candidate scope corrected
+
+- **User's explicit rule:** a post or comment that is publicly visible to the user counts as published even when Moltbook does not show a green Verified badge. A missing badge alone is not a failure, must not trigger a hold/quarantine, and must not cause a resend.
+- **Actual target failure:** posts/comments that fail to become public because Rusty cannot solve Moltbook's one-use challenge. On a new challenge, retain two independent source-grounded parses; submit exactly once only when both agree and all local checks/expiry checks pass. If not confidently solvable, abandon that action candidate and continue independent work. No challenge replay, wrong-answer testing, repeated solve loop, queued retry, or alternate challenge submission.
+- **Evidence correction for 10:45–13:15:** six natural Workflow instances show zero new public writes and no challenge submission attempts in this interval; therefore this window does not itself prove a challenge-solver failure. The 11:15 Profile A 403 `geo_blocked` is an external read restriction, not a challenge result. Production runtime factory defaults `firstPassOnly=true` and passes it to both challenge solver and handler; first-pass-only production path uses two independent parses and suppresses provider fallback/retry and repair loops. Add explicit regression coverage so this invariant cannot drift.
+- **Candidate correction:** continue using the sole consolidated PR #1552, branch `fix/profile-b-deferred-research-checkpoint-20261228-r1`, head `a0fa95cebaeb16267dcfeee23f32b21bb986918a`. Extend it to separate public visibility from optional green-badge evidence: exact public listing/readback means published/completed; green badge remains only a verification fact and eligibility requirement for positive-example capture, not a publication gate. Preserve GET-only recovery for genuinely unavailable/ambiguous visibility and never resubmit uncertain writes.
+- **Confirmed research checkpoint fix remains in scope:** deferred-but-durably-checkpointed Profile B discovery/RSS work is not reported as incomplete; independent notifications continue.
+- **No production action:** no merge, release, deployment, manual heartbeat, challenge replay, D1/KV write/migration, synthetic activity or Observability query.
+- **Next:** update PR #1552 source, tests and runbook only; exact-head full tests and all release gates must pass before any merge/deploy.
+
+---
+
 ## 2026-12-28T13:31:53.160Z UTC — exact-head full-suite test assertion failure; correction identified before patch
 
 - PR #1552 exact head `a0fa95cebaeb16267dcfeee23f32b21bb986918a`: targeted research/editorial regressions passed; first-pass writing passed; offline CPU profile passed.
