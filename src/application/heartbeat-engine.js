@@ -1491,9 +1491,9 @@ export async function submitPublicActionWorkUnit({
 
 /**
  * Perform one GET-only public readback for a previously submitted intent.
- * This may inspect the public rendered item page for its Verified badge, but
- * never submits or retries the public action. Its bounded result is safe to
- * checkpoint independently from the submission step.
+ * Rendered badge details are optional challenge metadata; exact public
+ * listing/card evidence determines publication. This never submits or retries
+ * the public action and is safe to checkpoint independently.
  */
 export async function readPublicActionWorkUnit({
   platform,
@@ -1579,20 +1579,29 @@ export async function readPublicActionWorkUnit({
       renderedBadgeEvidence?.found === true && renderedBadgeEvidence?.verified === true;
     const commentBadgeMatches = !commentAction ||
       (typeof result?.remoteId === 'string' && renderedBadgeEvidence?.commentId === result.remoteId);
-    const postListingConfirmed = intent.kind !== 'post' || (
+    // A public profile listing or exact public comment card is enough to
+    // establish publication. Rendered green-badge proof remains a separate,
+    // stricter signal and must not be required to count a visible item.
+    const postListingConfirmed = intent.kind !== 'post' || result?.profileListed === true;
+    const commentListingConfirmed = !commentAction || result?.threadListed === true ||
+      (result?.profileListed === true && result?.parentRelationConfirmed === true);
+    const exactRenderedCommentVisible = commentAction &&
+      renderedBadgeEvidence?.found === true &&
+      typeof result?.remoteId === 'string' &&
+      renderedBadgeEvidence.commentId === result.remoteId;
+    const verifiedPostListingConfirmed = intent.kind !== 'post' || (
       result?.profileListed === true && result?.renderedListed === true &&
       ['anonymous-rendered-public-profile-posts-tab-and-api',
         'rendered-public-profile-posts-tab-and-api'].includes(result?.profileReadbackSource)
     );
-    const commentListingConfirmed = !commentAction || result?.threadListed === true ||
-      (result?.profileListed === true && result?.parentRelationConfirmed === true);
     const verifiedPublicResult = result?.visible === true &&
       result?.verified === true && verificationConfirmed &&
-      renderedBadgeConfirmed && commentBadgeMatches && postListingConfirmed && commentListingConfirmed;
+      renderedBadgeConfirmed && commentBadgeMatches &&
+      verifiedPostListingConfirmed && commentListingConfirmed;
     const publicVisibilityConfirmed = intent.kind === 'post'
       ? postListingConfirmed
       : commentAction
-        ? commentListingConfirmed
+        ? commentListingConfirmed || exactRenderedCommentVisible
         : result?.visible === true;
     const publicVerificationStatus = verifiedPublicResult
       ? 'verified'
