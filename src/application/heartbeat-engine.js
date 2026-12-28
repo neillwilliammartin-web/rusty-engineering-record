@@ -738,6 +738,10 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
       ? readback.verificationStatus : 'unknown',
     verificationReason: typeof submissionEvidence?.verificationReason === 'string'
       ? submissionEvidence.verificationReason : null,
+    verificationAttemptCount: Number.isInteger(submissionEvidence?.verificationAttemptCount)
+      ? submissionEvidence.verificationAttemptCount : 0,
+    answerSubmissionAttempted: submissionEvidence?.answerSubmissionAttempted === true ||
+      submissionEvidence?.verificationAnswerWasSubmitted === true,
     publicWrites: 0,
     ordinaryCommentsSent: 0,
     publicReadbackEvidence,
@@ -3882,6 +3886,9 @@ export async function runHeartbeat(input, ports) {
     publicVerificationStatus: publicReadbackEvidence.verificationStatus,
     ...(typeof submissionResult?.verificationReason === 'string'
       ? { verificationReason: submissionResult.verificationReason } : {}),
+    verificationAttemptCount: Number.isInteger(submissionResult?.verificationAttemptCount)
+      ? submissionResult.verificationAttemptCount : 0,
+    answerSubmissionAttempted: submissionResult?.answerSubmissionAttempted === true,
     ordinaryCommentsSent: job.kind === 'ordinary-comment' && attempted ? 1 : 0,
     ...(ideaLearningRecordSaved === null ? {} : { ideaLearningRecordSaved }),
     ...(creativeUseRecordSaved === null ? {} : { creativeUseRecordSaved }),
