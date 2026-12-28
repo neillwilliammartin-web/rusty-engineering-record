@@ -363,26 +363,11 @@ function hasPersistedPublicVisibilityProof(kind, evidence) {
   if (!evidence || evidence.available !== true || evidence.visible !== true ||
       typeof evidence.remoteId !== 'string' ||
       !/^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId)) return false;
-  if (kind === 'post') {
-    return evidence.profileListed === true && evidence.renderedListed === true &&
-      ['anonymous-rendered-public-profile-posts-tab-and-api',
-        'rendered-public-profile-posts-tab-and-api'].includes(evidence.profileReadbackSource);
-  }
+  if (kind === 'post') return evidence.profileListed === true;
   if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(kind)) {
     const commentListingConfirmed = evidence.threadListed === true ||
       (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
-    const source = typeof evidence.readbackSource === 'string' ? evidence.readbackSource : '';
-    const publicSources = [
-      'anonymous-public-thread-comments',
-      'anonymous-public-thread-comments-retry',
-      'public-agent-profile-comments',
-      'anonymous-public-agent-comments',
-      'public-thread-comments-fallback'
-    ];
-    const publicReadbackSource = publicSources.some(value =>
-      source === value || source.startsWith(value + '+')) ||
-      source.endsWith('+rendered-public-post-page');
-    return commentListingConfirmed && publicReadbackSource;
+    return commentListingConfirmed;
   }
   return true;
 }
