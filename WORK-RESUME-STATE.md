@@ -1,3 +1,11 @@
+# Current resume checkpoint — 2026-12-28T01:55:53.049Z
+
+- New PR #1513 contains the Cloudflare deployment envelope/order fix and jq regression coverage. The candidate branch includes the marker and runbook/audit updates needed for the existing controlled release path.
+- Exact-head checks must run on the final PR SHA. Do not merge until Source CI, fast feedback, first-pass writing, offline verification and offline CPU profile all pass. PR #1513 is not merged and no new production release has been started.
+- Production remains v479 / 100% following release #741's fail-closed preflight. No production resource changes were made.
+
+---
+
 # Current resume checkpoint — 2026-12-28T01:55:01.368Z
 
 - Release #741 failed closed before CPU verification, upload, staging, Workflow mutation or traffic change because the new preflight read the Cloudflare deployments API envelope incorrectly.
