@@ -24,10 +24,11 @@ import {
 
 const MAX_HEARTBEAT_MS = 30 * 60_000;
 
-// A fresh public item can consume five immediate-readback requests across the
-// exact thread lookup, propagation recheck and rendered post-page check. Never
-// authorise a new POST unless this reserve is still available.
-const MINIMUM_IMMEDIATE_PUBLIC_READBACK_REQUESTS = 5;
+// A fresh comment can consume at most four immediate-readback requests with
+// the configured production identity: exact thread lookup, propagation
+// recheck, profile-comments fallback and public post-page fallback. Never
+// authorise a new POST unless that full bounded path remains available.
+const MINIMUM_IMMEDIATE_PUBLIC_READBACK_REQUESTS = 4;
 
 function hasMinimumImmediatePublicReadbackCapacity(snapshot) {
   const lane = snapshot?.lanes?.['authoritative-readback'];
