@@ -1,3 +1,12 @@
+# Current resume checkpoint — 2026-12-28T01:50:06Z
+
+- PR #1511 exact-head Source CI and fast PR feedback had one common failure: a test regex incorrectly escaped the dollar sign in the literal shell assignment `RUSTY_WORKFLOW_ACTIVATED_AT="$active_deployment_created_on"`. The workflow line itself was correct.
+- Replaced the regex with a direct literal `includes()` assertion. Commit: `c679f7317ced349773d02802746f1afda950f748`.
+- Re-run all required exact-head checks on this SHA. Do not merge until Source CI, fast feedback, first-pass writing regression, offline verification and offline CPU profile pass. Then use only the existing owner-approved controlled release marker/merge path; do not dispatch or upload manually.
+- Production has not been changed by this repair. No manual/synthetic heartbeat, public Moltbook action, D1/KV write, migration, secret change, or Barry Onions action.
+
+---
+
 # Current resume checkpoint — 2026-12-28T01:41:14Z
 
 - PR #1511 title now carries the required `[Owner-approved release lifecycle]` marker, matching the explicit Option A approval. The first re-run still used the pre-edit title from its original event payload and failed the protected-workflow parity guard; it did not reach build or deployment.
