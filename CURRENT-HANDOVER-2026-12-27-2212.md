@@ -2730,3 +2730,14 @@ Continue root-level `rusty-` after `rusty-isolated-version-handshake-final-20261
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-live-challenge-safety-regression-20261213` with the next five refs; preserve live recovery, diagnostics and challenge-safety evidence.
+
+
+## 2026-12-28T00:14:35.333Z UTC — root-level `rusty-` cleanup batch 25
+
+- Five live-comment/recovery/release-workflow refs screened; all five source/archive pairs exact. #238 closed-unmerged with one unique AI-writing-service commit beyond PR head; #87/#89 closed-unmerged; #243/#11 merged. Guarded-release history remains subordinate to current manual owner-confirmed policy.
+- RECYCLE-BIN.md batch-25 record committed/read back: 0eb2b7d8a0b3db1a709fb0d46a42a759103a9ff4.
+- No new archive refs or original-ref changes; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-live-release-workflow-20261211` with the next five refs; preserve live-recovery and current-release guard evidence.
