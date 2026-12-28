@@ -448,31 +448,6 @@ query($accountTag: String!, $cpuStart: Time!, $cpuUntil: Time!) {
   }
 }`;
 
-// One-minute recovery query only. The caller must validate the exact Rusty
-// script name and scheduled minute locally; this is never used for 24h windows.
-export const SCHEDULED_CPU_DATETIME_TARGETED_QUERY = `
-query($accountTag: String!, $cpuStart: Time!, $cpuUntil: Time!) {
-  viewer {
-    accounts(filter: { accountTag: $accountTag }) {
-      workersInvocationsScheduled(
-        limit: 1000,
-        filter: {
-          datetime_geq: $cpuStart,
-          datetime_lt: $cpuUntil
-        },
-        orderBy: [datetime_ASC]
-      ) {
-        cpuTimeUs
-        datetime
-        scheduledDatetime
-        scriptName
-        status
-        cron
-      }
-    }
-  }
-}`;
-
 function safeAnalyticsNumber(value, field) {
   requireCondition(typeof value === 'number' && Number.isFinite(value) && value >= 0,
     `Cloudflare returned a missing or invalid ${field} value.`);
@@ -608,20 +583,21 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountI
   const recoveredGroups = [...groups];
   for (const slot of missingSlots) {
     const scheduledAt = slot * 60_000;
-    const lookupStart = formatCloudflareGraphqlTime(scheduledAt);
-    const lookupUntil = formatCloudflareGraphqlTime(scheduledAt + 60_000);
+    const exactLookupStart = formatCloudflareGraphqlTime(scheduledAt);
+    const exactLookupUntil = formatCloudflareGraphqlTime(scheduledAt + 60_000);
+    const wideLookupStart = formatCloudflareGraphqlTime(Date.parse(window.from) - 24 * 60 * 60 * 1_000);
+    const wideLookupUntil = formatCloudflareGraphqlTime(Date.parse(window.to));
     let recovered = null;
     for (let attempt = 1; attempt <= maxTargetedAttempts; attempt += 1) {
-      const useDatetimeFallback = attempt === 2;
-      const queryFilter = useDatetimeFallback ? 'datetime fallback' : 'scheduledDatetime';
-      const lookupQuery = useDatetimeFallback
-        ? SCHEDULED_CPU_DATETIME_TARGETED_QUERY
-        : SCHEDULED_CPU_ANALYTICS_QUERY;
+      const useWideWindowFallback = attempt === 2;
+      const queryFilter = useWideWindowFallback ? '48-hour scheduledDatetime fallback' : 'exact-minute scheduledDatetime';
+      const lookupStart = useWideWindowFallback ? wideLookupStart : exactLookupStart;
+      const lookupUntil = useWideWindowFallback ? wideLookupUntil : exactLookupUntil;
       const lookupResponse = await requestCloudflareJson(fetchImpl, url, {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          query: lookupQuery,
+          query: SCHEDULED_CPU_ANALYTICS_QUERY,
           variables: {
             accountTag: accountId.trim(),
             cpuStart: lookupStart,
