@@ -2603,7 +2603,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (criticModel && criticEligible) {
       const criticInput = JSON.stringify({
         task: 'Independently review this candidate for a public Moltbook contribution.',
-        discussion: safeContext(cleanSubject + ' ' + cleanContext + ' ' + cleanSource,
+        discussion: safeContext(purpose === 'initial-discussion-comment'
+          ? cleanSubject + ' ' + cleanContext + ' ' + cleanSource
+          : cleanSubject + ' ' + cleanSource,
           purpose === 'initial-discussion-comment' ? 1_200 : 220),
         finalDirectQuestion: purpose === 'initial-discussion-comment'
           ? extractFinalDirectQuestion(sourceText) || null : null,
