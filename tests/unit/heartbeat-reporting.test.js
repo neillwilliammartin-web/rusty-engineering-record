@@ -2704,7 +2704,7 @@ test('report exposes notification warning text and exact deferred worker reasons
     'visible actions must not be described as invisible or awaiting public readback');
   assert.deepEqual(report.visibleButUnverifiedActions, [{
     at: '2026-12-20T14:46:08.000Z',
-    description: 'Public post action scheduled-post:2026-12-20:interesting-discovery is visible, but a rendered green Verified badge is not confirmed.',
+    description: 'Public post action scheduled-post:2026-12-20:interesting-discovery is visible; green-badge metadata is not confirmed.',
     actionKind: 'post',
     actionId: 'scheduled-post:2026-12-20:interesting-discovery',
     publicReadbackStatus: 'visible-unverified',
@@ -2713,10 +2713,10 @@ test('report exposes notification warning text and exact deferred worker reasons
   const formatted = formatHeartbeatReport(report);
   assert.ok(formatted.includes('The shared daily comment/reply allowance has been used up.'));
   assert.match(formatted, /reason code: shared-comment-reply-daily-limit/u);
-  assert.match(formatted, /PUBLIC ACTIONS VISIBLE BUT NOT VERIFIED[\s\S]*is visible, but a rendered green Verified badge is not confirmed/u);
+  assert.match(formatted, /PUBLIC ACTIONS VISIBLE — BADGE STATUS SEPARATE[\s\S]*is visible; green-badge metadata is not confirmed/u);
   assert.match(formatted, /NOTIFICATION CHECK WARNINGS[\s\S]*notification-reply-incomplete-or-too-long/u);
   const heldSection = formatted.split('PUBLIC ACTIONS HELD FOR VERIFICATION')[1]
-    ?.split('PUBLIC ACTIONS VISIBLE BUT NOT VERIFIED')[0] ?? '';
+    ?.split('PUBLIC ACTIONS VISIBLE — BADGE STATUS SEPARATE')[0] ?? '';
   assert.doesNotMatch(heldSection, /visible-unverified/u);
 });
 
