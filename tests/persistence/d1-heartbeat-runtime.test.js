@@ -2879,6 +2879,76 @@ test('stale recovery rechecks legacy visible comments without rendered badge pro
   assert.equal(runtime.ports.platform?.writes?.length ?? 0, 0);
 });
 
+test('stale recovery reconciles an exact rendered public comment card without a green badge', async () => {
+  const clock = createFakeClock('2026-12-07T22:00:00.000Z');
+  let readbackCalls = 0;
+  const communityActions = {
+    async readback() {
+      readbackCalls += 1;
+      return {
+        available: true, authoritative: true, visible: true, verified: false,
+        verificationStatus: 'pending',
+        renderedVerificationStatus: 'unverified',
+        remoteId: 'stale-comment-visible-without-badge',
+        threadListed: false,
+        profileListed: false,
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html',
+          found: true,
+          verified: false,
+          commentId: 'stale-comment-visible-without-badge',
+          evidence: 'exact public comment card found; no green badge'
+        },
+        evidence: 'exact rendered public comment card confirms publication'
+      };
+    },
+    async submit() { throw new Error('stale recovery must never resubmit a visible comment'); }
+  };
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(), limits: limits(), clock, platform: createFakePlatform(), communityActions
+  });
+  const job = createJob({
+    id: 'stale-comment-visible-without-badge',
+    idempotencyKey: 'stale-comment-visible-without-badge-key',
+    priority: 1, reason: 'interrupted comment with exact public card',
+    kind: 'ordinary-comment', sourceId: 'thread-visible-without-badge',
+    payload: { text: 'A comment already visible on the public page.' },
+    createdAt: clock.now(), scheduledAt: clock.now()
+  });
+  await runtime.repository.saveJob(job);
+  await runtime.repository.savePublicActionIntent({
+    id: job.id, idempotencyKey: job.idempotencyKey, kind: job.kind,
+    sourceId: job.sourceId, payload: job.payload, createdAt: clock.now(), state: 'intent-saved'
+  }, job.id, 1);
+  const key = job.idempotencyKey + ':community:' + clock.now().slice(0, 10) + ':first-attempt';
+  const reserved = await runtime.repository.reserveCommunityAction({
+    idempotencyKey: key, actionType: 'ordinary-comment', now: clock.now()
+  });
+  assert.equal(reserved.ok, true);
+  await runtime.repository.markCommunityActionUncertain(key, clock.now());
+  await runtime.repository.recordPublicOutcome(job.id, {
+    transportOutcome: 'unknown-before-recovery',
+    publicReadback: 'visible-unverified',
+    resolution: { state: 'uncertain', retryable: false, reason: 'legacy-public-readback-uncertain' }
+  });
+  assert.equal(await runtime.repository.updateJob({ ...job, state: 'held' }), true);
+  await runtime.repository.acquireHeartbeatLease('stale-comment-visible-without-badge-run', clock.now(), 60000);
+  clock.advanceBy(120000);
+
+  const recovered = await runtime.recoverStaleRun(clock.now());
+  assert.equal(recovered.released, true, JSON.stringify(recovered));
+  assert.deepEqual(recovered.reconciledActions, [job.id]);
+  assert.deepEqual(recovered.heldActions, []);
+  assert.equal(readbackCalls, 1);
+  assert.equal((await runtime.repository.getCommunityActionReservation(key)).status, 'settled');
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
+  const outcome = await runtime.repository.getPublicOutcome(job.id);
+  assert.equal(outcome.resolution.state, 'visible');
+  assert.equal(outcome.publicReadback, 'visible');
+  assert.equal(outcome.publicReadbackEvidence.verified, false);
+  assert.equal(runtime.ports.platform?.writes?.length ?? 0, 0);
+});
+
 test('stale recovery persists fresh rendered proof when a legacy visible comment is reverified', async () => {
   const clock = createFakeClock('2026-12-07T22:00:00.000Z');
   let readbackCalls = 0;
