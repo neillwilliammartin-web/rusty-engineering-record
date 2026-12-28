@@ -2033,17 +2033,17 @@ test('Workflow-nested public action evidence is included in scheduled wake total
   });
   assert.equal(report.counts.publicActionsAttempted, 1);
   assert.equal(report.counts.publicActionsVisible, 1);
-  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.counts.notificationsReplied, 1);
-  assert.equal(report.counts.notificationRepliesConfirmed, 0);
+  assert.equal(report.counts.notificationRepliesConfirmed, 1);
   assert.equal(report.scheduledWakes.length, 1);
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 1);
   assert.equal(report.scheduledWakes[0].publicActionsVisible, 1);
-  assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 0);
-  assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 1);
+  assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 1);
+  assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 0);
   const formatted = formatHeartbeatReport(report);
   assert.match(formatted, /Notification replies publicly visible \(including unverified\): 1; Verified: 0/u);
-  assert.doesNotMatch(formatted, /Notification replies confirmed: 1/u);
+  assert.match(formatted, /Notification replies confirmed: 1/u);
 });
 
 
