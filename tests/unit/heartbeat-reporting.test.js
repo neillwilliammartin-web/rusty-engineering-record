@@ -2134,7 +2134,8 @@ test('Workflow public action history drives exact report counts and corrects a s
 
   assert.equal(report.counts.publicActionsAttempted, 1);
   assert.equal(report.counts.publicActionsVisible, 2);
-  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.publicActionsConfirmed, 2,
+    'both exact publicly visible actions count as published, even without badge proof');
   assert.equal(report.counts.commentActionsAttempted, 1);
   assert.equal(report.counts.commentsVisible, 2);
   assert.equal(report.counts.commentsVerified, 0);
@@ -2201,7 +2202,7 @@ test('readback-only recovery is visible evidence, not a new public action attemp
 });
 
 
-test('a public POST followed by a GET in the same wake counts once and remains visible-unverified', () => {
+test('a public POST followed by a GET in the same wake counts once as published without a badge', () => {
   const heartbeatId = 'hb-same-wake-post-readback';
   const wakeSlot = '2026-12-25T00:15:00.000Z';
   const report = buildHeartbeatReport({
@@ -2705,7 +2706,7 @@ test('report exposes notification warning text and exact deferred worker reasons
     'visible actions must not be described as invisible or awaiting public readback');
   assert.deepEqual(report.visibleButUnverifiedActions, [{
     at: '2026-12-20T14:46:08.000Z',
-    description: 'Public post action scheduled-post:2026-12-20:interesting-discovery is visible; green-badge metadata is not confirmed.',
+    description: 'Public post action scheduled-post:2026-12-20:interesting-discovery is publicly visible; green-badge metadata is not confirmed.',
     actionKind: 'post',
     actionId: 'scheduled-post:2026-12-20:interesting-discovery',
     publicReadbackStatus: 'visible-unverified',
@@ -2714,7 +2715,7 @@ test('report exposes notification warning text and exact deferred worker reasons
   const formatted = formatHeartbeatReport(report);
   assert.ok(formatted.includes('The shared daily comment/reply allowance has been used up.'));
   assert.match(formatted, /reason code: shared-comment-reply-daily-limit/u);
-  assert.match(formatted, /PUBLIC ACTIONS VISIBLE — BADGE STATUS SEPARATE[\s\S]*is visible; green-badge metadata is not confirmed/u);
+  assert.match(formatted, /PUBLIC ACTIONS VISIBLE — BADGE STATUS SEPARATE[\s\S]*is publicly visible; green-badge metadata is not confirmed/u);
   assert.match(formatted, /NOTIFICATION CHECK WARNINGS[\s\S]*notification-reply-incomplete-or-too-long/u);
   const heldSection = formatted.split('PUBLIC ACTIONS HELD FOR VERIFICATION')[1]
     ?.split('PUBLIC ACTIONS VISIBLE — BADGE STATUS SEPARATE')[0] ?? '';
