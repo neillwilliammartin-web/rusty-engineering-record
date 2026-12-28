@@ -1903,6 +1903,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 ## 2026-12-28T01:26:04Z — align release-gate query-count assertion with actual bounded requests
 
-- Exact-head PR #1510 first-pass writing regression passed and offline CPU profile passed. Full source CI exposed one stale assertion in the scheduled CPU fallback regression: the fixture expected five GraphQL requests but the no-Observability path makes four scheduled-CPU requests in that scenario (two 24-hour partitions plus the two exact targeted reads actually recorded). The test already asserts the two 20-second retry delays and zero Observability requests.
+- Exact-head PR #1510 first-pass writing regression passed and offline CPU profile passed. Full source CI exposed one stale assertion in the scheduled CPU fallback regression: the fixture expected five GraphQL requests but the no-Observability path makes four scheduled-CPU requests in that scenario (the first 24-hour partition plus three exact targeted reads; the second partition is not queried after the first partition fails closed). The test already asserts the two 20-second retry delays and zero Observability requests.
 - Corrected only the expected request count and clarified the four-request shape. The 96/96 natural-slot gate, exact scheduledDatetime bounds, three-attempt fail-closed behaviour, 1.25m-row/50MB limits and no-Observability-fallback policy are unchanged.
 - Candidate-only. Production remains Worker v479 at 100%; no upload, D1/KV write, migration, Cron/Workflow change or public Moltbook action.
+
+
+## 2026-12-28T01:27:36.297Z — clarify the exact fail-fast CPU request sequence
+
+- Corrected the regression-test description and audit wording: on a missing slot in the first 24-hour partition, the verifier performs one initial partition read and up to three exact one-minute scheduledDatetime reads, then fails closed without querying the second partition. Four scheduled-CPU requests are therefore expected in the all-empty targeted fixture.
+- This is documentation/test wording only; request budget, retry count, p95 threshold and runtime behaviour are unchanged.
