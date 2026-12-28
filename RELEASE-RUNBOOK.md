@@ -1,3 +1,10 @@
+## 2026-12-28T23:48:05Z UTC — post-change audit: selected-community ranking fixture aligned
+
+- Updated the existing discussion-ranking fixture to mark its fresh open question as a selected-community source and to expect the current community-specific selection reason.
+- The production filter remains strict: no-interest open questions are eligible only when provenance confirms a selected community feed, the post is no older than 24 hours, and it has no more than 20 comments. Global-feed questions still need a configured-interest match or the separate bounded broad-search signal.
+- The latest CPU-profile failure was this fixture's stale expectation, not a newly discovered production regression. The source change and focused regression test are now aligned; exact-head CPU and full Source CI must be rerun.
+- No production state or public action changed.
+
 ## 2026-12-28T23:31:04.314Z UTC — pre-change audit: CPU-profile discussion-ranking fixture
 
 - The latest offline CPU-profile run on candidate head `87ac7957f76a4e91f8cdb9aaab43cbc8d80655b6` failed one isolated discussion-ranking test at `tests/research/autonomy.test.js:66`. The fixture marks a prompt as `communityPrompt=true` but omits `communitySource=true`; the current ranking policy deliberately requires both flags for a selected-community prompt, while broad-search results have their own bounded path.
