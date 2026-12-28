@@ -297,6 +297,20 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
   // stale-notification expiry and bulk-resolves legacy reply-job IDs; both
   // failed steps are checked by exact name and exact error below.
   Object.freeze({
+    id: 'rusty-online-20261228074500000',
+    versionId: '0f0cf266-0e28-4640-b348-111078a7427e',
+    scheduledAt: '2026-12-28T07:45:00.000Z',
+    workProfile: 'b',
+    startedAt: '2026-12-28T07:45:48.154Z',
+    endedAt: '2026-12-28T07:46:22.419Z',
+    errorName: 'Error',
+    errorMessage: 'Profile B attempted a public action outside its comment-and-reply permission',
+    stepCount: 31,
+    failedStepName: 'rusty-online-20261228074500000:28:public-write:public-action:0ccf3afa-1',
+    resolvedByCommit: '0cdb27aeab8a79b2a2af3a6b507f9e51bb5a4dd7',
+    resolution: 'Profile B fresh posts and follows remain excluded. The heartbeat engine permits GET-only recovery of an existing action of any kind, but the coordinator incorrectly rejected a non-comment readback-only result. PR #1546 permits only explicit zero-write recovery with no prepared action; all new non-comment actions and unexpected writes remain blocked.'
+  }),
+  Object.freeze({
     id: 'rusty-online-20261227014500000',
     versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
     scheduledAt: '2026-12-27T01:45:00.000Z',
