@@ -571,3 +571,9 @@ The two 24-hour scheduledDatetime partitions and mandatory 96/96 natural Cron co
 
 ---
 
+## 2026-12-28T02:25:05.024Z — ensure offline CPU profile is part of exact-head candidate checks
+
+The offline CPU profile workflow now triggers when the Cloudflare D1 reserve verifier or its dedicated tests change, with regression coverage for both paths. This is CI-only and does not change any production gate. The controlled release remains owner-merged and must independently pass the 96/96 and current-version CPU checks before upload.
+
+---
+
