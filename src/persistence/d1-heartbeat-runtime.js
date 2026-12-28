@@ -15,27 +15,22 @@ import { getD1DailyResource, isD1DailyResourceLimitError } from './d1-resource-e
 
 const MAX_STALE_ACTIONS_PER_RECOVERY_PASS = 2;
 
-function hasCompleteRenderedPublicProof(evidence, actionKind) {
-  const badge = evidence?.renderedBadgeEvidence;
-  const badgeVerified = evidence?.available === true && evidence?.visible === true &&
-    evidence?.verificationStatus === 'verified' &&
-    evidence?.renderedVerificationStatus === 'verified' &&
-    badge?.found === true && badge?.verified === true;
-  if (!badgeVerified) return false;
+function hasExactPublicVisibilityProof(evidence, actionKind) {
+  if (evidence?.available !== true || evidence?.visible !== true) return false;
   if (actionKind === 'post') {
     return evidence.profileListed === true && evidence.renderedListed === true &&
       ['anonymous-rendered-public-profile-posts-tab-and-api',
         'rendered-public-profile-posts-tab-and-api'].includes(evidence.profileReadbackSource);
   }
   if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(actionKind)) {
-    const exactCommentId = typeof evidence.remoteId === 'string' &&
-      /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId) &&
-      badge.commentId === evidence.remoteId;
-    if (!exactCommentId) return false;
-    // A page-only badge is useful visible evidence, but without the exact
-    // thread listing or a profile listing with confirmed parent relation it
-    // must remain unverified and the reservation stays uncertain.
-    return evidence.threadListed === true ||
+    const validRemoteId = typeof evidence.remoteId === 'string' &&
+      /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
+    const exactRenderedCard = validRemoteId &&
+      evidence.renderedBadgeEvidence?.found === true &&
+      evidence.renderedBadgeEvidence.commentId === evidence.remoteId;
+    // A matching rendered public comment card is publication evidence even
+    // without a green badge. Exact thread/profile-parent listing also counts.
+    return exactRenderedCard || evidence.threadListed === true ||
       (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
   }
   return false;
@@ -46,10 +41,10 @@ function stalePublicReadbackStatus(readback, actionKind) {
       typeof readback.visible !== 'boolean') return 'unavailable';
   if (!readback.visible) return 'not-visible';
   // A following-list match is authoritative follow evidence. Posts and
-  // comments require the same complete listing + rendered-badge proof as
-  // normal action finalisation; a page-only card is visible, not verified.
+  // comments require exact public listing evidence, not a green badge.
+  // Badge verification remains separate from whether the item was published.
   if (actionKind === 'follow-agent') return 'visible';
-  return hasCompleteRenderedPublicProof(readback, actionKind)
+  return hasExactPublicVisibilityProof(readback, actionKind)
     ? 'visible' : 'visible-unverified';
 }
 
