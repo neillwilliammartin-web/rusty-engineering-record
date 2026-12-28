@@ -9011,3 +9011,12 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Marked #599 superseded by merged #600 at the identical shared head; retained the common exact archive snapshot and both original branch refs.
 - Preserved closed-unmerged #594, #598, #597 and #640. The current source tips for #598, #597 and #640 contain unique test/code tails beyond their respective closed PR heads.
 - All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No draft replay, benchmark, release or public Moltbook action.
+
+
+## 2026-12-28T00:21:42.637Z UTC — pre-action review: validated writing, heartbeat cap and model history (five refs)
+
+- Independently re-read all five current source/archive pairs; every current tip exactly matches its existing archive alias.
+- `rusty-five-comment-heartbeat-cap-20261212` (#100) is merged with current tip equal to exact PR head; record as historical merged policy work only, not current allowance.
+- `rusty-free-neuron-writing-model-20261212` (#94) is merged, but current source tip is 13 commits beyond its PR head across writing guidance/service/spec/research files and tests. Preserve this unique tail; do not infer current model configuration from the old branch name or treat it as a present-day model change.
+- `rusty-first-pass-writing-quality-validated-20261217` (#595), `rusty-first-pass-writing-rebased-20261217` (#615), and `rusty-fix-writing-length-routing-heartbeat-20261219` (#849) are closed unmerged; preserve all three.
+- No new archive refs proposed; no source refs changed. No production/model change, heartbeat, draft replay or public Moltbook action.
