@@ -722,7 +722,7 @@ test('unknown-before-recovery visible thread participation completes by readback
 
   assert.equal(result.job.state, 'completed');
   assert.equal(result.resolution.state, 'visible');
-  assert.equal(result.resolution.reason, 'public-readback-visible');
+  assert.equal(result.resolution.reason, 'reused-reservation-publicly-visible');
   assert.equal(result.publicReadback, 'visible');
   assert.equal(calls.readbacks.length, 1);
   assert.equal(calls.submits.length, 0);
