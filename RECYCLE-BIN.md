@@ -8915,3 +8915,13 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Five isolated smoke/allowlist/version-handshake refs screened; all five existing archive refs independently re-read at exact current source SHAs.
 - #47 isolated source allowlist and #46 manual-only/exact-commit validation workflow are merged; source equals exact PR head/archive. #51 secret-bearing Worker-version handshake is closed unmerged; preserve. No-PR `rusty-isolated-smoke-proof-20261212` and `rusty-isolated-version-handshake-final-20261212` remain protected as isolated validation evidence. Do not expose secret-bearing values or run live smoke/heartbeat tests.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-28T00:11:42.311Z UTC — pre-action review: final release candidates and first-pass contract (five refs)
+
+- Independently re-read all five current source/archive pairs; each current tip exactly matches its existing archive alias.
+- `rusty-final-release-candidate-20261217` (#651) and `rusty-final-release-candidate-rebased-20261217b` (#656) are closed unmerged; preserve both candidate histories.
+- `rusty-final-release-candidate-rebased-20261217c` (#659) is merged, but current source tip is one commit beyond the merged PR head in `src/research/research-cycle.js`; preserve that unique follow-up tail and exact archive snapshot.
+- `rusty-final-solver-normalization-20261212` (#90) is merged with current tip equal to exact PR head; record as merged.
+- `rusty-first-pass-contract-20261217` (#644) is closed unmerged; preserve. Its non-null merge_commit_sha does not override GitHub's merged=false status.
+- No new archive refs proposed; no source refs changed. No release deployment, synthetic challenge, test replay or public Moltbook action.
