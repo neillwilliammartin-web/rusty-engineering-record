@@ -164,6 +164,7 @@ jobs:
           tests/unit/heartbeat-engine.test.js \
           tests/persistence/d1-heartbeat-runtime.test.js \
           tests/application/community-action-executor.test.js \
+          tests/worker/research-workflow-instance.test.js \
           tests/platform/moltbook-read-client.test.js \
           tests/platform/moltbook-research-sources.test.js \
           tests/worker/runtime-factory.test.js
