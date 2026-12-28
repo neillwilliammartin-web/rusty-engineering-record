@@ -2044,3 +2044,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - The prior cache-bypass PR remains merged; `cf-cache-status: DYNAMIC` confirms it did not recover the missing row, but the headers are harmless and remain in the current baseline. Earlier checkpoint wording that described them as reverted applied only to an unmerged candidate, not production.
 - The historical Cron CPU completeness gate remains mandatory at 96/96. A separate proposal to remove it was closed and is not part of the release branch. Do not remove or weaken this gate.
 - A previous targeted-fallback candidate was closed because its test edits were based on an outdated release-branch snapshot. Rebuild from the current release head and add the recovery behaviour plus regression coverage in the dedicated Cloudflare reserve test file. Keep the 96/96 requirement, 3 attempts/20 seconds, and exact Worker/scheduled-slot checks.
+
+
+## 2026-12-28T02:23:02.571Z — implement bounded targeted datetime fallback without relaxing 96/96
+
+- New candidate branch `fix/rusty-targeted-cpu-slot-fallback-20261228-v2` keeps the two 24-hour scheduledDatetime partitions unchanged and preserves the mandatory 96/96 check.
+- For a missing slot only, the existing three attempts remain spaced 20 seconds apart: attempt 1 uses the original scheduledDatetime query; attempt 2 uses a one-minute datetime_geq/lt query without a server-side scriptName filter; attempt 3 returns to the original scheduledDatetime query.
+- Every targeted response is locally filtered to exact `scriptName === 'rusty-moltbook-live'` and exact scheduledDatetime minute. Other Workers and wrong slots are ignored. A 1,000-row response, duplicate Rusty matches or no exact match fails closed. The fallback is one minute only, not used for 24-hour windows, and not a broad Observability scan.
+- Added regression coverage in the dedicated Cloudflare reserve test suite for the fallback query, unrelated Worker rows, the 1,000-row cap, retry spacing and fail-closed behaviour. No CPU threshold, 96/96 completeness, reserve, retry or request-budget rule is relaxed.
