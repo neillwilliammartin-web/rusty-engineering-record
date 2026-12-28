@@ -1,3 +1,11 @@
+## 2026-12-28T23:28:09.667Z UTC — pre-change audit: exact public listing must drive stale recovery and post metrics
+
+- The latest offline CPU-profile run on commit `7bea8eae295ad46f0f385fe0114ef3bfdaf7d0c6` failed two reporting assertions: an API-only post profile record was being counted as publicly confirmed because `hasExactPublicListing` accepted `profileListed=true` without requiring the rendered public-profile posts-tab source; this inflated visible/confirmed counts.
+- Source review also found stale D1 recovery still used `hasCompleteRenderedPublicProof` with a mandatory green badge. That contradicts the owner's rule when an exact rendered comment card is found with the matching remote comment ID, even if the badge is absent.
+- Planned correction: require exact rendered profile-feed evidence for posts; for comments, accept an exact rendered public card with matching remote ID or an exact thread/profile-parent listing, independently of badge state. Keep API-only posts, non-exact legacy comments, missing IDs and missing card/listing evidence held and GET-only.
+- Existing legacy stale-comment regression with `renderedBadgeEvidence.found=false` remains a hold and must continue to pass. Add a positive stale-recovery regression for an exact rendered comment card with no green badge.
+- The challenge regression and first-pass writing checks passed in the immediately preceding run; latest source CI and CPU profile need a final exact-head rerun after this correction. No production state was changed.
+
 ## 2026-12-28T23:41:02Z UTC — post-change audit: rendered visibility restored
 
 - Restored the report-level post visibility predicate to require exact rendered profile evidence: `profileListed === true`, `renderedListed === true`, and one of the approved rendered profile sources. This confirms the post is actually present on the public page.
