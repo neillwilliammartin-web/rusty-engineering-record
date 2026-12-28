@@ -2708,3 +2708,14 @@ Continue root-level `rusty-` after `rusty-internal-action-budget-telemetry-20261
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-isolated-smoke-assertion-20261212` with the next five refs; preserve isolated-proof and diagnostic work.
+
+
+## 2026-12-28T00:11:26.781Z UTC — root-level `rusty-` cleanup batch 23
+
+- Five isolated smoke/allowlist/handshake refs screened; all five source/archive pairs exact. #47/#46 merged; #51 closed-unmerged; two no-PR isolated-proof branches protected.
+- RECYCLE-BIN.md batch-23 record committed/read back: 21beaa2755dc7818c2eca41d9ec19f64ac3e447c.
+- No new archive refs or original-ref changes; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-isolated-version-handshake-final-20261212` with the next five refs; preserve isolated runtime, secret propagation and owner-review safeguards.
