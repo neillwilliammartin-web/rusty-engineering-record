@@ -606,6 +606,8 @@ test('a badge for a different comment ID cannot verify a joined discussion reply
   });
   assert.equal(result.status, 'processed');
   assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicVerificationStatus, 'unverified',
+    'a badge for a different remote comment ID cannot verify this reply');
   assert.equal(result.job.state, 'completed',
     'the exact public thread listing is publication success even if the badge belongs to another comment');
 });
