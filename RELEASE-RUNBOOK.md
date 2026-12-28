@@ -1,3 +1,11 @@
+## 2026-12-28T23:39:58Z UTC — post-change audit: separate rendered publication, badge metadata and one-shot discovery
+
+- Restored the post visibility boundary consistently across the application engine, stale D1 recovery, heartbeat reporting and Workflow recovery projection: an exact rendered public-profile Posts-tab listing proves publication; an API-only profile record does not prove the user can see the post. A green Verified badge is not required for publication and remains a separate verification metric.
+- Kept comment visibility independent of the green badge: an exact anonymous thread listing, confirmed profile-parent relation, or exact rendered comment card tied to the remote comment ID proves publication. The community executor now completes readback-only recovery for an exact thread-listed comment without a badge, settles its reservation, and never resubmits it.
+- Added Profile B one-shot public-feed and search GET methods. The seven protected sources now use one request apiece; transient failures are recorded as unavailable rather than consuming another source's protected slot. Existing retry behaviour remains for other read paths and Profile A. The explicitly reserved optional fallback remains restricted to the final Profile B submolt when the protected request is proven not sent and the optional lane is free.
+- Added offline regressions for one-shot feed/search calls, seven-source Profile B work-unit selection, public comments visible without a badge, and API-only posts remaining unconfirmed. No live request, challenge replay, public write, manual heartbeat, D1/KV mutation, Worker/Workflow/Cron change, secret or model change occurred.
+- PR #1552 remains the single consolidated candidate. Exact-head Source CI, offline CPU profile, fast feedback, challenge checks and first-pass writing must all pass before merge/release.
+
 ## 2026-12-29T00:00:15Z UTC — post-change audit: engine and Workflow use rendered-post visibility
 
 - Rechecked the current consolidated branch after the API-only engine regression. The application engine now requires `profileListed`, `renderedListed`, and an approved rendered profile source before treating a post as visible; the Workflow recovery projection and heartbeat report use the same rule.
