@@ -1234,7 +1234,7 @@ export function buildHeartbeatReport({
     cleanProblems.push('Held work remains unfinished; this heartbeat cannot be reported as PASS.');
   }
   if (counts.commentActionsNotVerified > 0 && counts.commentActionsNotVisible === 0) {
-    cleanProblems.push(counts.commentActionsNotVerified + ' publicly visible comment action(s) still await a green verification result; they count as public activity but are not yet Verified.');
+    cleanProblems.push(counts.commentActionsNotVerified + ' attempted comment action(s) still lack exact public listing evidence; keep them GET-only and do not resubmit.');
   }
   if (counts.unclassifiedNotificationsHeld > 0) {
     cleanProblems.push(counts.unclassifiedNotificationsHeld + ' unfamiliar notification(s) were held for safe classification; no reply or retirement was attempted.');
@@ -1757,7 +1757,7 @@ export function formatHeartbeatReport(report) {
       );
       const workflowActivity = wake.workflowRuns > 0
         ? `; ${wake.workflowSteps ?? 'not recorded'} Workflow step(s)` : '';
-      lines.push(`- ${wake.wakeSlot}: ${wake.workerSteps ?? 0} worker step(s)${workflowActivity}; ${profiles.length ? profiles.join(', ') : 'no research profile recorded'}; ${wake.notificationChecks ?? 'not recorded'} inbox check(s), ${wake.notificationsSeen ?? 'not recorded'} notifications seen, ${wake.notificationCommentWorkUnitsProcessed ?? 'not recorded'} comment work unit(s), ${wake.notificationPostContinuations ?? 'not recorded'} post queue continuation(s); ${wake.publicActionsAttempted ?? 0} attempted, ${wake.publicActionsVisible ?? 0} publicly visible, ${wake.publicActionsConfirmed ?? 0} Verified, ${wake.publicActionsHeld ?? 0} held, ${wake.publicActionsPendingVerification ?? 0} awaiting verification, ${wake.publicActionsReadbackOnly ?? 0} readback-only recovery.`);
+      lines.push(`- ${wake.wakeSlot}: ${wake.workerSteps ?? 0} worker step(s)${workflowActivity}; ${profiles.length ? profiles.join(', ') : 'no research profile recorded'}; ${wake.notificationChecks ?? 'not recorded'} inbox check(s), ${wake.notificationsSeen ?? 'not recorded'} notifications seen, ${wake.notificationCommentWorkUnitsProcessed ?? 'not recorded'} comment work unit(s), ${wake.notificationPostContinuations ?? 'not recorded'} post queue continuation(s); ${wake.publicActionsAttempted ?? 0} attempted, ${wake.publicActionsVisible ?? 0} publicly visible, ${wake.publicActionsConfirmed ?? 0} publicly confirmed, ${wake.publicActionsHeld ?? 0} held, ${wake.publicActionsPendingVerification ?? 0} badge metadata pending, ${wake.publicActionsReadbackOnly ?? 0} readback-only recovery.`);
       for (const budget of wake.internalActionBudgets ?? []) {
         const shared = budget.sharedBudget;
         if (shared) {
