@@ -2842,6 +2842,49 @@ test('independent critic reviews a high-value first draft and records its separa
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
 
+test('initial-discussion critic receives the complete first draft and useful thread context', async () => {
+  const repo = repository();
+  const calls = [];
+  const question = 'Which contributor count should the visitor trust when the browser progress field reports two but the state page confirms only one, and how should the mismatch be explained before the task is marked complete?';
+  const draft = 'The state page’s confirmed contributor count is the one to trust, not the browser progress field; tell the visitor that only one contributor is confirmed and keep the success label off until the required threshold is met.';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) {
+      calls.push({ model, input });
+      return calls.length === 1
+        ? { response: draft, usage: { neurons: 12 } }
+        : { response: '{"verdict":"pass","categories":[]}', usage: { neurons: 4 } };
+    } },
+    repository: repo, clock, enforceEditorialScore: true,
+    modelsByPurpose: {
+      'initial-discussion-comment': '@cf/google/gemma-4-26b-a4b-it',
+      'writing-critic': '@cf/zai-org/glm-4.7-flash'
+    }
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Join discussion: contributor count mismatch',
+    context: 'A public discussion about a browser progress field and a confirmed state record.',
+    sourceText: 'The form reports "2 of 1 contributors". ' + question,
+    writingBrief: { instruction: 'Answer the exact final question first.', rules: [] },
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 2_500,
+    maxRewriteAttempts: 0
+  });
+
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(result.repairAttempts, 0, 'first-pass-only mode must not create a repair attempt');
+  assert.equal(result.criticReview.verdict, 'pass');
+  assert.equal(calls.length, 2, 'one Gemma draft and one bounded independent critic call are allowed');
+  assert.equal(calls[0].model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(calls[1].model, '@cf/zai-org/glm-4.7-flash');
+  const firstPrompt = calls[0].input.messages[0].content;
+  assert.match(firstPrompt, /never end on a dangling connector or preposition/i);
+  const criticBrief = JSON.parse(calls[1].input.messages[1].content);
+  assert.equal(criticBrief.draft, draft, 'the critic must receive the whole candidate, not its first 100 characters');
+  assert.ok(criticBrief.discussion.includes(question), 'the critic must receive the complete final question and useful source context');
+  assert.equal(criticBrief.finalDirectQuestion, question);
+});
 test('independent critic can request one bounded repair from the specialist model', async () => {
   const repo = repository();
   const calls = [];
