@@ -1335,14 +1335,29 @@ test('combines durable per-source results with community priority, deduplication
         diagnostic: { source: 'posts:new', status: 'available', itemCount: 2 },
         posts: [
           { id: 'duplicate', title: 'AI memory', content: 'A global version of the same AI discussion.' },
-          { id: 'global-only', title: 'AI reliability', content: 'A useful AI reliability discussion.' }
+          { id: 'global-only', title: 'AI reliability', content: 'A useful AI reliability discussion.' },
+          {
+            id: 'global-open-question',
+            title: 'A generic global-feed question',
+            content: 'I have been trying to keep a small community project organised and the current tool keeps getting in the way. What would you change first?',
+            created_at: '2026-12-21T20:40:00.000Z',
+            comment_count: 1
+          }
         ]
       },
       {
         sourceId: 'submolt:technology', type: 'submolt', status: 'available', broadDiscovery: false,
         diagnostic: { source: 'submolt:technology', status: 'available', itemCount: 1 },
         posts: [
-          { id: 'duplicate', title: 'AI memory', content: 'The community version should win.', submolt_name: 'technology' }
+          { id: 'duplicate', title: 'AI memory', content: 'The community version should win.', submolt_name: 'technology' },
+          {
+            id: 'community-open-question',
+            title: 'A question from the technology community',
+            content: 'I have been trying to keep a small community project organised and the current tool keeps getting in the way. What would you change first?',
+            submolt_name: 'technology',
+            created_at: '2026-12-21T20:40:00.000Z',
+            comment_count: 1
+          }
         ]
       },
       {
@@ -1354,9 +1369,14 @@ test('combines durable per-source results with community priority, deduplication
       }
     ]
   });
-  assert.deepEqual(results.map(item => item.id), ['duplicate', 'global-only', 'broad-only']);
+  assert.deepEqual(results.map(item => item.id), [
+    'duplicate', 'community-open-question', 'global-only', 'broad-only'
+  ]);
   assert.equal(results[0].submolt, 'technology');
-  assert.equal(results[2].broadDiscovery, true);
+  assert.equal(results[1].communitySource, true);
+  assert.equal(results[1].communityPrompt, true);
+  assert.equal(results.some(item => item.id === 'global-open-question'), false);
+  assert.equal(results[3].broadDiscovery, true);
   assert.deepEqual(results.diagnostics.sources.map(item => item.source), [
     'posts:new', 'submolt:technology', 'search:broad'
   ]);
