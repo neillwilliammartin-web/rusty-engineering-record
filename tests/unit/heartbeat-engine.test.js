@@ -5059,6 +5059,50 @@ test('previous-day legacy scheduled-post jobs without postSlotKey expire instead
   assert.equal(result.publicWrites, 0);
 });
 
+test('legacy previous-day post with prior editorial rejection and no slot key expires without draft lookup', async () => {
+  const now = '2026-12-16T02:45:00.000Z';
+  const slot = (await import('../../src/domain/post-slots.js')).createDailyPostSlots('2026-12-15')[0];
+  const legacy = createJob({
+    id: 'scheduled-post:' + slot.key,
+    idempotencyKey: 'legacy-post-slot-editorial:' + slot.key,
+    priority: 1,
+    state: 'queued',
+    reason: 'ai-post-writing-quality-repair-retry',
+    nextAttemptAt: null,
+    kind: 'post',
+    sourceId: slot.key,
+    payload: { postDraftFailureReason: 'ai-post-writing-quality-rejected' },
+    scheduledAt: slot.scheduledAtUtc,
+    createdAt: slot.scheduledAtUtc
+  });
+  const h = createHarness({ now });
+  h.ports.firstPassOnly = true;
+  let draftLookupCalls = 0;
+  h.ports.ideaRepository = {
+    async getPostDraftBySlot(slotKey) {
+      draftLookupCalls += 1;
+      assert.equal(slotKey, slot.key);
+      return null;
+    }
+  };
+  const result = await engine.runHeartbeat({
+    runId: 'previous-day-legacy-editorial-post-no-slot-key',
+    leaseMs: 60_000,
+    jobs: [legacy],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, h.ports);
+
+  const expired = h.storage.jobs.find(job => job.id === legacy.id);
+  assert.equal(draftLookupCalls, 0, 'legacy jobs without a slot key must not query the draft repository with undefined');
+  assert.equal(expired.state, 'held');
+  assert.equal(expired.reason, 'scheduled-post-slot-expired');
+  assert.equal(expired.nextAttemptAt, null);
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.storage.intents.length, 0);
+  assert.equal(result.publicWrites, 0);
+});
+
 test('a stale held scheduled post with a saved public intent is never expired or redrafted', async () => {
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
   const now = '2026-12-16T00:15:00.000Z';
