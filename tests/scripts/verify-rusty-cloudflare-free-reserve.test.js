@@ -1668,6 +1668,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   const graphqlQueries = [];
   const retryDelays = [];
   const observabilityQueries = [];
+  const workflowInstanceLookups = [];
   const observabilityFixture = scheduledAt => {
     const heartbeatId = 'rusty-online-' + new Date(scheduledAt).toISOString()
       .slice(0, 16).replace(/[-:T]/gu, '') + '00000';
@@ -1726,6 +1727,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     targetedResponsesByAttempt = null,
     observabilityResponse = null,
     observabilityHttpStatus = 200,
+    workflowInstanceResponse = null,
     authLog = []
   } = {}) => {
     const targetedAttemptCounts = new Map();
@@ -1783,6 +1785,37 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
         return new Response(JSON.stringify(payload), {
           status: observabilityHttpStatus,
           headers: { 'content-type': 'application/json' }
+        });
+      }
+      if (urlText.includes('/workflows/rusty-research-workflow/instances/') && urlText.includes('?simple=true')) {
+        workflowInstanceLookups.push(urlText);
+        const match = urlText.match(/\/instances\/(rusty-online-\d{17})\?simple=true$/u);
+        if (!match) {
+          return new Response(JSON.stringify({ success: false, errors: [{ message: 'invalid exact heartbeat instance path' }] }), {
+            status: 400, headers: { 'content-type': 'application/json' }
+          });
+        }
+        const heartbeatId = match[1];
+        const compact = heartbeatId.slice('rusty-online-'.length);
+        const scheduledAt = Date.UTC(
+          Number(compact.slice(0, 4)),
+          Number(compact.slice(4, 6)) - 1,
+          Number(compact.slice(6, 8)),
+          Number(compact.slice(8, 10)),
+          Number(compact.slice(10, 12)),
+          Number(compact.slice(12, 14)),
+          Number(compact.slice(14, 17))
+        );
+        const payload = workflowInstanceResponse ?? {
+          success: true,
+          errors: [],
+          result: {
+            params: { heartbeatId, scheduledAt: new Date(scheduledAt).toISOString(), workProfile: 'b' },
+            start: new Date(scheduledAt + 49_948).toISOString()
+          }
+        };
+        return new Response(JSON.stringify(payload), {
+          status: 200, headers: { 'content-type': 'application/json' }
         });
       }
       if (urlText.endsWith('/settings')) {
@@ -1955,19 +1988,105 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   graphqlQueries.length = 0;
   retryDelays.length = 0;
   observabilityQueries.length = 0;
-  await assert.rejects(() => runCloudflareFreeReserveCheck({
-    token: 'test-token',
+  workflowInstanceLookups.length = 0;
+  const observabilityScheduledAt = missingSlotMinute * 60_000;
+  const recoveredFromObservabilityAuthLog = [];
+  const recoveredFromObservability = await runCloudflareFreeReserveCheck({
+    token: 'deployment-token',
+    analyticsToken: 'analytics-read-token',
     accountId: 'test-account',
     fetchImpl: makeFetch({
       omitSlotMinute: missingSlotMinute,
-      targetedResponsesByAttempt: [[], [], []]
+      targetedResponsesByAttempt: [[], [], []],
+      observabilityResponse: observabilityFixture(observabilityScheduledAt),
+      authLog: recoveredFromObservabilityAuthLog
     }),
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
-  }), /bounded targeted reads; release fails closed without a broad Observability scan/u);
-  assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 4, 'the first 24-hour partition plus three exact targeted reads are the only scheduled CPU queries; the second partition is not queried after fail-closed');
-  assert.equal(observabilityQueries.length, 0, 'missing slots must never trigger an account-wide Workers Observability scan');
+  });
+  assert.equal(recoveredFromObservability.scheduledCpuSampleCount, 96);
   assert.deepEqual(retryDelays, [20_000, 20_000]);
+  assert.equal(observabilityQueries.length, 1,
+    'exact-slot recovery permits one narrowly filtered Observability query');
+  const expectedWorkflowInstanceStart = observabilityScheduledAt + 49_948;
+  const expectedHeartbeatId = 'rusty-online-' +
+    new Date(observabilityScheduledAt).toISOString().slice(0, 16).replace(/[-:T]/gu, '') + '00000';
+  assert.deepEqual(observabilityQueries[0].timeframe, {
+    from: expectedWorkflowInstanceStart - 1_000,
+    to: expectedWorkflowInstanceStart
+  });
+  assert.equal(workflowInstanceLookups.length, 1);
+  assert.equal(workflowInstanceLookups[0],
+    'https://api.cloudflare.com/client/v4/accounts/test-account/workflows/rusty-research-workflow/instances/' +
+    expectedHeartbeatId + '?simple=true');
+  assert.equal(observabilityQueries[0].view, 'invocations');
+  assert.equal(observabilityQueries[0].limit, 10);
+  assert.equal(observabilityQueries[0].dry, true);
+  assert.deepEqual(observabilityQueries[0].parameters.filters, [
+    { key: '$metadata.service', operation: 'eq', type: 'string', value: 'rusty-moltbook-live' },
+    { key: '$metadata.origin', operation: 'eq', type: 'string', value: 'scheduled' },
+    { key: '$metadata.message', operation: 'eq', type: 'string', value: '15,45 * * * *' }
+  ]);
+  assert.equal(observabilityQueries[0].queryId, 'rusty-scheduled-cpu-' + expectedHeartbeatId);
+  assert.ok(recoveredFromObservabilityAuthLog.filter(entry => entry.url.endsWith('/graphql'))
+    .every(entry => entry.authorization === 'Bearer analytics-read-token'));
+  assert.ok(recoveredFromObservabilityAuthLog.filter(entry => !entry.url.endsWith('/graphql'))
+    .every(entry => entry.authorization === 'Bearer deployment-token'),
+    'Workflow identity and Observability REST lookups must use the deployment token');
+
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  observabilityQueries.length = 0;
+  workflowInstanceLookups.length = 0;
+  const mismatchedWorkflowInstance = {
+    success: true,
+    errors: [],
+    result: {
+      params: {
+        heartbeatId: 'rusty-online-wrong-instance',
+        scheduledAt: new Date(observabilityScheduledAt).toISOString(),
+        workProfile: 'b'
+      },
+      start: new Date(expectedWorkflowInstanceStart).toISOString()
+    }
+  };
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'deployment-token',
+    analyticsToken: 'analytics-read-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], [], []],
+      workflowInstanceResponse: mismatchedWorkflowInstance,
+      observabilityResponse: observabilityFixture(observabilityScheduledAt)
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), /did not match exact Rusty heartbeat/u);
+  assert.equal(workflowInstanceLookups.length, 1);
+  assert.equal(observabilityQueries.length, 0,
+    'a mismatched Workflow instance must fail before any Observability query');
+
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  observabilityQueries.length = 0;
+  workflowInstanceLookups.length = 0;
+  const overBudgetObservabilityResponse = observabilityFixture(observabilityScheduledAt);
+  overBudgetObservabilityResponse.result.statistics.rows_read = 1_250_001;
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'deployment-token',
+    analyticsToken: 'analytics-read-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], [], []],
+      observabilityResponse: overBudgetObservabilityResponse
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), /exceeded its bounded read budget/u);
+  assert.equal(observabilityQueries.length, 1,
+    'the existing row-read ceiling must remain in force');
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
