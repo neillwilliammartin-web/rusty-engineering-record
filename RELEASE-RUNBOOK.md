@@ -1,3 +1,11 @@
+## 2026-12-28T23:17:50Z UTC — pre-change audit: community discovery filter contradiction
+
+- Reviewed the exact 11:45 Profile B natural Workflow sequence: all seven protected discovery sources completed (global new/hot/rising, two selected submolts, broad search and agent-improvement search); the discovery finalizer completed; three existing conversation units then ran; no `discussion-candidate` work unit was selected, and initial-comment draft counters remained zero. Notification reply selection also found no eligible notification comment.
+- Source review identified a contradictory filter. `combineDiscussionDiscoverySourceResults` marked a fresh open question as `communityPrompt` when it came from any source with no interest match, but `rankDiscussions` then required `matchedInterests.length > 0` for every `communityPrompt`. Thus a fresh open question from a selected submolt with no interest overlap was discarded before a candidate record or comment draft could be created.
+- Planned repair: add an explicit `communitySource` provenance flag only to posts returned by selected submolt feeds; allow a fresh `communityPrompt` without interest overlap only when that source flag is true, age is at most 24 hours and comment count is at most 20. Generic global-feed questions and unrelated physics/crypto prompts remain excluded; broad-search admission remains separately bounded.
+- Preserve the existing author/thread exclusion, 72-hour overall candidate age, freshness/crowd limits, two first-pass drafts per heartbeat, three public writes maximum, 21-second spacing, daily shared cap, Profile B 7 protected discovery requests and 3 fresh-thread reads. No request/step ceiling or AI budget is increased.
+- No production state, public post/comment, Moltbook challenge, D1/KV row, Worker, Workflow, Cron or secret was changed during this investigation.
+
 ## 2026-12-28T23:17:24.162Z UTC — pre-validation audit: badge-independent recovery and heartbeat status
 
 - Resumed from the 23:14 UTC audit checkpoint on the sole consolidated candidate PR #1552, branch `fix/profile-b-deferred-research-checkpoint-20261228-r1`. Confirmed its existing four-request immediate readback reserve matches the bounded comment readback path; no resource limit was raised.
