@@ -347,6 +347,32 @@ test('transient Moltbook 5xx responses retry up to three times on idempotent GET
   assert.ok(fake.calls.every(call => call.url.origin === 'https://www.moltbook.com'));
 });
 
+test('Profile B protected public-feed discovery uses exactly one GET and no host fallback', async () => {
+  const fake = fakeFetch([
+    response({ error: 'temporary upstream failure' }, { status: 500 }),
+    response({ success: true, posts: [] })
+  ]);
+  const client = createMoltbookReadClient({ apiKey: 'key', fetchImpl: fake.fetchImpl, retryDelayMs: 0 });
+  await assert.rejects(client.getPublicPostsOnce({ sort: 'rising', limit: 50 }), error => error.status === 500);
+  assert.equal(fake.calls.length, 1, 'a transient failure must not consume the next protected source slot');
+  assert.equal(fake.calls[0].url.origin, 'https://www.moltbook.com');
+  assert.equal(fake.calls[0].url.pathname, '/api/v1/posts');
+  assert.equal(fake.calls[0].options.headers.Authorization, undefined);
+});
+
+test('Profile B protected search discovery uses exactly one authenticated GET', async () => {
+  const fake = fakeFetch([
+    response({ error: 'temporary upstream failure' }, { status: 502 }),
+    response({ success: true, posts: [] })
+  ]);
+  const client = createMoltbookReadClient({ apiKey: 'key', fetchImpl: fake.fetchImpl, retryDelayMs: 0 });
+  await assert.rejects(client.searchOnce('agent reliability recovery', { type: 'posts', limit: 10 }),
+    error => error.status === 502);
+  assert.equal(fake.calls.length, 1, 'a failed search is recorded once; later protected sources keep their own slots');
+  assert.equal(fake.calls[0].url.pathname, '/api/v1/search');
+  assert.equal(fake.calls[0].options.headers.Authorization, 'Bearer key');
+});
+
 test('profile reads reject redirects to the bare hostname without forwarding the bearer key', async () => {
   const calls = [];
   const fetchImpl = async (url, options) => {
