@@ -2768,3 +2768,16 @@ Continue root-level `rusty-` after `rusty-live-release-workflow-20261211` with t
 - Heartbeat state ended with no active run or recovery alarm. Its `holds` array was empty even though the report says `completed-with-holds`; preserve this as a reporting consistency question, not a PASS.
 - Read-only evidence scope: one exact-heartbeat Observability query returned one start event but consumed 575,507 Observability rows / 31,450,764 bytes; stop broad or repeated Observability queries. Exact Workflow instance/step GETs supplied the execution evidence. No production D1 query, D1/KV write/migration, manual heartbeat, challenge replay, public test action, or resend was performed.
 - Release remains `RELEASED — operational acceptance pending`. Next safe check is the genuine 00:45 UTC heartbeat and its exact Workflow instance; require public rendered green badge evidence for PASS. Continue to protect the uncertain post as readback-only and watch the one current notification reply for duplicate-safe processing.
+
+
+## 2026-12-28T00:25:59.177Z UTC — branch-cleanup continuation, root-level `rusty-` batch 26
+
+- Screened five refs after `rusty-live-release-workflow-20261211`; independently verified all five existing archive aliases against their live source SHAs. No new aliases created.
+- PR #314 closed unmerged: eight branch-only commits beyond merged #313, containing separate GET failover and verification/read-client/notification/tests; protect. PR #73 closed unmerged: 16 branch-only commits beyond merged #93, including writing/verification source and tests; protect pending content reconciliation. `rusty-live-v58-reconciled` has no PR and no common ancestor with current release; protect.
+- #880 merged, docs-only maintainer skill guides/catalogue; exact archive alias exists. #40 merged manual-release gating workflows; exact archive alias exists and is retained as release-safety history.
+- RECYCLE-BIN.md batch 26 update committed/read back: `ef31fa37324dfb337d9fecad53bd27ccf2f407cd`. No original refs changed.
+- Release remains Worker v479 / version `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8` at 100% traffic, independently read back at 00:22:44Z. Controlled release run #52192203260 completed SUCCESS. Natural operational acceptance still pending; after deployment at 00:06:36Z, the next eligible Cron is 00:45Z (the 00:15Z slot preceded deployment). Do not synthesize or manually trigger a heartbeat.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-manual-production-release-20261211` with the next five refs. In parallel, wait for the genuine 00:45Z scheduled heartbeat before checking rendered Moltbook public readback and the green Verified badge. Keep the release marked RELEASED / operational acceptance pending until that evidence exists. No runtime or public actions in branch cleanup.
