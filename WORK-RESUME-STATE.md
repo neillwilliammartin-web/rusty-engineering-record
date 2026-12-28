@@ -1,3 +1,12 @@
+## 2026-12-29T00:01:10Z UTC — pre-change audit: engine positive-control fixture is still API-only
+
+- The latest CPU-profile run failed the engine visibility fixture because it expects `visible-unverified` from a response whose source is still `anonymous-public-profile-api-only` and whose `renderedListed` field is null.
+- This is not a valid positive example of public visibility under the user's clarified rule. API-only data must remain unavailable/uncertain; an exact rendered public profile listing without a badge must resolve as visible/published.
+- Split the fixture into two cases: preserve the API-only negative case; add a rendered listing positive case with `profileListed:true`, `renderedListed:true`, and an approved rendered-profile source. The positive case should assert `publicReadback:'visible'`, `resolution.state:'visible'`, and separate unverified badge metadata.
+- No production state or public action changed.
+
+---
+
 ## 2026-12-28T23:59:00Z UTC — post-change audit: Workflow post proof restored
 
 - Restored `hasExactPublicListing(post)` to require exact rendered public-profile evidence: profile listed, rendered listing confirmed, and an approved rendered-profile source.
