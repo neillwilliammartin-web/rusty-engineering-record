@@ -531,108 +531,121 @@ async function recoverScheduledCpuSlotFromObservability(fetchImpl, headers, acco
   const expectedSlot = Math.floor(scheduledAt / 60_000);
   const heartbeatId = expectedRustyHeartbeatId(scheduledAt);
   const lookupUntil = scheduledAt + 60_000;
-  const url = CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
-    '/workers/observability/telemetry/query';
-  let response;
-  try {
-    response = await requestCloudflareJson(fetchImpl, url, {
+  const accountBase = CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim());
+  const valuesUrl = accountBase + '/workers/observability/telemetry/values';
+  const filters = [
+    { key: '$metadata.service', operation: 'eq', type: 'string', value: EXPECTED_WORKER_SCRIPT_NAME },
+    { key: '$metadata.origin', operation: 'eq', type: 'string', value: 'scheduled' },
+    { key: 'heartbeatId', operation: 'eq', type: 'string', value: heartbeatId }
+  ];
+  const readExactValues = async (key, type) => {
+    const response = await requestCloudflareJson(fetchImpl, valuesUrl, {
       method: 'POST',
       headers,
       body: JSON.stringify({
-        queryId: 'rusty-scheduled-cpu-' + heartbeatId,
         timeframe: { from: scheduledAt, to: lookupUntil },
-        view: 'invocations',
-        limit: 50,
-        dry: true,
-        parameters: {
-          datasets: ['cloudflare-workers'],
-          filters: [
-            { key: '$metadata.service', operation: 'eq', type: 'string', value: EXPECTED_WORKER_SCRIPT_NAME },
-            { key: '$metadata.origin', operation: 'eq', type: 'string', value: 'scheduled' },
-            { key: 'heartbeatId', operation: 'eq', type: 'string', value: heartbeatId }
-          ],
-          filterCombination: 'and'
-        }
+        datasets: ['cloudflare-workers'],
+        limit: 20,
+        key,
+        type,
+        filters
       })
-    }, 'Workers Observability exact-slot lookup');
+    }, 'Workers Observability exact-slot ' + key + ' values');
+    requireCondition(response?.success === true &&
+      (response.errors == null || (Array.isArray(response.errors) && response.errors.length === 0)) &&
+      Array.isArray(response.result) && response.result.length > 0 && response.result.length <= 20 &&
+      response.result.every(row => row?.key === key && row?.type === type && row?.dataset === 'cloudflare-workers'),
+    'Workers Observability returned missing, partial or malformed exact-slot values for ' + heartbeatId +
+      ' (' + key + '); Free CPU compliance cannot be verified.');
+    return response.result.map(row => row.value);
+  };
+
+  let values;
+  try {
+    const keys = [
+      ['heartbeatId', 'string'],
+      ['$workers.cpuTimeMs', 'number'],
+      ['$workers.outcome', 'string'],
+      ['$workers.eventType', 'string'],
+      ['$workers.event.cron', 'string'],
+      ['$workers.scriptVersion.id', 'string'],
+      ['$workers.event.scheduledTime', 'number']
+    ];
+    const rows = await Promise.all(keys.map(([key, type]) => readExactValues(key, type)));
+    values = Object.fromEntries(keys.map(([key], index) => [key, rows[index]]));
   } catch (error) {
     throw new Error(
-      'Workers Observability exact-slot lookup for ' + heartbeatId +
-      ' failed; the GitHub Cloudflare API token may require the account-scoped Observability Read permission. ' +
+      'Workers Observability exact-slot value lookup for ' + heartbeatId +
+      ' failed; the GitHub Cloudflare API token may require account-scoped Observability Read permission. ' +
       error.message
     );
   }
-  requireCondition(response?.success === true &&
-    (response.errors == null || (Array.isArray(response.errors) && response.errors.length === 0)),
-  'Workers Observability returned an unsuccessful or partial response for ' + heartbeatId +
-    '; Free CPU compliance cannot be verified.');
-  const statistics = response?.result?.statistics;
-  const { rowsRead, bytesRead } = evaluateObservabilityReadBudget(statistics);
-  const invocations = response?.result?.invocations;
-  requireCondition(invocations && typeof invocations === 'object' && !Array.isArray(invocations),
-    'Workers Observability omitted invocation records for ' + heartbeatId + '.');
-  const matchingGroups = Object.entries(invocations).filter(([, rows]) =>
-    Array.isArray(rows) && rows.some(row =>
-      row?.$workers?.scriptName === EXPECTED_WORKER_SCRIPT_NAME &&
-      row?.$workers?.eventType === 'scheduled' &&
-      Number.isFinite(row?.$workers?.event?.scheduledTime) &&
-      Math.floor(row.$workers.event.scheduledTime / 60) === expectedSlot
-    )
+
+  const heartbeatIds = values.heartbeatId;
+  const cpuTimes = values['$workers.cpuTimeMs'].map(value =>
+    safeAnalyticsNumber(value, 'Observability CPU time')
   );
-  requireCondition(matchingGroups.length === 1,
-    'Workers Observability returned ' + matchingGroups.length +
-    ' invocation groups for exact slot ' + heartbeatId + '; exactly one is required.');
-  const rows = matchingGroups[0][1];
-  const startRows = rows.filter(row => row?.source?.event === 'rusty-workflow-instance-started');
-  const cpuRows = rows.filter(row =>
-    row?.source?.message === EXPECTED_CRON_SCHEDULE &&
-    row?.$workers?.scriptName === EXPECTED_WORKER_SCRIPT_NAME &&
-    row?.$workers?.eventType === 'scheduled' &&
-    row?.$workers?.event?.cron === EXPECTED_CRON_SCHEDULE &&
-    row?.$workers?.outcome === 'ok'
+  const outcomes = values['$workers.outcome'];
+  const eventTypes = values['$workers.eventType'];
+  const crons = values['$workers.event.cron'];
+  const scriptVersionIds = values['$workers.scriptVersion.id'];
+  const scheduledTimes = values['$workers.event.scheduledTime'].map(value =>
+    safeAnalyticsNumber(value, 'Observability scheduled time')
   );
-  requireCondition(startRows.length === 1 && cpuRows.length === 1,
-    'Workers Observability did not return one correlated Workflow-start and successful scheduled CPU record for ' +
+  requireCondition(heartbeatIds.length === 1 && heartbeatIds[0] === heartbeatId &&
+    outcomes.length === 1 && outcomes[0] === 'ok' &&
+    eventTypes.length === 1 && eventTypes[0] === 'scheduled' &&
+    crons.length === 1 && crons[0] === EXPECTED_CRON_SCHEDULE &&
+    scriptVersionIds.length === 1 && typeof scriptVersionIds[0] === 'string' &&
+    scriptVersionIds[0].length > 0 &&
+    cpuTimes.length > 0 && cpuTimes.every(value => value >= 0) &&
+    scheduledTimes.length > 0 && scheduledTimes.every(value => Math.floor(value / 60) === expectedSlot),
+  'Workers Observability exact-slot values did not identify one successful scheduled Rusty invocation for ' +
     heartbeatId + '.');
-  const start = startRows[0];
-  const cpu = cpuRows[0];
-  const cpuTimeMs = safeAnalyticsNumber(cpu?.$workers?.cpuTimeMs, 'Observability CPU time');
-  const invocationTimestamp = safeAnalyticsNumber(cpu?.timestamp, 'Observability invocation timestamp');
-  const scheduledTimeSeconds = safeAnalyticsNumber(cpu?.$workers?.event?.scheduledTime, 'Observability scheduled time');
-  const workflowScheduledTime = safeAnalyticsNumber(start?.source?.scheduledTime, 'Observability Workflow scheduled time');
-  const scriptVersionId = cpu?.$workers?.scriptVersion?.id;
-  requireCondition(
-    start?.source?.heartbeatId === heartbeatId &&
-    start?.source?.workflowInstanceId === heartbeatId &&
-    start?.source?.workflowName === EXPECTED_WORKFLOW_NAME &&
-    start?.source?.workflowStatus === 'created' &&
-    ['a', 'b'].includes(start?.source?.workProfile) &&
-    start?.source?.cron === EXPECTED_CRON_SCHEDULE,
-    'Workers Observability Workflow-start record did not match the exact Rusty heartbeat ' + heartbeatId + '.'
-  );
-  requireCondition(
-    Math.floor(invocationTimestamp / 60_000) === expectedSlot &&
-    Math.floor(scheduledTimeSeconds / 60) === expectedSlot &&
-    Math.floor(workflowScheduledTime / 60_000) === expectedSlot,
-    'Workers Observability timestamps did not match exact scheduled minute ' + heartbeatId + '.'
-  );
-  requireCondition(typeof scriptVersionId === 'string' && scriptVersionId.length > 0 && cpuTimeMs < 10,
-    'Workers Observability record for ' + heartbeatId +
-    ' has missing version data or CPU time at/above 10 ms.');
+  const cpuTimeMs = Math.max(...cpuTimes);
+  const scheduledTimeSeconds = Math.max(...scheduledTimes);
+  const scriptVersionId = scriptVersionIds[0];
+  requireCondition(cpuTimeMs < 10,
+    'Workers Observability record for ' + heartbeatId + ' has CPU time at/above 10 ms.');
+
+  const workflowUrl = accountBase + '/workflows/' + encodeURIComponent(EXPECTED_WORKFLOW_NAME) +
+    '/instances/' + encodeURIComponent(heartbeatId);
+  let workflowResponse;
+  try {
+    workflowResponse = await requestCloudflareJson(fetchImpl, workflowUrl, {
+      method: 'GET',
+      headers
+    }, 'exact Workflow instance');
+  } catch (error) {
+    throw new Error(
+      'Cloudflare exact Workflow instance lookup for ' + heartbeatId +
+      ' failed; the GitHub Cloudflare API token may require account-scoped Workflow Read permission. ' +
+      error.message
+    );
+  }
+  const instance = workflowResponse?.result;
+  const workflowScheduledAt = Date.parse(instance?.params?.scheduledAt ?? '');
+  const workflowStartedAt = Date.parse(instance?.start ?? '');
+  requireCondition(workflowResponse?.success === true && instance &&
+    instance.params?.heartbeatId === heartbeatId &&
+    workflowScheduledAt === scheduledAt &&
+    Number.isFinite(workflowStartedAt) && Math.floor(workflowStartedAt / 60_000) === expectedSlot &&
+    ['a', 'b'].includes(instance.params?.workProfile),
+  'The exact Workflow instance did not corroborate the scheduled time/profile for ' + heartbeatId + '.');
+
   console.info(
     '[rusty-release] Workers Observability recovered exact slot ' + heartbeatId +
-    ': CPU ' + cpuTimeMs + ' ms, outcome ok, version ' + scriptVersionId +
-    ', ' + rowsRead + ' rows/' + bytesRead + ' bytes read, ABR level ' +
-    (statistics.abr_level ?? 'unknown') + '.'
+    ': CPU ' + cpuTimeMs + ' ms (maximum of ' + cpuTimes.length + ' exact values), outcome ok, version ' +
+    scriptVersionId + ', corroborated by the exact Workflow instance.'
   );
   return {
     cpuTimeUs: Math.round(cpuTimeMs * 1_000),
-    datetime: new Date(invocationTimestamp).toISOString(),
+    datetime: new Date(workflowStartedAt).toISOString(),
     scheduledDatetime: new Date(scheduledTimeSeconds * 1_000).toISOString(),
     scriptName: EXPECTED_WORKER_SCRIPT_NAME,
     status: 'success',
     cron: EXPECTED_CRON_SCHEDULE,
-    evidenceSource: 'workers-observability',
+    evidenceSource: 'workers-observability-values-and-workflow-instance',
     heartbeatId
   };
 }
