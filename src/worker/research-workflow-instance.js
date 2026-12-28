@@ -150,15 +150,15 @@ function hasExactRenderedBadge(kind, remoteId, saved, badge) {
 
 function hasExactPublicListing(kind, saved) {
   if (!saved || typeof saved !== 'object') return false;
-  if (kind === 'post') {
-    return saved.profileListed === true &&
-      saved.renderedListed === true &&
-      ['anonymous-rendered-public-profile-posts-tab-and-api',
-        'rendered-public-profile-posts-tab-and-api'].includes(saved.profileReadbackSource);
-  }
+  if (kind === 'post') return saved.profileListed === true;
   if (COMMENT_PUBLIC_ACTION_KINDS.has(kind)) {
+    const exactRenderedCard = saved.renderedBadgeEvidence?.found === true &&
+      typeof saved.remoteId === 'string' &&
+      /^[A-Za-z0-9_-]{1,128}$/u.test(saved.remoteId) &&
+      saved.renderedBadgeEvidence.commentId === saved.remoteId;
     return saved.threadListed === true ||
-      (saved.profileListed === true && saved.parentRelationConfirmed === true);
+      (saved.profileListed === true && saved.parentRelationConfirmed === true) ||
+      exactRenderedCard;
   }
   return saved.visible === true;
 }
