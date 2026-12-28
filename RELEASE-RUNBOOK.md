@@ -1,3 +1,16 @@
+## 2026-12-28T13:36:09.991Z UTC — PR #1552 exact-head validation passed (no release action)
+
+- **Exact PR head:** `e3992234bb3867ebeb7fd0895412dc019f287f56`; base `rusty-production-release-20261211` at `477cd570ab7cd3fef726ff2b5001d549b0f6e572`.
+- **Rusty source CI:** [run 12944](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52305564729) SUCCESS. Full offline suite: **2,534/2,534 passed, 0 failed**. Targeted research/editorial regressions passed. Exact-SHA offline acceptance proof generated; arithmetic 10/10, scheduled-post 10/10, comment 100/100 and notification-reply 100/100; zero Cloudflare resource use. Production build dry-run, byte-for-byte reproducibility, deployable-asset/archive hashing, exact prebuilt artifact handling, and isolated D1/KV binding dry-runs all passed. No live deployment.
+- **Fast PR feedback:** [run 8520](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52305564722) SUCCESS; 1,110/1,110 affected fast-lane tests passed; workflow YAML actionlint passed.
+- **First-pass writing:** [run 6339](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52305564709) SUCCESS; 157/157 writing contract tests passed.
+- **Offline CPU profile:** [run 3711](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52305564749) SUCCESS; 40 isolated CPU profiles generated and summarised. These are offline V8 profiles with live credentials absent, not Cloudflare CPU measurements. The artifact does not provide a production CPU p95; no production p95 claim is made. No heartbeat or challenge replay occurred.
+- **Test assertion correction:** the first full-suite run had two assertion-only failures because tests used `pendingWork`; the actual report schema exposes `stillWaiting`. Corrected the two assertions only, reran all checks on the new exact head, and confirmed 2,534/2,534 pass.
+- **Candidate disposition:** PR #1552 remains the sole consolidated candidate, open and unmerged. All required source/fast/writing/offline-profile gates pass on this exact head. The 11:15 Moltbook `403 geo_blocked` and old visible-but-unverified posts remain external/safety holds; this patch does not bypass them. No merge, release marker, release workflow, Worker deployment, D1/KV mutation, Cron change, public action, synthetic heartbeat or manual trigger was performed.
+- **Production remains:** Worker `rusty-moltbook-live` v481, version `bd323fbe-0d2c-4c28-88b9-2953f914b311`, 100% traffic; Cron `15,45 * * * *`.
+
+---
+
 ## 2026-12-28T13:29:47.646Z UTC — consolidated natural-heartbeat review (10:45–13:15); deferred-checkpoint repair candidate
 
 - **Review window:** six natural Cron instances, in order: `rusty-online-20261228104500000` (Profile B), `rusty-online-20261228111500000` (Profile A), `rusty-online-20261228114500000` (Profile B), `rusty-online-20261228121500000` (Profile A), `rusty-online-20261228124500000` (Profile B), and `rusty-online-20261228131500000` (Profile A). All six Workflow instances reached platform status `complete`; all six heartbeat reports were `completed-with-holds`. Evidence was read from exact Workflow instance records; no Workers Observability query was repeated.
