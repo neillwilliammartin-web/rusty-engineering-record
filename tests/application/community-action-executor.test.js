@@ -282,7 +282,7 @@ test('readback-only recovery completes a publicly visible discussion reply witho
   const result = await executeCommunityActionJob({
     job, now, storage, communityActions, jobs: [job], readbackOnly: true
   });
-  assert.equal(result.status, 'completed');
+  assert.equal(result.status, 'processed');
   assert.equal(result.job.state, 'completed');
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.resolution.reason, 'public-readback-visible');
@@ -506,7 +506,7 @@ test('exact public visibility is sufficient even when rendered badge metadata is
     },
     readbackSource: 'public-agent-profile-comments+rendered-public-post-page'
   });
-  assert.equal(result.status, 'completed');
+  assert.equal(result.status, 'processed');
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.ordinaryCommentsSent, 1);
   assert.equal(result.job.state, 'completed');
@@ -531,7 +531,7 @@ test('a badge mismatch does not undo exact public visibility of a joined discuss
     },
     readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page'
   });
-  assert.equal(result.status, 'completed');
+  assert.equal(result.status, 'processed');
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.job.state, 'completed');
 });
@@ -546,7 +546,7 @@ test('a visible thread comment completes even when challenge badge metadata is p
     remoteId: 'comment-accounting-123',
     evidence: 'public-comment-visible-but-green-verification-not-confirmed'
   });
-  assert.equal(result.status, 'completed');
+  assert.equal(result.status, 'processed');
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.ordinaryCommentsAttempted, 1);
   assert.equal(result.ordinaryCommentsSent, 1, 'public visibility counts without a green badge');
