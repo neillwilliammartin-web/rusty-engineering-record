@@ -235,9 +235,44 @@ test('public-action continuation merges the prior workflow comment count before 
   assert.equal(commentActionsUsed(result.heartbeatState, heartbeatId), 2);
 });
 
-test('public-action preparation defers before POST when five immediate readback requests are not available', async () => {
+test('public-action preparation defers before POST when fewer than four immediate readback requests remain', async () => {
   const step = durableStep();
   const threadJob = { ...job, id: 'thread-participation:readback-reserve', kind: 'thread-participation' };
+  let heartbeatRunnerCalls = 0;
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() { return []; },
+      async listDueJobs() { return [threadJob]; }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot({ used: { 'authoritative-readback': 4 } })
+  };
+
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ phase: 'public-write', stepCount: 2 }),
+    env: {},
+    commentOnlyContinuation: true,
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async () => {
+      heartbeatRunnerCalls += 1;
+      throw new Error('must not enter public action executor without the full readback reserve');
+    }
+  });
+
+  assert.equal(result.status, 'public-readback-capacity-deferred');
+  assert.equal(result.reason, 'minimum-immediate-readback-reserve-unavailable');
+  assert.equal(result.job.id, threadJob.id);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(heartbeatRunnerCalls, 0);
+  assert.equal(result.envelope.phase, 'notification-page');
+  assert.equal(result.envelope.workUnit, null);
+});
+
+test('public-action preparation allows the next comment when exactly four immediate readback requests remain', async () => {
+  const step = durableStep();
+  const threadJob = { ...job, id: 'thread-participation:second-comment', kind: 'thread-participation' };
   let heartbeatRunnerCalls = 0;
   const runtime = {
     repository: {
@@ -255,23 +290,25 @@ test('public-action preparation defers before POST when five immediate readback 
     env: {},
     commentOnlyContinuation: true,
     runtimeFactory: () => runtime,
-    heartbeatRunner: async () => {
+    heartbeatRunner: async input => {
       heartbeatRunnerCalls += 1;
-      throw new Error('must not enter public action executor without readback reserve');
+      return {
+        status: 'held',
+        job: threadJob,
+        publicWrites: 1,
+        heartbeatState: input.heartbeatState,
+        lastPublicWriteAt: now
+      };
     }
   });
 
-  assert.equal(result.status, 'public-readback-capacity-deferred');
-  assert.equal(result.reason, 'minimum-immediate-readback-reserve-unavailable');
+  assert.equal(heartbeatRunnerCalls, 1, 'four remaining reads are sufficient for the bounded immediate readback path');
+  assert.equal(result.publicWrites, 1);
   assert.equal(result.job.id, threadJob.id);
-  assert.equal(result.publicWrites, 0);
-  assert.equal(heartbeatRunnerCalls, 0);
-  assert.equal(result.job.id, threadJob.id, 'the due job remains available for a later natural wake');
-  assert.equal(result.envelope.phase, 'notification-page');
-  assert.equal(result.envelope.workUnit, null);
+  assert.notEqual(result.status, 'public-readback-capacity-deferred');
 });
 
-test('public-submit leaves a prepared action untouched and preserves heartbeat completion when immediate readback reserve is exhausted', async () => {
+test('public-submit leaves a prepared action untouched and preserves heartbeat completion when fewer than four immediate readback requests remain', async () => {
   const step = durableStep();
   const calls = [];
   const pendingHeartbeatCompletion = {
@@ -287,8 +324,8 @@ test('public-submit leaves a prepared action untouched and preserves heartbeat c
     preparedAt: now,
     usageReservationId: 'usage-reservation:one'
   };
-  const readbackLimitedBudget = snapshot({ used: { 'authoritative-readback': 3 } });
-  assert.equal(readbackLimitedBudget.lanes['authoritative-readback'].remaining, 4);
+  const readbackLimitedBudget = snapshot({ used: { 'authoritative-readback': 4 } });
+  assert.equal(readbackLimitedBudget.lanes['authoritative-readback'].remaining, 3);
   assert.equal(readbackLimitedBudget.lanes['public-actions'].remaining, 8,
     'public-action capacity is a separate lane and cannot replace readback reserve');
   const runtime = {
