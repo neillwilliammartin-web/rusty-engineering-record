@@ -1,4 +1,11 @@
-# Current resume checkpoint — 2026-12-28T02:17:54.446Z
+# Current resume checkpoint — 2026-12-28T02:19:59.652Z
+
+- PR #1521 is the sole active candidate for the bounded one-minute datetime fallback; all four current checks passed before the latest review hardening.
+- Review found a malformed scheduledDatetime on an additional Rusty row could be ignored if another row matched the exact slot. A new regression test is being added first; implementation must reject any malformed Rusty timestamp before accepting the exact slot.
+- Keep all 96/96, three attempts/20 seconds, exact scheduledDatetime acceptance, CPU thresholds, Free/D1 reserves and all release gates unchanged. Do not merge until the new regression and full exact-SHA checks pass.
+- Production remains v479 / 100%; no Worker upload, D1/KV write, migration, Workflow/Cron mutation or public Moltbook action.
+
+---
 
 - Release #744 failed closed at 47/48; three scheduledDatetime reads for 07:45 returned 0. The no-cache hypothesis was disproved by `cf-cache-status: DYNAMIC`; the cache-bypass changes are reverted in this candidate.
 - New candidate branch `fix/rusty-scheduled-cpu-targeted-fallback-20261228`: attempt 1 and 3 remain exact scheduledDatetime one-minute queries; attempt 2 uses a one-minute datetime_geq/lt query without scriptName. Locally accept only exact `scriptName === 'rusty-moltbook-live'` and exact scheduledDatetime minute. Ignore other workers/wrong slots; fail closed at 1,000 returned rows or on duplicates/mismatch.

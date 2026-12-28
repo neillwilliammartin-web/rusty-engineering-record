@@ -2045,3 +2045,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Added a second, narrowly bounded query for attempt 2 only: a single-minute `datetime_geq/lt` filter without `scriptName`. Attempts 1 and 3 continue to use the original exact `scheduledDatetime_geq/lt` query. The three-attempt maximum and 20-second spacing are unchanged.
 - The fallback accepts a row only when `scriptName` is exactly `rusty-moltbook-live` and `scheduledDatetime` falls in the exact missing minute. Other scripts and wrong scheduled slots are ignored. If the one-minute account-wide result reaches 1,000 rows, or returns duplicates/mismatches, the gate fails closed. The fallback is not used for the 24-hour completeness windows and is not a broad Observability scan.
 - Added offline tests for successful exact-slot recovery and the 1,000-row cap. The 96/96 requirement, CPU thresholds, D1/Free reserves and all other release gates remain unchanged.
+
+
+## 2026-12-28T02:19:59.652Z — review found malformed Rusty rows could be ignored by targeted fallback
+
+- PR #1521 preserves 96/96, exact scheduledDatetime acceptance, three attempts, 20-second spacing, current-version CPU thresholds and all other release gates. Review of its new one-minute datetime retrieval fallback found one edge case: a malformed scheduledDatetime on an additional Rusty row could be ignored if a separate valid exact-slot row was also present.
+- Add a regression requiring every returned Rusty row in the targeted response to have a valid scheduledDatetime before any row is accepted. The exact-slot match, duplicate check and later Worker/status/Cron/CPU validation remain unchanged. This is fail-closed hardening only; no gate is relaxed.

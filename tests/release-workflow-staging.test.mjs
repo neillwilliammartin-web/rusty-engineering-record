@@ -700,6 +700,52 @@ test('targeted datetime fallback fails closed when its one-minute account result
   assert.equal(calls, 2);
 });
 
+test('targeted datetime fallback fails closed when a Rusty row has an invalid scheduled timestamp', async () => {
+  const window = { from: '2026-12-27T01:47:00Z', to: '2026-12-28T01:47:00Z' };
+  const expected = [];
+  for (let cursor = Date.parse(window.from); cursor < Date.parse(window.to); cursor += 60_000) {
+    const minute = new Date(cursor).getUTCMinutes();
+    if (minute === 15 || minute === 45) expected.push(cursor);
+  }
+  const missing = Date.parse('2026-12-27T07:45:00Z');
+  const initialRows = expected.filter(slot => slot !== missing).map(slot => ({
+    scriptName: 'rusty-moltbook-live',
+    scheduledDatetime: new Date(slot + 46_000).toISOString(),
+    datetime: new Date(slot + 46_000).toISOString(),
+    cpuTimeUs: 4_000, status: 'success', cron: '15,45 * * * *'
+  }));
+  const targetTimestamp = new Date(missing + 46_000).toISOString();
+  let calls = 0;
+  const response = rows => ({
+    ok: true, status: 200,
+    json: async () => ({ data: { viewer: { accounts: [{ workersInvocationsScheduled: rows }] } } })
+  });
+  const fetchImpl = async (_url, options) => {
+    calls += 1;
+    const payload = JSON.parse(options.body);
+    if (calls === 1) {
+      assert.match(payload.query, /scheduledDatetime_geq/u);
+      return response([]);
+    }
+    assert.match(payload.query, /datetime_geq/u);
+    return response([
+      { scriptName: 'rusty-moltbook-live', scheduledDatetime: targetTimestamp, datetime: targetTimestamp, cpuTimeUs: 4_576, status: 'success', cron: '15,45 * * * *' },
+      { scriptName: 'rusty-moltbook-live', scheduledDatetime: 'not-a-date', datetime: targetTimestamp, cpuTimeUs: 4_100, status: 'success', cron: '15,45 * * * *' }
+    ]);
+  };
+  await assert.rejects(
+    () => recoverMissingScheduledCpuSlots(
+      fetchImpl, 'https://api.cloudflare.com/client/v4/graphql',
+      { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' },
+      'account-id', window, 2,
+      { data: { viewer: { accounts: [{ workersInvocationsScheduled: initialRows }] } } },
+      { sleep: async () => {} }
+    ),
+    /invalid scheduled timestamp/u
+  );
+  assert.equal(calls, 2);
+});
+
 test('final Workflow inventory jq filter parses and rejects active instances', () => {
   const verifyBindings = stepIndex('Verify the live Worker bindings and production Workflow resource');
   const traffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
