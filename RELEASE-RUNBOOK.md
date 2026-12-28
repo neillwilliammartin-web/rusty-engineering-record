@@ -1,3 +1,12 @@
+## 2026-12-28T23:58:38.913Z UTC — post-fix audit: publication and badge metrics separated
+
+- Reporting-only correction committed to PR #1552 at `84be93227d280411530a14b148eca75fc048f3bd` after pre-fix audit `5fa13a5dc7e99d09c049c79c77df5e2fcbb6f690`.
+- `notVerified` now counts attempted public comments lacking complete rendered badge proof even when exact public listing confirms publication. `commentActionsNotVisible` remains the distinct count for actions without exact public listing evidence.
+- The report's GET-only warning now keys off `commentActionsNotVisible`; a missing green badge alone is diagnostic and cannot create a publication hold. The existing regression at `tests/worker/research-workflow-instance.test.js:2706` expects two visible-but-unverified comments to remain counted as badge-unverified.
+- No public submission, API request, live heartbeat, challenge, production resource, D1/KV, Worker/Workflow/Cron, credential, model, budget, merge or deployment was performed. Await exact-head Source CI, offline CPU profile, fast feedback, writing and challenge regressions before further action.
+
+---
+
 ## 2026-12-28T23:58:23.309Z UTC — pre-fix audit: badge metric incorrectly excludes publicly visible comments
 
 - Current PR #1552 head at audit start: `8b79cecdad02faec403ccf00bac321cf4cfc10cc`. CPU profile run `52412600323` failed one of 57 worker workflow tests; exact failure is `tests/worker/research-workflow-instance.test.js:2706`, where `commentActionsNotVerified` was 0 instead of 2 for two exact thread-listed comments without a rendered green badge.
