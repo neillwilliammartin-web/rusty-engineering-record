@@ -30,18 +30,23 @@ function publicReadbackState(readback, intent) {
   if (readback?.available !== true || readback?.authoritative !== true ||
       typeof readback.visible !== 'boolean') return 'unavailable';
   if (!readback.visible) return 'not-visible';
-  if (intent?.kind === 'thread-participation') {
+  const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation']
+    .includes(intent?.kind);
+  if (commentAction) {
     const listingConfirmed = readback.threadListed === true ||
       (readback.profileListed === true && readback.parentRelationConfirmed === true);
+    // An API-visible comment or a badge by itself is not proof that this exact
+    // comment is in a public thread/profile listing. Keep it GET-only until
+    // that relationship is confirmed; never convert it into a publish result.
+    if (!listingConfirmed) return 'unavailable';
     const badgeMatchesExactComment = readback.renderedVerificationStatus === 'verified' &&
       readback.renderedBadgeEvidence?.found === true &&
       readback.renderedBadgeEvidence?.verified === true &&
       typeof readback.remoteId === 'string' &&
       readback.renderedBadgeEvidence.commentId === readback.remoteId;
-    // Exact public thread/profile listing proves publication. The green badge
-    // is separate verification metadata and must not hold or resend a visible
-    // comment; retain it only for positive-example capture.
-    if (!listingConfirmed) return 'unavailable';
+    // Exact public listing is publication success. The badge is separate
+    // verification metadata; a missing or mismatched badge must not cause a
+    // second submission of content that is already publicly listed.
     if (readback.verified !== true || !badgeMatchesExactComment) return 'visible-unverified';
     return 'visible';
   }
