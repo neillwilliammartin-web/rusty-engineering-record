@@ -249,7 +249,7 @@ function countHeldItems(events, status) {
     );
     if (!isHeld) continue;
     const heldKey = details.jobId ?? details.job?.id ?? details.actionId ?? details.intentId ??
-      details.reservationId ?? event.id ?? ('anonymous-held-' + heldKeys.size);
+      details.reservationId ?? details.remoteId ?? event.id ?? ('anonymous-held-' + heldKeys.size);
     heldKeys.add(String(heldKey));
   }
   if (heldKeys.size === 0 && ['held', 'paused'].includes(status)) {
@@ -988,7 +988,8 @@ export function buildHeartbeatReport({
   };
   const publicActionKey = (event) => {
     const details = event.details ?? {};
-    const id = details.actionId ?? details.intentId ?? details.publicActionId ?? details.jobId;
+    const id = details.actionId ?? details.intentId ?? details.publicActionId ??
+      details.jobId ?? details.remoteId;
     return typeof id === 'string' && id.trim() ? 'action:' + id.trim() : null;
   };
   // Reconcile all events for an action before counting failures. A first
