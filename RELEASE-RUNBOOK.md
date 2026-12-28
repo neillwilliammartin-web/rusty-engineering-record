@@ -1,3 +1,11 @@
+## 2026-12-28T23:43:26Z UTC — discussion ranking regression fixture audit
+
+- Latest CPU-profile run on PR head `6d25ba18f5cacd0ea6b6564d172b7e5c9e6c8bc9` passed the heartbeat-reporting, public-action, challenge, research Workflow and stale-recovery test groups, but failed one discussion-ranking assertion in `tests/research/autonomy.test.js:66`.
+- Source review shows this test fixture marks an item `communityPrompt=true` but omits `communitySource=true`. Production candidate construction in `src/platform/moltbook-research-sources.js` explicitly derives both flags from selected community-feed membership before ranking, and `src/research/research-cycle.js` persists both. The ranking rule intentionally rejects unscoped generic prompts and only admits fresh, low-crowd prompts from selected community sources.
+- This is a stale test fixture, not a production candidate-selection regression. Correct the fixture to mark its three community-feed examples as `communitySource=true`; keep the unrelated generic sailing item without that flag. Do not loosen the production ranking rule.
+- This rule preserves quality and diversity: configured-interest matches remain preferred; fresh selected-community open questions and bounded broad-discovery hits are the only interest-free alternatives.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook content, secrets, model assignment, account setting, resource limit, manual heartbeat, challenge replay, merge, release or deployment occurred.
+
 ## 2026-12-28T23:44:10Z UTC — post-change audit: Workflow post recovery matches rendered visibility
 
 - Aligned the Workflow recovery projection with the application engine: a post is considered publicly visible only when it is present in the rendered profile posts tab, with `profileListed === true`, `renderedListed === true`, and an approved rendered source.
