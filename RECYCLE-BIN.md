@@ -9121,14 +9121,14 @@ No original refs deleted, moved, rewritten or force-updated. No production, Clou
 - A separate concurrent register update was preserved; no prior text was overwritten. No original refs changed; no production, Cloudflare, D1/KV, Worker/Workflow, or public Moltbook action.
 
 
-## 2026-12-28T00:36:44.745Z UTC — root-level `rusty-` lineage review, batch 29
+## 2026-12-28T00:36:44.745Z UTC — root-level `rusty-` lineage review, batch 29 (reconciled 2026-12-28T00:37:45.775Z)
 
-All five current source tips and existing archive refs were independently read back at identical SHAs. No new archive refs created.
+Five source refs and their existing archive aliases were independently read back. All five alias SHAs exactly match their live source tips. No new archive refs were created.
 
-- `rusty-moltbook-read-recovery-release-20261214` — merged PR #293; exact branch head equals merged PR head. **Confirmed merged and already snapshotted.**
-- `rusty-moltbook-read-recovery-release-final-20261214` — closed-unmerged PR #294; shares exact head with closed-unmerged #292 and carries the final 13-rule verification-prompt / bounded GET-retry candidate. **Protect both original refs and shared exact snapshot; do not infer deployment.**
-- `rusty-moltbook-read-recovery-retest-20261214` — closed-unmerged PR #291; PR body says it is the same tested source as superseded #290, but remains unmerged. **Preserve as unmerged evidence; exact snapshot exists.**
-- `rusty-nested-model-values-20261212` — closed-unmerged PR #115. Its explicit safety decision rejects generic unique-numeric-leaf fallback because unknown nested wrappers remain semantically ambiguous; targeted alias work requires fresh source evidence. **Protect this safety evidence; no generic fallback is approved.**
-- `rusty-newton-unit-alias-verification-20261214` — merged PR #312; exact branch head equals merged PR head and the change is source-grounded Newton-unit OCR recognition with regression coverage. **Confirmed merged and already snapshotted.**
+- `rusty-moltbook-read-recovery-release-20261214` — merged PR #293. Its live tip is one commit behind the PR merge commit (0 ahead / 1 behind); no branch-only commits. Existing exact-tip archive alias verified. **Confirmed superseded by merged result; snapshot retained.**
+- `rusty-moltbook-read-recovery-release-final-20261214` — closed-unmerged PR #294; shares the same exact source head as closed-unmerged #292. Compared with #293's merge, this is divergent (8 commits unique to candidate / 10 merge-side commits) and includes changes to verification rules, read-client handling, runtime factory and tests. **Protect; do not archive as merged.**
+- `rusty-moltbook-read-recovery-retest-20261214` — closed-unmerged PR #291. The branch differs from #293's merge by one test-only commit in `tests/platform/moltbook-read-client.test.js`; preserve the exact snapshot pending explicit reconciliation. **Protect.**
+- `rusty-nested-model-values-20261212` — closed-unmerged PR #115. Its own closure record explicitly rejects a generic nested-number fallback because semantic meaning is not established; the safe state is quarantine pending exact field evidence. **Protect this safety decision and source snapshot.**
+- `rusty-newton-unit-alias-verification-20261214` — merged PR #312. PR changes are confined to verification evidence parsing and tests. A direct branch-tip versus merge-commit comparison reports divergent ancestry and a non-empty verification-only diff despite the exact PR head being the live branch tip. **Retain/protect until merge-tree equivalence is independently resolved; do not infer redundancy from the merged PR label alone.**
 
-No original refs deleted, moved, rewritten or force-updated. No new archive refs. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action in this batch.
+No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action in this batch.
