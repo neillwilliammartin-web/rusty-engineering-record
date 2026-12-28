@@ -1,3 +1,12 @@
+# Current resume checkpoint — 2026-12-28T01:54:12.641Z
+
+- Release #741 failed closed before CPU verification, upload, staging, Workflow mutation or traffic change. Exact Cloudflare D1 reserve checks passed.
+- Cloudflare OpenAPI and a fresh read-only API response prove the deployment list shape is `result.deployments`; the first element is the latest deployment actively serving traffic. The current first deployment is `a88aeabd-1398-4ce9-a708-3793adf375f2`, created `2026-12-28T00:06:36.713533Z`, with Worker version `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8` at 100%.
+- PR #1511's new selector incorrectly expected `result` to be an array and sorted the list backwards. Fix in a new owner-approved candidate: validate `result.deployments`, inspect only element 0, and fail closed unless it has exactly one version at 100% and a valid timestamp. Add regression coverage; do not relax or bypass any gate.
+- Production remains unchanged. No Worker upload, staging, Workflow mutation, D1/KV write, Cron change, or public Moltbook action occurred in #741.
+
+---
+
 # Current resume checkpoint — 2026-12-28T01:53:31Z
 
 - PR #1511 merged as `54c01b453a6939a406fab659ab80c4e6a0c3d469`. Exact merged-commit Source CI, first-pass writing regression and offline CPU profile passed.
