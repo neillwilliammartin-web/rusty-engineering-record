@@ -2477,6 +2477,10 @@ test('a publicly visible post counts as published without a green badge', () => 
   assert.equal(report.counts.postsVerified, 0);
   assert.equal(report.counts.postsVisibleButUnverified, 1);
   assert.equal(report.counts.postsConfirmed, 1);
+  assert.equal(report.counts.verificationChallengeFailures, 0,
+    'an abandoned candidate is not a rejected answer submission');
+  assert.equal(report.counts.challengeCandidatesAbandoned, 1,
+    'the abandoned challenge remains visible in the report');
 });
 
 
