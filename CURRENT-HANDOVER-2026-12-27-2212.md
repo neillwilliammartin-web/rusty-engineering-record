@@ -2820,3 +2820,15 @@ Continue root-level `rusty-` after `rusty-moltbook-connection-ai-timeout-final2-
 - Proposed narrow fix: after a real initial public write, permit one extra comment-only selection only when the first continuation terminally fails a `thread-participation` job with exact reason `discussion-expired`, state failed and zero public writes. Preserve the existing three-public-write ceiling, 21-second gap, lease ownership/deadline checks, step ceiling, comment-only filtering, readback-only uncertain-action exclusion and no-retry rules. No broad loop and no change to draft retry policy.
 - Add a focused offline regression proving an expired discussion skip does not strand a fresh notification reply; retain all existing exact-head CI and release gates. Create one draft follow-up PR only; do not merge or deploy until the new candidate passes full CI, post-release natural heartbeat evidence is reconciled, and the controlled release gate passes. No second open candidate currently exists.
 - This is an offline code/test change only. No production Worker, Cloudflare, D1/KV, Workflow resource, Cron or Moltbook action.
+
+
+## 2026-12-28T00:34:39.016Z UTC — branch-cleanup continuation, root-level `rusty-` batch 28
+
+- Screened five refs after `rusty-moltbook-connection-ai-timeout-final2-20261214`; all five existing archive aliases independently matched the live source tips.
+- #302 connection/AI timeout branch is an ancestor of merged #303 and is superseded. #300 official-host fallback production source is byte-identical to #303, with only older retry assertions in its test; classify superseded.
+- #301/#304 combined connection+AI branch has distinct D1 heartbeat-runtime recovery logic/tests not identical to #303; protect. #290 read-recovery branch has one unique verification commit beyond its PR head and diverges from #292; protect. #292/#294 share a closed-unmerged final candidate head; protect.
+- RECYCLE-BIN.md batch 28 committed/read back: `9806569c36fa736065b6c89e2ca54d2d517f86a2`. No original refs changed.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-moltbook-read-recovery-final-20261214` with the next five refs. Production remains v479 at 100%; the next eligible natural Cron is 00:45 UTC. Do not manually trigger, replay or fabricate any heartbeat/public activity. Check only the natural run's exact heartbeat evidence and rendered public verification afterward.
