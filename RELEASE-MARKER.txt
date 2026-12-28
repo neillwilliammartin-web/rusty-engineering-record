@@ -548,3 +548,8 @@ The previous controlled release #52089212393 stopped before upload because the G
 - **DO NOT MERGE THIS MARKER BEFORE 2026-12-28T00:00:00Z.** After the UTC daily reset, re-read account-wide D1 Insights and confirm reads/writes are strictly below the same working ceilings. If not, keep production unchanged and defer again.
 - Once the fresh D1 reserve passes, the owner-merged marker push triggers the normal controlled release workflow for the already merged scheduler priority fix and release-checker repairs. The workflow must rerun exact merge-SHA CI/writing, offline CPU profile, exact 96/96 natural Cron history, no-write/migration, Workflow-error list completeness and allowlist, idle, artifact, staging and final 100% bundle/traffic verification. Any gate failure must stop before promotion.
 - This marker changes no Worker runtime behaviour, model, Workflow, Cron, D1/KV schema, secrets or public-action limits. It is not a deployment authorization before the stated UTC reset and fresh reserve check. Production remains v477 / 100% until Cloudflare independently confirms a later exact version and bundle.
+
+
+## 2026-12-28T01:54:54.017Z — retry controlled release after deployment-list selector correction
+
+The previous controlled release failed closed before upload because the workflow parsed the Cloudflare List Worker Deployments response at the wrong JSON path. The release workflow now reads `.result.deployments`, selects the newest deployment by `created_on`, and requires exactly one version serving 100% traffic. The current-version CPU verifier and all existing release gates remain mandatory. This marker is the normal owner-merged controlled-release trigger; it does not authorise any manual upload, dispatch, D1/KV write, migration, or gate bypass.
