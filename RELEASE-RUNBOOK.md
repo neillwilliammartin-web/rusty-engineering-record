@@ -1,3 +1,10 @@
+## 2026-12-28T23:53:30Z UTC — pre-change audit: distinguish public page listing from API-only profile data
+
+- The latest CPU-profile run failed two reporting assertions because the API-only profile fallback fixture was renamed to “exact public profile listing” and changed to expect publication. Its actual evidence still has `profileReadbackSource: public-profile-api-only-fallback` and no rendered listing.
+- The user’s clarified rule is that a post/comment visible on the public Moltbook page is published even without a green badge. API-only metadata does not prove that the user can see it, so it must remain unconfirmed. The strict rendered-profile source requirement is correct.
+- Restore the first fixture to assert API-only post data is not public visibility; in the mixed comment/post fixture, count only the exact rendered comment card as visible and do not count the API-only post. Keep the separate rendered-visible/no-badge fixture as the positive publication case.
+- Do not relax the runtime or reporting visibility predicate. No production state or public action changed.
+
 ## 2026-12-28T23:57:22Z UTC — post visibility rule reconciled with owner's clarification
 
 - Applied the explicit owner rule to posts: an exact authoritative public-profile listing (`profileListed=true`) is sufficient evidence of publication even when the rendered posts-tab parser or green-badge parser is unavailable. Badge verification remains separate metadata.
