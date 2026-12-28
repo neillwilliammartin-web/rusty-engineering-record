@@ -1,3 +1,11 @@
+## 2026-12-29T00:05:30Z UTC — pre-change audit: three D1 recovery fixture issues
+
+- Latest CPU-profile evidence on commit `ed6079ff3ada0cf96c5e98188d0fd9d4c18897f1` found three failures:
+  1. The individual-post API-only test asserts `publicReadbackVisible`, which the event schema does not emit. The event does emit `visible:false` and `publicReadbackStatus:'unavailable'`; remove only the unsupported field assertion.
+  2. A terminal held post with an uncertain outcome and no saved readback evidence is not selected for its first GET-only recovery. The bounded recovery filter currently re-includes missing evidence only when an uncertain community reservation exists. Include any terminal uncertain action with no saved readback evidence for one bounded GET; persist explicit unavailable evidence if the readback throws, so it cannot repeat indefinitely.
+  3. The exact-rendered-comment recovery fixture reserves `ordinary-comment`, but the shared community budget accepts the canonical `thread-participation` action type for the shared ordinary-comment bucket. Correct the test reservation type; do not broaden the budget's accepted action types.
+- Preserve two-action-per-natural-wake recovery, reservation-before-job-finalisation ordering, and no public resubmission. No production state or public action changed.
+
 ## 2026-12-29T00:04:00Z UTC — post-change audit: engine readback tests now match the helper contract
 
 - Removed only the two invalid test assertions that expected `readPublicActionWorkUnit` to return `resolution.state`. Resolution belongs to the caller, not this helper.
