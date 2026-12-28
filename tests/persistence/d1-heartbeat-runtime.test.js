@@ -2144,7 +2144,7 @@ test('runtime scheduled step connects the persisted :15/:45 controller to real h
 });
 
 
-test('visible-but-unverified post evidence is carried into the persisted heartbeat event and counts', async () => {
+test('individual-post API visibility without public profile listing is not counted as published', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-18T18:15:00.000Z');
   const platform = createFakePlatform();
@@ -2190,13 +2190,13 @@ test('visible-but-unverified post evidence is carried into the persisted heartbe
 
   assert.ok(actionEvent);
   assert.equal(actionEvent.details.confirmed, false);
-  assert.equal(actionEvent.details.visible, true);
+  assert.equal(actionEvent.details.visible, false);
   assert.equal(actionEvent.details.resolution, 'uncertain');
-  assert.equal(actionEvent.details.publicReadbackVisible, true);
-  assert.equal(actionEvent.details.publicReadbackStatus, 'visible-unverified');
+  assert.equal(actionEvent.details.publicReadbackVisible, false);
+  assert.equal(actionEvent.details.publicReadbackStatus, 'unavailable');
   assert.equal(actionEvent.details.publicVerificationStatus, 'pending');
-  assert.equal(report.report.counts.postsVisible, 1);
-  assert.equal(report.report.counts.postsVisibleButUnverified, 1);
+  assert.equal(report.report.counts.postsVisible, 0);
+  assert.equal(report.report.counts.postsVisibleButUnverified, 0);
   assert.equal(report.report.counts.postsVerified, 0);
   assert.equal(report.report.counts.verificationChallengeFailures, 1);
   assert.equal(report.report.outcome, 'FAIL');
@@ -2467,7 +2467,7 @@ test('a visible but unverified notification reply stays held and is not acknowle
     scheduledSlot: '2026-12-07T17:15:00.000Z'
   });
   assert.equal(result.job.state, 'deferred');
-  assert.equal(result.job.reason, 'submission-accepted-verification-passed-readback-pending');
+  assert.equal(result.job.reason, 'public-readback-unavailable');
   const notification = await runtime.repository.getNotification('moltbook-notification:comment-77');
   assert.ok(notification);
   assert.equal(notification.acknowledgedAt, null);
