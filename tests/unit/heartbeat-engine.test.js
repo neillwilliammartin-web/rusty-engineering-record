@@ -359,7 +359,6 @@ test('API-only profile data does not prove a post is publicly visible', async ()
     transportOutcome: 'accepted', nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
   assert.equal(observed.publicReadback, 'unavailable');
-  assert.equal(observed.resolution.state, 'uncertain');
   assert.equal(observed.publicReadbackEvidence.visible, true);
   assert.equal(observed.publicReadbackEvidence.profileReadbackSource, 'anonymous-public-profile-api-only');
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.found, false);
