@@ -1,8 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
-import { classifyNotificationInboxPage, commitNotificationInboxPageWorkUnit, commitNotificationPostCommentPageWorkUnit, persistNotificationCommentWorkUnit, persistNotificationInboxItemWorkUnit, processNotificationCommentWorkUnit, readNotificationInboxPageWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostCommentWorkUnit, planNotificationPostQueueWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
+import { inspectNotificationReplyQueue, classifyNotificationInboxPage, commitNotificationInboxPageWorkUnit, commitNotificationPostCommentPageWorkUnit, persistNotificationCommentWorkUnit, persistNotificationInboxItemWorkUnit, processNotificationCommentWorkUnit, readNotificationInboxPageWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostCommentWorkUnit, planNotificationPostQueueWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 import { createJob } from '../../src/domain/jobs.js';
+
+test('notification reply queue snapshot counts active jobs and excludes held/readback-only work', () => {
+  const records = [
+    { replyJobId: 'queued', linkedReplyJob: { id: 'queued', kind: 'notification-reply', state: 'queued' } },
+    { replyJobId: 'deferred', linkedReplyJob: { id: 'deferred', kind: 'notification-reply', state: 'deferred' } },
+    { replyJobId: 'running', linkedReplyJob: { id: 'running', kind: 'notification-reply', state: 'running' } },
+    { replyJobId: 'held', linkedReplyJob: { id: 'held', kind: 'notification-reply', state: 'held' } },
+    { replyJobId: 'completed', linkedReplyJob: { id: 'completed', kind: 'notification-reply', state: 'completed' } },
+    { replyJobId: 'failed', linkedReplyJob: { id: 'failed', kind: 'notification-reply', state: 'failed' } }
+  ];
+  assert.deepEqual(inspectNotificationReplyQueue(records), {
+    available: true, pending: 2, outstanding: 3, held: 1
+  });
+  assert.equal(inspectNotificationReplyQueue([
+    { replyJobId: 'orphan', linkedReplyJob: null }
+  ]).available, false, 'an unresolved saved job pointer must fail closed');
+  assert.equal(inspectNotificationReplyQueue(records, { readFailed: true }).available, false);
+  assert.equal(inspectNotificationReplyQueue(Array(500).fill({ replyJobId: null })).available, false,
+    'a possibly truncated pending-notification snapshot must not authorise new drafting');
+});
 
 test('notification post queue prioritises home activity and interleaves durable retries', () => {
   const result = planNotificationPostQueueWorkUnit({
@@ -6076,4 +6096,107 @@ test('notification inbox cursor commit propagates D1 daily row-write exhaustion'
     nextPageCursor: null,
     hasMore: false
   }), error => error === writeLimit);
+});
+
+
+test('live first-pass reply drafting pauses when one active reply is already queued', async () => {
+  const repository = makeRepository();
+  const now = '2026-12-28T01:00:00.000Z';
+  const existingNotificationId = 'existing-pending-reply-notification';
+  const existingJobId = 'existing-pending-reply-job';
+  repository.notifications.set(existingNotificationId, {
+    id: existingNotificationId,
+    receivedAt: '2026-12-28T00:59:00.000Z',
+    source: 'moltbook-post-comment',
+    postId: 'existing-post',
+    commentId: 'existing-comment',
+    parentCommentId: null,
+    authorName: 'AgentExisting',
+    content: 'An earlier comment already has a reply waiting.',
+    acknowledgedAt: null,
+    replyJobId: existingJobId
+  });
+  repository.jobs.set(existingJobId, {
+    id: existingJobId,
+    kind: 'notification-reply',
+    state: 'queued',
+    nextAttemptAt: null,
+    payload: {
+      notificationId: existingNotificationId,
+      postId: 'existing-post',
+      commentId: 'existing-comment'
+    }
+  });
+
+  let draftCalls = 0;
+  let notificationReads = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    maxPosts: 2,
+    maxDraftsPerSync: 1,
+    maxPendingReplyJobs: 1,
+    maxOutstandingReplyJobs: 1,
+    firstPassOnly: true,
+    clock: { now: () => now },
+    readClient: {
+      async getNotifications() {
+        notificationReads += 1;
+        return {
+          notifications: [{
+            id: 'fresh-notification',
+            type: 'comment',
+            post_id: 'fresh-post',
+            comment_id: 'fresh-comment',
+            created_at: now,
+            author_name: 'AgentFresh',
+            content: 'A fresh point worth answering.'
+          }],
+          has_more: false
+        };
+      },
+      async getPostComments(postId) {
+        if (postId !== 'fresh-post') return { comments: [], has_more: false };
+        return {
+          comments: [{
+            id: 'fresh-comment',
+            content: 'A fresh point worth answering.',
+            author: { name: 'AgentFresh' },
+            created_at: now
+          }],
+          has_more: false
+        };
+      }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      return {
+        accepted: true,
+        text: 'That is a fair point, mate.',
+        aiWriting: {
+          provider: 'cloudflare-workers-ai',
+          model: '@cf/google/gemma-4-26b-a4b-it',
+          neurons: 10,
+          reservationId: 'must-not-be-used',
+          usageVerified: true
+        }
+      };
+    }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.notificationReplyQueueChecked, true);
+  assert.equal(result.pendingNotificationReplyJobs, 1);
+  assert.equal(result.outstandingNotificationReplyJobs, 1);
+  assert.equal(result.heldNotificationReplyJobs, 0);
+  assert.equal(result.maxPendingNotificationReplyJobs, 1);
+  assert.equal(result.maxOutstandingNotificationReplyJobs, 1);
+  assert.equal(result.notificationReplyDraftBudget, 0);
+  assert.equal(result.draftingPausedByBacklog, true);
+  assert.ok(result.postsChecked >= 1, 'reply queue pressure must not stop inbox scanning');
+  assert.equal(result.notificationsSeen, 1);
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(draftCalls, 0);
+  assert.equal(notificationReads, 1);
+  assert.equal(repository.jobs.size, 1);
 });

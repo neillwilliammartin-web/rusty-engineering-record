@@ -2441,6 +2441,38 @@ export async function commitNotificationInboxPageWorkUnit({
   }
 }
 
+export function inspectNotificationReplyQueue(records, { readFailed = false, limit = 500 } = {}) {
+  const unavailable = { available: false, pending: 0, outstanding: 0, held: 0 };
+  if (readFailed || !Array.isArray(records) || records.length >= limit) return unavailable;
+
+  const jobs = new Map();
+  const knownStates = new Set(['queued', 'deferred', 'running', 'held', 'completed', 'failed']);
+  for (const notification of records) {
+    const rawJobId = notification?.replyJobId;
+    if (rawJobId == null || rawJobId === '') continue;
+    if (typeof rawJobId !== 'string') return unavailable;
+    const jobId = rawJobId.trim();
+    if (!jobId) continue;
+
+    const linkedJob = notification?.linkedReplyJob;
+    if (!linkedJob || linkedJob.id !== jobId || linkedJob.kind !== 'notification-reply' ||
+        !knownStates.has(linkedJob.state)) return unavailable;
+    if (linkedJob.state === 'completed' || linkedJob.state === 'failed') continue;
+
+    const previousState = jobs.get(jobId);
+    if (previousState && previousState !== linkedJob.state) return unavailable;
+    jobs.set(jobId, linkedJob.state);
+  }
+
+  const states = [...jobs.values()];
+  return {
+    available: true,
+    pending: states.filter(state => state === 'queued' || state === 'deferred').length,
+    outstanding: states.filter(state => state === 'queued' || state === 'deferred' || state === 'running').length,
+    held: states.filter(state => state === 'held').length
+  };
+}
+
 export function createMoltbookNotificationSynchronizer({
   readClient,
   homeReadClient = null,
@@ -3645,27 +3677,53 @@ export function createMoltbookNotificationSynchronizer({
       }
 
       if (firstPassOnly) {
-        // Stale held/deferred work must never block current eligible inbox items.
-        // Reserve only against today's authoritative shared and notification-specific daily ledgers.
-        summary.notificationReplyQueueChecked = false;
-        summary.draftingPausedByBacklog = false;
+        // Use the pending-notification join already loaded for this wake. Do not
+        // perform a second historical open-job scan just to size the reply queue.
+        const replyQueue = inspectNotificationReplyQueue(pendingNotificationRecords, {
+          readFailed: pendingNotificationReadFailed,
+          limit: 500
+        });
+        summary.notificationReplyQueueChecked = replyQueue.available;
+        summary.pendingNotificationReplyJobs = replyQueue.pending;
+        summary.outstandingNotificationReplyJobs = replyQueue.outstanding;
+        summary.heldNotificationReplyJobs = replyQueue.held;
         summary.notificationReplyDraftBudget = 0;
-        try {
-          const sharedBudget = await getSharedCommentReplyBudget(repository, checkedAt);
-          const notificationBudget = await repository.getBudgetSnapshot('notificationReplies', checkedAt);
-          const notificationRemaining = Number(notificationBudget?.remaining);
-          if (sharedBudget.ok && Number.isSafeInteger(notificationRemaining) &&
-              notificationRemaining >= 0 && notificationBudget.status !== 'unknown' &&
-              notificationBudget.status !== 'temporarily-held') {
-            summary.notificationReplyDraftBudget = Math.max(0, Math.min(
-              1, maxDraftsPerSync, sharedBudget.remaining, notificationRemaining
-            ));
-          } else {
-            summary.warnings.push('A current public-action reservation could not be confirmed; notification replies were skipped for this wake.');
+
+        const pendingLimit = Number.isSafeInteger(maxPendingReplyJobs)
+          ? Math.max(0, maxPendingReplyJobs) : 0;
+        const outstandingLimit = Number.isSafeInteger(maxOutstandingReplyJobs)
+          ? Math.max(0, maxOutstandingReplyJobs) : 0;
+        const pendingRoom = replyQueue.available
+          ? Math.max(0, pendingLimit - replyQueue.pending) : 0;
+        const outstandingRoom = replyQueue.available
+          ? Math.max(0, outstandingLimit - replyQueue.outstanding) : 0;
+
+        if (!replyQueue.available) {
+          summary.draftingPausedByBacklog = true;
+          summary.warnings.push('The notification reply queue could not be checked; new reply drafts were skipped for this wake.');
+        } else if (pendingRoom <= 0 || outstandingRoom <= 0) {
+          summary.draftingPausedByBacklog = true;
+          summary.warnings.push('An existing notification reply is already queued or in progress; no additional reply draft was created this wake.');
+        } else {
+          summary.draftingPausedByBacklog = false;
+          try {
+            const sharedBudget = await getSharedCommentReplyBudget(repository, checkedAt);
+            const notificationBudget = await repository.getBudgetSnapshot('notificationReplies', checkedAt);
+            const notificationRemaining = Number(notificationBudget?.remaining);
+            if (sharedBudget.ok && Number.isSafeInteger(notificationRemaining) &&
+                notificationRemaining >= 0 && notificationBudget.status !== 'unknown' &&
+                notificationBudget.status !== 'temporarily-held') {
+              summary.notificationReplyDraftBudget = Math.max(0, Math.min(
+                1, maxDraftsPerSync, sharedBudget.remaining, notificationRemaining,
+                pendingRoom, outstandingRoom
+              ));
+            } else {
+              summary.warnings.push('A current public-action reservation could not be confirmed; notification replies were skipped for this wake.');
+            }
+          } catch (error) {
+            if (isD1DailyResourceLimitError(error)) throw error;
+            summary.warnings.push('The current public-action reservation could not be checked; notification replies were skipped for this wake.');
           }
-        } catch (error) {
-          if (isD1DailyResourceLimitError(error)) throw error;
-          summary.warnings.push('The current public-action reservation could not be checked; notification replies were skipped for this wake.');
         }
       } else {
         // Compatibility mode for non-production harnesses. The live Worker
