@@ -1,3 +1,14 @@
+## 2026-12-28T01:28:52Z — current release-gate checkpoint and CPU baseline interpretation
+
+- Sole active candidate: PR #1510, branch fix/rusty-scheduled-cpu-analytics-filter-20261228. It repairs the scheduled Cron analytics filter using scheduledDatetime rather than the analytics record/ingestion datetime, and removes the over-budget Workers Observability fallback.
+- Exact 2026-12-27 07:45 slot is independently returned by the scheduledDatetime GraphQL query: 07:45:46Z, successful, 4.576 ms. The complete 48-hour history is 96/96 with p95 8.6845 ms and maximum 11.584 ms (two samples above 10 ms).
+- RUSTY_WORKFLOW_ACTIVATED_AT is unset in the controlled workflow. The current history is therefore legacy baseline-only (scheduledCpuBaselineOnly=true), not a CPU-compliance PASS. Do not describe the p95 alone as the acceptance gate. Post-activation acceptance remains strict: scheduled Cron p95 and maximum both <10 ms; Workflow per-step p95 and maximum both <10 ms.
+- The release marker is the intended owner-approval trigger and is already in the controlled workflow push-path allowlist. The verifier script and workflow-only maintenance remain excluded from direct push triggering; do not alter that safeguard.
+- Production remains Worker v479, version b75dd955-5dd4-4c11-a63c-b98dedd2f7e8, 100% traffic; Cron 15,45 * * * * unchanged. Release #739 stopped before upload. No Worker upload, Workflow change, D1/KV write, migration, manual heartbeat, challenge replay or public Moltbook write.
+- Next: finish exact-head checks for PR #1510, owner-merge only after all required checks pass, then allow the release-marker-triggered controlled workflow to recheck all reserves and 96/96 completeness. After release, collect only genuine natural heartbeat CPU evidence; do not claim post-activation CPU compliance until both p95 and maximum are below 10 ms.
+
+---
+
 # Current resume checkpoint — 2026-12-28T01:21:28Z
 
 ## Active release-gate repair

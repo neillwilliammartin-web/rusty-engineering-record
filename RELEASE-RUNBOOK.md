@@ -528,3 +528,13 @@ When a 24-hour scheduled Cron query returns fewer rows than its exact expected :
 
 ### Exact-minute targeted recovery — 27 December 2026
 When a partition is missing one or more expected scheduled Cron slots, the verifier queries each missing slot's exact one-minute interval `[scheduledAt, scheduledAt + 1 minute)`, using explicit chronological ordering and requiring exactly one row with that scheduled minute. A zero-match result may be retried up to three total read-only attempts, 20 seconds apart. Multiple matches, GraphQL errors, malformed results or persistent zero matches fail closed. Every recovered row still passes the original 48-hour window, Worker identity, successful status, exact Cron, timestamp, uniqueness and CPU checks.
+
+
+## 28 December 2026 — scheduledDatetime semantics and legacy CPU baseline status
+
+The dedicated Cloudflare GraphQL dataset workersInvocationsScheduled must be filtered by scheduledDatetime_geq/lt when checking natural Cron slots. The datetime field is the analytics record/ingestion timestamp and can differ from the scheduled Cron timestamp; using it for slot completeness can falsely report a missing :15/:45 slot. Keep exact scheduled-minute matching, chronological ordering, 48/48 per 24-hour partition, 96/96 total, and up to three zero-match targeted reads 20 seconds apart. Persistent zero, duplicate/malformed results or GraphQL errors fail closed. The former Workers Observability fallback is removed for this path; do not repeat its over-budget query or raise its row/byte caps.
+
+CPU evidence must be labelled according to activation state. When RUSTY_WORKFLOW_ACTIVATED_AT is unset, the evaluator marks the 48-hour scheduled Cron history legacy baseline-only. A complete 96/96 baseline is not a CPU-compliance PASS; report p95 and maximum as diagnostics. After activation, the owner-approved threshold remains strict: scheduled Cron p95 and maximum each below 10 ms, and Workflow per-step p95 and maximum each below 10 ms. Never reinterpret the threshold as p95-only or relax it because a historical baseline has two samples above 10 ms.
+
+The controlled release is triggered by an authorised owner merge that updates RELEASE-MARKER.txt, which is already included in the guarded push paths. Direct verifier-script-only and workflow-only maintenance remain excluded from production-release triggering. Do not add .github/workflows paths to the push filter.
+
