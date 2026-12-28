@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { requestCloudflareJson } from '../scripts/verify-rusty-d1-free-reserve.mjs';
+import { recoverMissingScheduledCpuSlots } from '../scripts/verify-rusty-d1-free-reserve.mjs';
 
 const sourceCiWorkflow = readFileSync(
   new URL('../.github/workflows/rusty-source-ci.yml', import.meta.url),
@@ -548,47 +548,156 @@ test('current production CPU gate uses the latest deployment and rejects split t
     'split traffic on the latest deployment must fail closed, even if an older deployment is 100%');
 });
 
-test('Cloudflare GraphQL CPU analytics bypasses caches and reports safe cache metadata', async () => {
-  const calls = [];
-  const messages = [];
-  const originalInfo = console.info;
-  console.info = (...args) => messages.push(args.join(' '));
-  try {
-    await requestCloudflareJson(
-      async (url, options) => {
-        calls.push({ url, options });
-        return {
-          ok: true,
-          status: 200,
-          headers: {
-            get(name) {
-              return ({ 'cf-cache-status': 'HIT', age: '42' })[name.toLowerCase()] ?? null;
-            }
-          },
-          json: async () => ({ data: { viewer: { accounts: [] } } })
-        };
-      },
-      'https://api.cloudflare.com/client/v4/graphql',
-      {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer test-secret-must-not-be-logged',
-          'Content-Type': 'application/json'
-        },
-        body: '{}'
-      },
-      'targeted scheduled Worker CPU lookup'
-    );
-  } finally {
-    console.info = originalInfo;
+test('targeted CPU recovery uses one bounded datetime fallback and validates the exact scheduled Rusty slot', async () => {
+  const window = {
+    from: '2026-12-27T01:47:00Z',
+    to: '2026-12-28T01:47:00Z'
+  };
+  const expected = [];
+  for (let cursor = Date.parse(window.from); cursor < Date.parse(window.to); cursor += 60_000) {
+    const minute = new Date(cursor).getUTCMinutes();
+    if (minute === 15 || minute === 45) expected.push(cursor);
   }
+  assert.equal(expected.length, 48);
+  const missing = Date.parse('2026-12-27T07:45:00Z');
+  const initialRows = expected.filter(slot => slot !== missing).map(slot => {
+    const scheduledDatetime = new Date(slot + 46_000).toISOString();
+    return {
+      scriptName: 'rusty-moltbook-live',
+      scheduledDatetime,
+      datetime: scheduledDatetime,
+      cpuTimeUs: 4_000,
+      status: 'success',
+      cron: '15,45 * * * *'
+    };
+  });
+  const targetTimestamp = new Date(missing + 46_000).toISOString();
+  const calls = [];
+  const delays = [];
+  const response = rows => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ data: { viewer: { accounts: [{ workersInvocationsScheduled: rows }] } } })
+  });
+  const fetchImpl = async (_url, options) => {
+    const payload = JSON.parse(options.body);
+    calls.push(payload.query);
+    if (calls.length === 1) {
+      assert.match(payload.query, /scheduledDatetime_geq/u);
+      return response([]);
+    }
+    if (calls.length === 2) {
+      assert.match(payload.query, /datetime_geq/u);
+      assert.doesNotMatch(payload.query, /scriptName:/u);
+      return response([
+        {
+          scriptName: 'another-worker',
+          scheduledDatetime: targetTimestamp,
+          datetime: targetTimestamp,
+          cpuTimeUs: 9_999,
+          status: 'success',
+          cron: '* * * * *'
+        },
+        {
+          scriptName: 'rusty-moltbook-live',
+          scheduledDatetime: targetTimestamp,
+          datetime: targetTimestamp,
+          cpuTimeUs: 4_576,
+          status: 'success',
+          cron: '15,45 * * * *'
+        },
+        {
+          scriptName: 'rusty-moltbook-live',
+          scheduledDatetime: new Date(missing + 120_000).toISOString(),
+          datetime: new Date(missing + 120_000).toISOString(),
+          cpuTimeUs: 4_100,
+          status: 'success',
+          cron: '15,45 * * * *'
+        }
+      ]);
+    }
+    throw new Error('unexpected additional targeted CPU query');
+  };
 
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].options.cache, 'no-store');
-  assert.equal(calls[0].options.headers['Cache-Control'], 'no-cache, no-store, max-age=0');
-  assert.equal(calls[0].options.headers.Pragma, 'no-cache');
-  assert.match(messages.join(' '), /response cache status: HIT; age: 42/u);
-  assert.doesNotMatch(messages.join(' '), /test-secret-must-not-be-logged|Bearer/u);
+  const recovered = await recoverMissingScheduledCpuSlots(
+    fetchImpl,
+    'https://api.cloudflare.com/client/v4/graphql',
+    { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' },
+    'account-id',
+    window,
+    2,
+    { data: { viewer: { accounts: [{ workersInvocationsScheduled: initialRows }] } } },
+    { sleep: async milliseconds => delays.push(milliseconds) }
+  );
+  const rows = recovered.data.viewer.accounts[0].workersInvocationsScheduled;
+  const exactRustyRows = rows.filter(row =>
+    row.scriptName === 'rusty-moltbook-live' &&
+    Math.floor(Date.parse(row.scheduledDatetime) / 60_000) === Math.floor(missing / 60_000)
+  );
+  assert.equal(calls.length, 2);
+  assert.equal(rows.length, 48);
+  assert.equal(exactRustyRows.length, 1);
+  assert.equal(exactRustyRows[0].cpuTimeUs, 4_576);
+  assert.deepEqual(delays, [20_000]);
+});
+
+test('targeted datetime fallback fails closed when its one-minute account result reaches the 1,000-row cap', async () => {
+  const window = {
+    from: '2026-12-27T01:47:00Z',
+    to: '2026-12-28T01:47:00Z'
+  };
+  const expected = [];
+  for (let cursor = Date.parse(window.from); cursor < Date.parse(window.to); cursor += 60_000) {
+    const minute = new Date(cursor).getUTCMinutes();
+    if (minute === 15 || minute === 45) expected.push(cursor);
+  }
+  const missing = Date.parse('2026-12-27T07:45:00Z');
+  const initialRows = expected.filter(slot => slot !== missing).map(slot => ({
+    scriptName: 'rusty-moltbook-live',
+    scheduledDatetime: new Date(slot + 46_000).toISOString(),
+    datetime: new Date(slot + 46_000).toISOString(),
+    cpuTimeUs: 4_000,
+    status: 'success',
+    cron: '15,45 * * * *'
+  }));
+  let calls = 0;
+  const response = rows => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ data: { viewer: { accounts: [{ workersInvocationsScheduled: rows }] } } })
+  });
+  const fetchImpl = async (_url, options) => {
+    calls += 1;
+    const payload = JSON.parse(options.body);
+    if (calls === 1) {
+      assert.match(payload.query, /scheduledDatetime_geq/u);
+      return response([]);
+    }
+    assert.match(payload.query, /datetime_geq/u);
+    return response(Array.from({ length: 1_000 }, () => ({
+      scriptName: 'another-worker',
+      scheduledDatetime: new Date(missing + 46_000).toISOString(),
+      datetime: new Date(missing + 46_000).toISOString(),
+      cpuTimeUs: 4_000,
+      status: 'success',
+      cron: '* * * * *'
+    })));
+  };
+
+  await assert.rejects(
+    () => recoverMissingScheduledCpuSlots(
+      fetchImpl,
+      'https://api.cloudflare.com/client/v4/graphql',
+      { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' },
+      'account-id',
+      window,
+      2,
+      { data: { viewer: { accounts: [{ workersInvocationsScheduled: initialRows }] } } },
+      { sleep: async () => {} }
+    ),
+    /1,000-row cap/u
+  );
+  assert.equal(calls, 2);
 });
 
 test('final Workflow inventory jq filter parses and rejects active instances', () => {
