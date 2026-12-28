@@ -215,14 +215,14 @@ test('community executor passes submission verification into readback and persis
 });
 
 
-test('readback-only recovery keeps a visible but unverified discussion reply held', async () => {
+test('readback-only recovery completes an exact thread-listed reply without a green badge', async () => {
   const now = '2026-12-18T19:00:00.000Z';
   const job = createJob({
     id: 'thread-visible-unverified-recovery',
     idempotencyKey: 'thread-visible-unverified-recovery-key',
     priority: 2,
     state: 'queued',
-    reason: 'recover a visible reply whose badge is pending',
+    reason: 'recover a publicly listed reply whose badge is absent',
     kind: 'thread-participation',
     sourceId: 'post-123',
     payload: {
@@ -273,8 +273,8 @@ test('readback-only recovery keeps a visible but unverified discussion reply hel
       readbackCalls += 1;
       return {
         available: true, authoritative: true, visible: true, verified: false,
-        verificationStatus: 'pending', remoteId: 'comment-123',
-        evidence: 'public-comment-visible-but-green-verification-not-confirmed'
+        verificationStatus: 'pending', remoteId: 'comment-123', threadListed: true,
+        evidence: 'exact-public-thread-listing-confirms-comment-without-green-badge'
       };
     }
   };
@@ -282,11 +282,10 @@ test('readback-only recovery keeps a visible but unverified discussion reply hel
   const result = await executeCommunityActionJob({
     job, now, storage, communityActions, jobs: [job], readbackOnly: true
   });
-  assert.equal(result.status, 'held');
-  assert.equal(result.job.state, 'held');
-  assert.equal(result.resolution.state, 'uncertain');
-  assert.equal(result.resolution.reason, 'comment-visible-verification-pending');
-  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.status, 'processed');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.publicReadback, 'visible');
   assert.equal(result.publicWrites, 0);
   assert.equal(result.readbackOnlyRecovery, true);
   assert.equal(submitCalls, 0);
@@ -294,7 +293,7 @@ test('readback-only recovery keeps a visible but unverified discussion reply hel
   assert.equal(uncertainCalls, 0);
   assert.equal(settleCalls, 1, 'public visibility settles the allowance while verification remains pending');
   assert.equal(outcomes.length, 1);
-  assert.equal(updatedJobs.at(-1).state, 'held');
+  assert.equal(updatedJobs.at(-1).state, 'completed');
 });
 
 test('community executor propagates nested D1 exhaustion before any public action', async () => {
