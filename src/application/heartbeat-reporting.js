@@ -1066,6 +1066,9 @@ export function buildHeartbeatReport({
       confirmed(event) && verificationConfirmed(event)),
     notificationRepliesConfirmed: countUniqueActions(actionEvents, (event) => confirmed(event) &&
       (event.details?.actionKind ?? event.details?.jobKind) === 'notification-reply'),
+    notificationRepliesVerified: countUniqueActions(actionEvents, (event) =>
+      (event.details?.actionKind ?? event.details?.jobKind) === 'notification-reply' &&
+      verificationConfirmed(event)),
     followsConfirmed: countUniqueActions(actionEvents, (event) => confirmed(event) &&
       (event.details?.actionKind ?? event.details?.jobKind) === 'follow-agent'),
     profileChecks: countEvents(normalizedEvents, (event) => ['profile-check-completed', 'profile-check-unavailable'].includes(event.type)),
@@ -1999,7 +2002,7 @@ export function formatHeartbeatReport(report) {
     lines.push('- Notification categories: ' + Object.entries(notificationCategories).map(([category, count]) => `${category} ${count}`).join(', '));
   }
   lines.push(`- Notification reply drafts accepted: ${report.counts?.notificationReplyDraftsAccepted ?? 'NOT AVAILABLE'}; reply jobs persisted: ${report.counts?.notificationReplyJobsPersisted ?? 'NOT AVAILABLE'}`);
-  lines.push(`- Notification replies publicly visible (including unverified): ${report.counts?.notificationsReplied ?? 0}; Verified: ${report.counts?.notificationRepliesConfirmed ?? 0}`);
+  lines.push(`- Notification replies publicly visible (including unverified): ${report.counts?.notificationsReplied ?? 0}; Verified: ${report.counts?.notificationRepliesVerified ?? 0}`);
   lines.push(`- Notifications acknowledged after a reply: ${report.counts?.notificationsAcknowledged ?? 'NOT AVAILABLE'}`);
   lines.push(`- Notifications safely retired without a reply: ${report.counts?.notificationsRetired ?? 'NOT AVAILABLE'}`);
   const retiredCategories = report.counts?.notificationsRetiredByCategory ?? {};
