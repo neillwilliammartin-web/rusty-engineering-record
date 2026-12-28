@@ -2613,8 +2613,8 @@ test('Profile B makes a comment-only continuation after its first public write w
           actionId: firstActionId,
           readbackOnlyRecovery: false,
           transportOutcome: 'accepted',
-          resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' },
-          publicReadback: 'visible-unverified',
+          resolution: { state: 'visible', retryable: false, reason: 'public-thread-listing-confirmed' },
+          publicReadback: 'visible',
           publicReadbackEvidence: publicEvidence('remote-first-comment'),
           publicWrites: 1,
           pendingHeartbeatCompletion: firstCompletion,
@@ -2645,8 +2645,8 @@ test('Profile B makes a comment-only continuation after its first public write w
         actionId: secondActionId,
         readbackOnlyRecovery: false,
         transportOutcome: 'accepted',
-        resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' },
-        publicReadback: 'visible-unverified',
+        resolution: { state: 'visible', retryable: false, reason: 'public-thread-listing-confirmed' },
+        publicReadback: 'visible',
         publicReadbackEvidence: publicEvidence('remote-second-comment'),
         publicWrites: 1,
         pendingHeartbeatCompletion: secondCompletion,
@@ -2668,11 +2668,11 @@ test('Profile B makes a comment-only continuation after its first public write w
         first ? firstCompletion.finishedAt : secondCompletion.finishedAt);
       const actionId = first ? firstActionId : secondActionId;
       return {
-        status: 'visible-unverified',
+        status: 'visible',
         actionId,
         job: { id: actionId, kind: first ? 'notification-reply' : 'thread-participation', state: 'completed' },
-        resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' },
-        publicReadback: 'visible-unverified',
+        resolution: { state: 'visible', retryable: false, reason: 'public-thread-listing-confirmed' },
+        publicReadback: 'visible',
         publicVerificationStatus: 'pending',
         publicReadbackEvidence: publicEvidence(first ? 'remote-first-comment' : 'remote-second-comment'),
         heartbeatState,
@@ -2694,7 +2694,7 @@ test('Profile B makes a comment-only continuation after its first public write w
   assert.equal(outcome.publicActionWrites, 2);
   assert.deepEqual(outcome.publicActionJobIds, [firstActionId, secondActionId]);
   assert.equal(outcome.publicActionEvidenceHistory.length, 2);
-  assert.equal(outcome.publicActionEvidenceHistory[0].publicReadbackStatus, 'visible-unverified');
+  assert.equal(outcome.publicActionEvidenceHistory[0].publicReadbackStatus, 'visible');
   assert.equal(outcome.publicActionEvidenceHistory[1].jobId, secondActionId);
   const reportEvent = runtime.reportRepository.events.find(event => event.type === 'heartbeat-report-updated');
   assert.deepEqual(reportEvent.details.publicActionEvents.map(event => event.details.actionId),
