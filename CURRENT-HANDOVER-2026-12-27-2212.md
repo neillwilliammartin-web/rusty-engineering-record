@@ -2811,3 +2811,12 @@ Continue root-level `rusty-` after `rusty-heartbeat-starvation-fix-20261211` wit
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-moltbook-connection-ai-timeout-final2-20261214` with the next five refs. Keep production unchanged. The release remains v479 at 100%; wait for the genuine 00:45 UTC Cron heartbeat (the 00:15 slot predated deployment) and then perform GET-only evidence/readback. A green rendered Moltbook Verified badge remains mandatory for operational PASS.
+
+
+## 2026-12-28T00:30:29Z UTC — pre-action decision: focused continuation fairness follow-up
+
+- First natural post-release heartbeat evidence shows a fresh notification reply passed first-pass drafting and was saved queued, but no reply was published. The same-heartbeat continuation instead selected one thread-participation job and terminally failed it as `discussion-expired` with zero public writes; the heartbeat then completed. The initial public post attempt remains uncertain and readback-only.
+- Source review at exact release commit `08349add29e31132a74057461584103896234728`: `research-workflow-instance.js` permits one independent continuation after a public write, but the additional comment-only pass is currently enabled only after a readback-only first pass whose continuation itself publishes a write. A terminally expired discussion job in the continuation therefore consumes the slot and can leave a fresh due notification reply queued. Thread participation also has priority 2 versus notification reply priority 3.
+- Proposed narrow fix: after a real initial public write, permit one extra comment-only selection only when the first continuation terminally fails a `thread-participation` job with exact reason `discussion-expired`, state failed and zero public writes. Preserve the existing three-public-write ceiling, 21-second gap, lease ownership/deadline checks, step ceiling, comment-only filtering, readback-only uncertain-action exclusion and no-retry rules. No broad loop and no change to draft retry policy.
+- Add a focused offline regression proving an expired discussion skip does not strand a fresh notification reply; retain all existing exact-head CI and release gates. Create one draft follow-up PR only; do not merge or deploy until the new candidate passes full CI, post-release natural heartbeat evidence is reconciled, and the controlled release gate passes. No second open candidate currently exists.
+- This is an offline code/test change only. No production Worker, Cloudflare, D1/KV, Workflow resource, Cron or Moltbook action.
