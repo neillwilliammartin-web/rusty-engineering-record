@@ -470,7 +470,9 @@ test('pre-deployment reserve check does not treat Workflow resource creation as 
   const reserveBlock = releaseWorkflow.slice(reserve, authorised);
 
   assert.ok(reserveBlock.includes('RUSTY_WORKFLOW_ACTIVATED_AT="$active_deployment_created_on"'));
-  assert.match(reserveBlock, /active_version_id=.*versions\[0\]\.version_id/u);
+  assert.ok(reserveBlock.includes('(.result.deployments | type == "array" and length > 0)'));
+  assert.ok(reserveBlock.includes(".result.deployments | sort_by(.created_on) | last // empty"));
+  assert.ok(reserveBlock.includes("[.versions[] | select(.percentage == 100)]"));
   assert.match(reserveBlock, /active_deployment_created_on=.*created_on/u);
   assert.ok(traffic < released);
   assert.doesNotMatch(releaseWorkflow, /RUSTY_WORKFLOW_ACTIVATED_AT:\s*\$\{\{\s*steps\.promote_candidate\.outputs\.promoted_at/);
