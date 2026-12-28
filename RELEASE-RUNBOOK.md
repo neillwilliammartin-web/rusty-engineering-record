@@ -1,3 +1,10 @@
+## 2026-12-28T23:44:09Z UTC — discussion ranking fixture aligned with selected-source contract
+
+- Updated the fresh and crowded selected-community prompt fixtures to include `communitySource=true`, matching the actual research-source adapter contract. The unrelated generic sailing result remains unscoped and excluded.
+- Production source remains unchanged: selected-community membership is derived from the explicit community-feed results, and only a fresh prompt with room for a reply can use that bounded interest-free relevance signal.
+- This corrects the failing fixture without admitting generic global prompts, stale prompts or crowded threads into the comment shortlist.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook content, secrets, model assignment, resource limits, manual heartbeat, challenge replay, merge, release or deployment occurred.
+
 ## 2026-12-28T23:46:30Z UTC — pre-change audit: community ranking regression fixture provenance
 
 - The latest CPU-profile job found one failing autonomy test. The discussion itself matched the configured `ai` interest and was correctly ranked, but the fixture expected `communityPrompt === true` without marking the item as originating from a selected community feed.
