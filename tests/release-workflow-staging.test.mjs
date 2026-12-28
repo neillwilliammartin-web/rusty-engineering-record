@@ -122,7 +122,7 @@ test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workfl
 });
 
 test('account-wide Cloudflare Free reserve is checked before staging and release status follows traffic verification', () => {
-  const accountReserve = stepIndex('Verify account-wide Cloudflare Free reserve and legacy Cron CPU baseline');
+  const accountReserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
   const verifyTraffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const released = stepIndex('Record production deployment as RELEASED');
@@ -463,7 +463,7 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
 
 
 test('pre-deployment reserve check does not treat Workflow resource creation as activation', () => {
-  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and legacy Cron CPU baseline');
+  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
   const traffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const released = stepIndex('Record production deployment as RELEASED');
