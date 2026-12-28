@@ -581,6 +581,8 @@ test('an exact rendered public comment card counts as published without thread o
   assert.equal(result.status, 'processed');
   assert.equal(result.publicReadback, 'visible',
     'the exact rendered comment card is public visibility even without a thread/profile listing relation');
+  assert.equal(result.publicVerificationStatus, 'verified',
+    'the green badge is verified only when its comment ID matches the exact remote ID');
   assert.equal(result.ordinaryCommentsSent, 1);
   assert.equal(result.job.state, 'completed');
   assert.equal(updatedJobs.at(-1).state, 'completed');
@@ -626,6 +628,7 @@ test('a publicly listed thread comment counts as published without a green badge
   });
   assert.equal(result.status, 'processed');
   assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicVerificationStatus, 'unverified');
   assert.equal(result.ordinaryCommentsAttempted, 1);
   assert.equal(result.ordinaryCommentsSent, 1, 'exact public thread listing counts even while the green badge is pending');
   assert.equal(result.job.state, 'completed');
