@@ -190,10 +190,13 @@ function isTransientPublicReadFailure(error) {
 async function readPublicPostsWithFallback(client, options, {
   fallbackClient = client,
   primaryMethod = 'getPosts',
+  fallbackMethod = 'getPublicPosts',
+  allowFallback = true,
   allowBudgetFallback = false
 } = {}) {
   try {
-    const primaryRead = primaryMethod === 'getPublicPosts' ? client.getPublicPosts : client.getPosts;
+    const primaryRead = primaryMethod === 'getPublicPostsOnce' ? client.getPublicPostsOnce
+      : primaryMethod === 'getPublicPosts' ? client.getPublicPosts : client.getPosts;
     if (typeof primaryRead !== 'function') throw new TypeError('The primary Moltbook feed reader is unavailable.');
     return await primaryRead.call(client, options);
   } catch (primaryError) {
@@ -203,8 +206,15 @@ async function readPublicPostsWithFallback(client, options, {
       primaryError?.budgetName === 'research-discovery' &&
       Number.isInteger(primaryError?.budgetLimit) && primaryError.budgetLimit === 7 &&
       Number.isInteger(primaryError?.budgetUsed) && primaryError.budgetUsed >= primaryError.budgetLimit;
-    if ((!isPublicFeedFallbackEligible(primaryError) && !discoveryBudgetExhaustedBeforeSend) ||
-        typeof fallbackClient?.getPublicPosts !== 'function') throw primaryError;
+    // Profile B's protected sources are single-attempt requests. The sole
+    // exception is the explicitly reserved optional fallback when the primary
+    // request is proven not sent because the seven-request lane is exhausted.
+    if ((!discoveryBudgetExhaustedBeforeSend &&
+        (!allowFallback || !isPublicFeedFallbackEligible(primaryError))) ||
+        (discoveryBudgetExhaustedBeforeSend && !allowBudgetFallback)) throw primaryError;
+    const fallbackRead = fallbackMethod === 'getPublicPostsOnce'
+      ? fallbackClient?.getPublicPostsOnce : fallbackClient?.getPublicPosts;
+    if (typeof fallbackRead !== 'function') throw primaryError;
     // A final protected public submolt read may use the already-reserved optional
     // request only when the local discovery guard proves the primary request was
     // never sent and the distinct optional lane still has one request available.
@@ -219,7 +229,7 @@ async function readPublicPostsWithFallback(client, options, {
     if (budget && Number.isFinite(budget.remaining) && budget.remaining < 1) throw primaryError;
     let response;
     try {
-      response = await fallbackClient.getPublicPosts(options);
+      response = await fallbackRead.call(fallbackClient, options);
     } catch (fallbackError) {
       const wrapped = new Error('The unauthenticated public feed fallback also failed.', { cause: fallbackError });
       Object.assign(wrapped, {
@@ -426,7 +436,9 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
       const profileB = workProfile === 'b';
       const readPosts = (options, { allowBudgetFallback = false } = {}) => readPublicPostsWithFallback(client, options, {
         fallbackClient,
-        primaryMethod: profileB ? 'getPublicPosts' : 'getPosts',
+        primaryMethod: profileB ? 'getPublicPostsOnce' : 'getPosts',
+        fallbackMethod: profileB ? 'getPublicPostsOnce' : 'getPublicPosts',
+        allowFallback: !profileB,
         allowBudgetFallback
       });
       let response;
@@ -471,7 +483,9 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
                 ? 'supplementary-search-budget-reserved' : 'search-capability-unavailable' }
             });
           }
-          response = await client.search(source.query, {
+          const search = profileB && typeof client.searchOnce === 'function'
+            ? client.searchOnce : client.search;
+          response = await search.call(client, source.query, {
             type: 'posts', limit: Math.min(10, limit)
           });
         } else if (source.type === 'submolt') {
@@ -610,7 +624,9 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
       const profileB = workProfile === 'b';
       const readDiscoveryPosts = async options => readPublicPostsWithFallback(client, options, {
         fallbackClient,
-        primaryMethod: profileB ? 'getPublicPosts' : 'getPosts'
+        primaryMethod: profileB ? 'getPublicPostsOnce' : 'getPosts',
+        fallbackMethod: profileB ? 'getPublicPostsOnce' : 'getPublicPosts',
+        allowFallback: !profileB
       });
       const baseFeedResults = await Promise.allSettled([
         readDiscoveryPosts({ sort: 'new', limit }),
@@ -747,7 +763,9 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
             continue;
           }
           try {
-            const response = await client.search(query, {
+            const search = profileB && typeof client.searchOnce === 'function'
+              ? client.searchOnce : client.search;
+            const response = await search.call(client, query, {
               type: 'posts', limit: Math.min(10, limit)
             });
             searchResults.push({ query, response });
