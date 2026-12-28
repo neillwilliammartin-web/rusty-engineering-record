@@ -1,3 +1,12 @@
+## 2026-12-28T23:22:53.534Z UTC — deduplicate visible-without-badge report entries by stable action ID
+
+- **Latest CPU-profile evidence:** after action-history aggregation fixes, all reporting assertions passed except `visibleButUnverifiedActions.length` in the duplicate stable-action test (actual 2, expected 1).
+- **Root cause:** the attempted event inherits public visibility from a later exact readback for the same action ID; both events then appear in the visible-but-unverified detail list.
+- **Decision:** aggregate this detail list by stable action ID and emit one latest public-visibility record per action. Preserve the separate count metrics and do not mark visible content as held or unpublished.
+- **No production state changes:** candidate-only reporting fix; no public actions, D1/KV writes or resource changes.
+
+---
+
 ## 2026-12-28T23:19:55.895Z UTC — expanded exact-head reporting regressions; aggregate action history correctly
 
 - **Latest CPU-profile evidence:** the new notification-reply verified-count positive control passed, but five older reporting fixtures still encode the former badge-gated publication semantics or omit exact listing evidence. A duplicate-event test also exposed that `commentActionsNotVerified` evaluates the earlier attempt event in isolation even when a later event for the same action proves visibility.
