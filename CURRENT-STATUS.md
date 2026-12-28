@@ -1,3 +1,16 @@
+## 2026-12-28T01:22:30.766Z UTC — PR #1505 merged; release trigger PR #1509 pending
+
+- PR #1504 runtime fix merged as `6548597b6695eaf434993d325c748669b55c6cc8`. Exact-head checks passed: full source 2,525/2,525; focused 192/192; release-validator 11/11; first-pass writing, offline verification, offline CPU and fast feedback PASS. Post-merge source CI and first-pass writing passed.
+- Controlled release #52200216752 passed owner/head authorization, exact artifact/proof, production/isolated dry-runs, D1 Free reserve and no-migration/no-production-D1-write checks, then stopped before upload/staging/promotion because the 48-hour natural Cron history was 47/48 and the one exact-slot Observability fallback exceeded the unchanged 1.25m-row / 50MB budget (2,538,969 rows / 53,771,404 bytes).
+- PR #1505 merged its release-checker fix at exact head `8432eddbefddea71571765ab091af48eaf96ba56`, merge commit `843d03963944ae2bacb043eb1fb1d5df2eaf92d3`. It corrects the filter to `source.heartbeatId`; the Worker emits the ID inside the structured `source` object. The previously verified natural 07:45 sample is 4 ms CPU, outcome `ok`, version `c70ceabc-5787-4002-b9e1-24e62c4aa582`.
+- PR #1509 is the sole active follow-up. It adds the release-checker paths to the credential-free offline CPU-profile trigger and carries the approved `RELEASE-MARKER.txt` trigger plus audit/current-status/runbook updates. This is required because the controlled release workflow intentionally excludes direct pushes that only modify the release-checker script/tests. Exact-head checks must pass before owner merge.
+- One additional read-only 30-second exact-slot invocation query returned no invocation groups (2,521,348 rows / 23,699,688 bytes); the diagnostic exact-slot events view returned no events (5,043,872 rows / 47,666,971 bytes). No further Observability queries will be made. The hard limits remain unchanged.
+- Duplicate draft PR #1506 was closed unmerged; its branch is preserved. PR #1505 is merged; PR #1509 is the only active follow-up candidate.
+- Production independently read back as Worker v479, version `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8`, deployment `a88aeabd-1398-4ce9-a708-3793adf375f2`, 100% traffic. Last verified Cron: `15,45 * * * *`. No production upload/staging/traffic change, D1/KV write/migration, Workflow/Cron mutation or public Moltbook action occurred in the failed release.
+- After PR #1509 exact-head checks pass and it is owner-merged, the existing controlled release workflow will retry the full gates. Any repeat of the read-budget/CPU/Free reserve/idle failure must stop before deployment. Operational acceptance remains pending until natural :15/:45 heartbeats and rendered green Verified evidence are checked.
+
+---
+
 ## 2026-12-27T12:40:50.195Z UTC — PR #1498 released as Worker v477; natural acceptance pending
 
 - PR #1498 merged exact tested head `6a79ae372775969325f238781db4a1b2ad461c19` into base `a4ad9c43f4db154d837fd7ccbad7368f848efa5b`; merge SHA `74826fcd114089ceed6db9891286edf7d74e262a`. Source CI 2,508/2,508; fast feedback 2,377/2,377; focused regressions 192/192; release approval 11/11; writing, offline verification and offline CPU profile all PASS.
