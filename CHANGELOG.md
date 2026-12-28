@@ -1,3 +1,12 @@
+## RUSTY-20261228-002 — 2026-12-28T08:08:36Z — exact-slot Observability recovery exceeded row-read ceiling
+
+- **Release:** controlled release run #749, merge commit `a26347c45a048b5c306725c05effb4061d410f9f`.
+- **Gate outcome:** 96/96 scheduled Cron verification remained incomplete at 47/48. The exact Workflow instance lookup for `2026-12-27T07:45:00Z` passed its identity and timing checks. Its one dry-run Observability query returned `rows_read=2,262,541` and `bytes_read=38,744,439`; the existing 1,250,000-row limit was exceeded while the 50,000,000-byte limit was not. The release stopped before candidate upload or staging.
+- **No workaround:** do not increase either ceiling, repeat the same query, or broaden the search. No production Worker, Workflow, Cron, D1/KV or public Moltbook state changed.
+- **Evidence-led next repair:** source `src/worker/scheduled-handler.js` emits a structured `logger.info` object with `event`, `heartbeatId`, `workflowInstanceId`, `workflowName` and `cron`. Cloudflare's Workers Logs docs state that structured JSON fields are indexed and can be filtered as keys. The current query filters `$metadata.message` (the invocation message) rather than the structured heartbeat event, so the next candidate will replace that filter with exact structured-event fields for the verified heartbeat. Keep the same one-second interval, dry-run mode, one-query-per-release budget, 10-row response limit and 1,250,000-row / 50,000,000-byte ceilings.
+- **Credentials:** do not use the Observability `keys` or `values` discovery endpoints; their published API permission requires Observability Write. No token scope changes are authorised. GraphQL remains on the Account Analytics token; REST reads remain on the deployment token.
+- **Validation:** this is an incident record and repair plan only. New exact-head regression tests and CI are pending. No retry of the failed production gate is authorised until the structured filter is validated offline and merged through the normal controlled path.
+
 ## RUSTY-20261228-001 — 2026-12-28T07:57:41Z — add exact, bounded recovery for the missing natural Cron CPU record
 
 - **Incident:** controlled release run #748 failed closed at 47/48 natural scheduled Cron records. Three bounded GraphQL lookups for 2026-12-27 07:45 UTC returned no exact Rusty row. The run log confirms no Workers Observability query was attempted.
