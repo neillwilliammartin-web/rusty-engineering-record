@@ -1,3 +1,11 @@
+## 2026-12-28T08:17:53Z UTC — release #750 stopped; restore nested source.heartbeatId
+
+Release #750 failed closed: the exact Workflow check passed, but the single dry-run Observability query read 2,529,817 rows / 53,693,882 bytes, exceeding the unchanged 1,250,000-row / 50,000,000-byte ceilings. No upload or staging occurred.
+
+The earlier 01:20 UTC audit and validated commit `843d03963944ae2bacb043eb1fb1d5df2eaf92d3` identify the actual structured field as `source.heartbeatId`, not root-level `heartbeatId`. Restore that known nested filter, with only exact Worker service and scheduled-origin metadata filters. Keep the exact Workflow identity/timing gate, one-second window, dry-run, 10-row limit and one-query budget. Do not add root-level custom fields or increase read ceilings.
+
+Do not call Observability keys/values discovery endpoints or change token scopes; the earlier diagnostic record documents an out-of-runbook use of those endpoints, which must not be repeated. Await offline regression and exact-head CI before any new marker-only controlled release. No production state changed.
+
 ## 2026-12-28T08:09:14Z UTC — structured heartbeat filter repair candidate
 
 Release #749 stopped after the exact Workflow instance was verified but the Observability query exceeded the unchanged row-read ceiling. Candidate `fix/heartbeat-filter-observability-20261228-r1` now filters the same one-second dry-run query by the structured Workflow-start event emitted in `src/worker/scheduled-handler.js`: exact `event`, `heartbeatId`, `workflowInstanceId`, `workflowName` and `cron`, plus Worker service and scheduled origin. The incorrect invocation-level `$metadata.message` filter is removed. One query per release, 10-row response limit, 1,250,000-row and 50 MB read ceilings remain. Tests assert the exact filter set and no invocation-message filter. Await all exact-head CI before merging; no release marker exists for this candidate yet.
