@@ -1,3 +1,11 @@
+## RUSTY-20261228-001 — 2026-12-28T07:57:41Z — add exact, bounded recovery for the missing natural Cron CPU record
+
+- **Incident:** controlled release run #748 failed closed at 47/48 natural scheduled Cron records. Three bounded GraphQL lookups for 2026-12-27 07:45 UTC returned no exact Rusty row. The run log confirms no Workers Observability query was attempted.
+- **Change:** candidate branch `fix/exact-cron-observability-recovery-20261228-r1`, based directly on release head `87d4ee87332bdffbd5383fefd9f7d768b49b04a7`. After the three existing GraphQL attempts, allow at most one exact-slot recovery per release. First GET the exact Workflow instance and require matching heartbeat ID, scheduledAt and start time within its scheduled minute. Only then issue one dry-run Workers Observability invocation query, limited to 10 rows and the one-second interval ending at the Workflow start, filtered by exact Worker service, scheduled origin and `15,45 * * * *` Cron.
+- **Credential boundary:** GraphQL continues to use `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN`; exact Workflow and Observability REST reads use the existing `CLOUDFLARE_API_TOKEN`. No credential values are logged or stored.
+- **Safeguards retained:** 96/96 natural slots; below-10-ms CPU requirement; current-production activation boundary; three GraphQL attempts/20-second spacing; one Observability recovery per release; existing 1,250,000-row and 50,000,000-byte ceilings; no broad log scan, D1/KV write, migration, Worker upload or public Moltbook action.
+- **Validation:** regression tests added for exact Workflow identity, bounded query shape, credential separation and over-budget rejection. Exact-head CI is pending; this is not deployed and no production state changed.
+
 ## RUSTY-20261227-027 — 2026-12-27T03:08:13Z — record the 01:15 malformed Moltbook challenge quarantine
 
 - **Public evidence:** naturally published comment `381acc2a-459a-4446-bbcc-9b54d219af28` is visible on its source post, but the rendered page has no green `Verified` badge. Cloudflare records the transport as accepted, readback as `visible-unverified`, and the action outcome as uncertain.
