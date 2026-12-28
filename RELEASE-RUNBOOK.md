@@ -1,3 +1,11 @@
+## 2026-12-28T23:52:01Z UTC — pre-change audit: latest full-suite and CPU-profile failures
+
+- Exact-head Source CI run `52411763003` and CPU profile `52411763025` failed. The failures fall into two isolated areas.
+- Community visibility regression: the executor correctly marks an exact thread-listed comment as `publicReadback='visible'` without a badge, but the separate badge-quality field still needs to reject a badge whose `commentId` does not match the exact remote comment ID. Preserve that identity check for verification metadata only; do not make it a publication gate. A missing badge may remain `pending`, not held.
+- D1 recovery fixtures: multiple existing stale-recovery tests fail because the SQLite fake schema lacks the explicit `idx_rusty_runtime_type_created_id` index required by the repository's bounded query. The production query is not failing; update the test database schema to create the same index used by the migration. This also explains secondary stale-recovery assertion failures in those tests.
+- The new API-only post recovery fixture must remain held when it has no rendered profile listing; the exact rendered-post and exact thread-listed-comment rules remain unchanged.
+- No production Worker/Workflow/Cron, D1/KV state, Moltbook content, challenge, secret, model, or public action changed.
+
 ## 2026-12-28T23:51:35.536Z — post-change audit: one-shot terminal stale readback marker
 
 - Added the bounded terminal-job owner lookup to stale-run inspection. It selects at most 2,000 recent held/completed/failed jobs with an uncertain action outcome whose `publicReadbackEvidence.staleRecoveryReadback` marker is absent/false, using the existing runtime-type/created index and action-parent index.
