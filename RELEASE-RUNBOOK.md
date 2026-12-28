@@ -1,3 +1,15 @@
+## 2026-12-28T23:55:41.165Z UTC — pre-change audit: recovery result and publication-status defects
+
+- Exact PR head reviewed: `2d919927acd7ca2b866f3f259fbee92b7ade82a8`. Source CI run `52412119814` failed 21 offline tests; CPU-profile run `52412119896` failed two offline tests. First-pass writing and offline verification regressions passed; fast feedback was still running at audit time.
+- Root cause for the recovery cluster: `reconcileReusedReservation` returns `publicVerificationStatus` without defining it. The resulting ReferenceError is caught by the recovery wrapper and converts valid GET-only reconciliation into a held job. This explains the readback-only, reused reservation, follow, queue, stale continuation and one-reservation-per-wake test failures. Compute badge status from the exact remote ID and rendered badge; exact public listing remains published independently of badge status.
+- Separate reporting defect: the normal executor computes the correct separate badge status but returns raw readback verification metadata instead. Return the computed status so a mismatched badge is unverified and a missing badge remains unverified, never a publication hold.
+- Separate stale recovery defect: `stalePublicReadbackStatus` currently returns `visible-unverified` when exact public listing proof is absent. For posts/comments, missing exact rendered/listing proof must be `unavailable`/uncertain, not published. Keep follow readback separate.
+- Separate workflow reporting defect: `createWorkflowPublicActionEvidence` maps exact listed comments without a green badge to `visible-unverified`; normalize publication status to `visible` and retain `publicVerificationStatus='unverified'` independently.
+- Remaining discovery fixtures need to reflect current rules: interest-free open questions must come from a selected community feed, and Profile B must not retry an upstream-failed protected source through its optional lane. Public-read allowlist must include the two intentional GET-only methods. Keep D1 migrations 0007–0009 in the in-memory runtime fixture only.
+- No production Worker/Workflow/Cron, production D1/KV, Moltbook content, secrets, model, quotas, manual heartbeat, challenge, merge or deployment changed. Planned edits are limited to the recovery/status logic and offline test fixtures; no resource limits are being raised.
+
+---
+
 ## 2026-12-28T23:54:45Z UTC — pre-change audit: two heartbeat-engine recovery fixtures omit the bulk state read
 
 - The latest offline CPU profile `52412119896` now has only two failures, both in `tests/unit/heartbeat-engine.test.js`. Production code prefers `storage.listPublicActionStatesForJobs` when that bulk read exists, but these fixtures only populate the legacy per-item intent/outcome methods. The harness's bulk stub therefore returns no intent rows, so the recovery lane correctly skips the jobs and the tests see no readback result.
