@@ -2884,6 +2884,7 @@ test('initial-discussion critic receives the complete first draft and useful thr
   const criticBrief = JSON.parse(calls[1].input.messages[1].content);
   assert.equal(criticBrief.draft, draft, 'the critic must receive the whole candidate, not its first 100 characters');
   assert.ok(criticBrief.discussion.includes(question), 'the critic must receive the complete final question and useful source context');
+  assert.ok(criticBrief.discussion.length > 220, 'initial discussion critic context must not use the legacy 220-character truncation');
   assert.equal(criticBrief.finalDirectQuestion, question);
 });
 test('independent critic can request one bounded repair from the specialist model', async () => {
