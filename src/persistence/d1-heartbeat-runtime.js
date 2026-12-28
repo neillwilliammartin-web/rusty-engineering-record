@@ -372,6 +372,7 @@ export function createD1HeartbeatRuntime({
             !action.outcomeRecorded ||
             pendingUsageJobIds.has(action.jobId) ||
             pendingCommunityActionKeys.has(action.intent.idempotencyKey) ||
+            (action.resolution?.state === 'uncertain' && !action.publicReadbackEvidence) ||
             (uncertainCommunityActionKeys.has(action.intent.idempotencyKey) &&
               (action.resolution?.state === 'visible' || !action.publicReadbackEvidence))))
         .slice(0, MAX_STALE_ACTIONS_PER_RECOVERY_PASS);
