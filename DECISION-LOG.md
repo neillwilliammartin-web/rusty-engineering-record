@@ -1866,3 +1866,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Exact-head first-pass writing regression #6204 and isolated CPU profile #3642 confirmed the critic prompt syntax is repaired and the critic reservation test now passes. Two critic-policy tests still stopped earlier at deterministic local QA: the question is “Which count should be trusted?” but the fixture's first sentence used “Trust ... count” rather than explicitly containing the answer form “count ... trusted”, so the lexical alignment gate correctly held it before the critic could run.
 - Updated only those two test draft fixtures to answer the exact question in the first sentence: “The count that should be trusted is the state page’s confirmed count of one.” This keeps the deterministic scorer and the critic's blocking rule intact; it does not relax any live threshold or acceptance gate.
 - Re-run exact-head writing, source CI, offline regression and CPU profile. Candidate-only; production remains Worker v479 at 100%, no public action or deployment.
+
+
+## 2026-12-28T01:07:25.092Z — exclude readback-only submissions from the active notification draft queue
+
+- The first-pass queue gate already uses the joined pending-notification snapshot and enforces a single active reply. Tighten the inspector so queued/deferred/running jobs whose saved reason is in READBACK_ONLY_NOTIFICATION_JOB_REASONS do not consume that one draft slot; held jobs remain visible in the held diagnostic count only.
+- Require each joined notification row to have a unique valid ID and an explicit linkedReplyJob field. For a saved replyJobId, require an exact linked job ID, notification-reply kind, known state and matching payload.notificationId; reject orphaned jobs or one job linked to multiple notifications. Fail closed if any of these checks fail.
+- Added offline assertions for a deferred readback-only job not blocking a fresh reply, held jobs remaining diagnostic-only, and malformed/missing/mismatched joins failing closed. No additional D1 query or historical job scan is introduced. Inbox scanning/cursor persistence and the one-active-reply cap remain unchanged.
+- Candidate-only. No public action, live AI inference, synthetic heartbeat, production D1/KV write, Worker upload or deployment was performed.

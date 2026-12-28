@@ -5,13 +5,22 @@ import { inspectNotificationReplyQueue, classifyNotificationInboxPage, commitNot
 import { createJob } from '../../src/domain/jobs.js';
 
 test('notification reply queue snapshot counts active jobs and excludes held/readback-only work', () => {
+  const make = (id, state, reason = null) => ({
+    id: 'notification-' + id,
+    replyJobId: id,
+    linkedReplyJob: {
+      id, kind: 'notification-reply', state, reason,
+      payload: { notificationId: 'notification-' + id }
+    }
+  });
   const records = [
-    { replyJobId: 'queued', linkedReplyJob: { id: 'queued', kind: 'notification-reply', state: 'queued' } },
-    { replyJobId: 'deferred', linkedReplyJob: { id: 'deferred', kind: 'notification-reply', state: 'deferred' } },
-    { replyJobId: 'running', linkedReplyJob: { id: 'running', kind: 'notification-reply', state: 'running' } },
-    { replyJobId: 'held', linkedReplyJob: { id: 'held', kind: 'notification-reply', state: 'held' } },
-    { replyJobId: 'completed', linkedReplyJob: { id: 'completed', kind: 'notification-reply', state: 'completed' } },
-    { replyJobId: 'failed', linkedReplyJob: { id: 'failed', kind: 'notification-reply', state: 'failed' } }
+    make('queued', 'queued'),
+    make('deferred', 'deferred'),
+    make('running', 'running'),
+    make('held', 'held'),
+    make('readback-only', 'deferred', 'public-readback-not-confirmed'),
+    make('completed', 'completed'),
+    make('failed', 'failed')
   ];
   assert.deepEqual(inspectNotificationReplyQueue(records, { joined: true }), {
     available: true, pending: 2, outstanding: 3, held: 1
@@ -20,13 +29,22 @@ test('notification reply queue snapshot counts active jobs and excludes held/rea
     'an unproven non-joined notification list must not authorise drafting');
   assert.equal(inspectNotificationReplyQueue(records, { joined: false }).available, false);
   assert.equal(inspectNotificationReplyQueue([
-    { replyJobId: 'orphan', linkedReplyJob: null }
+    { id: 'orphan-notification', replyJobId: 'orphan', linkedReplyJob: null }
   ], { joined: true }).available, false, 'an unresolved saved job pointer must fail closed');
   assert.equal(inspectNotificationReplyQueue([
-    { replyJobId: '', linkedReplyJob: null }
+    { id: 'malformed-notification', replyJobId: '', linkedReplyJob: null }
   ], { joined: true }).available, false, 'a malformed empty job pointer must fail closed');
+  assert.equal(inspectNotificationReplyQueue([
+    { id: 'missing-join-notification', replyJobId: null }
+  ], { joined: true }).available, false, 'a missing joined-job field must fail closed');
+  assert.equal(inspectNotificationReplyQueue([
+    { id: 'mismatched-notification', replyJobId: 'mismatched', linkedReplyJob: {
+      id: 'mismatched', kind: 'notification-reply', state: 'queued',
+      payload: { notificationId: 'another-notification' }
+    } }
+  ], { joined: true }).available, false, 'a mismatched notification/job join must fail closed');
   assert.equal(inspectNotificationReplyQueue(records, { joined: true, readFailed: true }).available, false);
-  assert.equal(inspectNotificationReplyQueue(Array(500).fill({ replyJobId: null }), { joined: true }).available, false,
+  assert.equal(inspectNotificationReplyQueue(Array(500).fill({ id: 'truncated', replyJobId: null, linkedReplyJob: null }), { joined: true }).available, false,
     'a possibly truncated pending-notification snapshot must not authorise new drafting');
 });
 

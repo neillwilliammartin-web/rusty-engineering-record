@@ -2446,20 +2446,40 @@ export function inspectNotificationReplyQueue(records, { readFailed = false, joi
   if (readFailed || !joined || !Array.isArray(records) || records.length >= limit) return unavailable;
 
   const jobs = new Map();
+  const jobOwners = new Map();
+  const notificationIds = new Set();
   const knownStates = new Set(['queued', 'deferred', 'running', 'held', 'completed', 'failed']);
   for (const notification of records) {
-    const rawJobId = notification?.replyJobId;
-    if (rawJobId == null) continue;
+    if (!object(notification) || typeof notification.id !== 'string' ||
+        !notification.id.trim() || notificationIds.has(notification.id) ||
+        !Object.hasOwn(notification, 'linkedReplyJob')) return unavailable;
+    notificationIds.add(notification.id);
+
+    const rawJobId = notification.replyJobId ?? null;
+    const linkedJob = notification.linkedReplyJob;
+    if (rawJobId == null) {
+      if (linkedJob !== null) return unavailable;
+      continue;
+    }
     if (typeof rawJobId !== 'string' || !rawJobId.trim()) return unavailable;
     const jobId = rawJobId.trim();
-
-    const linkedJob = notification?.linkedReplyJob;
     if (!linkedJob || linkedJob.id !== jobId || linkedJob.kind !== 'notification-reply' ||
-        !knownStates.has(linkedJob.state)) return unavailable;
+        !knownStates.has(linkedJob.state) ||
+        linkedJob.payload?.notificationId !== notification.id) return unavailable;
+
+    const previousOwner = jobOwners.get(jobId);
+    if (previousOwner && previousOwner !== notification.id) return unavailable;
+    jobOwners.set(jobId, notification.id);
     if (linkedJob.state === 'completed' || linkedJob.state === 'failed') continue;
 
     const previousState = jobs.get(jobId);
     if (previousState && previousState !== linkedJob.state) return unavailable;
+    if (linkedJob.state === 'held') {
+      jobs.set(jobId, 'held');
+      continue;
+    }
+    // A saved public action awaiting verification is not draft backlog.
+    if (READBACK_ONLY_NOTIFICATION_JOB_REASONS.has(linkedJob.reason)) continue;
     jobs.set(jobId, linkedJob.state);
   }
 
