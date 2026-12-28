@@ -1007,9 +1007,21 @@ async function runResearchWorkflowWork({
       followOnLeaseStartedAtMs <= followOnFinishedAtMs &&
       followOnFinishedAtMs < followOnLeaseExpiresAtMs &&
       followOnDeadlineStillValid;
-    const canRunAdditionalCommentContinuation = readbackRecoveryContinuationEligible &&
-      continuationFoundWork &&
-      Number(continuationOutcome.publicWrites ?? 0) > 0 &&
+    // A terminally expired discussion candidate made no public write and
+    // must not consume the only continuation slot ahead of a fresh reply.
+    // After a genuine first public write, allow one final bounded comment-only
+    // selection when that continuation only retires an expired thread job.
+    const terminalExpiredDiscussionSkip = continuationFoundWork &&
+      continuationOutcome.job?.kind === 'thread-participation' &&
+      continuationOutcome.job?.state === 'failed' &&
+      continuationOutcome.job?.reason === 'discussion-expired' &&
+      Number(continuationOutcome.publicWrites ?? 0) === 0;
+    const canRunAdditionalCommentContinuation = (
+      (readbackRecoveryContinuationEligible &&
+        continuationFoundWork &&
+        Number(continuationOutcome.publicWrites ?? 0) > 0) ||
+      (completedPublicActionContinuationEligible && terminalExpiredDiscussionSkip)
+    ) &&
       Number(workflowEnvelope.publicWrites ?? 0) < 3 &&
       followOnLeaseStillOwned &&
       workflowEnvelope.stepCount <= 43;
