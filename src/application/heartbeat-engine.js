@@ -1585,14 +1585,22 @@ export async function readPublicActionWorkUnit({
     const verifiedPublicResult = result?.visible === true &&
       result?.verified === true && verificationConfirmed &&
       renderedBadgeConfirmed && commentBadgeMatches && postListingConfirmed && commentListingConfirmed;
+    const publicVisibilityConfirmed = intent.kind === 'post'
+      ? result?.profileListed === true
+      : commentAction
+        ? commentListingConfirmed
+        : result?.visible === true;
     const publicVerificationStatus = verifiedPublicResult
       ? 'verified'
       : (commentAction || intent.kind === 'post') && result?.verificationStatus === 'verified'
         ? 'unverified'
         : typeof result?.verificationStatus === 'string' ? result.verificationStatus : 'unknown';
     publicReadback = verifiedPublicResult ? 'visible'
-      : (result?.available === true && result?.visible === true ? 'visible-unverified'
-        : result?.available === false ? 'unavailable' : 'not-visible');
+      : (result?.available === true && result?.visible === true && publicVisibilityConfirmed
+        ? 'visible-unverified'
+        : result?.available === false ||
+            (result?.available === true && result?.visible === true && !publicVisibilityConfirmed)
+          ? 'unavailable' : 'not-visible');
     if (result?.metrics && typeof result.metrics === 'object' && !Array.isArray(result.metrics)) {
       publicMetrics = result.metrics;
     }
