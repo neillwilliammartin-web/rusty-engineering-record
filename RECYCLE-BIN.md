@@ -8757,3 +8757,12 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - #100 five-comments-per-heartbeat is merged historical work; retain its snapshot as history only — current policy remains max three public comment/reply actions per heartbeat. #849 scheduled-writing/Gemma/heartbeat-PASS fix is closed unmerged; preserve. #586 full-day-capacity proof is closed unmerged; preserve.
 - #94 is merged, but current source tip `c0a0e3c99306451334b0317ed4bf675366fd403b` is 13 commits beyond merged PR head `76c23c04c91b510fa3ac0f14569bb0658adc3546`, spanning writing-service, post-writer, quality spec, performance guidance, research cycle and tests; retain unique tail. #631 is merged, but current source tip `1f402db73931f51177202aec542a0b8982865711` is five commits beyond PR head `65c94656a03756ad3c8c6790229cdc53eac6486e`, changing AI-writing, research and regression tests; preserve that tail.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-28T00:00:58.509Z UTC — pre-action review: D1 recovery, verification and diagnostics (five refs)
+
+- Independently re-read all five current source/archive pairs; each exact SHA matches its existing recycle-bin alias.
+- `rusty-d1-comment-repair-20261212` is merged PR #48 with current tip equal to exact PR head. `rusty-diagnostics-followup-20261211` is merged PR #6 with current tip equal to exact PR head. Record as merged.
+- `rusty-deep-verification-wrappers-20261212` is merged PR #80, but its current source tip is two commits beyond the merged PR head, changing `src/platform/moltbook-verification.js` and its tests. Preserve this unique verifier tail; do not mark it fully merged.
+- `rusty-d1-migration-20261215` and `rusty-deterministic-verification-fallback-20261212` have no matching PRs; preserve both until successor/equivalence proof. Do not infer retirement from their age or matching archive aliases.
+- No new archive refs proposed; no source refs changed. No D1 migration, D1/KV write, Cloudflare runtime query, Worker/Workflow or public Moltbook action.
