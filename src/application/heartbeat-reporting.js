@@ -950,13 +950,12 @@ export function buildHeartbeatReport({
   );
   const requiresPublicVerification = (event) =>
     actionKind('post')(event) || isCommentAction(event);
-  const confirmed = (event) => publicVisible(event) && (
-    requiresPublicVerification(event)
-      ? verificationConfirmed(event)
-      : actionKind('follow-agent')(event)
-  );
-  const notVerified = (event) => attempted(event) && !definitivelyNotVisible(event) &&
-    requiresPublicVerification(event) && !verificationConfirmed(event);
+  // Public visibility is the publication success condition. Rendered badge
+  // proof remains a separate diagnostic metric and is not a publishing gate.
+  const confirmed = (event) => publicVisible(event);
+  const notVerified = (event) => attempted(event) && !publicVisible(event) &&
+    !definitivelyNotVisible(event) && requiresPublicVerification(event) &&
+    !verificationConfirmed(event);
   const researchProfileEvents = normalizedEvents.filter(event =>
     ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type));
   const sumResearchProfileDetail = (key, { missingAsNull = false } = {}) => {
