@@ -1,3 +1,13 @@
+## 2026-12-28T23:13:50.787Z UTC — latest CPU-profile found one remaining badge-count presentation defect
+
+- **Latest exact-head evidence:** offline challenge fixtures passed; first-pass writing passed; the candidate CPU-profile ran the full reporting regression set and failed only on a notification-reply summary showing `Verified: 1` where the exact rendered badge evidence was absent.
+- **Root cause:** the top-level `notificationRepliesConfirmed` count now correctly means publicly visible/published, but the plain-English summary incorrectly reuses it for the word `Verified`.
+- **Decision:** add a separate `notificationRepliesVerified` count based on exact rendered green-badge proof and use that only for the `Verified:` label. Keep `notificationRepliesConfirmed` as the public-visibility/published count. No badge requirement will be reintroduced.
+- **Safety:** candidate-only reporting fix and tests. No public actions, production state, budgets, or release workflow changes.
+- **Next:** patch the report metric and focused regression, then rerun exact-head Source CI, fast feedback and CPU profile.
+
+---
+
 ## 2026-12-28T23:11:55.667Z UTC — exact-head CPU-profile regression findings; reporting distinction repair planned
 
 - **CI evidence:** first-pass writing and offline challenge regression checks passed. The CPU-profile workflow ran the reporting regression tests and failed on stale badge-as-publication expectations plus one real metric distinction.
