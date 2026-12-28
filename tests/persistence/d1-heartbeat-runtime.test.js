@@ -2662,7 +2662,15 @@ test('stale recovery does not treat an API-only profile post record as rendered 
   }, job.id, 1);
   await runtime.repository.recordOutcome({
     actionId: job.id, idempotencyKey: job.idempotencyKey,
-    transportOutcome: 'accepted', publicReadback: 'unavailable',
+    transportOutcome: 'accepted', publicReadback: 'visible-unverified',
+    publicReadbackEvidence: {
+      available: true, authoritative: true, visible: true, verified: false,
+      verificationStatus: 'pending', remoteId: 'profile-listed-post-no-badge',
+      profileListed: true, renderedListed: false,
+      profileReadbackSource: 'public-profile-api-only-fallback',
+      readbackAt: '2026-12-13T14:16:06.000Z',
+      evidence: 'older API-only profile listing; no rendered public Posts-tab proof'
+    },
     submissionEvidence: {
       remoteId: 'profile-listed-post-no-badge',
       submittedAt: '2026-12-13T14:16:05.653Z',
@@ -2684,6 +2692,8 @@ test('stale recovery does not treat an API-only profile post record as rendered 
   assert.equal(outcome.publicReadback, 'unavailable');
   assert.equal(outcome.publicReadbackEvidence.profileListed, true);
   assert.equal(outcome.publicReadbackEvidence.renderedListed, false);
+  assert.equal(outcome.publicReadbackEvidence.staleRecoveryReadback, true,
+    'the one recovery GET is marked so later wakes do not repeat it');
   assert.equal(outcome.resolution.state, 'uncertain');
   assert.equal(outcome.resolution.retryable, false);
   assert.equal(platform.writes.length, 0, 'an API-only post record must never trigger a resubmission');
