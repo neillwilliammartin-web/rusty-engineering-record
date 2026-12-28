@@ -1,4 +1,12 @@
-# Current resume checkpoint — 2026-12-28T02:22:56.920Z
+# Current resume checkpoint — 2026-12-28T02:24:14.519Z
+
+- PR #1525 is the sole active candidate. The targeted fallback uses the existing three reads/20-second spacing: scheduledDatetime, one-minute datetime fallback, scheduledDatetime.
+- The fallback locally requires the exact Rusty Worker and exact scheduled minute; attempt 2 additionally requires the actual datetime in that same minute. Every Rusty row must have a valid scheduledDatetime. Unrelated Workers are ignored; duplicates, malformed Rusty timestamps, a 1,000-row cap or no exact match fail closed.
+- Regression tests cover fallback recovery, wrong datetime retry, unrelated Worker rows (including malformed foreign timestamps), malformed Rusty timestamp rejection, duplicate detection, 1,000-row cap and no Observability fallback.
+- Keep 96/96, current-version CPU below 10 ms, offline CPU profile, Cloudflare Free/D1 reserves and every other release gate. No direct upload, manual dispatch, D1/KV write, migration, Workflow/Cron mutation, heartbeat replay or public Moltbook action.
+- Production remains v479 / 100%. Await exact-head Source CI, fast feedback, first-pass writing and offline CPU profile before merge.
+
+---
 
 - PR #1525 remains the sole candidate. The bounded fallback now rejects the entire targeted result if any returned Rusty row has an invalid scheduledDatetime before accepting an exact slot.
 - Regression coverage includes an unrelated Worker with a malformed timestamp (ignored) and a malformed Rusty row beside a valid exact row (fail closed). The datetime fallback still requires the exact scheduled minute, exact Rusty script, and actual datetime in the same minute.
