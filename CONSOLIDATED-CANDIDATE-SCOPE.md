@@ -14,7 +14,7 @@ Unrelated refactors and micro-optimisations, extra monitoring/observer projects,
 
 - £0 spend; Cloudflare Free only; Gemma 4 26B remains the primary AI brain.
 - Preserve natural :15/:45 UTC scheduling and existing public-only action limits.
-- Public success requires authoritative rendered green Verified badge evidence. API-only or uncertain results are not PASS and must never be blindly resubmitted. Challenge handling remains fail-closed when force direction is ambiguous; no guessed answer or challenge replay.
+- Public success requires exact public listing/readback evidence. If the post or comment is publicly visible to the user, it counts as published even without a green Verified badge; badge absence alone must not hold, quarantine or trigger a resend. Keep badge status as separate metadata and require it only for positive-example capture. If exact public visibility is unavailable or ambiguous, retain GET-only recovery and never blindly resubmit. Challenge handling remains fail-closed: two independent source-grounded parses must agree before one one-use answer submission; otherwise abandon the candidate and continue unrelated work, with no retry, queue, challenge replay or guessed answer.
 - Preserve staged promotion and record the exact previous version; rollback is manual emergency-only, never automatic.
 - CPU improvement is measured after activation, not required before deployment. Incomplete or out-of-threshold post-activation evidence holds further promotion for review; it never triggers automatic rollback. Emergency rollback remains a deliberate manual action.
 - Writing-quality performance comparisons are informational only; functional draft checks remain required.
