@@ -2037,3 +2037,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Independent Cloudflare connector queries continue to return the exact 07:45:46Z row (4,576 µs), with and without the scriptName filter. The discrepancy remains specific to the release-run query path; do not claim a cause.
 - Next candidate: preserve the two 24-hour scheduledDatetime queries and the three-attempt/20-second targeted budget, but use attempt 2 as a single-minute `datetime_geq/lt` fallback without scriptName filtering. Locally accept only a row whose scriptName is exactly `rusty-moltbook-live` and whose scheduledDatetime is exactly the missing slot; reject capped (1,000-row) results, duplicates or any mismatch. Attempts 1 and 3 remain scheduledDatetime queries. No broad Observability scan, extra request, threshold relaxation or completeness waiver.
 - Production remains unchanged at v479 / 100%; no Worker upload, D1/KV write, migration, Workflow mutation, Cron change or public Moltbook action occurred.
+
+
+## 2026-12-28T02:17:54.446Z — bounded datetime fallback for one missing scheduled CPU slot
+
+- Release #744 response headers were `cf-cache-status: DYNAMIC` with no `age`; explicit cache bypass did not change the result. The cache hypothesis is disproved, so the no-cache request changes and cache logging are reverted in this candidate.
+- Added a second, narrowly bounded query for attempt 2 only: a single-minute `datetime_geq/lt` filter without `scriptName`. Attempts 1 and 3 continue to use the original exact `scheduledDatetime_geq/lt` query. The three-attempt maximum and 20-second spacing are unchanged.
+- The fallback accepts a row only when `scriptName` is exactly `rusty-moltbook-live` and `scheduledDatetime` falls in the exact missing minute. Other scripts and wrong scheduled slots are ignored. If the one-minute account-wide result reaches 1,000 rows, or returns duplicates/mismatches, the gate fails closed. The fallback is not used for the 24-hour completeness windows and is not a broad Observability scan.
+- Added offline tests for successful exact-slot recovery and the 1,000-row cap. The 96/96 requirement, CPU thresholds, D1/Free reserves and all other release gates remain unchanged.
