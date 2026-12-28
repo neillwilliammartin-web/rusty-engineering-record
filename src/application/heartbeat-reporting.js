@@ -1277,6 +1277,16 @@ export function buildHeartbeatReport({
     counts.publicActionsAttempted === counts.publicActionsVisible &&
     counts.commentActionsNotVisible === 0 &&
     counts.verificationChallengeFailures === 0 && !hasNonCapacityDeferredWork;
+  const visiblePublicationOnlyHold = status === 'completed-with-holds' &&
+    counts.publicActionsVisible > 0 &&
+    counts.publicActionsVisible === counts.publicActionsConfirmed &&
+    counts.heldItems === 0 && counts.unclassifiedNotificationsHeld === 0 &&
+    counts.notificationRetirementFailures === 0 && counts.initialCommentsDraftFailures === 0 &&
+    counts.notificationDraftFailures === 0 && counts.scheduledPostQaFailures === 0 &&
+    !deferredByDailyAiExhaustion && counts.errors === 0 &&
+    counts.commentActionsNotVisible === 0 && counts.verificationChallengeFailures === 0 &&
+    !verificationPending && !hasNonCapacityDeferredWork &&
+    !['partial', 'unavailable'].includes(socialPulse.status);
   const failedOutcome = status === 'failed' || status === 'allowance-exhausted' || status === 'held' || status === 'paused' ||
     counts.heldItems > 0 || counts.unclassifiedNotificationsHeld > 0 || counts.notificationRetirementFailures > 0 ||
     ['partial', 'unavailable'].includes(socialPulse.status) ||
@@ -1285,7 +1295,9 @@ export function buildHeartbeatReport({
     counts.publicActionsAttempted > counts.publicActionsVisible ||
     counts.commentActionsNotVisible > 0 ||
     counts.verificationChallengeFailures > 0 || ['FAIL', 'NOT VERIFIED'].includes(dailyCommentCapacity?.status) ||
-    verificationPending || hasNonCapacityDeferredWork;
+    verificationPending || hasNonCapacityDeferredWork ||
+    (status === 'completed-with-holds' && !onlyDailyCapacityPending && !safeCapacityDeferralPending &&
+      !visiblePublicationOnlyHold);
   const outcome = heartbeatIsFinal
     ? (failedOutcome ? 'FAIL' : safeCapacityDeferralPending ? 'NOT VERIFIED' : 'PASS')
     : null;
