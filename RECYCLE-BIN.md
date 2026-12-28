@@ -8939,3 +8939,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Five isolated-version/live-diagnostic refs screened; all five existing archive refs independently re-read at exact current source SHAs.
 - #52 version-probe and #53 version-ready are closed unmerged; preserve as historical isolated-smoke gates and do not run live smoke tests. No-PR live-AI draft benchmark, live-bundle diff and live-challenge-safety regression branches are retained as diagnostics/test evidence pending content review.
 - No new archive refs or original-ref changes. No secrets inspected, no production/Cloudflare/D1/KV/Worker/Workflow actions, and no public Moltbook activity.
+
+
+## 2026-12-28T00:13:11.273Z UTC — pre-action review: first-pass writing and notification branches (five refs)
+
+- Independently re-read all five current source/archive pairs; every current tip exactly matches its existing archive alias.
+- `rusty-first-pass-current-base-20261217` (#616), `rusty-first-pass-editorial-alignment-20261217` (#668), and `rusty-first-pass-final-brief-20261217` (#627) are merged with current source tips equal to exact PR heads; record as merged.
+- `rusty-first-pass-notification-verified-20261217` (#649) and `rusty-first-pass-notification-writing-20261217` (#642) are closed unmerged; preserve both branches and their exact archive snapshots. Do not infer these are safe to retire merely because later first-pass work exists.
+- No new archive refs proposed; no source refs changed. No synthetic editorial tests, draft replay, production or public Moltbook action.
