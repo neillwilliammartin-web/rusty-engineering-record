@@ -1,3 +1,11 @@
+## 2026-12-28T23:36:11Z UTC — pre-change audit: Profile B discovery retry consumed a protected source slot
+
+- Inspected the exact 12:45 Profile B source-step outputs. The seven-source plan was: posts:new, posts:hot, posts:rising, two selected submolts, broad search, and agent-improvement search. The first six source work units completed except the final agent-improvement search, which was deferred because the research-discovery lane had already reached 7/7.
+- The budget snapshots show posts:new used 1 request, posts:hot brought usage to 2, posts:rising brought usage from 2 to 4, the two submolts brought it to 6, and broad search brought it to 7. Thus one transient GET retry consumed the slot reserved for the final protected source. The deferred source returned no durable posts checkpoint, so the workflow correctly stopped the scan before finalization; no discussion candidate could be built from the six completed sources.
+- The read client currently retries transient GET failures up to three times and can switch public hosts. That is generally useful, but it violates the per-source budget assumption for Profile B's seven protected discovery reads.
+- Planned repair: add explicit single-attempt GET methods for public post-feed and search discovery; use them only for Profile B's protected discovery sources. Keep existing retry behaviour for other read paths and Profile A. Preserve the one explicitly reserved optional fallback for the final Profile B submolt only when the protected request is proven not sent and the optional lane is available. Do not increase the seven-request discovery lane, borrow the optional lane for thread reads, or increase the three fresh-thread read limit.
+- No live request, public write, challenge replay, heartbeat trigger, D1/KV mutation, Worker/Workflow/Cron change, secret or model change was performed.
+
 ## 2026-12-28T23:57:10Z UTC — post-change audit: stale visible comment recovery fixture corrected
 
 - Updated the stale-comment recovery regression to provide explicit `threadListed:true` evidence for the exact comment. It now asserts that a genuinely public comment with no green badge is reconciled as visible, its job completes, the stale lease releases, and no public write is repeated.
