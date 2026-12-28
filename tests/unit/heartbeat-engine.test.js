@@ -4594,11 +4594,12 @@ test('one held joined-thread recovery consumes at most the dedicated two-request
   h.storage.listPublicActionStatesForJobs = async ids => ids.map(jobId => ({
     jobId, intent: intents.get(jobId) ?? null, outcome: outcomes.get(jobId) ?? null
   }));
+  h.storage.listOpenJobs = async () => jobs;
   h.storage.getCommunityActionReservation = async key => ({
-    idempotencyKey: key, actionType: 'thread-participation', status: 'reserved', amount: 1
+    idempotencyKey: key, actionType: 'thread-participation', status: 'pending', amount: 1
   });
   h.storage.reserveCommunityAction = async ({ idempotencyKey }) => ({
-    ok: true, reused: true, reservation: { idempotencyKey, status: 'reserved' }
+    ok: true, reused: true, reservation: { idempotencyKey, status: 'pending' }
   });
   h.storage.markCommunityActionUncertain = async () => true;
   h.storage.settleCommunityAction = async () => true;
@@ -5811,6 +5812,7 @@ test('completed uncertain joined-discussion jobs are reconciled by public readba
     intent: jobId === id ? intent : null,
     outcome: jobId === id ? h.storage.outcomes.find(item => item.actionId === jobId) ?? null : null
   }));
+  h.storage.listOpenJobs = async () => [completed];
   h.storage.reserveCommunityAction = async () => ({ ok: true, reservation, reused: true });
   h.storage.markCommunityActionUncertain = async () => true;
   h.storage.settleCommunityAction = async () => { settlements += 1; return true; };
