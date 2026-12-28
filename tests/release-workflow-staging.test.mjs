@@ -356,6 +356,8 @@ test('controlled production release contains no CPU profiling or CPU acceptance 
   assert.doesNotMatch(releaseWorkflow, /rusty-candidate-offline-cpu-profile/);
   assert.match(releaseWorkflow, /RUSTY_SKIP_CPU_CHECKS: "1"/);
   assert.match(cloudflareFreeReserveCli, /skipCpuChecks: process\.env\.RUSTY_SKIP_CPU_CHECKS === '1'/);
+  assert.match(sourceCiWorkflow, /cpu_profile_events != \{"workflow_dispatch"\}/);
+  assert.doesNotMatch(sourceCiWorkflow, /Production release must call the reusable offline CPU profile workflow/);
   assert.match(d1ReserveCli, /ACCOUNT_FREE_RESERVE_QUERY/);
   assert.match(d1ReserveCli, /if \(skipCpuChecks\) return/);
   assert.doesNotMatch(releaseWorkflow, /CPU p95|CPU max|96\/96 natural Cron completeness/);
