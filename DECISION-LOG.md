@@ -1890,3 +1890,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - PR #1505 changes only the Cloudflare release-gate script, its offline tests and the decision log; the Worker runtime source/bundle is unchanged. The offline CPU-profile workflow's PR path filter did not include the release-reserve script/test, so it did not run on this exact PR head.
 - Decision: add those two paths to the existing offline CPU-profile workflow trigger. This ensures future release-reserve gate changes receive the same credential-free, offline-only profile before merge. No production workflow/deploy logic, resource limits or Worker source changes.
 - This adds no new runner type, secret, Cloudflare request or production action. Exact PR head will be revalidated after the trigger change.
+
+
+## 2026-12-28T01:19:10Z — verify PR head synchronization after candidate workflow update
+
+- The branch ref readback confirmed commit `a939d9044e6cf27ee9881a531f0450a7e09101be`, but GitHub's pull-request head ref still exposed the previous `8432eddbefddea71571765ab091af48eaf96ba56`. No merge or deployment was attempted against the stale PR head.
+- Push the next audit-only update through the repository contents API on this same branch, then re-read the ordinary branch ref, `refs/pull/1505/head`, PR files and Actions runs. Continue only if all report the same exact tip and the offline CPU-profile workflow is triggered for that tip.
