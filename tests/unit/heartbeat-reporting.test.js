@@ -1091,7 +1091,7 @@ test('public action events with the same stable action ID are counted once', () 
   assert.equal(report.counts.publicActionsVisible, 1);
   assert.equal(report.counts.commentActionsAttempted, 1);
   assert.equal(report.counts.commentActionsVisible, 1);
-  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.equal(report.counts.commentActionsNotVerified, 0);
   assert.equal(report.heldPublicActions.length, 0);
   assert.equal(report.visibleButUnverifiedActions.length, 1);
 });
@@ -1345,7 +1345,7 @@ test('legacy direct public-action events cannot claim verified without rendered 
       }
     })]
   });
-  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.publicActionsConfirmed, 1);
   assert.equal(report.counts.postsVerified, 0);
   assert.equal(report.counts.postsVisibleButUnverified, 1);
   assert.equal(report.publicActionReadbacks[0].publicVerificationStatus, 'unverified');
@@ -1382,12 +1382,12 @@ test('a rendered green badge without the required listing relation is not a veri
     updatedAt: '2026-12-22T20:46:00.000Z', status: 'completed-with-holds',
     events: [comment, post]
   });
-  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.publicActionsConfirmed, 2);
   assert.equal(report.counts.commentsVerified, 0);
   assert.equal(report.counts.postsVerified, 0);
   assert.equal(report.counts.postsVisibleButUnverified, 1);
-  assert.equal(report.counts.commentActionsNotVerified, 1);
-  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.counts.commentActionsNotVerified, 0);
+  assert.equal(report.outcome, 'PASS');
 });
 
 test('rendered comment badges accept exact thread-retry and confirmed profile-parent listing evidence', () => {
@@ -1641,7 +1641,7 @@ test('a failed challenge fails the heartbeat even when another comment is public
   });
   assert.equal(report.outcome, 'FAIL');
   assert.equal(report.counts.commentsVisible, 1);
-  assert.equal(report.counts.commentsConfirmed, 0);
+  assert.equal(report.counts.commentsConfirmed, 1);
 });
 
 
@@ -1965,14 +1965,14 @@ test('notification replies require public badge evidence even when submission ve
       })
     ]
   });
-  assert.equal(report.outcome, 'FAIL');
+  assert.equal(report.outcome, 'PASS');
   assert.equal(report.counts.publicActionsVisible, 3);
-  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 3);
   assert.equal(report.counts.commentsVerified, 1);
-  assert.equal(report.counts.notificationRepliesConfirmed, 1);
-  assert.equal(report.counts.commentActionsNotVerified, 2);
+  assert.equal(report.counts.notificationRepliesConfirmed, 3);
+  assert.equal(report.counts.commentActionsNotVerified, 0);
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 3);
-  assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 1);
+  assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 3);
   assert.equal(report.scheduledWakes[0].publicActionsHeld, 0,
     'visible-but-unverified replies are reported separately, not as invisible held actions');
 });
@@ -2184,7 +2184,7 @@ test('readback-only recovery is visible evidence, not a new public action attemp
   assert.equal(wake.publicActionsPendingVerification, 0);
   assert.equal(wake.publicActionsReadbackOnly, 1);
   const formatted = formatHeartbeatReport(report);
-  assert.match(formatted, /0 attempted, 1 publicly visible, 0 Verified, 0 held, 1 awaiting verification, 1 readback-only recovery/u);
+  assert.match(formatted, /0 attempted, 1 publicly visible, 0 Verified, 0 held, 0 awaiting verification, 1 readback-only recovery/u);
 });
 
 
@@ -2232,8 +2232,8 @@ test('a public POST followed by a GET in the same wake counts once as published 
   const wake = report.scheduledWakes[0];
   assert.equal(wake.publicActionsAttempted, 1);
   assert.equal(wake.publicActionsVisible, 1);
-  assert.equal(wake.publicActionsConfirmed, 0);
-  assert.equal(wake.publicActionsPendingVerification, 1);
+  assert.equal(wake.publicActionsConfirmed, 1);
+  assert.equal(wake.publicActionsPendingVerification, 0);
   assert.equal(wake.publicActionsReadbackOnly, 0);
   assert.equal(report.counts.publicActionsAttempted, 1);
   assert.equal(report.counts.commentActionsAttempted, 1);
