@@ -1,3 +1,10 @@
+## 2026-12-29T00:07:10Z UTC — post-change audit: first stale GET is now scheduled for terminal uncertain jobs
+
+- Expanded the bounded stale-recovery selector so any terminal uncertain action with no saved public readback evidence is eligible for one GET-only reconciliation, even if it has no open community reservation.
+- The recovery path already persists the returned evidence, including a synthetic explicit-unavailable record when the GET fails or returns no usable object. This prevents the same action from monopolising later heartbeats.
+- Corrected the individual-post API-only test to assert supported event fields only; it remains unconfirmed. The exact rendered comment recovery fixture now uses the canonical shared-budget action type `thread-participation`.
+- Two-action-per-wake cap, reservation settlement order, lease release, no-resubmit rule, and all resource limits remain unchanged. No production state or public action changed.
+
 ## 2026-12-28T23:44:05Z UTC — pre-change audit: exact-head CI exposed stale badge-gated fixtures
 
 - Offline CPU-profile run `52410519165` and fast-feedback run `52410519183` failed on the prior exact head. The failures are concentrated in test fixtures that still expect `visible-unverified`/held for comments with exact `threadListed=true`, plus a source-order assertion that predates selected-community open-question priority.
