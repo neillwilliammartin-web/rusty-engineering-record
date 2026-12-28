@@ -737,7 +737,7 @@ test('accepts the implied second-claw subject in a scalar total-force question',
 });
 
 test('solves an OCR-noisy explicit second-claw addition on the first pass without a model retry', async () => {
-  const challengeText = 'One lobster claw exerts twenty five newtons and the other claw adds thirty three newtons. What is the total force?';
+  const challengeText = String.raw`One lobster claw eXxErTtSs tWeNtY fIiV/e NoOtOnS~ and tHe/ oThEr- clAw }aDdS tHrEeTy- tHrEe NooToNs|. What's the total force?`;
   let aiCalls = 0;
   let submissions = 0;
   const solver = createWorkersAiChallengeSolver({
