@@ -1,3 +1,12 @@
+## 2026-12-29T00:09:10Z UTC — pre-change audit: separate comment publication from badge identity
+
+- The latest CPU-profile run found three legacy assertions in `community-action-executor.test.js` that still expect the former badge-gated states:
+  1. A rendered badge with no exact thread/profile-parent listing is only sufficient if its comment ID matches the returned remote comment ID. The current fixture accidentally supplies a matching ID, making it an exact rendered card and therefore public visibility evidence. Change the fixture to a mismatched/absent ID to test the true page-only-badge case.
+  2. A badge for a different comment ID on an otherwise exact thread-listed comment must not verify the comment, but the exact thread listing still proves publication. Expect `publicReadback:'visible'` and separate `publicVerificationStatus:'unverified'`.
+  3. A publicly listed thread comment without a green badge is publication success; expect `publicReadback:'visible'`, not the obsolete `visible-unverified` transport state.
+- The executor currently copies `readback.verificationStatus` directly into `publicVerificationStatus`, which can incorrectly mark a mismatched badge as verified. Compute verified status only when the exact rendered badge is green and its comment ID matches the exact remote comment ID; otherwise visible comments remain published but unverified.
+- No production state or public action changed.
+
 ## 2026-12-29T00:16:08Z UTC — terminal uncertain stale recovery regression added
 
 - Updated the API-only stale-post regression to use a terminal `held` job with an uncertain saved outcome but no saved public-readback evidence and no community reservation.
