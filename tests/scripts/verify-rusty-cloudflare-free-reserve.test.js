@@ -1665,6 +1665,47 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
 });
 
 
+test('production release reserve query performs no CPU analytics requests', async () => {
+  const graphqlBodies = [];
+  const fetchImpl = async (url, options = {}) => {
+    const urlText = String(url);
+    if (urlText.endsWith('/graphql')) {
+      const body = JSON.parse(options.body);
+      graphqlBodies.push(body);
+      return new Response(JSON.stringify({
+        errors: [],
+        data: { viewer: { accounts: [{
+          aiInferenceAdaptiveGroups: [{ sum: { totalNeurons: 123 } }],
+          workersInvocationsAdaptive: [{ sum: { requests: 456 } }]
+        }] } }
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (urlText.endsWith('/settings')) {
+      return new Response(JSON.stringify(workerSettingsResponse('standard', { cpu_ms: 30 })), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    if (urlText.includes('/workflows?per_page=100')) {
+      return new Response(JSON.stringify(workflowResponse()), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    throw new Error('unexpected Cloudflare request: ' + urlText);
+  };
+  const result = await runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl,
+    now: new Date('2026-12-22T02:30:00.000Z'),
+    skipCpuChecks: true
+  });
+  assert.equal(graphqlBodies.length, 1);
+  assert.doesNotMatch(graphqlBodies[0].query, /workersInvocationsScheduled|cpuTime|rustyWorkflowEvents/u);
+  assert.equal(result.accountWideWorkersAiNeurons, 123);
+  assert.equal(result.accountWideWorkersRequests, 456);
+  assert.equal(result.scheduledCpuSampleCount, null);
+});
+
 test('partitions scheduled Cron CPU history and retries only empty exact targeted reads', async () => {
   const now = new Date('2026-12-27T08:50:00.000Z');
   const cpuStart = '2026-12-25T08:40:00Z';
