@@ -1896,3 +1896,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 - The branch ref readback confirmed commit `a939d9044e6cf27ee9881a531f0450a7e09101be`, but GitHub's pull-request head ref still exposed the previous `8432eddbefddea71571765ab091af48eaf96ba56`. No merge or deployment was attempted against the stale PR head.
 - Push the next audit-only update through the repository contents API on this same branch, then re-read the ordinary branch ref, `refs/pull/1505/head`, PR files and Actions runs. Continue only if all report the same exact tip and the offline CPU-profile workflow is triggered for that tip.
+
+
+## 2026-12-28T01:19:52.971Z — replace stale PR head reference without creating parallel candidates
+
+- The PR branch's Git ref advanced through the Git data API, but GitHub's immutable `refs/pull/1505/head` and PR file list remained pinned to the earlier SHA. A subsequent contents-API commit also advanced the branch but did not synchronize the PR head ref. No merge was attempted against either stale PR snapshot.
+- Decision: preserve all commits and original refs; create a fresh candidate branch from the verified current commit and open one replacement PR after closing stale PR #1505. This is repository-reference housekeeping only; no code, thresholds, release workflow or production state changes.
+- The replacement PR will include the nested `source.heartbeatId` filter, the offline read-budget regression, the CPU-profile path trigger and all audit entries. Only the replacement PR may remain open. Verify its exact PR head ref and CI before any merge.
