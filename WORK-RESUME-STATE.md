@@ -1,4 +1,13 @@
-# Current resume checkpoint — 2026-12-28T02:29:20Z
+# Current resume checkpoint — 2026-12-28T02:31:31.655Z
+
+- PR #1529 merged. Release #745 passed exact-head Source CI, first-pass writing, fast feedback, offline CPU profile, artifact/proof checks, dry-runs, no-write/migration checks and D1 Free reserve, but failed closed at scheduled CPU completeness.
+- The GitHub Actions path still returns 47/48; all three bounded exact-minute reads (scheduledDatetime, datetime fallback without server-side scriptName, scheduledDatetime) returned 0 Rusty rows. Responses were `DYNAMIC` with no cache age.
+- Independent Cloudflare connector GraphQL, using the same account ID and exact one-minute datetime filter without scriptName, returned the actual successful Rusty record at 2026-12-27T07:45:46Z (4,576 µs; Cron 15,45 * * * *). This is diagnostic only; never substitute it into the release artifact.
+- Root cause remains unresolved. Next practical check: verify the GitHub Actions `CLOUDFLARE_API_TOKEN` has account-scoped `Account Analytics Read` for this account and retains every existing deploy permission. Do not expose or paste the token. The available GitHub connection cannot read or update Actions secrets.
+- Production remains Worker v479 / 100% traffic. No Worker upload, staging, Workflow/binding/Cron change, traffic change, D1/KV write/migration, manual dispatch, synthetic heartbeat or public Moltbook action occurred.
+- Keep 96/96 natural Cron slots, strict current-version CPU below 10 ms, three targeted attempts 20 seconds apart, cache-bypass headers, Free/D1 reserves and all release safeguards. Resume controlled deployment only after the secret/authentication-path discrepancy is resolved.
+
+---
 
 - Release #745 passed all source/artifact/dry-run/D1 Free reserve checks and offline CPU profile, but failed closed at 47/48 scheduled Cron records. Attempts 1 and 3 exact scheduledDatetime returned 0; attempt 2 one-minute datetime fallback without scriptName also returned 0. All responses were DYNAMIC/no age. No upload, staging, Workflow mutation or traffic promotion.
 - Production remains v479 / 100%. No D1/KV write/migration, Worker upload, Cron/Workflow change or public Moltbook action occurred.
