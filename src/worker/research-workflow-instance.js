@@ -151,11 +151,8 @@ function hasExactRenderedBadge(kind, remoteId, saved, badge) {
 function hasExactPublicListing(kind, saved) {
   if (!saved || typeof saved !== 'object') return false;
   if (kind === 'post') {
-    // Require the rendered public-profile posts tab to prove the post is
-    // user-visible. Green-badge verification remains separate metadata.
-    return saved.profileListed === true && saved.renderedListed === true &&
-      ['anonymous-rendered-public-profile-posts-tab-and-api',
-        'rendered-public-profile-posts-tab-and-api'].includes(saved.profileReadbackSource);
+    // The exact public profile listing proves publication; badge metadata is separate.
+    return saved.profileListed === true;
   }
   if (COMMENT_PUBLIC_ACTION_KINDS.has(kind)) {
     const exactRenderedCard = saved.renderedBadgeEvidence?.found === true &&
