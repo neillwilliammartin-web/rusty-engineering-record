@@ -1,3 +1,14 @@
+## 2026-12-28T23:11:55.667Z UTC — exact-head CPU-profile regression findings; reporting distinction repair planned
+
+- **CI evidence:** first-pass writing and offline challenge regression checks passed. The CPU-profile workflow ran the reporting regression tests and failed on stale badge-as-publication expectations plus one real metric distinction.
+- **Confirmed stale expectations:** scheduled-wake `publicActionsConfirmed` now means exact public visibility (published), so the fixture with two visible actions must expect 2, not 0. Visible-without-badge actions are no longer publication-pending; badge metadata should be tracked separately.
+- **Confirmed reporting defect:** `postsVerified` currently counts `confirmed()` (public visibility) rather than `verificationConfirmed()` (exact rendered badge proof). That conflates publication success with challenge/badge verification and must be corrected; `postsConfirmed` remains the publication-success count.
+- **Decision:** add an independent per-action `verificationConfirmed` aggregation flag; count badge metadata pending as visible but not verification-confirmed; make `postsVerified` use exact rendered proof only. Update only the affected test assertions and descriptions. Do not reintroduce a badge publication gate.
+- **No production changes:** candidate source/test only; no live requests, database writes, synthetic heartbeats, or release.
+- **Next:** patch `src/application/heartbeat-reporting.js` and the exact reporting regressions, then wait for full source CI, fast PR feedback and CPU profile on the new exact head.
+
+---
+
 ## 2026-12-28T23:10:29.070Z UTC — consolidated comment throughput finding added to the single candidate
 
 - **Evidence:** natural Profile B 17:45 and Profile A 22:15 heartbeat Workflow steps both had `authoritative-readback` limit 7, used 3, remaining 4, then deferred the next eligible comment before POST with `minimum-immediate-readback-reserve-unavailable`.
