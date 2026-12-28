@@ -1,3 +1,19 @@
+## 2026-12-28T01:20:02Z UTC — repair exact 48-hour Cron CPU query; release #739 stopped before upload
+
+**Production baseline remains unchanged:** Worker `rusty-moltbook-live` v479, version `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8`, deployment `a88aeabd-1398-4ce9-a708-3793adf375f2`, 100% traffic. Cron remains exactly `15,45 * * * *`. Controlled release #739 failed at the 48-hour scheduled CPU evidence gate before any candidate upload, staging promotion, Workflow change or traffic change.
+
+**Root cause:** the release verifier's dedicated `workersInvocationsScheduled` GraphQL query filtered `datetime_geq/lt` (analytics record/ingestion time) rather than `scheduledDatetime_geq/lt` (the actual Cron scheduled time). This falsely left the 2026-12-27 07:45 slot missing at 47/48.
+
+**Exact recovery evidence:** a read-only GraphQL query using `scheduledDatetime_geq/lt` returned the real 07:45 row: scheduledDatetime `2026-12-27T07:45:46.000Z`, `rusty-moltbook-live`, Cron `15,45 * * * *`, status `success`, CPU 4,576 µs (4.576 ms). The complete 48-hour query using the same correct field returned 48/48 in each 24-hour partition, 96/96 total, no duplicate/missing slots, and combined Cron CPU p95 **8.6845 ms**, below the protected 10 ms p95 target. Two individual samples are above 10 ms (11.584 ms and 10.082 ms); the approved gate is p95, not a per-sample maximum.
+
+**Release-gate repair:** the candidate changes both the 48-hour and exact one-minute targeted GraphQL filters to `scheduledDatetime_geq/lt`. It preserves exact scheduled-minute matching, chronological ordering, the original 48/48-per-partition and 96/96-total requirements, and up to three zero-match targeted reads 20 seconds apart. If all three exact scheduledDatetime reads return zero, the release fails closed.
+
+**No broad Observability fallback:** release #739's fallback scanned 2,538,969 rows / 53,771,404 bytes and exceeded its 1,250,000-row / 50,000,000-byte guard. Further exact-filter diagnostics also scanned millions of rows, so no more Workers Observability queries will be made for this slot. The candidate removes that fallback entirely; it does not raise the read budget or relax CPU/completeness gates.
+
+D1 Free preflight at 01:08:46Z passed: 10 databases, 97,070 rows read, 1,082 rows written, 151,715,840 bytes account storage and 138,076,160 bytes largest database. No D1 migration or production D1 write occurred.
+
+This is a release-verifier/test/marker-only candidate; it does not change Worker runtime source, model, secrets, bindings, Cron or public-action behaviour. It must pass exact-head Source CI, first-pass writing, offline verification and CPU profiling, then the owner-merged controlled release workflow must independently repeat all Free/D1 reserve, exact 96-slot CPU p95, no-write/migration, idle-window, immutable-artifact, unchanged-Cron and final 100%-traffic checks. No manual dispatch, direct Worker upload or gate bypass.
+
 ## 2026-12-27T15:36:12.245Z UTC — PR #1503 now carries the consolidated first-pass/no-backlog runtime repair
 
 - Correction to the earlier marker-only descriptions below: PR #1503 now includes the actual runtime source and regression tests, in addition to this release marker. It is not a marker-only change.

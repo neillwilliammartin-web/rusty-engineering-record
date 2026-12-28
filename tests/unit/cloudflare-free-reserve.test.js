@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   evaluateCloudflareFreeReserve,
+  SCHEDULED_CPU_ANALYTICS_QUERY,
   FREE_PLAN_LIMITS,
   KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES,
   verifyHistoricalWorkflowInstance
@@ -232,6 +233,27 @@ test('account-wide Free reserve reports 49 work requests plus one telemetry requ
   assert.equal(result.subrequestHeadroomPerInstance, 0);
   assert.equal(result.scheduledCpuBaselineOnly, true);
   assert.equal(result.workerInvocationCpuBaselineOnly, true);
+});
+
+test('scheduled CPU analytics filters on scheduledDatetime rather than ingestion datetime', () => {
+  assert.match(SCHEDULED_CPU_ANALYTICS_QUERY, /scheduledDatetime_geq:\s*\$cpuStart/u);
+  assert.match(SCHEDULED_CPU_ANALYTICS_QUERY, /scheduledDatetime_lt:\s*\$cpuUntil/u);
+  assert.doesNotMatch(SCHEDULED_CPU_ANALYTICS_QUERY, /\n\s*datetime_geq:/u);
+  assert.doesNotMatch(SCHEDULED_CPU_ANALYTICS_QUERY, /\n\s*datetime_lt:/u);
+});
+
+test('scheduled CPU baseline matches the exact scheduled minute when invocation time is offset', () => {
+  const data = fixture();
+  const rows = data.graphqlResponse.data.viewer.accounts[0].workersInvocationsScheduled;
+  const row = rows.find(item => item.scheduledDatetime === '2026-12-20T07:45:00.000Z');
+  assert.ok(row, 'fixture must contain the 07:45 natural Cron slot');
+  row.scheduledDatetime = '2026-12-20T07:45:46.000Z';
+  row.datetime = '2026-12-20T07:45:49.000Z';
+
+  const result = evaluateCloudflareFreeReserve(data);
+  assert.equal(result.scheduledCpuBaselineSampleCount, 96);
+  assert.equal(result.scheduledCpuP95Ms, 1);
+  assert.equal(result.scheduledCpuTargetMet, true);
 });
 
 test('account-wide Workers AI usage at the protected ceiling fails closed', () => {

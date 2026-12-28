@@ -1,3 +1,19 @@
+# Current resume checkpoint — 2026-12-28T01:21:28Z
+
+## Active release-gate repair
+
+- PR #1504 was owner-merged into `rusty-production-release-20261211` as `6548597b6695eaf434993d325c748669b55c6cc8`. It contains the first-pass writing, public readback, expired scheduled-post and bounded notification-reply queue repairs. Exact-head Source CI, first-pass writing, fast feedback, offline verification and CPU profile all passed.
+- Controlled release run #739 failed at the 48-hour Cron CPU gate before any Worker upload/staging/promotion. The exact reason was a wrong GraphQL filter: the scheduled CPU query used `datetime_geq/lt` instead of `scheduledDatetime_geq/lt`.
+- Exact scheduledDatetime GraphQL verification recovered 48/48 natural slots in each 24-hour partition (96/96 total), with no duplicates. Combined Cron CPU p95 is 8.6845 ms, below the 10 ms target. The previously missing 07:45 row is a successful exact Cron record at `2026-12-27T07:45:46Z`, 4.576 ms CPU. Two individual samples exceed 10 ms; p95 remains below the approved threshold.
+- Release run #739's Workers Observability fallback exceeded its read budget (2,538,969 rows / 53,771,404 bytes). Further exact-filter diagnostics also scanned millions of rows. Do not repeat those queries or increase the read budget. The new candidate removes the Observability fallback completely; after three exact scheduledDatetime GraphQL lookups with 20-second spacing, zero results fail closed.
+- Current candidate branch: `fix/rusty-scheduled-cpu-analytics-filter-20261228`. It changes only the release verifier, its regression tests, release marker and audit/checkpoint docs; it does not change Worker runtime source.
+- D1 Free preflight at 01:08:46Z passed: 10 DBs, 97,070 reads, 1,082 writes, 151,715,840 bytes account storage, 138,076,160 bytes largest DB.
+- Production independently read back unchanged: Worker v479, version `b75dd955-5dd4-4c11-a63c-b98dedd2f7e8`, deployment `a88aeabd-1398-4ce9-a708-3793adf375f2`, 100% traffic; Cron `15,45 * * * *`. No candidate upload, Workflow change, traffic change, D1/KV write or migration occurred in failed run #739.
+- Next: finish exact-head Source CI, first-pass writing, fast feedback, offline verification and CPU profile on this new branch; open one PR to the release branch; owner-merge only after all checks pass. The controlled release workflow must independently recheck Free/D1 reserves, 96/96 scheduled CPU p95, no-write/migration, idle/Cron gap, immutable artifact and final 100% Worker/binding/Cron readback. Do not bypass any failed gate.
+- No synthetic/manual heartbeat, challenge replay, public test write, Worker restart/pause, secret movement, paid service or Barry Onions changes.
+
+---
+
 ## 2026-12-27T01:34:10Z — resume from v459 production release
 
 - Production Worker v459 is live at 100%: version `ad17592f-fb70-4820-8c32-6ee567b5ca70`; deployment `976f72cf-0c3d-40ea-85de-6ba8c4b150dc`; bundle SHA-256 `ec7ba0e6c641482e10b2546ff329714db1d2b819bb98234e97ee4c2e40580925`; index.js SHA-256 `16fc09b8d2bd4fb45a1ddd1e8fcad94c4032e77d675c365b40f127e27af3d694`.
