@@ -8877,3 +8877,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Recorded `rusty-draft-failure-persistence-v2` as the exact merged integration commit for #621; recorded #103 live editorial gate and #675 error reporting as merged/exact.
 - Preserved #97 editorial 9/10 branch because its current source tip has eight unique commits beyond the merged PR head. Preserved #210 editorial prompt recovery as closed unmerged.
 - All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No benchmark, draft replay, production or public Moltbook action.
+
+
+## 2026-12-28T00:08:19.836Z UTC — root-level `rusty-` branch audit, batch 21 (5 branches)
+
+- Five inbox/initial-discussion/budget-telemetry refs screened; all five existing archive refs independently re-read at exact current source SHAs.
+- #19 inbox-per-wake, #206 inbox-retry diagnostics and #896 internal action-budget telemetry are merged; each source tip equals exact PR head/archive. #853 initial-discussion first-pass is closed unmerged; preserve. #623 initial-draft prompt alignment is closed unmerged; current source tip `bc0479c4d23962e0c2044beff0eaae93de5b6635` is three commits beyond PR head `adc0e6b51c44c10c7f5fac5588085471d71f80d2`, changing writing-service and research-cycle code; retain unique tail.
+- First register update encountered a 409 concurrent edit; refetched current file and appended this entry without replacing the intervening content.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
