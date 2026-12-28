@@ -1792,3 +1792,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: derive the London slot date from `scheduledAt` first, then from the existing slot key, source ID or job ID. Expire only stale queued/deferred or designated held work that has no saved public-action intent. If an intent exists, preserve the job and its evidence for GET-only reconciliation; never redraft or resubmit it.
 - Added regression coverage for a previous-day legacy job without a slot-key payload and changed the saved-intent regression to use that same legacy shape.
 - Offline candidate change only. Production remains Worker v479 at 100% traffic; no live Worker, Workflow, D1/KV, Cron or Moltbook operation was changed.
+
+## 2026-12-28T01:00:21Z — guard legacy first-pass expiry from missing slot keys
+
+- Review of the new legacy scheduled-post expiry path found the older first-pass editorial-rejection branch still assumed `payload.postSlotKey` existed before looking up a saved draft. A legacy job with a prior editorial rejection and no slot key could therefore call the draft repository with `undefined` and skip the new date-based expiry path.
+- Decision: run that editorial-rejection lookup only when a valid slot key exists. For a legacy job without one, continue to derive the original London slot date from `scheduledAt`, `sourceId` or the durable job ID, then expire only if it is previous-day and has no saved public-action intent. Preserve the saved-intent GET-only path.
+- Add an offline regression that fails if the draft repository is called with a missing slot key and confirms no public write or draft is created.
+- Candidate-only; no production state or public Moltbook activity changed.
