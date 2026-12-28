@@ -1,3 +1,13 @@
+# Current resume checkpoint — 2026-12-28T02:00:45.892Z
+
+- PR #1511 is merged. PR #1512 marker trigger merged as 692d82ae5b16bf003cd7f91b381ba0067392c3e6. Release #742 failed closed before upload because one 07:45 scheduled CPU record was missing from three GitHub Actions exact reads.
+- Cloudflare's documented deployments response is `.result.deployments`, and the first entry is the latest deployment. The release selector now uses that first entry and retains the exactly-one-100%-traffic requirement; a jq-backed regression checks first-entry selection and rejects split traffic.
+- Independent read-only Cloudflare GraphQL verification subsequently returned 48/48 scheduled Cron records in each 24-hour partition (96/96 total), including the 07:45:46Z row at 4.576 ms. Four natural samples after v479 activation were 4.146, 4.034, 3.897 and 3.688 ms; current-version p95/max 4.146 ms. These are diagnostic checks only; the controlled workflow must independently verify its own 96/96 and CPU evidence.
+- New candidate branch: `fix/rusty-latest-deployment-order-20261228`. Run exact-head Source CI, fast feedback, first-pass writing and offline CPU profile. Merge only when all required checks pass; the existing controlled release workflow must then independently re-run all production gates. No manual dispatch or direct upload.
+- Production remains Worker v479, version b75dd955-5dd4-4c11-a63c-b98dedd2f7e8, 100% traffic. No production D1/KV write/migration, Workflow mutation, Cron change, Worker upload, manual heartbeat or public Moltbook action occurred in release #742.
+
+---
+
 # Current resume checkpoint — 2026-12-28T01:59:18.048Z
 
 - PR #1511 merged: `54c01b453a6939a406fab659ab80c4e6a0c3d469`. PR #1512 marker-only owner-approved release trigger merged: `692d82ae5b16bf003cd7f91b381ba0067392c3e6`.
