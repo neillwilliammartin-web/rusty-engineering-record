@@ -1990,3 +1990,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Four post-v479-deployment natural Cron samples were independently read: 4.146, 4.034, 3.897 and 3.688 ms; current-version p95 and maximum are 4.146 ms, below the strict 10 ms threshold. Again, the controlled workflow must independently re-read and verify these samples.
 - Updated the release preflight to use Cloudflare's documented first list entry as the latest active deployment rather than sorting the first page. It still requires exactly one version at 100%, a valid version ID and timestamp. Added a jq-backed regression proving first-entry selection and fail-closed handling of split traffic.
 - This owner-approved marker PR triggers the existing controlled release workflow. No threshold, 96/96 completeness, retry count, read budget, Free reserve or other gate is relaxed. No production resource has been changed.
+
+
+## 2026-12-28T02:01:49Z — fix regression-test shell-quote parsing before merge
+
+- Exact-head Source CI for PR #1514 failed because the new jq regression test's JavaScript string literal used an invalid quote escape while locating the shell assignment. The failure is in the test harness only; the production workflow and selector are unchanged.
+- Replace the brittle assignment-string search with extraction anchored on `jq -cer '` / `jq -er '` and the following here-string marker. Re-run all exact-head checks. No merge or production action until all checks pass.
