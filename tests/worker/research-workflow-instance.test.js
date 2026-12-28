@@ -3748,6 +3748,10 @@ test('GET-only post readback recovery permits a bounded comment-only continuatio
   assert.equal(isReadbackRecoveryContinuationEligible({
     recoveredActionKind: 'ordinary-comment', readbackOnlyRecovery: true, publicWrites: 0
   }), false, 'unapproved recovery kinds must not gain the continuation');
+  assert.equal(isReadbackRecoveryContinuationEligible({
+    recoveredActionKind: 'notification-reply', safeNotificationReplyRecovery: true,
+    readbackOnlyRecovery: true, publicWrites: 0
+  }), true, 'a notification reply with its exact safe recovery receipt retains the existing bounded continuation');
 });
 
 test('public readback mismatch fields survive into heartbeat evidence', () => {
