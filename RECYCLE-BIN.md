@@ -8870,3 +8870,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - `rusty-editorial-9-of-10-20261212` (#97) is merged, but the current source tip is eight commits beyond its merged PR head, including workflow, writing-service, runtime-factory and replay-test changes. Preserve this unique tail; do not mark the whole branch merged.
 - `rusty-editorial-prompt-recovery-20261213` (#210) is closed unmerged; preserve.
 - No new archive refs proposed; no source refs changed. No benchmark, draft replay, production or public Moltbook action.
+
+
+## 2026-12-28T00:07:57.768Z UTC — post-action classification: draft persistence and editorial lineage
+
+- Recorded `rusty-draft-failure-persistence-v2` as the exact merged integration commit for #621; recorded #103 live editorial gate and #675 error reporting as merged/exact.
+- Preserved #97 editorial 9/10 branch because its current source tip has eight unique commits beyond the merged PR head. Preserved #210 editorial prompt recovery as closed unmerged.
+- All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No benchmark, draft replay, production or public Moltbook action.
