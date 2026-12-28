@@ -1,4 +1,11 @@
-# Current resume checkpoint — 2026-12-28T02:35:38.986Z
+# Current resume checkpoint — 2026-12-28T02:39:14.172Z
+
+- PR #1532 is the sole active candidate for the bounded 48-hour scheduledDatetime fallback. The corrected exact-head checks passed: 2,533 Source CI tests, isolated production/runtime dry-runs, exact-SHA offline proof, fast PR feedback, first-pass writing regression and offline CPU profile workflow.
+- The 48-hour attempt-2 range is `[affectedPartitionStart - 24 hours, affectedPartitionEnd)`. Attempts 1 and 3 remain exact one-minute scheduledDatetime reads. The runbook's earlier one-minute datetime/ingestion-time fallback is marked superseded.
+- Merge only after confirming all PR checks remain green. The controlled release must independently pass 96/96 natural Cron history, current-production CPU below 10 ms, Cloudflare Free/D1 reserve, and all existing artifact, no-write, staging, Workflow, binding, Cron and 100% traffic gates.
+- Production remains v479 / 100%. No Worker upload, staging activation, Workflow/Cron mutation, D1/KV write/migration or public Moltbook action has occurred.
+
+---
 
 - Release #745 failed closed at 47/48; the one-minute datetime fallback also returned zero. Production remains v479 / 100% with no upload, staging, Workflow mutation or traffic promotion.
 - New candidate branch `fix/rusty-48h-targeted-cron-cpu-recovery-20261228-v2`: attempt 1 and 3 remain exact one-minute scheduledDatetime queries; attempt 2 uses the same scheduledDatetime query over a bounded 48-hour window derived from the affected partition start minus 24 hours through partition end. It retains the exact Rusty Worker filter and local exact scheduledDatetime-minute matching.

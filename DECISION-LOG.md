@@ -2084,3 +2084,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - The 48-hour recovery range is derived from the affected 24-hour partition start minus 24 hours through that partition end. It is bounded to the adjacent history window and expected to contain at most the normal 96 scheduled Cron rows; the existing 1,000-row cap remains fail-closed.
 - The response is locally filtered to exact `rusty-moltbook-live` and exact `scheduledDatetime` minute. It must yield exactly one unique match. The 24-hour partitions, 96/96 requirement, three attempts, 20-second spacing, CPU acceptance, D1/Free reserves and no-Observability rule are unchanged. No raw telemetry, broad Observability query, additional request or release waiver is introduced.
 - Dedicated tests assert the attempt-2 48-hour bounds, exact scheduledDatetime filter, Worker filter, retry spacing and cap behaviour.
+
+
+## 2026-12-28T02:39:14.172Z — 48-hour scheduledDatetime fallback checks green
+
+- The corrected 48-hour fallback test now asserts the documented interval exactly: `[affectedPartitionStart - 24 hours, affectedPartitionEnd)`. The earlier failing expectation was a test-only off-by-one-day error; production query logic was already using the documented range.
+- Exact-head checks for the candidate passed: full Source CI (2,533 tests), isolated build dry-runs and offline proof, fast PR feedback, first-pass writing regression, and offline CPU profile workflow. The 96/96 and current-version CPU release gates have not yet run on the new candidate; they remain mandatory in the controlled release.
