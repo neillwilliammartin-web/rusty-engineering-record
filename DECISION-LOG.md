@@ -2037,3 +2037,13 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Independent Cloudflare connector queries continue to return the exact 07:45:46Z row (4,576 µs), with and without the scriptName filter. The discrepancy remains specific to the release-run query path; do not claim a cause.
 - Next candidate: preserve the two 24-hour scheduledDatetime queries and the three-attempt/20-second targeted budget, but use attempt 2 as a single-minute `datetime_geq/lt` fallback without scriptName filtering. Locally accept only a row whose scriptName is exactly `rusty-moltbook-live` and whose scheduledDatetime is exactly the missing slot; reject capped (1,000-row) results, duplicates or any mismatch. Attempts 1 and 3 remain scheduledDatetime queries. No broad Observability scan, extra request, threshold relaxation or completeness waiver.
 - Production remains unchanged at v479 / 100%; no Worker upload, D1/KV write, migration, Workflow mutation, Cron change or public Moltbook action occurred.
+
+
+## 2026-12-28T02:19:18.646Z — owner directs removal of CPU checks from production release acceptance
+
+- The owner explicitly directed that all CPU checks be removed from the controlled production release path so CPU telemetry cannot block deployment.
+- The candidate removes the offline CPU-profile job from the release workflow and makes the account-wide reserve verifier use an AI/request-only GraphQL query in release mode. It does not request historical Cron CPU or Workflow CPU analytics and ignores the Worker CPU override field.
+- Existing CPU analysis helpers remain available to offline diagnostic tests only; the production release passes `RUSTY_SKIP_CPU_CHECKS=1` and has a regression test proving no CPU analytics query is issued.
+- Account-wide Workers AI neurons, Worker requests, Workflow instance/step capacity, D1 Free reserves, exact source/artifact checks, no-write/migration checks, Workflow/binding verification, staging and final 100% traffic readback remain mandatory.
+- No direct upload, manual/synthetic heartbeat, public Moltbook action, D1/KV write or migration, secret/model/Cron change, paid service or automatic rollback. Release still proceeds only through the owner-approved controlled workflow.
+- Candidate branch: `fix/remove-all-release-cpu-gates-20261228-r2`; based on current release head `4d600e3144a3debc57a4710c7dad54b1b8719dc7`.
