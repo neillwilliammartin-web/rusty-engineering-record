@@ -1,3 +1,12 @@
+## 2026-12-28T23:57:53.847Z UTC — pre-change audit: update visible-but-unverified metric assertion
+
+- The latest offline CPU profile on source commit `f1a018a0bfacb70fcc816772accb4677dff36fe2` passed all but one test. The sole failure is an assertion in `tests/worker/research-workflow-instance.test.js` expecting `report.counts.commentActionsNotVerified === 2` for two comments that are now positively listed publicly.
+- Re-read `src/application/heartbeat-reporting.js`: `commentActionsNotVerified` intentionally excludes actions already proven publicly visible; the separate `visibleButUnverifiedActions` collection records published comments whose green-badge metadata is unverified. This is the correct separation and should not be weakened by changing the counter.
+- Update the regression to assert two entries in `report.visibleButUnverifiedActions` (and retain the existing public-visible count). No production logic change is required for this failure.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook content, secrets, model, budgets, manual heartbeat, challenge, merge or deployment changed.
+
+---
+
 ## 2026-12-28T23:57:08.623Z UTC — post-change audit: recovery and publication-status corrections
 
 - Updated `src/application/community-action-executor.js` in commit `c45a479b51cdc39772580202d8cc5634d6cff1ab`: both reused-reservation and fresh action paths now derive comment badge status from the exact remote comment ID and rendered green badge. The normal result returns the derived status rather than raw provider metadata.
