@@ -533,8 +533,13 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
 
   const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind);
   const verificationConfirmed = readback?.verificationStatus === 'verified';
-  // The exact public profile listing proves publication; badge metadata is separate.
-  const postListingConfirmed = intent.kind !== 'post' || readback?.profileListed === true;
+  // Exact rendered presence in the public profile posts tab establishes
+  // publication. Green-badge verification is separate metadata.
+  const postListingConfirmed = intent.kind !== 'post' || (
+    readback?.profileListed === true && readback?.renderedListed === true &&
+    ['anonymous-rendered-public-profile-posts-tab-and-api',
+      'rendered-public-profile-posts-tab-and-api'].includes(readback?.profileReadbackSource)
+  );
   const commentListingConfirmed = !commentAction || readback?.threadListed === true ||
     (readback?.profileListed === true && readback?.parentRelationConfirmed === true);
   // A rendered public comment card with the exact returned comment ID proves
@@ -1584,7 +1589,11 @@ export async function readPublicActionWorkUnit({
     const commentBadgeMatches = !commentAction ||
       (typeof result?.remoteId === 'string' && renderedBadgeEvidence?.commentId === result.remoteId);
     // The exact public profile listing proves publication; badge metadata is separate.
-    const postListingConfirmed = intent.kind !== 'post' || result?.profileListed === true;
+    const postListingConfirmed = intent.kind !== 'post' || (
+      result?.profileListed === true && result?.renderedListed === true &&
+      ['anonymous-rendered-public-profile-posts-tab-and-api',
+        'rendered-public-profile-posts-tab-and-api'].includes(result?.profileReadbackSource)
+    );
     const commentListingConfirmed = !commentAction || result?.threadListed === true ||
       (result?.profileListed === true && result?.parentRelationConfirmed === true);
     const exactRenderedCommentVisible = commentAction &&
