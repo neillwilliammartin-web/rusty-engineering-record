@@ -1,3 +1,10 @@
+## 2026-12-28T23:56:00Z UTC — pre-change audit: stale-comment recovery fixture lacks exact listing evidence
+
+- Reviewed Stage 56 and Stage 62 recovery safeguards and the current `stalePublicReadbackStatus` / `hasExactPublicVisibilityProof` implementation.
+- The existing test `stale visible-but-unverified public comments remain held and are never completed` supplies `available:true`, `authoritative:true`, `visible:true`, and a comment source string, but omits the explicit `threadListed:true` evidence required to prove the exact comment is publicly listed. It therefore correctly remains uncertain under the current fail-closed code.
+- The test name/expectation conflicts with the user's clarified rule only because its fixture lacks exact public listing proof. Add `threadListed:true` to model a genuinely visible comment, then assert stale recovery completes it as published without a badge, while performing zero public writes. Keep API-only/no-listing cases held.
+- Preserve bounded two-action-per-wake recovery, reservation settlement order, and lease-release safeguards. No production state or public action changed.
+
 ## 2026-12-28T23:35:29.962Z UTC — post-change audit: public visibility separated from badge and API-only metadata
 
 - Reconciled the post-visibility rule with the user's wording: a missing green badge is harmless when the item is actually publicly visible, but a generic/API-only profile record without rendered public-profile evidence does not prove that the user can see the post. Posts therefore require the exact rendered public-profile posts-tab evidence (profileListed, renderedListed, approved rendered source); badge verification remains separate.
