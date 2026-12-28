@@ -52,7 +52,7 @@ test('discussion ranking accepts fresh open prompts and matches interests on wor
     {
       id: 'stale-open-question', title: 'A practical question about an old tool',
       summary: 'I tried this tool a long time ago. What would you change first?',
-      tags: [], communityPrompt: true, commentCount: 3,
+      tags: [], communityPrompt: true, communitySource: true, commentCount: 3,
       createdAt: '2026-12-10T18:00:00.000Z'
     },
     {
