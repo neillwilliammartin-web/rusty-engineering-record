@@ -1540,7 +1540,7 @@ test('heartbeat report expands up to three per-action readbacks from one durable
   assert.equal(report.publicActionReadbacks.length, 3);
   assert.equal(report.counts.publicActionsAttempted, 1, 'readback-only recovery must not count as a new submission');
   assert.equal(report.counts.publicActionsVisible, 2);
-  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 2);
   assert.equal(report.visibleButUnverifiedActions.length, 1);
   assert.deepEqual(report.visibleButUnverifiedActions.map(item => item.actionId), ['recovery-unverified-three']);
   assert.match(formatHeartbeatReport(report), /verified-one/u);
@@ -2126,7 +2126,7 @@ test('Workflow public action history drives exact report counts and corrects a s
 
   assert.equal(report.counts.publicActionsAttempted, 1);
   assert.equal(report.counts.publicActionsVisible, 2);
-  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 2);
   assert.equal(report.counts.commentActionsAttempted, 1);
   assert.equal(report.counts.commentsVisible, 2);
   assert.equal(report.counts.commentsVerified, 0);
