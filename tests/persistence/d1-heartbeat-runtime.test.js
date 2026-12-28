@@ -1275,7 +1275,7 @@ test('stale public action without positive readback holds only its job and lets 
 });
 
 
-test('stale visible-but-unverified public comments remain held and are never completed', async () => {
+test('stale publicly listed comments complete without a green badge or a second write', async () => {
   const clock = createFakeClock('2026-12-07T18:30:00.000Z');
   const platform = createFakePlatform();
   platform.readPublic = async actionId => ({
@@ -1285,6 +1285,7 @@ test('stale visible-but-unverified public comments remain held and are never com
     verified: false,
     verificationStatus: 'pending',
     remoteId: actionId,
+    threadListed: true,
     readbackSource: 'anonymous-public-thread-comments',
     evidence: 'exact-comment-visible-but-rendered-green-badge-not-confirmed'
   });
@@ -1311,16 +1312,17 @@ test('stale visible-but-unverified public comments remain held and are never com
 
   const recovered = await runtime.recoverStaleRun(clock.now());
   assert.equal(recovered.released, true);
-  assert.deepEqual(recovered.reconciledActions, []);
-  assert.deepEqual(recovered.heldActions, [job.id]);
-  assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
+  assert.deepEqual(recovered.reconciledActions, [job.id]);
+  assert.deepEqual(recovered.heldActions, []);
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
   const outcome = await runtime.repository.getPublicOutcome(job.id);
-  assert.equal(outcome.resolution.state, 'uncertain');
-  assert.equal(outcome.publicReadback, 'visible-unverified');
+  assert.equal(outcome.resolution.state, 'visible');
+  assert.equal(outcome.publicReadback, 'visible');
   assert.equal(outcome.publicReadbackEvidence.visible, true);
+  assert.equal(outcome.publicReadbackEvidence.threadListed, true);
   assert.equal(outcome.publicReadbackEvidence.verified, false);
   assert.equal(outcome.publicReadbackEvidence.verificationStatus, 'pending');
-  assert.equal(platform.writes.length, 0);
+  assert.equal(platform.writes.length, 0, 'recovery must remain GET-only');
   assert.equal((await runtime.repository.getHeartbeatState()).activeRun, null);
 });
 
