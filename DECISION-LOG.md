@@ -1996,3 +1996,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 - Exact-head Source CI for PR #1514 failed because the new jq regression test's JavaScript string literal used an invalid quote escape while locating the shell assignment. The failure is in the test harness only; the production workflow and selector are unchanged.
 - Replace the brittle assignment-string search with extraction anchored on `jq -cer '` / `jq -er '` and the following here-string marker. Re-run all exact-head checks. No merge or production action until all checks pass.
+
+
+## 2026-12-28T02:03:08Z — correct jq string assertion in latest-deployment regression
+
+- The quote-parsing syntax error is fixed. The next exact-head Source CI reached the new jq fixture and failed only because jq `-e` emits a JSON-quoted version ID, while the test expected an unquoted string. The selector itself returned the correct latest version.
+- Update the assertion to parse jq stdout as JSON, then rerun exact-head checks. Production workflow remains unchanged; no merge or deployment.
