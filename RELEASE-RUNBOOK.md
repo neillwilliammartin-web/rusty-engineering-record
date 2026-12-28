@@ -1,3 +1,10 @@
+## 2026-12-28T23:57:10Z UTC — post-change audit: stale visible comment recovery fixture corrected
+
+- Updated the stale-comment recovery regression to provide explicit `threadListed:true` evidence for the exact comment. It now asserts that a genuinely public comment with no green badge is reconciled as visible, its job completes, the stale lease releases, and no public write is repeated.
+- The API-only/no-exact-listing path remains uncertain and held. The test preserves the existing bounded recovery and reservation safeguards.
+- The candidate's event mapper now labels a visible-unbadged action as `public-action-confirmed` and describes it as published; separate badge metadata remains in the event. Only uncertain/unavailable or genuinely held jobs remain `public-action-held`.
+- No live heartbeat, Moltbook read/write, D1/KV production mutation, manual challenge, Worker release or deployment occurred.
+
 ## 2026-12-28T23:56:00Z UTC — pre-change audit: stale-comment recovery fixture lacks exact listing evidence
 
 - Reviewed Stage 56 and Stage 62 recovery safeguards and the current `stalePublicReadbackStatus` / `hasExactPublicVisibilityProof` implementation.
