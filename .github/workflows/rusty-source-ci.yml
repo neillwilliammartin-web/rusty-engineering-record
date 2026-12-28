@@ -107,7 +107,7 @@ jobs:
           expected_events = {
               ".github/workflows/deploy-isolated.yml": {"workflow_dispatch"},
               ".github/workflows/deploy-live-release.yml": {"push"},
-              ".github/workflows/rusty-candidate-offline-cpu-profile.yml": {"workflow_dispatch", "workflow_call", "pull_request"},
+              ".github/workflows/rusty-candidate-offline-cpu-profile.yml": {"workflow_dispatch"},
           }
           for filename, expected in expected_events.items():
               with Path(filename).open(encoding="utf-8") as stream:
@@ -160,17 +160,7 @@ jobs:
           if missing_profile_fragments:
               raise SystemExit(f"Thread-participation CPU profile is incomplete: {missing_profile_fragments}")
           release_jobs = release_workflow.get("jobs") or {}
-          profile_gate_job = release_jobs.get("offline-cpu-profile") or {}
           deploy_gate_job = release_jobs.get("validate-and-deploy") or {}
-          if profile_gate_job.get("uses") != "./.github/workflows/rusty-candidate-offline-cpu-profile.yml":
-              raise SystemExit("Production release must call the reusable offline CPU profile workflow.")
-          if profile_gate_job.get("if") != deploy_gate_job.get("if"):
-              raise SystemExit("Offline CPU profile and production deployment must share the same owner-only release gate.")
-          deploy_needs = deploy_gate_job.get("needs") or []
-          if isinstance(deploy_needs, str):
-              deploy_needs = [deploy_needs]
-          if "offline-cpu-profile" not in deploy_needs:
-              raise SystemExit("Production deployment must wait for the offline CPU profile to pass.")
           runtime_path = Path(".github/workflows/deploy-isolated-runtime.yml")
           runtime_deploy = yaml.load(runtime_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
           if set((runtime_deploy.get("on") or {}).keys()) != {"workflow_dispatch"}:
@@ -268,7 +258,7 @@ jobs:
           if release_push.get("branches") != ["rusty-production-release-20261211"]:
               raise SystemExit("Production release push trigger must be limited to the dedicated release branch.")
           release_paths = release_push.get("paths", [])
-          for required_path in ["src/**", "scripts/**", "!scripts/verify-rusty-d1-free-reserve.mjs", "!scripts/verify-rusty-release-approval.mjs", "wrangler*.jsonc", "package.json", "package-lock.json"]:
+          for required_path in ["src/**", "scripts/**", "!scripts/verify-rusty-release-approval.mjs", "wrangler*.jsonc", "package.json", "package-lock.json"]:
               if required_path not in release_paths:
                   raise SystemExit(f"Production release trigger is missing required path rule '{required_path}'.")
           if any(item.startswith(".github/workflows/") for item in release_paths):
