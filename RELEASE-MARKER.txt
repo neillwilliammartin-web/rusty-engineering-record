@@ -559,3 +559,9 @@ Release #742 stopped before upload because one natural Cron slot was absent from
 
 ---
 
+## 2026-12-28T02:11:24.719Z — owner-approved controlled release retry with GraphQL cache bypass
+
+The prior controlled release failed closed because one scheduled Cron row was absent from three exact reads despite independent read-only queries returning it. The verifier now sends Cloudflare GraphQL POSTs with fetch cache mode `no-store`, `Cache-Control: no-cache, no-store, max-age=0`, and `Pragma: no-cache`, and logs only safe `cf-cache-status`/`age` metadata for scheduled CPU queries. The 96/96 completeness requirement, exact scheduledDatetime filters, three attempts, 20-second spacing, CPU thresholds, D1/Free reserves and all other gates remain unchanged. This marker triggers only the existing owner-merged controlled release; the workflow must independently verify its evidence before any upload or promotion.
+
+---
+
