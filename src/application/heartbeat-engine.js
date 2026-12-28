@@ -789,7 +789,7 @@ async function expireStaleScheduledPosts(input, ports, now) {
       candidate.payload?.postDraftFailureReason === 'ai-post-writing-quality-rejected' ||
       (Array.isArray(candidate.payload?.postDraftQaFeedback?.errors) && candidate.payload.postDraftQaFeedback.errors.length > 0) ||
       Number(candidate.payload?.postDraftRecoveryPreviousAttemptCount ?? 0) > 0;
-    if (ports.firstPassOnly && queuedOrDeferred && hasPriorEditorialRejection) {
+    if (ports.firstPassOnly && queuedOrDeferred && hasPriorEditorialRejection && postSlotKey) {
       let savedIntent;
       let savedOutcome;
       try {
