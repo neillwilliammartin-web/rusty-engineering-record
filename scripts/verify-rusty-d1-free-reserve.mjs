@@ -448,6 +448,32 @@ query($accountTag: String!, $cpuStart: Time!, $cpuUntil: Time!) {
   }
 }`;
 
+// Narrow fallback for one missing scheduled slot only. The caller still
+// verifies the exact scriptName and scheduledDatetime locally; this is never
+// used for the 24-hour completeness windows.
+export const SCHEDULED_CPU_DATETIME_TARGETED_QUERY = `
+query($accountTag: String!, $cpuStart: Time!, $cpuUntil: Time!) {
+  viewer {
+    accounts(filter: { accountTag: $accountTag }) {
+      workersInvocationsScheduled(
+        limit: 1000,
+        filter: {
+          datetime_geq: $cpuStart,
+          datetime_lt: $cpuUntil
+        },
+        orderBy: [datetime_ASC]
+      ) {
+        cpuTimeUs
+        datetime
+        scheduledDatetime
+        scriptName
+        status
+        cron
+      }
+    }
+  }
+}`;
+
 function safeAnalyticsNumber(value, field) {
   requireCondition(typeof value === 'number' && Number.isFinite(value) && value >= 0,
     `Cloudflare returned a missing or invalid ${field} value.`);
@@ -513,28 +539,10 @@ export function evaluateObservabilityReadBudget(statistics) {
   return { rowsRead, bytesRead };
 }
 
-export async function requestCloudflareJson(fetchImpl, url, options, label) {
-  const isGraphqlPost = url.endsWith('/graphql') &&
-    String(options?.method ?? 'GET').toUpperCase() === 'POST';
-  const requestOptions = isGraphqlPost
-    ? {
-      ...options,
-      cache: 'no-store',
-      headers: {
-        ...options.headers,
-        'Cache-Control': 'no-cache, no-store, max-age=0',
-        Pragma: 'no-cache'
-      }
-    }
-    : options;
-  const response = await fetchImpl(url, requestOptions);
+async function requestCloudflareJson(fetchImpl, url, options, label) {
+  const response = await fetchImpl(url, options);
   requireCondition(response && response.ok === true,
     `Cloudflare ${label} request failed (HTTP ${response?.status ?? 'unknown'}); Free-reserve check fails closed.`);
-  if (isGraphqlPost && label.includes('scheduled Worker CPU')) {
-    const cacheStatus = response.headers?.get?.('cf-cache-status') ?? 'not-reported';
-    const cacheAge = response.headers?.get?.('age') ?? 'not-reported';
-    console.info(`[rusty-release] ${label} response cache status: ${cacheStatus}; age: ${cacheAge}.`);
-  }
   return response.json();
 }
 
@@ -549,7 +557,7 @@ function summarizeTargetedScheduledSlots(groups) {
 }
 
 
-async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountId, window, windowNumber, response, {
+export async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountId, window, windowNumber, response, {
   sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)),
   maxTargetedAttempts = 3,
   targetedRetryDelayMs = 20_000
@@ -587,11 +595,16 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountI
     const lookupUntil = formatCloudflareGraphqlTime(scheduledAt + 60_000);
     let recovered = null;
     for (let attempt = 1; attempt <= maxTargetedAttempts; attempt += 1) {
+      const useDatetimeFallback = attempt === 2;
+      const queryFilter = useDatetimeFallback ? 'datetime fallback' : 'scheduledDatetime';
+      const lookupQuery = useDatetimeFallback
+        ? SCHEDULED_CPU_DATETIME_TARGETED_QUERY
+        : SCHEDULED_CPU_ANALYTICS_QUERY;
       const lookupResponse = await requestCloudflareJson(fetchImpl, url, {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          query: SCHEDULED_CPU_ANALYTICS_QUERY,
+          query: lookupQuery,
           variables: {
             accountTag: accountId.trim(),
             cpuStart: lookupStart,
@@ -608,15 +621,18 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountI
       const lookupGroups = lookupAccounts[0]?.workersInvocationsScheduled;
       requireCondition(Array.isArray(lookupGroups),
         `Targeted Cloudflare CPU lookup for ${new Date(scheduledAt).toISOString()} omitted scheduled records.`);
-      const validTimestampCount = lookupGroups.filter(group =>
+      requireCondition(lookupGroups.length < 1000,
+        `Targeted one-minute Cloudflare CPU lookup for ${new Date(scheduledAt).toISOString()} reached the 1,000-row cap; completeness cannot be verified.`);
+      const workerGroups = lookupGroups.filter(group => group?.scriptName === 'rusty-moltbook-live');
+      const validTimestampCount = workerGroups.filter(group =>
         Number.isFinite(Date.parse(group?.scheduledDatetime ?? ''))
       ).length;
-      const matches = lookupGroups.filter(group => {
+      const matches = workerGroups.filter(group => {
         const timestamp = Date.parse(group?.scheduledDatetime ?? '');
         return Number.isFinite(timestamp) && Math.floor(timestamp / 60_000) === slot;
       });
       console.info(
-        `[rusty-release] targeted scheduled CPU lookup for ${new Date(scheduledAt).toISOString()} attempt ${attempt}/${maxTargetedAttempts}: ${matches.length}/1 exact matches (${lookupGroups.length} rows returned; ${validTimestampCount} valid scheduled timestamps; returned slots [${summarizeTargetedScheduledSlots(lookupGroups)}]; query window [${lookupStart}, ${lookupUntil})).`
+        `[rusty-release] targeted scheduled CPU lookup for ${new Date(scheduledAt).toISOString()} attempt ${attempt}/${maxTargetedAttempts} (${queryFilter} filter): ${matches.length}/1 exact Rusty matches (${workerGroups.length} Rusty rows returned; ${validTimestampCount} valid scheduled timestamps; returned slots [${summarizeTargetedScheduledSlots(workerGroups)}]; query window [${lookupStart}, ${lookupUntil})).`
       );
       requireCondition(matches.length <= 1,
         `Targeted Cloudflare CPU lookup for missing slot ${new Date(scheduledAt).toISOString()} returned ${matches.length} matching actual records; exactly one is required.`);
