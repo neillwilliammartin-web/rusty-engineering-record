@@ -1910,6 +1910,7 @@ test('only known follow actions are exempt from the public challenge badge requi
         details: {
           actionId: 'follow-1', actionKind: 'follow-agent', attempted: true,
           wakeSlot: '2026-12-22T20:45:00.000Z',
+          followingListed: true,
           publicReadbackStatus: 'visible', publicReadbackVisible: true,
           publicVerificationStatus: 'not-required'
         }
