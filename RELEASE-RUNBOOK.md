@@ -1,3 +1,10 @@
+## 2026-12-28T23:51:05Z UTC — post-change audit: report visibility predicate restored
+
+- Restored the report-level post visibility rule to require exact rendered public profile evidence (`profileListed`, `renderedListed`, approved rendered source). A green badge is not required for publication, but API-only listing data and badge-only observations remain insufficient.
+- The latest CPU-profile failure is directly explained by this predicate regression; the two unchanged tests correctly protect against API-only and badge-without-listing false positives.
+- This fix is limited to report evidence classification. The application engine and Workflow projection already use the strict rendered-post evidence boundary.
+- No production Worker, Workflow, Cron, D1/KV, public content, secret, model, or account setting changed. Fresh exact-head CPU and full Source CI required.
+
 ## 2026-12-28T23:50:20Z UTC — pre-change audit: restore strict rendered visibility in report projection
 
 - The latest CPU-profile run on commit `9527fd589d39b891d7b1fb3c47215057282291fe` failed the same two intentional safeguards: API-only profile data was counted as a visible post, and a badge without the approved rendered listing relation contributed to public-action counts.
