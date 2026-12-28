@@ -13,7 +13,6 @@ on:
       - "src/**"
       - "staging/**"
       - "scripts/**"
-      - "!scripts/verify-rusty-d1-free-reserve.mjs"
       - "!scripts/verify-rusty-release-approval.mjs"
       - "wrangler*.jsonc"
       - "package.json"
