@@ -3085,7 +3085,7 @@ test('publicly visible but verification-pending comments consume capacity withou
   assert.match(formatHeartbeatReport(report), /PUBLIC ACTIONS VISIBLE — BADGE STATUS SEPARATE/u);
 });
 
-test('a readback-only visible but unverified comment still fails the heartbeat', () => {
+test('a readback-only visible but unverified comment passes without a badge hold', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-readback-only-unverified',
     startedAt: '2026-12-22T20:45:00.000Z',
