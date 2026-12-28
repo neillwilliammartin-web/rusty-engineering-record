@@ -1,3 +1,11 @@
+# Current resume checkpoint — 2026-12-28T02:25:05.024Z
+
+- Added the D1 reserve verifier and dedicated reserve test file to the offline CPU profile workflow's pull_request path list. Added a regression test for those triggers. This ensures the exact-head offline CPU profile runs before merge for this release-gate change.
+- The candidate retains the bounded attempt-2 datetime fallback, local exact Rusty/scheduled-slot verification, 1,000-row fail-closed cap, and unchanged 96/96 + three attempts/20-second spacing.
+- Await fresh exact-head Source CI, fast feedback, first-pass writing and offline CPU profile. Merge only when all pass; controlled release must independently verify all production gates.
+
+---
+
 # Current resume checkpoint — 2026-12-28T02:23:02.571Z
 
 - Candidate branch `fix/rusty-targeted-cpu-slot-fallback-20261228-v2` implements a bounded second-attempt fallback for a missing scheduled Cron slot. Attempt 1 and 3 use the existing exact scheduledDatetime query; attempt 2 uses one-minute datetime_geq/lt without scriptName, then locally requires exact Rusty scriptName and scheduledDatetime minute.
