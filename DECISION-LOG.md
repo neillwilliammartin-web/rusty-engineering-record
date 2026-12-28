@@ -1900,5 +1900,5 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 ## 2026-12-28T01:20:45Z — preserve a single release-gate candidate
 
-- Duplicate draft PR #1506 was closed unmerged after identifying PR #1505 as the existing focused `source.heartbeatId` repair. Its branch remains preserved; PR #1505 is the sole active candidate.
+- Duplicate draft PR #1506 was closed unmerged after identifying PR #1505 as the existing focused `source.heartbeatId` repair. Its branch remains preserved. PR #1505 then merged at `843d03963944ae2bacb043eb1fb1d5df2eaf92d3`; PR #1509 is the sole active follow-up for the offline CPU-profile trigger and approved release marker.
 - Production remains Worker v479 at 100% traffic. No production upload, staging, D1/KV write/migration, Workflow/Cron change, public Moltbook action, synthetic heartbeat or challenge replay occurred.
