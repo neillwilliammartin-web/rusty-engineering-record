@@ -1,3 +1,14 @@
+## 2026-12-28T13:45:22.575Z UTC — consolidated PR reconciliation and public-visibility regression diagnosis
+
+- Repository reconciliation found two open PRs against `rusty-production-release-20261211`: #1552 (branch `fix/profile-b-deferred-research-checkpoint-20261228-r1`, head `2edc901534547aa0bbbe9358913596f2f5f9156`, 10 files / 19 commits) and #1553 (branch `fix/deferred-research-checkpoint-20261228-r1`, head `a042bd79ff2e5eaf196317b5eb8176ca2a38692c`, 3 files / 4 commits). #1553 is a subset checkpoint-only candidate; #1552 contains that fix plus the current Notion policy separating publication success from rendered green-badge verification and first-pass-only challenge safeguards. Do not close #1553 until #1552's expanded candidate passes.
+- The current Notion live-feed template says public submission and rendered green Verified-badge confirmation are separate checks. Exact public visibility is publication success even if the badge is absent; badge absence alone must not cause a resend. The exact rendered badge remains separate verification/positive-example evidence. This is distinct from an API-only readback that does not prove an exact public listing; that remains GET-only/uncertain.
+- PR #1552 exact-head Source CI run 52306632772 and fast feedback run 52306632713 failed four existing assertions that still expected API-visible-but-not-exactly-listed content to be held as if the badge alone were the blocker. First-pass writing run 52306632690 and offline CPU profile run 52306632743 passed; offline verification run 52306632779 passed.
+- **Root cause to correct:** `heartbeat-engine.js` currently turns any `available && visible` readback into `visible-unverified`, then `resolvePublicAction` correctly treats `visible-unverified` as published. It must only emit `visible-unverified` when exact public listing evidence exists: posts require the exact public profile/rendered listing; comments require exact public thread listing or profile listing with parent relation. If API-visible but exact listing proof is missing, classify the public readback as unavailable/uncertain and keep GET-only; never resubmit. If exact listing exists but the green badge is absent, count as published while keeping badge verification metadata unverified.
+- **Decision:** retain #1552 as the intended consolidated candidate, repair the evidence-classification boundary and update regressions to distinguish exact public visibility from API-only visibility. #1553 remains a duplicate subset until #1552 passes; no PR is closed yet.
+- No merge, deployment, production write, manual heartbeat, public POST, challenge replay or quota change.
+
+---
+
 ## 2026-12-28T13:36:41.853Z UTC — PR #1552 validation passed; candidate remains unmerged
 
 - **PR:** https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1552
