@@ -45,7 +45,7 @@ function stalePublicReadbackStatus(readback, actionKind) {
   // Badge verification remains separate from whether the item was published.
   if (actionKind === 'follow-agent') return 'visible';
   return hasExactPublicVisibilityProof(readback, actionKind)
-    ? 'visible' : 'visible-unverified';
+    ? 'visible' : 'unavailable';
 }
 
 function safeStalePublicReadbackEvidence(readback) {
