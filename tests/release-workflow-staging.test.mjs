@@ -471,13 +471,76 @@ test('pre-deployment reserve check does not treat Workflow resource creation as 
 
   assert.ok(reserveBlock.includes('RUSTY_WORKFLOW_ACTIVATED_AT="$active_deployment_created_on"'));
   assert.ok(reserveBlock.includes('(.result.deployments | type == "array" and length > 0)'));
-  assert.ok(reserveBlock.includes(".result.deployments | sort_by(.created_on) | last // empty"));
+  assert.ok(reserveBlock.includes(".result.deployments[0]"));
+  assert.doesNotMatch(reserveBlock, /sort_by\(\.created_on\)/u,
+    "Cloudflare documents that the first deployment is the latest active deployment");
   assert.ok(reserveBlock.includes("[.versions[] | select(.percentage == 100)]"));
   assert.match(reserveBlock, /active_deployment_created_on=.*created_on/u);
   assert.ok(traffic < released);
   assert.doesNotMatch(releaseWorkflow, /RUSTY_WORKFLOW_ACTIVATED_AT:\s*\$\{\{\s*steps\.promote_candidate\.outputs\.promoted_at/);
   assert.equal(releaseWorkflow.includes('post-release-monitor:'), false);
   assert.doesNotMatch(releaseWorkflow, /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
+});
+
+test('current production CPU gate uses the latest deployment and rejects split traffic', () => {
+  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
+  const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
+  const block = releaseWorkflow.slice(reserve, authorised);
+
+  const deploymentStart = block.indexOf("active_deployment=\\"$(jq -cer '");
+  const deploymentEnd = block.indexOf("' <<< \\"$deployments\\")", deploymentStart);
+  assert.ok(deploymentStart >= 0 && deploymentEnd > deploymentStart,
+    'active deployment jq selector must be present and extractable');
+  const deploymentFilter = block.slice(
+    deploymentStart + "active_deployment=\\"$(jq -cer '".length,
+    deploymentEnd
+  ).trim();
+
+  const versionStart = block.indexOf("active_version_id=\\"$(jq -er '");
+  const versionEnd = block.indexOf("' <<< \\"$active_deployment\\")", versionStart);
+  assert.ok(versionStart >= 0 && versionEnd > versionStart,
+    'active version jq selector must be present and extractable');
+  const versionFilter = block.slice(
+    versionStart + "active_version_id=\\"$(jq -er '".length,
+    versionEnd
+  ).trim();
+
+  const latest = {
+    id: 'latest-deployment',
+    created_on: '2026-12-28T00:06:36.713533Z',
+    versions: [{ version_id: 'latest-version', percentage: 100 }]
+  };
+  const older = {
+    id: 'older-deployment',
+    created_on: '2026-12-27T12:38:55.620648Z',
+    versions: [{ version_id: 'older-version', percentage: 100 }]
+  };
+  const fixture = { success: true, result: { deployments: [latest, older] } };
+  const evaluate = (value, filter) => spawnSync(
+    'jq',
+    ['-n', '-e', '--argjson', 'input', JSON.stringify(value), '$input | ' + filter],
+    { encoding: 'utf8' }
+  );
+  const selected = evaluate(fixture, deploymentFilter);
+  assert.equal(selected.status, 0, `valid latest deployment must pass: ${selected.stderr}`);
+  const active = JSON.parse(selected.stdout);
+  assert.equal(active.id, 'latest-deployment',
+    'the first deployment must be selected rather than sorting to an older entry');
+  const version = evaluate(active, versionFilter);
+  assert.equal(version.status, 0, `single 100% version must pass: ${version.stderr}`);
+  assert.equal(version.stdout.trim(), 'latest-version');
+
+  const splitTraffic = structuredClone(fixture);
+  splitTraffic.result.deployments[0].versions = [
+    { version_id: 'latest-a', percentage: 50 },
+    { version_id: 'latest-b', percentage: 50 }
+  ];
+  const splitSelected = evaluate(splitTraffic, deploymentFilter);
+  assert.equal(splitSelected.status, 0,
+    'the latest deployment object can be read even when traffic is split');
+  const splitVersion = evaluate(JSON.parse(splitSelected.stdout), versionFilter);
+  assert.notEqual(splitVersion.status, 0,
+    'split traffic on the latest deployment must fail closed, even if an older deployment is 100%');
 });
 
 test('final Workflow inventory jq filter parses and rejects active instances', () => {
