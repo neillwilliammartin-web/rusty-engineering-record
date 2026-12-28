@@ -2058,3 +2058,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 - The offline CPU profile workflow did not trigger for the initial candidate because its pull_request path list omitted the D1 reserve verifier and its dedicated test file. Added both exact paths and a regression assertion so this class of release-gate change always receives the required offline CPU profile before merge.
 - This is a CI trigger correction only; it does not change the production Worker, CPU thresholds, 96/96 completeness, D1/Free reserves, retry count or release procedure.
+
+
+## 2026-12-28T02:29:20Z — release #745 proves the one-minute datetime fallback is also insufficient
+
+- The controlled workflow passed exact-owner/head checks, artifact verification, dry-run upload checks, D1 migration exclusion, no-production-D1-write guard and the account-wide D1 Free reserve. Offline CPU profile passed.
+- Scheduled CPU window 2 again returned 47/48. Attempt 1 exact scheduledDatetime query returned 0 rows; attempt 2 one-minute datetime fallback without scriptName also returned 0; attempt 3 exact scheduledDatetime query returned 0. All three responses were `cf-cache-status: DYNAMIC` with no age header. Release #745 failed closed before CPU acceptance, upload, staging, Workflow mutation or traffic promotion.
+- The fallback did not recover the record. No completeness rule was waived and no broad Observability scan occurred. Production remains v479 / 100%.
+- Next candidate: keep the 24-hour completeness partitions and three attempts/20-second spacing, but use attempt 2 for a bounded 48-hour scheduledDatetime query over the adjacent history window, then locally select the exact missing slot. This returns at most the normal 96 scheduled rows for the two-day window (subject to the 1,000-row fail-closed cap); attempts 1 and 3 remain exact one-minute queries. Preserve exact scriptName, scheduledDatetime, uniqueness, CPU and 96/96 validation. Treat this only as a bounded recovery attempt; if it does not return exactly one row, fail closed.
