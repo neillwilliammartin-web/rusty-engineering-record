@@ -1914,6 +1914,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   assert.ok(retryTargetedQueries[1].query.includes('datetime_geq: $cpuStart'));
   assert.doesNotMatch(retryTargetedQueries[1].query, /scriptName:/u,
     'the one-minute fallback omits the server-side Worker filter and validates scriptName locally');
+  assert.ok(retryTargetedQueries[1].query.includes('datetime\n'));
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
@@ -1929,7 +1930,15 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   });
   assert.equal(recoveredWithForeign.scheduledCpuSampleCount, 96,
     'an unrelated Worker row must not count as a duplicate or satisfy the missing Rusty slot');
-  assert.deepEqual(retryDelays, []);
+  assert.deepEqual(retryDelays, [20_000, 20_000],
+    'foreign-only fallback does not satisfy the slot; the third scheduledDatetime read recovers it');
+  const foreignOnlyQueries = graphqlQueries.filter(query =>
+    query.query.includes('workersInvocationsScheduled') &&
+    query.variables.cpuStart !== cpuStart && query.variables.cpuStart !== midpoint);
+  assert.equal(foreignOnlyQueries.length, 3);
+  assert.ok(foreignOnlyQueries[0].query.includes('scheduledDatetime_geq: $cpuStart'));
+  assert.ok(foreignOnlyQueries[1].query.includes('datetime_geq: $cpuStart'));
+  assert.ok(foreignOnlyQueries[2].query.includes('scheduledDatetime_geq: $cpuStart'));
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
