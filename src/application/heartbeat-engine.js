@@ -1545,16 +1545,8 @@ export async function readPublicActionWorkUnit({
             ? { evidence: result.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
         }
       : null;
-    const postListingConfirmed = intent.kind !== 'post' || (
-      result?.profileListed === true && result?.renderedListed === true &&
-      ['anonymous-rendered-public-profile-posts-tab-and-api',
-        'rendered-public-profile-posts-tab-and-api'].includes(result?.profileReadbackSource)
-    );
-    const commentListingConfirmed = !commentAction || result?.threadListed === true ||
-      (result?.profileListed === true && result?.parentRelationConfirmed === true);
     const exactPublicVisibility = result?.available === true && result?.visible === true &&
-      typeof result?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(result.remoteId) &&
-      postListingConfirmed && commentListingConfirmed;
+      typeof result?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(result.remoteId);
     // Publication is established by exact public visibility, not by the
     // separate challenge badge. Keep challengeVerificationStatus in the
     // evidence so challenge failures remain measurable without blocking work.
