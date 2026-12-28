@@ -444,7 +444,10 @@ query($accountTag: String!, $cpuStart: Time!, $cpuUntil: Time!) {
         cron
       }
     }
-  }\n}\`;\n\nexport const ADAPTIVE_CRON_CPU_ANALYTICS_QUERY = \`
+  }
+}`;
+
+export const ADAPTIVE_CRON_CPU_ANALYTICS_QUERY = `
 query($accountTag: String!, $cpuStart: Time!, $cpuUntil: Time!) {
   viewer {
     accounts(filter: { accountTag: $accountTag }) {
@@ -689,14 +692,14 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, analyticsHeaders,
 function expectedRustyHeartbeatId(scheduledAt) {
   const compact = new Date(scheduledAt).toISOString()
     .replace(/[-:T]/gu, '')
-    .replace(/\.\\d{3}Z$/u, '000');
+    .replace(/\.\d{3}Z$/u, '000');
   return 'rusty-online-' + compact;
 }
 
 async function recoverScheduledCpuSlotFromAdaptiveCron(fetchImpl, url, analyticsHeaders, restHeaders, accountId, scheduledAt) {
   const expectedSlot = Math.floor(scheduledAt / 60_000);
   const heartbeatId = expectedRustyHeartbeatId(scheduledAt);
-  const workflowInstanceUrl = 'https://api.cloudflare.com/client/v4/accounts/' +
+  const workflowInstanceUrl = CLOUDFLARE_API_BASE + '/accounts/' +
     encodeURIComponent(accountId.trim()) + '/workflows/' + encodeURIComponent(EXPECTED_WORKFLOW_NAME) +
     '/instances/' + encodeURIComponent(heartbeatId) + '?simple=true';
   let workflowInstance;
@@ -716,7 +719,6 @@ async function recoverScheduledCpuSlotFromAdaptiveCron(fetchImpl, url, analytics
   requireCondition(
     workflowInstance?.success === true &&
     workflow?.status === 'complete' &&
-    workflow?.success === true &&
     workflow?.params?.heartbeatId === heartbeatId &&
     ['a', 'b'].includes(workflow?.params?.workProfile) &&
     workflowInstanceScheduledAt === scheduledAt &&
