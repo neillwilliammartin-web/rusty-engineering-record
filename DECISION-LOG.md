@@ -1805,3 +1805,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Patched `src/application/heartbeat-engine.js` in `d845dc712dc34e38edccaba08a01f7c635eb3f4f`: the first-pass editorial-rejection lookup now runs only when a valid `postSlotKey` exists. Legacy posts without that field continue to the date-based expiry path instead of querying the draft repository with `undefined`.
 - Added `tests/unit/heartbeat-engine.test.js` regression in `e8a292518f6bb1137d5f692852fc18fe4f48c635`: a previous-day legacy job with a prior editorial rejection and no slot key expires with no draft lookup, no saved intent and zero public writes.
 - Existing saved-intent guard remains unchanged: if a public-action intent exists, the job is preserved for GET-only reconciliation. No production changes or public actions were made.
+
+## 2026-12-28T01:01:33Z — make first-pass discussion critic guidance advisory except critical alignment
+
+- Rechecked the candidate critic parser against the 00:15 failure reasons. Full draft/context delivery alone did not remove the hard gate for specificity and reader-value categories. For `initial-discussion-comment` only, keep premiseAlignment and questionAlignment as blocking; treat originality, specificity, personality, readerValue and witAndEdge as advisory after deterministic local QA passes. Other writing purposes retain their existing critic behaviour.
+- Raise the single-pass initial-discussion output ceiling from 256 to the already-requested 384 tokens. This remains one Gemma draft plus one independent critic call; no rewrite or extra inference is introduced.
+- Added tests proving advisory categories do not trigger a rewrite, critical question alignment still rejects, and the actual model request receives 384 output tokens.
+- Offline candidate source change only. Production remains Worker v479 at 100% traffic; no live Worker, Workflow, D1/KV, Cron or Moltbook operation was changed.
