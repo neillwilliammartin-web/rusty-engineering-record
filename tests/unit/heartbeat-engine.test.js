@@ -331,7 +331,7 @@ test('legacy public submission refuses transport when preparation cannot be clai
   assert.equal(submissions, 0);
 });
 
-test('an exact public profile listing proves post visibility without a green badge', async () => {
+test('an exact rendered public profile listing proves post visibility without a green badge', async () => {
   const intent = {
     id: 'workflow-api-only-post',
     idempotencyKey: 'moltbook:workflow-api-only-post',
@@ -342,15 +342,15 @@ test('an exact public profile listing proves post visibility without a green bad
   const platform = {
     async readPublic() {
       return {
-        available: true, visible: true, verified: true,
-        remoteId: 'api-only-remote-post',
-        verificationStatus: 'verified',
+        available: true, visible: true, verified: false,
+        remoteId: 'rendered-visible-post-no-badge',
+        verificationStatus: 'pending',
         profileListed: true,
-        renderedListed: null,
-        profileReadbackSource: 'anonymous-public-profile-api-only',
-        renderedVerificationStatus: 'unknown',
+        renderedListed: true,
+        profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
+        renderedVerificationStatus: 'unverified',
         renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: false, verified: false },
-        evidence: 'API-only profile listing; rendered badge unavailable'
+        evidence: 'exact rendered public profile post listing; no green badge'
       };
     }
   };
@@ -358,7 +358,7 @@ test('an exact public profile listing proves post visibility without a green bad
     platform, intent, submissionResult: { remoteId: 'api-only-remote-post' },
     transportOutcome: 'accepted', nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
-  assert.equal(observed.publicReadback, 'visible-unverified');
+  assert.equal(observed.publicReadback, 'visible');
   assert.equal(observed.resolution.state, 'visible');
   assert.equal(observed.publicReadbackEvidence.visible, true);
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.found, false);
