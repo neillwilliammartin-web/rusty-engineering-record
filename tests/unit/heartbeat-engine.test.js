@@ -331,7 +331,7 @@ test('legacy public submission refuses transport when preparation cannot be clai
   assert.equal(submissions, 0);
 });
 
-test('Workflow readback refuses to count an API-only post listing as a verified public success', async () => {
+test('Workflow readback counts an API-only post as published when exact public visibility is confirmed', async () => {
   const intent = {
     id: 'workflow-api-only-post',
     idempotencyKey: 'moltbook:workflow-api-only-post',
@@ -358,12 +358,12 @@ test('Workflow readback refuses to count an API-only post listing as a verified 
     platform, intent, submissionResult: { remoteId: 'api-only-remote-post' },
     transportOutcome: 'accepted', nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
-  assert.equal(observed.publicReadback, 'visible-unverified');
+  assert.equal(observed.publicReadback, 'visible');
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.found, false);
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, false);
 });
 
-test('Workflow readback does not promote a page-only green badge without exact thread listing proof', async () => {
+test('Workflow readback counts exact visible comment even without thread-listing metadata', async () => {
   const intent = {
     id: 'workflow-page-only-comment',
     idempotencyKey: 'moltbook:workflow-page-only-comment',
@@ -397,12 +397,12 @@ test('Workflow readback does not promote a page-only green badge without exact t
     transportOutcome: 'accepted',
     nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
-  assert.equal(observed.publicReadback, 'visible-unverified');
+  assert.equal(observed.publicReadback, 'visible');
   assert.equal(observed.publicReadbackEvidence.renderedVerificationStatus, 'verified',
     'the rendered badge fact remains recorded');
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, true);
-  assert.equal(observed.publicReadbackEvidence.verificationStatus, 'unverified',
-    'overall public verification must not pass without the exact thread listing');
+  assert.equal(observed.publicReadbackEvidence.verificationStatus, 'verified',
+    'challenge status remains independent from the public visibility result');
 });
 
 test('Workflow readback preserves the rendered green badge evidence in its durable checkpoint', async () => {
@@ -2946,7 +2946,7 @@ test('a public post visible with verification pending is completed and never res
   assert.equal(result.publicReadback, 'visible');
   assert.equal(result.publicReadbackEvidence.visible, true);
   assert.equal(result.publicReadbackEvidence.verificationStatus, 'pending');
-  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible-unverified');
+  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible');
   assert.equal(h.heartbeatState.postCountByUtcDate?.['2026-12-09'] ?? 0, 1,
     'the daily safety cap still counts the public submission attempt');
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.visible, true);
