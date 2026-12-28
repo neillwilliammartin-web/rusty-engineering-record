@@ -1,3 +1,11 @@
+# Current resume checkpoint — 2026-12-28T02:01:49Z
+
+- PR #1514 exact-head Source CI failed in the new jq regression test because its JavaScript string literal used an invalid quote escape while locating the shell assignment. The production workflow is unchanged.
+- Fix test extraction by anchoring on `jq -cer '` / `jq -er '` and the following here-string marker. Re-run Source CI, fast feedback, first-pass writing and offline CPU profile on the new exact head. Do not merge until all pass.
+- Release #742 remains fail-closed before upload. Production remains v479 / 100% with no D1/KV, Workflow, Cron or public Moltbook changes.
+
+---
+
 # Current resume checkpoint — 2026-12-28T02:00:45.892Z
 
 - PR #1511 is merged. PR #1512 marker trigger merged as 692d82ae5b16bf003cd7f91b381ba0067392c3e6. Release #742 failed closed before upload because one 07:45 scheduled CPU record was missing from three GitHub Actions exact reads.
