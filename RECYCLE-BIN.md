@@ -8970,3 +8970,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - `rusty-first-pass-notification-writing-ci-20261217` (#645), `rusty-first-pass-release-20261216` (#516), and `rusty-first-pass-release-fix-20261217` (#662) are closed unmerged; preserve all three. #662 has a non-null merge_commit_sha but GitHub reports merged=false; preserve.
 - `rusty-first-pass-release-candidate-v2-20261217` has no matching PR; preserve pending owner/successor review.
 - No new archive refs proposed; no source refs changed. No release deployment, synthetic heartbeat, draft replay, challenge replay or public Moltbook action.
+
+
+## 2026-12-28T00:15:42.705Z UTC — post-action classification: first-pass release and reliability variants
+
+- Recorded #575 first-pass reliability as merged/exact.
+- Preserved closed-unmerged #645 notification-writing CI, #516 first-pass release and #662 release-fix; #662's non-null merge_commit_sha did not override merged=false. Preserved no-PR release-candidate-v2 for owner/successor review.
+- All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No release deployment, synthetic heartbeat, draft replay, challenge replay or public Moltbook action.
