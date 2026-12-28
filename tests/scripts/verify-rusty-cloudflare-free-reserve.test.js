@@ -1869,16 +1869,42 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     query.query.includes('workersInvocationsScheduled') &&
     query.variables.cpuStart === targetedStart && query.variables.cpuUntil === targetedUntil);
   assert.equal(retryTargetedQueries.length, 2);
-  assert.match(retryTargetedQueries[0].query, /scheduledDatetime_geq: \\$cpuStart/u);
-  assert.match(retryTargetedQueries[0].query, /scriptName:\\s*\"rusty-moltbook-live\"/u);
-  assert.match(retryTargetedQueries[1].query, /datetime_geq: \\$cpuStart/u);
-  assert.match(retryTargetedQueries[1].query, /datetime_lt: \\$cpuUntil/u);
-  assert.doesNotMatch(retryTargetedQueries[1].query, /scriptName:\\s*\"rusty-moltbook-live\"/u);
-  assert.match(retryTargetedQueries[1].query, /\\n\\s*scriptName\\s*\\n/u,
+  assert.match(retryTargetedQueries[0].query, /scheduledDatetime_geq: \$cpuStart/u);
+  assert.match(retryTargetedQueries[0].query, /scriptName:\s*"rusty-moltbook-live"/u);
+  assert.match(retryTargetedQueries[1].query, /datetime_geq: \$cpuStart/u);
+  assert.match(retryTargetedQueries[1].query, /datetime_lt: \$cpuUntil/u);
+  assert.doesNotMatch(retryTargetedQueries[1].query, /scriptName:\s*"rusty-moltbook-live"/u);
+  assert.match(retryTargetedQueries[1].query, /\n\s*scriptName\s*\n/u,
     'the datetime fallback must return scriptName for local Worker validation');
   assert.ok(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled'))
-    .every(query => /orderBy: \\[datetime_ASC\\]/u.test(query.query)));
+    .every(query => /orderBy: \[datetime_ASC\]/u.test(query.query)));
   assert.deepEqual(retryDelays, [20_000]);
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  const wrongDatetimeRow = {
+    ...fullCpuGroups[7],
+    datetime: new Date((missingSlotMinute + 1) * 60_000).toISOString()
+  };
+  const recoveredAfterFallbackReject = await runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], [wrongDatetimeRow], [fullCpuGroups[7]]]
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  });
+  assert.equal(recoveredAfterFallbackReject.scheduledCpuSampleCount, 96);
+  assert.deepEqual(retryDelays, [20_000, 20_000],
+    'a datetime-fallback row outside the exact invocation minute must be rejected and the third scheduledDatetime attempt used');
+  const fallbackRejectQueries = graphqlQueries.filter(query =>
+    query.query.includes('workersInvocationsScheduled') &&
+    query.variables.cpuStart === targetedStart && query.variables.cpuUntil === targetedUntil);
+  assert.equal(fallbackRejectQueries.length, 3);
+  assert.match(fallbackRejectQueries[0].query, /scheduledDatetime_geq: \\$cpuStart/u);
+  assert.match(fallbackRejectQueries[1].query, /datetime_geq: \\$cpuStart/u);
+  assert.match(fallbackRejectQueries[2].query, /scheduledDatetime_geq: \\$cpuStart/u);
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
@@ -1894,6 +1920,13 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     sleep: async milliseconds => retryDelays.push(milliseconds)
   }), /bounded targeted reads; release fails closed without a broad Observability scan/u);
   assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 4, 'the first 24-hour partition plus three exact targeted reads are the only scheduled CPU queries; the second partition is not queried after fail-closed');
+  const failedTargetedQueries = graphqlQueries.filter(query =>
+    query.query.includes('workersInvocationsScheduled') &&
+    query.variables.cpuStart === targetedStart && query.variables.cpuUntil === targetedUntil);
+  assert.equal(failedTargetedQueries.length, 3);
+  assert.match(failedTargetedQueries[0].query, /scheduledDatetime_geq: \\$cpuStart/u);
+  assert.match(failedTargetedQueries[1].query, /datetime_geq: \\$cpuStart/u);
+  assert.match(failedTargetedQueries[2].query, /scheduledDatetime_geq: \\$cpuStart/u);
   assert.equal(observabilityQueries.length, 0, 'missing slots must never trigger an account-wide Workers Observability scan');
   assert.deepEqual(retryDelays, [20_000, 20_000]);
   graphqlQueries.length = 0;
