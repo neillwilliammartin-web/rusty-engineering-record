@@ -3738,25 +3738,25 @@ test('a terminally expired discussion continuation does not strand a fresh notif
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   const researchCalls = { count: 0 };
-  const runId = 'rusty-online-20261228001500000';
-  const slot = '2026-12-28T00:15:00.000Z';
-  const leaseExpiresAt = '2026-12-28T01:15:00.000Z';
+  const runId = 'rusty-online-20261221201500000';
+  const slot = '2026-12-21T20:15:00.000Z';
+  const leaseExpiresAt = '2026-12-21T21:15:00.000Z';
   const activeRun = { runId, startedAt: slot, leaseExpiresAt };
   const profileCheckSummary = { available: true, checkedAt: slot, wakeSlot: slot };
   const firstCompletion = {
-    finishedAt: '2026-12-28T00:15:40.000Z',
+    finishedAt: '2026-12-21T20:15:40.000Z',
     finalStatus: 'processed',
     completionReason: 'public-action-processed',
     deadlineReached: false
   };
   const expiredCompletion = {
-    finishedAt: '2026-12-28T00:16:10.000Z',
+    finishedAt: '2026-12-21T20:16:10.000Z',
     finalStatus: 'processed',
     completionReason: 'discussion-expired',
     deadlineReached: false
   };
   const finalCompletion = {
-    finishedAt: '2026-12-28T00:16:50.000Z',
+    finishedAt: '2026-12-21T20:16:50.000Z',
     finalStatus: 'processed',
     completionReason: 'public-action-processed',
     deadlineReached: false
@@ -3774,9 +3774,6 @@ test('a terminally expired discussion continuation does not strand a fresh notif
       nextHeartbeatAt: null,
       lastPublicWriteAt: null
     });
-    // Keep this focused continuation test below the existing 43-step reserve;
-    // the real discovery lane is covered by its separate workflow tests.
-    instance.researchRepository.getSchedule = async () => '2026-12-28T01:00:00.000Z';
     return instance;
   };
 
@@ -3795,7 +3792,7 @@ test('a terminally expired discussion continuation does not strand a fresh notif
           envelope,
           actionId: postId,
           jobKind: 'post',
-          writtenAt: '2026-12-28T00:15:20.000Z',
+          writtenAt: '2026-12-21T20:15:20.000Z',
           completion: firstCompletion,
           activeRun,
           profileCheckSummary
@@ -3813,7 +3810,7 @@ test('a terminally expired discussion continuation does not strand a fresh notif
           publicWrites: 0,
           readbackOnlyRecovery: false,
           pendingHeartbeatCompletion: expiredCompletion,
-          heartbeatState: { activeRun, lastPublicWriteAt: '2026-12-28T00:15:20.000Z' },
+          heartbeatState: { activeRun, lastPublicWriteAt: '2026-12-21T20:15:20.000Z' },
           profileCheckSummary,
           envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
             phase: 'research-discovery',
@@ -3831,7 +3828,7 @@ test('a terminally expired discussion continuation does not strand a fresh notif
         envelope,
         actionId: replyId,
         jobKind: 'notification-reply',
-        writtenAt: '2026-12-28T00:16:40.000Z',
+        writtenAt: '2026-12-21T20:16:40.000Z',
         completion: finalCompletion,
         activeRun,
         profileCheckSummary
