@@ -1565,6 +1565,7 @@ test('a publicly visible comment without a green badge counts as published and d
       details: {
         actionKind: 'thread-participation', actionId: 'thread-comment-1',
         attempted: true, confirmed: true, visible: true,
+        remoteId: 'thread-comment-1', threadListed: true,
         publicReadbackVisible: true, publicReadbackStatus: 'visible-unverified',
         resolution: 'visible', verificationRequired: true,
         verificationStatus: 'quarantined', publicVerificationStatus: 'pending',
@@ -1640,6 +1641,7 @@ test('a failed challenge fails the heartbeat even when another comment is public
         description: 'A separate community comment was confirmed visible.',
         details: {
           actionKind: 'ordinary-comment', attempted: true, confirmed: true,
+          remoteId: 'separate-community-comment', threadListed: true,
           resolution: 'visible', verificationRequired: false,
           verificationStatus: 'not-required', publicVerificationStatus: 'not-required'
         }
@@ -2397,6 +2399,7 @@ test('a publicly visible post counts as published without a green badge', () => 
       description: 'The post is publicly visible; its missing badge is separate metadata.',
       details: {
         actionKind: 'post', attempted: true, confirmed: true, visible: true,
+        remoteId: 'visible-unverified-post', profileListed: true,
         publicReadbackVisible: true, publicReadbackStatus: 'visible-unverified',
         resolution: 'visible', verificationRequired: true,
         verificationStatus: 'quarantined', publicVerificationStatus: 'pending',
