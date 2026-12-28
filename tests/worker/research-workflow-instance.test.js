@@ -446,6 +446,13 @@ test('comment badge evidence must match the exact remote comment ID in normal an
   assert.equal(evidence.publicReadbackVisible, true);
   assert.equal(evidence.renderedBadgeEvidence.commentId, 'comment-other');
   assert.equal(createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence }).type, 'public-action-confirmed');
+  assert.equal(workflowHeartbeatReportStatus({
+    status: 'complete',
+    publicActionStatus: statuses.publicActionStatus,
+    publicActionReadbackStatus: statuses.publicActionReadbackStatus,
+    replyWorkPendingCount: 0
+  }, { workUnit: null }, 'not-pending'), 'completed',
+  'an exact public listing counts as published even when the badge for this exact comment is not confirmed');
 
   const recovery = createWorkflowPublicActionRecoveryEvidence([{
     jobId: 'recovery-mismatch', kind: 'thread-participation', jobState: 'completed',
@@ -563,7 +570,7 @@ test('a fully Verified public action readback clears the earlier submitted hold'
   }, { workUnit: null }, 'not-pending'), 'completed');
 });
 
-test('visible-but-unverified public actions remain held in the heartbeat report', () => {
+test('API-visible public actions without an exact public listing remain held in the heartbeat report', () => {
   const statuses = derivePublicActionWorkflowStatuses(
     { status: 'submitted', job: { id: 'action-2', kind: 'ordinary-comment', state: 'running' } },
     {
