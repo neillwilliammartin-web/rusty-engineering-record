@@ -1869,6 +1869,54 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     .every(query => /orderBy: \[datetime_ASC\]/u.test(query.query)));
   assert.deepEqual(retryDelays, [20_000]);
 
+  const retryTargetedQueries = graphqlQueries.filter(query =>
+    query.query.includes('workersInvocationsScheduled') &&
+    query.variables.cpuStart !== cpuStart &&
+    query.variables.cpuStart !== midpoint
+  );
+  assert.equal(retryTargetedQueries.length, 2);
+  assert.match(retryTargetedQueries[0].query, /scheduledDatetime_geq: \\$cpuStart/u);
+  assert.match(retryTargetedQueries[1].query, /datetime_geq: \\$cpuStart/u);
+  assert.doesNotMatch(retryTargetedQueries[1].query, /scriptName:/u,
+    'the one-minute fallback omits the server-side Worker filter and validates scriptName locally');
+
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  const foreignWorker = { ...fullCpuGroups[7], scriptName: 'unrelated-worker' };
+  const recoveredWithForeign = await runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[foreignWorker, fullCpuGroups[7]]]
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  });
+  assert.equal(recoveredWithForeign.scheduledCpuSampleCount, 96,
+    'an unrelated Worker row must not count as a duplicate or satisfy the missing Rusty slot');
+  assert.deepEqual(retryDelays, []);
+
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  observabilityQueries.length = 0;
+  const cappedForeignRows = Array.from({ length: 1_000 }, () => foreignWorker);
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], cappedForeignRows]
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), /1,000-row cap/u);
+  const cappedQueries = graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled'));
+  assert.equal(cappedQueries.length, 4);
+  assert.match(cappedQueries[3].query, /datetime_geq: \\$cpuStart/u);
+  assert.equal(observabilityQueries.length, 0);
+  assert.deepEqual(retryDelays, [20_000]);
+
   graphqlQueries.length = 0;
   retryDelays.length = 0;
   observabilityQueries.length = 0;
@@ -1881,7 +1929,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
     }),
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
-  }), /scheduledDatetime reads; release fails closed without a broad Observability scan/u);
+  }), /bounded targeted reads; release fails closed without a broad Observability scan/u);
   assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 4, 'the first 24-hour partition plus three exact targeted reads are the only scheduled CPU queries; the second partition is not queried after fail-closed');
   assert.equal(observabilityQueries.length, 0, 'missing slots must never trigger an account-wide Workers Observability scan');
   assert.deepEqual(retryDelays, [20_000, 20_000]);
