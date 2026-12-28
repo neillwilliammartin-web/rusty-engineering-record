@@ -9075,3 +9075,16 @@ No source refs deleted, moved, rewritten or force-updated. No new archive refs c
 - Recorded #23 reliability-fixes and #17 heartbeat-split as merged/exact; preserved no-PR heartbeat-reliability and closed-unmerged #209 report research proof.
 - Preserved the full heartbeat-starvation branch: its current tip has eight commits beyond merged #16 and eleven beyond closed-unmerged #15, while #25 is closed unmerged at the current tip. All workflow, heartbeat, D1, notification, research, worker and test changes remain intact.
 - All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No synthetic heartbeat, watchdog, D1/KV write, Worker/Workflow action or public Moltbook activity.
+
+
+## 2026-12-28T00:29:34.008Z UTC — root-level `rusty-` lineage review, batch 27
+
+All five live source refs and their existing archive aliases were independently read back at identical SHAs. No new archive refs created.
+
+- `rusty-manual-production-release-main-20261211` — closed-unmerged PR #39. Its production-release workflow file is byte-identical to merged PR #41's workflow, but its source-CI file adds a distinct pull-request path trigger for changes to `.github/workflows/deploy-live-release.yml`; that extra trigger is absent from merged #41. **Preserve as a unique CI-trigger tail**, not redundant merely because the main release workflow matches.
+- `rusty-manual-production-release-main-clean-20261211` — merged PR #41, exact head retained in existing archive; manual exact-SHA dispatch workflow on main. **Confirmed merged and already snapshotted.**
+- `rusty-midnight-allowance-regressions-20261215` — merged PR #427; test-only UTC-midnight allowance regressions, exact branch head equals PR head, existing archive alias verified. **Confirmed merged and already snapshotted.**
+- `rusty-moltbook-balanced-read-failover-20261214` — merged PR #315; bounded six-attempt GET-only balancing across official hosts, exact branch head equals PR head, existing archive alias verified. **Confirmed merged and already snapshotted.**
+- `rusty-moltbook-connection-ai-timeout-final2-20261214` — merged PR #303; bounded AI timeout and safe official-host GET failover, exact branch head equals PR head, existing archive alias verified. **Confirmed merged and already snapshotted.**
+
+No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action in this batch.
