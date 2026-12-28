@@ -830,7 +830,15 @@ export async function runPublicActionPreparationStep({
     const profileBJoinedCommentWrite = result?.job?.kind === 'thread-participation' &&
       Number.isInteger(profileBPublicWrites) && profileBPublicWrites === 1 &&
       result.readbackOnlyRecovery !== true;
-    if (current.workProfile === 'b' &&
+    // The heartbeat engine deliberately permits GET-only recovery for an
+    // existing action of any kind before applying Profile B's fresh-work
+    // allowlist. Do not misclassify that zero-write recovery as a new post or
+    // follow. Any public write or newly prepared action still uses the strict
+    // comment/reply permission below.
+    const profileBReadbackOnlyRecovery = result?.readbackOnlyRecovery === true &&
+      profileBPublicWrites === 0 &&
+      !result?.preparedPublicAction;
+    if (current.workProfile === 'b' && !profileBReadbackOnlyRecovery &&
         ((profileBPublicWrites > 0 && !profileBJoinedCommentWrite) ||
           (result?.preparedPublicAction &&
             !['ordinary-comment', 'notification-reply', 'thread-participation'].includes(result.preparedPublicAction.kind)) ||
