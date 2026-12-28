@@ -3738,7 +3738,7 @@ test('a terminally expired discussion continuation does not strand a fresh notif
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   const researchCalls = { count: 0 };
-  const runId = 'rusty-online-20261228001500000-expired-discussion-continuation';
+  const runId = 'rusty-online-20261228001500000';
   const slot = '2026-12-28T00:15:00.000Z';
   const leaseExpiresAt = '2026-12-28T01:15:00.000Z';
   const activeRun = { runId, startedAt: slot, leaseExpiresAt };
