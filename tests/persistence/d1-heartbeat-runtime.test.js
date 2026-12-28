@@ -2629,7 +2629,7 @@ test('held scheduled post intent conflict is loaded after restart and reconciled
   assert.equal((await restarted.repository.getJob(id)).state, 'completed');
 });
 
-test('stale recovery settles a post found in the public profile without requiring a green badge', async () => {
+test('stale recovery does not treat an API-only profile post record as rendered publication', async () => {
   const clock = createFakeClock('2026-12-13T15:45:00.000Z');
   const platform = createFakePlatform();
   let readbackCalls = 0;
@@ -2682,16 +2682,15 @@ test('stale recovery settles a post found in the public profile without requirin
 
   const recovered = await runtime.recoverStaleRun(clock.now());
   assert.equal(recovered.released, true, JSON.stringify(recovered));
-  assert.deepEqual(recovered.reconciledActions, [job.id]);
-  assert.deepEqual(recovered.heldActions, []);
+  assert.deepEqual(recovered.reconciledActions, []);
+  assert.deepEqual(recovered.heldActions, [job.id]);
   assert.equal(readbackCalls, 1);
-  assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
   const outcome = await runtime.repository.getPublicOutcome(job.id);
-  assert.equal(outcome.publicReadback, 'visible');
-  assert.equal(outcome.resolution.state, 'visible');
-  assert.equal(outcome.publicReadbackEvidence.profileListed, true);
-  assert.equal(outcome.publicReadbackEvidence.verified, false);
-  assert.equal(platform.writes.length, 0, 'a post already publicly listed must never be resubmitted');
+  assert.equal(outcome.publicReadback, 'visible-unverified');
+  assert.equal(outcome.resolution.state, 'uncertain');
+  assert.equal(outcome.resolution.retryable, false);
+  assert.equal(platform.writes.length, 0, 'an API-only post record must never trigger a resubmission');
 });
 
 test('held intent conflict without a durable saved intent remains held and cannot create a new post', async () => {
