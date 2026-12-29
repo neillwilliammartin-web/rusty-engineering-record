@@ -1,3 +1,12 @@
+## 2026-12-29T02:50:38Z — TEST FAILURE AUDIT: reset isolated GraphQL fixture between sequential scenarios
+
+- PR #1574 full offline suite ran 2,569 tests: 2,568 passed, 1 failed. The failing new test was the persistent-mismatch assertion in `tests/scripts/verify-rusty-cloudflare-free-reserve.test.js`.
+- The production implementation was not implicated by the assertion: the test reused a fake GraphQL response cursor from the preceding success scenario. The second scenario therefore returned 0/48 scheduled CPU rows and failed earlier than the intended persistent Workflow inventory mismatch assertion.
+- Corrective test-only change: reset the fixture's scheduled-query index before the persistent-mismatch scenario. No production logic change is intended. Re-run the full suite and all other PR checks on the updated exact commit before merge.
+- This is a test-fixture defect, not a production reserve/CPU finding. No production changes or Cloudflare mutations occurred.
+
+---
+
 ## 2026-12-29T02:49:24Z — TEST FIX AUDIT: exercise the post-activation retry branch
 
 - Review of the new regression fixture found it had not supplied the explicit Worker activation timestamp, so it would exercise the pre-activation fail-closed path rather than the production post-activation reconciliation branch.
