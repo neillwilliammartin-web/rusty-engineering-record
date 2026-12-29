@@ -102,6 +102,10 @@ test('Workflow report exposes real step and notification metrics instead of lega
         notificationReplyDraftAttempts: 1,
         notificationReplyDraftAccepted: 1,
         notificationReplyJobsPersisted: 1,
+        notificationReplyStatus: 'empty',
+        notificationReplySelectedCount: 0,
+        notificationReplyExpiredCount: 2,
+        notificationReplyExpiryWarnings: [],
         notificationReplyJobId: replyJob,
         replyWorkPendingCount: 3,
         researchStepStatus: 'step-limit',
@@ -153,6 +157,8 @@ test('Workflow report exposes real step and notification metrics instead of lega
   assert.equal(report.counts.notificationDraftAttempts, 1);
   assert.equal(report.counts.notificationReplyDraftsAccepted, 1);
   assert.equal(report.counts.notificationReplyJobsPersisted, 1);
+  assert.equal(report.counts.notificationReplyExpired, 2);
+  assert.equal(report.counts.notificationReplyEligibleCandidates, 0);
   assert.equal(report.counts.researchItemsSaved, null);
   assert.equal(report.counts.researchProfilesAttempted, 1);
   assert.equal(report.counts.researchProfilesCompleted, 0);
@@ -167,6 +173,12 @@ test('Workflow report exposes real step and notification metrics instead of lega
   assert.equal(report.proof.notificationInbox[0].commentsChecked, null);
   assert.equal(report.proof.notificationInbox[0].notificationCommentWorkUnitsProcessed, 3);
   assert.equal(report.proof.notificationInbox[0].postQueueMorePending, true);
+  assert.equal(report.proof.notificationInboxDiagnostics[0].replySelectionStatus, 'empty');
+  assert.equal(report.proof.notificationInboxDiagnostics[0].eligibleReplyCandidates, 0);
+  assert.equal(report.proof.notificationInboxDiagnostics[0].expiredReplyNotifications, 2);
+  assert.equal(report.proof.notificationInboxDiagnostics[0].notificationReplyProcessingHeld, false);
+  assert.equal(report.proof.notificationContinuity[0].replySelectionStatus, 'empty');
+  assert.equal(report.proof.notificationContinuity[0].expiredReplyNotifications, 2);
   assert.match(report.plainEnglish, /Workflow steps: 31/u);
   assert.match(report.plainEnglish, /Research items saved: NOT AVAILABLE/u);
 });
