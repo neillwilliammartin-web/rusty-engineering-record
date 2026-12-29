@@ -3231,7 +3231,7 @@ test('public-submit refuses a comment intent attributed to the other profile',as
 // A passed Moltbook challenge and API receipt do not prove the rendered green
 // Verified badge. The exact accepted comment can still be isolated from fresh
 // work when anonymous thread readback confirms its remote ID and badge absence.
-function makeVerifiedVisibleUnverifiedPending({ actionId, remoteId, readbackAt }) {
+function makeVerifiedVisibleUnverifiedPending({ actionId, remoteId, readbackAt, exactRenderedCard = false }) {
   const pendingJob = {
     id: actionId, idempotencyKey: actionId, priority: 3, kind: 'notification-reply',
     sourceId: 'post-visible-unverified-receipt', state: 'deferred',
@@ -3260,8 +3260,11 @@ function makeVerifiedVisibleUnverifiedPending({ actionId, remoteId, readbackAt }
       publicReadback: 'visible-unverified',
       publicReadbackEvidence: {
         available: true, visible: true, remoteId, verificationStatus: 'unknown',
-        threadListed: true, renderedVerificationStatus: 'unknown',
-        renderedBadgeEvidence: {
+        threadListed: !exactRenderedCard, renderedVerificationStatus: 'unknown',
+        renderedBadgeEvidence: exactRenderedCard ? {
+          source: 'public-post-page-html', found: true, verified: false,
+          commentId: remoteId
+        } : {
           source: 'public-post-page-html', found: false, verified: false,
           evidence: 'rendered-comment-or-green-badge-not-found'
         },
@@ -3997,4 +4000,66 @@ test('an exact rendered comment card without a green badge settles a saved outco
     ['update-job', 'completed'],
     ['complete-marker', actionId, 'visible']
   ]);
+});
+
+
+test('an exact rendered comment card lets a pending reply yield to independent Profile A work', async () => {
+  const step = durableStep();
+  const calls = [];
+  const actionId = 'notification-reply:rendered-card-pending';
+  const remoteId = 'remote-rendered-card-pending';
+  const readbackAt = new Date(Date.parse(now) - 7 * 60 * 60 * 1000).toISOString();
+  const pending = makeVerifiedVisibleUnverifiedPending({
+    actionId, remoteId, readbackAt, exactRenderedCard: true
+  });
+  const independentComment = {
+    id: 'thread-participation:rendered-card-independent',
+    idempotencyKey: 'thread-participation:rendered-card-independent',
+    priority: 2, kind: 'thread-participation', sourceId: 'thread-rendered-card-independent',
+    state: 'queued', attempt: 0,
+    payload: { threadId: 'thread-rendered-card-independent', commentText: 'A separate comment.' },
+    scheduledAt, createdAt: scheduledAt
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() { return [pending]; },
+      async listDueJobs() { return [pending.job, independentComment]; }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation(id, preparedAt, reservationId) {
+          calls.push(['save-preparation', id]);
+          return { status: 'prepared', submission: { actionId: id, jobId: id, usageReservationId: reservationId } };
+        },
+        async submit() { throw new Error('independent work preparation must not POST'); }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ workProfile: 'a' }),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      const ids = input.jobs.map(item => item.id);
+      assert.deepEqual(ids, [independentComment.id]);
+      return {
+        status: 'prepared',
+        job: independentComment,
+        preparedPublicAction: {
+          actionId: independentComment.id,
+          kind: independentComment.kind,
+          reservationId: 'usage-rendered-card-independent',
+          utcDate: now.slice(0, 10)
+        },
+        publicWrites: 0
+      };
+    }
+  });
+  assert.equal(result.status, 'prepared');
+  assert.equal(result.actionId, independentComment.id);
+  assert.deepEqual(calls, [['save-preparation', independentComment.id]]);
 });
