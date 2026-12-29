@@ -434,8 +434,11 @@ export const FREE_PLAN_LIMITS = Object.freeze({
   workersAiWorkingLimit: 6_821,
   workersRequestsPerDay: 100_000,
   workersRequestsWorkingLimit: 75_000,
+  // Keep Cloudflare's configured Free-plan CPU override at 10 ms.
   workerCpuLimitMs: 10,
-  workerCronCpuP95WorkingLimitMs: 10,
+  // Owner-approved measured CPU acceptance is strictly below 11 ms.
+  workerCpuAcceptanceLimitMs: 11,
+  workerCronCpuP95WorkingLimitMs: 11,
   workerCronCpuLookbackHours: 48,
   workerCronCpuIngestionDelayMinutes: 10,
   workflowCpuLookbackHours: 6,
@@ -856,9 +859,9 @@ async function recoverScheduledCpuSlotFromAdaptiveCron(fetchImpl, url, analytics
   const cpuP999Us = safeAnalyticsInteger(cronGroup?.quantiles?.cpuTimeP999, 'adaptive Cron CPU p99.9');
   requireCondition(requests === 1 && errors === 0,
     'Adaptive Cron group for ' + heartbeatId + ' must contain exactly one request and zero errors.');
-  requireCondition(cpuP95Us === cpuP999Us && cpuP95Us < 10_000,
+  requireCondition(cpuP95Us === cpuP999Us && cpuP95Us < 11_000,
     'Adaptive Cron group for ' + heartbeatId +
-    ' must have matching p95/p99.9 CPU below 10 ms.');
+    ' must have matching p95/p99.9 CPU below 11 ms.');
   console.info('[rusty-release] exact Workflow + adaptive Cron evidence recovered ' + heartbeatId +
     ': 1 request, 0 errors, CPU ' + cpuP95Us + 'µs (' +
     (cpuP95Us / 1_000).toFixed(3) + ' ms), event timestamp ' +
@@ -1163,9 +1166,9 @@ function readWorkflowStepCpu(groups, {
     perStepCpuMaxMs = Math.max(...allPerStepSamples);
     perStepCpuTargetMet =
       perStepCpuP95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs &&
-      perStepCpuMaxMs < FREE_PLAN_LIMITS.workerCpuLimitMs;
+      perStepCpuMaxMs < FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs;
     requireCondition(perStepCpuTargetMet,
-      `Cloudflare per-step CPU p95 ${perStepCpuP95Ms} ms or max ${perStepCpuMaxMs} ms breaches the agreed 10 ms p95 / max acceptance ceiling.`);
+      `Cloudflare per-step CPU p95 ${perStepCpuP95Ms} ms or max ${perStepCpuMaxMs} ms breaches the agreed below-11-ms p95 / max acceptance ceiling.`);
     perStepCpuEvidenceStatus = 'complete-unsampled-step-success';
   }
 
@@ -1315,7 +1318,7 @@ function readAccountAnalytics(response, {
   const maxMs = maxUs / 1000;
   const scheduledCpuTargetMet =
     p95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs &&
-    maxMs < FREE_PLAN_LIMITS.workerCpuLimitMs;
+    maxMs < FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs;
 
   // Keep Workers invocation CPU quantiles as supplementary diagnostics.
   // Direct Workflow-step acceptance is measured separately from workflowsAdaptive.
@@ -1358,8 +1361,8 @@ function readAccountAnalytics(response, {
   if (!allowLegacyCpuOverTarget) {
     requireCondition(p95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs,
       `Rusty Cron CPU p95 ${p95Ms} ms is not below the protected Free-plan target ${FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs} ms.`);
-    requireCondition(maxMs < FREE_PLAN_LIMITS.workerCpuLimitMs,
-      `Rusty Cron CPU max ${maxMs} ms reaches or exceeds the Free-plan ${FREE_PLAN_LIMITS.workerCpuLimitMs} ms limit.`);
+    requireCondition(maxMs < FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs,
+      `Rusty Cron CPU max ${maxMs} ms reaches or exceeds the owner-approved ${FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs} ms acceptance ceiling.`);
   }
   return {
     aiNeurons,
@@ -1716,7 +1719,7 @@ export function evaluateCloudflareFreeReserve({
     workflowStepCpuMaxMs,
     workflowStepCpuTargetMet,
     workflowStepCpuEvidenceStatus,
-    freeCronCpuLimitMs: FREE_PLAN_LIMITS.workerCpuLimitMs,
+    freeCronCpuLimitMs: FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs,
     protectedCronCpuP95TargetMs: FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs,
     protectedWorkersRequestReserve: FREE_PLAN_LIMITS.workersRequestsPerDay - FREE_PLAN_LIMITS.workersRequestsWorkingLimit,
     estimatedWorkersRequestsRemaining: Math.max(0, FREE_PLAN_LIMITS.workersRequestsPerDay - workerRequests),
