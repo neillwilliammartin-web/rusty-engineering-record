@@ -1,3 +1,12 @@
+## 2026-12-29T00:01:16.618Z UTC — post-fix audit: badge-unverified count restored as separate diagnostic
+
+- Reporting correction committed at `0cdf8a0d53d914c951333ef90d7b66c5075aa63c` after pre-change audit `0b71346a3643c1a4bf11d5d325b522994e2da1f0` and updated regression expectations in `80e227d0c732f4d09b8e41d585ee863156041c71`.
+- `commentActionsNotVerified` now counts attempted public comments without complete rendered badge proof, even when exact public listing confirms publication. This is a badge-only diagnostic; publication counts and holds remain governed by exact public listing evidence. `visibleButUnverifiedActions` retains the corresponding item-level evidence.
+- The separate no-public-listing warning remains keyed to `commentActionsNotVisible`; absence of a badge alone cannot mark an item held or fail the heartbeat.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook public content, credentials, model, budgets, live heartbeat, challenge, merge or deployment changed. Fresh exact-head validation is required.
+
+---
+
 ## 2026-12-29T00:00:57.985Z UTC — pre-fix audit: visible badge-pending actions miscounted as missing public readback
 
 - PR #1552 exact head before this change: `321913fb7e57b7c3c085e6f73d96bd0c162439d6`. CPU profile run `52412996712` isolated 120 heartbeat-reporting tests; 115 passed and 5 failed.
