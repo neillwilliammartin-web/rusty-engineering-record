@@ -2572,3 +2572,9 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Remaining scan gaps are intentionally not hidden: recent public-comment history must find 10 qualifying visible comments; discussion-candidate selection scans its 72-hour created-at range under dynamic eligibility; open-job held recovery scan has index write/storage trade-offs. No early caps or unproven indexes adopted.
 - Community budget day/bucket/status indexes verified by reading migrations; inventory index name corrected to `idx_rusty_community_budget_day_bucket_status`.
 - Task 4 is still in progress: the inventory's final section lists remaining query-plan evidence for community-budget aggregates/reservations and reconciliation of the known scan gaps. No source/migration changes. Current branch head 2c0a32fea581bc0c5fab8951a64cabff8ae0c916; source remains tested at d87fab052250348a6452cac398b9fbc02861aa33. PR #1587 stays draft/open/unmerged/undeployed.
+
+## 2026-12-29T23:05:00Z UTC — recovery lane now reads only remaining result capacity
+
+- Source review found that the fresh-first `listDueJobs` implementation passed the full requested limit to the recovery query when the fresh lane was underfilled. The merged output was still sliced to the requested limit, so result correctness was preserved, but the recovery query could read more rows than could be returned.
+- Fixed the recovery query LIMIT to `bounded - freshRows.length`. Strengthened the 360-job mixed-state selector test to assert that the recovery query requests exactly the remaining result slots.
+- Commits: source `b42fa948eb45b9574530a33f600640a65e140dbf`; test `e37d8aaac0f0339d381dd6071b0a1eae576c3329`. Exact-head CI pending. No production or Cloudflare action.
