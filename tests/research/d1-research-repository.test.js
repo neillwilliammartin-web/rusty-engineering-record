@@ -303,6 +303,8 @@ test('high-volume discussion candidate selection uses the indexed freshness rang
   });
   assert.equal(selected.id, expectedId,
     'high-scoring rows with stale source timestamps must not outrank eligible fresh candidates');
+  assert.equal(selected.firstDiscoveredAt, '2026-12-29T20:00:00.000Z',
+    'the selected result must retain its authoritative fresh discovery timestamp');
 
   const query = captured.queries.find(item =>
     item.sql.includes("kind = 'discussion-candidate'") && item.sql.includes('created_at >= ?'));
