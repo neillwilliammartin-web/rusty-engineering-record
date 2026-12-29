@@ -1,3 +1,14 @@
+## 2026-12-29T22:07:21.698Z UTC — PR #1587 updated with research scan-bound evidence
+
+- Sole open PR: #1587, open/draft/mergeable/unmerged/undeployed.
+- Branch: fix/rusty-d1-daily-pacing-20261229.
+- Exact head: c7349dae24bc53686585fd2798629abfa47ac00d.
+- Documentation-only evidence files now cover listOpenJobs query-cost comparisons and research query scan bounds.
+- Candidate 72-hour indexed range has no hard row-count cap; no early-limit rewrite made because selection equivalence is unproven.
+- Task 4 remains partial; no live D1 rows_read evidence. No runtime/schema changes or production activity.
+
+---
+
 ## 2026-12-29T22:05:35.375Z UTC — PR #1587 head and evidence file refreshed
 
 - Sole open PR: #1587, open/draft/mergeable/unmerged/undeployed.
