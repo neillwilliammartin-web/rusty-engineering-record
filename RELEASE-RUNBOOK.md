@@ -1,3 +1,12 @@
+## 2026-12-29T02:50:33Z — TEST-FAILURE AUDIT: isolate the persistent-mismatch fixture's analytics cursor
+
+- Exact-head Source CI run #52436114110 failed the full suite: 2,568 passed, 1 failed. The failing regression was the new bounded-reconciliation test.
+- The transient completion scenario itself reached the expected successful reconciliation. The persistent-mismatch subcase reused the same fake GraphQL response closure after the first run had consumed both 48-row scheduled-CPU partitions. Its cursor therefore returned an empty first partition on the second invocation, causing a fixture error before the intended persistent Workflow mismatch assertion.
+- This is a test-fixture state leak, not a production verifier failure. Planned correction: reset the fixture's scheduled-CPU partition cursor before the second independent run (or isolate that cursor) so the persistent mismatch test reaches the same reserve gate with complete synthetic analytics fixtures.
+- No production state, public activity, Worker/Workflow/Cron resource, D1/KV data or secrets were changed. The failed CI result is not being treated as passed.
+
+---
+
 ## 2026-12-29T02:50:38Z — TEST FAILURE AUDIT: reset isolated GraphQL fixture between sequential scenarios
 
 - PR #1574 full offline suite ran 2,569 tests: 2,568 passed, 1 failed. The failing new test was the persistent-mismatch assertion in `tests/scripts/verify-rusty-cloudflare-free-reserve.test.js`.
