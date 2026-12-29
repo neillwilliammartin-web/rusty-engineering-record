@@ -1,3 +1,13 @@
+## 2026-12-29T00:27:53.049Z — pre-change audit: register the four exact readback-budget Workflow failures
+
+- Read the release runbook, exact release-checker implementation, its regression suite, and the failed controlled-release job before changing anything.
+- Cloudflare's read-only Workflow inventory returned four retained failures on Workflow version `fc029f29-e44c-497c-9581-9b57ac5cab26`: `rusty-online-20261228151500000`, `rusty-online-20261228181500000`, `rusty-online-20261228191500000`, and `rusty-online-20261228211500000`. Each has Profile A, the exact scheduled slot, a `RangeError` with message `Workflow request-budget lane is exhausted: readback-recovery`, and step counts 37, 40, 37 and 37 respectively. Exact start/end timestamps and instance creation timestamps were read directly from Cloudflare.
+- The merged PR #1552 changes the immediate public-readback reserve threshold from five to four without increasing the lane limit. Its tests cover the four-request path. This is the narrow source correction corresponding to these four old-version incidents; it does not resolve the three separately documented older incidents.
+- Planned change: add only these four exact IDs and metadata to the historical-error allowlist, add offline positive and mismatch/unknown-error regressions, and record the reconciliation. No wildcard, broad error-message exception, or weakening of the unknown-instance gate.
+- No live heartbeat, public Moltbook action, challenge submission/replay, production Worker/Workflow/Cron change, D1/KV write, secret/model/plan/resource-limit change, or deployment was performed.
+
+---
+
 ## 2026-12-29T00:20:02.707Z UTC — post-validation audit: exact candidate gates green; owner merge required for release
 
 - Exact candidate source commit validated: `9c3db37c3fa85ad484d99a47c4e3c61601a3cfb2`.
