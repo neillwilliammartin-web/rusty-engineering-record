@@ -1,3 +1,14 @@
+# Current snapshot — 2026-12-29T22:32:27Z
+
+- PR #1587 remains open, draft, unmerged and undeployed.
+- Candidate migration 0010 + source patch for the exact `rss-item` / `rusty_self` history lookup passed exact-head Source CI, full offline suite, reproducible build/proof, fast feedback, offline verification, first-pass writing and offline CPU profile. Code/test head: `218dd0b097f30cd3becf42cb296dd5b1f2358eb1`; subsequent commits are evidence/status documentation only.
+- Migration 0010 is candidate-only and has not been applied to live D1. It must be separately authorised and applied before deploying code that references it.
+- Public-comment history scan-bound review is recorded; candidate indexes were rejected for now because of write cost or sensitivity to the visible-outcome mix.
+- Open-job branch-split evidence applies only to `listOpenJobs`, not primary `listDueJobs`; no `listOpenJobs` runtime optimisation adopted. Discussion-candidate freshness scan bound remains unresolved.
+- No Cloudflare/D1/KV operations, production deployment, synthetic heartbeat, manual Workflow trigger or public Moltbook action occurred. Phase 2 daily governor remains incomplete; second account D1 remains unmeasured.
+
+---
+
 # Current snapshot — 2026-12-29T22:26:40Z
 
 - PR #1587 remains open, draft, unmerged and undeployed.
