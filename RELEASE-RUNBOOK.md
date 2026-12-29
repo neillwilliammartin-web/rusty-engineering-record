@@ -1,3 +1,12 @@
+## 2026-12-29T00:04:20.392Z UTC — post-fix audit: badge diagnostic follows explicit test contract
+
+- Source correction committed as `13bb07d1dad98d78f345d17807317c390d3afd37` after pre-fix audit `032d82ffca50ed8b829bcc267ce51fbf080fe3eb`.
+- Restored `commentActionsNotVerified` to count attempted comment/reply actions without complete rendered green-badge proof, including cases with missing public readback. This is a diagnostic count only. Exact public listing still controls `publicActionsVisible`/`publicActionsConfirmed`; held/unlisted status remains separately represented; missing badge does not change publication or PASS/FAIL.
+- Aligned with latest test contract in `41d0d4852923a1a96e6dd06b5a7d28970a6d93ed`, which expects two badge-unverified replies in the mixed notification fixture (one visible badge-pending, one unlisted without badge proof). No tests were weakened.
+- Previous CPU profile on `744c3fae9aab9e4f813b8e72ec7f497043a84eb7` had 119/120 reporting tests passing; the single failure was this mixed notification fixture. New exact-source validation is required on this correction. Production remains untouched; no live public action, Worker/Workflow/Cron, D1/KV, credentials, model, budget, merge or deployment changed.
+
+---
+
 ## 2026-12-29T00:04:04.823Z UTC — pre-fix audit: align badge diagnostic with latest unlisted-reply test contract
 
 - PR #1552 head before this change: `97381ed0cb0532fb8017ca9a316d10bcad005896`. A follow-up test commit `41d0d4852923a1a96e6dd06b5a7d28970a6d93ed` explicitly changes the notification-reply assertion: `commentActionsNotVerified=2`, counting both the publicly visible badge-pending reply and the unlisted reply that lacks complete badge proof.
