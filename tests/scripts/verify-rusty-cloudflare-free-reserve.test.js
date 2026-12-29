@@ -2982,6 +2982,7 @@ test('reconciles a natural Workflow completion between aggregate inventory and d
     accountId: 'test-account',
     fetchImpl,
     now: new Date(until),
+    workflowActivatedOn: '2026-12-20T02:30:00.000Z',
     sleep: async milliseconds => retryDelays.push(milliseconds)
   });
   assert.equal(inventoryCalls, 2);
@@ -3016,6 +3017,7 @@ test('reconciles a natural Workflow completion between aggregate inventory and d
     accountId: 'test-account',
     fetchImpl: persistentMismatchFetch,
     now: new Date(until),
+    workflowActivatedOn: '2026-12-20T02:30:00.000Z',
     sleep: async milliseconds => persistentDelays.push(milliseconds)
   }), /active Rusty Workflow inventory counts do not match/u);
   assert.equal(persistentInventoryCalls, 3);
