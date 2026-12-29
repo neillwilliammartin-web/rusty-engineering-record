@@ -1,3 +1,15 @@
+## 2026-12-29T02:30:35.259Z — continuous safe deployment fix merged and verified
+
+- Merged owner-approved PR #1568 at exact release commit `b2b9f78a051d4675975350be83665a035e0d9667`; PR head `28d615c08ddf96aab094ce442a7d4f550102888e`.
+- Exact-head PR checks all passed: Source CI run #52433072655, fast feedback #52433072749 (2,566/2,566 tests), first-pass writing #52433072688, and offline CPU profile #52433072683. Post-merge release-branch Source CI #52433241762 and first-pass writing #52433241761 also passed.
+- The release gate retains the exact active 100%-traffic Worker deployment timestamp and the complete 96/96 successful natural :15/:45 Cron history. If zero natural slots are yet expected after the active deployment, current-version Cron and Workflow CPU metrics remain null and status is explicitly PENDING, not PASS; another independently validated guarded release may proceed. Once natural slots are expected, every expected slot must be present and valid, and measured p95 and maximum must each be strictly below 11 ms. Missing, duplicate, malformed, failed or unexpected evidence remains a blocker. Exact unsampled Workflow per-step CPU evidence is reported separately and is never inferred from averages.
+- All existing Cloudflare Free/D1 reserve, exact-SHA CI, immutable artifact, offline candidate CPU, protected production environment, release-head, 90-second heartbeat-boundary idle, serialized promotion, binding, 100%-traffic and unchanged-Cron checks remain in force. Automatic rollback remains disabled.
+- Read-only Cloudflare verification after merge: production Worker remains version `78890946-bde9-4ce0-9c19-e8178c7ad3bc` at 100% in deployment `ae76da50-e082-4781-a5b7-69e089213583`, created `2026-12-29T01:49:12.482485Z`; Cron remains `15,45 * * * *`. No Worker redeployment, Workflow/Cron mutation, D1/KV write or migration, manual/synthetic heartbeat, or public Moltbook action occurred. The merged changes update the release gate and verifier, not Rusty's runtime bundle; the path filters correctly prevented an unnecessary Worker redeployment.
+- PR #1567 and duplicate PR #1569 were closed unmerged; their branches remain preserved. PR #1568 is the sole merged source of truth. No open PRs remain.
+- £0 budget, Cloudflare Free, Gemma 4 26B, public-activity safeguards, secrets and manual-only emergency rollback policy are unchanged.
+
+---
+
 ## 2026-12-29T02:29:09Z — MERGED: continuous safe deployment policy is active in the release pipeline
 
 - PR #1568, `[Owner-approved release lifecycle] Allow guarded repair-forward releases before the next natural heartbeat`, was merged by repository owner `neillwilliammartin-web` at 02:27:53Z. Exact tested PR head: `28d615c08ddf96aab094ce442a7d4f550102888e`. Merge commit and current release branch head: `b2b9f78a051d4675975350be83665a035e0d9667`.
