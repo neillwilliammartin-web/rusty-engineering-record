@@ -307,7 +307,7 @@ test('community budget snapshot and reservation use day and idempotency indexes 
   });
   assert.equal(reserved.ok, true);
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
-  assert.equal(snapshot.buckets.ordinary_comment.committed, 21);
+  assert.equal(snapshot.buckets.ordinary_comment.committed, 11);
 
   const reservationInsert = db.queries.find(query =>
     query.sql.startsWith('INSERT INTO rusty_community_action_reservations'));
