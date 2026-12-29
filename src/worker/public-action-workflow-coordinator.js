@@ -208,6 +208,11 @@ function isSafelyIsolatedVisibleUnverifiedComment(pending) {
     evidence?.commentId === remoteId &&
     (evidence?.threadListed === true ||
       (evidence?.profileListed === true && evidence?.parentRelationConfirmed === true));
+  const canonicalRenderedCardEvidence =
+    evidence?.renderedBadgeEvidence?.source === 'public-post-page-html' &&
+    evidence?.renderedBadgeEvidence?.found === true &&
+    evidence?.renderedBadgeEvidence?.verified === false &&
+    evidence?.renderedBadgeEvidence?.commentId === remoteId;
   // Older anonymous Moltbook readbacks persist threadListed + remoteId and
   // the rendered badge result, but do not emit the newer authoritative/found/
   // commentId aliases. Require the exact public thread source and a negative
@@ -281,7 +286,7 @@ function isSafelyIsolatedVisibleUnverifiedComment(pending) {
     outcome?.resolution?.reason === 'comment-visible-verification-pending' &&
     evidence?.available === true &&
     evidence?.visible === true &&
-    (canonicalThreadEvidence || legacyAnonymousThreadEvidence) &&
+    (canonicalThreadEvidence || canonicalRenderedCardEvidence || legacyAnonymousThreadEvidence) &&
     (acceptedQuarantinedReceipt || acceptedVerifiedReceipt || acceptedLocalFailureReceipt);
 }
 
