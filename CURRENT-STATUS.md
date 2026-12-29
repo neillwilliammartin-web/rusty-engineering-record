@@ -1,3 +1,11 @@
+
+
+## 2026-12-29T22:33:30Z — primary due-job query scan review
+
+- Added a clearly labelled simplified SQLite projection for the primary `listDueJobs` access path: 9,500 older completed jobs before 500 due queued jobs. Existing composite due index used ~58,400 approximate VM instructions; a forced queued/deferred-only partial index used ~1,100 for the simplified query.
+- This does not reproduce the full production recovery OR branches, correlated evidence checks or freshness filters. It cannot justify a source/index patch. A queued/deferred partial index cannot serve the complete production selector without a proven branch split.
+- No source or migration change. Exact full-query mixed-state differential evidence remains outstanding. Evidence file: `docs/evidence/2026-12-29-primary-due-job-index-scan-exploration.md`.
+- PR #1587 remains open/draft/unmerged. No Cloudflare/D1/KV operation or production deployment.
 # Current snapshot — 2026-12-29T22:32:27Z
 
 - PR #1587 remains open, draft, unmerged and undeployed.
