@@ -1,3 +1,15 @@
+## 2026-12-29T02:54:00Z — owner-merged controlled release trigger for bounded Workflow inventory snapshot reconciliation
+
+- PR #1574 was squash-merged at exact release commit `ed072a5d24fe0bcc6508d41c08bdea06e3cac300`; exact tested PR head `8047eff013f4f410e8a40b350a98b1fa1a9452df`. Exact-head Source CI/full offline suite, fast PR feedback, first-pass writing regression and offline CPU profile all passed.
+- PR #1574 changes the account-wide reserve verifier and offline regression tests only; it does not change Rusty's runtime bundle. As intended, these verifier-only paths are excluded from the controlled release workflow's direct push paths.
+- This marker-only PR requests the ordinary owner-merged guarded release against the exact merged release-branch head. It is not a manual workflow dispatch, gate bypass, synthetic heartbeat, no-op runtime change or direct deployment.
+- The controlled workflow must independently rerun every existing gate against the exact merged head: owner/PR/head authorization, exact-source CI and first-pass writing, offline CPU profile, immutable artifact and proof, reproducible build, Cloudflare Free and D1 reserves, 96/96 natural Cron history, current-production CPU evidence with strict below-11-ms threshold and explicit zero-slot pending state where applicable, complete Workflow inventory/error reconciliation (including the new bounded read-only snapshot reconciliation), no-write/migration checks, idle guard, zero active/unknown Workflow instances, staging, exact Worker/Workflow/binding verification, unchanged Cron and final 100% traffic verification.
+- The new reconciliation retries only the exact aggregate-versus-detailed active-instance snapshot mismatch, up to three paired GET snapshots with one-second spacing; it rechecks the complete exact historical errored-instance allowlist each time. Persistent mismatch and every other failed/unknown gate remain blockers.
+- Any failed or incomplete gate must stop before promotion and leave production unchanged. Deployment may be reported only after workflow success and independent Cloudflare readback confirms the exact new Worker version, bundle, bindings, unchanged Cron and 100% traffic.
+- Production has not yet been deployed by this marker. The last independently read Worker baseline remains v486 / 100% traffic; Cron remains `15,45 * * * *`. No D1/KV write or migration, Workflow/Cron mutation, public Moltbook action, manual/synthetic heartbeat, challenge replay, secret/model/plan/budget/resource-limit change or automatic rollback is authorised. Manual emergency rollback only.
+
+---
+
 ## 2026-12-29T00:49:20.119Z UTC — owner-approved measured CPU acceptance ceiling raised to strictly below 11 ms
 
 The owner has directed that measured Rusty scheduled Cron CPU p95 and maximum, direct Workflow per-step CPU p95 and maximum, and exact adaptive-Cron p95/p99.9 evidence pass when strictly below 11 ms. Exactly 11.000 ms or higher remains a failure. This replaces the former measured-CPU acceptance ceiling of below 10 ms. The previously blocking natural Cron sample of 10.780 ms is therefore within the new acceptance threshold.
