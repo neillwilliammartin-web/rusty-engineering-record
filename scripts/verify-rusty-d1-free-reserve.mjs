@@ -973,7 +973,7 @@ export function expectedNaturalCronSlots(from, until) {
   return slots;
 }
 
-function readWorkflowStepCpu(groups, {
+export function readWorkflowStepCpu(groups, {
   workflowCpuStart, cpuUntil, activationTimestamp, expectedCronSlots,
   verifiedHistoricalErroredWorkflowInstanceIds = []
 }) {
