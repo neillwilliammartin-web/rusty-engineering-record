@@ -2925,6 +2925,104 @@ test('reads current-day instances only for the expected active Rusty Workflow', 
   assert.equal(result.workflowStepCpuEvidenceStatus, 'not-activated');
 });
 
+test('reconciles a natural Workflow completion between aggregate inventory and detailed instance GET snapshots', async () => {
+  const calls = [];
+  const retryDelays = [];
+  const analytics = graphqlResponse({
+    workflowCpuRequestsPerGroup: 45,
+    workflowCpuEventType: 'worker_rpc'
+  });
+  let scheduledQueryIndex = 0;
+  let inventoryCalls = 0;
+  let instanceCalls = 0;
+  const runningInventory = activeRustyWorkflow({
+    instances: {
+      queued: 0, running: 1, paused: 0, waiting: 0, errored: 0,
+      complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+    }
+  });
+  const completedInventory = activeRustyWorkflow();
+  const fetchImpl = async (url, options) => {
+    const urlText = String(url);
+    calls.push({ url: urlText, method: options?.method });
+    if (urlText.endsWith('/graphql')) {
+      const request = JSON.parse(options.body);
+      if (request.query.includes('workersInvocationsScheduled')) {
+        const allGroups = analytics.data.viewer.accounts[0].workersInvocationsScheduled;
+        const groups = allGroups.slice(scheduledQueryIndex * 48, (scheduledQueryIndex + 1) * 48);
+        scheduledQueryIndex += 1;
+        return new Response(JSON.stringify({
+          errors: null,
+          data: { viewer: { accounts: [{ workersInvocationsScheduled: groups }] } }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify(analytics), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    let body;
+    if (urlText.endsWith('/settings')) {
+      body = workerSettingsResponse();
+    } else if (urlText.endsWith('/workflows?per_page=100')) {
+      inventoryCalls += 1;
+      body = workflowResponse([inventoryCalls === 1 ? runningInventory.result[0] : completedInventory.result[0]]);
+    } else if (urlText.includes('/instances?')) {
+      instanceCalls += 1;
+      body = workflowInstancesResponse([completeInstance(1)]);
+    } else {
+      throw new Error('Unexpected read-only Cloudflare request: ' + urlText);
+    }
+    return new Response(JSON.stringify(body), {
+      status: 200, headers: { 'content-type': 'application/json' }
+    });
+  };
+
+  const result = await runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl,
+    now: new Date(until),
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  });
+  assert.equal(inventoryCalls, 2);
+  assert.equal(instanceCalls, 2);
+  assert.deepEqual(retryDelays, [1_000]);
+  assert.equal(result.accountWideWorkflowInstancesToday, 1);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 49);
+  assert.ok(calls.every(call => call.method === 'GET' || call.method === 'POST'));
+  assert.equal(calls.some(call => call.method === 'POST' && !call.url.endsWith('/graphql')), false);
+
+  let persistentInventoryCalls = 0;
+  let persistentInstanceCalls = 0;
+  const persistentMismatchFetch = async (url, options) => {
+    const urlText = String(url);
+    if (urlText.endsWith('/workflows?per_page=100')) {
+      persistentInventoryCalls += 1;
+      return new Response(JSON.stringify(runningInventory), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    if (urlText.includes('/instances?')) {
+      persistentInstanceCalls += 1;
+      return new Response(JSON.stringify(workflowInstancesResponse([completeInstance(1)])), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    return fetchImpl(url, options);
+  };
+  const persistentDelays = [];
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: persistentMismatchFetch,
+    now: new Date(until),
+    sleep: async milliseconds => persistentDelays.push(milliseconds)
+  }), /active Rusty Workflow inventory counts do not match/u);
+  assert.equal(persistentInventoryCalls, 3);
+  assert.equal(persistentInstanceCalls, 3);
+  assert.deepEqual(persistentDelays, [1_000, 1_000]);
+});
+
 test('does not make requests when required credentials are missing', async () => {
   let calls = 0;
   const fetchImpl = async () => { calls += 1; throw new Error('must not fetch'); };
