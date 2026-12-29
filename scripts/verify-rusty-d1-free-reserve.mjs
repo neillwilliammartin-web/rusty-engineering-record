@@ -1360,7 +1360,7 @@ function readAccountAnalytics(response, {
   const workerInvocationCpuP999MaxMs = Math.max(...allInvocationCpuP999Us) / 1000;
   if (!allowLegacyCpuOverTarget) {
     requireCondition(p95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs,
-      `Rusty Cron CPU p95 ${p95Ms} ms is not below the protected Free-plan target ${FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs} ms.`);
+      `Rusty Cron CPU p95 ${p95Ms} ms is not below the owner-approved ${FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs} ms acceptance target.`);
     requireCondition(maxMs < FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs,
       `Rusty Cron CPU max ${maxMs} ms reaches or exceeds the owner-approved ${FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs} ms acceptance ceiling.`);
   }
