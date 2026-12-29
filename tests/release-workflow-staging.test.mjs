@@ -666,7 +666,8 @@ test('final Workflow inventory jq filter parses and rejects active instances', (
 
 test('current release marker confirms deployment independence from Rusty's live D1 allowance', () => {
   const currentMarker = releaseMarker.split('\n---\n', 1)[0];
-  assert.match(currentMarker, /Do not wait for the UTC D1 reset/u);
+  assert.match(currentMarker, /Do not wait for midnight/u);
+  assert.match(currentMarker, /does not gate deployment on daily rows read\/written/u);
   assert.match(currentMarker, /not a deployment prerequisite/u);
   assert.match(currentMarker, /D1 row allowance remains exclusively for genuine live Moltbook work/u);
   assert.doesNotMatch(currentMarker, /DO NOT MERGE BEFORE/u);

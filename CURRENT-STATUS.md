@@ -1,3 +1,12 @@
+## 2026-12-29T03:24:19.455Z UTC — TEST CORRECTION: match the current release marker exactly
+
+- The prior full offline run's single failure was a stale assertion phrase; the release marker currently says "Do not wait for midnight" and "does not gate deployment on daily rows read/written". The corrected regression now checks those exact current statements, the absence of a midnight merge deferral, and the exclusive reservation of D1 rows for live Moltbook work.
+- No production source, deployment workflow, D1 thresholds, schema, quotas or public-action safeguards changed in this test correction.
+- No Cloudflare call, D1/KV operation, synthetic heartbeat, challenge replay, public Moltbook action or deployment occurred.
+- Rerun all exact-head CI, first-pass writing, fast feedback and offline CPU profile before any merge.
+
+---
+
 ## 2026-12-29T03:23:16.643Z — AUDIT CORRECTION: direct release-branch commit was present, then safely corrected
 
 - The earlier 03:16:28Z audit phrase saying the D1-gate-removal changes "did not reach the release branch" was inaccurate.
