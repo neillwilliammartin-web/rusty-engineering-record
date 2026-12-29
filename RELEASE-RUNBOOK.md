@@ -1,3 +1,25 @@
+## 2026-12-29T03:05:30Z — FOLLOW-UP AUDIT: distinguish secondary submission selector from dominant D1 read scan
+
+- Read-only D1 Insights query breakdown for the same 00:00:00Z–02:57:30Z window shows `listPendingPublicActionSubmissions` executed twice and read 598 rows / returned 18 (12.8964ms total); `listDueJobs` executed 10 times and read 19,140 rows / returned 170. These are not the dominant source of the 4.8m account-wide read total. No source change is made to either selector.
+- The leading sampled statement remains the stale-run `action_owners` / `action_intent` query at 1,517,340 rows read across four executions. Its offline SQLite plan confirms two avoidable historical-intent index scans. The candidate optimization is limited to those two joins.
+- A separate offline job-first plan for `listPendingPublicActionSubmissions` can use existing indexes, but its benefit/completeness is not established and it is not part of this candidate. No new partial index or migration is proposed; no D1 schema change is authorised.
+- No additional production D1 SQL was executed. D1 Insights is read-only analytics. All account-wide reserve values and the 2026-12-30T00:00:00Z merge deferral remain unchanged.
+
+---
+
+## 2026-12-29T03:01:10Z — PRE-CHANGE AND POST-CHANGE AUDIT: reduce full-history D1 scans in stale-run recovery
+
+- The preceding exact D1 reserve stop and daily usage evidence are recorded in the 02:58:20Z audit below. The release failed before upload/staging/promotion; production remains unchanged.
+- Read-only D1 Insights for 00:00:00Z–02:57:30Z showed the live Rusty database accounted for all 4,796,986 rows read / 1,207 writes. The largest sampled statement (4 executions; 1,517,340 rows read; 1,192 returned rows; 4,446.6352ms total) matches the `action_owners` / `action_intent` stale-run lookup pattern in the candidate source. D1 Insights does not identify the Worker version for a query, so no exact deployed-version attribution is claimed.
+- Offline SQLite query planning with the repository's applied migration schema showed the original terminal-uncertain and outer owner joins each scanning the full historical `action_intent` index by `record_type`. The bounded candidate owner/job sets can instead drive `idx_rusty_runtime_parent(record_type,parent_id,attempt_number)` lookups. This diagnosis and comparison used local SQLite only; no production D1 query was executed.
+- Candidate source commit `7396679ab91952eadc98e2f863d73f420703b4b0` changes only those two join orders using SQLite `CROSS JOIN` and the existing parent index. The recent queued/deferred intent date-range lookup is deliberately unchanged. All bounds, timestamp fences, owner selection, stale-readback exclusion, result projection/order and public-action semantics remain unchanged.
+- Candidate test commit `68e46e54eb572c6b92a0b734a5158aa42bfcdef6` adds a local SQLite `EXPLAIN QUERY PLAN` regression using the exact SQL and parameters captured from `inspectStaleRun`. It requires both bounded owner lookups to use the parent index, rejects broad intent-index scans, and confirms the separate recent-intent date-range lookup remains selective. This is query-planner evidence, not a live D1 benchmark.
+- No migration, index creation/drop, production D1 query, production D1 write, KV write, data cleanup, Worker CPU/resource-limit change, public test action, challenge replay, manual/synthetic heartbeat, secret/model/plan/quota/reserve change or automatic rollback is included.
+- **Do not merge before 2026-12-30T00:00:00Z UTC.** The unchanged D1 protected read/write ceilings remain strictly below 3,750,000 / 75,000. After the natural UTC reset, perform a fresh read-only account-wide D1 Insights and database-list check. Merge only if both totals are strictly below the same ceilings and all required reserve checks pass; otherwise defer. The normal controlled release must then rerun every gate independently.
+- Production remains Worker v486 / version `78890946-bde9-4ce0-9c19-e8178c7ad3bc`, deployment `ae76da50-e082-4781-a5b7-69e089213583`, 100% traffic; Cron remains `15,45 * * * *`. No Worker upload, staging, Workflow/Cron mutation or production promotion occurred.
+
+---
+
 ## 2026-12-29T03:00:18Z — OFFLINE INVESTIGATION AUDIT: leading D1 read-scan suspect identified
 
 - Exact D1 Insights intervals around natural Workflow executions show 1.5m reads within each run's active window: 01:45:45–01:47:00 = 1,543,848; 02:15:45–02:17:00 = 1,540,507; 02:45:45–02:47:00 = 1,527,509. These are correlated with natural runs, not synthetic or replayed activity.

@@ -1,3 +1,19 @@
+## 2026-12-29T03:01:10Z UTC — defer D1-efficient stale-run candidate until daily reset
+
+This candidate combines the bounded owner-first stale-run intent lookup optimization with the previously merged Workflow inventory snapshot reconciliation. It changes runtime SQL join order only; it adds no D1 migration or index and does not change recovery/public-action semantics. Its local SQLite query-plan regression requires both bounded owner lookups to use the existing parent index and rejects full-history action-intent scans.
+
+The previous controlled release #52436894103 stopped safely at the unchanged account-wide D1 reserve gate with 4,796,986 rows read / 1,207 written. The protected working ceilings remain strictly below 3,750,000 reads / 75,000 writes. D1 Insights identified the stale-run intent lookup pattern as the largest sampled statement, but does not expose exact Worker-version attribution. The offline planner evidence and code change are documented in CURRENT-STATUS.md and RELEASE-RUNBOOK.md.
+
+**DO NOT MERGE BEFORE 2026-12-30T00:00:00Z UTC.** After the natural UTC reset, perform a fresh read-only account-wide D1 Insights and database-list check. Merge only if fresh rows_read and rows_written are strictly below the same unchanged protected ceilings and all required account reserves pass. If not, defer again. The ordinary controlled release must independently rerun exact-source CI, first-pass writing, offline CPU profile, immutable artifact/proof, reproducible build, D1/Cloudflare Free reserves, 96/96 Cron, current-version CPU, Workflow inventory/error reconciliation, no-write/migration checks, idle guard, staging, bindings, unchanged Cron and 100% traffic. Any failed gate must leave production unchanged.
+
+Production remains Worker v486 / version `78890946-bde9-4ce0-9c19-e8178c7ad3bc` at 100%, deployment `ae76da50-e082-4781-a5b7-69e089213583`; Cron remains `15,45 * * * *`. No candidate upload, staging or promotion occurred.
+
+No D1/KV write or migration, database cleanup, reserve/quota/plan/resource-limit change, manual dispatch, synthetic/manual heartbeat, challenge replay, public Moltbook action, secret/model/permission change, Workflow/Cron mutation or automatic rollback is authorised. £0, Cloudflare Free, Gemma 4 26B and manual-only emergency rollback remain unchanged.
+
+---
+
+---
+
 ## 2026-12-29T02:54:00Z — owner-merged controlled release trigger for bounded Workflow inventory snapshot reconciliation
 
 - PR #1574 was squash-merged at exact release commit `ed072a5d24fe0bcc6508d41c08bdea06e3cac300`; exact tested PR head `8047eff013f4f410e8a40b350a98b1fa1a9452df`. Exact-head Source CI/full offline suite, fast PR feedback, first-pass writing regression and offline CPU profile all passed.

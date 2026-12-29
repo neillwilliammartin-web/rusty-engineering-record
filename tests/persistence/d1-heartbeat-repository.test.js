@@ -2251,6 +2251,56 @@ test('stale recovery batches action-intent lookups for more than 100 running job
     'unresolved public intents must remain protected after batched lookup');
 });
 
+test('stale-run intent recovery probes the parent index from bounded owners instead of scanning intent history', async () => {
+  const f = fixture();
+  let capturedIntentLookup = null;
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    const prepared = originalPrepare(sql);
+    return {
+      bind(...params) {
+        if (sql.includes('WITH action_owners(record_id) AS')) {
+          capturedIntentLookup = { sql, params };
+        }
+        prepared.bind(...params);
+        return this;
+      },
+      async first() { return prepared.first(); },
+      async all() { return prepared.all(); },
+      async run() { return prepared.run(); }
+    };
+  };
+
+  await f.repository.acquireHeartbeatLease(
+    'stale-intent-query-plan-run', '2026-12-07T12:00:00.000Z', 1_000
+  );
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+  assert.equal(inspection.status, 'stale');
+  assert.ok(capturedIntentLookup, 'the stale-run intent-owner query must execute');
+
+  // EXPLAIN is evaluated against the repository's local in-memory SQLite
+  // fixture and the exact captured SQL/parameters; no production D1 is queried.
+  const plan = f.db.database.prepare(
+    `EXPLAIN QUERY PLAN ${capturedIntentLookup.sql}`
+  ).all(...capturedIntentLookup.params);
+  const details = plan.map(row => row.detail);
+  const parentLookups = details.filter(detail =>
+    detail.includes('SEARCH intent USING INDEX idx_rusty_runtime_parent (record_type=? AND parent_id=?)')
+  );
+  assert.ok(parentLookups.length >= 2,
+    `both bounded owner lookups must use the parent index:\n${details.join('\n')}`);
+  assert.equal(details.some(detail =>
+    (detail.includes('SEARCH intent USING INDEX idx_rusty_runtime_parent') ||
+      detail.includes('SEARCH intent USING INDEX idx_rusty_runtime_type_created_id')) &&
+    detail.endsWith('(record_type=?)')
+  ), false, `no full action_intent index scan is allowed:\n${details.join('\n')}`);
+  assert.ok(details.some(detail => detail.includes('SCAN action_owners')),
+    `the bounded owner set must drive the outer lookup:\n${details.join('\n')}`);
+  assert.ok(details.some(detail =>
+    detail.includes('SEARCH intent USING INDEX idx_rusty_runtime_type_created_id (record_type=? AND created_at>?)')
+  ), 'the separate recent queued/deferred-intent path should retain its selective time-range lookup');
+});
+
 test('D1 OFFLINE lock can be persisted with one version-checked write and no readback', async () => {
   const f = fixture();
   const initial = await f.repository.getOperationModeState();
