@@ -109,3 +109,17 @@ This is an offline source/test candidate only. No production database read/write
 - No CPU threshold, Cron, Worker binding, request budget, AI model, secret, public action, challenge handling, comment cap, D1 migration, D1 write or KV write changed. The existing PR #1566 pre-publication recovery remains present.
 - Exact-head Source CI and first-pass writing checks have **not yet completed** on this branch. No PR merge or production deployment has occurred. Production remains v486 at 100%.
 - The earlier branch `fix/stale-run-recovery-starvation-20261229-r1` is superseded by this branch, which includes the latest merged PR #1566 source. It has no PR and is not a release candidate.
+
+
+## 2026-12-29T02:21:19.519Z — 02:15 natural heartbeat confirms the blocker remains
+
+- Exact heartbeat: `rusty-online-20261229021500000`, Profile A, scheduled Cron `15,45 * * * *`.
+- Cloudflare Workers Observability request ID: `1bc2337d9c23dba31bc9fd2900281980`; Worker version `78890946-bde9-4ce0-9c19-e8178c7ad3bc` (v486).
+- Cron invocation outcome `ok`; CPU **4 ms**; wall time 852 ms.
+- Exact Workflow instance `rusty-research-workflow/rusty-online-20261229021500000`: completed, 30 steps, no Workflow error; start `02:15:48.502Z`, end `02:16:04.921Z`.
+- Public-action step returned `safe-work-pending` / `stale-run-recovery-incomplete`; stale recovery `released=false`, `reconciledActionCount=0`, `heldActionCount=2`; `publicWrites=0`. The active lease still belongs to the 01:15 heartbeat and its 01:46 recovery alarm. The 02:15 run therefore confirms the recovery blockage is still live on v486.
+- Readback-recovery lane at the public-action step: 4 used of 8, 4 remaining. This was **not** a request-budget exhaustion failure.
+- Notification reply selector returned `empty`, `selectedCount=0`; the pre-expiry post-queue summary still reported 4 reply-work items. No eligible reply was selected. This confirms the need to separate raw page counts from eligible reply backlog.
+- Profile A discovery used the four protected source reads; optional research and thread reads were unused. No public post/comment was published or attempted.
+- This is the first genuine natural Cron invocation since Workflow activation at 01:49. The natural-invocation prerequisite for a guarded retry is now satisfied; do not trigger a release until the exact-head checks pass and the 90-second Cron idle boundary is clear.
+- No manual or synthetic heartbeat, Worker/Workflow control action, D1 write, public write or secret/configuration change was performed.
