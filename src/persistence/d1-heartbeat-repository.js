@@ -619,8 +619,6 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // row-read cost on every stale-run inspection.
       const reservationJobIds=reservations.map((item)=>item.job_id).filter(Boolean);
       const communityOwnerJobIds=communityReservations
-        .filter((item)=>item.status==='pending' ||
-          !['held','completed','failed'].includes(item.owner_job_state))
         .map((item)=>item.owner_job_id).filter(Boolean);
       // Only include work owned by this expired run or by a genuinely open
       // resource reservation. Historical terminal uncertain actions remain held
