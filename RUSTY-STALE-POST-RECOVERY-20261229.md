@@ -45,3 +45,10 @@ This is an offline source/test candidate only. No production database read/write
 - The recovery result now reports the count of abandoned pre-publication post drafts and privacy-safe final blocker counts/kinds (no IDs, draft text or secrets).
 - Added offline regressions for successful safe abandonment and for a non-AI reservation remaining a hard blocker. Updated Workflow summary assertions.
 - This is still an offline candidate. Exact-head CI, release gates and the next genuine natural heartbeat remain required.
+
+## 2026-12-29T02:05:10Z — exact-head CI failure and correction
+
+- Exact candidate `0c42a38cb28095fc1ef6e7601178635f95327182` completed the full offline suite with 2,562 passing tests and 1 failing assertion.
+- The sole failure was the fallback `stale-run-recovery-unavailable` response retaining its old summary shape while the test expected the new stable fields. The recovery implementation and new stale-post regressions did not fail.
+- Corrected the fallback response to include `abandonedPrePublicationPostCount: 0` and `inspectionBlockers: null`, keeping the public result schema consistent. No production action or deployment occurred.
+- Exact-head CI must be rerun after this change; no prior result is treated as passing.

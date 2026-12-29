@@ -495,7 +495,9 @@ export async function runPublicActionPreparationStep({
           released: false,
           reason: 'recovery-unavailable',
           reconciledActionCount: 0,
-          heldActionCount: 0
+          heldActionCount: 0,
+          abandonedPrePublicationPostCount: 0,
+          inspectionBlockers: null
         },
         job: null,
         actionId: null,

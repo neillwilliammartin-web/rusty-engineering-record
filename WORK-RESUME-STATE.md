@@ -2217,3 +2217,5 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Offline patch: safely abandon only stale running post drafts with confirmed absence of both public-action intent and outcome; settle only recorded AI Neurons usage estimates; preserve every non-AI/unknown reservation as a hard blocker. No public POST, no draft retry, no migration.
 - Added privacy-safe blocker counts to the stale recovery Workflow result, plus regressions for safe abandonment and fail-closed non-AI reservation handling.
 - Current candidate patch commit and exact-head checks are pending. Do not merge or deploy until all existing required checks and guarded release gates pass. Production remains Worker v486 at 100%; no production state changed by this patch.
+
+- 2026-12-29T02:05:10Z UTC — PR #1566 exact-head full offline suite: 2,562 passed, 1 failed. Sole failure was the fallback stale-recovery-unavailable summary shape after adding diagnostics; source logic regressions passed. Fallback shape corrected; rerun all exact-head gates before merge/deploy.
