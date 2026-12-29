@@ -1,4 +1,3 @@
-import { runResearchWorkflowInstance } from './research-workflow-instance.js';
 import { getHeartbeatWorkflowStepOptions } from './workflow-envelope.js';
 
 /**
@@ -8,14 +7,21 @@ import { getHeartbeatWorkflowStepOptions } from './workflow-envelope.js';
  */
 export function createRustyResearchWorkflowClass(
   WorkflowEntrypoint,
-  runInstance = runResearchWorkflowInstance,
-  reporter = null
+  runInstance = null,
+  reporter = null,
+  loadRunInstance = async () => {
+    const module = await import('./research-workflow-instance.js');
+    return module.runResearchWorkflowInstance;
+  }
 ) {
-  if (typeof WorkflowEntrypoint !== 'function' || typeof runInstance !== 'function' ||
-      (reporter !== null && reporter !== undefined && typeof reporter !== 'function')) {
+  if (typeof WorkflowEntrypoint !== 'function' ||
+      (runInstance !== null && runInstance !== undefined && typeof runInstance !== 'function') ||
+      (reporter !== null && reporter !== undefined && typeof reporter !== 'function') ||
+      typeof loadRunInstance !== 'function') {
     throw new TypeError('Cloudflare WorkflowEntrypoint base class is required');
   }
 
+  let defaultRunInstancePromise = null;
   let defaultReporterPromise = null;
   const reportHeartbeat = async input => {
     try {
@@ -35,7 +41,13 @@ export function createRustyResearchWorkflowClass(
       let result = null;
       let failure = null;
       try {
-        result = await runInstance({ event, step, env: this.env });
+        const executeInstance = typeof runInstance === 'function'
+          ? runInstance
+          : await (defaultRunInstancePromise ??= Promise.resolve().then(loadRunInstance));
+        if (typeof executeInstance !== 'function') {
+          throw new TypeError('Rusty Workflow instance loader did not return a runner');
+        }
+        result = await executeInstance({ event, step, env: this.env });
       } catch (error) {
         failure = error;
       }

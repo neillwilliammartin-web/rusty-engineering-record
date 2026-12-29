@@ -101,11 +101,19 @@ jobs:
       - name: Fetch exact release baseline
         if: github.event_name == 'pull_request'
         run: git fetch origin "${{ github.event.pull_request.base.sha }}" --depth=1
+      - name: Compare Workflow entrypoint cold-import CPU with the exact release baseline (offline only)
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          baseline_file="src/worker/research-workflow-entrypoint-baseline.mjs"
+          git show "FETCH_HEAD:src/worker/research-workflow-entrypoint.js" > "$baseline_file"
+          trap 'rm -f "$baseline_file"' EXIT
+          node scripts/benchmark-workflow-entrypoint-load.mjs "$baseline_file" src/worker/research-workflow-entrypoint.js
       - name: Profile isolated scheduled and reporting units (no heartbeat replay)
         run: |
           set -euo pipefail
           mkdir -p profile/scheduled profile/reporting
-          node --cpu-prof --cpu-prof-dir=profile/scheduled --test --test-concurrency=1 tests/worker/workflow-scheduled-launcher.test.js tests/worker/scheduled-handler.test.js tests/rusty-cron-watchdog.test.mjs
+          node --cpu-prof --cpu-prof-dir=profile/scheduled --test --test-concurrency=1 tests/worker/workflow-scheduled-launcher.test.js tests/worker/scheduled-handler.test.js tests/worker/research-workflow-entrypoint.test.js tests/rusty-cron-watchdog.test.mjs
           mkdir -p profile/scheduled-launcher-benchmark
           node --cpu-prof --cpu-prof-dir=profile/scheduled-launcher-benchmark scripts/benchmark-scheduled-launcher.mjs
           node --cpu-prof --cpu-prof-dir=profile/reporting --test --test-concurrency=1 tests/unit/heartbeat-reporting.test.js tests/worker/posthog-telemetry.test.js tests/rusty-observability-social-pulse-watchdog.test.mjs tests/summarize-cpu-profiles.test.mjs
