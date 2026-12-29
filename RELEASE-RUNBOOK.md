@@ -1,3 +1,14 @@
+## 2026-12-29T02:53:35Z — PRE-CHANGE AUDIT: use the documented owner-merged release marker after verifier-only repair
+
+- PR #1574 merged at `ed072a5d24fe0bcc6508d41c08bdea06e3cac300`; its exact tested PR head `8047eff013f4f410e8a40b350a98b1fa1a9452df` passed Source CI (2,569/2,569 tests and reproducible/isolated builds), fast feedback, first-pass writing and offline CPU profiling.
+- PR #1574 changes only the release reserve verifier, its tests and audit documents. The controlled release workflow deliberately excludes direct reserve-verifier scripts from push paths, so no new release run is expected from that merge.
+- The repository's existing `RELEASE-MARKER.txt` explicitly documents the owner-merged marker-only PR as the ordinary trigger for guarded releases after verifier/test-only changes. This is not manual dispatch, a bypass or a direct deployment.
+- Planned action: create one marker-only PR against the exact current release head, recording PR #1574 and its bounded GET-only reconciliation fix. After owner merge, the normal controlled workflow must independently rerun all exact-SHA CI/writing/offline CPU, immutable artifact, Free/D1 reserve, 96/96 Cron, current-version CPU, Workflow inventory/error, no-write/migration, idle, staging, final bundle/bindings/Cron and 100%-traffic gates. Any failure must stop before promotion.
+- Current production readback remains Worker v486 / version `78890946-bde9-4ce0-9c19-e8178c7ad3bc`, deployment `ae76da50-e082-4781-a5b7-69e089213583`, 100% traffic; Cron remains `15,45 * * * *`. Failed release #52435364225 did not upload a candidate. No production state has changed.
+- No manual workflow dispatch, synthetic/manual heartbeat, public Moltbook action, D1/KV write or migration, secret/model/plan/quota/resource-limit change, Workflow/Cron mutation or automatic rollback is authorised. £0, Cloudflare Free, Gemma 4 26B, public-action caps and manual-only emergency rollback remain unchanged.
+
+---
+
 ## 2026-12-29T02:51:40Z — TEST-HARDENING AUDIT: assert reconciliation is GET-only
 
 - Add an explicit assertion that all four Workflow snapshot reconciliation requests (two inventory reads and two detailed instance-list reads) are GET requests. This makes the no-mutation property of the retry path directly visible in the regression, in addition to asserting that no non-GraphQL POST is issued.
