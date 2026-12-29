@@ -1,3 +1,11 @@
+## 2026-12-29T22:39:19.597Z UTC — owner confirmed all Cloudflare resources are for Rusty
+
+- User explicitly confirmed that all Cloudflare account resources and allowances are for Rusty. There is no other user/project allocation to reserve.
+- Phase 2 must treat the full account-wide Cloudflare Free D1 ceiling (5,000,000 rows read and 100,000 rows written per UTC day) as Rusty's allocation. Do not hold capacity for hypothetical non-Rusty consumers.
+- Both account databases still count toward that shared ceiling. The Worker meter currently sees only the bound Rusty database; the second database's actual usage must not be assumed zero. Design account-wide reconciliation without adding per-heartbeat Cloudflare calls, or fail closed while the total is unknown.
+- Updated the Phase 2 design spec. This is an ownership/allocation clarification, not evidence that current usage is known or that the governor is implemented.
+- No source/runtime logic, migration, Cloudflare/D1/KV operation, deployment or Moltbook action.
+
 
 
 ## 2026-12-29T22:36:46.253Z — D1 metering boundary audit
