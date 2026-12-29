@@ -27,7 +27,8 @@ async function main() {
     token: process.env.CLOUDFLARE_API_TOKEN,
     analyticsToken: getCloudflareAccountAnalyticsToken(),
     accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
-    workflowActivatedOn
+    workflowActivatedOn,
+    allowPendingPostActivationCpu: process.env.RUSTY_ALLOW_PENDING_POST_ACTIVATION_CPU === 'true'
   });
   process.stdout.write(JSON.stringify(
     withWorkflowResourceVerification(result, workflowActivatedOn),
