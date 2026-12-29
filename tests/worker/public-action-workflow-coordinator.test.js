@@ -2592,7 +2592,7 @@ test('readback rejects a submission marker whose job identity conflicts with the
   assert.equal(readbackCalls, 0);
 });
 
-test('a terminal saved outcome with rendered badge proof repairs a running job without another GET', async () => {
+test('a terminal saved outcome with an exact rendered comment card is published without its green badge or another GET', async () => {
   const step = durableStep();
   const calls = [];
   let savedJob = { ...job, state: 'running' };
@@ -2606,12 +2606,13 @@ test('a terminal saved outcome with rendered badge proof repairs a running job w
       available: true,
       visible: true,
       remoteId: 'remote-terminal-one',
-      verificationStatus: 'verified',
-      threadListed: true,
-      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
-      renderedVerificationStatus: 'verified',
+      verificationStatus: 'unknown',
+      threadListed: false,
+      profileListed: false,
+      readbackSource: 'public-post-page-html',
+      renderedVerificationStatus: 'unverified',
       renderedBadgeEvidence: {
-        source: 'public-post-page-html', found: true, verified: true,
+        source: 'public-post-page-html', found: true, verified: false,
         commentId: 'remote-terminal-one'
       }
     },
