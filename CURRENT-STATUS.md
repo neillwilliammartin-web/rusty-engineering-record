@@ -6018,3 +6018,11 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - Corrected the test timestamp construction in commit cbf924de272f08ecdd10855b2f781e9dbd318971. The corrected test is awaiting exact-head CI; no test pass or expected baseline failure is claimed.
 - The source CI run stopped at the full-suite stage, so its later acceptance/build steps did not run. Fast feedback and CPU profile were still in progress at the last check.
 - No source/runtime logic or migration changed. PR #1587 remains draft, open, unmerged and undeployed. No Cloudflare/D1/KV, Worker/Workflow, production or Moltbook operation.
+
+
+## 2026-12-29T22:52:00Z — adaptive due-job lane benchmark exploration
+
+- Offline SQLite 3.46.1 exploration compared recovery-aware SQL ordering with adaptive fresh-first/recovery-second bounded selection using the full current listDueJobs eligibility WHERE predicate and the existing due index.
+- Across sparse, dense and recovery-heavy fixture populations, adaptive-lane VM proxies were 697k / 60k / 888k versus 842k / 666k / 1.218m for recovery-aware ORDER BY. Adaptive design used 2 / 1 / 2 queries and avoided temporary ORDER BY trees in these fixtures. Candidate outputs matched by ordered IDs.
+- This is not D1 rows_read evidence. The fixtures did not contain saved intent/submission/outcome or completed uncertain-thread rows, so exact full-branch differential and identity/freshness coverage remain outstanding. No source patch or index adopted.
+- Evidence: docs/evidence/2026-12-29-due-job-lane-benchmark-exploration.md. Corrected starvation regression CI is still pending; PR #1587 remains draft, open, unmerged and undeployed. No Cloudflare or production activity.
