@@ -152,6 +152,19 @@ test('account-wide Cloudflare Free reserve is checked before staging and release
   assert.match(releaseWorkflow, /["']!scripts\/verify-rusty-cloudflare-free-reserve\.mjs["']/u);
 });
 
+test('allows repair-forward release when current-version CPU is explicitly pending before the first natural slot', () => {
+  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
+  const upload = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
+  const reserveBlock = releaseWorkflow.slice(reserve, upload);
+
+  assert.match(reserveBlock, /pending-no-natural-slots-since-active-deployment/);
+  assert.match(reserveBlock, /scheduledCpuTargetMet == null/);
+  assert.match(reserveBlock, /workflowStepCpuTargetMet == null/);
+  assert.match(reserveBlock, /scheduledCpuTargetMet == true/);
+  assert.match(reserveBlock, /Unknown current-version CPU evidence status/);
+  assert.match(reserveBlock, /below-11-ms/);
+});
+
 test('the first deployed version contains the class but remains on the existing legacy Cron path', () => {
   assert.equal(stagingConfig.name, productionConfig.name);
   assert.equal(stagingConfig.main, productionConfig.main);
@@ -375,7 +388,7 @@ test('offline CPU profiling remains in the release path while live CPU validatio
   assert.match(d1ReserveCli, /STEP_FAILURE/);
   assert.match(d1ReserveCli, /ROLLBACK_FAILED/);
   assert.match(d1ReserveCli, /workflowCpuAverageMsPerStep: aggregateCpuExact/);
-  assert.match(d1ReserveCli, /perStepCpuEvidenceStatus = hasAnyPerStepEvidence/);
+  assert.match(d1ReserveCli, /perStepCpuEvidenceStatus = noNaturalSlotsSinceActivation/);
   assert.match(d1ReserveCli, /perStepCpuP95Ms = percentile\(allPerStepSamples, 0\.95\)/);
   assert.match(d1ReserveCli, /perStepCpuMaxMs = Math\.max/);
   assert.match(d1ReserveCli, /requireCondition\(perStepCpuTargetMet/);
@@ -425,7 +438,7 @@ test('D1 reserve verifier enforces exact per-step CPU samples when exposed and n
   assert.match(d1ReserveCli, /STEP_FAILURE/);
   assert.match(d1ReserveCli, /ROLLBACK_FAILED/);
   assert.match(d1ReserveCli, /workflowCpuAverageMsPerStep: aggregateCpuExact/);
-  assert.match(d1ReserveCli, /perStepCpuEvidenceStatus = hasAnyPerStepEvidence/);
+  assert.match(d1ReserveCli, /perStepCpuEvidenceStatus = noNaturalSlotsSinceActivation/);
   assert.match(d1ReserveCli, /perStepCpuP95Ms = percentile\(allPerStepSamples, 0\.95\)/);
   assert.match(d1ReserveCli, /perStepCpuMaxMs = Math\.max/);
   assert.match(d1ReserveCli, /requireCondition\(perStepCpuTargetMet/);
