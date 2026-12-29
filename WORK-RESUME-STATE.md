@@ -1,3 +1,15 @@
+## 2026-12-29T02:22:09Z — POST-PATCH AUDIT: zero-slot CPU evidence is pending, not a release blocker
+
+- Applied the focused change on the single candidate branch `fix/continuous-safe-deploy-no-heartbeat-cpu-block-20261229-r1`, based on release head `0e68d7ca97ca67311d86aca2bccde17456a3c445`.
+- `scripts/verify-rusty-d1-free-reserve.mjs` now treats an empty set of expected natural slots after the exact active deployment as an explicit pending state. Cron median/p95/max and target result are null; the full 96/96 successful historical Cron requirement remains unchanged. No CPU PASS is fabricated.
+- Workflow per-step CPU evidence uses the same explicit pending state only when zero natural slots are expected. Any post-activation event that does not belong to an expected natural heartbeat still fails closed. Exact verified historical failures remain a separate, non-overlapping exception.
+- When one or more natural slots are expected, the verifier still requires complete exact Cron and Workflow evidence. Missing/duplicate/failed/unrecognized records remain blockers. The existing strict p95 and maximum limits remain **below 11 ms**; 11.000 ms or higher does not pass.
+- `.github/workflows/deploy-live-release.yml` now validates the pending report shape (zero samples, null metrics, null target result) before allowing the ordinary guarded release to continue. A measured report must have at least one sample and `scheduledCpuTargetMet=true`; unknown statuses fail closed. The next natural heartbeat is still the first live CPU verification.
+- Replaced the old zero-slot failure regression with explicit pending/null assertions and added a regression that rejects an unexpected Workflow event after activation when no natural slot is expected. Added an assertion that a real post-activation slot is labelled `measured`.
+- No tests have yet been claimed as passed; exact-head Source CI, fast feedback, first-pass writing and offline CPU profiling remain required. No production Worker/Workflow/Cron mutation, upload, deployment, D1/KV write/migration, live heartbeat, public Moltbook action, challenge replay, secret/model/plan/budget/resource-limit change or automatic rollback occurred.
+
+---
+
 ## 2026-12-29T02:20:42Z — PRE-CHANGE AUDIT: continuous safe deployment without waiting for a natural heartbeat
 
 - Production release branch before this work: `rusty-production-release-20261211`, exact head `0e68d7ca97ca67311d86aca2bccde17456a3c445` (merged PR #1566).
