@@ -42,3 +42,8 @@ This is an accounting/classification defect. It is not evidence that Cloudflare 
 The targeted research/editorial precheck passed. The full offline suite reached **2,558 passed / 1 failed**. The one failure was in the new regression fixture: the fixture exposed the submission marker but omitted the repository's required `completePublicActionSubmissionReadback` method. The source change was not implicated by this failure; the test stopped before it could assert the final envelope state. The other three exact-head checks were still running at the time of this record.
 
 Correction: add the missing method to the in-memory repository fixture, preserving the exact 8/8 scenario and all production limits. This is a test-only correction. Do not merge or deploy until all exact-head checks pass again.
+
+
+## Regression fixture cleanup — 2026-12-29T01:23Z UTC
+
+Review of the revised test fixture found the marker-close capability declared twice on the in-memory repository object. JavaScript would overwrite the first property, but the duplicate is unnecessary and can trip static checks. Remove the duplicate repository property while retaining the separate storage mock used by the recovery routine. No production source or budget behaviour changes in this cleanup.
