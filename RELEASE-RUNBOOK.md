@@ -1,3 +1,12 @@
+## 2026-12-29T03:22:39.642Z — TEST FAILURE AND CORRECTION: align release-marker regression with owner instruction
+
+- The first exact-head Source CI run on replacement PR #1583 passed 2,571 of 2,572 tests. The sole failure was a release-marker wording assertion that still expected the earlier candidate's phrase about superseding the 03:01 UTC reset deferral.
+- The marker already stated that deployments must not wait for the D1 reset, but used different wording. Updated the current marker to explicitly state that it supersedes the earlier deferral, that deployment must not wait for midnight, and that D1 daily rows read/written do not gate deployment.
+- This is a documentation/test-fixture alignment only. No runtime code, D1 quota, reserve threshold, production resource, Cloudflare API, Worker or public activity was changed.
+- Marker correction commit: `7925802879853112df619604d7a761311b3f1b69`. All four required checks must pass again on the resulting exact PR head.
+
+---
+
 ## 2026-12-29T03:21:02.625Z — OWNER CLARIFICATION AND CLEAN CANDIDATE: deployments must not depend on live D1 rows
 
 - The owner explicitly requires production deployments to be available whenever requested. Rusty's Cloudflare Free D1 row allowance is reserved exclusively for genuine live Moltbook work; daily D1 rows-read/rows-written totals must not gate deployment.
