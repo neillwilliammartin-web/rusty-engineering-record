@@ -1,3 +1,12 @@
+## 2026-12-29T00:00:36.523Z UTC — pre-fix audit: badge-only count changed an existing non-blocking metric contract
+
+- Current PR #1552 head at audit start: `f1ac733955e3880d1f59d3bb4abc7371f1e28786`. Offline CPU profile run `52412996712` failed 5 of 120 heartbeat-reporting tests after the badge metric change.
+- Exact failures are in `tests/unit/heartbeat-reporting.test.js`: stable action ID de-duplication, exact rendered comment-card visibility, visible comment without green badge not failing the heartbeat, notification reply public-listing semantics, and visible verification-pending comment capacity. These tests expect `commentActionsNotVerified` to remain a count of actions lacking exact public publication evidence; they separately assert `visibleButUnverifiedActions` for badge-only metadata.
+- The code change broadened `notVerified` to include exact publicly visible actions without a green badge, duplicating the existing `visibleButUnverifiedActions` metric and breaking the established report contract. This was an incorrect change; restore the prior notVerified predicate while retaining the corrected warning condition keyed to `commentActionsNotVisible`, so badge-only absence remains non-blocking.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook public content, credentials, model, budget, live heartbeat, challenge, merge or deployment changed. Next change is reporting-only and will be revalidated against the full reporting tests.
+
+---
+
 ## 2026-12-28T23:59:29.666Z — post-change audit: joined-thread recovery fixtures match durable state
 
 - Both failing offline CPU-profile fixtures now provide the durable `listOpenJobs` refresh used by the heartbeat engine. The held joined-thread case uses a D1-supported `pending` reservation instead of the obsolete `reserved` label.
