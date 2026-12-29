@@ -1,3 +1,9 @@
+## 2026-12-29T00:03:53.374Z — post-change audit: badge diagnostic includes unlisted attempts without implying publication
+
+- CPU profile run `52413458458` passed the other 119 reporting cases and isolated one expectation mismatch in the notification-reply test. The badge-quality diagnostic counts both the publicly visible reply without a green badge and the separate reply with no exact public listing; the latter is still not counted as published or confirmed.
+- Updated the single expected `commentActionsNotVerified` count from 1 to 2 and clarified the assertion message. Exact public visibility remains 2; notification replies confirmed remain 2; the third reply remains held for lacking any public listing; heartbeat outcome remains FAIL because of that genuinely unlisted reply.
+- No production logic changed. No live heartbeat, Moltbook action, challenge, D1/KV production write, merge or deployment.
+
 ## 2026-12-29T00:03:43.693Z UTC — pre-fix audit: exclude unlisted notification event from badge-only metric
 
 - PR #1552 head before this change: `9ca317e82a82eb2d77c470ddf3b30bf7a7aa68d4`. CPU profile run `52413458458` on source commit `744c3fae9aab9e4f813b8e72ec7f497043a84eb7` ran 120 reporting tests; 119 passed and one failed at `tests/unit/heartbeat-reporting.test.js:1997`.
