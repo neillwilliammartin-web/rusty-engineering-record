@@ -16,7 +16,7 @@ The exact instance was `rusty-online-20261229011500000`. Its 01:17:15 UTC public
 
 ## Root cause
 
-`reconcileUncertainPublicAction` treated a rejected-before-send budget error as a performed readback. `runPublicActionReadbackStep` then charged the Workflow envelope for a request that the fetch wrapper had explicitly not sent. With the lane already at its hard limit of eight, `consumeWorkflowRequestLane` correctly failed closed, but the Workflow itself failed instead of recording a safe deferred recovery.
+`reconcileUncertainPublicAction` treated a rejected-before-send budget error as a performed readback. `runPublicActionReadbackStep` then charged the Workflow envelope for a request that the fetch wrapper had explicitly not sent. With the lane already at its hard limit of eight, `consumeWorkflowRequestLane` correctly failed closed, but the Workflow itself failed instead of completing the safe GET-only step and preserving the existing held state for uncertain content.
 
 This is an accounting/classification defect. It is not evidence that Cloudflare sent a ninth request, and it does not justify increasing the lane limit.
 
@@ -72,4 +72,11 @@ Cloudflare independently confirmed the exact record:
 - Workflow step count: 33
 - Failed durable step list: empty; the exception occurred after the last durable readback step completed.
 
-Only this exact ID/version/schedule/profile/trigger/timing/error/step-count tuple may be added. No wildcard, message-only exception or broader historical allowance is permitted. It remains charged at its full 33 Workflow steps in the account-wide Free reserve calculation. The candidate PR must add matching fixture coverage and verify that a changed field still fails closed.
+Only this exact ID/version/schedule/profile/trigger/timing/error/step-count tuple may be added. No wildcard, message-only exception or broader historical allowance is permitted. The instance actually executed 33 Workflow steps. For conservative account-wide Free-reserve accounting, the verifier charges the full 49-step allowance per errored instance; this record must not confuse observed steps with the reserve estimate. The candidate PR must add matching fixture coverage and verify that a changed field still fails closed.
+
+
+## Exact incident registration and state-machine correction — 2026-12-29T01:26Z UTC
+
+The candidate now registers only the exact 01:15 instance in the guarded D1/Workflow reserve verifier and adds a matching fixture. The record preserves its exact version, schedule, profile, start/end times, error and observed 33-step count. The account-wide reserve test conservatively charges 49 steps per errored instance; the observed 33 and the 49-step reserve estimate are distinct and must not be conflated. A mismatched error remains rejected by the fixture.
+
+The fast-feedback run on commit `00a1c299` exposed one incorrect test expectation: the existing state machine correctly leaves uncertain public content `held` when a readback cannot be performed. The test was corrected to expect `held`; the source change remains limited to treating the explicit `notSent: true` budget rejection as not performed. No public POST, extra GET, retry or lane-limit increase is introduced. The next exact-head checks are required before merge.
