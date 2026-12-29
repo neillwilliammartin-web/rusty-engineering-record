@@ -2993,6 +2993,8 @@ test('reconciles a natural Workflow completion between aggregate inventory and d
   assert.ok(calls.every(call => call.method === 'GET' || call.method === 'POST'));
   assert.equal(calls.some(call => call.method === 'POST' && !call.url.endsWith('/graphql')), false);
 
+  // Start a fresh pair of 48-row scheduled-CPU fixtures for this independent run.
+  scheduledQueryIndex = 0;
   let persistentInventoryCalls = 0;
   let persistentInstanceCalls = 0;
   const persistentMismatchFetch = async (url, options) => {
