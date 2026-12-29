@@ -2384,3 +2384,14 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Decision: do not add the expression index or change candidate selection. The scan-bound gap remains open; a full eligibility-aware adversarial differential test is required before any patch.
 - Evidence: `docs/evidence/2026-12-29-discussion-candidate-score-index-exploration.md`.
 - PR remains draft and unmerged. The candidate still includes migration 0010; no live D1 migration, Cloudflare operation, Worker deployment or Moltbook action is authorised or performed.
+
+
+## 2026-12-29T22:32:27Z — RSS context candidate validated; public-comment history scan reviewed
+
+- The narrow Rusty RSS context patch is in candidate source/test head `218dd0b097f30cd3becf42cb296dd5b1f2358eb1`: migration 0010, exact-literal `INDEXED BY` query only for `rss-item` + `rusty_self`, and a D1-compatible test for result ordering, EXPLAIN index use, smaller-limit cache reuse and cache update after a new save.
+- Exact-head checks all passed: Source CI #52627564270 (targeted research/editorial, full offline suite, acceptance proof, reproducible production build and isolated build checks); fast PR feedback #52627564265; offline verification #52627564298; first-pass writing #52627564280; offline CPU profile #52627564485. Later commits are documentation-only.
+- Added `docs/evidence/2026-12-29-rusty-self-rss-context-scan-bound.md`. Synthetic 50,000-record SQLite fixture: existing query ~40,330 VM steps for sparse matches / ~200,030 with no matches; narrow index query ~620 / ~10 respectively. No D1 rows_read claim. Migration 0010 is not applied to live D1 and requires separate authorisation before any deployment.
+- Audited `listRecentPublicComments(10)`: one lazy call from `loadCreativeHistory` per relevant research-cycle call. A partial comment-intent index reduced synthetic scan work ~92.9% but raised local insert time ~35.8%; a visible-outcome index was very fast with sparse visible outcomes but worse when many visible posts existed. Added `docs/evidence/2026-12-29-public-comment-history-scan-bound-review.md`; no source or migration change proposed for this path.
+- Clarified that the earlier branch-split benchmark is specifically `listOpenJobs`, not the primary `listDueJobs` query. The `listOpenJobs` split remains unadopted due index compatibility/write-cost trade-offs.
+- PR #1587 remains draft, open, unmerged and undeployed. No Cloudflare/D1/KV operation, live migration, Worker deployment, Workflow trigger, synthetic heartbeat or public Moltbook action occurred.
+- Next: continue Task 4 on exact primary heartbeat query paths and representative read/write workload evidence. Phase 2 daily governor remains incomplete; second account D1 remains unmeasured.
