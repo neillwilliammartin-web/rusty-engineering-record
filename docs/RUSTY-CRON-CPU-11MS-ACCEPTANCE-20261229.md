@@ -45,3 +45,15 @@ Initial PR checks identified two issues in the threshold change, not in producti
 2. The protected release-workflow parity check correctly rejected a change to the guarded workflow without its explicit owner-approval title marker. The PR title now carries the repository's required `[Owner-approved release lifecycle]` marker, reflecting the owner's explicit threshold decision.
 
 Initial check results: first-pass writing passed; offline CPU profile passed; source CI failed on the stale per-step boundary test; fast PR feedback failed on the guarded workflow approval marker. The failed runs were diagnostic only and performed no production action. Fresh checks must rerun against the corrected exact head before merge.
+
+## Final validation — 2026-12-29T00:53:21.399Z UTC
+
+The corrected exact PR head `93fe9197f7e73439c3378ec45995efe5b5c4d9b1` passed all four required checks:
+
+- Rusty source CI: passed.
+- Rusty fast PR feedback: passed.
+- First-pass writing regression: passed.
+- Offline CPU profile: passed.
+
+The corrected Workflow per-step boundary regression uses exactly 11 ms as the failing case, and the natural 10.780 ms Cron sample is explicitly covered as passing. No production actions were part of these checks.
+
