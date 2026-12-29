@@ -90,7 +90,7 @@ The revised held-state index is compatible with the current bound-parameter pred
 **Safety:** offline SQLite only. No Cloudflare/D1/KV, Worker/Workflow, production or Moltbook activity. No migration was applied.
 
 
-## 2026-12-29T22:23:38Z UTC — exact bound-parameter rebenchmark with compatible indexes
+## 2026-12-29T22:25:50Z UTC — exact bound-parameter rebenchmark with compatible indexes
 
 The earlier results above are superseded by this section. The query was rebuilt with the repository's actual bound-parameter shape (three held reasons and 17 global recovery reasons), and the held partial index was broadened to `record_type='job' AND state='held'` so SQLite can use it without embedding parameter values in the index predicate. The queued/deferred and completed-thread partial indexes were retained. Explicit `INDEXED BY` hints were used in the candidate branches.
 
