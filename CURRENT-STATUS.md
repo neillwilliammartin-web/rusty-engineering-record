@@ -1,3 +1,11 @@
+## 2026-12-29T22:42:44.799Z UTC — exact mixed-state due-job regression added; CI pending
+
+- Replaced the queued-only due-index test with a D1-compatible repository-level fixture: 2,500 historical completed jobs plus 360 eligible jobs across queued, deferred, held readback, running intent-only recovery, running submission-marker recovery and completed thread uncertain-outcome recovery.
+- The test invokes the real repository `listDueJobs` method, captures the exact SQL and bound values issued by its D1 adapter, checks all expected eligible IDs and excludes historical completed jobs, then EXPLAINs the captured query for the existing composite due index and absence of a temporary ORDER BY B-tree.
+- Corrected the fixture's SQL binding order before checkpoint. The test has not yet been executed in a local runtime; five PR workflows for exact head `eb3afcd5abe463a30434c48953200aad01c17629` are queued/pending. No test pass is claimed until results arrive.
+- Updated PR #1587 description with the owner clarification: all account resources and the full account-wide Free D1 allowance are Rusty's; usage from every database still counts against that allowance. No hypothetical non-Rusty reserve.
+- No source logic, migration, Cloudflare/D1/KV, production or Moltbook changes.
+
 ## 2026-12-29T22:41:04.348Z UTC — mixed-state due-job index probe
 
 - Ran an offline SQLite 3.46.1 mixed-state probe with historical completed jobs, due queued/deferred work, running jobs with submissions and intent-only recovery, eligible/ineligible held jobs, and completed uncertain thread outcomes.
