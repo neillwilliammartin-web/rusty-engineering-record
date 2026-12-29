@@ -116,16 +116,55 @@ test('durable research candidate lookup reads exact source creation evidence by 
 });
 
 
-test('due job query uses the existing composite due index with a realistic history fixture', async () => {
+test('exact mixed-state due-job selector uses the composite due index without a temporary ordering tree', async () => {
   const f = fixture();
   const insertJob = f.database.prepare(`INSERT INTO rusty_runtime_records
     (record_type,record_id,state,priority,scheduled_at,next_attempt_at,created_at,updated_at,payload_json)
-    VALUES ('job',?, 'queued', ?, ?, NULL, ?, ?, ?)`);
+    VALUES ('job',?,?,?,?,NULL,?,?,?)`);
+  const insertActionRecord = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,parent_id,state,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`);
+  const now = '2026-12-07T12:00:00.000Z';
+  const historicalIds = [];
   for (let index = 0; index < 2500; index += 1) {
-    const scheduledAt = new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 1000).toISOString();
-    const record = job(`due-fixture-${index}`, 'ordinary-comment', 1 + index % 3);
-    insertJob.run(record.id, record.priority, scheduledAt, scheduledAt, scheduledAt, JSON.stringify(record));
+    const scheduledAt = new Date(Date.parse('2026-12-01T00:00:00.000Z') + index * 1000).toISOString();
+    const record = { ...job(`historical-completed-${index}`, 'ordinary-comment', 4), state: 'completed' };
+    historicalIds.push(record.id);
+    insertJob.run('completed', record.id, record.priority, scheduledAt, scheduledAt, scheduledAt, JSON.stringify(record));
   }
+
+  const expectedIds = [];
+  const addJob = (id, state, kind = 'ordinary-comment', reason = 'due-work', priority = 2) => {
+    const scheduledAt = '2026-12-07T11:00:00.000Z';
+    const record = { ...job(id, kind, priority), state, reason, scheduledAt, createdAt: scheduledAt };
+    insertJob.run(state, id, priority, scheduledAt, scheduledAt, scheduledAt, JSON.stringify(record));
+    expectedIds.push(id);
+    return record;
+  };
+  for (let index = 0; index < 80; index += 1) {
+    addJob(`mixed-queued-${index}`, 'queued', 'ordinary-comment', 'due-work', 1 + index % 3);
+    addJob(`mixed-deferred-${index}`, 'deferred', 'post', 'due-work', 1 + index % 3);
+    addJob(`mixed-held-readback-${index}`, 'held', 'ordinary-comment', 'public-readback-not-confirmed', 1 + index % 3);
+  }
+  for (let index = 0; index < 40; index += 1) {
+    const record = addJob(`mixed-running-intent-${index}`, 'running', 'ordinary-comment');
+    insertActionRecord.run('action_intent', record.id, record.id, 'prepared', record.createdAt, record.createdAt,
+      JSON.stringify({ intent: { id: record.id, idempotencyKey: record.idempotencyKey, kind: record.kind } }));
+  }
+  for (let index = 0; index < 40; index += 1) {
+    const record = addJob(`mixed-running-submission-${index}`, 'running', 'ordinary-comment');
+    insertActionRecord.run('action_submission', record.id, record.id, 'started', record.createdAt, record.createdAt,
+      JSON.stringify({ idempotencyKey: record.idempotencyKey }));
+  }
+  for (let index = 0; index < 40; index += 1) {
+    const record = addJob(`mixed-completed-uncertain-${index}`, 'completed', 'thread-participation');
+    insertActionRecord.run('action_intent', record.id, record.id, 'prepared', record.createdAt, record.createdAt,
+      JSON.stringify({ intent: { id: record.id, idempotencyKey: record.idempotencyKey, kind: record.kind } }));
+    insertActionRecord.run('action_outcome', record.id, record.id, 'uncertain', record.createdAt, record.createdAt,
+      JSON.stringify({ actionId: record.id, idempotencyKey: record.idempotencyKey,
+        resolution: { state: 'uncertain' }, transportOutcome: 'timeout' }));
+  }
+
   const statements = [];
   const originalPrepare = f.db.prepare.bind(f.db);
   f.db.prepare = sql => {
@@ -141,11 +180,16 @@ test('due job query uses the existing composite due index with a realistic histo
       async run() { return statement.run(); }
     };
   };
-  const dueJobs = await f.repository.listDueJobs('2026-12-07T12:00:00.000Z', 10);
-  assert.equal(dueJobs.length, 10);
+  const dueJobs = await f.repository.listDueJobs(now, 500);
+  assert.equal(dueJobs.length, expectedIds.length,
+    'all eligible mixed-state jobs should be returned while historical completed jobs stay excluded');
+  assert.deepEqual(new Set(dueJobs.map(item => item.id)), new Set(expectedIds));
+  assert.equal(dueJobs.some(item => historicalIds.includes(item.id)), false);
+
   const query = statements.find(item => item.sql.includes('job.next_attempt_at') &&
     item.sql.includes('FROM rusty_runtime_records AS job'));
-  assert.ok(query, 'the repository should issue its due-job query');
+  assert.ok(query, 'the repository should issue its exact due-job query');
+  assert.ok(query.values.length >= 8, 'all recovery-reason and freshness parameters must be bound');
   const plan = explainPlan(f.database, query);
   assert.match(plan, /idx_rusty_runtime_jobs_priority_due/u);
   assert.doesNotMatch(plan, /USE TEMP B-TREE FOR ORDER BY/u);
