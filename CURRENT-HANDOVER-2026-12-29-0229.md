@@ -1,0 +1,49 @@
+# Rusty Moltbook Agent — current handover
+
+**As of:** 2026-12-29T02:29:09Z UTC
+
+## Current production
+
+- Worker: `rusty-moltbook-live` **v486**, version `78890946-bde9-4ce0-9c19-e8178c7ad3bc`, deployment `ae76da50-e082-4781-a5b7-69e089213583`, created `2026-12-29T01:49:12.482485Z`, **100% traffic**.
+- Version tag/annotation source: `324884da344dfa5780a507b6ba4e2de925b8153a`.
+- Cron remains exactly `15,45 * * * *` UTC.
+- Workflow `rusty-research-workflow`, resource `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, class `RustyResearchWorkflow`: 137 complete, 8 errored, and 0 queued/running/paused/waiting/unknown/rollingBack/terminated.
+- No Worker runtime deployment or configuration change was made for the release-policy fix.
+
+## Continuous safe deployment — completed
+
+**Problem found:** PR #1566's controlled release passed its source, writing, offline CPU and D1 reserve checks but failed release gate 15 because no natural Cron slot had occurred since the current Worker/Workflow activation. A just-deployed version can legitimately have zero post-deployment natural samples. Treating that as a CPU failure forced the next fix to wait for a natural heartbeat.
+
+**Fix merged:** PR [#1568 — Allow guarded repair-forward releases before the next natural heartbeat](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1568), owner-merged at 2026-12-29T02:27:53Z. Exact tested PR head `28d615c08ddf96aab094ce442a7d4f550102888e`; merge commit `b2b9f78a051d4675975350be83665a035e0d9667`. Production release branch: `rusty-production-release-20261211`.
+
+### New release-gate behaviour
+
+- **Zero expected natural slots since the exact active 100%-traffic deployment:** current-version CPU evidence is `pending-no-natural-slots-since-active-deployment`. Sample count is zero, CPU median/p95/maximum are null, and target result is null. This is explicitly **not a CPU PASS**, but it no longer blocks another otherwise-safe repair-forward release.
+- **One or more natural slots expected:** exact Cron and Workflow evidence remains mandatory. Missing, duplicate, failed, unrecognised or unexpected evidence still blocks.
+- **Measured CPU:** Cron and per-step p95 and maximum must remain strictly below **11 ms**. 11.000 ms or higher fails.
+- The complete **96/96 historical natural Cron** requirement remains mandatory.
+- All other release gates remain unchanged: Cloudflare Free/D1 reserves, exact artifact/source/build, no-write/no-migration rules, exact Workflow inventory and historical-error allowlist, zero active/unknown Workflow instances, 90-second Cron-boundary idle guard, serialized promotion, 100% traffic verification, unchanged Cron, and manual-only emergency rollback.
+- The natural heartbeat is live verification, not a prerequisite for another safe deployment. The 90-second boundary/idle safeguard still prevents promotion during a heartbeat window.
+
+### Validation
+
+All checks passed on exact PR head `28d615c08ddf96aab094ce442a7d4f550102888e`:
+
+- Source CI run [#52433072655](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52433072655): **2,566/2,566** full offline tests; targeted regressions **192/192**; release approval fixtures **11/11**; reproducible production build, dry-run upload, exact-SHA proof and isolated runtime validation passed.
+- Fast feedback [#52433072749](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52433072749): success.
+- First-pass writing [#52433072688](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52433072688): success.
+- Offline CPU profile [#52433072683](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52433072683): success; offline only, not production CPU evidence.
+- Merge-head Source CI [#52433241762](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52433241762): **2,566/2,566** tests and all build/proof checks passed.
+- Merge-head first-pass writing [#52433241761](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52433241761): success.
+- Exact-SHA offline proof: arithmetic/post benchmarks **10/10**, comment/notification draft cases **100/100**, zero Cloudflare resource use.
+
+**Why Worker v486 remains live:** this was a release-workflow/verifier/test/documentation-only change, not a Worker runtime change. The controlled release workflow intentionally excludes workflow-only maintenance from production push triggers. No manual dispatch or no-op deployment was used. The merged release workflow will apply to the next genuine code-affecting release.
+
+## Next action
+
+For the next genuine runtime fix, use the normal single-candidate PR and controlled release path. Do not wait for a natural heartbeat merely to make another release eligible. At gate 15, zero expected post-deployment slots must be reported as pending; otherwise exact measured evidence and the strict CPU threshold apply. If any other release gate fails, stop and repair forward.
+
+## Standing constraints
+
+£0 budget; Cloudflare Free only; Gemma 4 26B remains Rusty's default brain; public-only, no DMs; preserve platform and daily public-action limits; no synthetic/manual heartbeats, challenge replay, blind public retries, production D1/KV writes or migrations, secret exposure, Worker restart/pause experiments, automatic rollback, paid fallbacks, or changes to Barry Onions or retired Floot Rusty. Preserve all original branch refs and recycle-bin safeguards.
+
