@@ -1025,15 +1025,21 @@ export function buildHeartbeatReport({
   const confirmed = (event) => isPubliclyVisibleAction(event) && (
     requiresPublicVerification(event) || actionKind('follow-agent')(event)
   );
-  // Count badge/readback-pending attempts only after exact public listing or
-  // an explicitly accepted Moltbook challenge/submission. An uncertain hold
-  // or API-only "verified" field is not enough to enter this diagnostic.
+  // Count badge/readback-pending attempts only when the event carries an
+  // explicit readback/verification signal or is held for readback. A bare
+  // generic confirmation with no public evidence is not badge-pending.
+  const hasPublicVerificationSignal = (event) => {
+    const details = event.details ?? {};
+    return isPubliclyVisibleAction(event) ||
+      event.type === 'public-action-held' ||
+      typeof details.publicVerificationStatus === 'string' ||
+      typeof details.publicReadbackStatus === 'string' ||
+      details.publicReadbackVisible === true ||
+      resolutionState(event) === 'visible';
+  };
   const notVerified = (event) => attempted(event) &&
-    requiresPublicVerification(event) && !verificationConfirmed(event) && (
-      isPubliclyVisibleAction(event) ||
-      event.details?.verificationStatus === 'verified' ||
-      resolutionState(event) === 'visible'
-    );
+    requiresPublicVerification(event) && hasPublicVerificationSignal(event) &&
+    !verificationConfirmed(event);
   const researchProfileEvents = normalizedEvents.filter(event =>
     ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type));
   const sumResearchProfileDetail = (key, { missingAsNull = false } = {}) => {
