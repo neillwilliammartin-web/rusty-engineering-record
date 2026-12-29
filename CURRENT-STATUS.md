@@ -1,3 +1,13 @@
+## 2026-12-29T03:25:40Z — AUDIT: correct the release-marker regression test syntax
+
+- Exact-head offline Source CI on `c6173edda3f0155b7d5460044df90ec4369cc5ed` passed 2,541 of 2,542 tests. The single failure was a JavaScript syntax error in the new release-marker test title: the apostrophe in `Rusty's` terminated its single-quoted string.
+- Corrected the title to use double quotes and corrected the marker-section delimiter to an actual newline separator, so the regression checks only the current marker rather than the entire historical marker file.
+- No production runtime source, release workflow safeguards, D1 usage limits, model, plan, public-action caps, or live Worker settings changed in this correction.
+- Offline CPU profile and first-pass writing regression passed on the preceding exact head; all checks must pass again on the corrected exact head.
+- No Cloudflare API calls, D1/KV operations, deployment, Worker upload, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+---
+
 ## 2026-12-29T03:25:12.690Z — TEST FAILURE AND CORRECTION: release-marker regression fixture
 
 - The exact-head Source CI run passed 2,541 of 2,542 tests. The only failure was a syntax error in the new release-marker test: its single-quoted test name contained the apostrophe in `Rusty's`, and its expected phrase did not match the updated marker.
