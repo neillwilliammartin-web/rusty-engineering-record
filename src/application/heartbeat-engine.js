@@ -374,19 +374,28 @@ function isVerifiedPostOutcome(job, outcome) {
 function isPubliclyVisiblePostOutcome(job, outcome) {
   if (job?.kind !== 'post') return false;
   const evidence = outcome?.publicReadbackEvidence ?? {};
+  const renderedProfileSource = [
+    'anonymous-rendered-public-profile-posts-tab-and-api',
+    'rendered-public-profile-posts-tab-and-api'
+  ].includes(evidence.profileReadbackSource);
   return evidence.available === true && evidence.visible === true &&
-    evidence.profileListed === true &&
+    evidence.profileListed === true && evidence.renderedListed === true &&
+    renderedProfileSource &&
     typeof evidence.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
 }
 
 function isPubliclyVisibleCommentOutcome(job, outcome) {
   if (!['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) return false;
   const evidence = outcome?.publicReadbackEvidence ?? {};
+  const validRemoteId = typeof evidence.remoteId === 'string' &&
+    /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
   const listedInThread = evidence.threadListed === true ||
     (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
-  return evidence.available === true && evidence.visible === true && listedInThread &&
-    typeof evidence.remoteId === 'string' &&
-    /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
+  const exactRenderedCard = validRemoteId &&
+    evidence.renderedBadgeEvidence?.found === true &&
+    evidence.renderedBadgeEvidence.commentId === evidence.remoteId;
+  return evidence.available === true && evidence.visible === true &&
+    validRemoteId && (listedInThread || exactRenderedCard);
 }
 
 function isVerifiedCommentOutcome(job, outcome) {
