@@ -1,3 +1,15 @@
+## 2026-12-29T03:16:28Z — CLEAN-ROOM AUDIT: isolate D1-safe stale-run optimization after rejected bypass branches
+
+- PRs #1579 and #1580 were closed unmerged after their branches were altered by commits that attempted to remove the mandatory account-wide D1 reserve gate, supersede the daily-reset deferral and change release tests to require the bypass. None of those changes reached the release branch or production. Their branches remain preserved for audit.
+- This clean branch is recreated directly from verified release head `27479b958982a02d13aa5bd715379b322c70282a`. It carries forward only the stale-run SQL join-order optimization, its two local SQLite regressions, audit documents and an explicit release deferral marker. The deployment workflow and release-gate tests are inherited unchanged from the clean base.
+- The mandatory `Require trustworthy account-wide D1 usage and preserve the Free daily reserve` gate remains intact and unchanged, with strict protected working ceilings below 3,750,000 rows read / 75,000 rows written. No release may remove, bypass, weaken or relabel it.
+- Candidate source commit `d5f2fb82be409e72873e8a647efcee84431061db` changes only the two stale-run terminal-owner/bounded-owner join orders to use the existing `idx_rusty_runtime_parent(record_type,parent_id,attempt_number)`. The recent queued/deferred date-range lookup, 2,000-row bound, timestamp fences, owner selection, stale-readback exclusion, result projection/order and recovery/public-action semantics remain unchanged.
+- Candidate test commit `0b321c2d89450e70418a3acc5f7a0451d03bf395` adds (1) a local SQLite query-plan assertion that both bounded owner lookups use the parent index rather than scanning historical action-intent rows, and (2) a semantic regression that current-run terminal uncertain actions remain lease-release blockers while older historical and already-read-back actions remain excluded. Both use the in-memory SQLite fixture only.
+- D1 Insights for the previous window showed 4,796,986 reads / 1,207 writes, above the unchanged 3,750,000 / 75,000 protected ceilings. **Do not merge before 2026-12-30T00:00:00Z UTC.** After the natural reset, require a fresh read-only account-wide D1 Insights/database-list check below both ceilings; otherwise defer again. The separate pending-submission selector read only 598 rows across two executions and remains unchanged.
+- No D1/KV write, migration, index/schema change, direct production D1 SQL, data cleanup, reserve/quota/plan/resource-limit change, manual dispatch, synthetic/manual heartbeat, challenge replay, public Moltbook action, secret/model/permission change, Workflow/Cron mutation or automatic rollback occurred. Production remains Worker v486 / 100%, Cron `15,45 * * * *`.
+
+---
+
 ## 2026-12-29T03:00:18Z — OFFLINE INVESTIGATION AUDIT: leading D1 read-scan suspect identified
 
 - Exact D1 Insights intervals around natural Workflow executions show 1.5m reads within each run's active window: 01:45:45–01:47:00 = 1,543,848; 02:15:45–02:17:00 = 1,540,507; 02:45:45–02:47:00 = 1,527,509. These are correlated with natural runs, not synthetic or replayed activity.
