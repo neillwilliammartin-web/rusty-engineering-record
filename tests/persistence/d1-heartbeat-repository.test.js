@@ -206,6 +206,9 @@ test('exact mixed-state due-job selector uses the composite due index without a 
   assert.equal(dueQueries.length, 2, 'mixed fresh and recovery work should use two bounded lanes');
   assert.ok(dueQueries[0].sql.includes('AND NOT ('), 'the first bounded query must select only fresh work');
   assert.ok(dueQueries[1].sql.includes('AND ('), 'the second bounded query must select only recovery work');
+  const freshCount = expectedIds.filter(id => !isRecovery(id)).length;
+  assert.equal(dueQueries[1].values.at(-1), 500 - freshCount,
+    'the recovery query must request only the result slots left after fresh work');
   for (const query of dueQueries) {
     assert.ok(query.values.length >= 8, 'all recovery-reason and freshness parameters must be bound');
     const plan = explainPlan(f.database, query);
