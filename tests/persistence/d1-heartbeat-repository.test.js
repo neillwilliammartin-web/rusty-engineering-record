@@ -64,6 +64,25 @@ function fixture() {
   const repository = createD1HeartbeatRepository(db, { limits, clock: () => current });
   return { db, ...db, repository: assertD1HeartbeatRepository(repository), limits, setNow(value) { current = value; } };
 }
+function captureQueries(db) {
+  const queries = [];
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = sql => {
+    const statement = originalPrepare(sql);
+    let values = [];
+    return {
+      bind(...args) { values = args; statement.bind(...args); return this; },
+      async first() { queries.push({ sql, values: [...values] }); return statement.first(); },
+      async all() { queries.push({ sql, values: [...values] }); return statement.all(); },
+      async run() { queries.push({ sql, values: [...values] }); return statement.run(); }
+    };
+  };
+  return queries;
+}
+function explainPlan(database, query) {
+  return database.prepare('EXPLAIN QUERY PLAN ' + query.sql).all(...query.values)
+    .map(row => row.detail).join('\n');
+}
 function job(id, kind = 'ordinary-comment', priority = 2) {
   return createJob({
     id, idempotencyKey: `key-${id}`, priority, reason: `reason ${id}`, kind,
@@ -95,8 +114,16 @@ test('durable research candidate lookup reads exact source creation evidence by 
 });
 
 
-test('due job query uses the existing composite due index', async () => {
+test('due job query uses the existing composite due index with a realistic history fixture', async () => {
   const f = fixture();
+  const insertJob = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,state,priority,scheduled_at,next_attempt_at,created_at,updated_at,payload_json)
+    VALUES ('job',?, 'queued', ?, ?, NULL, ?, ?, ?)`);
+  for (let index = 0; index < 2500; index += 1) {
+    const scheduledAt = new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 1000).toISOString();
+    const record = job(`due-fixture-${index}`, 'ordinary-comment', index % 3);
+    insertJob.run(record.id, record.priority, scheduledAt, scheduledAt, scheduledAt, JSON.stringify(record));
+  }
   const statements = [];
   const originalPrepare = f.db.prepare.bind(f.db);
   f.db.prepare = sql => {
@@ -112,12 +139,12 @@ test('due job query uses the existing composite due index', async () => {
       async run() { return statement.run(); }
     };
   };
-  await f.repository.listDueJobs('2026-12-07T12:00:00.000Z', 10);
+  const dueJobs = await f.repository.listDueJobs('2026-12-07T12:00:00.000Z', 10);
+  assert.equal(dueJobs.length, 10);
   const query = statements.find(item => item.sql.includes('job.next_attempt_at') &&
     item.sql.includes('FROM rusty_runtime_records AS job'));
   assert.ok(query, 'the repository should issue its due-job query');
-  const plan = f.database.prepare('EXPLAIN QUERY PLAN ' + query.sql).all(...query.values)
-    .map(row => row.detail).join('\n');
+  const plan = explainPlan(f.database, query);
   assert.match(plan, /idx_rusty_runtime_jobs_priority_due/u);
   assert.doesNotMatch(plan, /USE TEMP B-TREE FOR ORDER BY/u);
 });
@@ -2928,4 +2955,57 @@ test('a transient submitted-post count read failure is marked unavailable, never
   assert.equal(state.postCountByUtcDate?.['2026-12-23'], undefined);
   assert.equal(repeatedState.postCountReadbackStatusByUtcDate['2026-12-23'], 'unavailable');
   assert.equal(countQueries, 1, 'a failed count read is not retried repeatedly inside the same heartbeat');
+});
+
+test('post-slot and pending-notification windows use their partial composite indexes', async () => {
+  const f = fixture();
+  const insertSlot = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,state,priority,scheduled_at,day_utc,created_at,updated_at,payload_json)
+    VALUES ('post_slot', ?, 'scheduled', 1, ?, ?, ?, ?, ?)`);
+  for (let index = 0; index < 2200; index += 1) {
+    const scheduledAt = new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString();
+    insertSlot.run(`slot-${String(index).padStart(4, '0')}`, scheduledAt, '2026-12-07',
+      scheduledAt, scheduledAt, JSON.stringify({ id: `slot-${index}`, scheduledAt, status: 'pending' }));
+  }
+  const insertJob = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,state,priority,scheduled_at,created_at,updated_at,payload_json)
+    VALUES ('job', ?, 'queued', 1, ?, ?, ?, ?)`);
+  const insertNotification = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,state,created_at,updated_at,payload_json)
+    VALUES ('notification', ?, 'pending', ?, ?, ?)`);
+  for (let index = 0; index < 2500; index += 1) {
+    const receivedAt = new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 1000).toISOString();
+    const replyJobId = index < 100 ? `reply-job-${index}` : null;
+    if (replyJobId) {
+      const linkedJob = {
+        id: replyJobId, kind: 'notification-reply', state: 'queued',
+        createdAt: receivedAt, scheduledAt: receivedAt, priority: 1,
+        reason: 'offline-query-plan-fixture', payload: {}
+      };
+      insertJob.run(replyJobId, receivedAt, receivedAt, receivedAt, JSON.stringify(linkedJob));
+    }
+    insertNotification.run(`notification-${String(index).padStart(4, '0')}`, receivedAt, receivedAt,
+      JSON.stringify({ id: `notification-${index}`, receivedAt, replyJobId }));
+  }
+
+  const statements = captureQueries(f.db);
+  const slots = await f.repository.listPostSlots('2026-12-07');
+  const notifications = await f.repository.listPendingNotificationsWithJobs(100);
+  assert.equal(slots.length, 2000);
+  assert.equal(slots[0].id, 'slot-0');
+  assert.equal(notifications.length, 100);
+  assert.equal(notifications[0].id, 'notification-0');
+  assert.equal(notifications[0].linkedReplyJob?.id, 'reply-job-0');
+
+  const slotQuery = statements.find(item => item.sql.includes("record_type='post_slot'"));
+  const notificationQuery = statements.find(item => item.sql.includes('reply_job.payload_json'));
+  assert.ok(slotQuery, 'post-slot selector should issue its bounded query');
+  assert.ok(notificationQuery, 'pending-notification selector should issue its bounded query');
+  const slotPlan = explainPlan(f.database, slotQuery);
+  const notificationPlan = explainPlan(f.database, notificationQuery);
+  assert.match(slotPlan, /idx_rusty_post_slots_day_schedule/u);
+  assert.doesNotMatch(slotPlan, /USE TEMP B-TREE FOR ORDER BY/u);
+  assert.match(notificationPlan, /idx_rusty_runtime_pending_notifications/u);
+  assert.match(notificationPlan, /SEARCH reply_job/u);
+  assert.doesNotMatch(notificationPlan, /USE TEMP B-TREE FOR ORDER BY/u);
 });
