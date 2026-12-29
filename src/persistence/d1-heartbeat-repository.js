@@ -906,7 +906,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           OR (job.state='held' AND json_extract(job.payload_json,'$.reason')='stale-action-public-outcome-could-not-be-confirmed')
         )
         AND (COALESCE(json_extract(job.payload_json,'$.kind'),'')<>'follow-agent' OR
-          datetime(COALESCE(json_extract(job.payload_json,'$.payload.followingStateObservedAt'),job.scheduled_at,job.created_at),'+6 hours')>=datetime(?))
+          datetime(COALESCE(json_extract(job.payload_json,'$.payload.followingStateObservedAt'),job.scheduled_at,job.created_at),'+6 hours')>=datetime(?))`;
       const recoveryReasonPlaceholders = RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',');
       const recoveryPredicate = `(
         EXISTS (
@@ -923,10 +923,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         ...READBACK_RECOVERY_HELD_JOB_REASONS,
         timestamp,timestamp,timestamp,timestamp,timestamp
       ];
-      // Select fresh work first, using the existing composite due index. Only
-      // query the recovery lane when fresh work cannot fill the requested limit.
-      // This prevents SQL LIMIT from hiding fresh jobs behind an older recovery
-      // backlog while keeping each lane independently bounded.
+      // Select fresh work first within each priority band using the existing due index.
+      // Query only enough recovery rows to fill the limit, except when a higher-priority
+      // recovery could outrank a full fresh lane. Same-priority fresh work stays first.
       const freshRows = await all(
         `${eligibleSql} AND NOT ${recoveryPredicate} ${dueOrder}`,
         ...commonValues, ...RECOVERABLE_HELD_JOB_REASONS, bounded
