@@ -2395,3 +2395,12 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Clarified that the earlier branch-split benchmark is specifically `listOpenJobs`, not the primary `listDueJobs` query. The `listOpenJobs` split remains unadopted due index compatibility/write-cost trade-offs.
 - PR #1587 remains draft, open, unmerged and undeployed. No Cloudflare/D1/KV operation, live migration, Worker deployment, Workflow trigger, synthetic heartbeat or public Moltbook action occurred.
 - Next: continue Task 4 on exact primary heartbeat query paths and representative read/write workload evidence. Phase 2 daily governor remains incomplete; second account D1 remains unmeasured.
+
+
+## 2026-12-29T22:33:30Z — primary due-job scan projection
+
+- Audited the primary `listDueJobs` SQL and existing `idx_rusty_runtime_jobs_priority_due` path. Existing repository tests already prove the index is used and no temporary ORDER BY B-tree is needed, but their 2,500-row fixture contains only queued jobs.
+- Added a simplified local SQLite projection with 10,000 job rows (9,500 older completed, 500 later-but-due queued). Existing priority/due index used ~58,400 VM instructions to return 100 queued jobs. A forced queued/deferred-only partial index used ~1,100 and returned the same 100 in the same order.
+- This projection omits the full production running/held/completed recovery OR branches, correlated intent/submission/outcome checks and freshness filters. It is not exact listDueJobs cost or correctness evidence. The partial index cannot serve the complete production OR query without a safe branch split and exact differential tests.
+- Decision: no index or runtime source change. Next required evidence is exact captured listDueJobs SQL under mixed adversarial job states and saved-intent/recovery populations, including write/storage cost.
+- Evidence: `docs/evidence/2026-12-29-primary-due-job-index-scan-exploration.md`.
