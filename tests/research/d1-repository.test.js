@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createD1ResearchRepository } from '../../src/research/d1-research-repository.js';
+import { INITIAL_DISCUSSION_PROMPT_VERSION } from '../../src/research/discussion-candidate-policy.js';
 
 function fakeD1() {
   const records = new Map(); const learning = new Map(); const schedules = new Map(); const calls = [];
@@ -278,7 +279,7 @@ test('D1 selects one eligible discussion candidate and excludes completed unit I
   assert.deepEqual(query.values, [
     '2026-12-18T22:00:00.000Z',
     '2026-12-18T22:00:00.000Z',
-    'rusty-final-v5-edge-aligned-first-pass-2026-12-19',
+    INITIAL_DISCUSSION_PROMPT_VERSION,
     '2026-12-21T22:00:00.000Z',
     '2026-12-21T22:00:00.000Z',
     '2026-12-21T22:00:00.000Z',
