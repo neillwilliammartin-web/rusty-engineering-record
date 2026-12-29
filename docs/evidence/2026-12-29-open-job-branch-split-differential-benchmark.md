@@ -63,3 +63,13 @@ VM instructions are a local SQLite work proxy, not Cloudflare D1 `rows_read`. Th
 ## Safety
 
 Offline SQLite only. No Cloudflare, D1, KV, Worker, Workflow, production or Moltbook operation. No migration was applied and no public action was attempted.
+
+## Additional edge and write-cost checks (22:22 UTC)
+
+- **NULL schedules and ordering ties:** a separate 1,000-job fixture mixed NULL and non-NULL `scheduled_at`, repeated coalesced due times, repeated priorities, stable ID tie-breaks, all five states, all relevant kinds/reasons, and intent/outcome variants. Original and branch-split outputs matched for limits 1, 2, 3, 10, 100, 500 and 2,000.
+- **Three partial-index footprint:** in a 100,000-job fixture containing 500 queued, 10,100 held (including 100 eligible), and 89,400 completed (including 100 thread-participation), the three partial indexes added 53,248 bytes (29,868,032 → 29,921,280 bytes).
+- **Three partial-index insert overhead:** four local bulk-insert trials of the same 100,000-job fixture had median insertion time 1.314 s with the indexes vs 1.027 s without them (+27.9%). Individual timings varied; this is a local Python/SQLite microbenchmark, not D1 write billing or production CPU.
+- **One full composite index alternative:** a single full index on record type, state, JSON kind/reason, priority and due order also allowed the branch-split query to reduce sparse-fixture work to 30,355 VM steps (vs 1,512,392 original) with identical results. However, it added 10,510,336 bytes (29,868,032 → 40,378,368 bytes) and had roughly 2.1× median local insert time. Rejected on storage/write overhead.
+- **Simpler held-state index:** using a held-state-only index rather than the reason/kind partial index increased sparse-fixture work from 29,100 to 139,845 steps and increased index footprint to 532,480 bytes in the same storage fixture. This is a possible write-cost/scan-cost trade-off, but not yet justified.
+
+These findings strengthen the trade-off: the three narrow partial indexes deliver the best tested sparse-read result and small storage footprint, but they add measurable local insert overhead. No candidate has been accepted for source code. A live D1 read/write cost cannot be inferred from these SQLite measurements.
