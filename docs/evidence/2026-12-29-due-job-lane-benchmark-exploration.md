@@ -47,3 +47,10 @@ A proposed optimisation to skip the recovery query whenever the fresh lane retur
 Therefore the only two-lane candidate retained for further work queries both lanes (each bounded by limit) before merging. The earlier exploratory adaptive-only figures of 697k / 60k / 888k are withdrawn from consideration as correctness-invalid.
 
 No Cloudflare/D1/KV, Worker/Workflow, production or public Moltbook operation occurred.
+
+
+## Final priority-aware implementation refinement — 22:58 UTC
+
+The final source implementation is slightly more selective than the always-two-query B benchmark variant above. It always reads the bounded fresh lane first. If fewer than `limit` fresh rows exist, it reads only the remaining recovery capacity. If the fresh lane fills the limit, it reads a bounded recovery lane restricted to `priority < lastFreshPriority`; this is necessary because priority precedes fresh/recovery status. It skips the recovery query only when the last fresh priority is 1, where no recovery can outrank the full fresh result. Same-priority recovery cannot displace fresh work, and lower-priority recovery cannot outrank it. A dedicated regression proves priority-1 recovery still precedes priority-2 fresh work.
+
+The VM figures above describe the conservative two-query variant on same-priority synthetic populations. They are directional upper-bound exploration, not a direct measurement of the final priority-filtered branch, and remain SQLite VM proxies rather than D1 rows_read. The full mixed-state repository test now separately covers action intents, running submission markers, held readback recovery and completed uncertain thread outcomes, with exact ordered output and both lane query plans. Do not conflate that correctness coverage with the narrower performance fixture.
