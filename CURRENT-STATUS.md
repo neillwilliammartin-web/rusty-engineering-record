@@ -1,3 +1,9 @@
+## 2026-12-29T23:32:00Z — final scan-risk reconciliation
+
+- Task 4 offline review now records five residual scans: public-comment qualification, dynamic 72-hour candidate selection, broad held-job recovery, pending public-action submission selection and pending usage-reservation recovery lookup. No unsafe cap or unreviewed index was adopted.
+- The temporary pending-usage index migration and dependent test were removed; existing source lookup and ambiguity handling remain unchanged. Exact source head 97c73db9b2236b524f339ea09624b45cf3cc3265 passed 2,612/2,612 tests and all five workflows. Current PR changes after it are documentation-only.
+- Phase 2 remains fail-closed pending a defensible account-wide usage tail and full account-consumer boundary. PR #1587 remains draft, unmerged and undeployed; no live Cloudflare or Moltbook operation.
+
 ## 2026-12-29T23:31:00Z UTC — D1 reconciliation and final Phase 1 validation
 
 - PR #1587 latest tested head: `97c73db9b2236b524f339ea09624b45cf3cc3265`. Exact-head Source CI passed **2,612/2,612** offline tests, exact-commit acceptance proof, reproducible production build/archive, production dry-run upload and isolated D1/KV build dry-run. Fast PR feedback, offline verification, first-pass writing and offline CPU profile all passed. No merge or deployment.
