@@ -3,7 +3,7 @@ name: Rusty controlled production release
 # Only code-affecting pushes to the dedicated release branch can start this workflow.
 # The workflow independently verifies the exact merged PR and owner identity before deployment.
 # Engineering validation is offline-only; no isolated Cloudflare Worker is deployed.
-# Production release requires exact-source CI, first-pass writing regression, non-D1 Free resource checks and the offline CPU profile.
+# Production release requires exact-source CI, first-pass writing regression, the account-wide Free reserve gate and the offline CPU profile.
 
 on:
   push:
@@ -329,9 +329,29 @@ jobs:
             echo "::error::Worker release must not apply D1 migrations."
             exit 1
           fi
-          echo "No production D1 row reads, writes or migrations are performed by release. Rusty's daily D1 row allowance is reserved for genuine live Moltbook work and is never a deployment prerequisite."
+          echo "No production D1 row reads, writes or migrations are performed; only read-only database inventory and account-usage telemetry are queried for the Free reserve gate."
 
-      - name: Verify remaining non-D1 Cloudflare Free reserves and current-production-version CPU
+      - name: Require trustworthy account-wide D1 usage and preserve the Free daily reserve
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          day="$(date -u +%F)"
+          since="${day}T00:00:00Z"
+          until="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/insights/databases?since=$since&until=$until&order_by=rows_read&limit=1000"
+          curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$url" > "$RUNNER_TEMP/rusty-d1-daily-usage.json"
+          curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database?per_page=10000" \
+            > "$RUNNER_TEMP/rusty-d1-database-list.json"
+          node scripts/verify-rusty-d1-free-reserve.mjs \
+            "$RUNNER_TEMP/rusty-d1-database-list.json" \
+            "$RUNNER_TEMP/rusty-d1-daily-usage.json" \
+            "$since" "$until"
+
+      - name: Verify account-wide Cloudflare Free reserve and current-production-version CPU
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

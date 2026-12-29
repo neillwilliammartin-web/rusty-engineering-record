@@ -650,10 +650,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
              ORDER BY created_at DESC,record_id DESC
              LIMIT 2000
            ) AS job
-           -- This owner set is capped at 2,000 terminal jobs. Keep it as the
-           -- outer loop so each job probes the parent index instead of scanning
-           -- the entire historical action_intent index.
-           CROSS JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_parent
+           JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_parent
              ON intent.record_type='action_intent' AND intent.parent_id=job.record_id
            JOIN rusty_runtime_records AS outcome
              ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
@@ -662,17 +659,13 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
          )
          SELECT intent.record_id,intent.parent_id,intent.payload_json,
                 owner.state AS owner_state,outcome.payload_json AS outcome_payload_json
-         -- The owner CTE is the bounded side of this join. Force owner-first
-         -- iteration and use the existing (record_type,parent_id,attempt_number)
-         -- index; scanning all historical intents here burns the daily D1 reserve.
-         FROM action_owners
-         CROSS JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_parent
+         FROM rusty_runtime_records AS intent
+         JOIN action_owners ON action_owners.record_id=intent.parent_id
          LEFT JOIN rusty_runtime_records AS owner
            ON owner.record_type='job' AND owner.record_id=intent.parent_id
          LEFT JOIN rusty_runtime_records AS outcome
            ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
          WHERE intent.record_type='action_intent'
-           AND action_owners.record_id=intent.parent_id
          ORDER BY intent.created_at ASC,intent.record_id ASC`,
         JSON.stringify(runningIds),runStartedAt,
          JSON.stringify(reservationJobIds),JSON.stringify(communityOwnerJobIds),runStartedAt
