@@ -1170,7 +1170,8 @@ export function readWorkflowStepCpu(groups, {
     }
   }
 
-  const hasCompletePerStepEvidence = totalStepCountExact && [...measuredInstanceIds].every(instanceId => {
+  const hasCompletePerStepEvidence = measuredInstanceIds.size > 0 && totalStepCountExact &&
+    [...measuredInstanceIds].every(instanceId => {
     const instance = instances.get(instanceId);
     return instance.workflowSucceeded === true &&
       instance.perStepEvidenceComplete &&
