@@ -13,7 +13,7 @@ function d1Row(payload) {
         calls.push(sql);
         return { bind(...values) {
           calls.push(values);
-          return { async first() { return { payload_json: JSON.stringify(payload) }; } };
+          return { async all() { return { results: [{ payload_json: JSON.stringify(payload) }], meta: { rows_read: 1, rows_written: 0 } }; } };
         } };
       }
     }
@@ -118,7 +118,7 @@ test('unreadable or missing operation-mode state holds the invocation without de
   assert.equal(unavailable.result.action, 'wait-for-operation-mode');
   assert.equal(unavailable.result.operationMode, 'online');
   const missing = await readOperationModePreflight({
-    env: { DB: { prepare() { return { bind() { return { async first() { return null; } }; } }; } } }
+    env: { DB: { prepare() { return { bind() { return { async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; } }; } }; } } }
   });
   assert.equal(missing.skip, true);
   assert.equal(missing.result.operationMode, 'online');
@@ -129,7 +129,7 @@ test('an explicit Cloudflare D1 daily row-read limit puts Rusty OFFLINE until UT
     DB: {
       prepare() {
         return { bind() {
-          return { async first() {
+          return { async all() {
             throw Object.assign(
               new Error("Your account has exceeded D1's free tier daily row read limit."),
               { code: 7500 }
@@ -163,7 +163,7 @@ test('preflight recognises a D1 daily read limit nested inside multiple error ca
   const env = {
     DB: {
       prepare() {
-        return { bind() { return { async first() { throw root; } }; } };
+        return { bind() { return { async all() { throw root; } }; } };
       }
     }
   };
@@ -181,7 +181,7 @@ test('a transient D1 read error still holds preflight without declaring OFFLINE'
     DB: {
       prepare() {
         return { bind() {
-          return { async first() { throw new Error('temporary D1 read interruption'); } };
+          return { async all() { throw new Error('temporary D1 read interruption'); } };
         } };
       }
     }
@@ -245,7 +245,7 @@ test('an explicit D1 daily row-write limit stops this wake and keeps Rusty ONLIN
     DB: {
       prepare() {
         return { bind() {
-          return { async first() {
+          return { async all() {
             throw new Error("Your account has exceeded D1's free tier daily row write limit.");
           } };
         } };
@@ -270,7 +270,7 @@ test('generic D1 error 7500 does not create a false resource lock', async () => 
     DB: {
       prepare() {
         return { bind() {
-          return { async first() {
+          return { async all() {
             throw Object.assign(new Error('D1_ERROR: Network connection lost.'), { code: 7500 });
           } };
         } };
