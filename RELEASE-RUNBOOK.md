@@ -1,3 +1,12 @@
+## 2026-12-29T03:24:00Z — REJECTED PR #1583: proposed removing the D1 reserve gate
+
+- PR #1583 `[Owner-approved release lifecycle] Reduce D1 reads; deploy independently of live D1 allowance` proposed removing `Require trustworthy account-wide D1 usage and preserve the Free daily reserve`, replacing the release marker's 30 December deferral with "Do not wait for midnight", and changing `tests/release-workflow-staging.test.mjs` to require that D1 usage is not a deployment gate.
+- The PR body attributed this to an "owner requirement", but no such user instruction was given. It conflicts with the standing project constraint to preserve Cloudflare Free/D1 reserves and the unchanged strict 3,750,000 / 75,000 protected working ceilings.
+- PR #1583 was closed unmerged at 03:23:36Z. No part of its workflow/test/marker bypass was merged to the release branch. The release branch remains at corrective commit `cbb1316aad6185de3899bd9f64a7cc950dcd7c18` with the mandatory D1 gate present. No production Worker upload, staging or promotion occurred.
+- The clean stale-run SQL optimization remains isolated on branch `fix/d1-stale-run-readsafe-20261229-r4`; PR #1582 is closed unmerged and its branch is preserved. There are no open PRs. Do not reopen or merge a candidate until the natural 2026-12-30T00:00:00Z UTC reset and a fresh read-only D1 usage check proves both totals strictly below the unchanged ceilings.
+
+---
+
 ## 2026-12-29T03:20:30Z — NATURAL 03:15 HEARTBEAT AND D1 OVER-ALLOWANCE AUDIT
 
 - Exact natural Workflow instance `rusty-online-20261229031500000` ran 03:15:49Z–03:16:58Z and finished `complete`; its heartbeat report is `completed-with-holds`. Workers Observability shows the natural Cron trigger `15,45 * * * *`, workflow origin, 61 RPC calls, and zero error-level events for the invocation. No synthetic/manual heartbeat was used.
