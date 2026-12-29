@@ -1,3 +1,12 @@
+## 2026-12-29T03:14:09.156Z — TEST FAILURE AND CORRECTION: release-marker assertion syntax
+
+- The first exact-head full Source CI and fast-feedback runs failed before evaluating the release-workflow test suite because a newly added regular-expression assertion used an unescaped `/` in the literal phrase `read/written`.
+- This was a test syntax defect only; the workflow's D1 daily usage gate had already been removed and the independent offline CPU profile and first-pass writing regression passed.
+- Replaced the malformed regex with a direct string-inclusion assertion. No production source, release gate, D1/KV operation, Cloudflare resource, Worker, public activity or deployment was changed.
+- Correction commit: `be5e973782c64dc2f9c41097800675aa72b65067`. All required checks must pass again on the resulting exact PR head; the failed run is not treated as a pass.
+
+---
+
 ## 2026-12-29T03:13:36.879Z — POST-CHANGE AUDIT: release no longer checks Rusty's live D1 row allowance
 
 - Updated `.github/workflows/deploy-live-release.yml` to remove the standalone D1 Insights/database-usage preflight and renamed the remaining gate to make clear it checks only non-D1 Cloudflare Free resources and current-production CPU.
