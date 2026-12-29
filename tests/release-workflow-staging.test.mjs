@@ -132,7 +132,7 @@ test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workfl
 });
 
 test('account-wide Cloudflare Free reserve is checked before staging and release status follows traffic verification', () => {
-  const accountReserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
+  const accountReserve = stepIndex('Verify account-wide Cloudflare Free reserve and pre-deployment CPU baseline');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
   const verifyTraffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const released = stepIndex('Record production deployment as RELEASED');
@@ -476,89 +476,21 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
 });
 
 
-test('pre-deployment reserve check does not treat Workflow resource creation as activation', () => {
-  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
-  const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
-  const traffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
-  const released = stepIndex('Record production deployment as RELEASED');
-  const reserveBlock = releaseWorkflow.slice(reserve, authorised);
-
-  assert.ok(reserveBlock.includes('RUSTY_WORKFLOW_ACTIVATED_AT="$active_deployment_created_on"'));
-  assert.ok(reserveBlock.includes('(.result.deployments | type == "array" and length > 0)'));
-  assert.ok(reserveBlock.includes(".result.deployments[0]"));
-  assert.doesNotMatch(reserveBlock, /sort_by\(\.created_on\)/u,
-    "Cloudflare documents that the first deployment is the latest active deployment");
-  assert.ok(reserveBlock.includes("[.versions[] | select(.percentage == 100)]"));
-  assert.match(reserveBlock, /active_deployment_created_on=.*created_on/u);
-  assert.ok(traffic < released);
-  assert.doesNotMatch(releaseWorkflow, /RUSTY_WORKFLOW_ACTIVATED_AT:\s*\$\{\{\s*steps\.promote_candidate\.outputs\.promoted_at/);
-  assert.equal(releaseWorkflow.includes('post-release-monitor:'), false);
-  assert.doesNotMatch(releaseWorkflow, /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
-});
-
-test('current production CPU gate uses the latest deployment and rejects split traffic', () => {
-  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
+test('pre-deployment release CPU acceptance uses the complete natural Cron baseline without waiting for the newly deployed version', () => {
+  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and pre-deployment CPU baseline');
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
   const block = releaseWorkflow.slice(reserve, authorised);
 
-  const deploymentAssignment = block.indexOf("active_deployment=");
-  const deploymentQueryStart = block.indexOf("jq -cer '", deploymentAssignment);
-  const deploymentQueryEnd = block.indexOf("' <<< ", deploymentQueryStart);
-  assert.ok(deploymentAssignment >= 0 && deploymentQueryStart > deploymentAssignment &&
-    deploymentQueryEnd > deploymentQueryStart,
-  'active deployment jq selector must be present and extractable');
-  const deploymentFilter = block.slice(
-    deploymentQueryStart + "jq -cer '".length,
-    deploymentQueryEnd
-  ).trim();
-
-  const versionAssignment = block.indexOf("active_version_id=");
-  const versionQueryStart = block.indexOf("jq -er '", versionAssignment);
-  const versionQueryEnd = block.indexOf("' <<< ", versionQueryStart);
-  assert.ok(versionAssignment >= 0 && versionQueryStart > versionAssignment &&
-    versionQueryEnd > versionQueryStart,
-  'active version jq selector must be present and extractable');
-  const versionFilter = block.slice(
-    versionQueryStart + "jq -er '".length,
-    versionQueryEnd
-  ).trim();
-
-  const latest = {
-    id: 'latest-deployment',
-    created_on: '2026-12-28T00:06:36.713533Z',
-    versions: [{ version_id: 'latest-version', percentage: 100 }]
-  };
-  const older = {
-    id: 'older-deployment',
-    created_on: '2026-12-27T12:38:55.620648Z',
-    versions: [{ version_id: 'older-version', percentage: 100 }]
-  };
-  const fixture = { success: true, result: { deployments: [latest, older] } };
-  const evaluate = (value, filter) => spawnSync(
-    'jq',
-    ['-n', '-e', '--argjson', 'input', JSON.stringify(value), '$input | ' + filter],
-    { encoding: 'utf8' }
-  );
-  const selected = evaluate(fixture, deploymentFilter);
-  assert.equal(selected.status, 0, `valid latest deployment must pass: ${selected.stderr}`);
-  const active = JSON.parse(selected.stdout);
-  assert.equal(active.id, 'latest-deployment',
-    'the first deployment must be selected rather than sorting to an older entry');
-  const version = evaluate(active, versionFilter);
-  assert.equal(version.status, 0, `single 100% version must pass: ${version.stderr}`);
-  assert.equal(JSON.parse(version.stdout.trim()), 'latest-version');
-
-  const splitTraffic = structuredClone(fixture);
-  splitTraffic.result.deployments[0].versions = [
-    { version_id: 'latest-a', percentage: 50 },
-    { version_id: 'latest-b', percentage: 50 }
-  ];
-  const splitSelected = evaluate(splitTraffic, deploymentFilter);
-  assert.equal(splitSelected.status, 0,
-    'the latest deployment object can be read even when traffic is split');
-  const splitVersion = evaluate(JSON.parse(splitSelected.stdout), versionFilter);
-  assert.notEqual(splitVersion.status, 0,
-    'split traffic on the latest deployment must fail closed, even if an older deployment is 100%');
+  assert.match(block, /node scripts\\/verify-rusty-cloudflare-free-reserve\\.mjs/);
+  assert.doesNotMatch(block, /RUSTY_WORKFLOW_ACTIVATED_AT/);
+  assert.doesNotMatch(block, /workers\\/scripts\\/rusty-moltbook-live\\/deployments/);
+  assert.doesNotMatch(block, /active_deployment|active_version_id|active_deployment_created_on/);
+  assert.match(block, /complete 48-hour natural Cron baseline/);
+  assert.match(releaseWorkflow, /offline-cpu-profile/);
+  assert.match(d1ReserveCli, /allowLegacyCpuOverTarget: !workflowIsActivated/);
+  assert.match(d1ReserveCli, /FREE_PLAN_LIMITS\\.workerCpuAcceptanceLimitMs/);
+  assert.match(d1ReserveCli, /all 96 expected natural Cron rows/);
+  assert.equal(releaseWorkflow.includes('post-release-monitor:'), false);
 });
 
 test('Cloudflare GraphQL CPU analytics bypasses caches and reports safe cache metadata', async () => {
