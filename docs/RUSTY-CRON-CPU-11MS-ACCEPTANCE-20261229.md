@@ -57,3 +57,17 @@ The corrected exact PR head `93fe9197f7e73439c3378ec45995efe5b5c4d9b1` passed al
 
 The corrected Workflow per-step boundary regression uses exactly 11 ms as the failing case, and the natural 10.780 ms Cron sample is explicitly covered as passing. No production actions were part of these checks.
 
+
+## Production release outcome — 2026-12-29T00:56:31.550Z UTC
+
+The normal guarded production release completed successfully under run [52420573076](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52420573076), using merged source commit `b5b1f83b5d5cdb88c2495d358d55951b8bbd7806`.
+
+- Exact candidate Worker version: `8670d0b1-3bd1-4166-9dad-43def9dc920f`.
+- Traffic: 100% on the exact candidate version; deployment contains only that version.
+- Existing Cron schedule verified unchanged: `15,45 * * * *`.
+- Existing Workflow resource reused and refreshed; version `b8df2768-33d3-4208-ae8b-3579f28cc53b`.
+- Exact bundle SHA-256 verified: `b0d5d802445edddffad4ab1ad95d727bfe154c7d8adb2f042d7f920138007fc2`.
+- Account-wide D1 reserve, Cloudflare Free reserve and measured CPU acceptance gate passed with the below-11-ms rule.
+- All pre-deployment safeguards and final deployment verifications passed.
+
+**Operational validation remains pending.** The next natural Cron heartbeat and its live CPU evidence are required to validate runtime behaviour. No synthetic/manual heartbeat or challenge replay was used. Automatic rollback remains disabled; manual emergency rollback only.
