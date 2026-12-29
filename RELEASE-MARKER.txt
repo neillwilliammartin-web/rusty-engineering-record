@@ -1,3 +1,11 @@
+## 2026-12-29T03:24:00Z UTC — PR #1583 CLOSED: D1 reserve bypass rejected
+
+PR #1583 proposed removing the mandatory account-wide D1 reserve gate and overriding the UTC reset deferral. It was closed unmerged. The release branch retains the original D1 gate; no bypass was deployed. No PR is currently open. The clean stale-run SQL optimization remains on the preserved branch `fix/d1-stale-run-readsafe-20261229-r4`.
+
+**DO NOT MERGE BEFORE 2026-12-30T00:00:00Z UTC.** After reset, recheck fresh account-wide D1 Insights and database inventory; both reads and writes must be strictly below the unchanged 3,750,000 / 75,000 protected ceilings, and every other release gate must pass.
+
+---
+
 ## 2026-12-29T03:20:30Z UTC — D1 OVER-ALLOWANCE CONFIRMED; DO NOT MERGE
 
 The natural 03:15 heartbeat completed with holds and no public writes, but D1 Insights reports 1,523,572 rows read / 189 writes in its 03:15:45–03:17:00Z window. Account-wide usage by 03:19:30Z is 6,320,692 rows read / 1,396 writes: above the 5,000,000-row Free daily read allowance and the unchanged 3,750,000 protected working ceiling. The reserve gate remains mandatory.
