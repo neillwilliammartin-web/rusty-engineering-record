@@ -1,3 +1,14 @@
+## 2026-12-29T02:49:02Z — POST-CHANGE AUDIT: bounded read-only Workflow snapshot reconciliation added
+
+- Updated `scripts/verify-rusty-d1-free-reserve.mjs` on the single repair branch to retry only the exact post-activation error where aggregate active Workflow counts disagree with the complete detailed natural-instance list.
+- Reconciliation is capped at three paired snapshots total, with a one-second wait between retries. Each retry re-reads the complete account Workflow inventory and current-day instance list using GET only. It also rechecks the current errored-instance count and exact ID set against the already detail-verified historical allowlist; any new, missing, duplicate or unknown errored ID fails closed.
+- All other validation failures remain immediate blockers. A persistent mismatch still fails closed after the bounded attempts. No quota, CPU threshold, instance status, historical error allowlist, public-action safeguard, Cron schedule or deployment/rollback policy is relaxed.
+- Added regression coverage for the observed natural-completion race (running in aggregate inventory, complete in detailed list, then a consistent second snapshot) and for a persistent mismatch that must fail after exactly three snapshots. The tests assert the retry delays and that reconciliation uses no non-GraphQL POST.
+- Exact branch head after implementation and tests: `6ff713a736f709aea42511a90738a352686405be`; final diagnostic-log addition: `0be138f7f74c746033048dac77a50ebcc1397ef5`. Tests have **not yet been claimed as passed**; exact-head Source CI, first-pass writing and offline CPU profiling remain required.
+- No Worker version upload, production promotion, Workflow/Cron mutation, D1/KV write or migration, live/synthetic heartbeat, public Moltbook action, challenge replay, secret/model/plan/budget/resource-limit change or automatic rollback occurred. Production remains v486 / 100%, Cron `15,45 * * * *`.
+
+---
+
 ## 2026-12-29T02:46:25Z — PRE-CHANGE AUDIT: reconcile transient Cloudflare Workflow inventory snapshots
 
 - Controlled release run #52435364225 for merge commit `25301156f5e74880709b91e5ed18e74edcb323d2` stopped at gate 15 before any Worker version upload or production mutation. Exact failure: `Cloudflare active Rusty Workflow inventory counts do not match the verified natural instance list.`
