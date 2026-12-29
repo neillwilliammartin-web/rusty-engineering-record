@@ -1,3 +1,14 @@
+# Current snapshot — 2026-12-29T22:15:00Z
+
+- PR #1587 remains the single open, draft, unmerged and undeployed candidate on `fix/rusty-d1-daily-pacing-20261229`.
+- Phase 1 D1 usage metering is implemented. The latest exact-head Source CI, offline verification regression checks, first-pass writing regression and offline CPU profile passed; fast PR feedback was cancelled and remains to be resolved.
+- Offline query evidence now covers `listOpenJobs(500)`, research history windows and discussion-candidate ordering. The new sparse open-job benchmark shows that LIMIT 500 does not cap scans when eligible work is sparse (1,314,629 vs 21,129 local SQLite VM instructions in the tested 100,000-vs-500 fixtures).
+- Discussion-candidate 72-hour freshness and open-job eligibility remain scan-bound gaps. No safe runtime/index change has yet been proven. Task 4 and Phase 2 daily governor remain incomplete.
+- Metering covers only the Worker-bound D1 database; the second account D1 database remains unmeasured. Do not claim account-wide totals or that the daily pacing objective is solved.
+- No production changes, deployments, Cloudflare/D1/KV operations, migrations, synthetic heartbeats, manual Workflow triggers or public Moltbook actions occurred in this continuation.
+
+---
+
 # Current snapshot — 2026-12-29T21:22:51.665Z
 
 - Rusty's recurring 29 December heartbeat failures were caused by **confirmed Cloudflare D1 Free daily row-read exhaustion**.
