@@ -2332,3 +2332,15 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - This is synthetic SQLite evidence only, not D1 rows_read or a production cost forecast. The sparse fixture is adversarial, not a claim about live state distribution.
 - **Task 4 remains incomplete.** Next: compare an exact-semantics branch-split query and/or a persisted eligibility projection against both sparse and dense fixtures, including uncertain public-action readback cases. Do not add a migration unless equivalence and material scan reduction are proven.
 - No Cloudflare/D1/KV, Worker/Workflow, production or Moltbook activity occurred.
+
+
+## 2026-12-29T22:19:36Z — branch-split open-job selector differential evidence
+
+- Re-read current `listOpenJobs` source and migrations 0003/0007 before the offline experiment.
+- Added `docs/evidence/2026-12-29-open-job-branch-split-differential-benchmark.md` (latest evidence commit `5b6ff15be32809bc3a4646b04f3f4da288aa155a`).
+- Three mutually exclusive query branches (queued/deferred, eligible held recovery, completed uncertain thread-participation) with three matching partial indexes and explicit `INDEXED BY` hints returned the same first 500 jobs and ordering as the existing OR selector in four deterministic workload fixtures.
+- Local SQLite VM-step differences: dense 500 queued jobs 23,647 vs 24,619 (+4.1%); sparse/mixed workload 1,512,389 vs 29,100 (98.1% fewer); 100,000 eligible held recoveries 7,603,210 vs 5,427,619 (28.6% fewer); 30,000 completed uncertain thread recoveries 2,163,196 vs 1,917,630 (11.4% fewer).
+- 100 randomized fixtures × 5 limits (1, 10, 100, 500, 2,000) produced identical result sets and order (500 comparisons). Candidate indexes added 9 pages / 36,864 bytes in one 100,000-job synthetic storage fixture.
+- Partial indexes were not selected automatically; explicit index hints were required. The unindexed branch split was worse in the sparse fixture. Dense 500-job case was 4.1% slower, so this is not a universal speedup.
+- **No runtime source, migration or production change.** Next: test NULL scheduled times and ordering edge cases; measure index maintenance overhead; confirm the exact query and partial-index DDL with the repository's D1-compatible test harness; then assess whether a migration-gated candidate patch is justified. No live D1 migration is authorised.
+- All measurements are local SQLite 3.46.1 VM instructions, not D1 rows_read or production savings. No Cloudflare, D1, KV, Worker, Workflow or Moltbook action occurred.
