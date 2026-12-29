@@ -2476,3 +2476,10 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Candidate A: SQL recovery-aware ordering before LIMIT; likely loses the no-temp-sort plan. Candidate B: two finite selection lanes; may duplicate the full eligibility scan. Fixed over-fetch rejected as no guarantee. No source change yet.
 - Next: obtain confirmed test execution, then benchmark both candidates against exact captured SQL and parameters. Compare complete ordered IDs, action-intent flags, query plans, query count and work across dense, sparse and recovery-heavy fixtures. Preserve all GET-only identity and freshness safeguards.
 - PR #1587 remains draft/unmerged/undeployed. No Cloudflare, D1, KV, Worker, Workflow or public Moltbook activity.
+
+## 2026-12-29T22:50:00Z UTC — regression fixture correction after CI
+
+- Latest-head Source CI full offline suite executed 2,608 tests: 2,607 passed, one failed. The new starvation regression failed before reaching repository selection because its generated held-job timestamp was malformed (T001:00 rather than T01:00); this was a test-fixture construction error, not evidence for or against the selector risk.
+- Corrected the timestamp construction in commit cbf924de272f08ecdd10855b2f781e9dbd318971. The corrected regression has not yet been rerun; no pass or baseline-failure claim.
+- Source CI, fast feedback and offline CPU profile on the preceding head were still in progress/partly pending; the full-suite failure stopped Source CI before later acceptance/build stages.
+- Next: confirm exact-head reruns, then benchmark recovery-aware ordering and two bounded lanes. Preserve exact GET-only identity/submission/outcome/freshness checks. No production or Cloudflare activity.
