@@ -1,3 +1,14 @@
+## 2026-12-29T02:35:44Z UTC — correction: PR #1571 closed unmerged; no open PRs remain
+**Event:** PR #1571 closed at 2026-12-29T02:34:20Z. **Recorded:** 2026-12-29T02:35:44Z UTC.
+
+- The prior 02:34:50Z entry marked PR #1571 open. That status is superseded: GitHub now confirms PR #1571 is **closed, unmerged**, with no merge commit. Its closure note says it was superseded because the release branch advanced during parallel guarded release work; the stale-recovery and notification changes were to be reapplied on the current release head in a clean branch. No code from PR #1571 was merged.
+- Latest open-PR readback: **none**. PR #1568 remains the sole merged source-of-truth implementation of continuous safe deployment. PR #1567, #1569 and #1571 are closed unmerged; preserve all original branches and do not delete/rewrite/cherry-pick them.
+- Current production release branch last verified at `db65c15728234363601bd357c5492c03abe130cf`; PR #1568 merge remains `b2b9f78a051d4675975350be83665a035e0d9667`. Intervening release-line changes are documentation-only.
+- Cloudflare remains Worker v486, version `78890946-bde9-4ce0-9c19-e8178c7ad3bc`, deployment `ae76da50-e082-4781-a5b7-69e089213583`, 100% traffic; Cron `15,45 * * * *`; Workflow resource `1d58ffe8-1579-4833-a57d-19ac3c3337d8` has 137 complete, 8 errored, zero active/unknown. No production deployment or runtime mutation occurred.
+- The continuous-safe-deployment policy from PR #1568 remains active. The next genuine runtime candidate can proceed without waiting for a natural heartbeat solely to obtain a post-deployment CPU sample; all other gates, strict below-11-ms measured CPU, 96/96 history, 90-second idle guard and manual-only rollback remain mandatory.
+
+---
+
 ## 2026-12-29T02:34:50Z UTC — correction: PR #1571 is the sole open runtime candidate
 **Event:** PR #1571 opened at 2026-12-29T02:32:23Z. **Recorded:** 2026-12-29T02:34:50Z UTC.
 
