@@ -52,3 +52,24 @@ Review of the revised test fixture found the marker-close capability declared tw
 ## Second exact-head validation — 2026-12-29T01:24:36Z UTC
 
 The fast-feedback suite reached **2,422 passed / 1 failed**. The new regression now reaches the intended accounting assertions, but its expected job state was wrong: the existing state machine holds an uncertain record when it cannot establish verified submission evidence; it does not mark that record deferred in this fixture. Keeping the record held is the safer existing behaviour and must be preserved. Correction: change only the test expectation from `deferred` to `held`; keep the no-extra-charge and no-POST assertions. No production source change is indicated by this failure. The offline CPU profile and first-pass-writing checks passed on the current head; Source CI remains pending.
+
+
+## Guarded-release gate impact — 2026-12-29T01:25Z UTC
+
+Read the current release verifier before merge. It allowlists only exact retained historical Workflow failures. Cloudflare's live errored-instance list now contains eight records; the new 01:15 incident is the eighth and is not yet in the allowlist. Therefore a guarded release would correctly fail closed unless this exact incident is registered and tested.
+
+Cloudflare independently confirmed the exact record:
+
+- ID: `rusty-online-20261229011500000`
+- Workflow version: `b8df2768-33d3-4208-ae8b-3579f28cc53b`
+- Scheduled time: `2026-12-29T01:15:00.000Z`
+- Profile: `a`
+- Trigger: `binding`
+- Created: `2026-12-29T01:15:49.237Z`
+- Started: `2026-12-29T01:15:49.706Z`
+- Ended: `2026-12-29T01:17:18.897Z`
+- Error: `RangeError: Workflow request-budget lane is exhausted: readback-recovery`
+- Workflow step count: 33
+- Failed durable step list: empty; the exception occurred after the last durable readback step completed.
+
+Only this exact ID/version/schedule/profile/trigger/timing/error/step-count tuple may be added. No wildcard, message-only exception or broader historical allowance is permitted. It remains charged at its full 33 Workflow steps in the account-wide Free reserve calculation. The candidate PR must add matching fixture coverage and verify that a changed field still fails closed.
