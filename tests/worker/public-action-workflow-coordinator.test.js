@@ -482,6 +482,70 @@ test('Workflow public-action preparation does not proceed while a previous heart
   ]);
 });
 
+test('Workflow stale-run recovery reports privacy-safe blocker counts without exposing job IDs', async () => {
+  const step = durableStep();
+  const state = {
+    ...heartbeatState(),
+    activeRun: {
+      runId: 'rusty-online-stale-diagnostics',
+      startedAt: '2026-12-22T00:00:00.000Z',
+      leaseExpiresAt: '2026-12-22T00:30:00.000Z'
+    }
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return state; },
+      async listPendingPublicActionSubmissions() { return []; }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot(),
+    async recoverStaleRun() {
+      return {
+        released: false,
+        reason: 'stale-run-has-unresolved-work',
+        reconciledActions: [],
+        heldActions: ['private-action-id'],
+        abandonedPrePublicationPosts: [],
+        inspection: {
+          runningJobs: [{ id: 'private-job-id', kind: 'post' }],
+          unresolvedActions: [{ actionId: 'private-action-id', intent: { kind: 'post' } }],
+          pendingReservations: [{ id: 'private-reservation-id' }],
+          pendingCommunityReservations: [],
+          orphanedCommunityReservations: []
+        }
+      };
+    }
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async () => { throw new Error('must not start public work while recovery is blocked'); }
+  });
+
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.reason, 'stale-run-recovery-incomplete');
+  assert.deepEqual(result.staleRunRecovery, {
+    released: false,
+    reason: 'stale-run-has-unresolved-work',
+    reconciledActionCount: 0,
+    heldActionCount: 1,
+    abandonedPrePublicationPostCount: 0,
+    inspectionBlockers: {
+      runningJobs: 1,
+      runningJobKinds: ['post'],
+      unresolvedActions: 1,
+      pendingUsageReservations: 1,
+      pendingCommunityReservations: 0,
+      orphanedCommunityReservations: 0
+    }
+  });
+  assert.doesNotMatch(JSON.stringify(result.staleRunRecovery), /private-job-id|private-action-id|private-reservation-id/u);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.readbackOnlyRecovery, true);
+});
+
 test('Workflow public-action preparation fails closed when stale-run inspection throws', async () => {
   const step = durableStep();
   const state = {
