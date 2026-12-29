@@ -1008,7 +1008,7 @@ test('saved public outcomes trust exact public listing without requiring a green
         },
         readbackSource: 'anonymous-public-individual-post-api'
       },
-      expectedReadbacks: 0
+      expectedReadbacks: 1
     },
     {
       name: 'api-only-comment',
