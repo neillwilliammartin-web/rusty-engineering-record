@@ -1,3 +1,12 @@
+## 2026-12-29T03:34:36.117Z UTC — TEST CORRECTION: capture reserve diagnostics from stderr
+
+- The first full Source CI run after moving reserve-helper diagnostics to stderr passed 2,572/2,573 tests. The only failure was an existing cache-metadata regression that still intercepted console.info; it now correctly intercepts console.error.
+- The new JSON-output regression passed. The verifier's stdout/stderr separation is behaving as intended; the test harness is being aligned with the new stderr logging contract.
+- No runtime behavior beyond the diagnostic output channel, release workflow, D1 allowance, non-D1 resource thresholds, CPU thresholds or public-action safeguards changed.
+- No Cloudflare calls, D1/KV operations, deployment, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+---
+
 ## 2026-12-29T03:34:12.272Z — RELEASE PREFLIGHT FIX: reserve diagnostics must not corrupt JSON stdout
 
 - Controlled release run `#779` passed owner authorization, exact source CI, first-pass writing, immutable artifact/proof, reproducible build, configuration dry-runs and D1 no-write/no-migration checks.
