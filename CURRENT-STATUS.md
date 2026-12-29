@@ -1,3 +1,13 @@
+# Current snapshot — 2026-12-29T22:23:38Z
+
+- PR #1587 remains the single open, draft, unmerged and undeployed candidate.
+- A follow-up found the initial branch-split held partial index was incompatible with the repository's parameter-bound JSON reason predicate (`INDEXED BY` returns `no query solution`). Previously reported branch-split savings are provisional and withdrawn from optimisation decisions until remeasured.
+- A broader held-state partial index is compatible. A 120-job randomized local fixture including NULL scheduled times and ties returned identical selected payloads/order (59 rows); EXPLAIN showed all three partial indexes used. This does not establish a scan-cost win because the index includes ineligible held jobs.
+- Next: benchmark exact bound-parameter SQL with compatible index across sparse/dense/high-held populations and measure index maintenance. No runtime source or migration change.
+- D1 daily governor remains incomplete; discussion-candidate scan bound remains unresolved; second account D1 remains unmeasured. No Cloudflare/D1/KV or production operations, Worker/Workflow activity, synthetic heartbeats or public Moltbook actions occurred.
+
+---
+
 # Current snapshot — 2026-12-29T22:19:36Z
 
 - PR #1587 remains the single open, draft, unmerged and undeployed candidate on `fix/rusty-d1-daily-pacing-20261229`.
