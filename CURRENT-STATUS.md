@@ -6155,3 +6155,13 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - A separate probe found the pending public-action submission selector can inspect older markers beyond its 50-result limit. An index candidate is not adopted because the real active/readback-saved distribution and D1 read contribution are unknown.
 - Four residual scan risks are now explicit in the hot-path inventory: qualifying public-comment history, dynamic 72-hour discussion-candidate eligibility, broad held-job recovery and pending public-action submission selection.
 - PR #1587 remains draft/unmerged/undeployed. No live Cloudflare/D1/KV, Worker/Workflow, production or Moltbook operation.
+
+
+## 2026-12-29T23:22:30Z UTC — current source/test checkpoint and final D1 review
+
+- Exact source/test head `97c73db9b2236b524f339ea09624b45cf3cc3265` passed all five workflows: Source CI, fast PR feedback, offline verification, first-pass writing and offline CPU profile. Full offline suite: **2,612 passed, 0 failed**. Exact-SHA acceptance proof, reproducible production build/archive and isolated build/runtime dry-runs passed. The latest follow-up commit is documentation-only; no source/runtime change after the tested head.
+- Community-action-budget query-plan coverage now checks the exact idempotency-key parameter and SQLite primary-key index, plus day/bucket and usage-reservation indexes. No full reservation-table scan; no schema change needed.
+- Candidate migration 0011 for pending usage-reservation recovery was removed after review. Its synthetic test did not prove a material D1 saving or justify write/storage cost and a production migration. Current recovery lookup and ambiguity handling remain unchanged. Do not treat 0011 as part of the candidate.
+- Task 4 offline query evidence is complete for reviewed hot paths. Five residual scan risks remain explicit: qualifying visible-comment history, dynamic 72-hour discussion-candidate eligibility, broad held-job recovery, pending public-action submission markers, and pending usage-reservation recovery. No unsafe early LIMIT or unproven index adopted.
+- Account-wide Phase 2 remains blocked in fail-closed design mode. The billing-matched D1 Insights databases endpoint has no documented maximum reporting delay, and repository config inventory cannot prove every account consumer is covered. Do not invent a blind-tail reserve or add per-heartbeat Cloudflare requests. No live Cloudflare/D1/KV, Worker/Workflow, production or public Moltbook operation.
+- PR #1587 remains draft, open, unmerged and undeployed. Current source/test proof is for `97c73db9b2236b524f339ea09624b45cf3cc3265`; subsequent documentation-only updates do not change the tested source.
