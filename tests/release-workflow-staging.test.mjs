@@ -489,7 +489,8 @@ test('pre-deployment release CPU acceptance uses the complete natural Cron basel
   assert.ok(releaseWorkflow.includes('offline-cpu-profile'));
   assert.ok(d1ReserveCli.includes('allowLegacyCpuOverTarget: !workflowIsActivated'));
   assert.ok(d1ReserveCli.includes('FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs'));
-  assert.ok(d1ReserveCli.includes('all 96 expected natural Cron rows'));
+  assert.ok(d1ReserveCli.includes('cpuGroups.length === expectedCronSlots.size'));
+  assert.ok(d1ReserveCli.includes('seenCronSlots.size === expectedCronSlots.size'));
   assert.equal(releaseWorkflow.includes('post-release-monitor:'), false);
 });
 
