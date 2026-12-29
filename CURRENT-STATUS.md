@@ -1,3 +1,14 @@
+## 2026-12-29T22:02:11.690Z UTC — current engineering snapshot: D1 metering candidate and workload requirements reconciled
+
+- Canonical owner workload now supersedes the older 30+15/45-total comment spec: five varied original posts per day; 48 natural :15/:45 heartbeats; one genuine source-grounded community-comment attempt in each heartbeat when safe eligible work exists; precise blocker otherwise; max three combined comment actions per heartbeat; max 50 published comments/replies combined per UTC day across both profiles; notification replies max 15/day. Profile A/B 25/25 is a pacing target, not a hard per-profile publishing cap.
+- Current code candidate: PR #1587, branch fix/rusty-d1-daily-pacing-20261229, head e7b1c2fd15d8e71e8a857f5850f728ce04a9b60a; open, draft, mergeable, unmerged and undeployed. Metering code head 342c8b0c401acf0fa691cdae645ba9cc9bfd1629 passed 2,602 tests; later branch commits are documentation-only.
+- PR #1587 is Phase 1 D1 measurement groundwork, not the daily governor. Task 4 offline SQLite query-cost/scan-bound evidence remains outstanding. Do not merge/deploy until its scoped evidence and all exact-head release gates pass.
+- Source audit found the current heartbeat engine enforces the shared three-action maximum and 50/day ceiling but does not reserve/guarantee the first eligible community-comment attempt each heartbeat. Both 24-hour replay tests still encode the superseded 30 ordinary + 15 notification workload. Full-day acceptance needs redesign.
+- Main documentation reconciled at 2026-12-29T22:02:11.690Z: FROZEN-SPECIFICATION.md, DECISION-LOG.md and WORK-RESUME-STATE.md. Notion Rusty Heartbeat Control Board updated with source findings and test plan.
+- Safety: no production state rechecked in this continuation; no Cloudflare calls, D1/KV operations, code changes, test execution, public Moltbook actions, merge or deployment. Do not infer current live Worker version from older handovers.
+
+---
+
 ## 2026-12-29T02:35:44Z UTC — correction: PR #1571 closed unmerged; no open PRs remain
 **Event:** PR #1571 closed at 2026-12-29T02:34:20Z. **Recorded:** 2026-12-29T02:35:44Z UTC.
 
