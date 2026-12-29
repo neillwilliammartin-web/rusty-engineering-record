@@ -1,3 +1,14 @@
+## 2026-12-29T03:10:52.671Z — CORRECTIVE RELEASE DESIGN: keep deployments independent of Rusty's live D1 allowance
+
+- Owner requirement: deployments must be available whenever requested. The daily D1 reset is not a deployment window or prerequisite; Rusty's D1 row allowance is reserved for genuine live Moltbook work.
+- The previous release workflow queried D1 Insights and the account database list, then blocked promotion when live rows read/written crossed the protected working ceilings. Those read-only control-plane calls did not themselves consume D1 rows, but the gate coupled deployment availability to Rusty's runtime consumption. This was the wrong dependency.
+- Removed the standalone D1 daily row-usage gate from the controlled release workflow. The release workflow must not call D1 Insights/database usage endpoints or query Rusty's D1 rows. It continues to prohibit D1 writes/migrations and retains the separate non-D1 Free-plan, current-version CPU, exact Workflow, idle, staging, binding, Cron and 100%-traffic safeguards.
+- No D1 reserve threshold, quota, plan, database schema, runtime permission or public-action limit is raised or weakened. No Cloudflare call, deployment, live Worker experiment, synthetic heartbeat or public Moltbook action was performed as part of this source change.
+- The candidate's local SQLite query-plan regression separately targets the stale-run recovery lookup that correlated with the largest sampled D1 read spike. Offline query planning is not a live usage measurement; the 24-hour runtime improvement remains unproven until normal natural heartbeats can be observed under the deployed fix.
+- Production remains Worker v486 / 100% traffic, Cron `15,45 * * * *`; no deployment is claimed.
+
+---
+
 ## 2026-12-29T03:10:05Z — TEST-COVERAGE AUDIT: preserve terminal uncertain recovery semantics
 
 - Added a second offline SQLite regression for the stale-run query: a terminal uncertain action updated after the expired run begins must remain selected and block lease release; an older historical terminal uncertain action must stay outside this run's bounded recovery set; and a terminal action already carrying `staleRecoveryReadback=true` must remain excluded from repeated readback.
