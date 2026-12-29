@@ -1,3 +1,13 @@
+## 2026-12-29T00:14:43.774Z UTC — pre-fix audit: heartbeat-engine legacy outcome proof must match new publication rules
+
+- PR #1552 current head before this change: `1774d8c134c489cfa962e05e89e3117744c92b04`.
+- Reviewed `isPubliclyVisiblePostOutcome` and `isPubliclyVisibleCommentOutcome` in `src/application/heartbeat-engine.js`, which are used when a previously saved outcome already says `resolution.state='visible'`. The post helper currently accepts `profileListed=true` without requiring `renderedListed=true` and the approved rendered posts-tab source. This can incorrectly preserve an API-only legacy post as published instead of GET-only rechecking it.
+- The comment helper currently accepts only `threadListed` or profile-parent evidence. It omits the newly approved exact rendered public comment-card proof tied to the exact remote comment ID. Consequently, a comment correctly reconciled as visible from that exact card can be downgraded to uncertain on the next heartbeat.
+- Align both legacy-outcome helpers with `publicReadbackState`: posts require exact rendered profile posts-tab listing and approved source; comments accept exact thread/profile-parent listing or a rendered card whose commentId equals the valid remoteId. Green badge status remains separate.
+- Add regressions proving an exact rendered card remains completed without another GET on subsequent heartbeat, and an API-only profile post record is not treated as published. No production Worker/Workflow/Cron, D1/KV, public content, secrets, model, budgets, live heartbeat, challenge, merge or deployment changed.
+
+---
+
 ## 2026-12-29T00:12:19.801Z UTC — post-test audit: independent-work bypass retains recovery and continuation safeguards
 
 - Updated test fixtures committed as `085128942a357ce1498ad02cc76a62d6ed694041` after pre-test audit `3a724b94a2758626aec2e06df530cb309aa9d9d7`.
