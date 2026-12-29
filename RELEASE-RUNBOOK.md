@@ -1,3 +1,13 @@
+## 2026-12-29T00:12:12.535Z UTC — post-fix audit: fresh heartbeat yields all Profile A work; continuations stay comment-only
+
+- Selector correction committed as 945612acbf9aa26f21990558ebde351e9a3513f5 after pre-fix audit 6fb294740c1adf4aad3a6f6f3e1b9e3809aa03d2.
+- For a safely isolated pending action whose 30-minute GET-only revisit is due, a fresh heartbeat (no matching continuation lease) may progress all action kinds permitted to the current profile. Profile A retains its normal post/comment/reply/follow set. Profile B remains comment/reply-only.
+- A matching same-heartbeat continuation remains comment/reply-only, preserving the existing three-comment and continuation contract. The exact pending action ID remains excluded from due-job selection; the pending item itself is not resubmitted and is only revisited by its bounded GET-only recovery path.
+- Regression evidence includes the aged 31-minute pending-post test (fresh Profile A selects independent post, follow, reply and comment) and existing continuation tests (local no-answer quarantine continues only independent comments). No test expectations were weakened.
+- No live heartbeat, Moltbook action, Worker/Workflow/Cron, D1/KV, credential, model, budget, merge or deployment changed. Full exact-head CI gates are required again.
+
+---
+
 ## 2026-12-29T00:11:53.805Z UTC — pre-test-fix audit: preserve recovery priority and comment-only continuation
 
 - The new full-suite run on the pending-action selector change found four failures, all in coordinator test fixtures rather than production logic.
