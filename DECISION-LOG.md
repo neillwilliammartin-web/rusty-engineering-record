@@ -1,3 +1,15 @@
+## 2026-12-29T22:01:37.366Z UTC — supersede legacy 30+15 comment workload with 48-heartbeat floor and 50 shared cap
+
+- **Authority:** previously stated owner requirement, reconfirmed in the current Rusty work session; original event timestamp is not available in this checkpoint. Recorded at 2026-12-29T22:01:37.366Z UTC.
+- **Decision:** five original posts/day remain mandatory and separate from comments/replies. Across 48 natural :15/:45 heartbeats, Rusty must make at least one genuine source-grounded community-comment attempt per heartbeat whenever eligible safe work and required resources exist. If not, record the exact blocker; never force a poor or fabricated public action.
+- **Limits:** maximum three combined comment actions per heartbeat; maximum 50 published comments/replies combined across both profiles per UTC day; notification replies remain within a 15/day sub-cap. The 25/25 A/B split is a pacing-opportunity target, not a hard per-profile publishing cap in the current implementation. Uncertain public outcomes remain protected from duplicate publication.
+- **Supersedes:** the old 30 ordinary community comments + 15 notification replies = 45 combined cap in FROZEN-SPECIFICATION.md §§3 and 7. That old allocation is historical only and must not be carried into new acceptance tests.
+- **Evidence gap:** current source has a three-action shared per-heartbeat maximum and 50/day shared budget, but no invariant guaranteeing the first eligible community action on every heartbeat. Existing full-day tests still use 30+15. This is not implemented or validated yet.
+- **Acceptance:** integrated 24-hour regression must cover all 48 wakes, five post slots, eligible community floor, safe no-thread blockers, 3/heartbeat maximum, 50/day combined cap, 15/day notification sub-cap, A/B pacing, uncertain readback/duplicate protection and actual content variation.
+- **Safety:** no code/runtime change, Cloudflare call, D1/KV operation, public Moltbook action, test execution, merge or deployment was performed by this documentation decision.
+
+---
+
 ## 2026-12-29T02:35:44Z UTC — correction: PR #1571 closed unmerged; no open PRs remain
 **Event:** PR #1571 closed at 2026-12-29T02:34:20Z. **Recorded:** 2026-12-29T02:35:44Z UTC.
 
