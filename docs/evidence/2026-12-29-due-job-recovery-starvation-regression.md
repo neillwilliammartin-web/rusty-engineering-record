@@ -1,0 +1,39 @@
+# Due-job recovery backlog starvation regression
+
+**Recorded:** 2026-12-29T22:48:00Z UTC  
+**Branch:** `fix/rusty-d1-daily-pacing-20261229`  
+**Scope:** Repository-level offline regression added; execution result pending.
+
+## Deterministic fixture
+
+Added a regression to `tests/persistence/d1-heartbeat-repository.test.js` that calls the real `repository.listDueJobs(now, 4)` method.
+
+The fixture creates:
+- Eight same-priority held jobs with the eligible `public-readback-not-confirmed` recovery reason, scheduled earlier in the day.
+- Two same-priority queued fresh community-comment jobs scheduled later.
+- A requested result limit of four.
+
+The required output is the two fresh jobs first, followed by the first two recovery jobs in their existing time/ID order. This is the established in-memory policy applied before the bounded result is returned.
+
+## Baseline analysis
+
+The current SQL orders by priority, then scheduled/created time, then ID, and applies `LIMIT 4`. The eight older recovery rows precede both fresh rows, so the SQL result is recovery-only. The in-memory comparator cannot restore fresh rows that SQL excluded.
+
+This is a deterministic source-level reproduction encoded as a test. The new test has not yet been executed by a confirmed CI run; do not report it as a passing test or a production incident.
+
+## Bounded-fix candidates and cost gates
+
+1. **SQL recovery-aware ordering:** add a recovery classification before schedule time in the SQL order. This should correct the limit semantics in one query, but is expected to require a temporary sort because the current composite index orders only by priority/time/ID. Must measure the exact captured query plan and query work before considering it.
+2. **Two bounded lanes:** select fresh work and recovery work separately, each with a finite limit, then merge using the existing comparator. This can preserve the current index order per lane, but duplicates the full eligibility selector and may scan the underlying due range twice. Must measure actual query count, rows read/VM work and output equivalence.
+3. **Fixed over-fetch:** rejected as a correctness guarantee. Any fixed multiplier can still be filled by a larger recovery backlog.
+
+No source or migration change was made. No GET-only recovery predicate, identity check, freshness rule, or public-action safeguard was altered.
+
+## Next validation
+
+- Obtain an actual CI execution for the deterministic regression and confirm the expected baseline failure.
+- Benchmark candidate 1 and candidate 2 against the exact captured SQL/parameters using dense, sparse and recovery-heavy fixtures.
+- Compare complete ordered payload IDs, action-intent flags, query plans, VM work and query count.
+- Reject any candidate that weakens exact identity or GET-only recovery, introduces unbounded scans, or materially increases database work without an evidenced benefit.
+
+No Cloudflare, D1, KV, Worker, Workflow, production or public Moltbook operation occurred.
