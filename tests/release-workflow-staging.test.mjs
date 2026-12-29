@@ -154,8 +154,9 @@ test('D1 daily row allowance is not a deployment gate; remaining Free reserves a
   assert.ok(reserveFunctionStart >= 0 && reserveFunctionEnd > reserveFunctionStart,
     'the remaining account-wide Free reserve function must be isolated for review');
   const nonD1ReserveFunction = d1ReserveCli.slice(reserveFunctionStart, reserveFunctionEnd);
-  assert.doesNotMatch(d1ReserveCli, /console\\.info\\(/u,
+  assert.equal(d1ReserveCli.includes('console.info('), false,
     'release reserve diagnostics must not pollute the JSON-only stdout report');
+  assert.ok(d1ReserveCli.includes('console.error('), 'release diagnostics must be sent to stderr');
   for (const forbidden of ['/d1/insights', '/d1/database', 'rows_read', 'rows_written']) {
     assert.equal(nonD1ReserveFunction.includes(forbidden), false,
       'release-time non-D1 reserve checks must not inspect ' + forbidden);
