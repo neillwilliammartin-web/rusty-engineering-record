@@ -2,6 +2,7 @@ import { MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS } from '../../src/domain/research
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createD1ResearchRepository } from '../../src/research/d1-research-repository.js';
+import { INITIAL_DISCUSSION_PROMPT_VERSION } from '../../src/research/discussion-candidate-policy.js';
 import { createD1 } from '../helpers/d1.js';
 
 
@@ -97,6 +98,56 @@ test('D1 candidate selector excludes candidates outside the configured freshness
   await assert.rejects(repository.getNextDiscussionCandidateWorkUnit({
     now: '2026-12-24T06:00:00.000Z', maxAgeHours: 0
   }), /bounded freshness window/u);
+});
+
+
+test('D1 candidate selector follows the current prompt revision retry policy', async () => {
+  const db = createD1();
+  const now = '2026-12-29T20:00:00.000Z';
+  const insert = db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`);
+  const candidates = [
+    {
+      id: 'discussion-candidate:old-prompt',
+      score: 90,
+      draftPromptVersion: 'rusty-final-v5-edge-aligned-first-pass-2026-12-19'
+    },
+    {
+      id: 'discussion-candidate:current-prompt',
+      score: 100,
+      draftPromptVersion: INITIAL_DISCUSSION_PROMPT_VERSION
+    }
+  ];
+  for (const candidate of candidates) {
+    const payload = {
+      ...candidate,
+      kind: 'discussion-candidate',
+      status: 'ai-skipped',
+      submolt: 'general',
+      sourceCreatedAt: now,
+      firstDiscoveredAt: now,
+      createdAt: now,
+      lastDraftReason: 'writing-quality-rejected',
+      draftQaAttemptCount: 1,
+      draftAttemptCount: 1,
+      terminalSkip: true,
+      skipUntil: null,
+      nextAttemptAt: null,
+      lastDraftAttemptAt: null
+    };
+    await insert.bind(candidate.id, 'discussion-candidate', 'moltbook', candidate.id,
+      now, now, JSON.stringify(payload)).run();
+  }
+
+  const repository = createD1ResearchRepository(db);
+  const selected = await repository.getNextDiscussionCandidateWorkUnit({
+    now, maxAgeHours: 72, completedWorkUnitKeys: []
+  });
+
+  assert.equal(selected?.id, 'discussion-candidate:old-prompt',
+    'the previous prompt revision remains retryable, while a rejection under the current prompt is terminal');
+  assert.equal(selected?.draftPromptVersion, 'rusty-final-v5-edge-aligned-first-pass-2026-12-19');
 });
 
 test('D1 research selectors accept the shared Workflow key ceiling and reject overflow', async () => {
