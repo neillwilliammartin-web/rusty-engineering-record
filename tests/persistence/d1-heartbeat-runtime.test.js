@@ -4299,9 +4299,10 @@ test('runtime exposes one shared D1 usage snapshot across heartbeat and research
     lane: 'moltbook',
     limit: 1
   });
+  await runtime.communityActionBudgetRepository.getCommunityActionBudgetSnapshot(clock.now());
 
   const after = runtime.getD1UsageSnapshot();
-  assert.equal(after.queryCount, 2);
+  assert.equal(after.queryCount, 4);
   assert.equal(after.unknownMetadataCount, 0);
   assert.equal(after.status, 'complete');
 });
