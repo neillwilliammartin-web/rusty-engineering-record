@@ -1,3 +1,12 @@
+## 2026-12-29T00:04:04.823Z UTC — pre-fix audit: align badge diagnostic with latest unlisted-reply test contract
+
+- PR #1552 head before this change: `97381ed0cb0532fb8017ca9a316d10bcad005896`. A follow-up test commit `41d0d4852923a1a96e6dd06b5a7d28970a6d93ed` explicitly changes the notification-reply assertion: `commentActionsNotVerified=2`, counting both the publicly visible badge-pending reply and the unlisted reply that lacks complete badge proof.
+- This supersedes the previous fixture interpretation that counted only the visible reply. The metric is explicitly the number of attempted comment/reply actions without complete rendered badge proof; it is diagnostic only. Exact public listing still independently determines publication, and scheduled wake/public action held metrics independently distinguish the unlisted reply.
+- Current source predicate was narrowed to publicly visible actions only, so it would now undercount against the updated test. Restore the broad attempted-comment/reply-without-complete-rendered-badge predicate. Do not change visibility, confirmation, held status, or heartbeat PASS/FAIL logic.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook public content, secrets, model, budgets, live heartbeat, challenge, merge or deployment changed.
+
+---
+
 ## 2026-12-29T00:03:53.374Z — post-change audit: badge diagnostic includes unlisted attempts without implying publication
 
 - CPU profile run `52413458458` passed the other 119 reporting cases and isolated one expectation mismatch in the notification-reply test. The badge-quality diagnostic counts both the publicly visible reply without a green badge and the separate reply with no exact public listing; the latter is still not counted as published or confirmed.
