@@ -6137,3 +6137,12 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - The 23:05 entry above was incorrect and is superseded. Re-reading the exact selector and its priority-order tests shows why the recovery query must keep the full requested limit when the fresh lane returns fewer rows: higher-priority recovery work can displace lower-priority fresh work. For example, with one priority-2 fresh job, three priority-1 recoveries and a result limit of three, all three recoveries must be returned. Limiting recovery to `bounded - freshRows.length` would fetch only two and incorrectly retain the lower-priority fresh job.
 - The existing `due-job underfilled fresh lane cannot hide higher-priority recovery backlog` test explicitly covers three priority-1 recoveries displacing one priority-2 fresh job at limit three; it asserts recovery query limit 3. The 360-job mixed-state fixture also correctly expects the full 500 recovery limit. The full-limit behaviour is therefore intentional, not an over-fetch defect.
 - No source or test change is warranted. The earlier attempted reduction was not adopted in the current source. Keep the priority-aware conditional two-lane implementation and its full recovery limit. Exact-head CI for current branch is still running; no production or Cloudflare action.
+
+
+## 2026-12-29T23:17Z — latest offline D1 evidence
+
+- Exact source/test head `d97141e930059b49df42ba7be8b946ca58b2728b`: Source CI passed 2,613/2,613 tests, exact-SHA acceptance proof, reproducible build/archive and isolated build/runtime dry-runs; all four companion workflows passed.
+- Candidate migration 0011 adds an index for pending/unknown usage-reservation recovery by job and bucket. Its 20,000-row test proves indexed lookup and retains ambiguity detection. It has not been applied to production.
+- A separate probe found the pending public-action submission selector can inspect older markers beyond its 50-result limit. An index candidate is not adopted because the real active/readback-saved distribution and D1 read contribution are unknown.
+- Four residual scan risks are now explicit in the hot-path inventory: qualifying public-comment history, dynamic 72-hour discussion-candidate eligibility, broad held-job recovery and pending public-action submission selection.
+- PR #1587 remains draft/unmerged/undeployed. No live Cloudflare/D1/KV, Worker/Workflow, production or Moltbook operation.
