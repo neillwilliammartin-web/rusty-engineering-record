@@ -1,3 +1,16 @@
+## 2026-12-29T02:34:50Z UTC — correction: PR #1571 is the sole open runtime candidate
+**Event:** PR #1571 opened at 2026-12-29T02:32:23Z. **Recorded:** 2026-12-29T02:34:50Z UTC.
+
+- The prior 02:32:56Z correction said no open PRs remained. That statement was already stale: PR #1571 had opened 33 seconds earlier. This entry supersedes only that open-PR status.
+- PR #1571: `[Owner-approved release lifecycle] Fix stale recovery and expired reply backlog; retain safe continuous releases`; branch `fix/rusty-safe-release-recovery-20261229-r2`; base `rusty-production-release-20261211` at `db65c15728234363601bd357c5492c03abe130cf`; exact PR head `88926b07b3ec7988eaa481045480e45d604f37f8`. It combines stale-run recovery and expired-notification-reply fixes with the already-merged continuous-safe-release policy.
+- As of 2026-12-29T02:34:50Z, no GitHub Actions checks were visible for this exact PR head. It is **OPEN / NOT VALIDATED / NOT MERGED / NOT DEPLOYED**. Do not treat the earlier PR #1569 checks as validation for this different head. Keep it as the sole open runtime candidate; merge only after exact-head Source CI, fast feedback, first-pass writing and offline CPU profile all pass, then use the existing controlled release workflow.
+- PR #1568 remains the sole merged source-of-truth implementation for the release policy (merge `b2b9f78a051d4675975350be83665a035e0d9667`). PR #1567 (closed unmerged at 02:25:30Z) and PR #1569 (closed unmerged at 02:28:22Z) remain preserved; neither was merged.
+- Current release branch head remains `db65c15728234363601bd357c5492c03abe130cf`; the intervening commits after PR #1568 are documentation-only.
+- Cloudflare remains Worker v486, version `78890946-bde9-4ce0-9c19-e8178c7ad3bc`, deployment `ae76da50-e082-4781-a5b7-69e089213583`, 100% traffic; Cron `15,45 * * * *`; Workflow resource `1d58ffe8-1579-4833-a57d-19ac3c3337d8` has 137 complete, 8 errored, zero active/unknown. No production deployment or runtime mutation occurred.
+- PR #1571 can use the new release policy: if zero natural slots are expected after the current active deployment, CPU evidence is pending (null metrics, not PASS) and does not by itself block release. All other gates, 96/96 history, strict measured below-11-ms CPU, 90-second idle guard and manual-only rollback remain mandatory. No need to wait for a natural heartbeat merely to make the candidate eligible.
+
+---
+
 ## 2026-12-29T02:32:56Z UTC — correction: production release branch advanced by documentation-only audit commits
 **Recorded:** 2026-12-29T02:32:56Z UTC
 
