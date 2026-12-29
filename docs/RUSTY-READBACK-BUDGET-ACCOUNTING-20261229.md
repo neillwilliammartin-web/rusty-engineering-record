@@ -35,3 +35,10 @@ This is an accounting/classification defect. It is not evidence that Cloudflare 
 - No retry allowance or Cloudflare quota was increased.
 - All release gates remain unchanged, including the strict below-11-ms measured CPU acceptance and the separate configured Worker CPU override safeguard of 10 ms.
 - This record does not claim that the candidate is tested, merged or deployed. Those states require exact-head CI and guarded release evidence.
+
+
+## First exact-head validation — 2026-12-29T01:22:09Z UTC
+
+The targeted research/editorial precheck passed. The full offline suite reached **2,558 passed / 1 failed**. The one failure was in the new regression fixture: the fixture exposed the submission marker but omitted the repository's required `completePublicActionSubmissionReadback` method. The source change was not implicated by this failure; the test stopped before it could assert the final envelope state. The other three exact-head checks were still running at the time of this record.
+
+Correction: add the missing method to the in-memory repository fixture, preserving the exact 8/8 scenario and all production limits. This is a test-only correction. Do not merge or deploy until all exact-head checks pass again.
