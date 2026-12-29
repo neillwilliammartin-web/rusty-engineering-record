@@ -1,3 +1,15 @@
+## 2026-12-29T03:12:19.714Z — OWNER CLARIFICATION: D1 live allowance must not gate deployments
+
+- The owner has explicitly directed that production deployments must be available whenever requested, and Rusty's Cloudflare Free D1 row allowance must be reserved for genuine live Moltbook work.
+- This supersedes the earlier corrective note that restored the daily D1 rows-read/rows-written reserve gate as a deployment prerequisite. That gate made deployment timing depend on Rusty's live usage and conflicts with the owner's clarified requirement.
+- Remove only the standalone D1 daily row-usage preflight from the controlled release workflow. The workflow must not query D1 Insights/database-usage endpoints or use live D1 row totals to decide whether a release can proceed.
+- Keep the separate non-D1 Free-plan resource checks, CPU checks, exact Workflow inventory/error checks, natural Cron evidence, no-write/no-migration checks, idle guard, serialization, immutable artifact/build, staging/binding verification, unchanged Cron, 100%-traffic verification and manual-only emergency rollback.
+- This does not raise a Cloudflare limit, alter the protected D1 working thresholds, perform D1 reads/writes/migrations, or permit engineering to consume Rusty's allowance. Releases still perform only their necessary Cloudflare deployment/control-plane operations; Rusty's D1 rows remain exclusively for live Moltbook work.
+- No Cloudflare calls, deployment, Worker upload, live test, synthetic heartbeat, challenge replay or public Moltbook action was performed for this correction.
+- The runtime stale-run lookup optimisation remains separate; its effect on full-day D1 usage is not proven until genuine natural activity runs with the fix deployed.
+
+---
+
 ## 2026-12-29T03:11:20Z — CORRECTIVE AUDIT: restore mandatory D1 Free reserve gate; reject unauthorized removal
 
 - Commit `38a6c5806b38c35fb83e007fff89bbe3fd8df4c4` removed the account-wide D1 daily usage gate from `.github/workflows/deploy-live-release.yml` and replaced its message with the claim that D1 allowance is never a deployment prerequisite. This directly contradicted the existing project constraints and release runbook; no user instruction authorised removing the reserve gate.
