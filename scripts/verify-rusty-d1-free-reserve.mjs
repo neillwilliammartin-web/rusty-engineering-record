@@ -1130,7 +1130,7 @@ export function readWorkflowStepCpu(groups, {
   const allPerStepSamples = [];
   let totalCpuMs = 0;
   let totalStepCount = 0;
-  let aggregateCpuExact = true;
+  let aggregateCpuExact = measuredInstanceIds.size > 0;
   let aggregateCpuSampleCount = 0;
   let aggregateCpuSampleIntervalMax = 1;
   let totalStepCountExact = true;
