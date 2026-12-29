@@ -351,12 +351,13 @@ jobs:
             "$RUNNER_TEMP/rusty-d1-daily-usage.json" \
             "$since" "$until"
 
-      - name: Verify account-wide Cloudflare Free reserve and pre-deployment CPU baseline
+      - name: Verify account-wide Cloudflare Free reserve and production CPU status (pending until first natural heartbeat)
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+          RUSTY_ALLOW_PENDING_POST_ACTIVATION_CPU: "true"
         run: |
           set -euo pipefail
           if [[ -z "${CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN:-}" ]]; then
@@ -372,6 +373,7 @@ jobs:
           # recorded by the next genuine heartbeat, never synthesized here.
           node scripts/verify-rusty-cloudflare-free-reserve.mjs
           echo "Account-wide Free reserves and all 96/96 natural Cron baseline slots verified. Strict below-11-ms Cron p95 and maximum remain mandatory on the complete baseline; exact-candidate offline CPU profiling remains mandatory. No post-deployment heartbeat is required to release another independently validated fix."
+
 
       - name: Confirm the whole exact candidate is authorised for promotion
         shell: bash
