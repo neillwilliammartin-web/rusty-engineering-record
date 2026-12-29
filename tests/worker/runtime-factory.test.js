@@ -34,15 +34,33 @@ function createD1() {
       return {
         bind(...args) { values = args; return this; },
         async first() { return database.prepare(sql).get(...values) ?? null; },
-        async all() { return { results: database.prepare(sql).all(...values) }; },
+        async all() {
+          const results = database.prepare(sql).all(...values);
+          return { results, meta: { rows_read: results.length, rows_written: 0 } };
+        },
         async run() {
           const result = database.prepare(sql).run(...values);
-          return { meta: { changes: Number(result.changes) } };
+          const changes = Number(result.changes);
+          return { meta: { changes, rows_read: 0, rows_written: changes } };
         }
       };
     }
   };
 }
+
+test('runtime factory exposes the shared D1 usage snapshot from its heartbeat runtime', async () => {
+  const runtime = createTestRuntime(env());
+  await runtime.repository.getJob('metered-runtime-missing-job');
+
+  assert.deepEqual(runtime.getD1UsageSnapshot(), {
+    version: 1,
+    rowsRead: 0,
+    rowsWritten: 0,
+    queryCount: 1,
+    unknownMetadataCount: 0,
+    status: 'complete'
+  });
+});
 
 function env(overrides = {}) {
   return {
