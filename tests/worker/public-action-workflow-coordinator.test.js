@@ -2033,6 +2033,10 @@ test('readback step recovers an orphaned running intent without a marker or prio
     async getPublicActionSubmission(id) { assert.equal(id, actionId); return null; },
     async getPublicActionIntent(id) { assert.equal(id, actionId); return intent; },
     async getPublicOutcome(id) { assert.equal(id, actionId); return savedOutcome; },
+    async completePublicActionSubmissionReadback(id, resolution) {
+      calls.push(['complete-marker', id, resolution.state]);
+      return { status: 'completed' };
+    },
     async getJob(id) { assert.equal(id, actionId); return savedJob; },
     async getHeartbeatState() { return heartbeatState(); },
     async updateJob(updated) { savedJob = updated; return true; }
