@@ -43,7 +43,7 @@ test('Cloudflare Workflow adapter forwards the durable event, step and bound env
 
 test('Workflow adapter rejects a missing platform base or runner', () => {
   assert.throws(() => createRustyResearchWorkflowClass(null), /WorkflowEntrypoint base class/u);
-  assert.throws(() => createRustyResearchWorkflowClass(class {}, null), /WorkflowEntrypoint base class/u);
+  assert.throws(() => createRustyResearchWorkflowClass(class {}, 42), /WorkflowEntrypoint base class/u);
 });
 
 test('offline Workflow bundle config declares no remote resources or automatic triggers', async () => {
@@ -69,6 +69,37 @@ test('Workflow adapter reports one failure summary then preserves the original f
   assert.equal(reports[0].result, null);
 });
 
+
+test('default Workflow runner is lazy-loaded only when the Workflow starts', async () => {
+  let loads = 0;
+  const calls = [];
+  class WorkflowEntrypointStub {
+    constructor(ctx, env) { this.ctx = ctx; this.env = env; }
+  }
+  const runner = async input => {
+    calls.push(input);
+    return { status: 'complete', heartbeatId: input.event.payload.heartbeatId };
+  };
+  const WorkflowClass = createRustyResearchWorkflowClass(
+    WorkflowEntrypointStub,
+    null,
+    async () => true,
+    async () => {
+      loads += 1;
+      return runner;
+    }
+  );
+  assert.equal(loads, 0, 'creating the Worker class must not load the large heartbeat runtime');
+  const instance = new WorkflowClass({}, { DB: { binding: 'deferred-test' } });
+  assert.equal(loads, 0, 'constructing a Workflow instance must not load the large heartbeat runtime');
+  const event = { payload: { heartbeatId: 'lazy-workflow-runner-test' } };
+  const step = { async do(_name, _options, callback) { return callback(); } };
+  const result = await instance.run(event, step);
+  assert.equal(loads, 1);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].event, event);
+  assert.equal(result.heartbeatId, 'lazy-workflow-runner-test');
+});
 
 test('default PostHog reporter is lazy-loaded inside the Workflow runtime', async () => {
   const originalFetch = globalThis.fetch;
