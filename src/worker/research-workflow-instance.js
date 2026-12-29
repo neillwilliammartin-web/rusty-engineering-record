@@ -7,6 +7,8 @@ import {
   safeErrorSourceFrameFromError
 } from '../application/heartbeat-reporting.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
+import { createD1UsageMeter } from '../persistence/d1-usage-meter.js';
+import { createD1MeteredWorkflowStep } from './d1-metered-workflow-step.js';
 import { mergeWorkflowPublicActionHeartbeatState } from '../domain/workflow-heartbeat-state.js';
 import {
   advanceHeartbeatWorkflowEnvelope,
@@ -193,6 +195,32 @@ export function createWorkflowNotificationSyncSummary({
   return Object.freeze({ available, durableBacklogAvailable });
 }
 
+function validatePreflightD1Usage(value) {
+  if (value === undefined || value === null) return null;
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      value.version !== 1 ||
+      !Number.isSafeInteger(value.rowsRead) || value.rowsRead < 0 ||
+      !Number.isSafeInteger(value.rowsWritten) || value.rowsWritten < 0 ||
+      !Number.isSafeInteger(value.queryCount) || value.queryCount < 0 ||
+      !Number.isSafeInteger(value.unknownMetadataCount) || value.unknownMetadataCount < 0 ||
+      value.unknownMetadataCount > value.queryCount ||
+      !['complete', 'unknown'].includes(value.status)) {
+    throw new TypeError('research Workflow preflight D1 usage snapshot is invalid');
+  }
+  const expectedStatus = value.unknownMetadataCount === 0 ? 'complete' : 'unknown';
+  if (value.status !== expectedStatus) {
+    throw new TypeError('research Workflow preflight D1 usage status does not match its counters');
+  }
+  return Object.freeze({
+    version: 1,
+    rowsRead: value.rowsRead,
+    rowsWritten: value.rowsWritten,
+    queryCount: value.queryCount,
+    unknownMetadataCount: value.unknownMetadataCount,
+    status: value.status
+  });
+}
+
 function validateWorkflowPayload(event) {
   const schedule = event?.schedule;
   let payload = event?.payload;
@@ -237,6 +265,7 @@ function validateWorkflowPayload(event) {
     throw new TypeError('research Workflow payload or scheduled event is required');
   }
   const { heartbeatId, scheduledAt, workProfile } = payload;
+  const preflightD1Usage = validatePreflightD1Usage(payload.preflightD1Usage);
   if (typeof heartbeatId !== 'string' || !heartbeatId.trim() ||
       heartbeatId.length > 120 || /[\u0000-\u001f]/u.test(heartbeatId)) {
     throw new TypeError('research Workflow heartbeatId is invalid');
@@ -264,7 +293,8 @@ function validateWorkflowPayload(event) {
     heartbeatId: expectedHeartbeatId,
     scopeId: expectedHeartbeatId,
     scheduledAt: normalizedScheduledAt,
-    workProfile: expectedProfile
+    workProfile: expectedProfile,
+    ...(preflightD1Usage ? { preflightD1Usage } : {})
   });
 }
 
@@ -2208,13 +2238,34 @@ export async function runResearchWorkflowInstance(input = {}) {
   // Invalid or mismatched events are rejected before any runtime construction
   // or best-effort failure-reporting work is attempted.
   const payload = validateWorkflowPayload(input.event);
+  const stepUsageMeter = createD1UsageMeter();
+  const heartbeatUsageMeter = createD1UsageMeter();
+  if (payload.preflightD1Usage) heartbeatUsageMeter.addSnapshot(payload.preflightD1Usage);
+  else heartbeatUsageMeter.recordUnknown();
+  const meteredStep = input.step && typeof input.step.do === 'function'
+    ? createD1MeteredWorkflowStep(input.step, stepUsageMeter, heartbeatUsageMeter)
+    : input.step;
+  const meteredRuntimeFactory = typeof runtimeFactory === 'function'
+    ? (env, options = {}) => {
+        const runtimeOptions = { ...options };
+        Object.defineProperty(runtimeOptions, 'd1UsageMeter', {
+          value: stepUsageMeter,
+          enumerable: false
+        });
+        return runtimeFactory(env, runtimeOptions);
+      }
+    : runtimeFactory;
   try {
-    const result = await runResearchWorkflowWork({ ...input, runtimeFactory });
+    const result = await runResearchWorkflowWork({
+      ...input,
+      step: meteredStep,
+      runtimeFactory: meteredRuntimeFactory
+    });
     const finalization = await runWorkflowHeartbeatReportStep({
-      step: input.step,
+      step: meteredStep,
       envelope: result.envelope,
       env: input.env,
-      runtimeFactory,
+      runtimeFactory: meteredRuntimeFactory,
       result,
       pendingHeartbeatCompletion: result.pendingHeartbeatCompletion ?? null,
       heartbeatState: result.heartbeatState ?? null,
@@ -2225,6 +2276,7 @@ export async function runResearchWorkflowInstance(input = {}) {
     }
     return Object.freeze({
       ...result,
+      d1Usage: heartbeatUsageMeter.snapshot(),
       heartbeatReportStatus: finalization.reportStatus,
       heartbeatCompletionStatus: finalization.heartbeatCompletionStatus,
       heartbeatState: finalization.heartbeatState ?? result.heartbeatState ?? null,
@@ -2236,14 +2288,25 @@ export async function runResearchWorkflowInstance(input = {}) {
   } catch (error) {
     try {
       await runWorkflowHeartbeatFailureReportStep({
-        step: input.step,
+        step: meteredStep,
         event: { payload },
         env: input.env,
-        runtimeFactory,
+        runtimeFactory: meteredRuntimeFactory,
         error
       });
     } catch {
       // Failure reporting is best-effort; preserve the original Workflow error.
+    }
+    if (error !== null && (typeof error === 'object' || typeof error === 'function')) {
+      try {
+        Object.defineProperty(error, 'd1UsageSnapshot', {
+          value: heartbeatUsageMeter.snapshot(),
+          enumerable: false,
+          configurable: true
+        });
+      } catch {
+        // Some platform errors are non-extensible; keep the original error.
+      }
     }
     throw error;
   }

@@ -1,6 +1,49 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { createD1CommunityActionBudgetRepository } from '../../src/research/d1-community-action-budget.js';
+import { createD1UsageMeter, createMeteredD1Database } from '../../src/persistence/d1-usage-meter.js';
+
+
+function sqliteD1WithMigrations() {
+  const database = new DatabaseSync(':memory:');
+  for (const file of [
+    'migrations/0002_community_action_budgets.sql',
+    'migrations/0003_persistent_heartbeat_runtime.sql'
+  ]) {
+    database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
+  }
+  const queries = [];
+  return {
+    database,
+    queries,
+    prepare(sql) {
+      let values = [];
+      return {
+        bind(...args) { values = args; return this; },
+        async first() {
+          queries.push({ sql, values: [...values] });
+          return database.prepare(sql).get(...values) ?? null;
+        },
+        async all() {
+          queries.push({ sql, values: [...values] });
+          return { results: database.prepare(sql).all(...values) };
+        },
+        async run() {
+          queries.push({ sql, values: [...values] });
+          const result = database.prepare(sql).run(...values);
+          return { meta: { changes: Number(result.changes) } };
+        }
+      };
+    }
+  };
+}
+
+function explainPlan(database, query) {
+  return database.prepare('EXPLAIN QUERY PLAN ' + query.sql).all(...query.values)
+    .map(row => row.detail).join('\\n');
+}
 
 function fakeD1() {
   const rows = new Map();
@@ -50,6 +93,28 @@ function fakeD1() {
             return { meta: { changes: 0 } };
           },
           async all() {
+            if (sql.startsWith('SELECT * FROM rusty_community_action_reservations')) {
+              const row = rows.get(values[0]) ?? null;
+              return { results: row ? [row] : [], meta: { rows_read: row ? 1 : 0, rows_written: 0 } };
+            }
+            if (sql.startsWith('INSERT INTO rusty_community_action_reservations')) {
+              const [key, dayUtc, bucket, actionType, createdAt, updatedAt, checkDay, checkBucket, limit, checkKey, sharedBucket, sharedDay, communityDay, sharedLimit] = values;
+              const sharedWouldOverflow = sharedBucket === 'ordinary_comment' &&
+                sharedCommitted + committed(communityDay, 'ordinary_comment') + 1 > sharedLimit;
+              if (rows.has(checkKey) || committed(checkDay, checkBucket) + 1 > limit || sharedWouldOverflow) {
+                return { results: [], meta: { rows_read: 2, rows_written: 0 } };
+              }
+              const row = {
+                idempotency_key: key, day_utc: dayUtc, bucket, action_type: actionType,
+                amount: 1, status: 'pending', created_at: createdAt,
+                updated_at: updatedAt, settled_at: null
+              };
+              rows.set(key, row);
+              return { results: [row], meta: { rows_read: 2, rows_written: 1 } };
+            }
+            if (sql.includes('FROM rusty_usage_reservations')) {
+              return { results: [{ committed: sharedCommitted }], meta: { rows_read: 1, rows_written: 0 } };
+            }
             if (sql.includes('GROUP BY bucket')) {
               const dayUtc = values[0];
               const result = [];
@@ -61,9 +126,9 @@ function fakeD1() {
                   pending: records.filter(row => row.status === 'pending').reduce((sum, row) => sum + row.amount, 0),
                   uncertain: records.filter(row => row.status === 'uncertain').reduce((sum, row) => sum + row.amount, 0) });
               }
-              return { results: result };
+              return { results: result, meta: { rows_read: rows.size, rows_written: 0 } };
             }
-            return { results: [] };
+            return { results: [], meta: { rows_read: 0, rows_written: 0 } };
           }
         };
       } };
@@ -190,4 +255,80 @@ test('community action allowance resets at UTC midnight without clearing an unce
   assert.equal(today.buckets.follow.pending, 3);
   assert.equal(today.buckets.follow.remaining, 0);
   assert.equal(db.rows.size, 4, 'midnight changes the daily partition; it does not delete historical reservations');
+});
+
+test('community action budget repository reports D1 usage through the shared meter adapter', async () => {
+  const meter = createD1UsageMeter();
+  const repository = createD1CommunityActionBudgetRepository(createMeteredD1Database(fakeD1(), meter));
+  const reserved = await repository.reserveCommunityAction({
+    idempotencyKey: 'metered-community-action',
+    actionType: 'follow-agent',
+    now
+  });
+
+  assert.equal(reserved.ok, true);
+  assert.deepEqual(meter.snapshot(), {
+    version: 1,
+    rowsRead: 2,
+    rowsWritten: 1,
+    queryCount: 2,
+    unknownMetadataCount: 0,
+    status: 'complete'
+  });
+});
+
+
+test('community budget snapshot and reservation use day and idempotency indexes on large history', async () => {
+  const db = sqliteD1WithMigrations();
+  const insertCommunity = db.database.prepare(`INSERT INTO rusty_community_action_reservations
+    (idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at)
+    VALUES (?,?,?,?,1,?,?,?,NULL)`);
+  const insertUsage = db.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
+  for (let index = 0; index < 10000; index += 1) {
+    const day = index < 20 ? now.slice(0, 10) : `2026-11-${String(1 + (index % 28)).padStart(2, '0')}`;
+    const bucket = index % 2 === 0 ? 'ordinary_comment' : 'follow';
+    const actionType = bucket === 'follow' ? 'follow-agent' : 'thread-participation';
+    const status = ['pending', 'uncertain', 'settled'][index % 3];
+    const key = `history-${index}`;
+    insertCommunity.run(key, day, bucket, actionType, status, now, now);
+    insertUsage.run(
+      `usage-${index}`, 'ai', JSON.stringify(['commentReplyAttempts']), 1, null,
+      `job-${index}`, day, status === 'settled' ? 'settled' : 'pending', now, now, 'estimated'
+    );
+  }
+
+  const repository = createD1CommunityActionBudgetRepository(db);
+  const benchmarkNow = now;
+  const reserved = await repository.reserveCommunityAction({
+    idempotencyKey: 'query-plan-comment-reservation',
+    actionType: 'thread-participation',
+    now: benchmarkNow
+  });
+  assert.equal(reserved.ok, true);
+  const snapshot = await repository.getCommunityActionBudgetSnapshot(benchmarkNow);
+  assert.equal(snapshot.buckets.ordinary_comment.committed, 11);
+
+  const idempotencyLookup = db.queries.find(query =>
+    query.sql.includes('FROM rusty_community_action_reservations WHERE idempotency_key = ?'));
+  const reservationInsert = db.queries.find(query =>
+    query.sql.startsWith('INSERT INTO rusty_community_action_reservations'));
+  const snapshotQuery = db.queries.find(query => query.sql.includes('GROUP BY bucket'));
+  assert.ok(idempotencyLookup, 'reservation reuse must perform an exact idempotency-key lookup');
+  assert.deepEqual(idempotencyLookup.values, ['query-plan-comment-reservation'],
+    'the indexed lookup must bind the exact reservation identity, not a broad or interpolated predicate');
+  assert.ok(reservationInsert);
+  assert.ok(snapshotQuery);
+
+  const idempotencyPlan = explainPlan(db.database, idempotencyLookup);
+  const insertPlan = explainPlan(db.database, reservationInsert);
+  const snapshotPlan = explainPlan(db.database, snapshotQuery);
+  assert.match(idempotencyPlan, /sqlite_autoindex_rusty_community_action_reservations_1/u,
+    'the primary-key idempotency lookup must use SQLite’s unique primary-key index');
+  assert.match(insertPlan, /idx_rusty_community_budget_day_bucket_status/u);
+  assert.match(insertPlan, /idx_rusty_usage_day_bucket_status|idx_rusty_usage_day_status/u);
+  assert.match(snapshotPlan, /idx_rusty_community_budget_day_bucket_status/u);
+  assert.doesNotMatch(insertPlan, /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
+  assert.doesNotMatch(snapshotPlan, /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
 });

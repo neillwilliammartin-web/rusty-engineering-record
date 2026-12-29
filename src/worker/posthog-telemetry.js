@@ -353,6 +353,9 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
   const durationMs = Number.isFinite(startedAt) && Number.isFinite(finishedAt) && finishedAt >= startedAt
     ? finishedAt - startedAt : null;
   const heartbeatId = safeHeartbeatId(result, rawSteps, stepResults);
+  const d1Usage = result?.d1Usage ?? error?.d1UsageSnapshot ?? null;
+  const d1UsageStatus = ['complete', 'unknown'].includes(d1Usage?.status)
+    ? d1Usage.status : null;
   const observabilityEventTimestampMs = optionalCount(result?.observabilityEventTimestampMs);
   const allErrorCodes = [...new Set([
     safeErrorCode(error?.code), safeErrorCode(result?.errorCode),
@@ -371,6 +374,14 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       status,
       operation_mode: safeOperationMode(result?.operationMode),
       heartbeat_id: heartbeatId,
+      // This is only the Worker-bound Rusty database, not the account-wide D1 allowance.
+      d1_usage_scope: d1Usage && typeof d1Usage === 'object' ? 'worker-bound-database' : null,
+      d1_usage_status: d1UsageStatus,
+      d1_rows_read: optionalCount(d1Usage?.rowsRead),
+      d1_rows_written: optionalCount(d1Usage?.rowsWritten),
+      d1_query_count: optionalCount(d1Usage?.queryCount),
+      d1_unknown_metadata_count: optionalCount(d1Usage?.unknownMetadataCount),
+      d1_usage_version: optionalCount(d1Usage?.version),
       scheduled_time_ms: optionalCount(timestampMs),
       observability_event_timestamp_ms: observabilityEventTimestampMs,
       heartbeat_duration_ms: durationMs,

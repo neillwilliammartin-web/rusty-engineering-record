@@ -183,7 +183,7 @@ test('a saved D1 daily-read lock is shown with its own code, child-simple messag
   const env = {
     DB: {
       prepare() {
-        return { bind() { return { first: async () => ({ payload_json: JSON.stringify(saved) }) }; } };
+        return { bind() { return { all: async () => ({ results: [{ payload_json: JSON.stringify(saved) }], meta: { rows_read: 1, rows_written: 0 } }) }; } };
       }
     }
   };
@@ -207,7 +207,7 @@ test('a legacy D1 daily row-write lock is normalized by the scheduler, not the e
   const env = {
     DB: {
       prepare() {
-        return { bind() { return { first: async () => ({ payload_json: JSON.stringify(saved) }) }; } };
+        return { bind() { return { all: async () => ({ results: [{ payload_json: JSON.stringify(saved) }], meta: { rows_read: 1, rows_written: 0 } }) }; } };
       }
     }
   };
@@ -219,7 +219,7 @@ test('a row-write exhaustion error during read-only preflight stops only this wa
   const env = {
     DB: {
       prepare() {
-        return { bind() { return { first: async () => {
+        return { bind() { return { all: async () => {
           throw new Error("D1_ERROR: Your account has exceeded D1's free tier daily row write limit.");
         } }; } };
       }

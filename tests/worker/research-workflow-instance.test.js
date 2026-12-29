@@ -3958,3 +3958,39 @@ test('expired notification replies are not treated as eligible backlog or a hear
   assert.equal(unavailable.durableBacklogAvailable, true,
     'an unavailable selector must not silently discard pending work');
 });
+
+test('Workflow instance carries measured D1 usage across durable step replay without rerunning completed work', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const event = { payload: { heartbeatId, scheduledAt, workProfile: 'b', preflightD1Usage: { version: 1, rowsRead: 0, rowsWritten: 0, queryCount: 0, unknownMetadataCount: 0, status: 'complete' } } };
+  const runtimeFactory = (env, options) => {
+    assert.ok(options.d1UsageMeter, 'every Workflow runtime must receive the shared per-step D1 meter');
+    options.d1UsageMeter.recordResult({
+      results: [],
+      meta: { rows_read: 2, rows_written: 1 }
+    });
+    return runtime.factory(env, options);
+  };
+
+  const first = await runResearchWorkflowInstance({
+    event, step, env: {}, runtimeFactory
+  });
+  const callsAfterFirst = runtime.calls.length;
+
+  assert.equal(first.d1Usage.rowsRead, callsAfterFirst * 2);
+  assert.equal(first.d1Usage.rowsWritten, callsAfterFirst);
+  assert.equal(first.d1Usage.queryCount, callsAfterFirst);
+  assert.equal(first.d1Usage.status, 'complete');
+
+  const replay = await runResearchWorkflowInstance({
+    event,
+    step,
+    env: {},
+    runtimeFactory() {
+      throw new Error('completed Workflow steps must replay their stored D1 usage without recreating runtimes');
+    }
+  });
+
+  assert.deepEqual(replay.d1Usage, first.d1Usage);
+  assert.equal(runtime.calls.length, callsAfterFirst);
+});

@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 export function createD1() {
   const database = new DatabaseSync(':memory:');
+  // Mirror only migrations already present in the deployed schema; candidate-only migrations require separate review.
   for (const file of [
     'migrations/0001_research_history.sql',
     'migrations/0002_community_action_budgets.sql',
@@ -11,7 +12,8 @@ export function createD1() {
     'migrations/0005_post_slot_day_index.sql',
     'migrations/0006_error_event_classifications.sql',
     'migrations/0007_daily_read_efficiency.sql',
-    'migrations/0008_remaining_heartbeat_read_paths.sql'
+    'migrations/0008_remaining_heartbeat_read_paths.sql',
+    'migrations/0009_error_classification_public_readback_fix.sql'
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   return {
     prepare(sql) {
@@ -19,10 +21,20 @@ export function createD1() {
       return {
         bind(...args) { if (args.length > 100) throw new Error('D1_ERROR: too many SQL variables'); values = args; return this; },
         async first() { return database.prepare(sql).get(...values) ?? null; },
-        async all() { return { results: database.prepare(sql).all(...values) }; },
+        async all() {
+          const results = database.prepare(sql).all(...values);
+          return { results, meta: { rows_read: results.length, rows_written: 0 } };
+        },
         async run() {
           const result = database.prepare(sql).run(...values);
-          return { meta: { changes: Number(result.changes) } };
+          const changes = Number(result.changes);
+          return {
+            meta: {
+              changes,
+              rows_read: 0,
+              rows_written: changes
+            }
+          };
         }
       };
     },

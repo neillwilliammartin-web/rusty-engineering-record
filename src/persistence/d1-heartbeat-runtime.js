@@ -12,6 +12,7 @@ import { classifyErrorDetails, safeErrorSourceCodeFromError, safeErrorSourceFram
 import { runScheduledHeartbeatStep } from '../application/heartbeat-scheduler.js';
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, lockOperationModeUntilMidnight } from '../application/operation-mode.js';
 import { getD1DailyResource, isD1DailyResourceLimitError } from './d1-resource-errors.js';
+import { createD1UsageMeter, createMeteredD1Database } from './d1-usage-meter.js';
 
 const MAX_STALE_ACTIONS_PER_RECOVERY_PASS = 2;
 
@@ -289,14 +290,17 @@ export function createD1HeartbeatRuntime({
   db, limits, clock, platform, communityActions = null, notifications = null,
   ideaCards = null, research = null, researchSettings = null,
   researchSources = null, maxJobs = 500, liveStartedAt: configuredLiveStartedAt = null,
+  d1UsageMeter = null
 } = {}) {
   if (!clock || typeof clock.now !== 'function') throw new TypeError('runtime clock is required');
   if (!platform) throw new TypeError('runtime platform adapters are required');
-  const repository = assertD1HeartbeatRepository(createD1HeartbeatRepository(db, {
+  const usageMeter = d1UsageMeter ?? createD1UsageMeter();
+  const meteredDb = createMeteredD1Database(db, usageMeter);
+  const repository = assertD1HeartbeatRepository(createD1HeartbeatRepository(meteredDb, {
     limits, clock: () => clock.now()
   }));
-  const researchRepository = createD1ResearchRepository(db, { clock: () => clock.now() });
-  const communityActionBudgetRepository = createD1CommunityActionBudgetRepository(db);
+  const researchRepository = createD1ResearchRepository(meteredDb, { clock: () => clock.now() });
+  const communityActionBudgetRepository = createD1CommunityActionBudgetRepository(meteredDb);
   // Research discovery and follow planning need different durable ports.
   // Compose them so candidate history can be read while follow budgets and jobs
   // are still reserved and saved through the heartbeat repository.
@@ -327,6 +331,8 @@ export function createD1HeartbeatRuntime({
   return Object.freeze({
     repository,
     researchRepository,
+    communityActionBudgetRepository,
+    getD1UsageSnapshot: () => usageMeter.snapshot(),
     ports,
     async inspectRecovery(at = clock.now()) {
       const heartbeatState = await repository.getHeartbeatState();

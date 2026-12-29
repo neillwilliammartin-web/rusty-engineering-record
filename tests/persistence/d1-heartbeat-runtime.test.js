@@ -26,7 +26,7 @@ function createD1() {
     'migrations/0006_error_event_classifications.sql',
     'migrations/0007_daily_read_efficiency.sql',
     'migrations/0008_remaining_heartbeat_read_paths.sql',
-    'migrations/0009_error_classification_public_readback_fix.sql'
+    'migrations/0009_error_classification_public_readback_fix.sql',
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   return {
     prepare(sql) {
@@ -34,10 +34,14 @@ function createD1() {
       return {
         bind(...args) { values = args; return this; },
         async first() { return database.prepare(sql).get(...values) ?? null; },
-        async all() { return { results: database.prepare(sql).all(...values) }; },
+        async all() {
+          const results = database.prepare(sql).all(...values);
+          return { results, meta: { rows_read: results.length, rows_written: 0 } };
+        },
         async run() {
           const result = database.prepare(sql).run(...values);
-          return { meta: { changes: Number(result.changes) } };
+          const changes = Number(result.changes);
+          return { meta: { changes, rows_read: 0, rows_written: changes } };
         }
       };
     }
@@ -4275,4 +4279,30 @@ test('heartbeat queue loads completed uncertain joined-discussion jobs for publi
   assert.equal((await runtime.repository.getJob(id)).state, 'completed');
   assert.equal((await runtime.repository.getPublicOutcome(id)).resolution.state, 'visible');
   assert.equal((await communityBudget.getCommunityActionReservation(communityReservationKey)).status, 'settled');
+});
+
+test('runtime exposes one shared D1 usage snapshot across heartbeat, research and community budget repositories', async () => {
+  const clock = createFakeClock('2026-12-29T20:00:00.000Z');
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(),
+    limits: limits(),
+    clock,
+    platform: createFakePlatform()
+  });
+
+  const before = runtime.getD1UsageSnapshot();
+  assert.equal(before.queryCount, 0);
+
+  await runtime.repository.getJob('meter-test-missing-job');
+  await runtime.researchRepository.listResearchRecords({
+    kind: 'discussion-candidate',
+    lane: 'moltbook',
+    limit: 1
+  });
+  await runtime.communityActionBudgetRepository.getCommunityActionBudgetSnapshot(clock.now());
+
+  const after = runtime.getD1UsageSnapshot();
+  assert.equal(after.queryCount, 3);
+  assert.equal(after.unknownMetadataCount, 0);
+  assert.equal(after.status, 'complete');
 });

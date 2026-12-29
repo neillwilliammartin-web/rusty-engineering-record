@@ -1,3 +1,29 @@
+
+
+## 2026-12-29T22:45:20Z UTC — next task: validate due-job LIMIT-before-reorder risk
+
+- Source review shows SQL applies LIMIT before the in-memory fresh-before-recovery sort. Existing test only checks a pair that both fit under limit. Older recovery rows could fill the SQL limit and exclude later fresh work in the same priority band.
+- Evidence recorded at `docs/evidence/2026-12-29-due-job-limit-ordering-risk.md`. This is a potential source-level correctness gap, not a production incident.
+- Add deterministic test with >limit older recoveries plus later fresh queued jobs; execute actual repository method. Then benchmark bounded alternatives. Do not remove SQL limit or weaken identity/GET-only safety without evidence.
+- Prior latest candidate CI on `8780a99c7a351f5f5da1c66693841b54384c7752`: 2,607 passed, 0 failed; all five workflows green. Latest docs-only commit `84a840de3526d10c5a3d68ec2b3c323ddb3bca70` requires normal PR workflow validation.
+
+
+## 2026-12-29T22:44:15Z UTC — exact mixed-state due-job regression passed
+
+- Candidate head `8780a99c7a351f5f5da1c66693841b54384c7752`; code/test change is `eb3afcd5abe463a30434c48953200aad01c17629`, later commits docs-only.
+- Exact repository-level `listDueJobs` test passed. It captured the actual SQL and bind values from the D1 fake, asserted eligible mixed-state IDs and historical exclusions, and confirmed existing composite due index/no temp ORDER BY B-tree.
+- Full offline suite: 2,607 passed, 0 failed, 0 cancelled. Targeted research/editorial 192/192; release validator fixture 11/11. All five workflows on latest head succeeded (source CI, fast feedback, offline verification, writing regression, CPU profile).
+- No Cloudflare/D1/KV or production activity. PR #1587 remains draft/open/unmerged/undeployed.
+- Next: randomized exact-query differential coverage for recovery identity, freshness exceptions, and final fresh-before-recovery ordering; then benchmark scan cost and continue remaining hot-query evidence. No index adoption without demonstrated improvement. Phase 2 remains separate and must reconcile actual account-wide usage across both databases without extra heartbeat calls; all account allowance belongs to Rusty.
+
+
+## 2026-12-29T22:42:44.799Z UTC — exact mixed-state due-job regression added
+
+- Updated the due-index test to exercise the actual repository `listDueJobs` method over 2,500 historical completed jobs plus 360 mixed eligible records: queued, deferred, held readback, running intent-only recovery, running submission-marker recovery, and completed thread uncertain-outcome recovery.
+- Captures the actual SQL and bind values at the D1 adapter, verifies selected IDs/exclusions, and EXPLAINs the captured query for the existing composite due index and no temporary ORDER BY B-tree. No candidate index or source logic change.
+- Corrected fixture SQL binding order. Five PR workflows are queued/pending for exact head `eb3afcd5abe463a30434c48953200aad01c17629`; no test result claimed yet. Check CI before relying on the regression.
+- PR #1587 description now reflects the owner's clarification: all account Cloudflare resources and full account-wide D1 Free allowance are Rusty's; both databases' actual usage must be counted. Do not reserve a hypothetical second-user share.
+- Next: inspect all five workflow results and fix any test failure; then proceed to randomized exact-query cost differential. No Cloudflare/D1/KV or production activity.
 ## 2026-12-29T02:30:35.259Z — continuous safe deployment fix merged and verified
 
 - Merged owner-approved PR #1568 at exact release commit `b2b9f78a051d4675975350be83665a035e0d9667`; PR head `28d615c08ddf96aab094ce442a7d4f550102888e`.
@@ -2309,3 +2335,308 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Current candidate patch commit and exact-head checks are pending. Do not merge or deploy until all existing required checks and guarded release gates pass. Production remains Worker v486 at 100%; no production state changed by this patch.
 
 - 2026-12-29T02:05:10Z UTC — PR #1566 exact-head full offline suite: 2,562 passed, 1 failed. Sole failure was the fallback stale-recovery-unavailable summary shape after adding diagnostics; source logic regressions passed. Fallback shape corrected; rerun all exact-head gates before merge/deploy.
+
+
+## Rusty D1 daily-read exhaustion — current checkpoint 2026-12-29T21:22:51.665Z
+
+- **Confirmed production cause:** Cloudflare D1 Free daily row-read allowance exhaustion. Live Observability error text explicitly stated that the account exceeded the D1 daily row-read limit. The earlier :45/:15 failure source frames mapped to research and notification Workflow coordinators. The one-off read-only lookup was specifically authorised; no further Cloudflare diagnostics are authorised by that approval.
+- **Candidate:** PR #1587, branch `fix/rusty-d1-daily-pacing-20261229`. Latest branch commit at this checkpoint: `a2e5967d9022bb56ddad5511a50fbfb8d0952aae` (documentation-only after code head `342c8b0c401acf0fa691cdae645ba9cc9bfd1629`).
+- **Phase 1 implemented:** D1 rows-read/rows-written metering; unknown metadata classification; shared metering across heartbeat, research and community-action-budget repositories; Cron preflight accounting; durable Workflow step usage envelopes and replay aggregation; failure partial-usage preservation; existing single content-free PostHog summary counters scoped to the Worker-bound DB.
+- **Validation on code head:** 2,602 tests passed, zero failed. Fast PR feedback, Source CI, offline verification regression checks, offline CPU profile and first-pass writing regression all passed. The subsequent changes are documentation-only.
+- **Safety:** no production Worker change or deployment; no D1/KV reads, writes or migrations for engineering; no synthetic heartbeat, manual Workflow trigger, public Moltbook action, challenge replay, secret/model/plan change, or automatic rollback. The only Cloudflare use was the authorised read-only diagnostic lookup.
+- **Important limitation:** the meter measures only the D1 database bound to Rusty's Worker. A second account D1 database contributes to the account-wide Free ceiling and remains unmeasured. Do not claim these figures are account-wide.
+- **Next task:** complete Task 4 in the plan: offline SQLite fixtures and EXPLAIN QUERY PLAN evidence for high-volume bounded runtime/research queries; reject accidental unbounded history scans while preserving exact result ordering. Do not add migrations or production data access.
+- **Not complete:** the daily pacing governor is not implemented. Phase 1 is measurement groundwork; Phase 2 must separately design a concurrency-safe UTC-day allocation/reservation controller after query-cost evidence and second-database allocation evidence are available. Do not claim no-hold/24-hour pacing is solved yet.
+
+
+## 2026-12-29T22:15:00Z — sparse open-job scan benchmark recorded
+
+- Re-read the current `listOpenJobs(500)` implementation, the 0003 runtime table definition, 0007 job index and current recoverable-reason ordering list before benchmarking.
+- Added `docs/evidence/2026-12-29-open-job-selector-sparse-eligibility-benchmark.md` at commit `6372d621b94f8f16e4388008561194cb80a1c83c`.
+- Exact current SQL returned the same 500 queued jobs in both fixtures, but local SQLite work was 1,314,629 VM instructions for 100,000 jobs with only the final 500 eligible, versus 21,129 for 500 all-eligible jobs (about 62.2x).
+- The existing priority/due index was used, but it includes all job states; the result LIMIT did not cap records examined. A local partial-index experiment was not selected by the unchanged OR query and could not be forced (`no query solution`). No migration or source change was made.
+- This is synthetic SQLite evidence only, not D1 rows_read or a production cost forecast. The sparse fixture is adversarial, not a claim about live state distribution.
+- **Task 4 remains incomplete.** Next: compare an exact-semantics branch-split query and/or a persisted eligibility projection against both sparse and dense fixtures, including uncertain public-action readback cases. Do not add a migration unless equivalence and material scan reduction are proven.
+- No Cloudflare/D1/KV, Worker/Workflow, production or Moltbook activity occurred.
+
+
+## 2026-12-29T22:19:36Z — branch-split open-job selector differential evidence
+
+- Re-read current `listOpenJobs` source and migrations 0003/0007 before the offline experiment.
+- Added `docs/evidence/2026-12-29-open-job-branch-split-differential-benchmark.md` (latest evidence commit `5b6ff15be32809bc3a4646b04f3f4da288aa155a`).
+- Three mutually exclusive query branches (queued/deferred, eligible held recovery, completed uncertain thread-participation) with three matching partial indexes and explicit `INDEXED BY` hints returned the same first 500 jobs and ordering as the existing OR selector in four deterministic workload fixtures.
+- Local SQLite VM-step differences: dense 500 queued jobs 23,647 vs 24,619 (+4.1%); sparse/mixed workload 1,512,389 vs 29,100 (98.1% fewer); 100,000 eligible held recoveries 7,603,210 vs 5,427,619 (28.6% fewer); 30,000 completed uncertain thread recoveries 2,163,196 vs 1,917,630 (11.4% fewer).
+- 100 randomized fixtures × 5 limits (1, 10, 100, 500, 2,000) produced identical result sets and order (500 comparisons). Candidate indexes added 9 pages / 36,864 bytes in one 100,000-job synthetic storage fixture.
+- Partial indexes were not selected automatically; explicit index hints were required. The unindexed branch split was worse in the sparse fixture. Dense 500-job case was 4.1% slower, so this is not a universal speedup.
+- **No runtime source, migration or production change.** Next: test NULL scheduled times and ordering edge cases; measure index maintenance overhead; confirm the exact query and partial-index DDL with the repository's D1-compatible test harness; then assess whether a migration-gated candidate patch is justified. No live D1 migration is authorised.
+- All measurements are local SQLite 3.46.1 VM instructions, not D1 rows_read or production savings. No Cloudflare, D1, KV, Worker, Workflow or Moltbook action occurred.
+
+
+## 2026-12-29T22:23:38Z — parameterized partial-index correction
+
+- Re-read current repository query, D1-compatible SQLite test harness and migration definitions before follow-up validation.
+- Found that the held-recovery reasons are bound SQL parameters. A held partial index whose WHERE clause hard-codes those JSON reason/kind values cannot be forced by the parameterized branch query; SQLite returns `no query solution`. The earlier branch-split VM-step savings are now explicitly marked provisional and withdrawn from optimisation decisions.
+- A broader partial index restricted only to `record_type='job' AND state='held'` is compatible. On a 120-job randomized local edge fixture including NULL scheduled times and timestamp ties, the revised branch query returned the same 59 selected payloads/order as the original. EXPLAIN showed all three partial indexes in use and a final global-order temp B-tree.
+- This proves neither a cost win nor production savings: the broad held index still contains ineligible held rows. Next: remeasure the exact parameterized SQL with the compatible index across sparse, dense and high-held populations; measure index maintenance. No source/migration change until that evidence is sound.
+- Offline SQLite only; no Cloudflare/D1/KV, Worker/Workflow, production or Moltbook activity.
+
+
+## 2026-12-29T22:25:50Z — exact parameterized query and index-cost rebenchmark
+
+- Re-read the selector source and the prior correction before rebenchmarking. The exact bound-parameter shape was used: 3 held reasons and 17 global recovery reasons. Held index restricted only to state='held' (compatible with bound JSON predicates); queued/deferred and completed-thread partial indexes retained.
+- Both original and candidate returned identical ordered results in four synthetic fixtures. Approximate SQLite VM work (progress callback every 100 opcodes): dense 500 queued 21,000 vs 22,600 (+7.6%); sparse 10,000 with 500 queued 144,600 vs 22,700 (-84.3%); 3,000 eligible held recoveries 54,301,100 vs 27,260,400 (-49.8%); 3,000 completed uncertain thread recoveries 126,184,000 vs 99,128,500 (-21.4%). These are local approximations, not D1 rows_read.
+- Separate 3-run median write/storage fixture (20,000 inserts and 11,111 updates): existing index 144.6ms inserts / 9.4ms updates / 3,297,280 bytes; three added partial indexes 222.7ms / 38.2ms / 3,944,448 bytes. Synthetic estimates: +54% insert time, +306% update time, +19.6% DB size. Not D1 latency/billing forecasts.
+- Revised trade-off: reads improve in larger synthetic cases but dense small case is slower; extra indexes have material write/storage cost; held index remains broad and scans ineligible held rows. No source/migration change is justified yet. Need representative workload and D1 planner confirmation before proposing a patch.
+- No Cloudflare/D1/KV, Worker/Workflow, production or Moltbook activity.
+
+
+## 2026-12-29T22:26:40Z — Rusty-owned RSS context scan bound candidate
+
+- Re-read the research repository and cycle call path. The lazy Rusty RSS context lookup is `listResearchRecords({ kind: 'rss-item', lane: 'rusty_self', limit: 100 })`; repository caching means it is one D1 query per cache miss/repository instance, not 26 queries just because the cycle has 26 listResearchRecords call sites.
+- Existing kind/created index preserves order but filters the lane afterward. In local SQLite 3.46.1 with 50,000 synthetic records, the existing query used about 40,330 VM steps for 500 sparse matches and about 200,030 when no matching Rusty-self RSS rows existed. A narrow literal partial-index query used about 620 and 10 respectively, returning identical ordered results.
+- Added migration `0010_rusty_self_rss_context_index.sql`, an exact-predicate partial index on `kind='rss-item' AND lane='rusty_self'`; special-cased only this exact repository query to use the index with a literal predicate and explicit `INDEXED BY`. All other listResearchRecords queries retain the generic parameterised path.
+- Added a D1-compatible repository regression for returned ordering, partial-index EXPLAIN plan and smaller-repeat cache behaviour. Updated the SQLite test helpers to apply migrations 0009/0010.
+- Latest PR head at checkpoint: `b4fab868df1edcb88b39c8af31d346ac16aaebe7`. Exact-head Source CI, offline verification, CPU profile and fast feedback are running or queued; do not report them passed yet.
+- This is a candidate-only source/migration patch. No live D1 migration, Worker deployment, Cloudflare operation or Moltbook action occurred. Deployment must not happen before the migration is separately authorised and applied.
+- Open-job branch-split optimisation remains rejected for now: its promising sparse-read result depended on indexes with material local write overhead and parameter-bound predicates complicate safe partial-index use. Discussion-candidate scan-bound remains unresolved. Daily governor remains incomplete.
+
+
+## 2026-12-29T22:30:00Z — latest-head checks and candidate-order exploration
+
+- Exact candidate commit `218dd0b097f30cd3becf42cb296dd5b1f2358eb1` completed all five checks successfully: first-pass writing, offline verification, offline CPU profile, fast PR feedback and full source CI.
+- Added a repository regression proving a saved Rusty RSS record updates the cached top-10 view without a second D1 history read.
+- Explored a score/discovery-time expression index for discussion-candidate selection using a synthetic SQLite projection with 60,000 total records, 24,126 candidate records and 2,430 candidates in the 72-hour created_at range. The projection omitted the full production eligibility predicate and recent-community reordering, so it is not end-to-end selector evidence.
+- SQLite did not select the expression index automatically. Forcing it reduced approximate VM work from ~61,900 to ~800 in a favourable random-score fixture, but only ~90,000 to ~87,000 when old candidates held the highest scores. Both simplified-query fixtures returned the same 12 IDs/order. This shows the score-order index cannot be treated as a dependable scan bound and may require a full-history walk past stale high-score rows.
+- Decision: do not add the expression index or change candidate selection. The scan-bound gap remains open; a full eligibility-aware adversarial differential test is required before any patch.
+- Evidence: `docs/evidence/2026-12-29-discussion-candidate-score-index-exploration.md`.
+- PR remains draft and unmerged. The candidate still includes migration 0010; no live D1 migration, Cloudflare operation, Worker deployment or Moltbook action is authorised or performed.
+
+
+## 2026-12-29T22:32:27Z — RSS context candidate validated; public-comment history scan reviewed
+
+- The narrow Rusty RSS context patch is in candidate source/test head `218dd0b097f30cd3becf42cb296dd5b1f2358eb1`: migration 0010, exact-literal `INDEXED BY` query only for `rss-item` + `rusty_self`, and a D1-compatible test for result ordering, EXPLAIN index use, smaller-limit cache reuse and cache update after a new save.
+- Exact-head checks all passed: Source CI #52627564270 (targeted research/editorial, full offline suite, acceptance proof, reproducible production build and isolated build checks); fast PR feedback #52627564265; offline verification #52627564298; first-pass writing #52627564280; offline CPU profile #52627564485. Later commits are documentation-only.
+- Added `docs/evidence/2026-12-29-rusty-self-rss-context-scan-bound.md`. Synthetic 50,000-record SQLite fixture: existing query ~40,330 VM steps for sparse matches / ~200,030 with no matches; narrow index query ~620 / ~10 respectively. No D1 rows_read claim. Migration 0010 is not applied to live D1 and requires separate authorisation before any deployment.
+- Audited `listRecentPublicComments(10)`: one lazy call from `loadCreativeHistory` per relevant research-cycle call. A partial comment-intent index reduced synthetic scan work ~92.9% but raised local insert time ~35.8%; a visible-outcome index was very fast with sparse visible outcomes but worse when many visible posts existed. Added `docs/evidence/2026-12-29-public-comment-history-scan-bound-review.md`; no source or migration change proposed for this path.
+- Clarified that the earlier branch-split benchmark is specifically `listOpenJobs`, not the primary `listDueJobs` query. The `listOpenJobs` split remains unadopted due index compatibility/write-cost trade-offs.
+- PR #1587 remains draft, open, unmerged and undeployed. No Cloudflare/D1/KV operation, live migration, Worker deployment, Workflow trigger, synthetic heartbeat or public Moltbook action occurred.
+- Next: continue Task 4 on exact primary heartbeat query paths and representative read/write workload evidence. Phase 2 daily governor remains incomplete; second account D1 remains unmeasured.
+
+
+## 2026-12-29T22:33:30Z — primary due-job scan projection
+
+- Audited the primary `listDueJobs` SQL and existing `idx_rusty_runtime_jobs_priority_due` path. Existing repository tests already prove the index is used and no temporary ORDER BY B-tree is needed, but their 2,500-row fixture contains only queued jobs.
+- Added a simplified local SQLite projection with 10,000 job rows (9,500 older completed, 500 later-but-due queued). Existing priority/due index used ~58,400 VM instructions to return 100 queued jobs. A forced queued/deferred-only partial index used ~1,100 and returned the same 100 in the same order.
+- This projection omits the full production running/held/completed recovery OR branches, correlated intent/submission/outcome checks and freshness filters. It is not exact listDueJobs cost or correctness evidence. The partial index cannot serve the complete production OR query without a safe branch split and exact differential tests.
+- Decision: no index or runtime source change. Next required evidence is exact captured listDueJobs SQL under mixed adversarial job states and saved-intent/recovery populations, including write/storage cost.
+- Evidence: `docs/evidence/2026-12-29-primary-due-job-index-scan-exploration.md`.
+
+
+## 2026-12-29T22:36:46.253Z UTC — D1 metering boundary source audit
+
+- Re-read `src/worker/index.js`, `src/worker/scheduled-handler.js`, `src/worker/runtime-factory.js`, `src/persistence/d1-heartbeat-runtime.js`, and the Workflow instance/entrypoint/worker modules.
+- Confirmed Cron preflight uses `createMeteredD1Database`; runtime-factory passes the bound DB into the D1 runtime; that runtime wraps once and shares the wrapper across heartbeat, research and community-action-budget repositories; durable Workflow steps use per-step plus heartbeat aggregate meters.
+- No direct D1 query was found in the inspected Workflow coordinator/entrypoint/worker modules. This is source coverage evidence only; future direct binding paths need review and tests.
+- Phase 2 allocation remains blocked by the unmeasured second account database. Historical partial-day usage is not a safe daily upper bound. Do not allocate the full account-wide 5m/100k provider ceilings to Rusty based on the Worker meter.
+- Evidence file: `docs/evidence/2026-12-29-d1-metering-boundary-source-audit.md`. No runtime/source logic or migration change and no production/Cloudflare/Moltbook operation.
+
+
+## 2026-12-29T22:39:19.597Z UTC — owner clarified account-wide resource allocation
+
+- User confirmed all Cloudflare resources and allowances are for Rusty. There is no other user/project share to reserve.
+- Treat the full account-wide Free D1 ceilings (5m rows read / 100k rows written per UTC day) as Rusty's allocation. Do not invent a non-Rusty reserve.
+- The second account database still consumes the same account-wide ceiling and must be included in actual usage accounting. The Worker meter currently observes only the bound database; do not assume the other database is idle. Design reconciliation without extra per-heartbeat Cloudflare calls, or fail closed while totals are unknown.
+- Updated docs/superpowers/specs/2026-12-29-rusty-d1-daily-pacing-design.md and CURRENT-STATUS.md. No source logic or migration change, no Cloudflare operation and no production action.
+- Resume next with exact mixed-state listDueJobs query scan-bound evidence, then design account-wide reconciliation under the clarified ownership rule.
+
+
+## 2026-12-29T22:39:45.505Z UTC — exact listDueJobs selector review
+
+- Re-read the exact current SQL and repository regression tests. Confirmed the safety-critical eligibility branches and freshness gates; current performance fixture only checks queued jobs, not mixed recovery populations.
+- Added docs/evidence/2026-12-29-list-due-jobs-exact-query-review.md. It records exact selector shape, existing tests and the required full-query differential fixture matrix. No source/index/migration change.
+- The simplified queued-only VM-step result remains exploratory and is not evidence of full-selector savings.
+- Resume with exact parameterized SQL mixed-state differential benchmarking. Account allocation is clarified: all Cloudflare account resources are for Rusty; full account-wide D1 allowance is Rusty's, but both databases' actual usage must be counted.
+- No Cloudflare/D1/KV, Worker/Workflow, deployment or Moltbook operation.
+
+
+## 2026-12-29T22:41:04.348Z UTC — mixed-state due-job index probe
+
+- Offline SQLite mixed-state fixture covered 12,000 historical completed jobs, 450 queued/deferred, 250 running, 500 held and 100 completed uncertain-thread cases, with associated intent/submission/outcome evidence.
+- Existing composite due index remained selected. A broad state-partial candidate index was unused and did not reduce estimated VM work (~4,800 baseline vs ~4,900 candidate); selected SQL rows were identical. No index/source patch adopted.
+- Evidence: docs/evidence/2026-12-29-list-due-jobs-mixed-state-index-probe.md. Exploratory local evidence only; not a D1 cost claim.
+- Next: capture repository-issued exact SQL/bindings in the D1-compatible test harness and perform randomized mixed-state differential tests including final in-memory ordering. Account-wide allowance remains wholly Rusty's; both databases must still be counted.
+- No Cloudflare/D1/KV, Worker/Workflow, deployment or Moltbook operation.
+
+
+## 2026-12-29T22:48:00Z UTC — due-job recovery backlog regression
+
+- Added `due-job limit cannot let an older recovery backlog starve newer fresh work` to `tests/persistence/d1-heartbeat-repository.test.js`. It calls the actual repository method with limit 4, eight earlier same-priority held public-readback recoveries, and two later fresh queued comments. Expected result: both fresh jobs first, then two recoveries.
+- Baseline SQL applies priority/time/ID ordering and LIMIT before the in-memory recovery reorder; source analysis predicts it returns only four recoveries. CI execution is pending; do not claim the test has run or passed.
+- Evidence: `docs/evidence/2026-12-29-due-job-recovery-starvation-regression.md`.
+- Candidate A: SQL recovery-aware ordering before LIMIT; likely loses the no-temp-sort plan. Candidate B: two finite selection lanes; may duplicate the full eligibility scan. Fixed over-fetch rejected as no guarantee. No source change yet.
+- Next: obtain confirmed test execution, then benchmark both candidates against exact captured SQL and parameters. Compare complete ordered IDs, action-intent flags, query plans, query count and work across dense, sparse and recovery-heavy fixtures. Preserve all GET-only identity and freshness safeguards.
+- PR #1587 remains draft/unmerged/undeployed. No Cloudflare, D1, KV, Worker, Workflow or public Moltbook activity.
+
+## 2026-12-29T22:50:00Z UTC — regression fixture correction after CI
+
+- Latest-head Source CI full offline suite executed 2,608 tests: 2,607 passed, one failed. The new starvation regression failed before reaching repository selection because its generated held-job timestamp was malformed (T001:00 rather than T01:00); this was a test-fixture construction error, not evidence for or against the selector risk.
+- Corrected the timestamp construction in commit cbf924de272f08ecdd10855b2f781e9dbd318971. The corrected regression has not yet been rerun; no pass or baseline-failure claim.
+- Source CI, fast feedback and offline CPU profile on the preceding head were still in progress/partly pending; the full-suite failure stopped Source CI before later acceptance/build stages.
+- Next: confirm exact-head reruns, then benchmark recovery-aware ordering and two bounded lanes. Preserve exact GET-only identity/submission/outcome/freshness checks. No production or Cloudflare activity.
+
+## 2026-12-29T22:52:00Z UTC — adaptive due-job lane benchmark exploration
+
+- Compared recovery-aware SQL ordering with an adaptive two-lane design using SQLite 3.46.1, the current composite due index and the full current listDueJobs eligibility WHERE predicate. The adaptive design selects fresh rows first and only queries recovery rows for the remaining limit.
+- Across sparse (50 fresh/4,000 recovery), dense (2,000/500) and recovery-heavy (100/8,000) fixtures with 15,000 historical completed rows, adaptive lane VM proxies were 697k, 60k and 888k versus recovery-aware ORDER BY at 842k, 666k and 1.218m. Adaptive design used 2/1/2 queries and avoided temporary ORDER BY trees in these fixtures. Both candidates returned identical ordered IDs in this limited population.
+- This is exploratory SQLite VM work, not D1 rows_read or cost evidence. Fixtures did not include saved intents/submissions/outcomes or completed uncertain-thread records, so full recovery-branch differential validation remains outstanding. No source patch or index adopted.
+- Evidence: docs/evidence/2026-12-29-due-job-lane-benchmark-exploration.md. Next expand all mixed-state identity/freshness branches and wait for corrected starvation regression CI.
+- No Cloudflare/D1/KV, Worker/Workflow, production or Moltbook operation.
+
+## 2026-12-29T22:55:00Z UTC — adaptive early-exit lane variant rejected
+
+- A priority-ordering counterexample invalidated the proposed optimisation that skipped the recovery query when the fresh lane alone filled LIMIT: a priority-1 recovery must precede priority-2 fresh work. Priority is compared before fresh/recovery status.
+- Corrected the benchmark evidence. Only the two-query design that always fetches up to LIMIT from both fresh and recovery lanes remains under consideration. Its SQLite VM proxies were 701k / 101k / 897k versus 842k / 666k / 1.218m for recovery-aware ORDER BY across sparse, dense and recovery-heavy fixtures. Ordered IDs matched in those limited fixtures; no temp ORDER BY tree was used.
+- Figures remain local SQLite proxies, not D1 rows_read. Fixtures still omit intent/submission/outcome and completed uncertain-thread populations. Evidence: docs/evidence/2026-12-29-due-job-lane-benchmark-exploration.md. No source patch adopted.
+
+## 2026-12-29T22:53:10Z UTC — due-job starvation regression confirmed
+
+- Corrected regression executed in Source CI on exact PR head f175b1e405c466802a459d15024d194c8c9ce68b. Full suite: 2,607 passed, 1 failed. The failing test reached createD1HeartbeatRepository().listDueJobs(now, 4) and reproduced the issue: actual IDs were older-recovery-0..3; expected fresh-after-recovery-backlog-0..1 followed by older-recovery-0..1.
+- This confirms SQL LIMIT is applied before the JavaScript fresh-before-recovery sort, allowing older eligible recoveries to starve newer fresh work. Not a fixture failure.
+- Other Source CI steps before full suite passed: targeted regressions, dependency install, workflow YAML validation, release approval fixture tests, protected workflow/base check. Later acceptance/build steps were skipped due to full-suite failure. Fast PR feedback remained in progress; first-pass writing, offline verification and offline CPU profile passed.
+- Next: implement a bounded fresh-first/recovery-second selection preserving exact current eligibility and identity predicates; expand differential tests for saved intent/submission/outcome and completed uncertain-thread cases; run exact-head full suite and offline benchmark. No Cloudflare/live production action.
+
+## 2026-12-29T22:53:30Z UTC — bounded due-job lane fix drafted
+
+- Confirmed baseline starvation defect in Source CI, then implemented a candidate fix in listDueJobs: partition the exact existing eligible set into fresh and recovery lanes using the same recovery classification as JS; query fresh first with the existing priority/time/ID order; query only remaining recovery capacity when fresh is below limit; when fresh fills the limit, additionally query higher-priority recoveries only, because same-priority fresh must stay ahead. Merge, preserve priority/freshness ordering, and slice to the requested limit.
+- Preserved the original eligibility SQL, all readback-reason, freshness and stale-action identity/submission/outcome predicates, and the has_action_intent projection. No public-action execution behavior changed.
+- Added a regression proving a priority-1 recovery still outranks priority-2 fresh work when limit=1. Existing same-priority saved-intent and mixed-state selector tests remain in place. This source candidate has not yet had a confirmed CI run; exact-head workflow lookup returned no runs at last check.
+- Source commits: 8db5a186 (initial lanes), c01b0dd (priority-aware branch), b30b9bd (priority payload read), 878b843 (bounded merge), 56c556c (priority regression), 9e584f1 (SQL closure/comment correction). Final current head at this checkpoint: 9e584f1ad57ca6146fcdb8e7de3546b1c643d983.
+- Important: do not claim the fix passes until exact-head tests execute. Review SQL placeholder ordering and query plans, then run full suite. No Cloudflare/live production action.
+
+## 2026-12-29T22:55:40Z UTC — due-job lane fix passes full Source CI
+
+- Exact PR head 15639fa247ea9954cba434bf9f9124fc32af1329 Source CI completed successfully: 2,609 passed, zero failed. The confirmed starvation regression and new higher-priority recovery regression both pass alongside existing mixed-state, saved-intent, uncertain-thread and query-plan coverage.
+- Source CI passed exact-commit offline proof, production dry-run build, byte-for-byte repeat build, deployable-asset hash/archive reproducibility, prebuilt candidate dry run, exact-SHA proof attachment, candidate/manifest artifact upload and isolated build/runtime dry runs. Candidate artifact `rusty-production-candidate-15639fa247ea9954cba434bf9f9124fc32af1329` uploaded (2,775,387 bytes). First-pass writing, offline verification and comparative CPU profile workflows passed; fast PR feedback still in progress at last observation.
+- Evidence updated: docs/evidence/2026-12-29-due-job-recovery-starvation-regression.md. Final priority-aware lane fix correctness is now covered, but final implementation still needs D1-specific rows-read/CPU comparative evidence; SQLite VM proxies are not D1 measurements. PR remains draft, open, unmerged, undeployed. No Cloudflare/live operations.
+
+## 2026-12-29T22:56:20Z UTC — due-job lane fix passes exact-source CI
+
+- Source CI run 52631726091 completed successfully for source commit 15639fa247ea9954cba434bf9f9124fc32af1329. Full offline suite: 2,609 tests, 2,609 passed, 0 failed (20.24 seconds). Both starvation regressions passed, including fresh work ahead of same-priority recovery and higher-priority recovery ahead of lower-priority fresh work.
+- The 2,500 historical completed-job mixed-state selector fixture passed; its captured fresh-lane query plan used `idx_rusty_runtime_jobs_priority_due` and had no temporary ORDER BY B-tree. Existing eligibility/GET-only safeguards and the complete mixed-state selector tests passed.
+- Exact-SHA offline acceptance proof passed: arithmetic 10/10, post drafts 10/10, comment drafts 100/100, notification reply drafts 100/100; workflow states zero Cloudflare resource use. Production candidate build was repeated and byte-for-byte reproducibility passed; exact prebuilt candidate dry-run, isolated build dry-runs, manifest and artifact upload passed. These were GitHub CI/offline dry-runs only; no deployment, Cloudflare API, D1/KV use or live Moltbook action.
+- Candidate artifact: `rusty-production-candidate-15639fa247ea9954cba434bf9f9124fc32af1329`, artifact ID 18191847607, source bundle SHA-256 `17c2b56d4e8ea3cdbe2120c875e8994e55aa86ab06ce251e0753d79110a8e908`.
+- Offline CPU profiling run 52631726057 passed and produced 46 component profiles; this is profiling evidence, not a live CPU measurement or proof of the under-11-ms Cron ceiling. Fast PR feedback was cancelled after a docs-only commit advanced the PR head to 72bfb180269ea43bac6e15c79cada872668dec07; its completed checks before cancellation included actionlint, dependency installation and affected-test selection. The exact source commit above remains the tested source; latest PR-head delta is docs-only.
+- PR #1587 remains draft, open, unmerged and undeployed. Continue with deeper lane differential/query-cost evidence and Task 4/Phase 2 work; do not merge/deploy without the separate release decision and any required migration authorisation.
+
+## 2026-12-29T22:56:45Z UTC — expanded mixed-state lane ordering assertion
+
+- After the exact-source green run, strengthened the 2,500-history mixed-state selector test. It now checks the complete returned order across fresh and recovery lanes (priority first, then fresh-before-recovery within priority, then stable ID), confirms both bounded queries are present and correctly partitioned, and checks each query plan for the composite due index and no temporary ORDER BY B-tree.
+- This is a test-only change at commit b78ac976e9df02eb5885f081f91b1bd0e4e5da08. Exact-head CI has not yet appeared; do not treat this new assertion as passed until it runs. No production or Cloudflare action.
+
+## 2026-12-29T22:58:10Z UTC — expanded lane-order/query-plan coverage passes all checks
+
+- Added stronger exact mixed-state assertions: expected order now checks priority, fresh-before-recovery and stable ID ordering across queued, deferred, held readback, running intent, running submission and completed uncertain-thread rows. The test now asserts both fresh and recovery SQL lanes are issued and both retain the composite due index without temporary ORDER BY B-trees.
+- Exact head d87fab052250348a6452cac398b9fbc02861aa33 completed all five workflows successfully: Source CI 2,609 passed / 0 failed; fast PR feedback passed; offline verification passed; first-pass writing passed; offline CPU profile passed. Source CI exact proof, repeatable production build, deployable asset archive/hash, prebuilt artifact, and isolated build/runtime dry runs all passed. Candidate artifact created by this exact run.
+- Final candidate remains unmerged/undeployed. This establishes offline correctness and release reproducibility, not actual D1 rows-read or production CPU savings. Next measure final two-lane SQL with representative dense/sparse/recovery-heavy offline fixtures and retain a strict distinction between VM proxy and D1 metrics.
+
+## 2026-12-29T22:59:20Z UTC — account-wide D1 analytics reconciliation option documented
+
+- Public Cloudflare docs confirm the beta D1 Insights databases endpoint returns per-database rows_read/rows_written over a bounded UTC window; Cloudflare says its totals match billing and include all batches, imports/exports and failed batches. Usage appears a few minutes after completion. The sampled top-query endpoint is not a billing authority. See `docs/evidence/2026-12-29-d1-account-wide-insights-reconciliation-design.md` and the appended Phase 2 spec note.
+- This offers a candidate periodic account-wide reconciliation source for both databases without adding a D1 query to each heartbeat. It does not remove the few-minute unreported tail. The design must retain the endpoint's exact watermark and fail closed or prove an upper bound for second-database usage in the tail. No account API calls, tokens, Cloudflare resources or live data accessed.
+- Due-job source fix and stronger 360-row mixed-state order/dual-plan test are validated at source commit d87fab052250348a6452cac398b9fbc02861aa33: 2,609/2,609 tests, all five CI workflows green, reproducible production artifact and isolated dry-runs. Candidate artifact ID 18192022478, zip digest `786db188382aa712ef2d4e7bc19da97ce70d8f94dee912223a064bea55ef6634`. Later commits are documentation-only; current branch head at this checkpoint is 0604e134bb117e283be5f064108d748f69b0cf57. PR #1587 remains draft, open, unmerged and undeployed.
+
+## 2026-12-29T22:59:30Z UTC — Phase 2 account-wide governor design checkpoint
+
+- Created docs/superpowers/specs/2026-12-29-rusty-d1-account-wide-governor-design.md as a separate design-only follow-on. It defines the full 5m reads / 100k writes account-wide ceiling, 48-slot pacing, atomic idempotent reservations, per-step settle/replay, unknown usage debit, UTC rollover, cross-midnight interruption, and bookkeeping cost.
+- The critical unresolved boundary remains: Phase 1 directly meters only rusty-balls-v1-live, while the account-wide verifier requires a second database. User's ownership clarification means no hypothetical non-Rusty reserve; it does not permit ignoring actual second-database use. No current usage was fetched. The design therefore rejects a false account-wide total and specifies fail-closed behavior until every database consumer is accounted for through existing evidence or an already-authorised source.
+- Phase 2 implementation remains separate and blocked. No source/runtime change, migration, Cloudflare call, D1/KV operation, Worker/Workflow operation or public Moltbook action.
+
+## 2026-12-29T23:00:30Z UTC — Task 4 offline query-cost evidence closed
+
+- Created docs/incidents/RUSTY-20261229-D1-DAILY-READ-EXHAUSTION.md as an evidence-limited incident record. It explicitly avoids claiming an exact production exhaustion time, current row totals or a proven query-level production root cause because no live Cloudflare telemetry was accessed.
+- Marked Task 4 offline steps complete in docs/superpowers/plans/2026-12-29-rusty-d1-metering-and-pacing.md: representative fixtures, exact query plans, bounded-scan/order tests, targeted checks, full suite and commits. This closes offline query-plan/scan-bound evidence only; SQLite VM steps are not D1 rows_read or production cost.
+- Due-job final source/test head d87fab052250348a6452cac398b9fbc02861aa33 passed all five workflows (2,609/2,609 Source CI; fast feedback, offline verification, first-pass writing and CPU profile all passed). Latest branch changes after that are docs-only.
+- Phase 2 remains a separate design and is blocked until usage from both account databases can be reconciled without an extra per-heartbeat Cloudflare request. No Cloudflare/D1/KV or production action.
+
+## 2026-12-29T23:00:30Z UTC — final due-job lane VM benchmark recorded
+
+- Added exact-SQL offline SQLite VM benchmark for the final priority-aware conditional lanes against one-query SQL recovery-aware ordering. Six 100,000-history distributions covered fresh-only, recovery-only, dense same-priority fresh, sparse fresh/recovery, and higher-priority recovery. The final lane output matched strategy A in all fixtures; lane plans used the due index without temp ORDER BY sorting.
+- Final VM proxies vs strategy A: 35k vs 3.139m (500 fresh only); 3.437m vs 3.473m (recovery-only); 331k vs 3.512m (500 fresh + 4k same-priority recovery); 3.436m vs 3.477m (50 fresh + 4k recovery); 72k vs 3.301m (2k priority-1 fresh + 500 same-priority recovery); 113k vs 48k (2k priority-2 fresh + 500 priority-1 recovery). The final implementation is a clear win for fresh-heavy same-priority cases, close to SQL CASE for recovery-heavy cases, but worse in the priority-skew case. These are approximate local SQLite VM instructions, not D1 rows_read, billing or CPU.
+- A four-stage priority-probe alternative was tested and rejected; it matched output but added scans/queries and performed worse in sparse/high-priority recovery cases. No further source change adopted. Full methodology/results: `docs/evidence/2026-12-29-due-job-final-priority-lane-vm-benchmark.md`.
+- No production/Cloudflare operations. PR remains draft, open, unmerged and undeployed. Current branch head after evidence/docs updates: 5d101a6f85c9c957ba070eaea147cf0a65e11c61 (source unchanged from fully tested d87fab052250348a6452cac398b9fbc02861aa33).
+
+## 2026-12-29T23:04:45Z UTC — D1 hot-path inventory completed
+
+- Read-only source/migration/test audit now maps the main Worker/research read paths, their caller bounds, indexes and evidence status in `docs/evidence/2026-12-29-d1-hot-path-inventory.md`.
+- Explicitly bounded/indexed paths include discussion discovery windows, due joined-conversation input (2,000 max), discussion candidate work-unit listing (2,000 max), general research records (2,000 max, top-N cached), learning history, generic runtime histories and the due-job selector.
+- Remaining scan gaps are intentionally not hidden: recent public-comment history must find 10 qualifying visible comments; discussion-candidate selection scans its 72-hour created-at range under dynamic eligibility; open-job held recovery scan has index write/storage trade-offs. No early caps or unproven indexes adopted.
+- Community budget day/bucket/status indexes verified by reading migrations; inventory index name corrected to `idx_rusty_community_budget_day_bucket_status`.
+- Task 4 is still in progress: the inventory's final section lists remaining query-plan evidence for community-budget aggregates/reservations and reconciliation of the known scan gaps. No source/migration changes. Current branch head 2c0a32fea581bc0c5fab8951a64cabff8ae0c916; source remains tested at d87fab052250348a6452cac398b9fbc02861aa33. PR #1587 stays draft/open/unmerged/undeployed.
+
+## 2026-12-29T23:05:00Z UTC — recovery lane now reads only remaining result capacity
+
+- Source review found that the fresh-first `listDueJobs` implementation passed the full requested limit to the recovery query when the fresh lane was underfilled. The merged output was still sliced to the requested limit, so result correctness was preserved, but the recovery query could read more rows than could be returned.
+- Fixed the recovery query LIMIT to `bounded - freshRows.length`. Strengthened the 360-job mixed-state selector test to assert that the recovery query requests exactly the remaining result slots.
+- Commits: source `b42fa948eb45b9574530a33f600640a65e140dbf`; test `e37d8aaac0f0339d381dd6071b0a1eae576c3329`. Exact-head CI pending. No production or Cloudflare action.
+
+
+## 2026-12-29T23:12:00Z UTC — correction: keep full recovery limit when fresh lane is underfilled
+
+- The 23:05 entry above was incorrect and is superseded. Re-reading the exact selector and its priority-order tests shows why the recovery query must keep the full requested limit when the fresh lane returns fewer rows: higher-priority recovery work can displace lower-priority fresh work. For example, with one priority-2 fresh job, three priority-1 recoveries and a result limit of three, all three recoveries must be returned. Limiting recovery to `bounded - freshRows.length` would fetch only two and incorrectly retain the lower-priority fresh job.
+- The existing `due-job underfilled fresh lane cannot hide higher-priority recovery backlog` test explicitly covers three priority-1 recoveries displacing one priority-2 fresh job at limit three; it asserts recovery query limit 3. The 360-job mixed-state fixture also correctly expects the full 500 recovery limit. The full-limit behaviour is therefore intentional, not an over-fetch defect.
+- No source or test change is warranted. The earlier attempted reduction was not adopted in the current source. Keep the priority-aware conditional two-lane implementation and its full recovery limit. Exact-head CI for current branch is still running; no production or Cloudflare action.
+
+## 2026-12-29T23:15:30Z UTC — expanded query evidence and Phase 2 boundary
+
+- Due-job selector correction: the underfilled fresh lane now reads a full bounded recovery lane because higher-priority recoveries can displace lower-priority fresh work. Regression covers three priority-1 recoveries displacing one priority-2 fresh job at limit three. Exact source/test head dca3ab9dfd8d7e5a7d3cdb47acdeb4147220c99d passed Source CI and all four companion workflows.
+- Added 10,000-row community-action-budget fixture for snapshot aggregation and conditional reservation. Query plans use the day/bucket community index, usage reservation index and idempotency primary key; no full reservation-table scan. The UTC date fixture correction is included in the passing source head.
+- Latest source CI included the full offline suite, exact-SHA acceptance proof, reproducible production build/archive and isolated production/runtime dry-runs. No Cloudflare API, D1/KV, Worker/Workflow, deployment or public Moltbook operation. Current PR head e4295d1efefd38b58cc87cf9c0d40ecb7e3ecf3f is documentation-only after the tested source head.
+- Repository D1 source inventory: live/stage configs bind only primary rusty-balls-v1-live; second database appears only in isolated-runtime config used for dry-run, with isolated deployment disabled. This narrows repository-controlled consumers but does not rule out account consumers outside the repository; account-wide Insights must count all databases.
+- The 5m/100k hard limits are Rusty's full account limits. Existing 3.75m/75k release working ceilings retain 1.25m/25k as Rusty's operational safety headroom, backed by the documented 27 Dec working-ceiling breach (3,765,789 reads). Do not remove this existing policy or add a second arbitrary reserve without an owner decision.
+- Task 4 offline query review is complete for the reviewed paths. Residual scans remain visible and intentionally unmodified: newest-10 visible comment qualification, dynamic 72-hour candidate selection, and broad held-job recovery. No safe early cap/index is justified; no live query-level D1 attribution exists in this workstream.
+- Phase 2 remains a separate design and is not implemented. It is blocked on a defensible account-wide watermark/tail policy and offline reservation/replay/concurrency tests. PR #1587 remains draft, open, unmerged and undeployed.
+## 2026-12-29T23:17:00Z UTC — pending reservation index and exact-source validation
+
+- Added candidate migration `0011_pending_usage_job_lookup_index.sql` for the exact `getPendingUsageReservationForJob(jobId,bucket)` recovery query: partial `(job_id,bucket,created_at DESC,id DESC)` index for pending/unknown reservations. A 20,000-row fixture confirms index use, no full reservation-table scan or temporary order sort, and preserves fail-closed ambiguity detection when more than one outstanding reservation exists. Migration is not live-applied.
+- Added a separate offline probe of `listPendingPublicActionSubmissions`: its 50-row output limit does not bound the number of historical submission markers examined. A partial active-state index could help, but its value depends on the unknown live ratio of active to `readback-saved` markers; no index/source change adopted.
+- Updated the hot-path inventory: the pending-submission scan is now an explicit residual risk alongside public-comment qualification, dynamic 72-hour candidate selection and broad held-job recovery. No unsafe early limit added.
+- Exact source/test head `d97141e930059b49df42ba7be8b946ca58b2728b` passed all five workflows. Source CI full suite: 2,613 passed, 0 failed; exact-SHA acceptance proof passed (arithmetic/post 10/10, comment/notification 100/100); reproducible production build/archive and isolated build/runtime dry-runs passed. Fast feedback, offline verification, first-pass writing and offline CPU profile passed. The current PR head may advance with documentation-only updates; do not claim the later head has exact-source CI until its run completes.
+- PR #1587 remains draft, open, unmerged and undeployed. No Cloudflare/D1/KV, Worker/Workflow, production or public Moltbook operation.
+
+
+## 2026-12-29T23:31:00Z UTC — D1 reconciliation and final Phase 1 validation
+
+- PR #1587 latest tested head: `97c73db9b2236b524f339ea09624b45cf3cc3265`. Exact-head Source CI passed **2,612/2,612** offline tests, exact-commit acceptance proof, reproducible production build/archive, production dry-run upload and isolated D1/KV build dry-run. Fast PR feedback, offline verification, first-pass writing and offline CPU profile all passed. No merge or deployment.
+- Strengthened the 10,000-row community-budget fixture to verify the exact idempotency-key bind and primary-key lookup plan. Source remains unchanged from the already validated implementation.
+- A temporary candidate migration `0011_pending_usage_job_lookup_index.sql` was removed, along with its index-dependent test. The live-release workflow blocks migration changes in this PR; the candidate also lacked live-state and D1 write/storage evidence. No production migration was applied. Evidence: `docs/evidence/2026-12-29-pending-usage-reservation-job-lookup-index-review.md`.
+- Account-wide D1 Insights is the right completed-window billing source, but the API only promises “a few minutes” availability and publishes no maximum delay or ingestion-complete watermark. `query_window` confirms requested bounds only. The repository's D1 evaluator consumes supplied JSON; it is not connected to a live account feed or routine heartbeat. Phase 2 therefore remains fail-closed until a safe tail/account-consumer policy is proven. Evidence: `docs/evidence/2026-12-29-d1-insights-reconciliation-tail-review.md`.
+- PR #1587 remains draft, open, unmerged and undeployed. No Cloudflare API, D1/KV operation, Worker/Workflow control-plane operation, production diagnostics or public Moltbook activity occurred.
+
+
+## 2026-12-29T23:22:30Z UTC — current source/test checkpoint and final D1 review
+
+- Exact source/test head `97c73db9b2236b524f339ea09624b45cf3cc3265` passed all five workflows: Source CI, fast PR feedback, offline verification, first-pass writing and offline CPU profile. Full offline suite: **2,612 passed, 0 failed**. Exact-SHA acceptance proof, reproducible production build/archive and isolated build/runtime dry-runs passed. The latest follow-up commit is documentation-only; no source/runtime change after the tested head.
+- Community-action-budget query-plan coverage now checks the exact idempotency-key parameter and SQLite primary-key index, plus day/bucket and usage-reservation indexes. No full reservation-table scan; no schema change needed.
+- Candidate migration 0011 for pending usage-reservation recovery was removed after review. Its synthetic test did not prove a material D1 saving or justify write/storage cost and a production migration. Current recovery lookup and ambiguity handling remain unchanged. Do not treat 0011 as part of the candidate.
+- Task 4 offline query evidence is complete for reviewed hot paths. Five residual scan risks remain explicit: qualifying visible-comment history, dynamic 72-hour discussion-candidate eligibility, broad held-job recovery, pending public-action submission markers, and pending usage-reservation recovery. No unsafe early LIMIT or unproven index adopted.
+- Account-wide Phase 2 remains blocked in fail-closed design mode. The billing-matched D1 Insights databases endpoint has no documented maximum reporting delay, and repository config inventory cannot prove every account consumer is covered. Do not invent a blind-tail reserve or add per-heartbeat Cloudflare requests. No live Cloudflare/D1/KV, Worker/Workflow, production or public Moltbook operation.
+- PR #1587 remains draft, open, unmerged and undeployed. Current source/test proof is for `97c73db9b2236b524f339ea09624b45cf3cc3265`; subsequent documentation-only updates do not change the tested source.
+
+
+## 2026-12-29T23:36:00Z UTC — current D1 work checkpoint
+
+- PR #1587 is the only open PR in the repository. It remains draft, open, unmerged and undeployed. Current branch head is documentation-only after the fully tested source/test head `97c73db9b2236b524f339ea09624b45cf3cc3265`.
+- Exact tested head `97c73db9b2236b524f339ea09624b45cf3cc3265`: Source CI 2,612/2,612 passed; exact-SHA acceptance proof, repeatable production build/archive, production dry-run upload, isolated D1/KV dry-run, fast PR feedback, offline verification, first-pass writing and offline CPU profile all passed.
+- The temporary candidate migration 0011 and its index-dependent test were removed. No D1 migration is in the PR diff. The existing pending usage-reservation lookup is unchanged; no live D1 state distribution or query-level cost evidence justified the index.
+- The five residual D1 scan risks are now recorded explicitly: newest-10 visible-comment qualification, dynamic 72-hour discussion-candidate selection, broad held-job recovery, pending public-action submission markers, and pending usage-reservation recovery by job/bucket across UTC days. No unsafe early cap or index adopted.
+- Audited every `.first()` query in the three metered repositories. Current calls are single-row via primary/unique key, explicit LIMIT 1, aggregate shape or single-row RETURNING. The adapter's internal `.all()` materialises only one row or one aggregate row at current call sites; no source change required. Future `.first()` calls must remain demonstrably single-row. Evidence: `docs/evidence/2026-12-29-d1-first-metadata-adapter-callsite-audit.md`.
+- Phase 2 remains fail-closed: the D1 Insights endpoint is authoritative for account totals but has a delayed tail with no published maximum or ingestion watermark; the repository's offline evaluator is not wired to a live account feed. No Cloudflare call, D1/KV operation, Worker/Workflow operation, deployment, production diagnostic or public Moltbook action.
+
+
+## 2026-12-29T23:38:00Z UTC — remove migration-blocked RSS optimization from release candidate
+
+- Final release-workflow review found that `.github/workflows/deploy-live-release.yml` explicitly rejects any PR merge that changes files under `migrations/`; the gate requires separate migration review and must not be bypassed.
+- Removed the candidate-only RSS partial-index query and its index-dependent test from PR #1587, and deleted `migrations/0010_rusty_self_rss_context_index.sql`. The existing generic cached RSS query remains. Other validated research selector and D1 metering changes are unchanged.
+- This keeps the consolidated Worker candidate compatible with the existing no-production-D1-change release gate. It intentionally drops the optional RSS scan optimisation; its local SQLite benefit is not worth bypassing the migration gate.
+- Exact new source head awaits full CI, repeatable build/archive and isolated dry-runs. Do not merge or deploy until those checks pass and the controlled release workflow confirms its remaining live safeguards.
+- Phase 2 account-wide D1 governor remains a separate fail-closed design; it is not claimed as implemented by this Phase 1 candidate. No Cloudflare/D1/KV or Moltbook operation was performed during this edit.

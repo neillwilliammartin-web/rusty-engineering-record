@@ -17,6 +17,24 @@ test('Workflow-required Cron path starts the Workflow without a second PostHog r
     });
     const env = {
       RUSTY_WORKFLOW_REQUIRED: 'true',
+      DB: {
+        prepare(sql) {
+          assert.equal(sql, 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?');
+          return {
+            bind(...values) {
+              assert.deepEqual(values, ['operation_mode', 'singleton']);
+              return {
+                async all() {
+                  return {
+                    results: [{ payload_json: JSON.stringify({ mode: 'online', version: 1 }) }],
+                    meta: { rows_read: 1, rows_written: 0 }
+                  };
+                }
+              };
+            }
+          };
+        }
+      },
       POSTHOG_PROJECT_API_KEY: 'test-project-token',
       RUSTY_RESEARCH_WORKFLOW: {
         async create({ id }) { created.push(id); return { id }; },
@@ -54,9 +72,9 @@ test('Workflow-required Cron path exercises the production-default D1 preflight 
             order.push('d1-bind');
             bindings.push(values);
             return {
-              async first() {
+              async all() {
                 order.push('d1-first');
-                return { payload_json: JSON.stringify({ mode: 'online', version: 7 }) };
+                return { results: [{ payload_json: JSON.stringify({ mode: 'online', version: 7 }) }], meta: { rows_read: 1, rows_written: 0 } };
               }
             };
           }

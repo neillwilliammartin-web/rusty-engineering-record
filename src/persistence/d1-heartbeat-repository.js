@@ -794,7 +794,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async listDueJobs(at,limit=100) {
       const timestamp=iso(at,'now'), bounded=positive(limit,'limit',500);
       const readbackReasonPlaceholders = READBACK_RECOVERY_HELD_JOB_REASONS.map(() => '?').join(',');
-      const result=await all(`SELECT job.payload_json,
+      const eligibleSql = `SELECT job.payload_json,
         EXISTS (
           SELECT 1 FROM rusty_runtime_records AS action_intent
           WHERE action_intent.record_type='action_intent'
@@ -906,14 +906,51 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           OR (job.state='held' AND json_extract(job.payload_json,'$.reason')='stale-action-public-outcome-could-not-be-confirmed')
         )
         AND (COALESCE(json_extract(job.payload_json,'$.kind'),'')<>'follow-agent' OR
-          datetime(COALESCE(json_extract(job.payload_json,'$.payload.followingStateObservedAt'),job.scheduled_at,job.created_at),'+6 hours')>=datetime(?))
-        -- Keep SQL ordering aligned with the composite due index. The bounded result
-        -- is re-ordered in memory so fresh work precedes recovery within each priority band.
-        ORDER BY job.priority ASC,
-          COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,
-      ...READBACK_RECOVERY_HELD_JOB_REASONS,
-      timestamp,timestamp,timestamp,timestamp,timestamp,
-      bounded);
+          datetime(COALESCE(json_extract(job.payload_json,'$.payload.followingStateObservedAt'),job.scheduled_at,job.created_at),'+6 hours')>=datetime(?))`;
+      const recoveryReasonPlaceholders = RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',');
+      const recoveryPredicate = `(
+        EXISTS (
+          SELECT 1 FROM rusty_runtime_records AS recovery_intent
+          WHERE recovery_intent.record_type='action_intent'
+            AND recovery_intent.parent_id=job.record_id
+        )
+        OR json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery'
+        OR json_extract(job.payload_json,'$.reason') IN (${recoveryReasonPlaceholders})
+      )`;
+      const dueOrder = `ORDER BY job.priority ASC,
+        COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`;
+      const commonValues = [
+        ...READBACK_RECOVERY_HELD_JOB_REASONS,
+        timestamp,timestamp,timestamp,timestamp,timestamp
+      ];
+      // Select fresh work first within each priority band using the existing due index.
+      // Query only enough recovery rows to fill the limit, except when a higher-priority
+      // recovery could outrank a full fresh lane. Same-priority fresh work stays first.
+      const freshRows = await all(
+        `${eligibleSql} AND NOT ${recoveryPredicate} ${dueOrder}`,
+        ...commonValues, ...RECOVERABLE_HELD_JOB_REASONS, bounded
+      );
+      let recoveryRows = [];
+      if (freshRows.length < bounded) {
+        // A higher-priority recovery can displace a lower-priority fresh row,
+        // so the recovery lane must be bounded by the full requested limit.
+        // The final merge/slice removes same-priority or lower-priority overfetch.
+        recoveryRows = await all(
+          `${eligibleSql} AND ${recoveryPredicate} ${dueOrder}`,
+          ...commonValues, ...RECOVERABLE_HELD_JOB_REASONS, bounded
+        );
+      } else {
+        // Fresh work is full, but a higher-priority recovery must still outrank
+        // lower-priority fresh work. Same-priority fresh remains ahead of recovery.
+        const lastFreshPriority = Number(parse(freshRows[freshRows.length - 1])?.priority);
+        if (lastFreshPriority > 1) {
+          recoveryRows = await all(
+            `${eligibleSql} AND ${recoveryPredicate} AND job.priority < ? ${dueOrder}`,
+            ...commonValues, ...RECOVERABLE_HELD_JOB_REASONS, lastFreshPriority, bounded
+          );
+        }
+      }
+      const result = [...freshRows, ...recoveryRows];
       const jobs = result.map(row => {
         const job = parse(row);
         const hasActionIntent = row.has_action_intent === true || Number(row.has_action_intent) === 1;
@@ -938,7 +975,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         if (left.job.id > right.job.id) return 1;
         return 0;
       });
-      return jobs.map(item => item.job);
+      return jobs.slice(0, bounded).map(item => item.job);
     },
     savePublicActionIntent, recordPublicOutcome,
     async savePublicActionPreparation(actionId, preparedAt, usageReservationId = null) {
@@ -1932,9 +1969,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const value={...clone(ideaUse),id,cardId,postSlotKey:slot,theme,selectedAt,status:'reserved'};
       const existing=await get('idea_use',id);
       if (existing) { if(same(existing,value)) return clone(existing); throw new Error('idea use ID conflict'); }
-      const byCard=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=?','idea_use',cardId);
+      const byCard=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','idea_use',cardId);
       if(byCard) throw new Error('idea card already used');
-      const bySlot=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND tertiary_key=?','idea_use',slot);
+      const bySlot=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND tertiary_key=? LIMIT 1','idea_use',slot);
       if(bySlot) throw new Error('post slot already has an idea');
       await insert('idea_use',id,value,{secondaryKey:cardId,tertiaryKey:slot,createdAt:selectedAt});
       const saved=await get('idea_use',id);
@@ -1955,7 +1992,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         if(!Number.isFinite(metrics[key]) || metrics[key]<0) throw new RangeError('performance metrics must be non-negative numbers');
         clean[key]=metrics[key];
       }
-      const useRow=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=?','idea_use',cardId);
+      const useRow=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','idea_use',cardId);
       if(!useRow) throw new Error('idea use not found');
       const use=parse(useRow);
       const existing=await get('idea_performance',postId);
@@ -1983,7 +2020,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       for(const field of ['openingKey','structureKey','mechanismKey','premiseKey']) text(draft?.[field],`draft.${field}`);
       if(draft.status!=='ready') throw new TypeError('only a ready draft can be saved');
       if(draft.claimType!=='satire_or_opinion') throw new TypeError('draft claim type must be satire or opinion');
-      const bySlot=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=?','post_draft',slot);
+      const bySlot=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','post_draft',slot);
       if(bySlot) {
         const existing=parse(bySlot);
         if(existing.cardId===cardId && existing.text===body) return clone(existing);
@@ -1998,7 +2035,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async getPostDraftBySlot(postSlotKey) {
       const slot=text(postSlotKey,'postSlotKey');
-      const row=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=?','post_draft',slot);
+      const row=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','post_draft',slot);
       return clone(parse(row));
     },
     async listPostDraftHistory(limit=100) { return rows('post_draft','created_at DESC,record_id DESC',positive(limit,'limit',5000)); },

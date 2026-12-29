@@ -23,9 +23,12 @@ function fakeD1() {
               throw new Error('unexpected D1 operation-mode key in offline benchmark');
             }
             return {
-              async first() {
+              async all() {
                 reads += 1;
-                return onlineState;
+                return {
+                  results: [onlineState],
+                  meta: { rows_read: 1, rows_written: 0 }
+                };
               }
             };
           }

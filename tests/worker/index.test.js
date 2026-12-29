@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { createWorker, createReleaseRuntime, readOperationModePreflight } from '../../src/worker/index.js';
 import { OFFICIAL_CRON } from '../../src/worker/scheduled-handler.js';
+import { createD1UsageMeter } from '../../src/persistence/d1-usage-meter.js';
 
 function d1Row(payload) {
   const calls = [];
@@ -12,7 +13,7 @@ function d1Row(payload) {
         calls.push(sql);
         return { bind(...values) {
           calls.push(values);
-          return { async first() { return { payload_json: JSON.stringify(payload) }; } };
+          return { async all() { return { results: [{ payload_json: JSON.stringify(payload) }], meta: { rows_read: 1, rows_written: 0 } }; } };
         } };
       }
     }
@@ -117,7 +118,7 @@ test('unreadable or missing operation-mode state holds the invocation without de
   assert.equal(unavailable.result.action, 'wait-for-operation-mode');
   assert.equal(unavailable.result.operationMode, 'online');
   const missing = await readOperationModePreflight({
-    env: { DB: { prepare() { return { bind() { return { async first() { return null; } }; } }; } } }
+    env: { DB: { prepare() { return { bind() { return { async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; } }; } }; } } }
   });
   assert.equal(missing.skip, true);
   assert.equal(missing.result.operationMode, 'online');
@@ -128,7 +129,7 @@ test('an explicit Cloudflare D1 daily row-read limit puts Rusty OFFLINE until UT
     DB: {
       prepare() {
         return { bind() {
-          return { async first() {
+          return { async all() {
             throw Object.assign(
               new Error("Your account has exceeded D1's free tier daily row read limit."),
               { code: 7500 }
@@ -162,7 +163,7 @@ test('preflight recognises a D1 daily read limit nested inside multiple error ca
   const env = {
     DB: {
       prepare() {
-        return { bind() { return { async first() { throw root; } }; } };
+        return { bind() { return { async all() { throw root; } }; } };
       }
     }
   };
@@ -180,7 +181,7 @@ test('a transient D1 read error still holds preflight without declaring OFFLINE'
     DB: {
       prepare() {
         return { bind() {
-          return { async first() { throw new Error('temporary D1 read interruption'); } };
+          return { async all() { throw new Error('temporary D1 read interruption'); } };
         } };
       }
     }
@@ -244,7 +245,7 @@ test('an explicit D1 daily row-write limit stops this wake and keeps Rusty ONLIN
     DB: {
       prepare() {
         return { bind() {
-          return { async first() {
+          return { async all() {
             throw new Error("Your account has exceeded D1's free tier daily row write limit.");
           } };
         } };
@@ -269,7 +270,7 @@ test('generic D1 error 7500 does not create a false resource lock', async () => 
     DB: {
       prepare() {
         return { bind() {
-          return { async first() {
+          return { async all() {
             throw Object.assign(new Error('D1_ERROR: Network connection lost.'), { code: 7500 });
           } };
         } };
@@ -319,3 +320,22 @@ test('legacy scheduled path lazily sends exactly one best-effort PostHog summary
   }
 });
 
+
+test('operation-mode preflight records its D1 read in the shared usage meter', async () => {
+  const usageMeter = createD1UsageMeter();
+  const result = await readOperationModePreflight({
+    env: d1Row({ mode: 'online', version: 1 }),
+    now: Date.parse('2026-12-29T20:15:00.000Z'),
+    d1UsageMeter: usageMeter
+  });
+
+  assert.equal(result, null);
+  assert.deepEqual(usageMeter.snapshot(), {
+    version: 1,
+    rowsRead: 1,
+    rowsWritten: 0,
+    queryCount: 1,
+    unknownMetadataCount: 0,
+    status: 'complete'
+  });
+});

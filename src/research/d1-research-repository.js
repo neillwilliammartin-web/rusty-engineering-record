@@ -1,4 +1,5 @@
 import { MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS } from '../domain/research-work-unit-limits.js';
+import { INITIAL_DISCUSSION_PROMPT_VERSION } from './discussion-candidate-policy.js';
 function assertDatabase(db) {
   if (!db || typeof db.prepare !== 'function') throw new TypeError('Cloudflare D1 binding is required');
 }
@@ -368,6 +369,10 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
            created_at
          FROM rusty_research_records
          WHERE kind = 'discussion-candidate'
+           -- Candidate rows are saved at or after their source/first-discovered time.
+           -- This indexed necessary condition bounds the history scan to the freshness window;
+           -- the JSON timestamp check below remains the authoritative eligibility rule.
+           AND created_at >= ?
            AND julianday(CASE
              WHEN julianday(json_extract(payload_json, '$.sourceCreatedAt')) IS NOT NULL
                THEN json_extract(payload_json, '$.sourceCreatedAt')
@@ -441,7 +446,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
              ELSE COALESCE(julianday(created_at), 0) END ASC,
            id COLLATE BINARY ASC
          LIMIT ?`,
-        freshnessCutoffIso, 'rusty-final-v5-edge-aligned-first-pass-2026-12-19',
+        freshnessCutoffIso, freshnessCutoffIso, INITIAL_DISCUSSION_PROMPT_VERSION,
         nowIso, nowIso, nowIso, completedKeysJson, recentCommunityHistory.length > 0 ? 12 : 1
       );
       if (!candidateRows.length) return null;

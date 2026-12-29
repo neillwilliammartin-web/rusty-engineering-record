@@ -20,7 +20,8 @@ function sqliteD1() {
     'migrations/0005_post_slot_day_index.sql',
     'migrations/0006_error_event_classifications.sql',
     'migrations/0007_daily_read_efficiency.sql',
-    'migrations/0008_remaining_heartbeat_read_paths.sql'
+    'migrations/0008_remaining_heartbeat_read_paths.sql',
+    'migrations/0009_error_classification_public_readback_fix.sql',
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   return {
     database,
@@ -64,6 +65,25 @@ function fixture() {
   const repository = createD1HeartbeatRepository(db, { limits, clock: () => current });
   return { db, ...db, repository: assertD1HeartbeatRepository(repository), limits, setNow(value) { current = value; } };
 }
+function captureQueries(db) {
+  const queries = [];
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = sql => {
+    const statement = originalPrepare(sql);
+    let values = [];
+    return {
+      bind(...args) { values = args; statement.bind(...args); return this; },
+      async first() { queries.push({ sql, values: [...values] }); return statement.first(); },
+      async all() { queries.push({ sql, values: [...values] }); return statement.all(); },
+      async run() { queries.push({ sql, values: [...values] }); return statement.run(); }
+    };
+  };
+  return queries;
+}
+function explainPlan(database, query) {
+  return database.prepare('EXPLAIN QUERY PLAN ' + query.sql).all(...query.values)
+    .map(row => row.detail).join('\n');
+}
 function job(id, kind = 'ordinary-comment', priority = 2) {
   return createJob({
     id, idempotencyKey: `key-${id}`, priority, reason: `reason ${id}`, kind,
@@ -95,8 +115,55 @@ test('durable research candidate lookup reads exact source creation evidence by 
 });
 
 
-test('due job query uses the existing composite due index', async () => {
+test('exact mixed-state due-job selector uses the composite due index without a temporary ordering tree', async () => {
   const f = fixture();
+  const insertJob = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,state,priority,scheduled_at,next_attempt_at,created_at,updated_at,payload_json)
+    VALUES ('job',?,?,?,?,NULL,?,?,?)`);
+  const insertActionRecord = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,parent_id,state,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`);
+  const now = '2026-12-07T12:00:00.000Z';
+  const historicalIds = [];
+  for (let index = 0; index < 2500; index += 1) {
+    const scheduledAt = new Date(Date.parse('2026-12-01T00:00:00.000Z') + index * 1000).toISOString();
+    const record = { ...job(`historical-completed-${index}`, 'ordinary-comment', 4), state: 'completed' };
+    historicalIds.push(record.id);
+    insertJob.run(record.id, 'completed', record.priority, scheduledAt, scheduledAt, scheduledAt, JSON.stringify(record));
+  }
+
+  const expectedIds = [];
+  const addJob = (id, state, kind = 'ordinary-comment', reason = 'due-work', priority = 2) => {
+    const scheduledAt = '2026-12-07T11:00:00.000Z';
+    const record = { ...job(id, kind, priority), state, reason, scheduledAt, createdAt: scheduledAt };
+    insertJob.run(id, state, priority, scheduledAt, scheduledAt, scheduledAt, JSON.stringify(record));
+    expectedIds.push(id);
+    return record;
+  };
+  for (let index = 0; index < 80; index += 1) {
+    addJob(`mixed-queued-${index}`, 'queued', 'ordinary-comment', 'due-work', 1 + index % 3);
+    addJob(`mixed-deferred-${index}`, 'deferred', 'post', 'due-work', 1 + index % 3);
+    addJob(`mixed-held-readback-${index}`, 'held', 'ordinary-comment', 'public-readback-not-confirmed', 1 + index % 3);
+  }
+  for (let index = 0; index < 40; index += 1) {
+    const record = addJob(`mixed-running-intent-${index}`, 'running', 'ordinary-comment');
+    insertActionRecord.run('action_intent', record.id, record.id, 'prepared', record.createdAt, record.createdAt,
+      JSON.stringify({ intent: { id: record.id, idempotencyKey: record.idempotencyKey, kind: record.kind } }));
+  }
+  for (let index = 0; index < 40; index += 1) {
+    const record = addJob(`mixed-running-submission-${index}`, 'running', 'ordinary-comment');
+    insertActionRecord.run('action_submission', record.id, record.id, 'started', record.createdAt, record.createdAt,
+      JSON.stringify({ idempotencyKey: record.idempotencyKey }));
+  }
+  for (let index = 0; index < 40; index += 1) {
+    const record = addJob(`mixed-completed-uncertain-${index}`, 'completed', 'thread-participation');
+    insertActionRecord.run('action_intent', record.id, record.id, 'prepared', record.createdAt, record.createdAt,
+      JSON.stringify({ intent: { id: record.id, idempotencyKey: record.idempotencyKey, kind: record.kind } }));
+    insertActionRecord.run('action_outcome', record.id, record.id, 'uncertain', record.createdAt, record.createdAt,
+      JSON.stringify({ actionId: record.id, idempotencyKey: record.idempotencyKey,
+        resolution: { state: 'uncertain' }, transportOutcome: 'timeout' }));
+  }
+
   const statements = [];
   const originalPrepare = f.db.prepare.bind(f.db);
   f.db.prepare = sql => {
@@ -112,14 +179,141 @@ test('due job query uses the existing composite due index', async () => {
       async run() { return statement.run(); }
     };
   };
-  await f.repository.listDueJobs('2026-12-07T12:00:00.000Z', 10);
-  const query = statements.find(item => item.sql.includes('job.next_attempt_at') &&
+  const dueJobs = await f.repository.listDueJobs(now, 500);
+  assert.equal(dueJobs.length, expectedIds.length,
+    'all eligible mixed-state jobs should be returned while historical completed jobs stay excluded');
+  const priorityFor = id => {
+    if (!/^(?:mixed-queued|mixed-deferred|mixed-held-readback)-/u.test(id)) return 2;
+    const suffix = Number(id.slice(id.lastIndexOf('-') + 1));
+    return 1 + suffix % 3;
+  };
+  const isRecovery = id => id.startsWith('mixed-held-readback-') ||
+    id.startsWith('mixed-running-intent-') || id.startsWith('mixed-completed-uncertain-');
+  const expectedOrder = [...expectedIds].sort((left, right) => {
+    const priority = priorityFor(left) - priorityFor(right);
+    if (priority) return priority;
+    const recovery = Number(isRecovery(left)) - Number(isRecovery(right));
+    if (recovery) return recovery;
+    return left < right ? -1 : left > right ? 1 : 0;
+  });
+  assert.deepEqual(dueJobs.map(item => item.id), expectedOrder,
+    'both lanes must preserve priority, fresh-before-recovery, and stable ID ordering');
+  assert.equal(dueJobs.some(item => historicalIds.includes(item.id)), false);
+
+  const dueQueries = statements.filter(item => item.sql.includes('job.next_attempt_at') &&
     item.sql.includes('FROM rusty_runtime_records AS job'));
-  assert.ok(query, 'the repository should issue its due-job query');
-  const plan = f.database.prepare('EXPLAIN QUERY PLAN ' + query.sql).all(...query.values)
-    .map(row => row.detail).join('\n');
-  assert.match(plan, /idx_rusty_runtime_jobs_priority_due/u);
-  assert.doesNotMatch(plan, /USE TEMP B-TREE FOR ORDER BY/u);
+  assert.equal(dueQueries.length, 2, 'mixed fresh and recovery work should use two bounded lanes');
+  assert.ok(dueQueries[0].sql.includes('AND NOT ('), 'the first bounded query must select only fresh work');
+  assert.ok(dueQueries[1].sql.includes('AND ('), 'the second bounded query must select only recovery work');
+  assert.equal(dueQueries[1].values.at(-1), 500,
+    'the recovery lane must allow higher-priority recoveries to displace fresh rows');
+  for (const query of dueQueries) {
+    assert.ok(query.values.length >= 8, 'all recovery-reason and freshness parameters must be bound');
+    const plan = explainPlan(f.database, query);
+    assert.match(plan, /idx_rusty_runtime_jobs_priority_due/u);
+    assert.doesNotMatch(plan, /USE TEMP B-TREE FOR ORDER BY/u);
+  }
+});
+
+test('due-job limit cannot let an older recovery backlog starve newer fresh work', async () => {
+  const { repository } = fixture();
+  const olderRecovery = [];
+  for (let index = 0; index < 8; index += 1) {
+    const item = createJob({
+      ...job(`older-recovery-${index}`, 'ordinary-comment', 2),
+      state: 'held',
+      reason: 'public-readback-not-confirmed',
+      nextAttemptAt: null,
+      scheduledAt: `2026-12-07T${String(index + 1).padStart(2, '0')}:00:00.000Z`,
+      createdAt: `2026-12-07T${String(index + 1).padStart(2, '0')}:00:00.000Z`
+    });
+    olderRecovery.push(item);
+    await repository.saveJob(item);
+  }
+  const fresh = [];
+  for (let index = 0; index < 2; index += 1) {
+    const item = createJob({
+      ...job(`fresh-after-recovery-backlog-${index}`, 'ordinary-comment', 2),
+      state: 'queued',
+      reason: 'new-community-comment',
+      scheduledAt: `2026-12-07T11:0${index}:00.000Z`,
+      createdAt: `2026-12-07T11:0${index}:00.000Z`
+    });
+    fresh.push(item);
+    await repository.saveJob(item);
+  }
+
+  const due = await repository.listDueJobs('2026-12-07T12:00:00.000Z', 4);
+  assert.deepEqual(
+    due.map(item => item.id),
+    [...fresh.map(item => item.id), ...olderRecovery.slice(0, 2).map(item => item.id)],
+    'fresh work must be selected before an older recovery backlog consumes the bounded result'
+  );
+});
+
+test('due-job underfilled fresh lane cannot hide higher-priority recovery backlog', async () => {
+  const f = fixture();
+  const { repository } = f;
+  const queries = captureQueries(f.db);
+  const recoveries = [0, 1, 2].map(index => createJob({
+    ...job(`priority-one-recovery-${index}`, 'ordinary-comment', 1),
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    nextAttemptAt: null,
+    scheduledAt: `2026-12-07T08:0${index}:00.000Z`,
+    createdAt: `2026-12-07T08:0${index}:00.000Z`
+  }));
+  const fresh = createJob({
+    ...job('priority-two-fresh-underfilled', 'ordinary-comment', 2),
+    state: 'queued',
+    reason: 'new-community-comment',
+    scheduledAt: '2026-12-07T11:00:00.000Z',
+    createdAt: '2026-12-07T11:00:00.000Z'
+  });
+  for (const recovery of recoveries) await repository.saveJob(recovery);
+  await repository.saveJob(fresh);
+
+  const due = await repository.listDueJobs('2026-12-07T12:00:00.000Z', 3);
+  assert.deepEqual(due.map(item => item.id), recoveries.map(item => item.id),
+    'three higher-priority recoveries must fill the limit before lower-priority fresh work');
+  const dueQueries = queries.filter(item => item.sql.includes('FROM rusty_runtime_records AS job') &&
+    item.sql.includes('job.next_attempt_at'));
+  assert.equal(dueQueries.length, 2);
+  assert.equal(dueQueries[0].values.at(-1), 3);
+  assert.equal(dueQueries[1].values.at(-1), 3,
+    'an underfilled fresh lane must still fetch enough higher-priority recovery rows to fill the limit');
+});
+
+test('due-job fresh-first lanes retain higher-priority recovery work', async () => {
+  const f = fixture();
+  const { repository } = f;
+  const queries = captureQueries(f.db);
+  const highPriorityRecovery = createJob({
+    ...job('priority-one-recovery', 'ordinary-comment', 1),
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    nextAttemptAt: null,
+    scheduledAt: '2026-12-07T08:00:00.000Z',
+    createdAt: '2026-12-07T08:00:00.000Z'
+  });
+  const lowerPriorityFresh = createJob({
+    ...job('priority-two-fresh', 'ordinary-comment', 2),
+    state: 'queued',
+    reason: 'new-community-comment',
+    scheduledAt: '2026-12-07T11:00:00.000Z',
+    createdAt: '2026-12-07T11:00:00.000Z'
+  });
+  await repository.saveJob(highPriorityRecovery);
+  await repository.saveJob(lowerPriorityFresh);
+
+  const due = await repository.listDueJobs('2026-12-07T12:00:00.000Z', 1);
+  assert.deepEqual(due.map(item => item.id), [highPriorityRecovery.id],
+    'priority must remain the primary ordering key across the fresh and recovery lanes');
+  const dueQueries = queries.filter(item => item.sql.includes('FROM rusty_runtime_records AS job') &&
+    item.sql.includes('job.next_attempt_at'));
+  assert.equal(dueQueries.length, 2);
+  assert.equal(dueQueries[0].values.at(-1), 1, 'fresh lane is bounded by the requested limit');
+  assert.equal(dueQueries[1].values.at(-1), 1, 'higher-priority recovery lane is bounded by the requested limit');
 });
 
 test('due-job ordering puts fresh work before same-priority saved-intent recovery', async () => {
@@ -2929,3 +3123,81 @@ test('a transient submitted-post count read failure is marked unavailable, never
   assert.equal(repeatedState.postCountReadbackStatusByUtcDate['2026-12-23'], 'unavailable');
   assert.equal(countQueries, 1, 'a failed count read is not retried repeatedly inside the same heartbeat');
 });
+
+test('post-slot and pending-notification windows use their partial composite indexes', async () => {
+  const f = fixture();
+  const insertSlot = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,state,priority,scheduled_at,day_utc,created_at,updated_at,payload_json)
+    VALUES ('post_slot', ?, 'scheduled', 1, ?, ?, ?, ?, ?)`);
+  for (let index = 0; index < 2200; index += 1) {
+    const scheduledAt = new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString();
+    insertSlot.run(`slot-${String(index).padStart(4, '0')}`, scheduledAt, '2026-12-07',
+      scheduledAt, scheduledAt, JSON.stringify({ id: `slot-${index}`, scheduledAt, status: 'pending' }));
+  }
+  const insertJob = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,state,priority,scheduled_at,created_at,updated_at,payload_json)
+    VALUES ('job', ?, 'queued', 1, ?, ?, ?, ?)`);
+  const insertNotification = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,state,created_at,updated_at,payload_json)
+    VALUES ('notification', ?, 'pending', ?, ?, ?)`);
+  for (let index = 0; index < 2500; index += 1) {
+    const receivedAt = new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 1000).toISOString();
+    const replyJobId = index < 100 ? `reply-job-${index}` : null;
+    if (replyJobId) {
+      const linkedJob = {
+        id: replyJobId, kind: 'notification-reply', state: 'queued',
+        createdAt: receivedAt, scheduledAt: receivedAt, priority: 1,
+        reason: 'offline-query-plan-fixture', payload: {}
+      };
+      insertJob.run(replyJobId, receivedAt, receivedAt, receivedAt, JSON.stringify(linkedJob));
+    }
+    insertNotification.run(`notification-${String(index).padStart(4, '0')}`, receivedAt, receivedAt,
+      JSON.stringify({ id: `notification-${index}`, receivedAt, replyJobId }));
+  }
+
+  const statements = captureQueries(f.db);
+  const slots = await f.repository.listPostSlots('2026-12-07');
+  const notifications = await f.repository.listPendingNotificationsWithJobs(100);
+  assert.equal(slots.length, 2000);
+  assert.equal(slots[0].id, 'slot-0');
+  assert.equal(notifications.length, 100);
+  assert.equal(notifications[0].id, 'notification-0');
+  assert.equal(notifications[0].linkedReplyJob?.id, 'reply-job-0');
+
+  const slotQuery = statements.find(item => item.sql.includes("record_type='post_slot'"));
+  const notificationQuery = statements.find(item => item.sql.includes('reply_job.payload_json'));
+  assert.ok(slotQuery, 'post-slot selector should issue its bounded query');
+  assert.ok(notificationQuery, 'pending-notification selector should issue its bounded query');
+  const slotPlan = explainPlan(f.database, slotQuery);
+  const notificationPlan = explainPlan(f.database, notificationQuery);
+  assert.match(slotPlan, /idx_rusty_post_slots_day_schedule/u);
+  assert.doesNotMatch(slotPlan, /USE TEMP B-TREE FOR ORDER BY/u);
+  assert.match(notificationPlan, /idx_rusty_runtime_pending_notifications/u);
+  assert.match(notificationPlan, /SEARCH reply_job/u);
+  assert.doesNotMatch(notificationPlan, /USE TEMP B-TREE FOR ORDER BY/u);
+});
+
+test('daily budget snapshot uses the day-scoped usage-reservation index', async () => {
+  const f = fixture();
+  const insert = f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
+  for (let index = 0; index < 3000; index += 1) {
+    const dayUtc = index < 1500 ? '2026-12-07' : '2026-12-06';
+    const createdAt = new Date(Date.parse(dayUtc + 'T12:00:00.000Z') + index * 10).toISOString();
+    insert.run(`usage-fixture-${index}`, 'aiNeurons', JSON.stringify(['aiNeurons']),
+      1, 1, `ai-writing:fixture-${index}`, dayUtc, 'settled', createdAt, createdAt, 'measured');
+  }
+  const statements = captureQueries(f.db);
+  const snapshots = await f.repository.getBudgetSnapshots('2026-12-07T23:00:00.000Z');
+  const query = statements.find(item => item.sql.includes('json_each(chain_json)') &&
+    item.sql.includes('FROM rusty_usage_reservations'));
+  assert.ok(query, 'daily budget snapshot should issue one aggregated day-scoped query');
+  assert.equal(snapshots.aiNeurons.used, 1500);
+  assert.equal(snapshots.aiNeurons.publiclyVisible, 1500);
+  const plan = explainPlan(f.database, query);
+  assert.match(plan, /idx_rusty_usage_day_(?:status|bucket_status)/u);
+  assert.doesNotMatch(plan, /SCAN rusty_usage_reservations(?! USING INDEX)/u);
+});
+
+

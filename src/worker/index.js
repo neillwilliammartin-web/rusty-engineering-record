@@ -1,11 +1,14 @@
 import { createScheduledHandler } from './scheduled-handler.js';
 import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, isAccountWideD1ReadLock } from '../application/operation-mode.js';
+import { createD1UsageMeter, createMeteredD1Database } from '../persistence/d1-usage-meter.js';
 
-export async function createReleaseRuntime(env, { runtimeFactory, workProfile = 'all' } = {}) {
+export async function createReleaseRuntime(env, { runtimeFactory, workProfile = 'all', d1UsageMeter = null } = {}) {
   const factory = runtimeFactory ??
     (await import('./runtime-factory.js')).createRustyWorkerRuntime;
-  return factory(env, { enforceEditorialScore: true, workProfile });
+  const options = { enforceEditorialScore: true, workProfile };
+  if (d1UsageMeter) Object.defineProperty(options, 'd1UsageMeter', { value: d1UsageMeter, enumerable: false });
+  return factory(env, options);
 }
 
 function nextUtcMidnight(nowMs) {
@@ -112,13 +115,15 @@ function unavailablePreflight(reason, errorCode = 'RST-DB-002', errorDescription
   };
 }
 
-export async function readOperationModePreflight({ env, now = Date.now() } = {}) {
+export async function readOperationModePreflight({ env, now = Date.now(), d1UsageMeter = null } = {}) {
   const nowMs = typeof now === 'number' ? now : Date.parse(now);
   if (!Number.isFinite(nowMs)) return null;
   const db = env?.DB;
   if (!db || typeof db.prepare !== 'function') return unavailablePreflight('operation-mode-preflight-database-unavailable', 'RST-CFG-001', 'A required Rusty setting or connection is missing or wrong.');
+  const usageMeter = d1UsageMeter ?? createD1UsageMeter();
   try {
-    const row = await db.prepare(
+    const meteredDb = createMeteredD1Database(db, usageMeter);
+    const row = await meteredDb.prepare(
       'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
     ).bind('operation_mode', 'singleton').first();
     if (!row?.payload_json) return unavailablePreflight('operation-mode-state-not-found');
