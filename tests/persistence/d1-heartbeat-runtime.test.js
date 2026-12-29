@@ -704,6 +704,7 @@ test('stale recovery ignores historical held uncertainty and isolates terminal c
   }, current.id, 1);
 
   clock.advanceBy(61_000);
+  clock.advanceBy(120_000);
   const recovered = await runtime.recoverStaleRun(clock.now());
 
   assert.equal(recovered.released, true, JSON.stringify(recovered));
@@ -2943,6 +2944,7 @@ test('stale recovery settles an uncertain community reservation when its saved o
   const runtime = createD1HeartbeatRuntime({
     db: createD1(), limits: limits(), clock, platform: createFakePlatform(), communityActions
   });
+    await runtime.repository.acquireHeartbeatLease('visible-outcome-uncertain-reservation-run', clock.now(), 60000);
   const job = createJob({
     id: 'visible-outcome-uncertain-community-reservation',
     idempotencyKey: 'visible-outcome-uncertain-community-reservation-key',
@@ -2985,7 +2987,6 @@ test('stale recovery settles an uncertain community reservation when its saved o
   assert.equal(await runtime.repository.updateJob({
     ...job, state: 'held', reason: 'stale-action-public-outcome-could-not-be-confirmed'
   }), true);
-  await runtime.repository.acquireHeartbeatLease('visible-outcome-uncertain-reservation-run', clock.now(), 60000);
   clock.advanceBy(120000);
 
   const recovered = await runtime.recoverStaleRun(clock.now());
@@ -3021,6 +3022,7 @@ test('stale recovery holds legacy visible flags without exact public listing evi
   const runtime = createD1HeartbeatRuntime({
     db: createD1(), limits: limits(), clock, platform: createFakePlatform(), communityActions
   });
+    await runtime.repository.acquireHeartbeatLease('legacy-visible-without-badge-run', clock.now(), 60000);
   const job = createJob({
     id: 'legacy-visible-without-badge-proof',
     idempotencyKey: 'legacy-visible-without-badge-proof-key',
@@ -3046,7 +3048,6 @@ test('stale recovery holds legacy visible flags without exact public listing evi
     resolution: { state: 'visible', retryable: false, reason: 'legacy-public-readback-confirmed' }
   });
   assert.equal(await runtime.repository.updateJob({ ...job, state: 'completed' }), true);
-  await runtime.repository.acquireHeartbeatLease('legacy-visible-without-badge-run', clock.now(), 60000);
   clock.advanceBy(120000);
 
   const recovered = await runtime.recoverStaleRun(clock.now());
@@ -3087,6 +3088,7 @@ test('stale recovery reconciles an exact rendered public comment card without a 
   const runtime = createD1HeartbeatRuntime({
     db: createD1(), limits: limits(), clock, platform: createFakePlatform(), communityActions
   });
+    await runtime.repository.acquireHeartbeatLease('stale-comment-visible-without-badge-run', clock.now(), 60000);
   const job = createJob({
     id: 'stale-comment-visible-without-badge',
     idempotencyKey: 'stale-comment-visible-without-badge-key',
@@ -3112,7 +3114,6 @@ test('stale recovery reconciles an exact rendered public comment card without a 
     resolution: { state: 'uncertain', retryable: false, reason: 'legacy-public-readback-uncertain' }
   });
   assert.equal(await runtime.repository.updateJob({ ...job, state: 'held' }), true);
-  await runtime.repository.acquireHeartbeatLease('stale-comment-visible-without-badge-run', clock.now(), 60000);
   clock.advanceBy(120000);
 
   const recovered = await runtime.recoverStaleRun(clock.now());
@@ -3162,6 +3163,7 @@ test('stale recovery persists fresh rendered proof when a legacy visible comment
   const runtime = createD1HeartbeatRuntime({
     db: createD1(), limits: limits(), clock, platform: createFakePlatform(), communityActions
   });
+    await runtime.repository.acquireHeartbeatLease('legacy-visible-comment-fresh-proof-run', clock.now(), 60000);
   const job = createJob({
     id: 'legacy-visible-comment-fresh-proof',
     idempotencyKey: 'legacy-visible-comment-fresh-proof-key',
@@ -3197,7 +3199,6 @@ test('stale recovery persists fresh rendered proof when a legacy visible comment
     resolution: { state: 'visible', retryable: false, reason: 'legacy-public-readback-confirmed' }
   });
   assert.equal(await runtime.repository.updateJob({ ...job, state: 'completed' }), true);
-  await runtime.repository.acquireHeartbeatLease('legacy-visible-comment-fresh-proof-run', clock.now(), 60000);
   clock.advanceBy(120000);
 
   const recovered = await runtime.recoverStaleRun(clock.now());
@@ -3244,6 +3245,7 @@ test('stale recovery accepts an exact page-only public comment card without a gr
   const runtime = createD1HeartbeatRuntime({
     db: createD1(), limits: limits(), clock, platform: createFakePlatform(), communityActions
   });
+    await runtime.repository.acquireHeartbeatLease('page-only-badge-without-thread-run', clock.now(), 60000);
   const job = createJob({
     id: 'page-only-badge-without-thread-listing',
     idempotencyKey: 'page-only-badge-without-thread-listing-key',
@@ -3280,7 +3282,6 @@ test('stale recovery accepts an exact page-only public comment card without a gr
     resolution: { state: 'visible', retryable: false, reason: 'legacy-page-only-badge' }
   });
   assert.equal(await runtime.repository.updateJob({ ...job, state: 'completed' }), true);
-  await runtime.repository.acquireHeartbeatLease('page-only-badge-without-thread-run', clock.now(), 60000);
   clock.advanceBy(120000);
 
   const recovered = await runtime.recoverStaleRun(clock.now());
