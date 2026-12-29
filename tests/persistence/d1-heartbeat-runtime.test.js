@@ -703,6 +703,7 @@ test('stale recovery ignores historical held uncertainty and isolates terminal c
     createdAt: clock.now(), state: 'intent-saved'
   }, current.id, 1);
 
+  clock.advanceBy(61_000);
   const recovered = await runtime.recoverStaleRun(clock.now());
 
   assert.equal(recovered.released, true, JSON.stringify(recovered));
