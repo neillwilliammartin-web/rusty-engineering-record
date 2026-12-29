@@ -19,10 +19,20 @@ export function createD1() {
       return {
         bind(...args) { if (args.length > 100) throw new Error('D1_ERROR: too many SQL variables'); values = args; return this; },
         async first() { return database.prepare(sql).get(...values) ?? null; },
-        async all() { return { results: database.prepare(sql).all(...values) }; },
+        async all() {
+          const results = database.prepare(sql).all(...values);
+          return { results, meta: { rows_read: results.length, rows_written: 0 } };
+        },
         async run() {
           const result = database.prepare(sql).run(...values);
-          return { meta: { changes: Number(result.changes) } };
+          const changes = Number(result.changes);
+          return {
+            meta: {
+              changes,
+              rows_read: 0,
+              rows_written: changes
+            }
+          };
         }
       };
     },
