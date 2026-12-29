@@ -206,9 +206,8 @@ test('exact mixed-state due-job selector uses the composite due index without a 
   assert.equal(dueQueries.length, 2, 'mixed fresh and recovery work should use two bounded lanes');
   assert.ok(dueQueries[0].sql.includes('AND NOT ('), 'the first bounded query must select only fresh work');
   assert.ok(dueQueries[1].sql.includes('AND ('), 'the second bounded query must select only recovery work');
-  const freshCount = expectedIds.filter(id => !isRecovery(id)).length;
-  assert.equal(dueQueries[1].values.at(-1), 500 - freshCount,
-    'the recovery query must request only the result slots left after fresh work');
+  assert.equal(dueQueries[1].values.at(-1), 500,
+    'the recovery lane must allow higher-priority recoveries to displace fresh rows');
   for (const query of dueQueries) {
     assert.ok(query.values.length >= 8, 'all recovery-reason and freshness parameters must be bound');
     const plan = explainPlan(f.database, query);
@@ -254,7 +253,9 @@ test('due-job limit cannot let an older recovery backlog starve newer fresh work
 });
 
 test('due-job underfilled fresh lane cannot hide higher-priority recovery backlog', async () => {
-  const { repository } = fixture();
+  const f = fixture();
+  const { repository } = f;
+  const queries = captureQueries(f.db);
   const recoveries = [0, 1, 2].map(index => createJob({
     ...job(`priority-one-recovery-${index}`, 'ordinary-comment', 1),
     state: 'held',
@@ -276,6 +277,12 @@ test('due-job underfilled fresh lane cannot hide higher-priority recovery backlo
   const due = await repository.listDueJobs('2026-12-07T12:00:00.000Z', 3);
   assert.deepEqual(due.map(item => item.id), recoveries.map(item => item.id),
     'three higher-priority recoveries must fill the limit before lower-priority fresh work');
+  const dueQueries = queries.filter(item => item.sql.includes('FROM rusty_runtime_records AS job') &&
+    item.sql.includes('job.next_attempt_at'));
+  assert.equal(dueQueries.length, 2);
+  assert.equal(dueQueries[0].values.at(-1), 3);
+  assert.equal(dueQueries[1].values.at(-1), 3,
+    'an underfilled fresh lane must still fetch enough higher-priority recovery rows to fill the limit');
 });
 
 test('due-job fresh-first lanes retain higher-priority recovery work', async () => {
