@@ -2321,3 +2321,14 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - **Important limitation:** the meter measures only the D1 database bound to Rusty's Worker. A second account D1 database contributes to the account-wide Free ceiling and remains unmeasured. Do not claim these figures are account-wide.
 - **Next task:** complete Task 4 in the plan: offline SQLite fixtures and EXPLAIN QUERY PLAN evidence for high-volume bounded runtime/research queries; reject accidental unbounded history scans while preserving exact result ordering. Do not add migrations or production data access.
 - **Not complete:** the daily pacing governor is not implemented. Phase 1 is measurement groundwork; Phase 2 must separately design a concurrency-safe UTC-day allocation/reservation controller after query-cost evidence and second-database allocation evidence are available. Do not claim no-hold/24-hour pacing is solved yet.
+
+
+## 2026-12-29T22:15:00Z — sparse open-job scan benchmark recorded
+
+- Re-read the current `listOpenJobs(500)` implementation, the 0003 runtime table definition, 0007 job index and current recoverable-reason ordering list before benchmarking.
+- Added `docs/evidence/2026-12-29-open-job-selector-sparse-eligibility-benchmark.md` at commit `6372d621b94f8f16e4388008561194cb80a1c83c`.
+- Exact current SQL returned the same 500 queued jobs in both fixtures, but local SQLite work was 1,314,629 VM instructions for 100,000 jobs with only the final 500 eligible, versus 21,129 for 500 all-eligible jobs (about 62.2x).
+- The existing priority/due index was used, but it includes all job states; the result LIMIT did not cap records examined. A local partial-index experiment was not selected by the unchanged OR query and could not be forced (`no query solution`). No migration or source change was made.
+- This is synthetic SQLite evidence only, not D1 rows_read or a production cost forecast. The sparse fixture is adversarial, not a claim about live state distribution.
+- **Task 4 remains incomplete.** Next: compare an exact-semantics branch-split query and/or a persisted eligibility projection against both sparse and dense fixtures, including uncertain public-action readback cases. Do not add a migration unless equivalence and material scan reduction are proven.
+- No Cloudflare/D1/KV, Worker/Workflow, production or Moltbook activity occurred.
