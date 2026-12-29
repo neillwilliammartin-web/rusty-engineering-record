@@ -1025,10 +1025,10 @@ export function buildHeartbeatReport({
   const confirmed = (event) => isPubliclyVisibleAction(event) && (
     requiresPublicVerification(event) || actionKind('follow-agent')(event)
   );
-  // Badge verification is independent of publication and readback status.
-  // Count every attempted comment/reply without complete rendered badge proof;
-  // exact public listing and held status are tracked by separate metrics.
-  const notVerified = (event) => attempted(event) &&
+  // This diagnostic counts only publicly visible comments whose rendered
+  // green-badge proof is incomplete. Unlisted attempts remain in the separate
+  // not-visible metric and must not be described as visible-but-unverified.
+  const notVerified = (event) => attempted(event) && isPubliclyVisibleAction(event) &&
     requiresPublicVerification(event) && !verificationConfirmed(event);
   const researchProfileEvents = normalizedEvents.filter(event =>
     ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type));
