@@ -1,3 +1,13 @@
+## 2026-12-29T22:07:21.698Z UTC — research query scan-bound evidence added; no runtime changes
+
+- PR #1587 branch head: c7349dae24bc53686585fd2798629abfa47ac00d. New docs-only evidence: docs/evidence/2026-12-29-research-query-scan-bound-review.md; file read-back verified.
+- Offline synthetic SQLite EXPLAIN confirms the composite research index serves bounded recent joined-conversation and four discovery-history windows, plus the indexed 72-hour discussion-candidate range.
+- Remaining query-cost gap: the 72-hour candidate range has no hard row-count ceiling; LIMIT 12 caps returned candidates only. No rewrite made because early limiting may change candidate selection.
+- PR #1587 remains open/draft/unmerged/undeployed. Task 4 remains partial; no live D1 rows_read or daily governor claim. Documentation-only commit; no CI result claimed.
+- No runtime/schema/migration/production configuration, Cloudflare resources or public Moltbook activity changed.
+
+---
+
 ## 2026-12-29T22:05:35.375Z UTC — PR #1587 query-cost evidence added; no runtime changes
 
 - PR #1587 branch head is now e6495483baab39b7db91226796150c510fac8772. This is a documentation-only commit adding docs/evidence/2026-12-29-list-open-jobs-query-cost.md.
