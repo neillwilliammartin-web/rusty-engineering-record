@@ -1,3 +1,11 @@
+## 2026-12-29T00:01:53.140Z UTC — pre-change audit: final report-text expectation
+
+- Latest offline CPU profile run `52413266411` has one remaining failure in `tests/unit/heartbeat-reporting.test.js`: the visible-comment/no-badge scenario still expects formatted text `comment actions not verified: 0`.
+- The report now correctly counts that published-but-unverified comment as one unverified badge result, while keeping the action publicly visible and the heartbeat PASS. Change only the stale formatted-text expectation to `1`; do not change publication classification, hold status, or challenge metrics.
+- No production resource or public action changed.
+
+---
+
 ## 2026-12-29T00:01:46.129Z UTC — post-fix audit: missing-readback and badge metrics separated correctly
 
 - Corrective source commit: `6653ec50a8afec13c1b97218d86d092a15d75c95`, following pre-fix audit `0b71346a3643c1a4bf11d5d325b522994e2da1f0`.
