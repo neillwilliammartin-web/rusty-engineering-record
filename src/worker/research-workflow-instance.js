@@ -181,10 +181,14 @@ export function createWorkflowNotificationSyncSummary({
   replyOutcome
 } = {}) {
   const available = notificationOutcome?.status === 'pending-cursor-commit';
+  // replyWorkPendingCount is captured before eligibility/expiry filtering. Once
+  // the selector returns empty, those old notifications are not durable reply
+  // work and must not block independent public actions.
+  const replySelectionCompletedEmpty = replyOutcome?.status === 'empty';
   const durableBacklogAvailable =
     (typeof replyOutcome?.jobId === 'string' && replyOutcome.jobId.trim().length > 0) ||
     (Array.isArray(replyOutcome?.jobIds) && replyOutcome.jobIds.length > 0) ||
-    (Number.isInteger(postQueueOutcome?.replyWorkPendingCount) &&
+    (!replySelectionCompletedEmpty && Number.isInteger(postQueueOutcome?.replyWorkPendingCount) &&
       postQueueOutcome.replyWorkPendingCount > 0);
   return Object.freeze({ available, durableBacklogAvailable });
 }
@@ -1267,6 +1271,13 @@ async function runResearchWorkflowWork({
     postQueuePostsProcessed: postQueueOutcome.postsProcessed,
     replyWorkPendingCount: postQueueOutcome.replyWorkPendingCount ?? 0,
     notificationReplyStatus: replyOutcome.status,
+    notificationReplySelectedCount: Number.isSafeInteger(replySelectionOutcome.selectedCount)
+      ? replySelectionOutcome.selectedCount : null,
+    notificationReplyExpiredCount: Number.isSafeInteger(replySelectionOutcome.expiredNotificationCount)
+      ? replySelectionOutcome.expiredNotificationCount : 0,
+    notificationReplyExpiryWarnings: Array.isArray(replySelectionOutcome.expiryWarnings)
+      ? replySelectionOutcome.expiryWarnings.filter(value => typeof value === 'string' && /^[a-z][a-z0-9-]{0,79}$/u.test(value)).slice(0, 5)
+      : [],
     notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
     notificationDeferredWorkUnits,
     notificationLaneDeferredReason,
@@ -1632,7 +1643,7 @@ export function workflowHeartbeatReportStatus(result, envelope, completionStatus
     statuses.some(workflowStatusNeedsHold) ||
     recoveryEvidenceHeld ||
     postSchedulingNeedsHold ||
-    Number(result?.replyWorkPendingCount ?? 0) > 0 ||
+    (!result?.notificationReplyStatus && Number(result?.replyWorkPendingCount ?? 0) > 0) ||
     completionStatus === 'pending-research' ||
     completionStatus === 'failed';
   return held ? 'completed-with-holds' : 'completed';
@@ -1688,7 +1699,10 @@ function workflowPendingWork(result, envelope, reportStatus) {
         ' after readback; the original submission will not be repeated.');
     }
   }
-  if (Number(result?.replyWorkPendingCount ?? 0) > 0) {
+  // Older Workflow summaries may not include a selector status. Keep their
+  // conservative count fallback, but do not call pre-expiry scan counts pending
+  // after the selector has authoritatively returned empty.
+  if (!result?.notificationReplyStatus && Number(result?.replyWorkPendingCount ?? 0) > 0) {
     pending.push(String(result.replyWorkPendingCount) + ' saved notification reply item(s) remain pending.');
   }
   if (!pending.length && reportStatus === 'completed-with-holds') {
@@ -1962,6 +1976,15 @@ async function runWorkflowHeartbeatReportStep({
         ? result.notificationReplyDraftAccepted : null,
       notificationReplyJobsPersisted: Number.isSafeInteger(result?.notificationReplyJobsPersisted)
         ? result.notificationReplyJobsPersisted : null,
+      notificationReplyStatus: typeof result?.notificationReplyStatus === 'string'
+        ? result.notificationReplyStatus.slice(0, 64) : 'not-recorded',
+      notificationReplySelectedCount: Number.isSafeInteger(result?.notificationReplySelectedCount)
+        ? result.notificationReplySelectedCount : null,
+      notificationReplyExpiredCount: Number.isSafeInteger(result?.notificationReplyExpiredCount)
+        ? result.notificationReplyExpiredCount : null,
+      notificationReplyExpiryWarnings: Array.isArray(result?.notificationReplyExpiryWarnings)
+        ? result.notificationReplyExpiryWarnings.filter(value => typeof value === 'string' && /^[a-z][a-z0-9-]{0,79}$/u.test(value)).slice(0, 5)
+        : [],
       notificationReplyJobId: typeof result?.notificationReplyJobId === 'string' ? result.notificationReplyJobId : null,
       homeActivityStatus: typeof result?.homeActivityStatus === 'string' ? result.homeActivityStatus.slice(0, 64) : 'not-recorded',
       homeActivityPostsAvailable: Number.isSafeInteger(result?.homeActivityPostsAvailable)
