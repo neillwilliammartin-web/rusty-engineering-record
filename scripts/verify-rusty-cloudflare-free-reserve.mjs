@@ -19,7 +19,7 @@ export async function withConsoleInfoOnStderr(callback, stderr = process.stderr)
     const line = args.map(value =>
       typeof value === 'string' ? value : JSON.stringify(value)
     ).join(' ');
-    stderr.write(line + '\\n');
+    stderr.write(line + '\n');
   };
   try {
     return await callback();
@@ -50,12 +50,12 @@ async function main() {
     withWorkflowResourceVerification(result, workflowActivatedOn),
     null,
     2
-  ) + '\\n');
+  ) + '\n');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch(error => {
-    process.stderr.write(error.message + '\\n');
+    process.stderr.write(error.message + '\n');
     process.exitCode = 1;
   });
 }
