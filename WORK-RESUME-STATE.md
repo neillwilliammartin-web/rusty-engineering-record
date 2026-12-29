@@ -2422,3 +2422,12 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - The second account database still consumes the same account-wide ceiling and must be included in actual usage accounting. The Worker meter currently observes only the bound database; do not assume the other database is idle. Design reconciliation without extra per-heartbeat Cloudflare calls, or fail closed while totals are unknown.
 - Updated docs/superpowers/specs/2026-12-29-rusty-d1-daily-pacing-design.md and CURRENT-STATUS.md. No source logic or migration change, no Cloudflare operation and no production action.
 - Resume next with exact mixed-state listDueJobs query scan-bound evidence, then design account-wide reconciliation under the clarified ownership rule.
+
+
+## 2026-12-29T22:39:45.505Z UTC — exact listDueJobs selector review
+
+- Re-read the exact current SQL and repository regression tests. Confirmed the safety-critical eligibility branches and freshness gates; current performance fixture only checks queued jobs, not mixed recovery populations.
+- Added docs/evidence/2026-12-29-list-due-jobs-exact-query-review.md. It records exact selector shape, existing tests and the required full-query differential fixture matrix. No source/index/migration change.
+- The simplified queued-only VM-step result remains exploratory and is not evidence of full-selector savings.
+- Resume with exact parameterized SQL mixed-state differential benchmarking. Account allocation is clarified: all Cloudflare account resources are for Rusty; full account-wide D1 allowance is Rusty's, but both databases' actual usage must be counted.
+- No Cloudflare/D1/KV, Worker/Workflow, deployment or Moltbook operation.
