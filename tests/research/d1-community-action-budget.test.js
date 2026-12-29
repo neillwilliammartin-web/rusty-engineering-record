@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createD1CommunityActionBudgetRepository } from '../../src/research/d1-community-action-budget.js';
+import { createD1UsageMeter, createMeteredD1Database } from '../../src/persistence/d1-usage-meter.js';
 
 function fakeD1() {
   const rows = new Map();
@@ -190,4 +191,24 @@ test('community action allowance resets at UTC midnight without clearing an unce
   assert.equal(today.buckets.follow.pending, 3);
   assert.equal(today.buckets.follow.remaining, 0);
   assert.equal(db.rows.size, 4, 'midnight changes the daily partition; it does not delete historical reservations');
+});
+
+test('community action budget repository reports D1 usage through the shared meter adapter', async () => {
+  const meter = createD1UsageMeter();
+  const repository = createD1CommunityActionBudgetRepository(createMeteredD1Database(fakeD1(), meter));
+  const reserved = await repository.reserveCommunityAction({
+    idempotencyKey: 'metered-community-action',
+    actionType: 'follow-agent',
+    now
+  });
+
+  assert.equal(reserved.ok, true);
+  assert.deepEqual(meter.snapshot(), {
+    version: 1,
+    rowsRead: 2,
+    rowsWritten: 1,
+    queryCount: 1,
+    unknownMetadataCount: 0,
+    status: 'complete'
+  });
 });
