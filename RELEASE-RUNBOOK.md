@@ -1,3 +1,12 @@
+## 2026-12-29T00:06:31.465Z UTC — post-fix audit: explicit readback diagnostic preserved
+
+- Source correction committed as `f8ea86198021a3729ee942212c108979325008e5` after pre-fix audit `368874ad93b99bef43c4af9b224423b49a37b068`.
+- The badge/readback diagnostic now includes attempted comments/replies when exact public listing exists, an explicit public verification/readback status is present, a public-readback-visible flag is set, the action is explicitly held for readback, or the recorded resolution is visible. It excludes a bare generic confirmation with no public evidence.
+- This is a diagnostic only. Exact public listing still determines publication; unlisted actions remain held/unconfirmed; missing green badges do not change publication or heartbeat PASS/FAIL. The correction preserves test expectations for held unavailable readback, API-only claimed verification, accepted-but-badge-pending replies, and unlisted notification events with an explicit visible resolution.
+- Prior CPU run `52413901193` had 118/120 reporting tests pass; new exact-source CPU and Source CI runs are required. No public write or production operation performed.
+
+---
+
 ## 2026-12-29T00:06:26.645Z UTC — pre-fix audit: restore broad badge-diagnostic count after test contract update
 
 - Current PR #1552 head before correction: `368874ad93b99bef43c4af9b224423b49a37b068`. CPU profile run `52413901193` on source `d62862f8eef618cebad32da00d434abda9bfc029` completed with 118/120 reporting tests passing; two failures were at test lines 1227 and 1323.
