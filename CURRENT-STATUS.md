@@ -1,3 +1,14 @@
+## 2026-12-29T03:39:06Z UTC — CONTROLLED PRODUCTION RELEASE #780 SUCCEEDED
+
+- Merged owner-approved PR #1585 fixed the release reserve verifier's stdout contamination: diagnostic messages now go to stderr, leaving the captured non-D1 reserve report as valid JSON. The exact-head full source suite, fast PR feedback, first-pass writing regression and offline CPU profile passed.
+- Controlled production release workflow run #780 completed successfully. Exact Worker version `d8954bab-473e-4394-a3ce-3926450dbe3f` is confirmed at 100% traffic; the existing Cron remains `15,45 * * * *`.
+- The approved production Workflow resource and version were verified: Workflow ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`; Workflow version `33ca2c2e-e20f-4de2-ac64-d3ed6efe4078`.
+- Release eligibility no longer depends on Rusty's daily D1 rows-read/rows-written allowance. The release performed no D1 row reads/writes or migrations. The non-D1 Free-resource and CPU safeguards, exact source/artifact checks, Workflow inventory, idle guard, Cron, 100%-traffic verification and manual-only emergency rollback remain intact.
+- No deployment success is being used as evidence that the 24-hour D1 runtime problem is solved. Post-release operational validation is PENDING: use only genuine natural heartbeats and existing live reporting to assess public activity and the full-day D1 consumption pattern. No synthetic heartbeat, challenge replay or manual live Worker experiment.
+- The prior release run #779 stopped before staging due to the stdout/JSON parsing bug; no Worker upload or production traffic change occurred in that attempt. The subsequent #780 run is the successful deployment record.
+
+---
+
 ## 2026-12-29T03:34:36.117Z UTC — TEST CORRECTION: capture reserve diagnostics from stderr
 
 - The first full Source CI run after moving reserve-helper diagnostics to stderr passed 2,572/2,573 tests. The only failure was an existing cache-metadata regression that still intercepted console.info; it now correctly intercepts console.error.
