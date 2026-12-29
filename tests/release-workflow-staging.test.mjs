@@ -476,22 +476,84 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
 });
 
 
-test('pre-deployment release CPU acceptance uses the complete natural Cron baseline without waiting for the newly deployed version', () => {
-  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and pre-deployment CPU baseline');
+test('production CPU gate stays explicitly pending until the first natural Cron after deployment', () => {
+  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and production CPU status (pending until first natural heartbeat)');
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
-  const source = releaseWorkflow.slice(reserve, authorised);
+  const block = releaseWorkflow.slice(reserve, authorised);
 
-  assert.ok(source.includes('node scripts/verify-rusty-cloudflare-free-reserve.mjs'));
-  assert.equal(source.includes('RUSTY_WORKFLOW_ACTIVATED_AT'), false);
-  assert.equal(source.includes('/workers/scripts/rusty-moltbook-live/deployments'), false);
-  assert.equal(source.includes('active_deployment'), false);
-  assert.ok(source.includes('complete 48-hour natural Cron baseline'));
-  assert.ok(releaseWorkflow.includes('offline-cpu-profile'));
-  assert.ok(d1ReserveCli.includes('allowLegacyCpuOverTarget: !workflowIsActivated'));
-  assert.ok(d1ReserveCli.includes('FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs'));
-  assert.ok(d1ReserveCli.includes('cpuGroups.length === expectedCronSlots.size'));
-  assert.ok(d1ReserveCli.includes('seenCronSlots.size === expectedCronSlots.size'));
+  assert.match(block, /RUSTY_WORKFLOW_ACTIVATED_AT="\\$active_deployment_created_on"/);
+  assert.match(block, /RUSTY_ALLOW_PENDING_POST_ACTIVATION_CPU: "true"/);
+  assert.match(block, /96\\/96 natural Cron completeness/);
+  assert.match(block, /first subsequent natural slot must pass the strict below-11-ms p95 and maximum/);
+  assert.match(d1ReserveCli, /allowPendingPostActivationCpu: process\\.env\\.RUSTY_ALLOW_PENDING_POST_ACTIVATION_CPU === 'true'/);
+  assert.match(d1ReserveCli, /awaiting-first-natural-cron/);
+  assert.match(d1ReserveCli, /FREE_PLAN_LIMITS\\.workerCpuAcceptanceLimitMs/);
   assert.equal(releaseWorkflow.includes('post-release-monitor:'), false);
+});
+
+test('current production CPU gate uses the latest deployment and rejects split traffic', () => {
+  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and production CPU status (pending until first natural heartbeat)');
+  const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
+  const block = releaseWorkflow.slice(reserve, authorised);
+
+  const deploymentAssignment = block.indexOf("active_deployment=");
+  const deploymentQueryStart = block.indexOf("jq -cer '", deploymentAssignment);
+  const deploymentQueryEnd = block.indexOf("' <<< ", deploymentQueryStart);
+  assert.ok(deploymentAssignment >= 0 && deploymentQueryStart > deploymentAssignment &&
+    deploymentQueryEnd > deploymentQueryStart,
+  'active deployment jq selector must be present and extractable');
+  const deploymentFilter = block.slice(
+    deploymentQueryStart + "jq -cer '".length,
+    deploymentQueryEnd
+  ).trim();
+
+  const versionAssignment = block.indexOf("active_version_id=");
+  const versionQueryStart = block.indexOf("jq -er '", versionAssignment);
+  const versionQueryEnd = block.indexOf("' <<< ", versionQueryStart);
+  assert.ok(versionAssignment >= 0 && versionQueryStart > versionAssignment &&
+    versionQueryEnd > versionQueryStart,
+  'active version jq selector must be present and extractable');
+  const versionFilter = block.slice(
+    versionQueryStart + "jq -er '".length,
+    versionQueryEnd
+  ).trim();
+
+  const latest = {
+    id: 'latest-deployment',
+    created_on: '2026-12-28T00:06:36.713533Z',
+    versions: [{ version_id: 'latest-version', percentage: 100 }]
+  };
+  const older = {
+    id: 'older-deployment',
+    created_on: '2026-12-27T12:38:55.620648Z',
+    versions: [{ version_id: 'older-version', percentage: 100 }]
+  };
+  const fixture = { success: true, result: { deployments: [latest, older] } };
+  const evaluate = (value, filter) => spawnSync(
+    'jq',
+    ['-n', '-e', '--argjson', 'input', JSON.stringify(value), '$input | ' + filter],
+    { encoding: 'utf8' }
+  );
+  const selected = evaluate(fixture, deploymentFilter);
+  assert.equal(selected.status, 0, `valid latest deployment must pass: ${selected.stderr}`);
+  const active = JSON.parse(selected.stdout);
+  assert.equal(active.id, 'latest-deployment',
+    'the first deployment must be selected rather than sorting to an older entry');
+  const version = evaluate(active, versionFilter);
+  assert.equal(version.status, 0, `single 100% version must pass: ${version.stderr}`);
+  assert.equal(JSON.parse(version.stdout.trim()), 'latest-version');
+
+  const splitTraffic = structuredClone(fixture);
+  splitTraffic.result.deployments[0].versions = [
+    { version_id: 'latest-a', percentage: 50 },
+    { version_id: 'latest-b', percentage: 50 }
+  ];
+  const splitSelected = evaluate(splitTraffic, deploymentFilter);
+  assert.equal(splitSelected.status, 0,
+    'the latest deployment object can be read even when traffic is split');
+  const splitVersion = evaluate(JSON.parse(splitSelected.stdout), versionFilter);
+  assert.notEqual(splitVersion.status, 0,
+    'split traffic on the latest deployment must fail closed, even if an older deployment is 100%');
 });
 
 test('Cloudflare GraphQL CPU analytics bypasses caches and reports safe cache metadata', async () => {
