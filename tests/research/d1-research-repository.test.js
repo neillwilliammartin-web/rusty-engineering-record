@@ -2,6 +2,30 @@ import { MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS } from '../../src/domain/research
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createD1ResearchRepository } from '../../src/research/d1-research-repository.js';
+import { createD1 } from '../helpers/d1.js';
+
+
+function captureQueries(db) {
+  const queries = [];
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = sql => {
+    const statement = originalPrepare(sql);
+    let values = [];
+    return {
+      bind(...args) { values = args; statement.bind(...args); return this; },
+      async first() { queries.push({ sql, values: [...values] }); return statement.first(); },
+      async all() { queries.push({ sql, values: [...values] }); return statement.all(); },
+      async run() { queries.push({ sql, values: [...values] }); return statement.run(); }
+    };
+  };
+  return {
+    queries,
+    explain(query) {
+      return originalPrepare('EXPLAIN QUERY PLAN ' + query.sql).bind(...query.values).all()
+        .then(result => result.results.map(row => row.detail).join('\\n'));
+    }
+  };
+}
 
 test('D1 next-conversation selector returns capped records for closure regardless of nextCheckAt', async () => {
   const queryCalls = [];
@@ -112,4 +136,71 @@ test('D1 research selectors accept the shared Workflow key ceiling and reject ov
   await assert.rejects(repository.getNextDiscussionCandidateWorkUnit({
     now, completedWorkUnitKeys: [...candidateKeys, 'discussion-candidate:overflow']
   }), /bounded arrays/u);
+});
+
+test('research discovery and due-work history windows use the kind/created composite index', async () => {
+  const db = createD1();
+  const now = '2026-12-29T20:00:00.000Z';
+  const nowMs = Date.parse(now);
+  const insert = db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`);
+  for (let index = 0; index < 2005; index += 1) {
+    const createdAt = new Date(nowMs - index * 1000).toISOString();
+    const kinds = [
+      ['joined-discussion', { id: `joined-discussion-${index}`, subjectId: `discussion-${index}` }],
+      ['joined-conversation', {
+        id: `joined-conversation-${index}`, threadId: `thread-${index}`, status: 'active',
+        followUpCount: 0, joinedAt: createdAt, createdAt, nextCheckAt: null, lastCheckedAt: null,
+        submolt: 'general'
+      }],
+      ['muted-discussion', { id: `muted-discussion-${index}` }],
+      ['discussion-candidate', {
+        id: `discussion-candidate-${index}`, status: 'ai-deferred', score: index,
+        sourceCreatedAt: createdAt, firstDiscoveredAt: createdAt, createdAt,
+        draftQaAttemptCount: 0, draftAttemptCount: 0, terminalSkip: false,
+        skipUntil: null, nextAttemptAt: null, lastDraftAttemptAt: null,
+        lastDraftReason: 'ai-request-failed', submolt: 'general'
+      }]
+    ];
+    for (const [kind, payload] of kinds) {
+      const id = `${kind}:${index}`;
+      await insert.bind(id, kind, 'moltbook', payload.subjectId ?? id, createdAt, createdAt,
+        JSON.stringify(payload)).run();
+    }
+  }
+
+  const captured = captureQueries(db);
+  const repository = createD1ResearchRepository(db);
+  const discovery = await repository.listDiscussionDiscoveryContext({ limit: 2000 });
+  const dueConversations = await repository.listDueJoinedConversations({ now, limit: 100, maxFollowUps: 3 });
+  const candidate = await repository.getNextDiscussionCandidateWorkUnit({
+    now, maxAgeHours: 72, completedWorkUnitKeys: []
+  });
+
+  assert.equal(discovery.joinedDiscussionIds.length, 2000);
+  assert.equal(discovery.conversations.length, 2000);
+  assert.equal(discovery.mutedDiscussionIds.length, 2000);
+  assert.equal(discovery.candidates.length, 2000);
+  assert.equal(dueConversations.length, 100);
+  assert.ok(candidate, 'fresh discussion candidate should remain eligible');
+
+  const discoveryQuery = captured.queries.find(item => item.sql.includes('joined_discussion_window'));
+  const dueQuery = captured.queries.find(item => item.sql.includes('recent_joined') && item.sql.includes('due_joined'));
+  const candidateQuery = captured.queries.find(item =>
+    item.sql.includes("kind = 'discussion-candidate'") && item.sql.includes('firstDiscoveredAt'));
+  assert.ok(discoveryQuery);
+  assert.ok(dueQuery);
+  assert.ok(candidateQuery);
+  assert.ok(discoveryQuery.values.filter(value => value === 2000).length >= 3);
+  assert.ok(dueQuery.values.includes(2000), 'joined-conversation history is capped before due filtering');
+
+  const [discoveryPlan, duePlan, candidatePlan] = await Promise.all([
+    captured.explain(discoveryQuery), captured.explain(dueQuery), captured.explain(candidateQuery)
+  ]);
+  for (const plan of [discoveryPlan, duePlan, candidatePlan]) {
+    assert.match(plan, /idx_rusty_research_kind_created_id/u);
+    assert.doesNotMatch(plan, /SCAN rusty_research_records(?! USING INDEX)/u);
+  }
+  assert.match(candidatePlan, /created_at>\?/u);
 });
