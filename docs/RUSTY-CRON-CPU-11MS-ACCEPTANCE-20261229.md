@@ -107,3 +107,23 @@ Independent read-only Cloudflare API verification after the stop confirmed:
 - Workflow instance inventory at readback: queued 0, running 0, paused 0, waiting 0, unknown 0, waiting-for-pause 0, rolling-back 0; retained errored 8 and complete 137.
 
 This was a successful safety stop, not a production deployment. Do not delete or promote the undeployed candidate manually. Retry only through the normal owner-merged guarded release after the natural 01:45 UTC heartbeat has settled and the 90-second boundary clearance has elapsed (earliest 01:46:30 UTC). The full release gates must run again; do not assume previous checks remain sufficient. No synthetic/manual heartbeat, live experiment, Cron/Workflow change, direct Worker upload, D1/KV write, public Moltbook action, secret/model/plan/quota change or automatic rollback is authorised. Strict measured CPU below 11 ms and the configured 10 ms Worker CPU override safeguard remain unchanged.
+
+
+## Production deployment verified — 2026-12-29T01:49:18Z UTC
+
+The normal guarded release run [52427785626](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52427785626) completed successfully against exact merged release commit 324884da344dfa5780a507b6ba4e2de925b8153a. PR #1562 records the preceding safe stop at the 01:45 Cron boundary and the retry after the 90-second idle window. The retry passed all source, writing, offline CPU profile, immutable-artifact, reproducible-build, Cloudflare Free/D1 reserve, current-production CPU, idle, staging, Workflow registration, final bundle, binding and traffic checks.
+
+Independent read-only Cloudflare API readback at 01:49:18 UTC confirmed:
+- Worker version: 78890946-bde9-4ce0-9c19-e8178c7ad3bc (version number 486).
+- Production deployment: ae76da50-e082-4781-a5b7-69e089213583, created 2026-12-29T01:49:12.482485Z.
+- The latest deployment contains exactly that Worker version at 100% traffic.
+- The guarded release's exact deployed bundle-hash comparison passed.
+- Cron remains exactly 15,45 * * * *.
+- Workflow binding exists and matches rusty-research-workflow / rusty-moltbook-live / RustyResearchWorkflow; the guarded Workflow registration and live-binding checks passed.
+- RUSTY_LIVE_TEST_MODE=false, RUSTY_PUBLIC_ACTIONS_ENABLED=true, RUSTY_WORKFLOW_REQUIRED=true.
+- No active Workflow instances at readback: queued 0, running 0, paused 0, waiting 0, unknown 0, waiting-for-pause 0, rolling-back 0. Retained errored count remains 8; completed count 137.
+- The release did not modify production D1 or run historical D1 migrations. Cloudflare Free and D1 reserve checks passed.
+
+The strict measured Cron CPU acceptance threshold remains below 11 ms; exactly 11.000 ms or higher fails. The configured Worker CPU override safeguard remains 10 ms. No automatic rollback is enabled.
+
+**Operational validation is still pending.** The next genuine natural Cron heartbeat after this deployment, scheduled for 2026-12-29T02:15:00Z, must confirm successful Workflow execution and provide the live CPU evidence. Do not synthesize a heartbeat, manually trigger the Workflow, replay a challenge or perform public Moltbook test actions. A successful deployment is confirmed; all issues from the day are not yet declared resolved until this natural runtime evidence is reviewed.
