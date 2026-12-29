@@ -3933,3 +3933,28 @@ test('expired discussion skips allow one bounded fresh-reply selection without w
   }), true, 'the existing readback-recovery continuation path remains available');
 });
 
+
+
+test('expired notification replies are not treated as eligible backlog or a heartbeat hold', () => {
+  const sync = createWorkflowNotificationSyncSummary({
+    notificationOutcome: { status: 'pending-cursor-commit' },
+    postQueueOutcome: { replyWorkPendingCount: 2 },
+    replyOutcome: { status: 'empty', selectedCount: 0, expiredNotificationCount: 2 }
+  });
+  assert.deepEqual(sync, { available: true, durableBacklogAvailable: false });
+  assert.equal(workflowHeartbeatReportStatus({
+    status: 'complete', notificationStatus: 'complete', postQueueStatus: 'empty',
+    notificationReplyStatus: 'empty', replyWorkPendingCount: 2
+  }, { workUnit: null }, 'complete'), 'completed');
+  assert.equal(workflowHeartbeatReportStatus({
+    status: 'complete', replyWorkPendingCount: 2
+  }, { workUnit: null }, 'complete'), 'completed-with-holds',
+  'older summaries without selector status retain their conservative fallback');
+  const unavailable = createWorkflowNotificationSyncSummary({
+    notificationOutcome: { status: 'unavailable' },
+    postQueueOutcome: { replyWorkPendingCount: 2 },
+    replyOutcome: { status: 'unavailable' }
+  });
+  assert.equal(unavailable.durableBacklogAvailable, true,
+    'an unavailable selector must not silently discard pending work');
+});
