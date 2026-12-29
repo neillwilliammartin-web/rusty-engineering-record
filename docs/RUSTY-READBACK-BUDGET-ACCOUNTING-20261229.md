@@ -92,3 +92,13 @@ This release-gate addition is necessary because the live account-wide inventory 
 ## Validation log retrieval note — 2026-12-29T01:27:22Z UTC
 
 A read-only attempt to fetch the still-running fast-feedback job log returned GitHub's temporary `BlobNotFound` response. The workflow itself remained in progress; no conclusion was inferred and no code or production state changed. Continue checking the workflow's published job/check status rather than retrying or treating the missing log blob as a test failure.
+
+
+## Third exact-head validation — 2026-12-29T01:27:28Z UTC
+
+Fast feedback reached **2,557 passed / 2 failed**. Both failures are test expectation mismatches; the production correction and core safety assertions were exercised:
+
+1. The release-gate negative test expected an older error-message fragment. The current verifier correctly failed closed with `A current-day Workflow instance is failed, paused, terminated or otherwise unsafe; release reserve check fails closed.` Update only the expected regular expression so the test asserts the actual fail-closed behaviour.
+2. The readback regression correctly observed `readbackPerformed === false`, the held job state, the 8/8 lane snapshot and no POST. It incorrectly expected outcome/marker persistence calls that this recovery branch does not make when the readback is rejected before send. The actual calls were the blocked readback attempt and the safe job-state update. Narrow the call assertion to those observed operations; do not add persistence calls to production code merely to satisfy the test.
+
+No production code change is indicated by either failure. Re-run all exact-head checks after these test-only corrections.
