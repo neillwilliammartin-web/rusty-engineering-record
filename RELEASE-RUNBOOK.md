@@ -1,3 +1,11 @@
+## 2026-12-29T00:30:54.205Z — failed-check diagnosis: Free-plan reserve fixture projection
+
+- The corrected candidate passed module parsing and the new exact-ID test executed. The full offline suite reported 2,554 passing tests and one failure.
+- The new test's fixture ended at 00:30 UTC, so the production reserve calculator correctly projected 47 remaining :15/:45 heartbeats (2,303 possible steps) and rejected the test dataset against the protected Free-plan headroom. This is a fixture-window issue, not a production code defect.
+- Correction: move only this offline fixture's evaluation endpoint to the end of the UTC day so it tests the four historical instance records without inventing a midday production capacity exemption. Preserve the production reserve formula and all limits unchanged. The negative unknown-ID case remains in the same fixture.
+
+---
+
 ## 2026-12-29T00:29:55.113Z — failed-check diagnosis and correction audit
 
 - Exact-head CI exposed a syntax error in the historical incident list: the previous final entry and the four new entries were not separated by a comma. The fast-feedback selector also failed because it parses the same source module.
