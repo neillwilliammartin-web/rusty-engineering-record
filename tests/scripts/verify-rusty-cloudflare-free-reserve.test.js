@@ -1540,7 +1540,7 @@ test('reconciles only the four exact 28 December readback-recovery reserve failu
 
   const result = evaluate({
     since: '2026-12-28T00:00:00.000Z',
-    until: '2026-12-29T00:30:00.000Z',
+    until: '2026-12-29T23:59:59.000Z',
     workflowActivatedOn: null,
     workflowResponse: activeRustyWorkflow({
       created_on: '2026-12-20T02:30:00.000Z',
@@ -1561,7 +1561,7 @@ test('reconciles only the four exact 28 December readback-recovery reserve failu
 
   assert.throws(() => evaluate({
     since: '2026-12-28T00:00:00.000Z',
-    until: '2026-12-29T00:30:00.000Z',
+    until: '2026-12-29T23:59:59.000Z',
     workflowActivatedOn: null,
     workflowResponse: activeRustyWorkflow({
       created_on: '2026-12-20T02:30:00.000Z',
