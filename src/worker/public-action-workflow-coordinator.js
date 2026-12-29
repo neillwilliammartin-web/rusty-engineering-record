@@ -372,7 +372,9 @@ function hasPersistedPublicVisibilityProof(kind, evidence) {
   if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(kind)) {
     const commentListingConfirmed = evidence.threadListed === true ||
       (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
-    return commentListingConfirmed;
+    const exactRenderedCard = evidence.renderedBadgeEvidence?.found === true &&
+      evidence.renderedBadgeEvidence.commentId === evidence.remoteId;
+    return commentListingConfirmed || exactRenderedCard;
   }
   return true;
 }
