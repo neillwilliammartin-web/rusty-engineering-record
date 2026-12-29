@@ -1,3 +1,14 @@
+## 2026-12-29T00:08:54.271Z UTC — pre-fix audit: legacy post recovery accepts API-only profile data as publication
+
+- PR #1552 current head before correction: `f82fac0bb1eb3f53062d9f3723dcfd8faa21e213`. Final five CI gates are green on source commit `09ae76c65d73569e4f5cd1cf1b59b9feeacfa3ac`, but code review found a remaining inconsistency not covered by those tests.
+- `isPubliclyVisiblePostOutcome` in `src/application/heartbeat-engine.js` accepts `profileListed === true` plus a remote ID, without requiring `renderedListed === true` and an approved rendered profile source. This can let a legacy API-only post outcome skip GET-only reconciliation and be treated as publicly visible, contrary to the strict rendered public-profile listing boundary.
+- The paired regression at `tests/unit/heartbeat-engine.test.js:1254` is mislabeled: its fixture explicitly uses `apiOnlyPostIds`, `renderedListed: null`, and `public-profile-api-only-fallback`, yet expects the old record to complete as published. Replace this with a negative recovery case: one GET-only check, remain uncertain/unconfirmed if still API-only, zero submissions/writes. Never re-submit the original post.
+- `isPubliclyVisibleCommentOutcome` also omits the explicitly permitted third evidence path: an exact rendered comment card whose comment ID matches the remote ID. Add that path so saved exact-card evidence is recognized as publication without an unnecessary repeated GET.
+- Keep the already passing exact thread-listing and profile-parent comment evidence paths. Publication remains independent of green badge; posts require rendered profile Posts-tab evidence; API-only post records remain unconfirmed.
+- No production Worker/Workflow/Cron, D1/KV, public Moltbook action, secret, model, budget, live heartbeat, challenge, merge or deployment changed. The PR remains draft. Next change is limited to these previous-outcome evidence predicates and the regression fixture.
+
+---
+
 ## 2026-12-29T00:08:49.974Z UTC — pre-fix audit: saved-outcome visibility helper must enforce exact rendered post listing
 
 - Current PR #1552 head at audit start: `02eb573af87905b279ae57e3e3d2903456afc0fe`. Full Source CI, offline CPU profile, fast feedback, writing regression and challenge/variety regressions passed on this revision.
