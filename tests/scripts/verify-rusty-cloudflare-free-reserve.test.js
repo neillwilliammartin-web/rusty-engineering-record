@@ -974,8 +974,8 @@ test('separates pre-activation Cron baseline from post-activation launcher CPU a
   assert.equal(result.scheduledCpuBaselineOnly, false);
 });
 
-test('fails closed when no natural Cron CPU sample exists after Workflow activation', () => {
-  assert.throws(() => evaluate({
+test('keeps current-version CPU evidence pending and non-blocking before the first natural post-deployment slot', () => {
+  const result = evaluate({
     workflowActivatedOn: '2026-12-22T02:30:00.000Z',
     workflowResponse: activeRustyWorkflow({ created_on: '2026-12-22T02:30:00.000Z' }),
     workflowInstancesResponse: workflowInstancesResponse([]),
@@ -983,7 +983,38 @@ test('fails closed when no natural Cron CPU sample exists after Workflow activat
       workflowCpuRequestsPerGroup: 45,
       workflowCpuEventType: 'worker_rpc'
     })
-  }), /No natural Cron invocation has occurred since the Rusty Workflow was activated/);
+  });
+
+  // The full 48-hour historical baseline remains mandatory and complete.
+  assert.equal(result.scheduledCpuSampleCount, 96);
+  assert.equal(result.scheduledCpuBaselineSampleCount, 96);
+  assert.equal(result.scheduledCpuPostActivationSampleCount, 0);
+
+  // No current-version CPU result is fabricated: pending is not a CPU PASS.
+  assert.equal(result.scheduledCpuEvidenceStatus, 'pending-no-natural-slots-since-active-deployment');
+  assert.equal(result.scheduledCpuTargetMet, null);
+  assert.equal(result.scheduledCpuMedianMs, null);
+  assert.equal(result.scheduledCpuP95Ms, null);
+  assert.equal(result.scheduledCpuMaxMs, null);
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'pending-no-natural-slots-since-active-deployment');
+  assert.equal(result.workflowStepCpuTargetMet, null);
+  assert.equal(result.workflowStepCpuSampleCount, 0);
+  assert.equal(result.workflowStepCountTotal, null);
+});
+
+test('still rejects unexpected Workflow events after activation when no natural Cron slot is expected', () => {
+  assert.throws(() => readWorkflowStepCpu([{
+    workflowName: 'rusty-research-workflow',
+    instanceId: 'unexpected-instance',
+    datetime: '2026-12-22T02:20:00.000Z',
+    eventType: 'WORKFLOW_START',
+    sampleInterval: 1
+  }], {
+    workflowCpuStart: '2026-12-21T20:30:00.000Z',
+    cpuUntil: '2026-12-22T02:30:00.000Z',
+    activationTimestamp: Date.parse('2026-12-22T02:16:00.000Z'),
+    expectedCronSlots: new Set()
+  }), /does not belong to an expected natural Rusty heartbeat instance/);
 });
 
 test('fails closed when an active Workflow omits its creation timestamp', () => {
@@ -1103,6 +1134,7 @@ test('measures Workflow CPU against only the natural slots since activation', ()
 
   assert.equal(result.workerInvocationCpuWorkflowRequestCount, 1);
   assert.equal(result.scheduledCpuTargetMet, true);
+  assert.equal(result.scheduledCpuEvidenceStatus, 'measured');
   assert.equal(result.scheduledCpuPostActivationSampleCount, 1);
   assert.equal(result.workflowCpuAggregateSampleCount, 1);
   assert.equal(result.workflowCpuInstanceCount, 1);
