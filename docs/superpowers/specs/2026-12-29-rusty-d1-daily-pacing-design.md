@@ -93,3 +93,12 @@ Proceed with Phase 1 metering and query-cost evidence first. Do not implement a 
 - This does not make the second database irrelevant: its actual usage still counts against the same account-wide ceiling and must be included in the governor's account-wide accounting. The Worker-bound meter alone cannot observe it.
 - Next design question: determine an evidence-backed, no-extra-heartbeat-request method to reconcile both databases' usage, or define a conservative fail-closed accounting state when the account-wide total is unknown. No live Cloudflare usage call is authorised by this clarification.
 - No source logic, migration or production state changed.
+
+
+## Account-wide analytics reconciliation option — 2026-12-29T22:59:10Z UTC
+
+Public Cloudflare documentation now identifies a candidate authoritative source for completed account-wide D1 usage: the beta `GET /accounts/{account_id}/d1/insights/databases` endpoint. It returns per-database rows read/written over a caller-specified UTC window and Cloudflare says the totals match billing/GraphQL analytics and include all batches, including imports, exports, and failed batches. Usage is available a few minutes after completion. The endpoint supports at most 31 days per window and 1,000 returned databases; the account's known two databases fit this limit.
+
+Use this endpoint as a possible periodic reconciliation source, not the sampled per-statement Insights endpoint. The latter can undercount billing totals. Preserve the exact returned `query_window` as a confirmed watermark. The Worker-bound meter can cover immediate local usage, but the second database remains unknown during the analytics delay. Phase 2 must not treat that tail as zero or invent a reserve: it needs an evidence-backed tail bound or a fail-closed policy while the account-wide watermark is stale.
+
+A separate periodic reconciler may avoid adding a D1 query to every heartbeat, but its cadence, storage, permissions, rate limits, no-double-counting method and interrupted-reservation handling remain open. This is public documentation research only. No account API call, token use, Cloudflare/D1/KV operation, poller, source change or production change is authorised or performed. Full evidence: `docs/evidence/2026-12-29-d1-account-wide-insights-reconciliation-design.md`.
