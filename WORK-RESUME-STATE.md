@@ -2483,3 +2483,11 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Corrected the timestamp construction in commit cbf924de272f08ecdd10855b2f781e9dbd318971. The corrected regression has not yet been rerun; no pass or baseline-failure claim.
 - Source CI, fast feedback and offline CPU profile on the preceding head were still in progress/partly pending; the full-suite failure stopped Source CI before later acceptance/build stages.
 - Next: confirm exact-head reruns, then benchmark recovery-aware ordering and two bounded lanes. Preserve exact GET-only identity/submission/outcome/freshness checks. No production or Cloudflare activity.
+
+## 2026-12-29T22:52:00Z UTC — adaptive due-job lane benchmark exploration
+
+- Compared recovery-aware SQL ordering with an adaptive two-lane design using SQLite 3.46.1, the current composite due index and the full current listDueJobs eligibility WHERE predicate. The adaptive design selects fresh rows first and only queries recovery rows for the remaining limit.
+- Across sparse (50 fresh/4,000 recovery), dense (2,000/500) and recovery-heavy (100/8,000) fixtures with 15,000 historical completed rows, adaptive lane VM proxies were 697k, 60k and 888k versus recovery-aware ORDER BY at 842k, 666k and 1.218m. Adaptive design used 2/1/2 queries and avoided temporary ORDER BY trees in these fixtures. Both candidates returned identical ordered IDs in this limited population.
+- This is exploratory SQLite VM work, not D1 rows_read or cost evidence. Fixtures did not include saved intents/submissions/outcomes or completed uncertain-thread records, so full recovery-branch differential validation remains outstanding. No source patch or index adopted.
+- Evidence: docs/evidence/2026-12-29-due-job-lane-benchmark-exploration.md. Next expand all mixed-state identity/freshness branches and wait for corrected starvation regression CI.
+- No Cloudflare/D1/KV, Worker/Workflow, production or Moltbook operation.
