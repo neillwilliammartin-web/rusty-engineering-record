@@ -22,7 +22,7 @@ The GraphQL `d1AnalyticsAdaptiveGroups` dataset exposes row and query metrics an
 ## Candidate Phase 2 role
 
 - Use the account-wide databases endpoint as the authoritative completed-window reconciliation source, summing `rows_read` and `rows_written` across every returned database. Do not filter to the Worker-bound database.
-- Store the returned `query_window.from` and `query_window.to` as the exact confirmed accounting interval; never silently assume the API covered through the present moment.
+- Store the returned `query_window.from` and `query_window.to` as the exact requested aggregation interval. These fields confirm the requested bounds only; Cloudflare does not publish a separate ingestion-complete watermark or maximum reporting delay.
 - Retain the Worker-bound per-step meter for immediate local accounting and diagnosis, but reconcile it against the account-wide database total without double-counting the same time window.
 - Treat the few-minute reporting delay as an unconfirmed tail. Because the second database is not measured by the Worker meter, its usage in that tail is unknown. Do not invent a reserve or assume zero. The governor must either establish an evidence-backed upper bound for the tail or fail closed for additional D1 work while the account-wide watermark is stale.
 - A separate periodic reconciler could refresh the account snapshot without adding a D1 query to each heartbeat. Its cadence, storage path, Cloudflare API permission, rate limits, and stale-tail policy remain design decisions. This document does not authorise live API calls or any Cloudflare resource use.
@@ -43,7 +43,7 @@ The safe default, isolated-test harness and offline research-Workflow configs de
 ## Open questions before Phase 2 implementation
 
 1. What refresh cadence is acceptable while keeping the unknown tail safely bounded?
-2. Where should the last successful account-wide snapshot and its exact watermark be stored without creating an unsafe second source of truth?
+2. Where should the last successful account-wide snapshot and its requested query interval be stored without misrepresenting it as an ingestion-complete watermark or creating an unsafe second source of truth?
 3. How will the governor reconcile account totals that include failed queries, imports and exports with Worker step-level metadata that may be missing or incomplete?
 4. What is the fail-closed behaviour when the endpoint is delayed, unavailable, incomplete, or returns an unexpected database set?
 5. How will an interrupted heartbeat reservation remain charged until account-wide usage confirms settlement?
@@ -63,3 +63,9 @@ This is a promising account-wide reconciliation source, not yet an implemented g
 The current repository configuration has only one live/staging D1 binding: rusty-balls-v1-live. The second required database appears only in wrangler.isolated-runtime.jsonc, which Source CI uses for a local dry-run; the isolated-runtime deployment workflow is disabled. This narrows the known repository-controlled consumers but cannot rule out other account scripts or consumers outside this repository. Account-wide D1 Insights must continue to sum all databases.
 
 The full 5,000,000-read / 100,000-write limits belong to Rusty. The existing release policy's 3,750,000-read / 75,000-write working ceilings preserve 1,250,000 reads / 25,000 writes as Rusty's own operational headroom. The 2026-12-27 release record documents a real working-ceiling breach at 3,765,789 reads. This is an existing evidence-backed safety policy, not a hypothetical non-Rusty share. No live account query was made.
+
+## 2026-12-29T23:35:00Z UTC — live-feed integration and completeness clarification
+
+The repository integration audit confirms that `scripts/verify-rusty-d1-free-reserve.mjs` is a pure evaluator over supplied JSON snapshots. It does not fetch D1 Insights. The normal Cloudflare release verifier fetches Worker/AI/Workflow analytics but does not call the D1 database-usage endpoint. No routine heartbeat or release workflow currently supplies a live account-wide D1 usage response to the evaluator.
+
+The response's `query_window` records the requested aggregation bounds, not a proof that all usage through `to` has been ingested. Cloudflare documents only “a few minutes” of reporting delay, without a maximum. Do not use `query_window.to` as a complete-through watermark. Phase 2 remains fail-closed until the account-consumer and delayed-tail policy is proven. See `docs/evidence/2026-12-29-d1-insights-reconciliation-tail-review.md`.
