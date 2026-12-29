@@ -1,3 +1,14 @@
+## 2026-12-29T02:57:30Z — PRE-CHANGE AUDIT: defer guarded release until Cloudflare D1 daily reset
+
+- Controlled release run #52436894103 for marker merge `5bece41c54322e550ddf517d4721520075894e43` passed exact owner/head authorization, Source CI (2,569/2,569 full offline tests, exact proof, reproducible build, isolated D1/KV checks), first-pass writing, offline CPU profile, immutable artifact, configuration dry-runs, and no-migration/no-production-D1-write checks.
+- The account-wide D1 reserve gate then failed closed before the Cloudflare Free/CPU/Workflow gate, any candidate Worker version upload, staging, Workflow activation or traffic promotion. Exact Cloudflare D1 Insights totals at 02:57:30Z: **4,796,986 rows read / 1,207 rows written** for the UTC day.
+- The protected D1 working ceilings remain strictly below 3,750,000 rows read and 75,000 rows written, preserving the required 1,250,000-read / 25,000-write reserve against the Cloudflare Free daily limits of 5,000,000 reads / 100,000 writes. Current read usage is 1,046,986 above the working ceiling and leaves only 203,014 reads before the Free daily limit; writes remain below their working ceiling. This is genuine account-wide resource exhaustion, not a verifier defect.
+- **Do not merge the pending release marker before 2026-12-30T00:00:00Z UTC.** After the daily reset, perform a fresh read-only account-wide D1 Insights/database-list check. Merge the marker only if the fresh totals are strictly below the unchanged working ceilings and every required database/reserve check passes. If not, continue to defer. The controlled workflow must independently repeat all gates after merge.
+- Production remains Worker v486 / version `78890946-bde9-4ce0-9c19-e8178c7ad3bc`, deployment `ae76da50-e082-4781-a5b7-69e089213583`, 100% traffic; Cron remains `15,45 * * * *`. No candidate version was uploaded by run #52436894103. No production mutation or public action occurred.
+- No reserve relaxation, account-plan/limit change, manual/synthetic heartbeat, challenge replay, public Moltbook action, D1/KV write or migration, secret/model/permission/resource-limit change, Workflow/Cron mutation, manual dispatch or automatic rollback. £0, Cloudflare Free, Gemma 4 26B, public-action caps and manual-only emergency rollback remain unchanged.
+
+---
+
 ## 2026-12-29T02:51:40Z — TEST-HARDENING AUDIT: assert reconciliation is GET-only
 
 - Add an explicit assertion that all four Workflow snapshot reconciliation requests (two inventory reads and two detailed instance-list reads) are GET requests. This makes the no-mutation property of the retry path directly visible in the regression, in addition to asserting that no non-GraphQL POST is issued.
