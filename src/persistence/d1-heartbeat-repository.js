@@ -935,7 +935,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         // All fresh candidates fit. Fill only the remaining slots from recovery.
         recoveryRows = await all(
           `${eligibleSql} AND ${recoveryPredicate} ${dueOrder}`,
-          ...commonValues, ...RECOVERABLE_HELD_JOB_REASONS, bounded - freshRows.length
+          ...commonValues, ...RECOVERABLE_HELD_JOB_REASONS, bounded
         );
       } else {
         // Fresh work is full, but a higher-priority recovery must still outrank
