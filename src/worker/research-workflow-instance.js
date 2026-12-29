@@ -195,6 +195,32 @@ export function createWorkflowNotificationSyncSummary({
   return Object.freeze({ available, durableBacklogAvailable });
 }
 
+function validatePreflightD1Usage(value) {
+  if (value === undefined || value === null) return null;
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      value.version !== 1 ||
+      !Number.isSafeInteger(value.rowsRead) || value.rowsRead < 0 ||
+      !Number.isSafeInteger(value.rowsWritten) || value.rowsWritten < 0 ||
+      !Number.isSafeInteger(value.queryCount) || value.queryCount < 0 ||
+      !Number.isSafeInteger(value.unknownMetadataCount) || value.unknownMetadataCount < 0 ||
+      value.unknownMetadataCount > value.queryCount ||
+      !['complete', 'unknown'].includes(value.status)) {
+    throw new TypeError('research Workflow preflight D1 usage snapshot is invalid');
+  }
+  const expectedStatus = value.unknownMetadataCount === 0 ? 'complete' : 'unknown';
+  if (value.status !== expectedStatus) {
+    throw new TypeError('research Workflow preflight D1 usage status does not match its counters');
+  }
+  return Object.freeze({
+    version: 1,
+    rowsRead: value.rowsRead,
+    rowsWritten: value.rowsWritten,
+    queryCount: value.queryCount,
+    unknownMetadataCount: value.unknownMetadataCount,
+    status: value.status
+  });
+}
+
 function validateWorkflowPayload(event) {
   const schedule = event?.schedule;
   let payload = event?.payload;
@@ -239,6 +265,7 @@ function validateWorkflowPayload(event) {
     throw new TypeError('research Workflow payload or scheduled event is required');
   }
   const { heartbeatId, scheduledAt, workProfile } = payload;
+  const preflightD1Usage = validatePreflightD1Usage(payload.preflightD1Usage);
   if (typeof heartbeatId !== 'string' || !heartbeatId.trim() ||
       heartbeatId.length > 120 || /[\u0000-\u001f]/u.test(heartbeatId)) {
     throw new TypeError('research Workflow heartbeatId is invalid');
@@ -266,7 +293,8 @@ function validateWorkflowPayload(event) {
     heartbeatId: expectedHeartbeatId,
     scopeId: expectedHeartbeatId,
     scheduledAt: normalizedScheduledAt,
-    workProfile: expectedProfile
+    workProfile: expectedProfile,
+    ...(preflightD1Usage ? { preflightD1Usage } : {})
   });
 }
 
@@ -2212,6 +2240,8 @@ export async function runResearchWorkflowInstance(input = {}) {
   const payload = validateWorkflowPayload(input.event);
   const stepUsageMeter = createD1UsageMeter();
   const heartbeatUsageMeter = createD1UsageMeter();
+  if (payload.preflightD1Usage) heartbeatUsageMeter.addSnapshot(payload.preflightD1Usage);
+  else heartbeatUsageMeter.recordUnknown();
   const meteredStep = input.step && typeof input.step.do === 'function'
     ? createD1MeteredWorkflowStep(input.step, stepUsageMeter, heartbeatUsageMeter)
     : input.step;
