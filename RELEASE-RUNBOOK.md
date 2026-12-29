@@ -1,3 +1,12 @@
+## 2026-12-29T03:25:12.690Z — TEST FAILURE AND CORRECTION: release-marker regression fixture
+
+- The exact-head Source CI run passed 2,541 of 2,542 tests. The only failure was a syntax error in the new release-marker test: its single-quoted test name contained the apostrophe in `Rusty's`, and its expected phrase did not match the updated marker.
+- Corrected the test name quoting and aligned the assertions with the current marker wording, including the no-midnight deferral, no-D1-usage deployment gate and live-Moltbook-only D1 allowance.
+- No production code, release workflow, D1 quota, reserve threshold, Cloudflare resource, Worker or public activity was changed by this test correction.
+- Test correction commit: `c793673673ab817c105edac43649caeb179af956`. All exact-head checks must pass again.
+
+---
+
 ## 2026-12-29T03:24:19.455Z UTC — TEST CORRECTION: match the current release marker exactly
 
 - The prior full offline run's single failure was a stale assertion phrase; the release marker currently says "Do not wait for midnight" and "does not gate deployment on daily rows read/written". The corrected regression now checks those exact current statements, the absence of a midnight merge deferral, and the exclusive reservation of D1 rows for live Moltbook work.
