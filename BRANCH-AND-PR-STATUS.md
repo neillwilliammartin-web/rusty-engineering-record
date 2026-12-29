@@ -1,3 +1,13 @@
+## 2026-12-29T22:13:53.371Z UTC — PR #1587 D1 candidate prompt-version alignment
+
+- Latest head: 8ba1f9d47538c6837b5cbdf55c6832208bfab573; open/draft/unmerged/undeployed.
+- Fixed stale v5 SQL comparison to bind the shared v6 prompt version; added real SQLite/D1-adapter regression and updated legacy SQL parameter assertion.
+- Evidence: docs/evidence/2026-12-29-d1-candidate-prompt-version-alignment.md.
+- Latest code commit fdbfc9ff3693dbadcefc1ce41ea9f5480f21d860: targeted and full source CI passed; offline verification, first-pass writing, candidate CPU profile and reproducible/isolated build checks passed. Fast PR feedback rerun queued.
+- No production or Cloudflare actions. Candidate scan-bound gap remains separate and unresolved.
+
+---
+
 ## 2026-12-29T22:10:43.554Z UTC — PR #1587 candidate ordering-index benchmark
 
 - Exact PR head: 471177a95ed2867b3e028d0347dde9434ee6870d; open/draft/unmerged/undeployed.
