@@ -1,3 +1,13 @@
+## 2026-12-29T00:02:26.698Z UTC — pre-fix audit: badge count must include all unverified attempts, not only visible ones
+
+- Current PR #1552 head at audit start: `2245c74bceb01aa210db565282e9080b25e8e91c`. Reconciled the badge metric contract against current tests and the prior audit at `0b71346a3643c1a4bf11d5d325b522994e2da1f0`.
+- `commentActionsNotVerified` is a badge-verification diagnostic: count each attempted comment/reply that lacks complete rendered badge proof, whether or not exact public listing is present. This includes visible-but-unverified items and attempted items with missing public readback. Publication remains independently represented by `publicActionsVisible`, `commentsVisible`, `commentsConfirmed`, and `heldPublicActions`; only exact-listing absence drives the GET-only no-publication warning.
+- The current helper in `src/application/heartbeat-reporting.js` incorrectly gates `notVerified` on `isPubliclyVisibleAction`, excluding attempts with missing public listing and contradicting the established regression at `tests/unit/heartbeat-reporting.test.js:1997` (two attempted replies lack complete badge proof). Restore the broad badge-proof predicate `attempted && requiresPublicVerification && !verificationConfirmed`. Keep the no-public-listing warning keyed to `commentActionsNotVisible`.
+- The formatted report regression now expects one badge-unverified visible comment; retain that updated expectation. Do not change publication PASS/FAIL or held status.
+- No production Worker/Workflow/Cron, D1/KV, public Moltbook content, credentials, model, budgets, live heartbeat, challenge, merge or deployment changed.
+
+---
+
 ## 2026-12-29T00:01:53.140Z UTC — pre-change audit: final report-text expectation
 
 - Latest offline CPU profile run `52413266411` has one remaining failure in `tests/unit/heartbeat-reporting.test.js`: the visible-comment/no-badge scenario still expects formatted text `comment actions not verified: 0`.
