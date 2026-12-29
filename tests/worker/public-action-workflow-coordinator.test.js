@@ -3912,3 +3912,86 @@ test('Profile B still rejects a non-comment recovery result that reports a publi
     })
   }), /Profile B attempted a public action outside its comment-and-reply permission/u);
 });
+
+
+test('an exact rendered comment card without a green badge settles a saved outcome without another GET', async () => {
+  const step = durableStep();
+  const calls = [];
+  let savedJob = { ...job, state: 'running' };
+  const markerWithUsage = { ...marker, usageReservationId: 'usage-rendered-card-one' };
+  const existingOutcome = {
+    actionId,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      available: true,
+      visible: true,
+      remoteId: 'remote-rendered-card-one',
+      threadListed: false,
+      profileListed: false,
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html',
+        found: true,
+        verified: false,
+        commentId: 'remote-rendered-card-one'
+      }
+    },
+    submissionEvidence: {
+      remoteId: 'remote-rendered-card-one',
+      usageReservationId: 'usage-rendered-card-one'
+    },
+    resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
+  };
+  const repository = {
+    async getPublicActionSubmission(id) { assert.equal(id, actionId); return markerWithUsage; },
+    async getPublicActionIntent(id) { assert.equal(id, actionId); return intent; },
+    async getPublicOutcome(id) { assert.equal(id, actionId); return existingOutcome; },
+    async getJob(id) { assert.equal(id, actionId); return savedJob; },
+    async getHeartbeatState() { return heartbeatState(); },
+    async updateJob(updated) {
+      savedJob = updated;
+      calls.push(['update-job', updated.state]);
+      return true;
+    },
+    async completePublicActionSubmissionReadback(id, resolution) {
+      calls.push(['complete-marker', id, resolution.state]);
+      return { status: 'completed' };
+    }
+  };
+  const runtime = {
+    repository,
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async settleUsage(id, actual, options) {
+          calls.push(['settle-usage', id, actual, options.usageSource]);
+          return true;
+        }
+      },
+      platform: {
+        async readPublic() { calls.push(['GET']); throw new Error('exact saved rendered card needs no GET'); },
+        async submit() { calls.push(['POST']); throw new Error('saved visible action must never POST'); }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionReadbackStep({
+    step,
+    envelope: envelope({
+      phase: 'public-readback',
+      workUnit: { kind: 'public-readback', recordId: actionId },
+      stepCount: 3
+    }),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.job.state, 'completed');
+  assert.deepEqual(calls, [
+    ['settle-usage', 'usage-rendered-card-one', 1, 'measured'],
+    ['update-job', 'completed'],
+    ['complete-marker', actionId, 'visible']
+  ]);
+});
