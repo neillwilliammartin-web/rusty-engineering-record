@@ -200,3 +200,31 @@ test('metered D1 batch failure is marked unknown and the provider error is prese
   assert.equal(meter.snapshot().status, 'unknown');
   assert.equal(meter.snapshot().unknownMetadataCount, 1);
 });
+
+test('metered D1 batch receives the bound statement returned by bind()', async () => {
+  const submitted = [];
+  const db = {
+    prepare(sql) {
+      const createStatement = values => ({
+        sql,
+        values,
+        bind(...nextValues) {
+          return createStatement(nextValues);
+        }
+      });
+      return createStatement([]);
+    },
+    async batch(statements) {
+      submitted.push(...statements);
+      return statements.map(() => providerResult(1, 0, []));
+    }
+  };
+  const meter = createD1UsageMeter();
+  const metered = createMeteredD1Database(db, meter);
+  const statement = metered.prepare('SELECT ? AS value').bind('bound-value');
+
+  await metered.batch([statement]);
+
+  assert.deepEqual(submitted[0].values, ['bound-value']);
+  assert.equal(meter.snapshot().rowsRead, 1);
+});
