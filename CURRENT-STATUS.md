@@ -1,3 +1,14 @@
+# Current snapshot — 2026-12-29T23:00:00Z UTC
+
+- PR #1587 remains open, draft, unmerged and undeployed. Latest branch head is documentation-only after exact source/test head d87fab052250348a6452cac398b9fbc02861aa33.
+- Confirmed due-job starvation defect was fixed with bounded fresh/recovery lanes that preserve priority first, fresh-before-recovery within priority, stable time/ID ordering, and all existing GET-only intent/submission/outcome identity safeguards.
+- Exact tested source head d87fab052250348a6452cac398b9fbc02861aa33 passed all five workflows. Source CI: 2,609 passed, zero failed. Fast feedback, offline verification, first-pass writing and offline CPU profile all passed. Both due-job lane query plans use the composite due index without temporary ORDER BY sorting.
+- Exact-SHA offline proof, reproducible production build/archive, prebuilt candidate and isolated build/runtime dry runs passed. Artifact ID 18192022478, 2,775,389 bytes. This is GitHub/offline evidence only.
+- D1-specific rows-read/cost savings for the final priority-aware lane design remain unproven; local SQLite VM figures are proxies. No live Cloudflare/D1/KV, Worker/Workflow, production or Moltbook operation.
+- Phase 2 account-wide governor design is documented separately in docs/superpowers/specs/2026-12-29-rusty-d1-account-wide-governor-design.md. Implementation remains blocked until actual use of both account databases can be reconciled without extra per-heartbeat Cloudflare requests; unknown account-wide usage must fail closed.
+
+---
+
 ## 2026-12-29T22:45:20Z UTC — due-job LIMIT-before-reorder risk recorded
 
 - Source review identified a potential correctness gap: SQL applies `LIMIT ?` using priority/time/id ordering before JavaScript reorders the selected rows fresh-before-recovery. If older recoveries exceed the limit within a priority band, later fresh work can be excluded before the in-memory sort.
