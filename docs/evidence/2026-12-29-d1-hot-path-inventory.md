@@ -17,7 +17,7 @@
 | General research record listing | Caller limit capped at 2,000; top-N cached; RSS self lane uses a dedicated forced partial index | `idx_rusty_research_kind_created_id`; `idx_rusty_research_rss_self_created` | 50k-record RSS fixture and query-plan/cache regression; candidate migration 0010 is not live-applied. |
 | Learning history | Caller limit capped at 2,000 | `idx_rusty_learning_observed` | Schema index matches observed-time/ID ordering; no new index proposed. |
 | Generic runtime histories (idea use, post drafts, heartbeat reports) | Callers pass explicit limits capped at 2,000 or lower | `idx_rusty_runtime_type_created_id` | Shared helper filters by record type and orders by created time/ID, matching the composite index. |
-| Community action budget | Day/bucket/status aggregates and idempotent reservation checks | `idx_rusty_runtime_day_bucket`, `idx_rusty_usage_day_bucket_status`, `idx_rusty_community_budget_day_bucket_status` | Existing budget tests and schema indexes; no new change justified in this pass. |
+| Community action budget | Day/bucket/status aggregates and idempotent reservation checks | `idx_rusty_community_budget_day_bucket_status`; `idx_rusty_usage_day_status` / `idx_rusty_usage_day_bucket_status`; primary-key idempotency lookup | New 10,000-row SQLite fixture exercises the real snapshot and conditional reservation SQL. EXPLAIN QUERY PLAN verifies day/bucket and usage indexes, primary-key lookup, and no full reservation-table scan. No schema change. |
 
 ## Main conclusions
 
@@ -30,11 +30,12 @@
 4. Offline SQLite plans/VM steps are diagnostic proxies only. They do not establish D1 rows_read, production CPU, or the cause of the 29 December daily-read exhaustion concern.
 5. Account-wide measurement remains a separate Phase 2 requirement: the Worker meter covers only one bound database. Public documentation identifies a billing-matched account-wide D1 Insights endpoint, but its few-minute reporting delay leaves a tail that must be bounded or fail closed.
 
-## Remaining Task 4 work
+## Task 4 closure and residual scan risks
 
-- Verify that the community-action-budget aggregate and reservation queries have representative query-plan fixtures for both day/bucket and idempotency access paths.
-- Reconcile the open-job and public-comment scan trade-offs against the actual incident source frames already held in the repository; do not add indexes without exact query shape and write-cost evidence.
-- Keep the 72-hour discussion-candidate scan as a known gap unless a durable eligibility projection or another exact result-preserving design is justified.
-- Run targeted D1 repository/runtime tests and full suite after any further source changes. No production D1 data is to be fetched for this engineering work.
+- The offline query-cost review now includes the community-action-budget aggregate and conditional reservation paths. A 10,000-row fixture checks the real snapshot/reservation SQL, day/bucket and usage indexes, idempotency lookup, and absence of a full reservation-table scan.
+- Exact source/test head dca3ab9dfd8d7e5a7d3cdb47acdeb4147220c99d passed all five workflows: Source CI, fast feedback, offline verification, first-pass writing and offline CPU profile. The full suite, exact-SHA acceptance proof, reproducible build/archive and isolated build dry-runs passed. Later changes to the PR head are documentation-only.
+- Three scan gaps remain intentionally unresolved because no safe result-preserving bound/index is justified: (1) recent public-comment history must find the newest 10 qualifying visible comments; (2) discussion-candidate selection examines its indexed 72-hour creation-time range under dynamic eligibility and community ordering; (3) open-job recovery scans the broad held-state population and candidate indexes have material write/storage trade-offs.
+- The 27 December incident records available in the repository do not contain authoritative query-level D1 row counts for these paths. The 29 December incident record explicitly avoids live telemetry because no fresh production access was authorised. Therefore no production query can be attributed as the cause of the daily-read concern.
+- Task 4's offline source/query-plan evidence is complete for the reviewed hot paths. The three residual scans remain visible engineering risks, not solved bounds. Do not add early limits or indexes without exact differential correctness and write-cost evidence.
 
 No source or migration change is proposed by this inventory.

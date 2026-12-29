@@ -10,13 +10,16 @@ Pace Rusty's full Cloudflare Free D1 allowance across 48 natural heartbeat slots
 
 Hard account limits remain 5,000,000 rows read and 100,000 rows written per UTC day. The user has confirmed that all Cloudflare account resources and allowances belong to Rusty. Do not subtract a hypothetical non-Rusty reserve. Actual usage from every database in the account still counts.
 
+The existing release verifier has a separate operational working ceiling of 3,750,000 reads and 75,000 writes, protecting 1,250,000 reads and 25,000 writes inside Rusty's full account allocation. This is not a non-Rusty allocation: it is the established safety headroom policy. The 2026-12-27 release record documents a real working-ceiling breach at 3,765,789 reads / 8,347 writes. Preserve this policy in Phase 2 unless evidence and a separate owner decision change it; do not invent an additional reserve.
+
 ## Current evidence and boundary
 
 - Phase 1 metering is implemented in PR #1587 and measures Worker-bound D1 statements, including reads/writes and unknown metadata. Durable Workflow step results carry versioned summaries; replay reuses the stored summary and aggregates once.
 - The runtime meter sees only the Worker-bound database rusty-balls-v1-live (7d3e71bd-77c5-4840-9e72-f38686a900b6).
 - The account-wide verifier requires and counts a second database beef045c-1d5a-416d-b76b-0468a1065167.
+- Repository config inventory finds that second database only in wrangler.isolated-runtime.jsonc; Source CI uses it for a local dry-run, and its isolated deployment workflow is disabled. Live and staging configs bind only the primary database. This does not prove no other account Worker/script can access the second database; account-wide Insights totals must remain authoritative.
 - Historical account evidence from 2026-12-08 showed 2,611 account-wide rows read and 868 written, including 141 reads and 47 writes outside the Worker-bound database. This is partial-day historical evidence, not a current baseline or safe fixed reserve.
-- No current account-wide usage was fetched because live Cloudflare calls are not authorised for engineering/diagnostics. Do not infer the second database is idle.
+- No current account-wide usage was fetched because live Cloudflare calls are not authorised for engineering/diagnostics. Do not infer the second database is idle from repository configuration alone.
 
 ## Required invariants
 

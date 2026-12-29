@@ -84,3 +84,28 @@ Public Cloudflare documentation identifies a beta D1 Insights databases endpoint
 4. **Phase 2 governor: still separate and not implemented.** It must handle watermark delay, both databases, reservations, concurrent work, replay, interruption and UTC rollover, and fail closed while actual account-wide usage is unknown.
 
 No production, Cloudflare/D1/KV, Worker/Workflow or public Moltbook operation occurred.
+
+## 2026-12-29T23:15:00Z UTC — offline query audit and account source inventory checkpoint
+
+### Latest exact-source validation
+
+- Corrected the underfilled fresh-lane selector so the recovery query retains the full requested limit when higher-priority recoveries may displace lower-priority fresh jobs. The regression with three priority-1 recoveries, one priority-2 fresh job and limit three now passes.
+- Added a 10,000-row SQLite community-budget fixture covering the real day/bucket aggregate and conditional reservation SQL. Its plans use the community-budget, usage-reservation and idempotency indexes without a full reservation-table scan.
+- Exact source/test head dca3ab9dfd8d7e5a7d3cdb47acdeb4147220c99d passed all five workflows: Source CI, fast PR feedback, offline verification, first-pass writing and offline CPU profile. The full offline suite, exact-SHA acceptance proof, repeatable production build/archive and isolated build/runtime dry-runs passed. PR head e4295d1efefd38b58cc87cf9c0d40ecb7e3ecf3f is later documentation-only. No deployment or production operation.
+
+### Repository-level D1 consumer inventory
+
+- wrangler.production-live.jsonc and wrangler.production-stage.jsonc bind only rusty-balls-v1-live (primary database).
+- wrangler.isolated-runtime.jsonc is the only repository configuration binding rusty-isolated-clean-test-20261210 (the second database). The source CI only runs a local wrangler deploy --dry-run against this config. The isolated-runtime deployment workflow is permanently disabled; it is not a live consumer in the current repository workflow.
+- Offline/default and local restart-test configs have no real account D1 binding or use a synthetic all-zero local database ID. The second database is therefore test-only in the repository's current deployment configuration.
+- This is a repository-level finding, not proof that no other account Worker/script can access the second database. The account-wide D1 Insights endpoint must still count every database and any external consumer. No live account inventory or usage was queried.
+
+### Existing D1 operational headroom policy
+
+- Hard Cloudflare Free ceilings remain 5,000,000 rows read and 100,000 rows written per UTC day; the full account allocation belongs to Rusty. No hypothetical non-Rusty share is deducted.
+- The existing release verifier uses 3,750,000 reads and 75,000 writes as its normal working ceilings, leaving 1,250,000 reads and 25,000 writes as protected operational headroom. This is an existing safety policy, not a reservation for another user. The 2026-12-27 release record documents a genuine breach of the working read ceiling (3,765,789 reads; 8,347 writes), which stopped the release before upload/staging/traffic changes.
+- Do not silently remove or enlarge this established headroom while designing the governor. It remains Rusty's own operational safety margin inside the full account limits. Any change requires evidence and a separate owner decision; no new arbitrary reserve is proposed.
+
+### Task 4 closure boundary
+
+The offline query-plan and scan-bound review is complete for the reviewed runtime/research paths, including the 10,000-row community-budget fixture. Three residual scans remain deliberately unbounded by row count: newest-10 visible comment qualification, dynamic 72-hour candidate selection, and broad held-job recovery. Existing differential and write/storage evidence does not justify an early cap or new index. The repository has no authoritative production D1 query-level usage frames for these paths, and no live Cloudflare telemetry was accessed; no production root cause is claimed.

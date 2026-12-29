@@ -45,3 +45,9 @@ The GraphQL `d1AnalyticsAdaptiveGroups` dataset exposes row and query metrics an
 ## Decision
 
 This is a promising account-wide reconciliation source, not yet an implemented governor. It resolves the earlier assumption that only the Worker-bound database can be measured, but the few-minute reporting delay and unmeasured tail still need a safe policy. No source, migration, release or production change is proposed by this evidence.
+
+## Repository source inventory checkpoint — 2026-12-29T23:15:00Z
+
+The current repository configuration has only one live/staging D1 binding: rusty-balls-v1-live. The second required database appears only in wrangler.isolated-runtime.jsonc, which Source CI uses for a local dry-run; the isolated-runtime deployment workflow is disabled. This narrows the known repository-controlled consumers but cannot rule out other account scripts or consumers outside this repository. Account-wide D1 Insights must continue to sum all databases.
+
+The full 5,000,000-read / 100,000-write limits belong to Rusty. The existing release policy's 3,750,000-read / 75,000-write working ceilings preserve 1,250,000 reads / 25,000 writes as Rusty's own operational headroom. The 2026-12-27 release record documents a real working-ceiling breach at 3,765,789 reads. This is an existing evidence-backed safety policy, not a hypothetical non-Rusty share. No live account query was made.
