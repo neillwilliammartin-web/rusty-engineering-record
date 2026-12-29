@@ -52,12 +52,26 @@ function fakeD1() {
           },
           async all() {
             if (sql.startsWith('SELECT * FROM rusty_community_action_reservations')) {
-              const row = await this.first();
+              const row = rows.get(values[0]) ?? null;
               return { results: row ? [row] : [], meta: { rows_read: row ? 1 : 0, rows_written: 0 } };
             }
             if (sql.startsWith('INSERT INTO rusty_community_action_reservations')) {
-              const row = await this.first();
-              return { results: row ? [row] : [], meta: { rows_read: 2, rows_written: row ? 1 : 0 } };
+              const [key, dayUtc, bucket, actionType, createdAt, updatedAt, checkDay, checkBucket, limit, checkKey, sharedBucket, sharedDay, communityDay, sharedLimit] = values;
+              const sharedWouldOverflow = sharedBucket === 'ordinary_comment' &&
+                sharedCommitted + committed(communityDay, 'ordinary_comment') + 1 > sharedLimit;
+              if (rows.has(checkKey) || committed(checkDay, checkBucket) + 1 > limit || sharedWouldOverflow) {
+                return { results: [], meta: { rows_read: 2, rows_written: 0 } };
+              }
+              const row = {
+                idempotency_key: key, day_utc: dayUtc, bucket, action_type: actionType,
+                amount: 1, status: 'pending', created_at: createdAt,
+                updated_at: updatedAt, settled_at: null
+              };
+              rows.set(key, row);
+              return { results: [row], meta: { rows_read: 2, rows_written: 1 } };
+            }
+            if (sql.includes('FROM rusty_usage_reservations')) {
+              return { results: [{ committed: sharedCommitted }], meta: { rows_read: 1, rows_written: 0 } };
             }
             if (sql.includes('GROUP BY bucket')) {
               const dayUtc = values[0];
@@ -70,7 +84,7 @@ function fakeD1() {
                   pending: records.filter(row => row.status === 'pending').reduce((sum, row) => sum + row.amount, 0),
                   uncertain: records.filter(row => row.status === 'uncertain').reduce((sum, row) => sum + row.amount, 0) });
               }
-              return { results: result, meta: { rows_read: result.length, rows_written: 0 } };
+              return { results: result, meta: { rows_read: rows.size, rows_written: 0 } };
             }
             return { results: [], meta: { rows_read: 0, rows_written: 0 } };
           }
