@@ -6040,3 +6040,10 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - Corrected regression passed fixture setup and failed at the actual listDueJobs output assertion in Source CI for head f175b1e405c466802a459d15024d194c8c9ce68b. Full suite: 2,607 passed, 1 failed. Four older recovery jobs consumed the limit and both later fresh comments were omitted; expected both fresh jobs first then the first two recoveries.
 - This proves SQL LIMIT occurs before JS fresh-before-recovery ordering and causes starvation. Source CI pre-suite gates passed; build/acceptance stages were skipped because of the failing test. Fast PR feedback was still running at last observation; writing, offline verification and CPU profile passed.
 - Next: implement bounded fresh-first/recovery-second selection with all existing eligibility and GET-only identity safeguards intact, then differential tests and full CI. No production or Cloudflare activity. PR #1587 remains draft, open, unmerged and undeployed.
+
+
+## 2026-12-29T22:53:30Z — bounded due-job lane fix drafted
+
+- Drafted a bounded fresh/recovery lane fix for confirmed listDueJobs starvation. Fresh jobs are selected first using the existing due index; recovery is queried only for remaining slots, or for strictly higher-priority recovery when the fresh lane fills the limit. Same-priority fresh stays ahead of recovery, while priority remains the primary key. Merged output is capped at the requested limit.
+- Preserved the full existing eligibility and GET-only safeguards; added a higher-priority recovery regression. Exact-head CI has not yet been observed. Do not claim pass or deploy.
+- Current head: 9e584f1ad57ca6146fcdb8e7de3546b1c643d983. PR #1587 remains draft, open, unmerged and undeployed. No Cloudflare/D1/KV or production action.
