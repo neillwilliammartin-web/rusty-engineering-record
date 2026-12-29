@@ -3009,3 +3009,26 @@ test('post-slot and pending-notification windows use their partial composite ind
   assert.match(notificationPlan, /SEARCH reply_job/u);
   assert.doesNotMatch(notificationPlan, /USE TEMP B-TREE FOR ORDER BY/u);
 });
+
+test('daily budget snapshot uses the day-scoped usage-reservation index', async () => {
+  const f = fixture();
+  const insert = f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
+  for (let index = 0; index < 3000; index += 1) {
+    const dayUtc = index < 1500 ? '2026-12-07' : '2026-12-06';
+    const createdAt = new Date(Date.parse(dayUtc + 'T12:00:00.000Z') + index * 10).toISOString();
+    insert.run(`usage-fixture-${index}`, 'aiNeurons', JSON.stringify(['aiNeurons']),
+      1, 1, `ai-writing:fixture-${index}`, dayUtc, 'settled', createdAt, createdAt, 'measured');
+  }
+  const statements = captureQueries(f.db);
+  const snapshots = await f.repository.getBudgetSnapshots('2026-12-07T23:00:00.000Z');
+  const query = statements.find(item => item.sql.includes('json_each(chain_json)') &&
+    item.sql.includes('FROM rusty_usage_reservations'));
+  assert.ok(query, 'daily budget snapshot should issue one aggregated day-scoped query');
+  assert.equal(snapshots.aiNeurons.used, 1500);
+  assert.equal(snapshots.aiNeurons.publiclyVisible, 1500);
+  const plan = explainPlan(f.database, query);
+  assert.match(plan, /idx_rusty_usage_day_(?:status|bucket_status)/u);
+  assert.doesNotMatch(plan, /SCAN rusty_usage_reservations(?! USING INDEX)/u);
+});
