@@ -1,3 +1,12 @@
+## 2026-12-29T00:04:52.862Z UTC — post-fix audit: unlisted passed submission retains badge diagnostic without challenge failure
+
+- Test correction committed at `08a60ff9a495e561980f50b8089f39cdc286c47c` following pre-fix audit `45b5367a54dcedb332dee99d3aa6f441a742ccbd`.
+- The missing-public-readback notification reply now expects `commentActionsNotVerified=1`, matching the formatted report. It still asserts `publicActionsConfirmed=0` and `verificationChallengeFailures=0`: no publication is claimed and the successful challenge is not mislabelled as a failure.
+- Badge/readback diagnostics, public publication visibility, held/no-listing state and challenge result remain separate fields. No source logic changed in this test-only correction.
+- No production Worker/Workflow/Cron, D1/KV, public Moltbook content, credentials, model, budgets, live heartbeat, challenge, merge or deployment changed. Fresh exact-head validation is required.
+
+---
+
 ## 2026-12-29T00:04:40.166Z UTC — pre-fix audit: passed challenge with missing public readback has stale badge-count assertion
 
 - Current PR #1552 head at audit start: `e3935f0c15a06ab16e2af27f843dd75dde753ec4`. The reporting predicate intentionally counts attempted comment/reply actions without complete rendered badge proof, independent of public visibility; publication and held status remain separate metrics.
