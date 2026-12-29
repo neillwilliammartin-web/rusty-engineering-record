@@ -26,13 +26,13 @@ Prevent another account-wide D1 daily row-read exhaustion by measuring actual D1
 
 ### Phase 1 — exact local metering
 
-- Add a small D1 metering adapter with a per-invocation counter for rows read, rows written, statement count, and unknown/missing metadata.
+- Add a small D1 metering adapter with a per-step counter for rows read, rows written, statement count, and unknown/missing metadata. The meter supports validated snapshot aggregation for durable Workflow replay.
 - Implement `.first()` using the metadata-bearing `.all()` operation inside the adapter, returning only the first row to existing callers. Preserve binding semantics and errors.
 - Ensure `.all()` and `.run()` add only valid, non-negative safe-integer metadata. Missing or malformed metadata is marked unknown, never silently counted as zero.
-- Include the meter in every D1 repository used by the production runtime. Ensure the test D1 adapter returns realistic `meta.rows_read` and `meta.rows_written` values.
-- Wrap durable Workflow step callbacks so each completed step result carries a small versioned D1 usage summary. The wrapper must preserve the callback's original return value to all callers. Replayed steps must reuse and aggregate the stored summary, not count it twice and not execute the D1 callback again.
-- Persist the heartbeat aggregate once through the existing final/failure reporting path, rather than writing a ledger row after every SQL statement. If a run ends before a durable summary can be written, classify usage as incomplete/unknown and do not infer a zero-cost heartbeat.
-- Keep payloads content-free: only counts, step IDs/kinds, timestamps, status and schema version. No SQL text, bound values, post/comment text, credentials or user data.
+- Include the same meter in every D1 repository used by the production runtime. Meter the Cron operation-mode preflight read too, then pass its snapshot through the existing Workflow launch payload. Ensure offline D1 fixtures return realistic `meta.rows_read` and `meta.rows_written` values.
+- Wrap durable Workflow step callbacks so each completed step result carries a small versioned D1 usage summary. Use a per-step meter plus a separate heartbeat aggregate meter. The wrapper must preserve the callback's original return value to all callers. Replayed steps must reuse and aggregate the stored summary, not count it twice and not execute the D1 callback again.
+- Include the heartbeat aggregate in the existing content-free PostHog heartbeat summary event, rather than writing a ledger row after every SQL statement or adding another request. Include partial usage on failures and mark legacy step results without metering envelopes unknown; never infer a zero-cost heartbeat from missing data.
+- Keep payloads content-free: only counters, scope label, status and schema version. No SQL text, bound values, post/comment text, credentials or user data. PostHog fields are explicitly scoped to the Worker-bound database and are not presented as account-wide totals.
 
 ### Phase 2 — safe daily pacing
 
@@ -66,3 +66,12 @@ Prevent another account-wide D1 daily row-read exhaustion by measuring actual D1
 ## Decision
 
 Proceed with Phase 1 metering and query-cost evidence first. Do not implement a full daily governor until the meter and the account-wide allocation boundary are proven. This is the shortest safe route to a controller that can genuinely protect the full day rather than merely moving the failure later.
+
+## Phase 1 implementation checkpoint — 2026-12-29T21:21:24Z
+
+- Candidate PR #1587, branch `fix/rusty-d1-daily-pacing-20261229`; exact code head at this checkpoint `342c8b0c401acf0fa691cdae645ba9cc9bfd1629`.
+- D1 usage metering is wired across the heartbeat, research and community-action-budget repositories, the Cron preflight and durable Workflow steps/replays.
+- The existing content-free PostHog heartbeat event carries the numeric snapshot without an additional request.
+- Exact-head Source CI: 2,602 tests passed, zero failed; fast PR feedback, offline verification regression checks, offline CPU profile and first-pass writing regression passed.
+- No production Worker changes, D1/KV operations, migrations, synthetic heartbeats, manual Workflow triggers or public Moltbook actions were performed.
+- Phase 1 instrumentation is implemented. Offline query-plan/scan-bound evidence remains Task 4. Phase 2 daily pacing governor is deliberately not included in this PR. The meter only measures the Worker-bound database; the second account D1 database remains unmeasured, so no account-wide allocation claim is made.
