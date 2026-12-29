@@ -1,3 +1,12 @@
+## 2026-12-29T02:24:05Z — pre-test correction: retain protected release-step identity
+
+- Review of `tests/release-workflow-staging.test.mjs` found existing assertions intentionally pin the release gate's exact step name and the previous Workflow evidence-status expression. The step name is not part of the policy change and should remain stable; update the workflow to keep its existing name.
+- Update the two staging-test assertions to recognise the new explicit pending Workflow evidence state, and add a regression proving the release step accepts only the null-metric/zero-sample pending shape or a measured result with `scheduledCpuTargetMet=true`; unknown states must still fail closed.
+- This is a test/compatibility correction only. The no-slot pending policy, strict below-11-ms threshold, 96/96 historical Cron check and all other release gates remain unchanged. Prior exact-head runs are superseded; final checks must run on the final PR head.
+- No production state or live public activity changed.
+
+---
+
 ## 2026-12-29T02:24:05Z — owner approval marker applied; preserve the protected workflow guard
 
 - Updated PR #1568's title to begin with the exact repository-required `[Owner-approved release lifecycle]` prefix. The PR author is the repository owner, and the user explicitly requested this release-lifecycle correction. The protected-workflow parity guard itself is unchanged.
