@@ -2362,3 +2362,14 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Separate 3-run median write/storage fixture (20,000 inserts and 11,111 updates): existing index 144.6ms inserts / 9.4ms updates / 3,297,280 bytes; three added partial indexes 222.7ms / 38.2ms / 3,944,448 bytes. Synthetic estimates: +54% insert time, +306% update time, +19.6% DB size. Not D1 latency/billing forecasts.
 - Revised trade-off: reads improve in larger synthetic cases but dense small case is slower; extra indexes have material write/storage cost; held index remains broad and scans ineligible held rows. No source/migration change is justified yet. Need representative workload and D1 planner confirmation before proposing a patch.
 - No Cloudflare/D1/KV, Worker/Workflow, production or Moltbook activity.
+
+
+## 2026-12-29T22:26:40Z — Rusty-owned RSS context scan bound candidate
+
+- Re-read the research repository and cycle call path. The lazy Rusty RSS context lookup is `listResearchRecords({ kind: 'rss-item', lane: 'rusty_self', limit: 100 })`; repository caching means it is one D1 query per cache miss/repository instance, not 26 queries just because the cycle has 26 listResearchRecords call sites.
+- Existing kind/created index preserves order but filters the lane afterward. In local SQLite 3.46.1 with 50,000 synthetic records, the existing query used about 40,330 VM steps for 500 sparse matches and about 200,030 when no matching Rusty-self RSS rows existed. A narrow literal partial-index query used about 620 and 10 respectively, returning identical ordered results.
+- Added migration `0010_rusty_self_rss_context_index.sql`, an exact-predicate partial index on `kind='rss-item' AND lane='rusty_self'`; special-cased only this exact repository query to use the index with a literal predicate and explicit `INDEXED BY`. All other listResearchRecords queries retain the generic parameterised path.
+- Added a D1-compatible repository regression for returned ordering, partial-index EXPLAIN plan and smaller-repeat cache behaviour. Updated the SQLite test helpers to apply migrations 0009/0010.
+- Latest PR head at checkpoint: `b4fab868df1edcb88b39c8af31d346ac16aaebe7`. Exact-head Source CI, offline verification, CPU profile and fast feedback are running or queued; do not report them passed yet.
+- This is a candidate-only source/migration patch. No live D1 migration, Worker deployment, Cloudflare operation or Moltbook action occurred. Deployment must not happen before the migration is separately authorised and applied.
+- Open-job branch-split optimisation remains rejected for now: its promising sparse-read result depended on indexes with material local write overhead and parameter-bound predicates complicate safe partial-index use. Discussion-candidate scan-bound remains unresolved. Daily governor remains incomplete.
