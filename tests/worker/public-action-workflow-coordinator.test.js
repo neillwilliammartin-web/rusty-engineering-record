@@ -2138,15 +2138,8 @@ test('a readback rejected before network send does not consume an exhausted reco
     async getPublicActionSubmission(id) { assert.equal(id, actionId); return receiptMarker; },
     async getPublicActionIntent(id) { assert.equal(id, actionId); return intent; },
     async getPublicOutcome(id) { assert.equal(id, actionId); return savedOutcome; },
-    async completePublicActionSubmissionReadback(id, resolution) {
-      calls.push(['complete-marker', id, resolution.state]);
-      return { status: 'completed' };
-    },
     async getJob(id) { assert.equal(id, actionId); return savedJob; },
-    async completePublicActionSubmissionReadback(id, resolution) {
-      calls.push(['complete-marker', id, resolution.state]);
-      return { status: 'completed' };
-    },
+    async completePublicActionSubmissionReadback() { return { status: 'completed' }; },
     async getHeartbeatState() { return heartbeatState(); }
   };
   const storage = {
