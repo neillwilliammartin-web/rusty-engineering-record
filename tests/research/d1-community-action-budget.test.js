@@ -1,7 +1,49 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { createD1CommunityActionBudgetRepository } from '../../src/research/d1-community-action-budget.js';
 import { createD1UsageMeter, createMeteredD1Database } from '../../src/persistence/d1-usage-meter.js';
+
+
+function sqliteD1WithMigrations() {
+  const database = new DatabaseSync(':memory:');
+  for (const file of [
+    'migrations/0002_community_action_budgets.sql',
+    'migrations/0003_persistent_heartbeat_runtime.sql'
+  ]) {
+    database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
+  }
+  const queries = [];
+  return {
+    database,
+    queries,
+    prepare(sql) {
+      let values = [];
+      return {
+        bind(...args) { values = args; return this; },
+        async first() {
+          queries.push({ sql, values: [...values] });
+          return database.prepare(sql).get(...values) ?? null;
+        },
+        async all() {
+          queries.push({ sql, values: [...values] });
+          return { results: database.prepare(sql).all(...values) };
+        },
+        async run() {
+          queries.push({ sql, values: [...values] });
+          const result = database.prepare(sql).run(...values);
+          return { meta: { changes: Number(result.changes) } };
+        }
+      };
+    }
+  };
+}
+
+function explainPlan(database, query) {
+  return database.prepare('EXPLAIN QUERY PLAN ' + query.sql).all(...query.values)
+    .map(row => row.detail).join('\\n');
+}
 
 function fakeD1() {
   const rows = new Map();
@@ -233,4 +275,51 @@ test('community action budget repository reports D1 usage through the shared met
     unknownMetadataCount: 0,
     status: 'complete'
   });
+});
+
+
+test('community budget snapshot and reservation use day and idempotency indexes on large history', async () => {
+  const db = sqliteD1WithMigrations();
+  const insertCommunity = db.database.prepare(`INSERT INTO rusty_community_action_reservations
+    (idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at)
+    VALUES (?,?,?,?,1,?,?,?,NULL)`);
+  const insertUsage = db.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
+  for (let index = 0; index < 10000; index += 1) {
+    const day = index < 20 ? '2026-12-29' : `2026-11-${String(1 + (index % 28)).padStart(2, '0')}`;
+    const bucket = index % 2 === 0 ? 'ordinary_comment' : 'follow';
+    const actionType = bucket === 'follow' ? 'follow-agent' : 'thread-participation';
+    const status = ['pending', 'uncertain', 'settled'][index % 3];
+    const key = `history-${index}`;
+    insertCommunity.run(key, day, bucket, actionType, status, now, now);
+    insertUsage.run(
+      `usage-${index}`, 'ai', JSON.stringify(['commentReplyAttempts']), 1, null,
+      `job-${index}`, day, status === 'settled' ? 'settled' : 'pending', now, now, 'estimated'
+    );
+  }
+
+  const repository = createD1CommunityActionBudgetRepository(db);
+  const reserved = await repository.reserveCommunityAction({
+    idempotencyKey: 'query-plan-comment-reservation',
+    actionType: 'thread-participation',
+    now
+  });
+  assert.equal(reserved.ok, true);
+  const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
+  assert.equal(snapshot.buckets.ordinary_comment.committed, 21);
+
+  const reservationInsert = db.queries.find(query =>
+    query.sql.startsWith('INSERT INTO rusty_community_action_reservations'));
+  const snapshotQuery = db.queries.find(query => query.sql.includes('GROUP BY bucket'));
+  assert.ok(reservationInsert);
+  assert.ok(snapshotQuery);
+
+  const insertPlan = explainPlan(db.database, reservationInsert);
+  const snapshotPlan = explainPlan(db.database, snapshotQuery);
+  assert.match(insertPlan, /idx_rusty_community_budget_day_bucket_status/u);
+  assert.match(insertPlan, /idx_rusty_usage_day_bucket_status|idx_rusty_usage_day_status/u);
+  assert.match(snapshotPlan, /idx_rusty_community_budget_day_bucket_status/u);
+  assert.doesNotMatch(insertPlan, /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
+  assert.doesNotMatch(snapshotPlan, /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
 });
