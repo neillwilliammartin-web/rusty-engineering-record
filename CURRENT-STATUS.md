@@ -1,3 +1,12 @@
+## 2026-12-29T22:10:40.206Z UTC — Candidate ordering-index adversarial benchmark
+
+- PR #1587 head: 471177a95ed2867b3e028d0347dde9434ee6870d. Evidence file: docs/evidence/2026-12-29-discussion-candidate-order-index-adversarial-benchmark.md; read-back verified.
+- Local synthetic SQLite 3.46.1, exact candidate SQL. Expression ordering index improved an eligible-heavy fixture (0.750 ms vs 390.748 ms median) but was slower with 59,999 high-score ineligible rows (684.941 ms vs 437.133 ms). Same selected record in both fixtures.
+- Ordering index does not bound rows examined; LIMIT 12 bounds returned rows only. No index, forced plan or early cap adopted. Candidate 72-hour scan remains a known gap; durable eligibility projection would need separate design/migration review.
+- No runtime/schema/release changes or Cloudflare/D1/production/Moltbook activity. PR #1587 remains open/draft/unmerged/undeployed; no CI result claimed.
+
+---
+
 ## 2026-12-29T22:08:49.534Z UTC — Workflow query-call-path audit added; no runtime changes
 
 - PR #1587 head: f221ed32c74469ff7a74ebe5a8b82364722d7890. Evidence: docs/evidence/2026-12-29-research-workflow-query-call-path-audit.md; read-back verified.
