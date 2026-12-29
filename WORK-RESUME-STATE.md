@@ -2491,3 +2491,9 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - This is exploratory SQLite VM work, not D1 rows_read or cost evidence. Fixtures did not include saved intents/submissions/outcomes or completed uncertain-thread records, so full recovery-branch differential validation remains outstanding. No source patch or index adopted.
 - Evidence: docs/evidence/2026-12-29-due-job-lane-benchmark-exploration.md. Next expand all mixed-state identity/freshness branches and wait for corrected starvation regression CI.
 - No Cloudflare/D1/KV, Worker/Workflow, production or Moltbook operation.
+
+## 2026-12-29T22:55:00Z UTC — adaptive early-exit lane variant rejected
+
+- A priority-ordering counterexample invalidated the proposed optimisation that skipped the recovery query when the fresh lane alone filled LIMIT: a priority-1 recovery must precede priority-2 fresh work. Priority is compared before fresh/recovery status.
+- Corrected the benchmark evidence. Only the two-query design that always fetches up to LIMIT from both fresh and recovery lanes remains under consideration. Its SQLite VM proxies were 701k / 101k / 897k versus 842k / 666k / 1.218m for recovery-aware ORDER BY across sparse, dense and recovery-heavy fixtures. Ordered IDs matched in those limited fixtures; no temp ORDER BY tree was used.
+- Figures remain local SQLite proxies, not D1 rows_read. Fixtures still omit intent/submission/outcome and completed uncertain-thread populations. Evidence: docs/evidence/2026-12-29-due-job-lane-benchmark-exploration.md. No source patch adopted.
