@@ -36,6 +36,39 @@ export function createD1UsageMeter() {
     return snapshot();
   }
 
+  function addSnapshot(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value) ||
+        value.version !== VERSION ||
+        !validCounter(value.rowsRead) ||
+        !validCounter(value.rowsWritten) ||
+        !validCounter(value.queryCount) ||
+        !validCounter(value.unknownMetadataCount) ||
+        value.unknownMetadataCount > value.queryCount) {
+      recordUnknown();
+      return snapshot();
+    }
+
+    const expectedStatus = value.unknownMetadataCount === 0 ? 'complete' : 'unknown';
+    const nextRowsRead = rowsRead + value.rowsRead;
+    const nextRowsWritten = rowsWritten + value.rowsWritten;
+    const nextQueryCount = queryCount + value.queryCount;
+    const nextUnknownCount = unknownMetadataCount + value.unknownMetadataCount;
+    if (!Number.isSafeInteger(nextRowsRead) || !Number.isSafeInteger(nextRowsWritten) ||
+        !Number.isSafeInteger(nextQueryCount) || !Number.isSafeInteger(nextUnknownCount)) {
+      recordUnknown();
+      return snapshot();
+    }
+
+    rowsRead = nextRowsRead;
+    rowsWritten = nextRowsWritten;
+    queryCount = nextQueryCount;
+    unknownMetadataCount = nextUnknownCount;
+    if (value.status !== expectedStatus) {
+      recordUnknown();
+    }
+    return snapshot();
+  }
+
   function snapshot() {
     return Object.freeze({
       version: VERSION,
@@ -55,7 +88,7 @@ export function createD1UsageMeter() {
     return snapshot();
   }
 
-  return Object.freeze({ recordResult, recordUnknown, snapshot, reset });
+  return Object.freeze({ recordResult, recordUnknown, addSnapshot, snapshot, reset });
 }
 
 export function createMeteredD1Database(db, meter) {
