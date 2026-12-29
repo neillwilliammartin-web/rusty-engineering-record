@@ -1,3 +1,12 @@
+## 2026-12-29T00:03:38.380Z UTC — post-fix audit: visible badge diagnostic excludes unlisted replies
+
+- Reporting predicate corrected in commit `dbee5db3f080e332b2da272e7e7cdfd9ca9f31ad` after pre-fix audit `419e0cb83d65a695abe9d49f11d7c2e79713cb34`.
+- `commentActionsNotVerified` now counts only attempted comment/reply actions already confirmed publicly visible but lacking complete rendered green-badge proof. Unlisted attempts remain separate in `commentActionsNotVisible` and held/readback evidence; they are not mislabelled as visible-but-unverified.
+- The notification-reply regression now has the correct contract: two visible replies, one badge-verified and one visible-but-unverified, plus one unlisted held reply; `commentActionsNotVerified=1`. A visible comment without a badge remains published and PASS-eligible.
+- No production Worker/Workflow/Cron, D1/KV, public Moltbook content, credentials, model, budgets, live heartbeat, challenge, merge or deployment changed. Fresh exact-head CI remains required.
+
+---
+
 ## 2026-12-29T00:03:21.250Z UTC — pre-fix audit: unlisted reply must not inflate visible badge diagnostic
 
 - Current PR #1552 head at audit start: `cabb5ac2df2505e4560860ff09b72fac892b9cbe`. Offline CPU profile run `52413458458` passed 119/120 heartbeat-reporting tests; the sole failure is `tests/unit/heartbeat-reporting.test.js:1997`.
