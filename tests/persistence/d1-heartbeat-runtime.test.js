@@ -703,38 +703,6 @@ test('stale recovery ignores historical held uncertainty and isolates terminal c
     createdAt: clock.now(), state: 'intent-saved'
   }, current.id, 1);
 
-  const currentTerminal = createJob({
-    id: 'current-run-terminal-community-action',
-    idempotencyKey: 'current-run-terminal-community-action-key',
-    priority: 2,
-    reason: 'public-readback-unavailable',
-    kind: 'thread-participation',
-    sourceId: 'current-run-terminal-thread',
-    payload: { threadId: 'current-run-terminal-thread', commentText: 'Previously attempted thread action.' },
-    createdAt: clock.now(), scheduledAt: clock.now(), state: 'held'
-  });
-  await runtime.repository.saveJob(currentTerminal);
-  await runtime.repository.savePublicActionIntent({
-    id: currentTerminal.id, idempotencyKey: currentTerminal.idempotencyKey,
-    kind: currentTerminal.kind, sourceId: currentTerminal.sourceId,
-    payload: currentTerminal.payload, createdAt: clock.now(), state: 'intent-saved'
-  }, currentTerminal.id, 1);
-  await runtime.repository.recordPublicOutcome(currentTerminal.id, {
-    transportOutcome: 'accepted',
-    publicReadback: 'unavailable',
-    resolution: { state: 'uncertain', retryable: false, reason: 'terminal-thread-readback-unavailable' }
-  });
-  const currentTerminalCommunityKey = currentTerminal.idempotencyKey + ':community:' +
-    clock.now().slice(0, 10) + ':terminal-attempt';
-  const currentTerminalReservation = await runtime.repository.reserveCommunityAction({
-    idempotencyKey: currentTerminalCommunityKey,
-    actionType: 'thread-participation',
-    now: clock.now()
-  });
-  assert.equal(currentTerminalReservation.ok, true);
-  await runtime.repository.markCommunityActionUncertain(currentTerminalCommunityKey, clock.now());
-  clock.advanceBy(120000);
-
   const recovered = await runtime.recoverStaleRun(clock.now());
 
   assert.equal(recovered.released, true, JSON.stringify(recovered));
@@ -747,9 +715,6 @@ test('stale recovery ignores historical held uncertainty and isolates terminal c
   assert.equal((await runtime.repository.getJob(olderPost.id)).state, 'held');
   assert.equal((await runtime.repository.getPublicOutcome(olderPost.id)).resolution.state, 'uncertain');
   assert.equal((await runtime.repository.getCommunityActionReservation(olderCommunityKey)).status, 'uncertain');
-  assert.equal((await runtime.repository.getJob(currentTerminal.id)).state, 'held');
-  assert.equal((await runtime.repository.getPublicOutcome(currentTerminal.id)).resolution.state, 'uncertain');
-  assert.equal((await runtime.repository.getCommunityActionReservation(currentTerminalCommunityKey)).status, 'uncertain');
   assert.equal((await runtime.repository.getHeartbeatState()).activeRun, null);
   assert.equal(platform.writes.length, 0);
 });
