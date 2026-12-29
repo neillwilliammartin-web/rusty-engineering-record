@@ -331,6 +331,7 @@ export function createD1HeartbeatRuntime({
   return Object.freeze({
     repository,
     researchRepository,
+    communityActionBudgetRepository,
     getD1UsageSnapshot: () => usageMeter.snapshot(),
     ports,
     async inspectRecovery(at = clock.now()) {
