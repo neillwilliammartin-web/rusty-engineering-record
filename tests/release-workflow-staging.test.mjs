@@ -23,6 +23,10 @@ const releaseWorkflow = readFileSync(
   new URL('../.github/workflows/deploy-live-release.yml', import.meta.url),
   'utf8'
 );
+const releaseMarker = readFileSync(
+  new URL('../RELEASE-MARKER.txt', import.meta.url),
+  'utf8'
+);
 const manualRollbackWorkflow = readFileSync(
   new URL('../.github/workflows/rusty-manual-emergency-rollback.yml', import.meta.url),
   'utf8'
@@ -657,4 +661,13 @@ test('final Workflow inventory jq filter parses and rejects active instances', (
   const rejected = evaluate(active);
   assert.notEqual(rejected.status, 0,
     'a Workflow with an active instance must fail the release gate');
+});
+
+
+test('current release marker supersedes the midnight deferral and reserves D1 rows for live Rusty work', () => {
+  const currentMarker = releaseMarker.split('\\n---\\n', 1)[0];
+  assert.match(currentMarker, /supersedes the earlier 03:01 UTC instruction to defer until the D1 daily reset/u);
+  assert.match(currentMarker, /Do not wait for midnight/u);
+  assert.match(currentMarker, /not gated by Rusty's live D1 row consumption/u);
+  assert.doesNotMatch(currentMarker, /DO NOT MERGE BEFORE/u);
 });
