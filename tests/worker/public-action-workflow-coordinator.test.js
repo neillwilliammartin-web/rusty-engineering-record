@@ -2199,7 +2199,8 @@ test('a readback rejected before network send does not consume an exhausted reco
   assert.equal(result.readbackOnlyRecovery, true);
   assert.equal(result.readbackPerformed, false,
     'a budget rejection marked notSent did not consume a public read request');
-  assert.equal(result.job.state, 'deferred');
+  assert.equal(result.job.state, 'held',
+    'uncertain public content remains held while readback is unavailable');
   assert.equal(result.envelope.subrequestBudgetSnapshot.lanes['readback-recovery'].used, 8,
     'the already-exhausted lane remains at its exact limit');
   assert.equal(result.envelope.subrequestBudgetSnapshot.lanes['readback-recovery'].remaining, 0);
