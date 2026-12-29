@@ -601,8 +601,8 @@ test('current production CPU gate uses the latest deployment and rejects split t
 test('Cloudflare GraphQL CPU analytics bypasses caches and reports safe cache metadata', async () => {
   const calls = [];
   const messages = [];
-  const originalInfo = console.info;
-  console.info = (...args) => messages.push(args.join(' '));
+  const originalError = console.error;
+  console.error = (...args) => messages.push(args.join(' '));
   try {
     await requestCloudflareJson(
       async (url, options) => {
@@ -630,7 +630,7 @@ test('Cloudflare GraphQL CPU analytics bypasses caches and reports safe cache me
       'targeted scheduled Worker CPU lookup'
     );
   } finally {
-    console.info = originalInfo;
+    console.error = originalError;
   }
 
   assert.equal(calls.length, 1);

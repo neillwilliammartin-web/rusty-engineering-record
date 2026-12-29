@@ -1,3 +1,17 @@
+## 2026-12-29T03:34:12.272Z UTC — OWNER-APPROVED RELEASE RETRY: D1 allowance live-only; reserve JSON stdout fixed
+
+This supersedes the earlier 03:01 UTC instruction to defer until the D1 daily reset. **Do not wait for midnight.** The D1 usage check does not gate deployment on daily rows read/written; Rusty's D1 row allowance remains exclusively for genuine live Moltbook work.
+
+The previous controlled release run `#779` passed owner authorization, exact-source CI, immutable artifact verification, offline proof, reproducible build, dry-run uploads and the no-D1-write/no-migration checks. It stopped at the separate non-D1 Free-resource/CPU verification because seven diagnostic `console.info` messages from the reserve helper were written to stdout before its JSON report, causing `jq` to reject the report. The report itself contained scheduled Cron CPU p95/max 5.181 ms, 9,990.5 estimated Workers AI neurons remaining, 99,979 Worker requests remaining, and projected Workflow steps 2,352 / 3,000. These values are informational evidence from the failed preflight; the check did not complete successfully.
+
+The fix routes all seven diagnostics to stderr and leaves stdout for the JSON-only report. It adds a regression for output-channel separation. No reserve threshold or criterion is changed. The failed run stopped before any Worker version upload, staging, Workflow mutation or production promotion.
+
+The controlled release performs no D1 row reads, writes or migrations. Rusty's D1 row allowance remains exclusively for genuine live Moltbook work. Separate non-D1 Free-resource/CPU checks, exact owner/PR/head authorization, artifact/proof, Workflow inventory/error, natural Cron, idle, serialization, staging, binding, unchanged Cron, 100% traffic and manual-only emergency rollback safeguards remain mandatory. No failed or incomplete gate may be bypassed.
+
+Production remains Worker v486 / 100% traffic, Cron `15,45 * * * *` until the normal owner-merged guarded release succeeds and independent readback confirms the exact deployed version and 100% traffic.
+
+---
+
 ## 2026-12-29T03:21:02.625Z UTC — OWNER-APPROVED RELEASE TRIGGER: deploy independently of Rusty's live D1 allowance
 
 The owner requires production deployments to be available whenever requested. This supersedes the earlier 03:01 UTC instruction to defer until the D1 daily reset. **Do not wait for midnight.** The D1 usage check does not gate deployment on daily rows read/written; Rusty's D1 daily rows-read/rows-written totals are not a deployment prerequisite and must not be queried by the release workflow.

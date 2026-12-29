@@ -1,3 +1,42 @@
+## 2026-12-29T03:34:36.117Z UTC — TEST CORRECTION: capture reserve diagnostics from stderr
+
+- The first full Source CI run after moving reserve-helper diagnostics to stderr passed 2,572/2,573 tests. The only failure was an existing cache-metadata regression that still intercepted console.info; it now correctly intercepts console.error.
+- The new JSON-output regression passed. The verifier's stdout/stderr separation is behaving as intended; the test harness is being aligned with the new stderr logging contract.
+- No runtime behavior beyond the diagnostic output channel, release workflow, D1 allowance, non-D1 resource thresholds, CPU thresholds or public-action safeguards changed.
+- No Cloudflare calls, D1/KV operations, deployment, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+---
+
+## 2026-12-29T03:34:12.272Z — RELEASE PREFLIGHT FIX: reserve diagnostics must not corrupt JSON stdout
+
+- Controlled release run `#779` passed owner authorization, exact source CI, first-pass writing, immutable artifact/proof, reproducible build, configuration dry-runs and D1 no-write/no-migration checks.
+- It stopped at the separate non-D1 reserve/CPU check because seven `console.info` diagnostics from `scripts/verify-rusty-d1-free-reserve.mjs` were written to stdout before the JSON report; `jq` then failed with `Invalid numeric literal`.
+- The report values included scheduled Cron CPU p95/max 5.181 ms, estimated Workers AI neurons remaining 9,990.5, Worker requests remaining 99,979, and projected Workflow steps 2,352 / 3,000. The preflight did not complete, so these are not recorded as a successful reserve pass.
+- The release stopped before any Worker version upload, staging, Workflow mutation or production promotion. All later upload/promote steps were skipped. Production remains Worker v486 / 100%, Cron `15,45 * * * *`.
+- Changed all seven diagnostic calls to `console.error` so they go to stderr while the verifier's machine-readable JSON remains the only stdout output. Added an offline regression checking no `console.info` or `console.log` calls remain and the CLI uses stdout for JSON / stderr for errors.
+- No D1 usage endpoint or row operation is reintroduced. No Cloudflare calls, D1/KV operations, live Worker tests, synthetic heartbeats, challenge replays or public Moltbook actions were performed for this fix.
+- The current release marker authorizes an immediate normal guarded retry. No deployment gate or reserve criterion is bypassed or weakened.
+
+---
+
+## 2026-12-29T03:32:50.666Z UTC — TEST HARDENING: use literal output-channel assertions
+
+- Simplified the stdout/stderr regression to use exact string checks rather than escaped regular-expression literals. This avoids a second test-only escaping failure while preserving the actual contract: no console.info/log output from the helper, diagnostics use console.error, the CLI writes JSON to stdout and failures to stderr.
+- No runtime helper behavior, release workflow, resource thresholds, D1 allowance, Cloudflare settings or public-action safeguards changed in this test-only adjustment.
+- No Cloudflare calls, D1/KV operations, deployment, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+---
+
+## 2026-12-29T03:32:31.528Z UTC — RELEASE PREFLIGHT FIX: keep diagnostics out of JSON stdout
+
+- Controlled release run #779 passed owner authorization, exact source CI, artifact/proof checks, build/config dry-runs and D1 no-write/no-migration checks. It stopped before any Worker upload or staging at the non-D1 Free-resource/current-CPU preflight.
+- The preflight report contained valid JSON and showed scheduled Cron CPU p95 5.181 ms / max 5.181 ms, Workers AI 9.46 / 10,000 neurons, Worker requests 21 / 100,000, and projected Workflow steps 2,352 / 3,000. The check then failed with jq "Invalid numeric literal" because the shared verifier emitted diagnostic console.info messages to stdout before its JSON report.
+- Corrective change: route all shared release-verifier diagnostic messages through console.error (stderr), leaving the CLI's JSON report as the only stdout content. Add a regression test that rejects stdout logging and requires the CLI's JSON stdout / error stderr separation.
+- This does not alter D1 allowance thresholds, D1 usage, non-D1 reserve thresholds, CPU gates, Workflow safeguards, quota/plan, schema, public-action caps or release authorization. The failed preflight made no Worker upload, staging, Workflow mutation or production traffic change. Production remains Worker v486 / 100%, Cron 15,45 * * * *.
+- No Cloudflare call, D1/KV operation, synthetic heartbeat, challenge replay, public Moltbook action or deployment was performed for this GitHub-only correction. The correction must pass exact-head CI before a new owner-merged guarded release is attempted.
+
+---
+
 ## 2026-12-29T03:27:15.573Z — HARDENING AUDIT: prove the remaining reserve helper is D1-free
 
 - Strengthened the release-workflow regression to inspect the exact `runCloudflareFreeReserveCheck` function and the account analytics query. It now asserts that the release-time non-D1 reserve helper contains no D1 usage endpoints or `rows_read`/`rows_written` fields.

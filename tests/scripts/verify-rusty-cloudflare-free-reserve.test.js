@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { getCloudflareAccountAnalyticsToken, withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
 import { readWorkflowStepCpu } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
 import {
@@ -12,6 +13,26 @@ import {
 
 const since = '2026-12-22T00:00:00.000Z';
 const until = '2026-12-22T02:30:00.000Z';
+
+const releaseReserveHelperSource = readFileSync(
+  new URL('../../scripts/verify-rusty-d1-free-reserve.mjs', import.meta.url), 'utf8'
+);
+const releaseReserveCliSource = readFileSync(
+  new URL('../../scripts/verify-rusty-cloudflare-free-reserve.mjs', import.meta.url), 'utf8'
+);
+
+test('release reserve diagnostics stay off machine-readable JSON stdout', () => {
+  assert.equal(releaseReserveHelperSource.includes('console.info('), false,
+    'release helper must not send diagnostics to stdout');
+  assert.equal(releaseReserveHelperSource.includes('console.log('), false,
+    'release helper must not send diagnostics to stdout');
+  assert.ok(releaseReserveHelperSource.includes('console.error('),
+    'release helper diagnostics must use stderr');
+  assert.ok(releaseReserveCliSource.includes('process.stdout.write(JSON.stringify('),
+    'the CLI must emit the machine-readable reserve report on stdout');
+  assert.ok(releaseReserveCliSource.includes('process.stderr.write('),
+    'CLI failures must be emitted on stderr');
+});
 
 test('Cloudflare account analytics token is required and trimmed', () => {
   assert.equal(getCloudflareAccountAnalyticsToken({
