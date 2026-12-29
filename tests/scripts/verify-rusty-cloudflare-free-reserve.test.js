@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getCloudflareAccountAnalyticsToken, withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
+import { readWorkflowStepCpu } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
 import {
   evaluateCloudflareFreeReserve,
   formatCloudflareGraphqlTime,
@@ -108,6 +109,47 @@ function buildWorkflowStepEvents({
     return [workflowStart, workflowRunning, ...stepStartEvents, ...stepEvents, workflowSuccess];
   });
 }
+
+test('Gate 15 repair-forward accepts only a window fully covered by exact verified Workflow failures without claiming CPU PASS', () => {
+  const workflowCpuStart = '2026-12-28T20:30:00.000Z';
+  const cpuUntil = '2026-12-29T02:30:00.000Z';
+  const expectedCronSlots = new Set();
+  const verifiedIds = [];
+  const events = [];
+  for (let timestamp = Date.parse(workflowCpuStart) + 15 * 60_000;
+       timestamp < Date.parse(cpuUntil); timestamp += 30 * 60_000) {
+    const scheduledAt = new Date(timestamp).toISOString();
+    const id = 'rusty-online-' + scheduledAt.replace(/[-:.TZ]/gu, '');
+    expectedCronSlots.add(Math.floor(timestamp / 60_000));
+    verifiedIds.push(id);
+    events.push({
+      workflowName: 'rusty-research-workflow',
+      instanceId: id,
+      datetime: new Date(timestamp + 60_000).toISOString(),
+      eventType: 'WORKFLOW_FAILURE',
+      sampleInterval: 1
+    });
+  }
+  const result = readWorkflowStepCpu(events, {
+    workflowCpuStart,
+    cpuUntil,
+    activationTimestamp: Date.parse(workflowCpuStart),
+    expectedCronSlots,
+    verifiedHistoricalErroredWorkflowInstanceIds: verifiedIds
+  });
+  assert.equal(result.instanceCount, 0);
+  assert.equal(result.sampleCount, 0);
+  assert.equal(result.perStepCpuTargetMet, null);
+  assert.equal(result.workflowCpuEvidenceUnavailableDueToVerifiedFailures, true);
+  assert.equal(result.perStepCpuEvidenceStatus, 'unavailable-all-natural-instances-exact-verified-failures');
+  assert.throws(() => readWorkflowStepCpu(events, {
+    workflowCpuStart,
+    cpuUntil,
+    activationTimestamp: Date.parse(workflowCpuStart),
+    expectedCronSlots,
+    verifiedHistoricalErroredWorkflowInstanceIds: verifiedIds.slice(1)
+  }), /missing the successful Workflow event/);
+});
 
 test('accepts complete Workflow per-step CPU evidence below the 11 ms ceiling', () => {
   const workflowCpuStart = '2026-12-21T20:30:00.000Z';
