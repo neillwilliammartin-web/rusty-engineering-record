@@ -1,3 +1,12 @@
+## 2026-12-29T00:00:46.652Z UTC — pre-change audit: reporting tests after badge metric separation
+
+- Offline CPU profile run `52412996712` on source head `f1ac733955e3880d1f59d3bb4abc7371f1e28786` failed five assertions in `tests/unit/heartbeat-reporting.test.js`; these all concern the revised meaning of `commentActionsNotVerified`, not public publication or challenge submission.
+- Re-read the reporting implementation and test fixtures. The current metric deliberately counts every attempted comment action without exact rendered badge verification, including a comment that is already publicly visible. Publication remains separately represented by `publicActionsVisible`, `commentsVisible`, `commentsConfirmed`, and `visibleButUnverifiedActions`; heartbeat hold/failure remains governed by exact public listing evidence and held work.
+- Update only stale expected values: stable duplicate action with visible-but-unverified badge (1); exact rendered comment card without complete rendered verification provenance (1); visible comment without badge (1); notification replies with one verified, one visible-but-unverified and one without public listing (2); capacity test with one visible-but-unverified comment (1). Preserve all PASS/FAIL and public visibility assertions.
+- No production logic change is planned for these five failures. No production Worker/Workflow/Cron, D1/KV, Moltbook content, secrets, model, quotas, manual heartbeat, challenge, merge or deployment changed.
+
+---
+
 ## 2026-12-29T00:00:36.523Z UTC — pre-fix audit: badge-only count changed an existing non-blocking metric contract
 
 - Current PR #1552 head at audit start: `f1ac733955e3880d1f59d3bb4abc7371f1e28786`. Offline CPU profile run `52412996712` failed 5 of 120 heartbeat-reporting tests after the badge metric change.
