@@ -1,3 +1,15 @@
+## 2026-12-29T02:46:25Z — PRE-CHANGE AUDIT: reconcile transient Cloudflare Workflow inventory snapshots
+
+- Controlled release run #52435364225 for merge commit `25301156f5e74880709b91e5ed18e74edcb323d2` stopped at gate 15 before any Worker version upload or production mutation. Exact failure: `Cloudflare active Rusty Workflow inventory counts do not match the verified natural instance list.`
+- Read the exact release workflow, `scripts/verify-rusty-d1-free-reserve.mjs`, `tests/scripts/verify-rusty-cloudflare-free-reserve.test.js`, current status and release runbook before changing code.
+- Read-only Cloudflare evidence explains a lifecycle race: at 02:45:49Z the account Workflow inventory showed one running instance; the detailed current-day list fetched moments later showed the same natural instance `rusty-online-20261229024500000` as complete (ended 02:46:38.965Z). The workflow's strict count comparison treated the two independently fetched snapshots as a contradiction. The 02:45 natural heartbeat itself completed; no manual/synthetic heartbeat was used.
+- Gate 14 passed, including the account-wide D1 reserve check. The release gate 15 failure is specifically a transient mismatch between aggregate Workflow instance counts and the detailed natural-instance list; it is not evidence of an exceeded D1/Workers Free reserve or CPU threshold.
+- Planned repair: on this one exact aggregate-vs-detailed active-instance count mismatch only, perform a small bounded number of additional GET-only paired Workflow-inventory/current-day-instance reads, then re-evaluate the full reserve gate from a consistent pair. Reconcile errored counts against the already exact historical allowlist on every re-evaluation. If snapshots remain inconsistent, any unknown/unsafe instance appears, or any other validation fails, stop and fail closed. No POST/PUT/DELETE, Workflow mutation, D1/KV write, public action, heartbeat replay or relaxed quota/CPU/instance rule.
+- Production remains Worker v486 / version `78890946-bde9-4ce0-9c19-e8178c7ad3bc`, deployment `ae76da50-e082-4781-a5b7-69e089213583`, 100% traffic; Cron `15,45 * * * *`. No candidate version was uploaded by failed run #52435364225.
+- Single repair branch created from exact release head: `fix/workflow-inventory-snapshot-race-20261229-r1`. No other open PR existed. £0, Cloudflare Free, Gemma 4 26B, public-action limits, secret protections and manual-only emergency rollback remain unchanged.
+
+---
+
 ## 2026-12-29T02:30:35.259Z — continuous safe deployment fix merged and verified
 
 - Merged owner-approved PR #1568 at exact release commit `b2b9f78a051d4675975350be83665a035e0d9667`; PR head `28d615c08ddf96aab094ce442a7d4f550102888e`.
