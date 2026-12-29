@@ -6010,3 +6010,11 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - Bounded fix candidates are SQL recovery-aware ordering (likely temporary sort) and two bounded lanes (duplicate eligibility scan/query work). Fixed over-fetch is not a correctness guarantee. No source or migration change adopted.
 - Preserve all GET-only recovery identity/submission/outcome predicates and freshness gates. Next: run the regression, then benchmark both bounded candidates on exact captured SQL/parameters and dense/sparse/recovery-heavy fixtures. Reject unbounded or materially more expensive designs.
 - PR #1587 remains draft, open, unmerged and undeployed. No Cloudflare/D1/KV, Worker/Workflow, production or public Moltbook operation.
+
+
+## 2026-12-29T22:50:00Z — regression fixture correction after CI
+
+- Latest-head Source CI ran the full offline suite: 2,607 passed, 1 failed. The new due-job starvation regression failed during fixture setup because an hour timestamp was malformed (T001:00); it did not reach the listDueJobs assertion and therefore did not validate the suspected starvation behaviour.
+- Corrected the test timestamp construction in commit cbf924de272f08ecdd10855b2f781e9dbd318971. The corrected test is awaiting exact-head CI; no test pass or expected baseline failure is claimed.
+- The source CI run stopped at the full-suite stage, so its later acceptance/build steps did not run. Fast feedback and CPU profile were still in progress at the last check.
+- No source/runtime logic or migration changed. PR #1587 remains draft, open, unmerged and undeployed. No Cloudflare/D1/KV, Worker/Workflow, production or Moltbook operation.
