@@ -974,7 +974,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         if (left.job.id > right.job.id) return 1;
         return 0;
       });
-      return jobs.map(item => item.job);
+      return jobs.slice(0, bounded).map(item => item.job);
     },
     savePublicActionIntent, recordPublicOutcome,
     async savePublicActionPreparation(actionId, preparedAt, usageReservationId = null) {
