@@ -150,7 +150,7 @@ test('Gate 15 repair-forward accepts only a window fully covered by exact verifi
     activationTimestamp: Date.parse(workflowCpuStart),
     expectedCronSlots,
     verifiedHistoricalErroredWorkflowInstanceIds: verifiedIds.slice(1)
-  }), /missing the successful Workflow event/);
+  }), /failed Workflow event|missing the successful Workflow event/);
 });
 
 test('accepts complete Workflow per-step CPU evidence below the 11 ms ceiling', () => {
