@@ -52,3 +52,41 @@ This is an offline source/test candidate only. No production database read/write
 - The sole failure was the fallback `stale-run-recovery-unavailable` response retaining its old summary shape while the test expected the new stable fields. The recovery implementation and new stale-post regressions did not fail.
 - Corrected the fallback response to include `abandonedPrePublicationPostCount: 0` and `inspectionBlockers: null`, keeping the public result schema consistent. No production action or deployment occurred.
 - Exact-head CI must be rerun after this change; no prior result is treated as passing.
+
+
+## 2026-12-29T02:18:14.164Z — follow-up pre-change audit: historical stale-action starvation and expired-reply accounting
+
+### Updated source and production baseline
+
+- Current source base is the exact release-branch merge commit `0e68d7ca97ca67311d86aca2bccde17456a3c445`, which includes PR #1566 (the bounded abandoned-pre-publication-post recovery and blocker-count diagnostics). This follow-up is based on that merged source; it does not replace or undo PR #1566.
+- PR #1566's exact merge-commit Source CI and first-pass writing checks passed. Its guarded release run `52430576563` stopped at the production CPU/reserve gate because **no natural Cron invocation had yet occurred since Workflow activation at 01:49:12.482Z**. This is a safe gate stop, not a deployment or a code-test failure.
+- Independent Cloudflare read-back still shows Worker version `78890946-bde9-4ce0-9c19-e8178c7ad3bc` (v486) at 100% traffic, deployed at 01:49:12.482Z. No newer Worker was promoted.
+
+### Corrections from the exact 01:45 Workflow instance
+
+- The exact Workflow steps show `b:openai-news` **completed**. `b:sec-press-releases` was the feed deferred after Profile B's existing optional research request was consumed. The earlier statement that OpenAI News itself was deferred is incorrect; no request-budget increase is justified.
+- The two reply notifications in the page were dated 18 November. The selector returned `empty` with zero selected candidates. The page's `replyWorkPendingCount=2` is a pre-expiry count, not proof of two eligible reply jobs.
+- The page cursor was committed and advanced; `more-pending` with 29 remaining is the expected bounded continuation, not a stuck cursor.
+
+### Additional root cause and code gap
+
+- The current release-source D1 repository query still adds a broad set of up to 2,000 held/completed/failed jobs with uncertain outcomes to every stale-run owner set. It does not restrict those terminal jobs to records updated during the expired run. Old historical uncertainty can therefore consume the two-action recovery allowance ahead of work from the expired run.
+- The community-reservation owner list also includes uncertain reservations owned by terminal held jobs. Those reservations remain conservatively accounted, but without a pending reservation they are already quarantined and must not keep a later lease pinned.
+- Keep the Stage 62 recovery guarantee: terminal uncertain actions **updated during the expired run** and lacking saved readback evidence still receive the bounded GET-only recovery. Do not simply remove all terminal-action recovery. Exclude historical terminal uncertainty outside that run, and isolate terminal uncertain community owners only when no pending community reservation exists.
+- `createWorkflowNotificationSyncSummary` and `workflowHeartbeatReportStatus` currently treat a pre-expiry page count as durable reply backlog/hold even when reply selection returned `empty`. The durable selection wrapper also discards the selector's existing `expiredNotificationCount` and safe `expiryWarnings`. That can make expired notifications appear outstanding and can block independent public work.
+
+### Planned follow-up patch
+
+1. Restrict terminal uncertain action owners to jobs updated at or after the expired run's start time; preserve current-run terminal recovery and the two-action cap.
+2. Include community owners for pending reservations or non-terminal owners. Keep terminal uncertain reservations conservatively charged, but exclude their terminal owner from stale recovery if no pending reservation exists.
+3. Keep pending/unknown usage reservations, pending community reservations, orphaned reservations and genuinely running jobs as hard lease blockers.
+4. When notification selection returns `empty`, do not treat the page's pre-expiry pending count as durable reply backlog or a heartbeat hold. Preserve conservative fallback for older Workflow summaries with no selector status.
+5. Propagate only expiry counts and bounded safe warning codes through the durable Workflow result and reusable heartbeat report. No notification content, IDs or draft text is added to the report.
+6. Add regressions for historical held uncertain jobs, terminal uncertain community owners, pending reservation blockers, empty reply selection, durable replay and heartbeat report metrics.
+
+### Diagnostic and release safeguards
+
+- Cloudflare Workers Observability and the exact Workflow instance remain the heartbeat source of truth. This follow-up investigation used three read-only D1 diagnostic calls only to inspect the recovery owner/reservation state after the Observability evidence identified the stale lease. No D1 writes, migrations or KV changes occurred. Do not use production D1 for routine heartbeat reporting and do not repeat these diagnostic reads.
+- No manual heartbeat, Workflow start/pause/restart, Cron change, public Moltbook write, challenge replay, secret/model/permission change, quota increase or production Worker action has occurred.
+- Preserve Cloudflare Free / £0, Gemma 4 26B, shared 50/day comment/reply cap, maximum 3 public actions per heartbeat, Profile B's 7 protected discovery requests, 3 thread reads, 1 optional research request, and strict Cron CPU **below 11 ms**. No limit changes are part of this patch.
+- Do not retry the guarded release before the genuine 02:15 UTC natural Cron has completed and the 90-second idle boundary is clear. No synthetic heartbeat or manual trigger is permitted.
