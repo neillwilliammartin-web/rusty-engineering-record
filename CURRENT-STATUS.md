@@ -1,3 +1,11 @@
+## 2026-12-29T03:10:05Z — TEST-COVERAGE AUDIT: preserve terminal uncertain recovery semantics
+
+- Added a second offline SQLite regression for the stale-run query: a terminal uncertain action updated after the expired run begins must remain selected and block lease release; an older historical terminal uncertain action must stay outside this run's bounded recovery set; and a terminal action already carrying `staleRecoveryReadback=true` must remain excluded from repeated readback.
+- This complements the local `EXPLAIN QUERY PLAN` regression by checking actual repository results and safety semantics as well as the two indexed join plans. It uses only the in-memory SQLite fixture and no live/synthetic heartbeat or production D1 operation.
+- Exact branch head changed after the prior green checks; full Source CI, fast feedback, first-pass writing and offline CPU profile must rerun against the new exact head. Earlier results are not carried forward.
+
+---
+
 ## 2026-12-29T03:05:30Z — FOLLOW-UP AUDIT: distinguish secondary submission selector from dominant D1 read scan
 
 - Read-only D1 Insights query breakdown for the same 00:00:00Z–02:57:30Z window shows `listPendingPublicActionSubmissions` executed twice and read 598 rows / returned 18 (12.8964ms total); `listDueJobs` executed 10 times and read 19,140 rows / returned 170. These are not the dominant source of the 4.8m account-wide read total. No source change is made to either selector.
