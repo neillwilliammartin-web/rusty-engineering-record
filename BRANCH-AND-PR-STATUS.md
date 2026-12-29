@@ -1,3 +1,15 @@
+## 2026-12-29T22:05:35.375Z UTC — PR #1587 head and evidence file refreshed
+
+- Sole open PR: #1587, open/draft/mergeable/unmerged/undeployed.
+- Branch: fix/rusty-d1-daily-pacing-20261229.
+- Current head: e6495483baab39b7db91226796150c510fac8772.
+- New commit is documentation-only: docs/evidence/2026-12-29-list-open-jobs-query-cost.md.
+- Local synthetic differential query-cost evidence for listOpenJobs(500) is preserved; original query retained because tested rewrites were more expensive.
+- Remaining Task 4 scope: other high-frequency research/heartbeat query paths and exact-head release checks. No live D1 rows_read or daily governor claim.
+- No code or migration changes, no production access or public Moltbook activity.
+
+---
+
 ## 2026-12-29T22:02:11.690Z UTC — sole open candidate PR #1587; no parallel runtime PRs
 
 - GitHub open-PR inventory returns exactly one open PR: #1587, [D1 daily pacing — meter D1 usage across durable Rusty Workflow steps](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1587).
