@@ -1,3 +1,13 @@
+## 2026-12-29T00:11:53.805Z UTC — pre-test-fix audit: preserve recovery priority and comment-only continuation
+
+- The new full-suite run on the pending-action selector change found four failures, all in coordinator test fixtures rather than production logic.
+- Two recovery-priority fixtures used `listDueJobs` stubs that throw if called. The revised selector must inspect due jobs to determine whether independent work exists; when the fixture returns an empty list, the original accepted action still receives recovery-first GET-only handling. Update these stubs to return `[]`, then assert recovery remains first and no POST occurs.
+- Two continuation fixtures supplied an exact `leaseContinuation` but omitted the explicit `commentOnlyContinuation: true` flag. The production contract distinguishes a generic same-heartbeat continuation from the special second-discussion slot. Update these fixtures to set the flag, preserving the rule that a second discussion slot can never become a second post/follow slot.
+- Keep the fresh-heartbeat regression with no continuation flag: it must allow unrelated Profile A posts, follows, comments and replies alongside a safely isolated pending item. Profile B's independent kind allowlist remains comments/replies only.
+- No source change is proposed from these four failures. No production Worker/Workflow/Cron, D1/KV, Moltbook content, secrets, model, budgets, live heartbeat, challenge, merge or deployment changed.
+
+---
+
 ## 2026-12-29T00:11:49.034Z UTC — pre-fix audit: preserve comment-only continuation while unblocking fresh-heartbeat work
 
 - Exact candidate source under test: `978c171b60d24b8e895b0974a55e8d14152d8635`. The full Source CI test suite exposed one regression at `tests/worker/public-action-workflow-coordinator.test.js:3516`: an existing same-heartbeat continuation now selected an unrelated Profile A post as well as its intended independent comment.
