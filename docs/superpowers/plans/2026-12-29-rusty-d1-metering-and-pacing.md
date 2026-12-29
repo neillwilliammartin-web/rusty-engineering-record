@@ -124,12 +124,14 @@
 - Modify: `WORK-RESUME-STATE.md` (only the latest checkpoint section; append a timestamped entry)
 - Modify: `CURRENT-STATUS.md` (prepend a concise timestamped current snapshot)
 
-- [ ] **Step 1: Add representative offline SQLite fixtures** for the high-volume runtime/research record paths identified in the incident. Do not use production data or credentials.
-- [ ] **Step 2: Record `EXPLAIN QUERY PLAN` evidence** for the exact bounded queries and assert expected indexes are used with no full-table sort where the index should satisfy ordering.
-- [ ] **Step 3: Add tests** that reject accidental unbounded history scans on the hot paths while preserving exact results and ordering.
-- [ ] **Step 4: Run targeted tests** for all modified D1 repositories and runtime.
-- [ ] **Step 5: Run full suite.** `npm test`. Expected: zero failures.
-- [ ] **Step 6: Commit.** `test: prove D1 heartbeat query scan bounds offline`.
+- [x] **Step 1: Add representative offline SQLite fixtures** for the high-volume runtime/research record paths identified in the incident. No production data or credentials.
+- [x] **Step 2: Record `EXPLAIN QUERY PLAN` evidence** for exact bounded queries and assert expected indexes are used without a temporary full ordering sort where the index should satisfy ordering.
+- [x] **Step 3: Add tests** that reject unbounded history scans on the reviewed hot paths while preserving exact results and ordering, including full mixed-state due-job lane ordering.
+- [x] **Step 4: Run targeted tests** for the modified D1 repositories and runtime. Exact-head Source CI targeted regressions passed.
+- [x] **Step 5: Run full suite.** Exact tested source head d87fab052250348a6452cac398b9fbc02861aa33: 2,609 passed, zero failed.
+- [x] **Step 6: Commit.** Evidence and test work committed on the PR #1587 candidate branch.
+
+**Task 4 evidence boundary:** this completes the offline query-plan/scan-bound work only. SQLite VM steps and source plans are not D1 rows_read, production latency or billed-usage measurements. The incident record docs/incidents/RUSTY-20261229-D1-DAILY-READ-EXHAUSTION.md explicitly records the lack of current production usage attribution. Phase 2 account-wide reconciliation remains separate and blocked.
 
 ## Phase 2 — separate follow-on design, not part of this PR
 
