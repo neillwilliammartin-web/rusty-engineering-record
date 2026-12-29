@@ -123,3 +123,13 @@ This is an offline source/test candidate only. No production database read/write
 - Profile A discovery used the four protected source reads; optional research and thread reads were unused. No public post/comment was published or attempted.
 - This is the first genuine natural Cron invocation since Workflow activation at 01:49. The natural-invocation prerequisite for a guarded retry is now satisfied; do not trigger a release until the exact-head checks pass and the 90-second Cron idle boundary is clear.
 - No manual or synthetic heartbeat, Worker/Workflow control action, D1 write, public write or secret/configuration change was performed.
+
+
+## 2026-12-29T02:24:28.838Z — candidate consolidation audit
+
+- The stale-run recovery and expired-reply changes developed on `fix/stale-recovery-starvation-20261229-r2` have been copied into the existing owner-approved release-lifecycle candidate branch `fix/continuous-safe-deployment-20261229-r1`.
+- **PR #1567 is now the single candidate** combining the release-gate correction with the recovery and notification fixes. Its base remains the exact current release merge commit `0e68d7ca97ca67311d86aca2bccde17456a3c445`; PR #1566's pre-publication recovery changes remain included.
+- The combined change set contains the release workflow/runbook/test/decision note plus the stale recovery repository fix, notification selector/workflow/report changes, regression tests and this incident record.
+- The PR title retains the explicit `[Owner-approved release lifecycle]` marker required by the protected-workflow parity check. This records the user's standing authorization for safe Rusty fixes and release work; it does not waive any release gate.
+- Exact combined-head Source CI, fast feedback, first-pass writing and offline CPU-profile checks must all pass before merge. The prior checks on the pre-consolidation PR head do not count as evidence for the combined head.
+- The intermediate `fix/stale-recovery-starvation-20261229-r2` and earlier `fix/stale-run-recovery-starvation-20261229-r1` branches are superseded and are not release candidates. No production deployment has occurred.
