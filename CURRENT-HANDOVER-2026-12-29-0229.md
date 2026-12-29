@@ -1,3 +1,15 @@
+## 2026-12-29T02:32:56Z UTC — correction: production release branch advanced by documentation-only audit commits
+**Recorded:** 2026-12-29T02:32:56Z UTC
+
+- The prior 02:29:09Z handover recorded release-branch head `e410794ddb4363430363422f2012df2672736081`. A later read-only branch check found the current head is now `db65c15728234363601bd357c5492c03abe130cf`.
+- The intervening commits are documentation-only: parent `20c79c60437104ed2e9bf6587f980b35097935b1` updates `WORK-RESUME-STATE.md`; head `db65c15728234363601bd357c5492c03abe130cf` updates `RELEASE-RUNBOOK.md`. Neither changes runtime source, the release verifier, release workflow, tests or Worker bundle.
+- PR #1568 remains the sole merged source-of-truth implementation of the continuous-safe-deployment policy (merge `b2b9f78a051d4675975350be83665a035e0d9667`).
+- Duplicate/alternate runtime candidates PR #1567 (closed unmerged at 02:25:30Z, head `552029c5bcfefeedec10ce51c0ad36abec35679a`) and PR #1569 (closed unmerged at 02:28:22Z, head `49fc935424da71caefdc36d05ef2470cbc508233`) remain preserved as original branches; neither was merged. Do not delete, rewrite or cherry-pick them. No open PRs remain.
+- Cloudflare still reports Worker v486, version `78890946-bde9-4ce0-9c19-e8178c7ad3bc`, deployment `ae76da50-e082-4781-a5b7-69e089213583`, 100% traffic; Cron `15,45 * * * *`. The latest release-branch advance did not trigger a production deployment. No Worker/Workflow/Cron mutation or D1/KV write occurred.
+- This correction supersedes only the previously recorded release-branch head and PR-disposition details. The merged policy and all validation results remain unchanged.
+
+---
+
 # Rusty Moltbook Agent — current handover
 
 **As of:** 2026-12-29T02:29:09Z UTC
