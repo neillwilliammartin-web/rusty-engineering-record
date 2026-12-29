@@ -1598,7 +1598,7 @@ test('a publicly visible comment without a green badge counts as published and d
   assert.equal(report.visibleButUnverifiedActions[0].actionId, 'thread-comment-1');
   assert.match(formatHeartbeatReport(report), /PUBLIC ACTIONS VISIBLE — BADGE STATUS SEPARATE/u);
   assert.match(formatHeartbeatReport(report), /comments verified: 0/u);
-  assert.match(formatHeartbeatReport(report), /comment actions not verified: 0/u);
+  assert.match(formatHeartbeatReport(report), /comment actions not verified: 1/u);
 });
 
 
