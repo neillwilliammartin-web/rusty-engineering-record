@@ -68,8 +68,8 @@ test('D1 candidate selector excludes candidates outside the configured freshness
   });
 
   assert.equal(selected, null);
-  assert.match(queryCall.sql, /julianday\(CASE[\s\S]+sourceCreatedAt[\s\S]+firstDiscoveredAt[\s\S]+created_at[\s\S]+julianday\(\?\)/u);
-  assert.ok(queryCall.values.includes('2026-12-21T06:00:00.000Z'));
+  assert.match(queryCall.sql, /WHERE kind = 'discussion-candidate'\s+AND created_at >= \?[\s\S]+julianday\(CASE[\s\S]+sourceCreatedAt[\s\S]+firstDiscoveredAt[\s\S]+created_at[\s\S]+julianday\(\?\)/u);
+  assert.equal(queryCall.values.filter(value => value === '2026-12-21T06:00:00.000Z').length, 2);
   await assert.rejects(repository.getNextDiscussionCandidateWorkUnit({
     now: '2026-12-24T06:00:00.000Z', maxAgeHours: 0
   }), /bounded freshness window/u);
