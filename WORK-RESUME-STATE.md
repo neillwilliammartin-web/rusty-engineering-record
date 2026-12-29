@@ -2373,3 +2373,14 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Latest PR head at checkpoint: `b4fab868df1edcb88b39c8af31d346ac16aaebe7`. Exact-head Source CI, offline verification, CPU profile and fast feedback are running or queued; do not report them passed yet.
 - This is a candidate-only source/migration patch. No live D1 migration, Worker deployment, Cloudflare operation or Moltbook action occurred. Deployment must not happen before the migration is separately authorised and applied.
 - Open-job branch-split optimisation remains rejected for now: its promising sparse-read result depended on indexes with material local write overhead and parameter-bound predicates complicate safe partial-index use. Discussion-candidate scan-bound remains unresolved. Daily governor remains incomplete.
+
+
+## 2026-12-29T22:30:00Z — latest-head checks and candidate-order exploration
+
+- Exact candidate commit `218dd0b097f30cd3becf42cb296dd5b1f2358eb1` completed all five checks successfully: first-pass writing, offline verification, offline CPU profile, fast PR feedback and full source CI.
+- Added a repository regression proving a saved Rusty RSS record updates the cached top-10 view without a second D1 history read.
+- Explored a score/discovery-time expression index for discussion-candidate selection using a synthetic SQLite projection with 60,000 total records, 24,126 candidate records and 2,430 candidates in the 72-hour created_at range. The projection omitted the full production eligibility predicate and recent-community reordering, so it is not end-to-end selector evidence.
+- SQLite did not select the expression index automatically. Forcing it reduced approximate VM work from ~61,900 to ~800 in a favourable random-score fixture, but only ~90,000 to ~87,000 when old candidates held the highest scores. Both simplified-query fixtures returned the same 12 IDs/order. This shows the score-order index cannot be treated as a dependable scan bound and may require a full-history walk past stale high-score rows.
+- Decision: do not add the expression index or change candidate selection. The scan-bound gap remains open; a full eligibility-aware adversarial differential test is required before any patch.
+- Evidence: `docs/evidence/2026-12-29-discussion-candidate-score-index-exploration.md`.
+- PR remains draft and unmerged. The candidate still includes migration 0010; no live D1 migration, Cloudflare operation, Worker deployment or Moltbook action is authorised or performed.
