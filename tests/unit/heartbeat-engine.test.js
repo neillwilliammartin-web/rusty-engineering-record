@@ -1211,6 +1211,51 @@ test('closes a queued action with an already-confirmed public outcome without re
   assert.equal(h.events.includes('readback'), false);
 });
 
+test('legacy exact rendered comment card outcome is completed without requiring its green badge', async () => {
+  const now = '2026-12-13T21:45:00.000Z';
+  const id = 'legacy-rendered-card-comment-outcome';
+  const remoteId = 'legacy-rendered-card-comment';
+  const h = createHarness({ now });
+  const queued = job(id, 'ordinary-comment', 1, now);
+  const intent = createPublicActionIntent({
+    id: queued.id, idempotencyKey: queued.idempotencyKey, kind: 'ordinary-comment',
+    sourceId: queued.sourceId, payload: queued.payload, createdAt: now
+  });
+  h.storage.intents.push(intent);
+  h.storage.outcomes.push({
+    actionId: id,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      available: true, visible: true, threadListed: false, profileListed: false,
+      remoteId, readbackSource: 'public-post-page-html',
+      renderedVerificationStatus: 'unverified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', commentId: remoteId, found: true, verified: false
+      },
+      readbackAt: now, evidence: 'exact rendered public comment card without a green badge'
+    },
+    submissionEvidence: { status: 201, remoteId, submittedAt: now },
+    resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
+  });
+
+  const result = await engine.runHeartbeat({
+    runId: 'recheck-legacy-rendered-card-comment',
+    leaseMs: 60_000,
+    jobs: [queued],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(h.events.includes('readback'), false,
+    'exact rendered comment card tied to its remote ID is sufficient for publication');
+  assert.equal(h.events.includes('submit'), false,
+    'legacy recovery must never repeat the public submission');
+  assert.equal(h.platform.writes.length, 0);
+});
+
 test('legacy publicly listed comment outcome is completed without requiring a rendered green badge', async () => {
   const now = '2026-12-13T21:45:00.000Z';
   const id = 'legacy-api-only-comment-outcome';
@@ -1251,7 +1296,7 @@ test('legacy publicly listed comment outcome is completed without requiring a re
   assert.equal(h.platform.writes.length, 0);
 });
 
-test('legacy publicly listed post outcome is completed without requiring a rendered green badge', async () => {
+test('legacy API-only post outcome remains unconfirmed after one GET-only recovery', async () => {
   const now = '2026-12-13T21:45:00.000Z';
   const id = 'legacy-api-only-post-outcome';
   const h = createHarness({ now, visibleIds: [id], apiOnlyPostIds: [id] });
@@ -1285,11 +1330,12 @@ test('legacy publicly listed post outcome is completed without requiring a rende
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.job.state, 'completed');
-  assert.equal(result.publicReadback, 'visible');
-  assert.equal(result.resolution.state, 'visible');
-  assert.equal(h.events.includes('readback'), false,
-    'exact saved public profile listing is sufficient for publication success');
+  assert.notEqual(result.job.state, 'completed',
+    'API-only profile data must not complete a post as publicly visible');
+  assert.equal(result.publicReadback, 'unavailable');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(h.events.includes('readback'), true,
+    'legacy API-only evidence requires one bounded GET-only reconciliation');
   assert.equal(h.events.includes('submit'), false,
     'legacy recovery must never repeat the public submission');
   assert.equal(h.platform.writes.length, 0);
