@@ -1,3 +1,13 @@
+## 2026-12-29T00:28:14.402Z — post-change audit: exact readback-budget incident register and fail-closed regression added
+
+- Added four historical records using the exact Cloudflare instance IDs, old Workflow version, Profile A identity, scheduled timestamps, start/end timestamps, RangeError message and step counts. The list API creation timestamps are also captured in offline fixtures.
+- Added an offline regression that checks each complete detail record, rejects a changed error message, verifies all four as a batch, and confirms that omitting even one verified ID still blocks the release gate. The conservative Workflow step charge remains 49 per failed instance.
+- The runtime request lane limit, Cloudflare Free limits, Workflow step limits, public-write behavior, Cron schedule and production resources were not changed. No wildcard or message-only exception was added.
+- Code commit: `b1ff24b1bf6626e45c8076ff7bff72bd18d75648`; regression commit: `0f5cb8f36613dafce7fd903893c6f5eaed922cfd`. Both are on the single candidate branch `fix/register-readback-recovery-workflow-errors-20261229-r1`, based on merged PR #1552 commit `33bb66b6c48bf4c0bf2c47469574c6b1d09cbc2e`.
+- Checks are not yet claimed as passed; exact-head Source CI and the release workflow's offline regression must complete before this candidate can be considered for owner merge. Production remains unchanged.
+
+---
+
 ## 2026-12-29T00:27:53.049Z — pre-change audit: register the four exact readback-budget Workflow failures
 
 - Read the release runbook, exact release-checker implementation, its regression suite, and the failed controlled-release job before changing anything.
