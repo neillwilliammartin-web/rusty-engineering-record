@@ -1,3 +1,13 @@
+## 2026-12-29T00:05:45.832Z UTC — post-fix audit: accepted badge-pending actions distinguished from uncertain holds
+
+- Source correction committed as `d62862f8eef618cebad32da00d434abda9bfc029` after pre-fix audit `4886227e5311e80de51da58a76e6a1849ad81155`.
+- `commentActionsNotVerified` now counts attempted comments/replies lacking complete rendered green-badge proof only when either (a) exact public listing proves visibility, or (b) Moltbook challenge/submission explicitly passed (`verificationStatus === 'verified'`) or resolution explicitly says `visible`. It excludes uncertain readback holds and API-only pseudo-verification. This keeps badge/readback diagnostics distinct from public publication counters and from held/unconfirmed actions.
+- Updated test contract at `tests/unit/heartbeat-reporting.test.js:1627` now expects one accepted-but-public-readback-pending notification reply, matching its formatted report assertion. Existing cases at lines 1227 and 1323 continue to require zero for uncertain and API-only actions; visible badge-pending cases and mixed notification reply count remain separately covered.
+- No publication, badge, challenge-submission, daily-cap, Profile B, GET-only recovery or production safeguards changed. No live Worker/Workflow/Cron, D1/KV, public Moltbook action, secret, model, budget, heartbeat, merge or deployment performed.
+- Exact-head Source CI, offline CPU profile, fast feedback, writing and challenge regressions must pass before considering merge. PR remains draft.
+
+---
+
 ## 2026-12-29T00:05:27.428Z UTC — pre-fix audit: distinguish accepted challenge from uncertain/unlisted action
 
 - PR #1552 current head before correction: `b1292e1ff613f8af56d6a1bf1b7df055e5a43f14`. Offline CPU profile run `52413692638` on source commit `13bb07d1dad98d78f345d17807317c390d3afd37` completed the 120 reporting tests with 117 pass / 3 fail; challenge fixture and writing checks passed.
