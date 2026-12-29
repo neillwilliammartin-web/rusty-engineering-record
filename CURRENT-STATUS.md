@@ -6067,3 +6067,10 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - Strengthened mixed-state due-job tests to verify full ordered output across all existing state classes, assert fresh/recovery lane separation, and check both lane query plans use the composite due index without a temporary sort.
 - Exact head d87fab052250348a6452cac398b9fbc02861aa33: all five workflows passed. Source CI: **2,609 passed, zero failed**. Fast feedback, offline verification, first-pass writing and offline CPU profile also passed. Exact proof, reproducible production build/archive, candidate artifact and isolated build/runtime dry runs passed.
 - No D1/production operations. PR #1587 remains draft, open, unmerged and undeployed. D1-specific rows-read/cost evidence for the final lane implementation remains outstanding.
+
+
+## 2026-12-29T22:59:20Z — due-job fix fully validated; Phase 2 account-wide source identified
+
+- Due-job starvation fix and stronger mixed-state ordering/query-plan test passed exact source CI at d87fab052250348a6452cac398b9fbc02861aa33: 2,609 passed, zero failed; all five workflows green. Production build reproducibility, exact-SHA offline proof, prebuilt candidate and isolated build/runtime dry-runs passed. No deployment or Cloudflare resource use. Artifact ID 18192022478.
+- New public-docs finding: Cloudflare's beta D1 Insights databases endpoint provides per-database account-wide rows_read/rows_written using billing-matched totals, including imports/exports and failed batches, with a few-minute delay. It may support periodic reconciliation for both account databases, but the reporting tail remains unknown and must be bounded or fail closed. Evidence and Phase 2 spec note added. No live Cloudflare calls or token use.
+- Current branch head: 0604e134bb117e283be5f064108d748f69b0cf57 (documentation-only commits after tested source commit d87fab052250348a6452cac398b9fbc02861aa33). PR #1587 remains draft, open, unmerged and undeployed. Next: measure the final two-lane query against representative offline dense/sparse/recovery-heavy fixtures, then finish Task 4 hot-query cost evidence and Phase 2 watermark/tail design.
