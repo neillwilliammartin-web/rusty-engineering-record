@@ -986,6 +986,46 @@ test('fails closed when no natural Cron CPU sample exists after Workflow activat
   }), /No natural Cron invocation has occurred since the Rusty Workflow was activated/);
 });
 
+test('allows release preflight before the first post-deployment Cron while leaving CPU acceptance pending', () => {
+  const result = evaluate({
+    workflowActivatedOn: '2026-12-22T02:30:00.000Z',
+    allowPendingPostActivationCpu: true,
+    workflowResponse: activeRustyWorkflow({ created_on: '2026-12-22T02:30:00.000Z' }),
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({
+      cpuSamples: Array.from({ length: 96 }, () => 650_000),
+      workflowCpuRequestsPerGroup: 45,
+      workflowCpuEventType: 'worker_rpc'
+    })
+  });
+  assert.equal(result.scheduledCpuEvidenceStatus, 'awaiting-first-natural-cron');
+  assert.equal(result.scheduledCpuPostActivationSampleCount, 0);
+  assert.equal(result.scheduledCpuP95Ms, null);
+  assert.equal(result.scheduledCpuMaxMs, null);
+  assert.equal(result.scheduledCpuTargetMet, null);
+  assert.equal(result.scheduledCpuBaselineP95Ms, 650);
+  assert.equal(result.scheduledCpuBaselineMaxMs, 650);
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'awaiting-first-natural-cron');
+});
+
+test('still rejects a post-deployment natural Cron sample at or above 11 ms when pending mode is enabled', () => {
+  const cpuSamples = [
+    ...Array.from({ length: 91 }, () => 650_000),
+    ...Array.from({ length: 5 }, () => 11_000)
+  ];
+  assert.throws(() => evaluate({
+    workflowActivatedOn: '2026-12-22T00:15:00.000Z',
+    allowPendingPostActivationCpu: true,
+    workflowResponse: activeRustyWorkflow({ created_on: '2026-12-22T00:15:00.000Z' }),
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({
+      cpuSamples,
+      workflowCpuRequestsPerGroup: 45,
+      workflowCpuEventType: 'worker_rpc'
+    })
+  }), /Rusty Cron CPU p95|Rusty Cron CPU max/);
+});
+
 test('fails closed when an active Workflow omits its creation timestamp', () => {
   assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow({ created_on: undefined }),
