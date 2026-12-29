@@ -1,3 +1,12 @@
+## 2026-12-29T00:02:52.266Z UTC — post-fix audit: badge diagnostic now independent of publication
+
+- Final reporting predicate committed at `744c3fae9aab9e4f813b8e72ec7f497043a84eb7`, following pre-correction audit `4794b1b29cd9225c0f10bf96d807af7e8f4332b7`.
+- `commentActionsNotVerified` counts every attempted comment/reply without complete rendered green-badge proof, whether or not public listing evidence exists. Exact publication, visibility, held state, and no-listing warnings remain separate and are not changed by badge absence.
+- This matches the updated regression expectations: one visible-but-unverified comment is counted as one badge diagnostic while still publicly published and PASS-eligible; unlisted attempted replies also remain in the badge diagnostic and separately count as lacking public listing evidence.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook public content, credentials, model, budgets, live heartbeat, challenge, merge or deployment changed. Fresh validation on the code commit is required.
+
+---
+
 ## 2026-12-29T00:02:41.353Z UTC — pre-correction audit: badge diagnostic semantics confirmed by current tests
 
 - PR #1552 head before this correction: `744c3fae9aab9e4f813b8e72ec7f497043a84eb7`. Offline CPU profile run `52413322704` on source commit `6653ec50a8afec13c1b97218d86d092a15d75c95` ran 120 reporting tests; 115 passed and 5 failed.
