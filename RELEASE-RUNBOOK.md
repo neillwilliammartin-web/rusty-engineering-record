@@ -1,3 +1,13 @@
+## 2026-12-29T00:09:34.034Z UTC — post-fix audit: legacy recovery uses the same exact-public-evidence boundary
+
+- Source helper correction committed as 3f58d62fb8b13a7d0aa7f627c45c6bfd5d036919; regression fixture correction committed as d8bce35ac8c6aa7464d3c80cdfdc741ad8751f67.
+- Previous post outcomes are now considered publicly visible only when they meet the same exact evidence rules as fresh readback: posts require profile-listed + rendered-listed + approved rendered Posts-tab source; comments accept exact thread listing, exact profile-parent relation, or a rendered card whose comment ID matches the remote ID.
+- The former positive post fixture was actually API-only (renderedListed=null, public-profile-api-only-fallback). It now asserts one bounded GET-only reconciliation, remains uncertain/unconfirmed when API-only data is returned, and performs zero public resubmissions/writes. Added a positive saved-comment-card fixture proving exact rendered card + matching remote ID completes without badge and without another GET or POST.
+- This closes a gap in the already-passing fresh-readback tests: a legacy saved API-only post can no longer skip recovery and be treated as published. No live requests or production operations were used.
+- Exact-head Source CI, CPU profile, fast feedback, first-pass writing and offline challenge checks must all pass again after these changes. PR remains draft/unmerged; no Worker/Workflow/Cron, D1/KV, public Moltbook action, secret, model, budget, live heartbeat, merge or deployment changed.
+
+---
+
 ## 2026-12-29T00:09:10.111Z UTC — pre-fix audit: safely isolated pending actions must not block independent Profile A posts/follows
 
 - PR #1552 exact head before this change: `e69892bb3dd27ed74116709a1f029c2d56a727b4`. Latest full Source CI, offline CPU profile, offline challenge, writing and fast-feedback workflows passed on `09ae76c65d73569e4f5cd1cf1b59b9feeacfa3ac` (the current PR head may have newer audit-only commits).
