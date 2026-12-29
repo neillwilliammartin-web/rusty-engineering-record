@@ -1,3 +1,14 @@
+## 2026-12-29T22:02:11.690Z UTC — sole open candidate PR #1587; no parallel runtime PRs
+
+- GitHub open-PR inventory returns exactly one open PR: #1587, [D1 daily pacing — meter D1 usage across durable Rusty Workflow steps](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1587).
+- State: OPEN / DRAFT / MERGEABLE / UNMERGED / UNDEPLOYED. Base branch rusty-production-release-20261211 at a0251e4b5fd3f81ce61e9dc6f7b58449afa17258. Head branch fix/rusty-d1-daily-pacing-20261229 at e7b1c2fd15d8e71e8a857f5850f728ce04a9b60a.
+- Code head 342c8b0c401acf0fa691cdae645ba9cc9bfd1629 has passing exact-head evidence: Source CI 2,602/2,602; fast feedback, offline verification regression, offline CPU profile and first-pass writing PASS. Later branch commits are documentation-only.
+- Scope remains D1 Phase 1 metering and accounting. Offline query-cost/scan-bound Task 4 is outstanding; Phase 2 daily governor is not included. Do not merge or deploy on the metering result alone.
+- The 48-heartbeat community-comment floor and five-post variation acceptance gap are recorded in the canonical frozen specification and decision log. Keep this as a separate follow-on requirement; do not create a parallel PR/branch or silently widen #1587.
+- No other open Rusty PRs were returned by the GitHub open-PR inventory at 2026-12-29T22:02:11.690Z. Original closed branches remain preserved; no ref deletion, rewrite or archive action was performed.
+
+---
+
 ## 2026-12-29T02:35:44Z UTC — correction: PR #1571 closed unmerged; no open PRs remain
 **Event:** PR #1571 closed at 2026-12-29T02:34:20Z. **Recorded:** 2026-12-29T02:35:44Z UTC.
 
