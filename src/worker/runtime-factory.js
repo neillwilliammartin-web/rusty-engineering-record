@@ -384,7 +384,8 @@ export function createRustyWorkerRuntime(env, {
   workProfile = 'all',
   subrequestBudgetSnapshot = null,
   budgetScopeId = null,
-  buildSharedWritingMaterialsOverride = null
+  buildSharedWritingMaterialsOverride = null,
+  d1UsageMeter = null
 } = {}) {
   if (!env || typeof env !== 'object' || !env.DB || typeof env.DB.prepare !== 'function') {
     throw new TypeError('D1 binding DB is required');
@@ -613,6 +614,7 @@ export function createRustyWorkerRuntime(env, {
     researchSettings,
     researchSources,
     maxJobs: 100,
+    d1UsageMeter,
     liveStartedAt: env.RUSTY_LIVE_STARTED_AT ?? null,
   });
   runtime.ports.firstPassOnly = firstPassOnly;
