@@ -1,5 +1,14 @@
 
 
+## 2026-12-29T22:44:15Z UTC — exact mixed-state due-job regression passed
+
+- Candidate head `8780a99c7a351f5f5da1c66693841b54384c7752`; code/test change is `eb3afcd5abe463a30434c48953200aad01c17629`, later commits docs-only.
+- Exact repository-level `listDueJobs` test passed. It captured the actual SQL and bind values from the D1 fake, asserted eligible mixed-state IDs and historical exclusions, and confirmed existing composite due index/no temp ORDER BY B-tree.
+- Full offline suite: 2,607 passed, 0 failed, 0 cancelled. Targeted research/editorial 192/192; release validator fixture 11/11. All five workflows on latest head succeeded (source CI, fast feedback, offline verification, writing regression, CPU profile).
+- No Cloudflare/D1/KV or production activity. PR #1587 remains draft/open/unmerged/undeployed.
+- Next: randomized exact-query differential coverage for recovery identity, freshness exceptions, and final fresh-before-recovery ordering; then benchmark scan cost and continue remaining hot-query evidence. No index adoption without demonstrated improvement. Phase 2 remains separate and must reconcile actual account-wide usage across both databases without extra heartbeat calls; all account allowance belongs to Rusty.
+
+
 ## 2026-12-29T22:42:44.799Z UTC — exact mixed-state due-job regression added
 
 - Updated the due-index test to exercise the actual repository `listDueJobs` method over 2,500 historical completed jobs plus 360 mixed eligible records: queued, deferred, held readback, running intent-only recovery, running submission-marker recovery, and completed thread uncertain-outcome recovery.
