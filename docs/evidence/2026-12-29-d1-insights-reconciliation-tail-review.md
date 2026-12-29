@@ -59,9 +59,9 @@ Until Options 1 or 2 are proven, account-wide available capacity is **unknown**.
 
 ## Operational use of Insights
 
-- A separately authorised operator/account-audit action may fetch the account-wide database endpoint to reconcile completed time windows and identify which databases used capacity. That is not authorised by this review and must not be run now.
+- A separately authorised operator/account-audit action may fetch the account-wide database endpoint to reconcile historical time windows and identify which databases used capacity. That is not authorised by this review and must not be run now.
 - Do not add a new per-heartbeat request, PostHog event, scheduled API poll, or synthetic heartbeat to obtain these totals.
-- If an already-existing authorised process later supplies the account-wide response, record its exact UTC query window, retrieval time, all returned database IDs, and any incomplete/failure state. Do not claim the response covers the unreported tail.
+- If an already-existing authorised process later supplies the account-wide response, record its exact UTC query window, retrieval time, all returned database IDs, and any incomplete/failure state. Treat the window as requested bounds, not proof that the latest few minutes are fully ingested.
 - For a post-day reconciliation, query a fully closed UTC window only after allowing a separately documented reporting delay; because no maximum delay is published, completeness must be verified rather than inferred from waiting an arbitrary number of minutes.
 
 ## Decision
@@ -81,3 +81,8 @@ A read-only repository check distinguishes the public API capability from what t
 - Therefore the evaluator is a useful offline acceptance component, not an existing live account-wide D1 watermark feed. It must not be described as already supplying current usage to the governor.
 
 This narrows the Phase 2 integration question: the account-wide endpoint and a strict evaluator exist as separate pieces, but no authorised live data path connects them. Do not wire a new poller or call the endpoint as part of this continuation. A separate approved design would need to choose a safe operational refresh process, account analytics permission, exact time-window/watermark persistence, and fail-closed treatment of the delayed tail without introducing a per-heartbeat request.
+
+
+## 2026-12-29T23:25:00Z UTC — clarify query-window versus ingestion watermark
+
+The response's `result_info.query_window` echoes the aggregation interval that was requested. Cloudflare's public schema does not expose a separate “complete through” timestamp, ingestion watermark, or maximum delay. Matching `query_window.to` to wall-clock time therefore cannot prove the recent tail is present. The offline evaluator's exact-window check proves only that the supplied snapshot covers the requested boundaries, not that the values are final. Phase 2 must not treat `query_window.to` as a complete-through watermark.
