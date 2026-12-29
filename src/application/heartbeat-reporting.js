@@ -1239,6 +1239,10 @@ export function buildHeartbeatReport({
     notificationPendingWork: workflowSummaryEvents.length && !hasWorkflowMetric('replyWorkPendingCount') && !hasLegacyInboxEvent
       ? null : sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'pendingWork') +
         sumWorkflowMetric('replyWorkPendingCount'),
+    notificationReplyExpired: workflowSummaryEvents.length && !hasWorkflowMetric('notificationReplyExpiredCount') && !hasLegacyInboxEvent
+      ? null : sumWorkflowMetric('notificationReplyExpiredCount'),
+    notificationReplyEligibleCandidates: workflowSummaryEvents.length && !hasWorkflowMetric('notificationReplySelectedCount') && !hasLegacyInboxEvent
+      ? null : sumWorkflowMetric('notificationReplySelectedCount'),
     notificationWarnings: Math.max(
       sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'warnings'),
       countEvents(normalizedEvents, isNotificationWarningEvent)
@@ -1629,11 +1633,20 @@ export function buildHeartbeatReport({
         ? workflowSummary.notificationReplyJobsPersisted : null,
       pendingReplyWork: Number.isSafeInteger(workflowSummary.replyWorkPendingCount)
         ? workflowSummary.replyWorkPendingCount : null,
+      replySelectionStatus: workflowSummary.notificationReplyStatus ?? 'not-recorded',
+      eligibleReplyCandidates: Number.isSafeInteger(workflowSummary.notificationReplySelectedCount)
+        ? workflowSummary.notificationReplySelectedCount : null,
+      expiredReplyNotifications: Number.isSafeInteger(workflowSummary.notificationReplyExpiredCount)
+        ? workflowSummary.notificationReplyExpiredCount : null,
+      replyExpiryWarnings: Array.isArray(workflowSummary.notificationReplyExpiryWarnings)
+        ? workflowSummary.notificationReplyExpiryWarnings.slice(0, 5) : [],
       durableBacklogAvailable: workflowSummary.notificationPageHasMore === true ||
         workflowSummary.postQueueStatus === 'more-pending' ? true
         : workflowSummary.notificationPageHasMore === false || workflowSummary.postQueueStatus === 'complete' ? false : null,
-      notificationReplyProcessingHeld: Number.isSafeInteger(workflowSummary.replyWorkPendingCount)
-        ? workflowSummary.replyWorkPendingCount > 0 : null,
+      notificationReplyProcessingHeld: typeof workflowSummary.notificationReplyStatus === 'string'
+        ? ['held', 'failed', 'deferred', 'step-ceiling', 'unavailable', 'available'].includes(workflowSummary.notificationReplyStatus)
+        : Number.isSafeInteger(workflowSummary.replyWorkPendingCount)
+          ? workflowSummary.replyWorkPendingCount > 0 : null,
       pageCursorPersisted: workflowSummary.notificationPageCursorStatus === 'committed'
         ? true : ['held', 'skipped', 'deferred'].includes(workflowSummary.notificationPageCursorStatus) ? false : null,
       pageCursorAdvanced: workflowSummary.notificationPageCursorStatus === 'committed'
@@ -1644,6 +1657,13 @@ export function buildHeartbeatReport({
     proof.notificationContinuity.push({
       wakeSlot: scheduledSlot,
       pendingWorkCount: workflowSummary.replyWorkPendingCount ?? null,
+      replySelectionStatus: workflowSummary.notificationReplyStatus ?? 'not-recorded',
+      eligibleReplyCandidates: Number.isSafeInteger(workflowSummary.notificationReplySelectedCount)
+        ? workflowSummary.notificationReplySelectedCount : null,
+      expiredReplyNotifications: Number.isSafeInteger(workflowSummary.notificationReplyExpiredCount)
+        ? workflowSummary.notificationReplyExpiredCount : null,
+      replyExpiryWarnings: Array.isArray(workflowSummary.notificationReplyExpiryWarnings)
+        ? workflowSummary.notificationReplyExpiryWarnings.slice(0, 5) : [],
       postsRemainingInPage: workflowSummary.notificationPageFullyProcessed === true
         ? false : workflowSummary.notificationPageFullyProcessed === false ? true : null,
       pageCursorPersisted: workflowSummary.notificationPageCursorStatus === 'committed'
