@@ -535,6 +535,12 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
       }
     } catch (error) {
       if (isD1DailyResourceLimitError(error)) throw error;
+      // The protected subrequest wrapper rejects an exhausted lane before
+      // calling fetch. That blocked attempt consumes no request and must not
+      // be charged again by the Workflow envelope after this GET-only step.
+      if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error?.notSent === true) {
+        readbackPerformed = false;
+      }
       readback = null;
     }
   }

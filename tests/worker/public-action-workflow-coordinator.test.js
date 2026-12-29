@@ -2112,6 +2112,104 @@ test('readback step recovers an orphaned running intent without a marker or prio
   assert.equal(step.calls[0].options.retries.limit, 0);
 });
 
+test('a readback rejected before network send does not consume an exhausted recovery lane or fail the Workflow', async () => {
+  const step = durableStep();
+  const calls = [];
+  const remoteId = 'remote-recovery-budget-at-limit';
+  const receiptMarker = {
+    ...marker,
+    state: 'receipt-saved',
+    receipt: {
+      transportOutcome: 'accepted',
+      submissionResult: {
+        accepted: true,
+        status: 201,
+        remoteId,
+        remoteKind: 'comment',
+        verificationStatus: 'verified',
+        verified: true,
+        published: true
+      }
+    }
+  };
+  let savedOutcome = null;
+  let savedJob = { ...job, state: 'running' };
+  const repository = {
+    async getPublicActionSubmission(id) { assert.equal(id, actionId); return receiptMarker; },
+    async getPublicActionIntent(id) { assert.equal(id, actionId); return intent; },
+    async getPublicOutcome(id) { assert.equal(id, actionId); return savedOutcome; },
+    async getJob(id) { assert.equal(id, actionId); return savedJob; },
+    async completePublicActionSubmissionReadback() { return { status: 'completed' }; },
+    async getHeartbeatState() { return heartbeatState(); }
+  };
+  const storage = {
+    async recordOutcome(outcome) {
+      savedOutcome = { ...outcome, recordedAt: now };
+      calls.push(['record-outcome', outcome.publicReadback]);
+      return true;
+    },
+    async updateJob(updated) {
+      savedJob = updated;
+      calls.push(['update-job', updated.state]);
+      return true;
+    },
+    async completePublicActionSubmissionReadback(id, resolution) {
+      calls.push(['complete-marker', id, resolution.state]);
+      return { status: 'completed' };
+    }
+  };
+  const exhausted = new Error('Protected external subrequest lane exhausted (readback-recovery).');
+  exhausted.code = 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED';
+  exhausted.notSent = true;
+  const usedAtLimit = snapshot({ used: { 'readback-recovery': 8 } });
+  const runtime = {
+    repository,
+    ports: {
+      clock: { now: () => now },
+      storage,
+      platform: {
+        async readPublic() {
+          calls.push(['blocked-readback']);
+          throw exhausted;
+        },
+        async submit() {
+          calls.push(['POST']);
+          throw new Error('GET-only recovery must never submit');
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => usedAtLimit
+  };
+  const current = createHeartbeatWorkflowEnvelope({
+    ...envelope({
+      phase: 'public-readback',
+      workUnit: { kind: 'public-readback', recordId: actionId },
+      stepCount: 3
+    }),
+    subrequestBudgetSnapshot: usedAtLimit
+  });
+
+  const result = await runPublicActionReadbackStep({
+    step,
+    envelope: current,
+    env: {},
+    runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.readbackPerformed, false,
+    'a budget rejection marked notSent did not consume a public read request');
+  assert.equal(result.job.state, 'held',
+    'uncertain public content remains held while readback is unavailable');
+  assert.equal(result.envelope.subrequestBudgetSnapshot.lanes['readback-recovery'].used, 8,
+    'the already-exhausted lane remains at its exact limit');
+  assert.equal(result.envelope.subrequestBudgetSnapshot.lanes['readback-recovery'].remaining, 0);
+  assert.equal(calls.some(call => call[0] === 'POST'), false);
+  assert.deepEqual(calls.map(call => call[0]), [
+    'blocked-readback', 'update-job'
+  ], 'the rejected-before-send recovery only updates the held job; it records no extra readback or public submission');
+});
+
 test('readback step recovers a queued intent after reservation-before-job-state crash with GET only', async () => {
   const step = durableStep();
   const calls = [];

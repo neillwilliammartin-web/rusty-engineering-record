@@ -383,6 +383,22 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     stepCount: 37,
     resolvedByCommit: '33bb66b6c48bf4c0bf2c47469574c6b1d09cbc2e',
     resolution: 'PR #1552 lowers the immediate public-readback reserve threshold from five to four while keeping the lane limit unchanged; this exact failure belongs to the pre-release Workflow version.'
+  }),
+  // Exact post-release 01:15 failure. PR #1559 corrects the false charge for
+  // a protected readback rejected before fetch (notSent: true); the 8-request
+  // lane limit is unchanged and this historical instance remains fully charged.
+  Object.freeze({
+    id: 'rusty-online-20261229011500000',
+    versionId: 'b8df2768-33d3-4208-ae8b-3579f28cc53b',
+    scheduledAt: '2026-12-29T01:15:00.000Z',
+    workProfile: 'a',
+    startedAt: '2026-12-29T01:15:49.706Z',
+    endedAt: '2026-12-29T01:17:18.897Z',
+    errorName: 'RangeError',
+    errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
+    stepCount: 33,
+    resolvedByCommit: 'd845f7857515ebb43724c7630492950a0a6f4eda',
+    resolution: 'PR #1559 marks a protected readback rejected with notSent: true as not performed, so the Workflow envelope does not charge a request that never reached the network. The recovery lane remains capped at eight; this exact historical instance is still charged at the full 49-step reserve ceiling.'
   })
 
 ]);
