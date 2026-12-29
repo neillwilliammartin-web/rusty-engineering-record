@@ -11,7 +11,9 @@ export function createD1() {
     'migrations/0005_post_slot_day_index.sql',
     'migrations/0006_error_event_classifications.sql',
     'migrations/0007_daily_read_efficiency.sql',
-    'migrations/0008_remaining_heartbeat_read_paths.sql'
+    'migrations/0008_remaining_heartbeat_read_paths.sql',
+    'migrations/0009_error_classification_public_readback_fix.sql',
+    'migrations/0010_rusty_self_rss_context_index.sql'
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   return {
     prepare(sql) {
