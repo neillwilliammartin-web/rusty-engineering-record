@@ -616,7 +616,7 @@ test('scheduled steps recover stale queued public actions before acquiring a new
   assert.equal(platform.writes.length, 0);
 });
 
-test('stale recovery reconciles the expired run before older queued readback-only work', async () => {
+test('stale recovery ignores historical held uncertainty and isolates terminal community uncertainty', async () => {
   const clock = createFakeClock('2026-12-07T17:00:00.000Z');
   const basePlatform = createFakePlatform();
   const readbackCalls = [];
@@ -635,11 +635,11 @@ test('stale recovery reconciles the expired run before older queued readback-onl
     id: 'older-readback-only-thread',
     idempotencyKey: 'older-readback-only-thread-key',
     priority: 2,
-    reason: 'retrying-readback-only-recovery',
+    reason: 'public-readback-unavailable',
     kind: 'thread-participation',
     sourceId: 'older-thread',
     payload: { threadId: 'older-thread', commentText: 'An earlier reply awaiting readback.' },
-    createdAt: clock.now(), scheduledAt: clock.now()
+    createdAt: clock.now(), scheduledAt: clock.now(), state: 'held'
   });
   await runtime.repository.saveJob(older);
   await runtime.repository.savePublicActionIntent({
@@ -662,6 +662,28 @@ test('stale recovery reconciles the expired run before older queued readback-onl
   assert.equal(olderReservation.ok, true);
   await runtime.repository.markCommunityActionUncertain(olderCommunityKey, clock.now());
 
+  const olderPost = createJob({
+    id: 'older-readback-only-post',
+    idempotencyKey: 'older-readback-only-post-key',
+    priority: 1,
+    reason: 'public-readback-unavailable',
+    kind: 'post',
+    sourceId: 'older-post',
+    payload: { text: 'Earlier post awaiting readback.', submolt: 'buildlogs' },
+    createdAt: clock.now(), scheduledAt: clock.now(), state: 'held'
+  });
+  await runtime.repository.saveJob(olderPost);
+  await runtime.repository.savePublicActionIntent({
+    id: olderPost.id, idempotencyKey: olderPost.idempotencyKey, kind: olderPost.kind,
+    sourceId: olderPost.sourceId, payload: olderPost.payload,
+    createdAt: clock.now(), state: 'intent-saved'
+  }, olderPost.id, 1);
+  await runtime.repository.recordPublicOutcome(olderPost.id, {
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false, reason: 'earlier-post-readback-unavailable' }
+  });
+
   clock.advanceBy(1000);
   await runtime.repository.acquireHeartbeatLease('expired-current-run', clock.now(), 60000);
   const current = createJob({
@@ -680,6 +702,37 @@ test('stale recovery reconciles the expired run before older queued readback-onl
     sourceId: current.sourceId, payload: current.payload,
     createdAt: clock.now(), state: 'intent-saved'
   }, current.id, 1);
+
+  const currentTerminal = createJob({
+    id: 'current-run-terminal-community-action',
+    idempotencyKey: 'current-run-terminal-community-action-key',
+    priority: 2,
+    reason: 'public-readback-unavailable',
+    kind: 'thread-participation',
+    sourceId: 'current-run-terminal-thread',
+    payload: { threadId: 'current-run-terminal-thread', commentText: 'Previously attempted thread action.' },
+    createdAt: clock.now(), scheduledAt: clock.now(), state: 'held'
+  });
+  await runtime.repository.saveJob(currentTerminal);
+  await runtime.repository.savePublicActionIntent({
+    id: currentTerminal.id, idempotencyKey: currentTerminal.idempotencyKey,
+    kind: currentTerminal.kind, sourceId: currentTerminal.sourceId,
+    payload: currentTerminal.payload, createdAt: clock.now(), state: 'intent-saved'
+  }, currentTerminal.id, 1);
+  await runtime.repository.recordPublicOutcome(currentTerminal.id, {
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false, reason: 'terminal-thread-readback-unavailable' }
+  });
+  const currentTerminalCommunityKey = currentTerminal.idempotencyKey + ':community:' +
+    clock.now().slice(0, 10) + ':terminal-attempt';
+  const currentTerminalReservation = await runtime.repository.reserveCommunityAction({
+    idempotencyKey: currentTerminalCommunityKey,
+    actionType: 'thread-participation',
+    now: clock.now()
+  });
+  assert.equal(currentTerminalReservation.ok, true);
+  await runtime.repository.markCommunityActionUncertain(currentTerminalCommunityKey, clock.now());
   clock.advanceBy(120000);
 
   const recovered = await runtime.recoverStaleRun(clock.now());
@@ -689,12 +742,15 @@ test('stale recovery reconciles the expired run before older queued readback-onl
     'the expired run’s own action is reconciled before pre-existing queued recovery work');
   assert.equal((await runtime.repository.getJob(current.id)).state, 'held');
   assert.equal((await runtime.repository.getPublicOutcome(current.id)).resolution.state, 'uncertain');
-  assert.equal((await runtime.repository.getJob(older.id)).state, 'queued');
+  assert.equal((await runtime.repository.getJob(older.id)).state, 'held');
   assert.equal((await runtime.repository.getPublicOutcome(older.id)).resolution.state, 'uncertain');
+  assert.equal((await runtime.repository.getJob(olderPost.id)).state, 'held');
+  assert.equal((await runtime.repository.getPublicOutcome(olderPost.id)).resolution.state, 'uncertain');
   assert.equal((await runtime.repository.getCommunityActionReservation(olderCommunityKey)).status, 'uncertain');
+  assert.equal((await runtime.repository.getJob(currentTerminal.id)).state, 'held');
+  assert.equal((await runtime.repository.getPublicOutcome(currentTerminal.id)).resolution.state, 'uncertain');
+  assert.equal((await runtime.repository.getCommunityActionReservation(currentTerminalCommunityKey)).status, 'uncertain');
   assert.equal((await runtime.repository.getHeartbeatState()).activeRun, null);
-  assert.ok((await runtime.repository.listOpenJobs(100)).some(job => job.id === older.id),
-    'older readback-only work remains available to the next normal heartbeat');
   assert.equal(platform.writes.length, 0);
 });
 
@@ -2631,7 +2687,7 @@ test('held scheduled post intent conflict is loaded after restart and reconciled
   assert.equal((await restarted.repository.getJob(id)).state, 'completed');
 });
 
-test('stale recovery does not treat an API-only profile post record as rendered publication', async () => {
+test('historical API-only profile post evidence does not pin a later stale lease', async () => {
   const clock = createFakeClock('2026-12-13T15:45:00.000Z');
   const platform = createFakePlatform();
   let readbackCalls = 0;
@@ -2686,25 +2742,20 @@ test('stale recovery does not treat an API-only profile post record as rendered 
   clock.advanceBy(120_000);
 
   const inspection = await runtime.inspectRecovery(clock.now());
-  const inspectedAction = inspection.staleRun?.actions?.find(action => action.jobId === job.id);
-  assert.ok(inspectedAction, 'the terminal uncertain intent must appear in bounded stale inspection: ' +
-    JSON.stringify(inspection.staleRun));
-  assert.equal(inspectedAction.jobState, 'held');
-  assert.equal(inspectedAction.resolution?.state, 'uncertain');
-  assert.notEqual(inspectedAction.publicReadbackEvidence?.staleRecoveryReadback, true);
+  assert.equal(inspection.staleRun?.actions?.some(action => action.jobId === job.id), false,
+    'historical terminal uncertainty is not owned by the later expired run');
 
   const recovered = await runtime.recoverStaleRun(clock.now());
   assert.equal(recovered.released, true, JSON.stringify(recovered));
   assert.deepEqual(recovered.reconciledActions, []);
-  assert.deepEqual(recovered.heldActions, [job.id]);
-  assert.equal(readbackCalls, 1);
+  assert.deepEqual(recovered.heldActions, []);
+  assert.equal(readbackCalls, 0, 'historical terminal uncertainty does not consume the stale-run readback allowance');
   assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
   const outcome = await runtime.repository.getPublicOutcome(job.id);
-  assert.equal(outcome.publicReadback, 'unavailable');
+  assert.equal(outcome.publicReadback, 'visible-unverified');
   assert.equal(outcome.publicReadbackEvidence.profileListed, true);
   assert.equal(outcome.publicReadbackEvidence.renderedListed, false);
-  assert.equal(outcome.publicReadbackEvidence.staleRecoveryReadback, true,
-    'the one recovery GET is marked so later wakes do not repeat it');
+  assert.notEqual(outcome.publicReadbackEvidence.staleRecoveryReadback, true);
   assert.equal(outcome.resolution.state, 'uncertain');
   assert.equal(outcome.resolution.retryable, false);
   assert.equal(platform.writes.length, 0, 'an API-only post record must never trigger a resubmission');
@@ -2713,7 +2764,7 @@ test('stale recovery does not treat an API-only profile post record as rendered 
   clock.advanceBy(120_000);
   const retried = await runtime.recoverStaleRun(clock.now());
   assert.equal(retried.released, true, JSON.stringify(retried));
-  assert.equal(readbackCalls, 1, 'persisted unavailable evidence prevents repeated GETs on later wakes');
+  assert.equal(readbackCalls, 0, 'historical readback-only work never pins subsequent stale leases');
 });
 
 test('held intent conflict without a durable saved intent remains held and cannot create a new post', async () => {
