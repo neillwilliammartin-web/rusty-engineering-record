@@ -47,3 +47,8 @@ Correction: add the missing method to the in-memory repository fixture, preservi
 ## Regression fixture cleanup — 2026-12-29T01:23Z UTC
 
 Review of the revised test fixture found the marker-close capability declared twice on the in-memory repository object. JavaScript would overwrite the first property, but the duplicate is unnecessary and can trip static checks. Remove the duplicate repository property while retaining the separate storage mock used by the recovery routine. No production source or budget behaviour changes in this cleanup.
+
+
+## Second exact-head validation — 2026-12-29T01:24:36Z UTC
+
+The fast-feedback suite reached **2,422 passed / 1 failed**. The new regression now reaches the intended accounting assertions, but its expected job state was wrong: the existing state machine holds an uncertain record when it cannot establish verified submission evidence; it does not mark that record deferred in this fixture. Keeping the record held is the safer existing behaviour and must be preserved. Correction: change only the test expectation from `deferred` to `held`; keep the no-extra-charge and no-POST assertions. No production source change is indicated by this failure. The offline CPU profile and first-pass-writing checks passed on the current head; Source CI remains pending.
