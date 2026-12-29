@@ -1,3 +1,12 @@
+## 2026-12-29T23:31:00Z UTC — D1 reconciliation and final Phase 1 validation
+
+- PR #1587 latest tested head: `97c73db9b2236b524f339ea09624b45cf3cc3265`. Exact-head Source CI passed **2,612/2,612** offline tests, exact-commit acceptance proof, reproducible production build/archive, production dry-run upload and isolated D1/KV build dry-run. Fast PR feedback, offline verification, first-pass writing and offline CPU profile all passed. No merge or deployment.
+- Strengthened the 10,000-row community-budget fixture to verify the exact idempotency-key bind and primary-key lookup plan. Source remains unchanged from the already validated implementation.
+- A temporary candidate migration `0011_pending_usage_job_lookup_index.sql` was removed, along with its index-dependent test. The live-release workflow blocks migration changes in this PR; the candidate also lacked live-state and D1 write/storage evidence. No production migration was applied. Evidence: `docs/evidence/2026-12-29-pending-usage-reservation-job-lookup-index-review.md`.
+- Account-wide D1 Insights is the right completed-window billing source, but the API only promises “a few minutes” availability and publishes no maximum delay or ingestion-complete watermark. `query_window` confirms requested bounds only. The repository's D1 evaluator consumes supplied JSON; it is not connected to a live account feed or routine heartbeat. Phase 2 therefore remains fail-closed until a safe tail/account-consumer policy is proven. Evidence: `docs/evidence/2026-12-29-d1-insights-reconciliation-tail-review.md`.
+- PR #1587 remains draft, open, unmerged and undeployed. No Cloudflare API, D1/KV operation, Worker/Workflow control-plane operation, production diagnostics or public Moltbook activity occurred.
+
+
 ## 2026-12-29T23:15:30Z — Rusty D1 metering and selector checkpoint
 
 - Due-job starvation fix: the underfilled fresh lane preserves a full bounded recovery result where higher-priority recoveries can displace lower-priority fresh work. Priority regression and 360-row mixed-state ordering/query-plan tests pass.
