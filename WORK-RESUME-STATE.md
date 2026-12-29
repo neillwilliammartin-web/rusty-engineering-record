@@ -2431,3 +2431,12 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - The simplified queued-only VM-step result remains exploratory and is not evidence of full-selector savings.
 - Resume with exact parameterized SQL mixed-state differential benchmarking. Account allocation is clarified: all Cloudflare account resources are for Rusty; full account-wide D1 allowance is Rusty's, but both databases' actual usage must be counted.
 - No Cloudflare/D1/KV, Worker/Workflow, deployment or Moltbook operation.
+
+
+## 2026-12-29T22:41:04.348Z UTC — mixed-state due-job index probe
+
+- Offline SQLite mixed-state fixture covered 12,000 historical completed jobs, 450 queued/deferred, 250 running, 500 held and 100 completed uncertain-thread cases, with associated intent/submission/outcome evidence.
+- Existing composite due index remained selected. A broad state-partial candidate index was unused and did not reduce estimated VM work (~4,800 baseline vs ~4,900 candidate); selected SQL rows were identical. No index/source patch adopted.
+- Evidence: docs/evidence/2026-12-29-list-due-jobs-mixed-state-index-probe.md. Exploratory local evidence only; not a D1 cost claim.
+- Next: capture repository-issued exact SQL/bindings in the D1-compatible test harness and perform randomized mixed-state differential tests including final in-memory ordering. Account-wide allowance remains wholly Rusty's; both databases must still be counted.
+- No Cloudflare/D1/KV, Worker/Workflow, deployment or Moltbook operation.
