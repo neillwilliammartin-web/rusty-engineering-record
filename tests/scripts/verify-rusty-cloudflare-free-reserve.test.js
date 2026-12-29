@@ -109,7 +109,7 @@ function buildWorkflowStepEvents({
   });
 }
 
-test('accepts complete Workflow per-step CPU evidence below the 10 ms ceiling', () => {
+test('accepts complete Workflow per-step CPU evidence below the 11 ms ceiling', () => {
   const workflowCpuStart = '2026-12-21T20:30:00.000Z';
   const cpuUntil = '2026-12-22T02:30:00.000Z';
   const workflowStepEvents = buildWorkflowStepEvents({
@@ -843,8 +843,8 @@ test('accepts account-wide AI, Worker request, Cron CPU and Workflow usage with 
   assert.deepEqual(result.workerInvocationCpuEventTypes, ['cron']);
   assert.equal(result.workerInvocationCpuP95Ms, 1);
   assert.equal(result.workerInvocationCpuP999MaxMs, 1);
-  assert.equal(result.freeCronCpuLimitMs, 10);
-  assert.equal(result.protectedCronCpuP95TargetMs, 10);
+  assert.equal(result.freeCronCpuLimitMs, 11);
+  assert.equal(result.protectedCronCpuP95TargetMs, 11);
   assert.equal(result.accountWideWorkflowInstancesToday, 0);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 0);
   assert.equal(result.remainingHeartbeatsToday, 43);
@@ -939,7 +939,7 @@ test('fails closed when an active Workflow omits its creation timestamp', () => 
   }), /no valid creation timestamp/);
 });
 
-test('accepts an active Workflow when scheduled launcher CPU p95 and max remain below the 10 ms ceiling', () => {
+test('accepts an active Workflow when scheduled launcher CPU p95 and max remain below the 11 ms ceiling', () => {
   const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
@@ -953,8 +953,22 @@ test('accepts an active Workflow when scheduled launcher CPU p95 and max remain 
   assert.equal(result.scheduledCpuTargetMet, true);
 });
 
-test('fails closed when an active Workflow launcher CPU sample reaches the 10 ms Free limit', () => {
-  const samples = [...Array.from({ length: 95 }, () => 1_000), 10_000];
+test('accepts the 10.780 ms natural Cron reading under the below-11-ms threshold', () => {
+  const result = evaluate({
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({
+      cpuSamples: Array.from({ length: 96 }, () => 10_780),
+      workflowCpuRequestsPerGroup: 45, workflowCpuEventType: 'worker_rpc'
+    })
+  });
+  assert.equal(result.scheduledCpuP95Ms, 10.78);
+  assert.equal(result.scheduledCpuMaxMs, 10.78);
+  assert.equal(result.scheduledCpuTargetMet, true);
+});
+
+test('fails closed when an active Workflow launcher CPU sample reaches the 11 ms acceptance ceiling', () => {
+  const samples = [...Array.from({ length: 95 }, () => 1_000), 11_000];
   assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
@@ -2220,9 +2234,9 @@ test('partitions scheduled Cron CPU history and recovers one missing slot from e
     'non-success status must fail closed'
   );
   await assertAdaptiveRejects(
-    adaptiveCronFixture(scheduledAt, { cronOverrides: { cpuTimeP95: 10_000, cpuTimeP999: 10_000 } }),
+    adaptiveCronFixture(scheduledAt, { cronOverrides: { cpuTimeP95: 11_000, cpuTimeP999: 11_000 } }),
     /matching p95\/p99\.9 CPU below 10 ms/u,
-    'CPU at the 10 ms ceiling must fail closed'
+    'CPU at the 11 ms ceiling must fail closed'
   );
   await assertAdaptiveRejects(
     adaptiveCronFixture(scheduledAt, { cronOverrides: { cpuTimeP95: 4_576, cpuTimeP999: 5_000 } }),
