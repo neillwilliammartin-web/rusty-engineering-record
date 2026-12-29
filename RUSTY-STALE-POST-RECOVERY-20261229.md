@@ -90,3 +90,22 @@ This is an offline source/test candidate only. No production database read/write
 - No manual heartbeat, Workflow start/pause/restart, Cron change, public Moltbook write, challenge replay, secret/model/permission change, quota increase or production Worker action has occurred.
 - Preserve Cloudflare Free / £0, Gemma 4 26B, shared 50/day comment/reply cap, maximum 3 public actions per heartbeat, Profile B's 7 protected discovery requests, 3 thread reads, 1 optional research request, and strict Cron CPU **below 11 ms**. No limit changes are part of this patch.
 - Do not retry the guarded release before the genuine 02:15 UTC natural Cron has completed and the 90-second idle boundary is clear. No synthetic heartbeat or manual trigger is permitted.
+
+
+## 2026-12-29T02:20:20.464Z — post-change audit: follow-up patch committed; exact-head checks pending
+
+- Candidate branch: `fix/stale-recovery-starvation-20261229-r2`, based directly on current release-branch merge commit `0e68d7ca97ca67311d86aca2bccde17456a3c445` (PR #1566 retained).
+- Recovery source change: `7da9717cdcfff2d88a1e1d2ba8ea7ec5e1504421`; regression test: `52cce05d46cc7ba3dd4c51295aedd503b0bf41eb`.
+  - Terminal uncertain action owners are now bounded to jobs updated during the expired run.
+  - Uncertain community reservations owned by terminal held/completed/failed jobs remain accounted but are not treated as in-flight owners unless a pending reservation also exists.
+  - Running jobs, current-run queued/deferred intents, pending/unknown usage reservations, pending community reservations and orphaned reservations remain hard recovery blockers.
+  - The Stage 62 current-run terminal-action recovery path remains intact; no public action is resubmitted.
+- Durable notification selector change: `7531d463d3e754accaeec9e49df4225929d6c82c`; regression test: `b86e98f0a37a788bb0244c9f57773116c04e42ec`.
+  - The selector's existing expired count and bounded warning codes now survive the durable Workflow step and replay.
+- Workflow accounting change: `313a3f045dbe2b518d79c0c47c0e3d01980fdc95`; regression test: `1e9ef1a28748dec6c9cd5b611a0e99d200006690`.
+  - An authoritative empty reply selection no longer turns the page's pre-expiry count into durable reply backlog or a heartbeat hold. Older summaries without selector status retain their conservative fallback.
+- Heartbeat report change: `68df8886fdf7f988dd2684dd5f70cccb612de7f1`; regression test: `b61e9320d8d7d09f776b16c62123dfda63a4bcb2`.
+  - Reports now show expired reply count, eligible candidate count, selector status and safe expiry warning codes; an empty selector is not labelled as reply processing held.
+- No CPU threshold, Cron, Worker binding, request budget, AI model, secret, public action, challenge handling, comment cap, D1 migration, D1 write or KV write changed. The existing PR #1566 pre-publication recovery remains present.
+- Exact-head Source CI and first-pass writing checks have **not yet completed** on this branch. No PR merge or production deployment has occurred. Production remains v486 at 100%.
+- The earlier branch `fix/stale-run-recovery-starvation-20261229-r1` is superseded by this branch, which includes the latest merged PR #1566 source. It has no PR and is not a release candidate.
