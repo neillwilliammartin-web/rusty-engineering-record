@@ -1994,8 +1994,8 @@ test('notification replies are confirmed by public listing; the green badge is s
   assert.equal(report.counts.publicActionsConfirmed, 2);
   assert.equal(report.counts.commentsVerified, 1);
   assert.equal(report.counts.notificationRepliesConfirmed, 2);
-  assert.equal(report.counts.commentActionsNotVerified, 1,
-    'only the visible reply without exact green-badge evidence is badge-unverified; the unlisted reply remains not visible');
+  assert.equal(report.counts.commentActionsNotVerified, 2,
+    'both the visible badge-pending reply and the unlisted reply lack complete badge proof; only exact public listing counts as publication');
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 3);
   assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 2);
   assert.equal(report.scheduledWakes[0].publicActionsHeld, 1,
