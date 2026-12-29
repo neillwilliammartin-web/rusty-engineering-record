@@ -29,3 +29,10 @@ The last guarded release was blocked by a measured natural Cron CPU sample of 10
 - No Cron schedule, D1/KV data, secret, AI setting, public Moltbook activity or resource allowance was changed.
 - No synthetic heartbeat, manual heartbeat, challenge replay or production experiment was performed.
 - Automatic rollback remains disabled; manual emergency rollback only.
+
+
+## CI guard correction
+
+**Recorded:** 2026-12-29T00:50:38.961Z UTC
+
+The first exact-PR Source CI run passed targeted research/editorial regressions, dependency installation, release-workflow YAML validation and release-approval fixture tests, then correctly stopped at the protected deployment-workflow parity guard because this PR changes the release workflow's CPU-threshold summary line. The repository requires an owner-authored PR title beginning `[Owner-approved release lifecycle]` for this explicit release-workflow exception. The PR title was updated to that exact owner-approval form. This is a repository review signal, not a change to the CPU threshold or any production state. The failing run is not treated as a code-test failure; a fresh exact-head CI run is required after the title correction.
