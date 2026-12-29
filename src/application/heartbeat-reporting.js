@@ -1025,9 +1025,10 @@ export function buildHeartbeatReport({
   const confirmed = (event) => isPubliclyVisibleAction(event) && (
     requiresPublicVerification(event) || actionKind('follow-agent')(event)
   );
-  const notVerified = (event) => attempted(event) && !isPubliclyVisibleAction(event) &&
-    !definitivelyNotVisible(event) && requiresPublicVerification(event) &&
-    !verificationConfirmed(event);
+  // Badge verification is independent of publication: an exact public
+  // listing can be visible while the optional green badge remains unverified.
+  const notVerified = (event) => attempted(event) &&
+    requiresPublicVerification(event) && !verificationConfirmed(event);
   const researchProfileEvents = normalizedEvents.filter(event =>
     ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type));
   const sumResearchProfileDetail = (key, { missingAsNull = false } = {}) => {
