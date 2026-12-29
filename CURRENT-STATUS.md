@@ -1,3 +1,12 @@
+## 2026-12-29T03:22:50.842Z UTC — TEST CORRECTION: align release-marker assertion with current owner wording
+
+- The exact-head full offline suite passed 2,571 of 2,572 tests. The sole failure was the release-marker regression expecting an older sentence ("supersedes the earlier 03:01 UTC instruction"), while the current marker uses the updated owner-directed wording ("Do not wait for the UTC D1 reset", "not a deployment prerequisite", and D1 rows reserved for genuine live Moltbook work).
+- Updated only the test assertion to check the current marker's actual meaning and retain the prohibition on a midnight deferral. No production code, deployment workflow, D1 threshold, runtime allowance, or public-action safeguard was changed by this correction.
+- No Cloudflare calls, D1/KV operations, synthetic heartbeat, challenge replay, public Moltbook action or deployment occurred.
+- The new exact branch head must rerun full Source CI, fast PR feedback, first-pass writing and offline CPU profile; the previous results do not carry forward.
+
+---
+
 ## 2026-12-29T03:22:39.642Z — TEST FAILURE AND CORRECTION: align release-marker regression with owner instruction
 
 - The first exact-head Source CI run on replacement PR #1583 passed 2,571 of 2,572 tests. The sole failure was a release-marker wording assertion that still expected the earlier candidate's phrase about superseding the 03:01 UTC reset deferral.
