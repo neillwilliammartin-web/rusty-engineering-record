@@ -590,8 +590,10 @@ export async function runPublicActionPreparationStep({
       pendingSubmissions.every(pending =>
         isSafelyIsolatedQuarantinedPost(pending) ||
         isSafelyIsolatedAcceptedComment(pending));
+    // Safely isolated pending actions must not block unrelated work.
+    // Profile B's separate profilePermittedKinds allowlist still excludes posts/follows.
     const permittedKinds = canIsolatePendingPublicActions
-      ? new Set(['ordinary-comment', 'notification-reply', 'thread-participation'])
+      ? new Set(PUBLIC_ACTION_KINDS)
       : null;
     const profilePermittedKinds = current.workProfile === 'b'
       ? new Set(['ordinary-comment', 'notification-reply', 'thread-participation'])
@@ -607,7 +609,7 @@ export async function runPublicActionPreparationStep({
     // opportunity to progress independent due comments/replies. Its exact ID
     // stays excluded below, so this never retries or resubmits that item.
     let deferRecoveryForIndependentWork = false;
-    if (pendingForRecovery && leaseContinuationMatches &&
+    if (pendingForRecovery &&
         canIsolatePendingPublicActions && ['a', 'b'].includes(current.workProfile) &&
         typeof runtime.repository.listDueJobs === 'function') {
       dueJobs = await runtime.repository.listDueJobs(now, 500);
