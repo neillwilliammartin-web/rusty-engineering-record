@@ -95,3 +95,11 @@ This is an offline source/test candidate only. No production database read/write
 - Changes are confined to repository recovery selection and its regression test. No production resources or public activity were touched.
 - Continuous guarded deployment remains intentional: missing post-deployment natural CPU evidence is PENDING and does not block a second otherwise-safe release; historical 96/96 baseline and exact candidate offline profile remain required, and any available measured current-version evidence must remain strictly below 11 ms.
 - Exact-head checks must rerun from the new commit. No failed or in-progress result is treated as passing; no merge or deployment has occurred.
+
+
+## 2026-12-29T02:39:57.247Z — exact-head test-fixture correction
+
+- First exact-head Source CI run `52434362352` exposed one regression-fixture issue: the historical-only test did not advance its fake clock beyond the lease expiry, so recovery correctly returned `stale-run-not-ready-for-inspection`.
+- The same run showed five legacy community-action tests created their action records before acquiring the lease. Under the new `updated_at >= runStartedAt` fence, those fixtures correctly represented prior-run work, not work owned by the expired run.
+- Corrected only the fixtures: acquire the lease before creating each current-run action and restore the 120-second fake-clock advance in the historical-only test. No production runtime behavior was relaxed. Commit: `9fd305d6a874b2393fff90e9d9309cfa636445ef`.
+- The exact new head's Source CI, fast feedback, first-pass writing and offline CPU-profile checks were queued at `02:39:31Z`. They must all pass on the final head before merge. No merge or deployment has occurred.
