@@ -1,3 +1,15 @@
+## 2026-12-29T03:21:02.625Z — OWNER CLARIFICATION AND CLEAN CANDIDATE: deployments must not depend on live D1 rows
+
+- The owner explicitly requires production deployments to be available whenever requested. Rusty's Cloudflare Free D1 row allowance is reserved exclusively for genuine live Moltbook work; daily D1 rows-read/rows-written totals must not gate deployment.
+- This supersedes earlier audit notes that treated the D1 daily reserve check as a mandatory deployment prerequisite. Keep the strict Free-plan limits for Rusty's live operation; do not raise quotas, change thresholds or reduce live safeguards.
+- An intervening release-branch correction restored the D1 gate and made the previous PR candidate stale. Its automatically triggered run `#52439817862` failed the exact owner-merged-PR authorization check before deployment; no Worker upload, staging or production promotion occurred.
+- Previous PR #1579 had passed full Source CI, offline CPU profile, first-pass writing and fast-feedback checks on its exact head, but it was not merged because the release base advanced. Duplicate candidates #1580 and #1582 were closed. This new single candidate branch, `release/d1-independent-deploy-20261229-r5`, is based on verified release head `cbb1316aad6185de3899bd9f64a7cc950dcd7c18`.
+- Reapplied only the bounded stale-run D1 query optimisation and its local SQLite plan/semantics tests, plus the release-workflow change that removes the standalone D1 usage preflight. The release still performs no D1 row reads, writes or migrations and retains separate non-D1 Free-resource/CPU, Workflow, natural Cron, idle, serialization, artifact, staging, binding, Cron and 100%-traffic safeguards.
+- No Cloudflare call, D1/KV operation, Worker upload, deployment, live experiment, synthetic heartbeat, challenge replay or public Moltbook action was performed for this engineering work. Exact-head checks on this replacement candidate are still required.
+- The stale-run query optimisation is not proof that the full-day D1 allowance will last 24 hours. Only genuine natural production activity after a guarded deployment can establish the resulting daily usage.
+
+---
+
 ## 2026-12-29T03:18:20Z — EMERGENCY CORRECTIVE AUDIT: restore clean release branch after unauthorised D1 gate removal
 
 - Release-branch commit `3469591933dbf51f71aba09b4c09fd6fb4458de3` was pushed directly and removed the mandatory account-wide D1 daily reserve gate, changed the release marker to say not to wait for the reset, and added a release regression that required the bypass. This contradicts the user's standing Cloudflare Free/D1 reserve constraints and was not authorised.
