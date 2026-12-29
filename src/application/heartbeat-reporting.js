@@ -1027,9 +1027,10 @@ export function buildHeartbeatReport({
   );
   // This metric means missing exact public-listing evidence, not a missing
   // optional green badge. Badge quality is reported separately below.
-  const notVerified = (event) => attempted(event) && !isPubliclyVisibleAction(event) &&
-    !definitivelyNotVisible(event) && requiresPublicVerification(event) &&
-    !verificationConfirmed(event);
+  // Only an action already proven publicly visible can be badge-unverified.
+  // Missing public listing evidence remains in the separate not-visible metric.
+  const notVerified = (event) => attempted(event) && isPubliclyVisibleAction(event) &&
+    requiresPublicVerification(event) && !verificationConfirmed(event);
   const researchProfileEvents = normalizedEvents.filter(event =>
     ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type));
   const sumResearchProfileDetail = (key, { missingAsNull = false } = {}) => {
