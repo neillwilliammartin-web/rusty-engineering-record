@@ -2353,3 +2353,12 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - A broader partial index restricted only to `record_type='job' AND state='held'` is compatible. On a 120-job randomized local edge fixture including NULL scheduled times and timestamp ties, the revised branch query returned the same 59 selected payloads/order as the original. EXPLAIN showed all three partial indexes in use and a final global-order temp B-tree.
 - This proves neither a cost win nor production savings: the broad held index still contains ineligible held rows. Next: remeasure the exact parameterized SQL with the compatible index across sparse, dense and high-held populations; measure index maintenance. No source/migration change until that evidence is sound.
 - Offline SQLite only; no Cloudflare/D1/KV, Worker/Workflow, production or Moltbook activity.
+
+
+## 2026-12-29T22:25:50Z — exact parameterized query and index-cost rebenchmark
+
+- Re-read the selector source and the prior correction before rebenchmarking. The exact bound-parameter shape was used: 3 held reasons and 17 global recovery reasons. Held index restricted only to state='held' (compatible with bound JSON predicates); queued/deferred and completed-thread partial indexes retained.
+- Both original and candidate returned identical ordered results in four synthetic fixtures. Approximate SQLite VM work (progress callback every 100 opcodes): dense 500 queued 21,000 vs 22,600 (+7.6%); sparse 10,000 with 500 queued 144,600 vs 22,700 (-84.3%); 3,000 eligible held recoveries 54,301,100 vs 27,260,400 (-49.8%); 3,000 completed uncertain thread recoveries 126,184,000 vs 99,128,500 (-21.4%). These are local approximations, not D1 rows_read.
+- Separate 3-run median write/storage fixture (20,000 inserts and 11,111 updates): existing index 144.6ms inserts / 9.4ms updates / 3,297,280 bytes; three added partial indexes 222.7ms / 38.2ms / 3,944,448 bytes. Synthetic estimates: +54% insert time, +306% update time, +19.6% DB size. Not D1 latency/billing forecasts.
+- Revised trade-off: reads improve in larger synthetic cases but dense small case is slower; extra indexes have material write/storage cost; held index remains broad and scans ineligible held rows. No source/migration change is justified yet. Need representative workload and D1 planner confirmation before proposing a patch.
+- No Cloudflare/D1/KV, Worker/Workflow, production or Moltbook activity.
