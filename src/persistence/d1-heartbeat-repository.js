@@ -941,7 +941,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       } else {
         // Fresh work is full, but a higher-priority recovery must still outrank
         // lower-priority fresh work. Same-priority fresh remains ahead of recovery.
-        const lastFreshPriority = Number(freshRows[freshRows.length - 1]?.priority);
+        const lastFreshPriority = Number(parse(freshRows[freshRows.length - 1])?.priority);
         if (lastFreshPriority > 1) {
           recoveryRows = await all(
             `${eligibleSql} AND ${recoveryPredicate} AND job.priority < ? ${dueOrder}`,
