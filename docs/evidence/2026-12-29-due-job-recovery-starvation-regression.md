@@ -44,3 +44,10 @@ No Cloudflare, D1, KV, Worker, Workflow, production or public Moltbook operation
 The first latest-head Source CI full-suite execution reported 2,607 passed and one failed. The new regression failed during fixture setup in createJob: the generated held-job hour was malformed as T001:00. The test did not reach listDueJobs, so this run provides no observed baseline result for the starvation hypothesis.
 
 Corrected the generated hour to use the two-digit hour directly (for example, T01:00) in commit cbf924de272f08ecdd10855b2f781e9dbd318971. The corrected test has not yet been executed. The earlier statement that a confirmed CI execution would establish the baseline failure remains pending.
+
+
+## 2026-12-29T22:53:10Z UTC — reproduced by corrected full-suite CI
+
+The corrected regression ran against exact PR head f175b1e405c466802a459d15024d194c8c9ce68b. The full offline suite reported 2,607 passed and one failed. The new test reached the repository assertion and observed four older recovery IDs in the bounded result, while the expected output was the two later fresh comment IDs followed by the first two older recovery IDs. This is a confirmed selector-ordering defect: SQL applies LIMIT before JavaScript reorders fresh and recovery jobs.
+
+The failure is not a test setup error. It reproduces with the real repository method and its SQLite-backed test harness. No source fix has yet been adopted; the adaptive two-lane design remains a candidate pending comprehensive mixed-state differential coverage.
