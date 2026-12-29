@@ -2466,3 +2466,13 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Evidence: docs/evidence/2026-12-29-list-due-jobs-mixed-state-index-probe.md. Exploratory local evidence only; not a D1 cost claim.
 - Next: capture repository-issued exact SQL/bindings in the D1-compatible test harness and perform randomized mixed-state differential tests including final in-memory ordering. Account-wide allowance remains wholly Rusty's; both databases must still be counted.
 - No Cloudflare/D1/KV, Worker/Workflow, deployment or Moltbook operation.
+
+
+## 2026-12-29T22:48:00Z UTC — due-job recovery backlog regression
+
+- Added `due-job limit cannot let an older recovery backlog starve newer fresh work` to `tests/persistence/d1-heartbeat-repository.test.js`. It calls the actual repository method with limit 4, eight earlier same-priority held public-readback recoveries, and two later fresh queued comments. Expected result: both fresh jobs first, then two recoveries.
+- Baseline SQL applies priority/time/ID ordering and LIMIT before the in-memory recovery reorder; source analysis predicts it returns only four recoveries. CI execution is pending; do not claim the test has run or passed.
+- Evidence: `docs/evidence/2026-12-29-due-job-recovery-starvation-regression.md`.
+- Candidate A: SQL recovery-aware ordering before LIMIT; likely loses the no-temp-sort plan. Candidate B: two finite selection lanes; may duplicate the full eligibility scan. Fixed over-fetch rejected as no guarantee. No source change yet.
+- Next: obtain confirmed test execution, then benchmark both candidates against exact captured SQL and parameters. Compare complete ordered IDs, action-intent flags, query plans, query count and work across dense, sparse and recovery-heavy fixtures. Preserve all GET-only identity and freshness safeguards.
+- PR #1587 remains draft/unmerged/undeployed. No Cloudflare, D1, KV, Worker, Workflow or public Moltbook activity.
