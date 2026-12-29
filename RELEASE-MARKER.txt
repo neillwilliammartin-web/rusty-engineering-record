@@ -1,3 +1,15 @@
+## 2026-12-29T00:49:20.119Z UTC — owner-approved measured CPU acceptance ceiling raised to strictly below 11 ms
+
+The owner has directed that measured Rusty scheduled Cron CPU p95 and maximum, direct Workflow per-step CPU p95 and maximum, and exact adaptive-Cron p95/p99.9 evidence pass when strictly below 11 ms. Exactly 11.000 ms or higher remains a failure. This replaces the former measured-CPU acceptance ceiling of below 10 ms. The previously blocking natural Cron sample of 10.780 ms is therefore within the new acceptance threshold.
+
+The Cloudflare configured Worker CPU override safeguard remains unchanged at 10 ms; no platform CPU allowance, account plan, quota, resource limit or runtime setting is increased. All non-CPU release gates remain unchanged, including exact-source CI, first-pass writing, offline CPU profile, Cloudflare Free and D1 reserves, 96/96 natural Cron completeness, exact Workflow inventory/error reconciliation, no-write/migration checks, idle guard, immutable artifact, staging, final binding/bundle verification, unchanged Cron and 100% traffic.
+
+This marker requests the ordinary owner-merged guarded release workflow because reserve-verifier and test-only changes are excluded from its direct push paths. It is not a manual dispatch, gate bypass or direct deployment. The workflow must independently rerun every existing gate against the exact merged candidate. Any failed or incomplete gate must stop before promotion and leave production unchanged.
+
+No production Worker upload, staging, Workflow activation, traffic promotion, Cron/D1/KV/secret/model/plan/resource setting change, synthetic/manual heartbeat, challenge replay, public Moltbook action or rollback has occurred. Automatic rollback remains disabled; manual emergency rollback only.
+
+---
+
 ## 2026-12-29T00:33:39.578Z — owner-approved controlled release trigger after exact Workflow-error reconciliation
 
 - PR #1555 was merged by the authorised repository owner at merge commit `9b3afad0d2af076dd58cd1dc410cdd6b477a3fe8` (tested PR head `9cb80952db191d67e59c6b4800516732a6d727e8`). All four exact-head checks passed: Rusty Source CI/full offline tests and reproducible production build, fast PR feedback, first-pass writing regression, and offline CPU profile.
