@@ -186,13 +186,15 @@ test('exact mixed-state due-job selector uses the composite due index without a 
   assert.deepEqual(new Set(dueJobs.map(item => item.id)), new Set(expectedIds));
   assert.equal(dueJobs.some(item => historicalIds.includes(item.id)), false);
 
-  const query = statements.find(item => item.sql.includes('job.next_attempt_at') &&
+  const dueQueries = statements.filter(item => item.sql.includes('job.next_attempt_at') &&
     item.sql.includes('FROM rusty_runtime_records AS job'));
-  assert.ok(query, 'the repository should issue its exact due-job query');
-  assert.ok(query.values.length >= 8, 'all recovery-reason and freshness parameters must be bound');
-  const plan = explainPlan(f.database, query);
-  assert.match(plan, /idx_rusty_runtime_jobs_priority_due/u);
-  assert.doesNotMatch(plan, /USE TEMP B-TREE FOR ORDER BY/u);
+  assert.equal(dueQueries.length, 2, 'mixed fresh and recovery work should use two bounded lanes');
+  for (const query of dueQueries) {
+    assert.ok(query.values.length >= 8, 'all recovery-reason and freshness parameters must be bound');
+    const plan = explainPlan(f.database, query);
+    assert.match(plan, /idx_rusty_runtime_jobs_priority_due/u);
+    assert.doesNotMatch(plan, /USE TEMP B-TREE FOR ORDER BY/u);
+  }
 });
 
 test('due-job limit cannot let an older recovery backlog starve newer fresh work', async () => {
