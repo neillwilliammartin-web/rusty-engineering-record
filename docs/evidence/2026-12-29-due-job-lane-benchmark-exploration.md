@@ -54,3 +54,21 @@ No Cloudflare/D1/KV, Worker/Workflow, production or public Moltbook operation oc
 The final source implementation is slightly more selective than the always-two-query B benchmark variant above. It always reads the bounded fresh lane first. If fewer than `limit` fresh rows exist, it reads only the remaining recovery capacity. If the fresh lane fills the limit, it reads a bounded recovery lane restricted to `priority < lastFreshPriority`; this is necessary because priority precedes fresh/recovery status. It skips the recovery query only when the last fresh priority is 1, where no recovery can outrank the full fresh result. Same-priority recovery cannot displace fresh work, and lower-priority recovery cannot outrank it. A dedicated regression proves priority-1 recovery still precedes priority-2 fresh work.
 
 The VM figures above describe the conservative two-query variant on same-priority synthetic populations. They are directional upper-bound exploration, not a direct measurement of the final priority-filtered branch, and remain SQLite VM proxies rather than D1 rows_read. The full mixed-state repository test now separately covers action intents, running submission markers, held readback recovery and completed uncertain thread outcomes, with exact ordered output and both lane query plans. Do not conflate that correctness coverage with the narrower performance fixture.
+
+
+## Final priority-aware lane implementation — 2026-12-29T22:58:10Z UTC
+
+The source candidate now uses a **priority-aware conditional second lane**, not the unconditional two-query B variant described in the original exploration:
+
+1. Query the fresh lane first, bounded by the requested result limit.
+2. If fewer than the limit are returned, query only the remaining capacity from the recovery lane.
+3. If the fresh lane fills the limit, query the recovery lane only for priorities strictly higher than the last fresh row's priority. Same-priority fresh work remains ahead of recovery, but a higher-priority recovery must still win.
+4. Merge using the existing priority / fresh-before-recovery / schedule-time / stable-ID comparator, then cap to the requested limit.
+
+This corrects the invalid early-exit variant while avoiding an unnecessary recovery query when the fresh lane fills at priority 1 (where no higher priority can exist). The exact existing eligibility predicate and GET-only identity/submission/outcome safeguards remain unchanged.
+
+The strengthened SQLite test uses 2,500 historical completed jobs plus 360 eligible mixed-state jobs (queued, deferred, held readback, running saved-intent, running submission, completed uncertain thread participation). It asserts the complete expected ordered payload IDs, verifies that both lanes are selected for the mixed fixture, and checks each lane's query plan uses `idx_rusty_runtime_jobs_priority_due` without a temporary ORDER BY B-tree. The separate limit-1 higher-priority regression proves the conditional recovery query runs when a higher-priority recovery could displace lower-priority fresh work.
+
+Exact source commit `d87fab052250348a6452cac398b9fbc02861aa33` passed Source CI with 2,609 tests / 0 failures and all four companion workflows. The test proves ordering and index-plan shape, **not VM-step totals, D1 rows_read savings, or live CPU savings**. The earlier unconditional-B VM-step figures above are directional exploration only and must not be applied to this final conditional implementation. A separate exact-SQL dense/sparse/recovery-heavy VM benchmark remains outstanding.
+
+No Cloudflare/D1/KV, Worker/Workflow, production or public Moltbook operation occurred.
