@@ -132,7 +132,7 @@ test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workfl
 });
 
 test('account-wide Cloudflare Free reserve is checked before staging and release status follows traffic verification', () => {
-  const accountReserve = stepIndex('Verify account-wide Cloudflare Free reserve and pre-deployment CPU baseline');
+  const accountReserve = stepIndex('Verify account-wide Cloudflare Free reserve and production CPU status (pending until first natural heartbeat)');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
   const verifyTraffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const released = stepIndex('Record production deployment as RELEASED');
