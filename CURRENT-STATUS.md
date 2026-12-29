@@ -6033,3 +6033,10 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - Rejected an adaptive shortcut that skipped the recovery query when the fresh lane filled LIMIT: it breaks priority-first ordering when a higher-priority recovery competes with lower-priority fresh work.
 - Corrected benchmark evidence to retain only the always-two-query lane design. Its local SQLite VM proxies were 701k / 101k / 897k versus 842k / 666k / 1.218m for recovery-aware SQL ordering in sparse, dense and recovery-heavy fixtures. Ordered IDs matched in those limited fixtures; neither lane required a temporary ORDER BY tree.
 - This remains exploratory SQLite evidence, not D1 rows_read. Full identity/submission/outcome and completed uncertain-thread differential populations remain outstanding. No source patch or migration adopted.
+
+
+## 2026-12-29T22:53:10Z — due-job starvation regression confirmed
+
+- Corrected regression passed fixture setup and failed at the actual listDueJobs output assertion in Source CI for head f175b1e405c466802a459d15024d194c8c9ce68b. Full suite: 2,607 passed, 1 failed. Four older recovery jobs consumed the limit and both later fresh comments were omitted; expected both fresh jobs first then the first two recoveries.
+- This proves SQL LIMIT occurs before JS fresh-before-recovery ordering and causes starvation. Source CI pre-suite gates passed; build/acceptance stages were skipped because of the failing test. Fast PR feedback was still running at last observation; writing, offline verification and CPU profile passed.
+- Next: implement bounded fresh-first/recovery-second selection with all existing eligibility and GET-only identity safeguards intact, then differential tests and full CI. No production or Cloudflare activity. PR #1587 remains draft, open, unmerged and undeployed.
