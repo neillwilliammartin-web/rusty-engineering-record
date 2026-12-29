@@ -1,3 +1,12 @@
+## 2026-12-29T03:23:16.643Z — AUDIT CORRECTION: direct release-branch commit was present, then safely corrected
+
+- The earlier 03:16:28Z audit phrase saying the D1-gate-removal changes "did not reach the release branch" was inaccurate.
+- Commit `3469591933dbf51f71aba09b4c09fd6fb4458de3` did reach the production release branch and temporarily removed the D1 daily usage gate. The subsequent forward correction `cbb1316aad6185de3899bd9f64a7cc950dcd7c18` restored the clean release baseline and the D1 gate. Neither commit was a valid owner-merged PR release.
+- Automatically triggered run `#52439817862` failed the exact owner-merged-PR authorization check before the `validate-and-deploy` job could proceed. No Worker upload, staging, Workflow mutation or production promotion occurred. Production remained Worker v486 / 100%, Cron `15,45 * * * *`.
+- The replacement PR #1583 is based on the corrected clean release head `cbb1316aad6185de3899bd9f64a7cc950dcd7c18`; it contains the owner's current requirement that deployments must not depend on live D1 row usage. No direct release-branch push or gate bypass is being used.
+
+---
+
 ## 2026-12-29T03:22:50.842Z UTC — TEST CORRECTION: align release-marker assertion with current owner wording
 
 - The exact-head full offline suite passed 2,571 of 2,572 tests. The sole failure was the release-marker regression expecting an older sentence ("supersedes the earlier 03:01 UTC instruction"), while the current marker uses the updated owner-directed wording ("Do not wait for the UTC D1 reset", "not a deployment prerequisite", and D1 rows reserved for genuine live Moltbook work).
