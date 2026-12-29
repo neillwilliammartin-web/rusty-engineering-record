@@ -1,3 +1,13 @@
+# Current snapshot — 2026-12-29T22:25:50Z
+
+- PR #1587 remains the single open, draft, unmerged and undeployed candidate.
+- Exact parameterized branch-split rebenchmark completed with compatible indexes. Approximate local SQLite VM work: dense 500 queued +7.6%; sparse 10,000-job case -84.3%; 3,000 held-recovery case -49.8%; 3,000 completed uncertain-thread case -21.4%. Output order matched in all four fixtures.
+- Three candidate indexes have material synthetic write/storage cost: +54% insert time, +306% update time, +19.6% DB size in a 20,000-insert / 11,111-update local fixture. Not D1 latency or billing evidence. Held-state index still includes ineligible held jobs.
+- Decision: no runtime source or migration change. Need representative workload evidence and D1 planner confirmation before adoption. Previous benchmark section explicitly corrected for bound-parameter compatibility.
+- D1 daily governor remains incomplete; discussion-candidate scan bound unresolved; second account D1 remains unmeasured. No Cloudflare/D1/KV or production operations, Worker/Workflow activity, synthetic heartbeats or public Moltbook actions.
+
+---
+
 # Current snapshot — 2026-12-29T22:23:38Z
 
 - PR #1587 remains the single open, draft, unmerged and undeployed candidate.
