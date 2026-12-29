@@ -1,3 +1,12 @@
+## 2026-12-29T00:02:41.353Z UTC — pre-correction audit: badge diagnostic semantics confirmed by current tests
+
+- PR #1552 head before this correction: `744c3fae9aab9e4f813b8e72ec7f497043a84eb7`. Offline CPU profile run `52413322704` on source commit `6653ec50a8afec13c1b97218d86d092a15d75c95` ran 120 reporting tests; 115 passed and 5 failed.
+- Re-read the exact current regression assertions and failure diffs. The newer tests added in `80e227d0c732f4d09b8e41d585ee863156041c71` intentionally define `commentActionsNotVerified` as the badge-verification diagnostic: publicly listed comments without the green badge still contribute to that diagnostic (expected value 1), while publication remains confirmed and the heartbeat remains PASS when no other failure exists.
+- The five failures all show actual 0 vs expected 1 for that badge diagnostic. The prior corrective commit `6653ec50a8afec13c1b97218d86d092a15d75c95` incorrectly excluded publicly visible actions from this badge-only metric. Restore the broad badge diagnostic predicate; do not change exact public-listing logic, visible/confirmed counts, held-action classification, or PASS/FAIL logic.
+- This preserves the user rule: badge absence is separately measurable but never a publication gate. No tests are to be weakened. No production Worker/Workflow/Cron, D1/KV, Moltbook content, credentials, model, budgets, live heartbeat, challenge, merge or deployment changed.
+
+---
+
 ## 2026-12-29T00:02:26.698Z UTC — pre-fix audit: badge count must include all unverified attempts, not only visible ones
 
 - Current PR #1552 head at audit start: `2245c74bceb01aa210db565282e9080b25e8e91c`. Reconciled the badge metric contract against current tests and the prior audit at `0b71346a3643c1a4bf11d5d325b522994e2da1f0`.
