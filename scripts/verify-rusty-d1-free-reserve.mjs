@@ -326,7 +326,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     ],
     resolvedByCommit: '3301087f6e33e978420aa1ad979e3556ffef8459',
     resolution: 'Per-record stale-notification expiry exhausted the D1 per-Worker-invocation query budget while processing 149 notifications older than 72 hours. PR #1453 replaces this with bounded atomic D1 batch expiry and bulk legacy reply-job lookup. The uncertain notification/comment actions remain readback-only; no public POST was confirmed in this failed continuation.'
-  })
+  }),
 
   // Four exact readback-recovery reserve failures on the pre-release Workflow
   // version. PR #1552 reduces the immediate readback reserve threshold from
