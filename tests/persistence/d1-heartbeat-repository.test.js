@@ -250,6 +250,31 @@ test('due-job limit cannot let an older recovery backlog starve newer fresh work
   );
 });
 
+test('due-job underfilled fresh lane cannot hide higher-priority recovery backlog', async () => {
+  const { repository } = fixture();
+  const recoveries = [0, 1, 2].map(index => createJob({
+    ...job(`priority-one-recovery-${index}`, 'ordinary-comment', 1),
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    nextAttemptAt: null,
+    scheduledAt: `2026-12-07T08:0${index}:00.000Z`,
+    createdAt: `2026-12-07T08:0${index}:00.000Z`
+  }));
+  const fresh = createJob({
+    ...job('priority-two-fresh-underfilled', 'ordinary-comment', 2),
+    state: 'queued',
+    reason: 'new-community-comment',
+    scheduledAt: '2026-12-07T11:00:00.000Z',
+    createdAt: '2026-12-07T11:00:00.000Z'
+  });
+  for (const recovery of recoveries) await repository.saveJob(recovery);
+  await repository.saveJob(fresh);
+
+  const due = await repository.listDueJobs('2026-12-07T12:00:00.000Z', 3);
+  assert.deepEqual(due.map(item => item.id), recoveries.map(item => item.id),
+    'three higher-priority recoveries must fill the limit before lower-priority fresh work');
+});
+
 test('due-job fresh-first lanes retain higher-priority recovery work', async () => {
   const { repository } = fixture();
   const highPriorityRecovery = createJob({
