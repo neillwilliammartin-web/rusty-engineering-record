@@ -1,5 +1,13 @@
 
 
+## 2026-12-29T22:36:46.253Z — D1 metering boundary audit
+
+- Re-read the production Worker D1 entry points. Cron preflight is wrapped by the metered adapter; runtime-factory passes the binding into the metered D1 runtime; heartbeat, research and community-budget repositories share one wrapper; durable Workflow steps carry per-step and aggregate usage snapshots.
+- No direct D1 query path was found in the inspected Workflow coordinator/entrypoint/worker modules. This is a source audit, not a guarantee against future paths; new direct binding use must be reviewed and tested.
+- The Worker meter remains limited to its bound database. The second account database is unmeasured, so Phase 2 cannot safely allocate the full account-wide 5m-read/100k-write ceiling to Rusty. Historical partial-day usage is not a safe daily bound.
+- Evidence: `docs/evidence/2026-12-29-d1-metering-boundary-source-audit.md`. No runtime change, migration, Cloudflare/D1/KV operation, deployment or Moltbook activity.
+
+
 ## 2026-12-29T22:33:30Z — primary due-job query scan review
 
 - Added a clearly labelled simplified SQLite projection for the primary `listDueJobs` access path: 9,500 older completed jobs before 500 due queued jobs. Existing composite due index used ~58,400 approximate VM instructions; a forced queued/deferred-only partial index used ~1,100 for the simplified query.
