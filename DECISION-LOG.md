@@ -1,3 +1,13 @@
+## 2026-12-29T02:25:49Z — post-correction audit: preserve release-step identity and pin pending policy in staging tests
+
+- Restored the existing release workflow step name `Verify account-wide Cloudflare Free reserve and current-production-version CPU` so the protected release workflow's established step identity remains stable.
+- Updated `tests/release-workflow-staging.test.mjs` to recognise the new zero-slot pending state and explicitly assert: pending Cron/Workflow metrics remain null; a measured result must have `scheduledCpuTargetMet=true`; unknown statuses fail closed; and the below-11-ms message remains in the guarded step.
+- The existing staging assertions now match the new `noNaturalSlotsSinceActivation` evidence classification. No deployment order, protected environment, owner-only release condition, 90-second idle guard, artifact, traffic or rollback behaviour was changed.
+- Intermediate PR checks were superseded/cancelled as later commits were pushed; no result from those earlier heads counts as final-head validation. The final run must use the final branch head after documentation and tests are complete.
+- No production state or live public activity changed.
+
+---
+
 ## 2026-12-29T02:24:05Z — pre-test correction: retain protected release-step identity
 
 - Review of `tests/release-workflow-staging.test.mjs` found existing assertions intentionally pin the release gate's exact step name and the previous Workflow evidence-status expression. The step name is not part of the policy change and should remain stable; update the workflow to keep its existing name.
