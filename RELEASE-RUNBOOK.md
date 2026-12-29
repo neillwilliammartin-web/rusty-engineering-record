@@ -1,3 +1,11 @@
+## 2026-12-29T00:02:58.982Z UTC — pre-change audit: scope unverified-badge counts to publicly visible actions
+
+- Offline CPU profile run `52413371611` on source commit `b387713fb584d74bffda8036148a8e26d863f5b3` shows four remaining stale reporting assertions. Re-read the current report implementation: `commentActionsNotVerified` is intentionally limited to actions already proven publicly visible but lacking exact rendered badge proof. Unavailable readback/API-only evidence is not a published action and remains in the separate unconfirmed/not-visible accounting.
+- Correct only the four expectations: unavailable comment readback = 0; API-only comment readback = 0; passed submission with no public listing = 0; notification reply group with one visible-but-unverified and one no-listing reply = 1. Do not weaken exact listing requirements or count missing visibility as publication.
+- No production logic change is planned. No production Worker/Workflow/Cron, D1/KV, Moltbook content, secrets, model, budgets, manual heartbeat, challenge, merge or deployment changed.
+
+---
+
 ## 2026-12-29T00:02:52.266Z UTC — post-fix audit: badge diagnostic now independent of publication
 
 - Final reporting predicate committed at `744c3fae9aab9e4f813b8e72ec7f497043a84eb7`, following pre-correction audit `4794b1b29cd9225c0f10bf96d807af7e8f4332b7`.
