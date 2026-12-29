@@ -133,3 +133,11 @@ This is an offline source/test candidate only. No production database read/write
 - The PR title retains the explicit `[Owner-approved release lifecycle]` marker required by the protected-workflow parity check. This records the user's standing authorization for safe Rusty fixes and release work; it does not waive any release gate.
 - Exact combined-head Source CI, fast feedback, first-pass writing and offline CPU-profile checks must all pass before merge. The prior checks on the pre-consolidation PR head do not count as evidence for the combined head.
 - The intermediate `fix/stale-recovery-starvation-20261229-r2` and earlier `fix/stale-run-recovery-starvation-20261229-r1` branches are superseded and are not release candidates. No production deployment has occurred.
+
+
+## 2026-12-29T02:26:09.828Z — release workflow duplicate-block correction
+
+- Review of the combined PR head found an accidental 734-line duplicate tail appended to `.github/workflows/deploy-live-release.yml`. It was not safe to merge in that state.
+- Restored the workflow file byte-for-byte from the reviewed clean PR commit `5c0799e6b114b6f24b687cfc7e20873b29877fd8`. Correction commit: `da9d293a045c341256369865fb31623eb44aa7ba`.
+- Read-back confirms the workflow is back to 1,073 lines, retains the intended full 48-hour / 96-slot Cron baseline and strict below-11-ms checks, retains the exact-candidate offline CPU profile and 90-second idle guards, and no longer passes the just-deployed activation timestamp. No other release workflow steps were removed.
+- The malformed combined head was not merged or deployed. Exact-head checks must be rerun on the corrected branch before any merge.
