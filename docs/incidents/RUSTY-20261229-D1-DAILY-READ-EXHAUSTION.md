@@ -65,3 +65,22 @@ Potential scan-heavy hot paths were investigated offline, but no live usage dist
 ## Safety and reporting
 
 All findings in this record are evidence-scoped. Offline tests, SQLite VM proxies, build dry runs and source audits must never be presented as live production proof. Any future production observation must have fresh explicit authorisation, a narrow query scope and a timestamped audit entry. Genuine platform failures and unknown public outcomes remain visible; no uncertain action is to be relabelled as success.
+
+## 2026-12-29T23:00Z UTC — further offline evidence and account analytics option
+
+### Final due-job lane cost comparison
+
+The final priority-aware conditional lane implementation has now been benchmarked against one-query SQL recovery-aware ordering on 100,000 historical completed rows and six synthetic fresh/recovery/priority distributions. Both strategies returned identical ordered IDs. The lane queries used the existing due index without a temporary ORDER BY B-tree. The final lanes were much cheaper in fresh-heavy same-priority fixtures, close to the SQL CASE strategy in recovery-heavy fixtures, but about 2.35× its VM proxy in one case with 2,000 priority-2 fresh jobs and 500 priority-1 recovery jobs. A more complex priority-probe variant was tested and rejected. These are approximate local SQLite VM instructions, not D1 rows_read or CPU. Full figures and limitations: `docs/evidence/2026-12-29-due-job-final-priority-lane-vm-benchmark.md`.
+
+### Account-wide reconciliation source
+
+Public Cloudflare documentation identifies a beta D1 Insights databases endpoint that reports rows_read/rows_written by database over an explicit time window, with totals Cloudflare says match billing and include queries, imports, exports, successful and failed batches. Usage appears a few minutes after a batch. This may provide a periodic account-wide reconciliation source without a D1 query on every heartbeat. It does not remove the reporting-delay tail: the governor must retain the exact confirmed `query_window` watermark and fail closed or establish an evidence-backed upper bound for second-database use after that watermark. No account API call, token, live usage or Cloudflare resource was accessed. Full evidence: `docs/evidence/2026-12-29-d1-account-wide-insights-reconciliation-design.md`.
+
+### Updated remaining-work status
+
+1. **Final due-job lane offline cost comparison: complete.** It is documented with explicit trade-offs and no D1 savings claim.
+2. **Task 4 all-hot-path query evidence: still in progress.** Existing evidence covers RSS context, public-comment history, open jobs, discussion-candidate ordering and due-job selection. Remaining audit should check other high-volume repository/runtime reads and record where no change is justified.
+3. **Account D1 consumer inventory and account-wide reconciliation: still in progress.** The public Insights endpoint is a candidate, not an implemented or live-validated source. No live calls without fresh authorisation.
+4. **Phase 2 governor: still separate and not implemented.** It must handle watermark delay, both databases, reservations, concurrent work, replay, interruption and UTC rollover, and fail closed while actual account-wide usage is unknown.
+
+No production, Cloudflare/D1/KV, Worker/Workflow or public Moltbook operation occurred.
