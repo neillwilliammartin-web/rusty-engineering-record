@@ -1,3 +1,13 @@
+## 2026-12-29T00:01:46.129Z UTC — post-fix audit: missing-readback and badge metrics separated correctly
+
+- Corrective source commit: `6653ec50a8afec13c1b97218d86d092a15d75c95`, following pre-fix audit `0b71346a3643c1a4bf11d5d325b522994e2da1f0`.
+- Restored `commentActionsNotVerified` to mean an attempted comment without exact public-listing evidence. Events already reconciled as publicly visible are excluded, even if the optional green badge is absent. Badge-only quality remains separately represented by `commentsVerified` and `visibleButUnverifiedActions`.
+- This aligns the metric with the five regression assertions at `tests/unit/heartbeat-reporting.test.js:1099, 1403, 1593, 1997, 3090`. No test expectations were weakened. The earlier pre-fix audit proposed a warning edit; inspection confirmed this revision has no warning keyed to that metric, so no warning logic was changed.
+- Exact public-listing requirements for posts/comments, API-only post rejection, one-shot challenge policy, GET-only recovery, shared comment cap, pacing and Profile B limits remain unchanged. No public write or production operation performed.
+- New exact-head validation is required after this source correction. Keep PR #1552 draft/unmerged until Source CI, offline CPU profile, fast feedback, writing and challenge regressions pass on the same source revision. No Worker/Workflow/Cron, D1/KV, secrets, model, budgets, live heartbeat, merge or deployment changed.
+
+---
+
 ## 2026-12-29T00:01:16.618Z UTC — post-fix audit: badge-unverified count restored as separate diagnostic
 
 - Reporting correction committed at `0cdf8a0d53d914c951333ef90d7b66c5075aa63c` after pre-change audit `0b71346a3643c1a4bf11d5d325b522994e2da1f0` and updated regression expectations in `80e227d0c732f4d09b8e41d585ee863156041c71`.
