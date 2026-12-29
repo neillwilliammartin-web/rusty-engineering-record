@@ -6060,3 +6060,10 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 
 - Strengthened the 360-job mixed-state test to assert full ordering across both lanes, not just membership; also asserts fresh-first/recovery-second SQL partitioning and checks both query plans retain the due index without temporary ORDER BY sorting.
 - Test-only commit b78ac976e9df02eb5885f081f91b1bd0e4e5da08. Exact-head CI pending; prior source head 15639fa passed 2,609/2,609 tests, but that result does not cover this new assertion. PR #1587 remains draft/unmerged/undeployed.
+
+
+## 2026-12-29T22:58:10Z — expanded lane-order/query-plan coverage passes all checks
+
+- Strengthened mixed-state due-job tests to verify full ordered output across all existing state classes, assert fresh/recovery lane separation, and check both lane query plans use the composite due index without a temporary sort.
+- Exact head d87fab052250348a6452cac398b9fbc02861aa33: all five workflows passed. Source CI: **2,609 passed, zero failed**. Fast feedback, offline verification, first-pass writing and offline CPU profile also passed. Exact proof, reproducible production build/archive, candidate artifact and isolated build/runtime dry runs passed.
+- No D1/production operations. PR #1587 remains draft, open, unmerged and undeployed. D1-specific rows-read/cost evidence for the final lane implementation remains outstanding.
