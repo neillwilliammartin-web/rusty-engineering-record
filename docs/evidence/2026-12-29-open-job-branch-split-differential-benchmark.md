@@ -73,3 +73,18 @@ Offline SQLite only. No Cloudflare, D1, KV, Worker, Workflow, production or Molt
 - **Simpler held-state index:** using a held-state-only index rather than the reason/kind partial index increased sparse-fixture work from 29,100 to 139,845 steps and increased index footprint to 532,480 bytes in the same storage fixture. This is a possible write-cost/scan-cost trade-off, but not yet justified.
 
 These findings strengthen the trade-off: the three narrow partial indexes deliver the best tested sparse-read result and small storage footprint, but they add measurable local insert overhead. No candidate has been accepted for source code. A live D1 read/write cost cannot be inferred from these SQLite measurements.
+
+
+## 2026-12-29T22:23:38Z UTC — parameterized partial-index correction
+
+A follow-up validation against the actual repository query's parameter-binding shape found an important limitation in the held-branch index described above.
+
+The repository binds the three held-recovery reason values as SQL parameters. SQLite cannot prove that this parameterized predicate implies a partial-index predicate containing those same reason values as SQL literals. Consequently, an index restricted by the JSON reason/kind literal list cannot be forced for the actual parameterized branch query: SQLite returns `no query solution`. The earlier branch-split figures must therefore be treated as **provisional and not evidence for the parameterized production query** until remeasured with a compatible index.
+
+A revised local experiment used a broader held-state partial index (`record_type='job' AND state='held'`) while retaining the exact reason, kind, saved-intent and outcome predicates in the held branch. With that index, the forced branch query prepared successfully. A randomized 120-job edge fixture including NULL `scheduled_at`, tied timestamps, mixed states/reasons/kinds, and absent/uncertain/resolved outcomes returned the same 59 selected payloads in the same order as the original query. The query plan showed all three partial indexes in use and one final temporary B-tree for global ordering.
+
+This corrects the earlier index assumption but does not yet establish a scan-cost win: the broader held index still includes ineligible held rows. The 98.1%, 28.6% and 11.4% savings above are **not to be used as validated savings for the parameterized query**. They must be withdrawn from decision-making until the revised index/query is benchmarked with the exact bound-parameter shape and sparse/high-held populations. The dense-case result is also provisional for the same reason.
+
+The revised held-state index is compatible with the current bound-parameter predicate, but its benefit depends on the size of the held population. An alternative would be to split fixed SQL-literal predicates from dynamic values only if this is safe, maintainable, and supported by the D1 SQLite version; do not interpolate untrusted values. No source or migration change was made.
+
+**Safety:** offline SQLite only. No Cloudflare/D1/KV, Worker/Workflow, production or Moltbook activity. No migration was applied.
