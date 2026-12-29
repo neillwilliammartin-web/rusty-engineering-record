@@ -636,7 +636,7 @@ export async function requestCloudflareJson(fetchImpl, url, options, label) {
   if (isGraphqlPost && label.includes('scheduled Worker CPU')) {
     const cacheStatus = response.headers?.get?.('cf-cache-status') ?? 'not-reported';
     const cacheAge = response.headers?.get?.('age') ?? 'not-reported';
-    console.info(`[rusty-release] ${label} response cache status: ${cacheStatus}; age: ${cacheAge}.`);
+    console.error(`[rusty-release] ${label} response cache status: ${cacheStatus}; age: ${cacheAge}.`);
   }
   return response.json();
 }
@@ -684,7 +684,7 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, analyticsHeaders,
     'Cloudflare scheduled CPU window ' + windowNumber + ' returned ' + groups.length + '/' +
     expectedSlots.size + ' rows with ' + missingSlots.length +
     ' missing slots; exactly one uniquely recoverable slot is permitted.');
-  console.info('[rusty-release] scheduled CPU window ' + windowNumber + ': received ' +
+  console.error('[rusty-release] scheduled CPU window ' + windowNumber + ': received ' +
     groups.length + '/' + expectedSlots.size + '; exact-minute targeted lookup required for ' +
     new Date(missingSlots[0] * 60_000).toISOString() + '.');
 
@@ -730,7 +730,7 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, analyticsHeaders,
         const timestamp = Date.parse(group?.scheduledDatetime ?? '');
         return Number.isFinite(timestamp) && Math.floor(timestamp / 60_000) === slot;
       });
-      console.info('[rusty-release] exact-minute scheduled CPU lookup for ' +
+      console.error('[rusty-release] exact-minute scheduled CPU lookup for ' +
         new Date(scheduledAt).toISOString() + ' attempt ' + attempt + '/' + maxTargetedAttempts +
         ': ' + matches.length + '/1 exact Rusty matches (' + workerGroups.length +
         ' Rusty rows; ' + validTimestampCount + ' valid timestamps; slots [' +
@@ -744,7 +744,7 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, analyticsHeaders,
         break;
       }
       if (attempt === maxTargetedAttempts) {
-        console.info('[rusty-release] three exact-minute scheduled reads exhausted for ' +
+        console.error('[rusty-release] three exact-minute scheduled reads exhausted for ' +
           new Date(scheduledAt).toISOString() + '; checking exact Workflow plus adaptive Cron evidence.');
         requireCondition(adaptiveRecoveryBudget &&
           Number.isSafeInteger(adaptiveRecoveryBudget.remaining) &&
@@ -762,7 +762,7 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, analyticsHeaders,
       'Exact-minute scheduled and adaptive Cron evidence did not recover the missing slot ' +
       new Date(scheduledAt).toISOString() + '.');
     recoveredGroups.push(recovered);
-    console.info('[rusty-release] exact slot ' + new Date(scheduledAt).toISOString() +
+    console.error('[rusty-release] exact slot ' + new Date(scheduledAt).toISOString() +
       ' recovered from ' + (recovered.evidenceSource ?? 'scheduled analytics') + '.');
   }
   requireCondition(recoveredGroups.length === expectedSlots.size,
@@ -880,7 +880,7 @@ async function recoverScheduledCpuSlotFromAdaptiveCron(fetchImpl, url, analytics
   requireCondition(cpuP95Us === cpuP999Us && cpuP95Us < 11_000,
     'Adaptive Cron group for ' + heartbeatId +
     ' must have matching p95/p99.9 CPU below 11 ms.');
-  console.info('[rusty-release] exact Workflow + adaptive Cron evidence recovered ' + heartbeatId +
+  console.error('[rusty-release] exact Workflow + adaptive Cron evidence recovered ' + heartbeatId +
     ': 1 request, 0 errors, CPU ' + cpuP95Us + 'µs (' +
     (cpuP95Us / 1_000).toFixed(3) + ' ms), event timestamp ' +
     new Date(invocationTimestamp).toISOString() + ', Workflow start ' +
@@ -1942,7 +1942,7 @@ export async function runCloudflareFreeReserveCheck({
       // them, making running=1 disagree with a detailed status=complete row.
       // Re-read the pair only for this exact race; all other failures remain
       // immediately fail-closed. No Workflow or Worker mutation is performed.
-      console.info('[rusty-release] aggregate Workflow inventory and detailed natural-instance snapshots disagreed; performing bounded read-only reconciliation attempt ' + (attempt + 1) + '/' + MAX_WORKFLOW_SNAPSHOT_RECONCILIATION_ATTEMPTS + '.');
+      console.error('[rusty-release] aggregate Workflow inventory and detailed natural-instance snapshots disagreed; performing bounded read-only reconciliation attempt ' + (attempt + 1) + '/' + MAX_WORKFLOW_SNAPSHOT_RECONCILIATION_ATTEMPTS + '.');
       await sleep(WORKFLOW_SNAPSHOT_RECONCILIATION_DELAY_MS);
       currentWorkflowResponse = await requestCloudflareJson(fetchImpl,
         CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) + '/workflows?per_page=100',
