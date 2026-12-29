@@ -1266,3 +1266,67 @@ test('scheduled batch telemetry drops unallow-listed source frames', async () =>
   assert.equal(batch.sourceErrorFrame, null);
   assert.doesNotMatch(JSON.stringify(batch), /private|provider|token|secret/u);
 });
+
+test('workflow launch carries the measured D1 preflight usage into the durable payload', async () => {
+  let created = null;
+  const handler = createScheduledHandler({
+    createRuntime: async () => { throw new Error('Workflow mode must not construct the legacy runtime'); },
+    preflight: async ({ d1UsageMeter }) => {
+      assert.ok(d1UsageMeter);
+      d1UsageMeter.recordResult({
+        results: [],
+        meta: { rows_read: 7, rows_written: 1 }
+      });
+      return null;
+    },
+    logger: null
+  });
+
+  await handler(tick(), {
+    RUSTY_WORKFLOW_REQUIRED: 'true',
+    RUSTY_RESEARCH_WORKFLOW: {
+      async create(options) { created = options; return { id: options.id }; },
+      async get() { throw new Error('unexpected get'); }
+    }
+  });
+
+  assert.deepEqual(created.params.preflightD1Usage, {
+    version: 1,
+    rowsRead: 7,
+    rowsWritten: 1,
+    queryCount: 1,
+    unknownMetadataCount: 0,
+    status: 'complete'
+  });
+});
+
+test('legacy scheduled runtime shares one D1 meter with its preflight', async () => {
+  let runtimeMeter = null;
+  const handler = createScheduledHandler({
+    createRuntime: async (_env, options) => {
+      runtimeMeter = options.d1UsageMeter;
+      return {
+        async runScheduledStep() {
+          runtimeMeter.recordResult({
+            results: [],
+            meta: { rows_read: 5, rows_written: 0 }
+          });
+          return { action: 'wait-for-normal-slot', ran: false, operationMode: 'online' };
+        }
+      };
+    },
+    preflight: async ({ d1UsageMeter }) => {
+      d1UsageMeter.recordResult({
+        results: [],
+        meta: { rows_read: 3, rows_written: 0 }
+      });
+      return null;
+    },
+    logger: null
+  });
+
+  await handler(tick(), { RUSTY_WORKFLOW_REQUIRED: 'false' });
+  assert.equal(runtimeMeter.snapshot().rowsRead, 8);
+  assert.equal(runtimeMeter.snapshot().queryCount, 2);
+  assert.equal(runtimeMeter.snapshot().status, 'complete');
+});
