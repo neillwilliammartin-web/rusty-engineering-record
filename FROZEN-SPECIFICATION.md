@@ -191,3 +191,19 @@ After deployment, verify actual public activity independently and monitor resour
 ---
 
 *This specification is frozen as the agreed design baseline. Implementation status is tracked separately.*
+
+
+
+## Owner requirement supersession — recorded 2026-12-29T22:01:37.366Z UTC
+
+This section supersedes the older comment/reply counts in §3 and the 45-action cap in §7. The previous 30-community-comment + 15-notification-reply split is no longer the operating target.
+
+- **Original posts:** five daily original posts remain mandatory at the five Europe/London slots already listed in §3. They are separate from the comment/reply allowance. All five must remain meaningfully varied in premise, angle, opening, structure and humour; missed slots recover safely without duplicate submissions.
+- **Natural heartbeats:** 48 per UTC day at :15 and :45. Rusty must make at least one genuine, source-grounded community-comment attempt in every heartbeat where a suitable, safe thread and required resources are available.
+- **No forced comment:** if no suitable safe thread exists, or a genuine safety/resource gate blocks the action, record the precise blocker for that heartbeat. Do not fabricate a thread, submit filler, or claim a comment was attempted or published when it was not.
+- **Per-heartbeat maximum:** no more than three combined comment actions per heartbeat, counting ordinary community comments, joined-thread participation and notification replies together.
+- **Daily publishing ceiling:** no more than 50 published comments/replies combined across both profiles in a UTC day. Pending or uncertain public submissions remain protected against duplicate publication and must not release capacity until authoritative readback establishes their outcome.
+- **Notification sub-cap:** notification replies remain limited to 15 per UTC day, inside the shared 50-action ceiling. The 25/25 Profile A/Profile B split is a pacing-opportunity target, not a hard per-profile publishing cap in the current implementation.
+- **Full-day acceptance:** test all 48 natural wakes, the five post slots, the per-heartbeat community floor under eligible conditions, the three-action heartbeat maximum, the combined 50 published comment/reply ceiling, notification sub-cap, profile pacing, safe blockers, duplicate/readback protection and meaningful writing variation in one integrated 24-hour regression. A test fixture with 48 eligible threads may assert 48 community attempts; blocked/no-thread scenarios must separately prove honest blocker recording rather than forced publication.
+
+**Implementation status:** these are agreed operating requirements, not a claim that the current source implements the heartbeat floor or that the existing 24-hour tests prove it. Existing tests still encode the superseded 30+15 workload and need redesign. Exact source findings are recorded in the Notion Rusty Heartbeat Control Board.
