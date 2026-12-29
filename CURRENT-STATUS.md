@@ -6092,3 +6092,10 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - Added separate Phase 2 design: docs/superpowers/specs/2026-12-29-rusty-d1-account-wide-governor-design.md. Covers atomic A/B reservations, step settlement/replay, conservative unknown debits, 48-slot UTC pacing and rollover.
 - Implementation is blocked until the second required account database's usage can be reconciled without a new per-heartbeat Cloudflare request. No hypothetical non-Rusty reserve is allowed, but actual use by every database must count. Design explicitly fails closed while the account-wide total is unknown.
 - No production or Cloudflare activity. PR #1587 remains draft, open, unmerged and undeployed.
+
+
+## 2026-12-29T23:00:30Z — Task 4 offline query-cost evidence closed
+
+- Created an evidence-limited D1 incident record and marked Task 4's offline query-plan/scan-bound steps complete in the metering/pacing plan. Covered RSS context, public-comment history, open jobs and primary due-job selector. No live production usage attribution is claimed; SQLite VM steps are not D1 rows_read.
+- Exact source/test head d87fab052250348a6452cac398b9fbc02861aa33 passed all five workflows, including Source CI 2,609/2,609. Latest branch changes are documentation-only.
+- Phase 2 account-wide governor remains separate and blocked on reconciliation of actual usage across both required databases. PR #1587 remains draft, open, unmerged and undeployed. No Cloudflare/production operations.
