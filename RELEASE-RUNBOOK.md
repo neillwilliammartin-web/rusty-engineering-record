@@ -1,3 +1,39 @@
+## 2026-12-29T00:30:54.205Z — failed-check diagnosis: Free-plan reserve fixture projection
+
+- The corrected candidate passed module parsing and the new exact-ID test executed. The full offline suite reported 2,554 passing tests and one failure.
+- The new test's fixture ended at 00:30 UTC, so the production reserve calculator correctly projected 47 remaining :15/:45 heartbeats (2,303 possible steps) and rejected the test dataset against the protected Free-plan headroom. This is a fixture-window issue, not a production code defect.
+- Correction: move only this offline fixture's evaluation endpoint to the end of the UTC day so it tests the four historical instance records without inventing a midday production capacity exemption. Preserve the production reserve formula and all limits unchanged. The negative unknown-ID case remains in the same fixture.
+
+---
+
+## 2026-12-29T00:29:55.113Z — failed-check diagnosis and correction audit
+
+- Exact-head CI exposed a syntax error in the historical incident list: the previous final entry and the four new entries were not separated by a comma. The fast-feedback selector also failed because it parses the same source module.
+- This is a source formatting defect in the candidate only; no production state was touched.
+- Correction: add the missing array separator, inspect both edited modules around their insertion points, and rerun the exact-head tests. No incident matching rules or runtime behavior will be broadened.
+
+---
+
+## 2026-12-29T00:28:14.402Z — post-change audit: exact readback-budget incident register and fail-closed regression added
+
+- Added four historical records using the exact Cloudflare instance IDs, old Workflow version, Profile A identity, scheduled timestamps, start/end timestamps, RangeError message and step counts. The list API creation timestamps are also captured in offline fixtures.
+- Added an offline regression that checks each complete detail record, rejects a changed error message, verifies all four as a batch, and confirms that omitting even one verified ID still blocks the release gate. The conservative Workflow step charge remains 49 per failed instance.
+- The runtime request lane limit, Cloudflare Free limits, Workflow step limits, public-write behavior, Cron schedule and production resources were not changed. No wildcard or message-only exception was added.
+- Code commit: `b1ff24b1bf6626e45c8076ff7bff72bd18d75648`; regression commit: `0f5cb8f36613dafce7fd903893c6f5eaed922cfd`. Both are on the single candidate branch `fix/register-readback-recovery-workflow-errors-20261229-r1`, based on merged PR #1552 commit `33bb66b6c48bf4c0bf2c47469574c6b1d09cbc2e`.
+- Checks are not yet claimed as passed; exact-head Source CI and the release workflow's offline regression must complete before this candidate can be considered for owner merge. Production remains unchanged.
+
+---
+
+## 2026-12-29T00:27:53.049Z — pre-change audit: register the four exact readback-budget Workflow failures
+
+- Read the release runbook, exact release-checker implementation, its regression suite, and the failed controlled-release job before changing anything.
+- Cloudflare's read-only Workflow inventory returned four retained failures on Workflow version `fc029f29-e44c-497c-9581-9b57ac5cab26`: `rusty-online-20261228151500000`, `rusty-online-20261228181500000`, `rusty-online-20261228191500000`, and `rusty-online-20261228211500000`. Each has Profile A, the exact scheduled slot, a `RangeError` with message `Workflow request-budget lane is exhausted: readback-recovery`, and step counts 37, 40, 37 and 37 respectively. Exact start/end timestamps and instance creation timestamps were read directly from Cloudflare.
+- The merged PR #1552 changes the immediate public-readback reserve threshold from five to four without increasing the lane limit. Its tests cover the four-request path. This is the narrow source correction corresponding to these four old-version incidents; it does not resolve the three separately documented older incidents.
+- Planned change: add only these four exact IDs and metadata to the historical-error allowlist, add offline positive and mismatch/unknown-error regressions, and record the reconciliation. No wildcard, broad error-message exception, or weakening of the unknown-instance gate.
+- No live heartbeat, public Moltbook action, challenge submission/replay, production Worker/Workflow/Cron change, D1/KV write, secret/model/plan/resource-limit change, or deployment was performed.
+
+---
+
 ## 2026-12-29T00:20:02.707Z UTC — post-validation audit: exact candidate gates green; owner merge required for release
 
 - Exact candidate source commit validated: `9c3db37c3fa85ad484d99a47c4e3c61601a3cfb2`.

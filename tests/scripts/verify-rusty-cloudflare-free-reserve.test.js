@@ -611,6 +611,76 @@ const publicActionContinuationErroredFixtures = Object.freeze([
   Object.freeze({ id: 'rusty-online-20261225071500000', createdOn: '2026-12-25T07:15:48.459Z', scheduledAt: '2026-12-25T07:15:00.000Z', startedAt: '2026-12-25T07:15:48.497Z', endedAt: '2026-12-25T07:16:38.751Z', stepCount: 30 })
 ]);
 
+
+const readbackRecoveryErroredFixtures = Object.freeze([
+  Object.freeze({
+    id: 'rusty-online-20261228151500000',
+    createdOn: '2026-12-28T15:15:48.386Z',
+    scheduledAt: '2026-12-28T15:15:00.000Z',
+    startedAt: '2026-12-28T15:15:48.433Z',
+    endedAt: '2026-12-28T15:17:03.941Z',
+    stepCount: 37
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261228181500000',
+    createdOn: '2026-12-28T18:15:48.246Z',
+    scheduledAt: '2026-12-28T18:15:00.000Z',
+    startedAt: '2026-12-28T18:15:48.309Z',
+    endedAt: '2026-12-28T18:17:27.807Z',
+    stepCount: 40
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261228191500000',
+    createdOn: '2026-12-28T19:15:48.866Z',
+    scheduledAt: '2026-12-28T19:15:00.000Z',
+    startedAt: '2026-12-28T19:15:48.934Z',
+    endedAt: '2026-12-28T19:17:40.047Z',
+    stepCount: 37
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261228211500000',
+    createdOn: '2026-12-28T21:15:49.325Z',
+    scheduledAt: '2026-12-28T21:15:00.000Z',
+    startedAt: '2026-12-28T21:15:49.417Z',
+    endedAt: '2026-12-28T21:18:19.700Z',
+    stepCount: 37
+  })
+]);
+
+function readbackRecoveryErroredInstance(expected) {
+  return {
+    id: expected.id,
+    created_on: expected.createdOn,
+    status: 'errored',
+    trigger_source: 'binding'
+  };
+}
+
+function readbackRecoveryErroredWorkflowDetails(expected, overrides = {}) {
+  return {
+    result: {
+      params: {
+        heartbeatId: expected.id,
+        scheduledAt: expected.scheduledAt,
+        workProfile: 'a'
+      },
+      trigger: { source: 'binding' },
+      versionId: 'fc029f29-e44c-497c-9581-9b57ac5cab26',
+      start: expected.startedAt,
+      end: expected.endedAt,
+      success: false,
+      status: 'errored',
+      step_count: expected.stepCount,
+      error: {
+        name: 'RangeError',
+        message: 'Workflow request-budget lane is exhausted: readback-recovery'
+      },
+      steps: [],
+      ...overrides
+    }
+  };
+}
+
 function publicActionContinuationErroredInstance(expected) {
   return {
     id: expected.id,
@@ -1439,6 +1509,73 @@ test('fails closed when another active Workflow could consume account step allow
       instances: { queued: 0, running: 0, paused: 0, waiting: 0, errored: 0, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 }
     }])
   }), /Another active Cloudflare Workflow exists/);
+});
+
+
+
+test('reconciles only the four exact 28 December readback-recovery reserve failures', () => {
+  const expectedIds = readbackRecoveryErroredFixtures.map(item => item.id);
+  assert.equal(new Set(expectedIds).size, 4);
+
+  for (const fixture of readbackRecoveryErroredFixtures) {
+    const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item => item.id === fixture.id);
+    assert.ok(expected, 'each exact Cloudflare failure must have its own allowlist entry');
+    assert.equal(expected.versionId, 'fc029f29-e44c-497c-9581-9b57ac5cab26');
+    assert.equal(expected.workProfile, 'a');
+    assert.equal(expected.stepCount, fixture.stepCount);
+    assert.equal(verifyHistoricalWorkflowInstance(
+      readbackRecoveryErroredWorkflowDetails(fixture).result,
+      expected,
+      '2026-12-29T00:30:00.000Z'
+    ), fixture.id);
+
+    assert.throws(() => verifyHistoricalWorkflowInstance(
+      readbackRecoveryErroredWorkflowDetails(fixture, {
+        error: { name: 'RangeError', message: 'different Workflow failure' }
+      }).result,
+      expected,
+      '2026-12-29T00:30:00.000Z'
+    ), /exact approved historical incident/u);
+  }
+
+  const result = evaluate({
+    since: '2026-12-28T00:00:00.000Z',
+    until: '2026-12-29T23:59:59.000Z',
+    workflowActivatedOn: null,
+    workflowResponse: activeRustyWorkflow({
+      created_on: '2026-12-20T02:30:00.000Z',
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 4,
+        complete: 45, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowInstancesResponse: workflowInstancesResponse(
+      readbackRecoveryErroredFixtures.map(readbackRecoveryErroredInstance)
+    ),
+    verifiedHistoricalErroredWorkflowInstanceIds: expectedIds
+  });
+  assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, expectedIds);
+  assert.equal(result.accountWideWorkflowInstancesToday, 4);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 4 * 49,
+    'historical failures still consume the full conservative step allowance');
+
+  assert.throws(() => evaluate({
+    since: '2026-12-28T00:00:00.000Z',
+    until: '2026-12-29T23:59:59.000Z',
+    workflowActivatedOn: null,
+    workflowResponse: activeRustyWorkflow({
+      created_on: '2026-12-20T02:30:00.000Z',
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 4,
+        complete: 45, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowInstancesResponse: workflowInstancesResponse(
+      readbackRecoveryErroredFixtures.map(readbackRecoveryErroredInstance)
+    ),
+    verifiedHistoricalErroredWorkflowInstanceIds: expectedIds.slice(1)
+  }), /active or errored instances/u,
+  'one unregistered or unverified retained error must still block release');
 });
 
 
