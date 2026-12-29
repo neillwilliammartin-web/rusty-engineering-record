@@ -958,10 +958,11 @@ test('eligible stale uncertain public-action holds route through bounded readbac
 });
 
 
-test('a quarantined post with matching visible readback is isolated while only independent comments and replies proceed', async () => {
+test('an aged quarantined post readback does not block independent Profile A posts, follows, comments or replies', async () => {
   const step = durableStep();
   const calls = [];
   const remoteId = 'remote-quarantined-post';
+  const readbackAt = new Date(Date.parse(now) - 31 * 60 * 1000).toISOString();
   const pendingActionId = 'scheduled-post:quarantined';
   const pendingJob = {
     id: pendingActionId, idempotencyKey: 'post-slot:quarantined', priority: 1,
@@ -987,7 +988,7 @@ test('a quarantined post with matching visible readback is isolated while only i
   const pendingOutcome = {
     transportOutcome: 'accepted',
     publicReadback: 'visible-unverified',
-    publicReadbackEvidence: { available: true, visible: true, remoteId, readbackAt: now },
+    publicReadbackEvidence: { available: true, visible: true, remoteId, readbackAt },
     submissionEvidence: {
       remoteId, verificationStatus: 'quarantined',
       verificationReason: 'force-direction-ambiguous', verificationAnswerWasSubmitted: false
@@ -1041,8 +1042,9 @@ test('a quarantined post with matching visible readback is isolated while only i
   const result = await runPublicActionPreparationStep({
     step, envelope: envelope(), env: {}, runtimeFactory: () => runtime,
     heartbeatRunner: async input => {
-      assert.deepEqual(input.jobs.map(item => item.id), [independentReply.id, independentComment.id],
-        'only independent comment/reply work may pass the isolated-post lane');
+      assert.deepEqual(input.jobs.map(item => item.id), [
+        newPost.id, follow.id, independentReply.id, independentComment.id
+      ], 'all independent Profile A work may proceed while the exact pending action remains excluded');
       return {
         status: 'prepared', job: independentReply,
         preparedPublicAction: { actionId: independentReply.id, kind: independentReply.kind, reservationId, utcDate: '2026-12-24' },
