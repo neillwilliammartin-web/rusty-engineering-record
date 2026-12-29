@@ -132,7 +132,7 @@ test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workfl
 });
 
 test('account-wide Cloudflare Free reserve is checked before staging and release status follows traffic verification', () => {
-  const accountReserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
+  const accountReserve = stepIndex('Verify account-wide Cloudflare Free reserve and production CPU status (pending until first natural heartbeat)');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
   const verifyTraffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const released = stepIndex('Record production deployment as RELEASED');
@@ -476,28 +476,23 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
 });
 
 
-test('pre-deployment reserve check does not treat Workflow resource creation as activation', () => {
-  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
+test('production CPU gate stays explicitly pending until the first natural Cron after deployment', () => {
+  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and production CPU status (pending until first natural heartbeat)');
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
-  const traffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
-  const released = stepIndex('Record production deployment as RELEASED');
-  const reserveBlock = releaseWorkflow.slice(reserve, authorised);
+  const block = releaseWorkflow.slice(reserve, authorised);
 
-  assert.ok(reserveBlock.includes('RUSTY_WORKFLOW_ACTIVATED_AT="$active_deployment_created_on"'));
-  assert.ok(reserveBlock.includes('(.result.deployments | type == "array" and length > 0)'));
-  assert.ok(reserveBlock.includes(".result.deployments[0]"));
-  assert.doesNotMatch(reserveBlock, /sort_by\(\.created_on\)/u,
-    "Cloudflare documents that the first deployment is the latest active deployment");
-  assert.ok(reserveBlock.includes("[.versions[] | select(.percentage == 100)]"));
-  assert.match(reserveBlock, /active_deployment_created_on=.*created_on/u);
-  assert.ok(traffic < released);
-  assert.doesNotMatch(releaseWorkflow, /RUSTY_WORKFLOW_ACTIVATED_AT:\s*\$\{\{\s*steps\.promote_candidate\.outputs\.promoted_at/);
+  assert.match(block, /RUSTY_WORKFLOW_ACTIVATED_AT="\$active_deployment_created_on"/);
+  assert.match(block, /RUSTY_ALLOW_PENDING_POST_ACTIVATION_CPU: "true"/);
+  assert.match(block, /complete 96\/96 natural Cron history/);
+  assert.match(block, /first subsequent natural slot must pass the strict below-11-ms p95 and maximum/);
+  assert.match(d1ReserveCli, /allowPendingPostActivationCpu: process\.env\.RUSTY_ALLOW_PENDING_POST_ACTIVATION_CPU === 'true'/);
+  assert.match(d1ReserveCli, /awaiting-first-natural-cron/);
+  assert.match(d1ReserveCli, /FREE_PLAN_LIMITS\.workerCpuAcceptanceLimitMs/);
   assert.equal(releaseWorkflow.includes('post-release-monitor:'), false);
-  assert.doesNotMatch(releaseWorkflow, /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
 });
 
 test('current production CPU gate uses the latest deployment and rejects split traffic', () => {
-  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
+  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and production CPU status (pending until first natural heartbeat)');
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
   const block = releaseWorkflow.slice(reserve, authorised);
 
