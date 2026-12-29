@@ -2404,3 +2404,12 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - This projection omits the full production running/held/completed recovery OR branches, correlated intent/submission/outcome checks and freshness filters. It is not exact listDueJobs cost or correctness evidence. The partial index cannot serve the complete production OR query without a safe branch split and exact differential tests.
 - Decision: no index or runtime source change. Next required evidence is exact captured listDueJobs SQL under mixed adversarial job states and saved-intent/recovery populations, including write/storage cost.
 - Evidence: `docs/evidence/2026-12-29-primary-due-job-index-scan-exploration.md`.
+
+
+## 2026-12-29T22:36:46.253Z UTC — D1 metering boundary source audit
+
+- Re-read `src/worker/index.js`, `src/worker/scheduled-handler.js`, `src/worker/runtime-factory.js`, `src/persistence/d1-heartbeat-runtime.js`, and the Workflow instance/entrypoint/worker modules.
+- Confirmed Cron preflight uses `createMeteredD1Database`; runtime-factory passes the bound DB into the D1 runtime; that runtime wraps once and shares the wrapper across heartbeat, research and community-action-budget repositories; durable Workflow steps use per-step plus heartbeat aggregate meters.
+- No direct D1 query was found in the inspected Workflow coordinator/entrypoint/worker modules. This is source coverage evidence only; future direct binding paths need review and tests.
+- Phase 2 allocation remains blocked by the unmeasured second account database. Historical partial-day usage is not a safe daily upper bound. Do not allocate the full account-wide 5m/100k provider ceilings to Rusty based on the Worker meter.
+- Evidence file: `docs/evidence/2026-12-29-d1-metering-boundary-source-audit.md`. No runtime/source logic or migration change and no production/Cloudflare/Moltbook operation.
