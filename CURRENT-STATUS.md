@@ -1,3 +1,10 @@
+## 2026-12-29T22:45:20Z UTC — due-job LIMIT-before-reorder risk recorded
+
+- Source review identified a potential correctness gap: SQL applies `LIMIT ?` using priority/time/id ordering before JavaScript reorders the selected rows fresh-before-recovery. If older recoveries exceed the limit within a priority band, later fresh work can be excluded before the in-memory sort.
+- This is a source-level risk inferred from the method and existing test coverage, not a proven production incident. No source or migration change made.
+- Evidence: `docs/evidence/2026-12-29-due-job-limit-ordering-risk.md`.
+- Next: add a deterministic over-limit recovery-prefix regression against the actual repository method, then design/benchmark a bounded fix without weakening recovery identity or index/cost gates.
+
 ## 2026-12-29T22:44:15Z UTC — exact mixed-state due-job regression passed on candidate head
 
 - Candidate head at validation: `8780a99c7a351f5f5da1c66693841b54384c7752` (docs-only commits after the test commit; test/source commit `eb3afcd5abe463a30434c48953200aad01c17629`).
