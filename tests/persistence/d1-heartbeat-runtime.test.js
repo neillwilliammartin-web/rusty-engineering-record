@@ -2999,7 +2999,7 @@ test('stale recovery settles an uncertain community reservation when its saved o
   assert.equal(runtime.ports.platform?.writes?.length ?? 0, 0);
 });
 
-test('stale recovery rechecks legacy visible comments without rendered badge proof and downgrades them to held', async () => {
+test('stale recovery holds legacy visible flags without exact public listing evidence', async () => {
   const clock = createFakeClock('2026-12-07T22:00:00.000Z');
   let readbackCalls = 0;
   const communityActions = {
