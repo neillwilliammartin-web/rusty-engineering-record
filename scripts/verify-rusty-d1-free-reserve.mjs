@@ -327,6 +327,64 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     resolvedByCommit: '3301087f6e33e978420aa1ad979e3556ffef8459',
     resolution: 'Per-record stale-notification expiry exhausted the D1 per-Worker-invocation query budget while processing 149 notifications older than 72 hours. PR #1453 replaces this with bounded atomic D1 batch expiry and bulk legacy reply-job lookup. The uncertain notification/comment actions remain readback-only; no public POST was confirmed in this failed continuation.'
   })
+
+  // Four exact readback-recovery reserve failures on the pre-release Workflow
+  // version. PR #1552 reduces the immediate readback reserve threshold from
+  // five to four without changing the lane limit; these records are historical
+  // only and are accepted solely when every field below matches Cloudflare.
+  Object.freeze({
+    id: 'rusty-online-20261228151500000',
+    versionId: 'fc029f29-e44c-497c-9581-9b57ac5cab26',
+    scheduledAt: '2026-12-28T15:15:00.000Z',
+    workProfile: 'a',
+    startedAt: '2026-12-28T15:15:48.433Z',
+    endedAt: '2026-12-28T15:17:03.941Z',
+    errorName: 'RangeError',
+    errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
+    stepCount: 37,
+    resolvedByCommit: '33bb66b6c48bf4c0bf2c47469574c6b1d09cbc2e',
+    resolution: 'PR #1552 lowers the immediate public-readback reserve threshold from five to four while keeping the lane limit unchanged; this exact failure belongs to the pre-release Workflow version.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261228181500000',
+    versionId: 'fc029f29-e44c-497c-9581-9b57ac5cab26',
+    scheduledAt: '2026-12-28T18:15:00.000Z',
+    workProfile: 'a',
+    startedAt: '2026-12-28T18:15:48.309Z',
+    endedAt: '2026-12-28T18:17:27.807Z',
+    errorName: 'RangeError',
+    errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
+    stepCount: 40,
+    resolvedByCommit: '33bb66b6c48bf4c0bf2c47469574c6b1d09cbc2e',
+    resolution: 'PR #1552 lowers the immediate public-readback reserve threshold from five to four while keeping the lane limit unchanged; this exact failure belongs to the pre-release Workflow version.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261228191500000',
+    versionId: 'fc029f29-e44c-497c-9581-9b57ac5cab26',
+    scheduledAt: '2026-12-28T19:15:00.000Z',
+    workProfile: 'a',
+    startedAt: '2026-12-28T19:15:48.934Z',
+    endedAt: '2026-12-28T19:17:40.047Z',
+    errorName: 'RangeError',
+    errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
+    stepCount: 37,
+    resolvedByCommit: '33bb66b6c48bf4c0bf2c47469574c6b1d09cbc2e',
+    resolution: 'PR #1552 lowers the immediate public-readback reserve threshold from five to four while keeping the lane limit unchanged; this exact failure belongs to the pre-release Workflow version.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261228211500000',
+    versionId: 'fc029f29-e44c-497c-9581-9b57ac5cab26',
+    scheduledAt: '2026-12-28T21:15:00.000Z',
+    workProfile: 'a',
+    startedAt: '2026-12-28T21:15:49.417Z',
+    endedAt: '2026-12-28T21:18:19.700Z',
+    errorName: 'RangeError',
+    errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
+    stepCount: 37,
+    resolvedByCommit: '33bb66b6c48bf4c0bf2c47469574c6b1d09cbc2e',
+    resolution: 'PR #1552 lowers the immediate public-readback reserve threshold from five to four while keeping the lane limit unchanged; this exact failure belongs to the pre-release Workflow version.'
+  })
+
 ]);
 
 export function verifyHistoricalWorkflowInstance(instance, expected, until) {
