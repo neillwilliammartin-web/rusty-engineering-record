@@ -2413,3 +2413,12 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - No direct D1 query was found in the inspected Workflow coordinator/entrypoint/worker modules. This is source coverage evidence only; future direct binding paths need review and tests.
 - Phase 2 allocation remains blocked by the unmeasured second account database. Historical partial-day usage is not a safe daily upper bound. Do not allocate the full account-wide 5m/100k provider ceilings to Rusty based on the Worker meter.
 - Evidence file: `docs/evidence/2026-12-29-d1-metering-boundary-source-audit.md`. No runtime/source logic or migration change and no production/Cloudflare/Moltbook operation.
+
+
+## 2026-12-29T22:39:19.597Z UTC — owner clarified account-wide resource allocation
+
+- User confirmed all Cloudflare resources and allowances are for Rusty. There is no other user/project share to reserve.
+- Treat the full account-wide Free D1 ceilings (5m rows read / 100k rows written per UTC day) as Rusty's allocation. Do not invent a non-Rusty reserve.
+- The second account database still consumes the same account-wide ceiling and must be included in actual usage accounting. The Worker meter currently observes only the bound database; do not assume the other database is idle. Design reconciliation without extra per-heartbeat Cloudflare calls, or fail closed while totals are unknown.
+- Updated docs/superpowers/specs/2026-12-29-rusty-d1-daily-pacing-design.md and CURRENT-STATUS.md. No source logic or migration change, no Cloudflare operation and no production action.
+- Resume next with exact mixed-state listDueJobs query scan-bound evidence, then design account-wide reconciliation under the clarified ownership rule.
