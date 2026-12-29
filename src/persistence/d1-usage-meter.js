@@ -74,6 +74,7 @@ export function createMeteredD1Database(db, meter) {
     const wrapped = {
       bind(...values) {
         statement = statement.bind(...values);
+        rawStatements.set(wrapped, statement);
         return wrapped;
       },
       async all(...args) {
