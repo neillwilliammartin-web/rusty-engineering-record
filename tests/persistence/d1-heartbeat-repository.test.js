@@ -22,7 +22,8 @@ function sqliteD1() {
     'migrations/0007_daily_read_efficiency.sql',
     'migrations/0008_remaining_heartbeat_read_paths.sql',
     'migrations/0009_error_classification_public_readback_fix.sql',
-    'migrations/0010_rusty_self_rss_context_index.sql'
+    'migrations/0010_rusty_self_rss_context_index.sql',
+    'migrations/0011_pending_usage_job_lookup_index.sql'
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   return {
     database,
@@ -3199,4 +3200,57 @@ test('daily budget snapshot uses the day-scoped usage-reservation index', async 
   const plan = explainPlan(f.database, query);
   assert.match(plan, /idx_rusty_usage_day_(?:status|bucket_status)/u);
   assert.doesNotMatch(plan, /SCAN rusty_usage_reservations(?! USING INDEX)/u);
+});
+
+
+test('pending usage reservation lookup uses the partial job index and preserves ambiguity detection', async () => {
+  const f = fixture();
+  const insert = f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
+  for (let index = 0; index < 20000; index += 1) {
+    const status = index < 200
+      ? (index % 2 === 0 ? 'pending' : 'unknown')
+      : (index % 2 === 0 ? 'settled' : 'released');
+    const bucket = index % 2 === 0 ? 'notificationReplies' : 'commentReplyAttempts';
+    const dayUtc = `2026-12-${String(1 + (index % 28)).padStart(2, '0')}`;
+    const createdAt = new Date(Date.parse('2026-12-01T00:00:00.000Z') + index * 1000).toISOString();
+    insert.run(
+      `usage-history-${index}`, bucket, '[]', 1,
+      status === 'settled' ? 1 : null, `historical-job-${index % 1000}`,
+      dayUtc, status, createdAt, createdAt,
+      status === 'settled' ? 'measured' : 'estimated'
+    );
+  }
+  insert.run(
+    'target-usage-one', 'notificationReplies', '[]', 1, null,
+    'orphaned-reply-job', '2026-12-10', 'pending',
+    '2026-12-10T01:00:00.000Z', '2026-12-10T01:00:00.000Z', 'estimated'
+  );
+
+  const { repository } = f;
+  const queries = captureQueries(f.db);
+  const recovered = await repository.getPendingUsageReservationForJob(
+    'orphaned-reply-job', 'notificationReplies'
+  );
+  assert.equal(recovered.status, 'found');
+  assert.equal(recovered.reservation.id, 'target-usage-one');
+
+  const query = queries.find(item => item.sql.includes('FROM rusty_usage_reservations') &&
+    item.sql.includes('job_id=?'));
+  assert.ok(query);
+  const plan = explainPlan(f.database, query);
+  assert.match(plan, /idx_rusty_usage_pending_job_bucket_created/u);
+  assert.doesNotMatch(plan, /SCAN rusty_usage_reservations|USE TEMP B-TREE FOR ORDER BY/u);
+
+  insert.run(
+    'target-usage-two', 'notificationReplies', '[]', 1, null,
+    'orphaned-reply-job', '2026-12-10', 'unknown',
+    '2026-12-10T02:00:00.000Z', '2026-12-10T02:00:00.000Z', 'estimated'
+  );
+  const ambiguous = await repository.getPendingUsageReservationForJob(
+    'orphaned-reply-job', 'notificationReplies'
+  );
+  assert.equal(ambiguous.status, 'ambiguous',
+    'the indexed newest-first lookup must still detect more than one outstanding reservation');
 });
