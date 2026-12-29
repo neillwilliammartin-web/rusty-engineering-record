@@ -1,3 +1,12 @@
+## 2026-12-29T00:06:17.718Z UTC — pre-fix audit: retain explicit uncertain-readback diagnostics
+
+- PR #1552 current head before this change: `5b6a99d7bea813d7c33c8938edce4c3e897d3e59`. CPU run `52413901193` on source commit `d62862f8eef618cebad32da00d434abda9bfc029` passed 118/120 heartbeat-reporting tests; two failures are the unavailable-readback held comment and API-only claimed-verified comment.
+- Current narrowed predicate fixed the notification edge case but dropped two required diagnostics. The tests at `tests/unit/heartbeat-reporting.test.js:1208` and `:1287` require `commentActionsNotVerified=1` for an explicit held/unavailable readback and an API-only readback claim. Both remain unverified even though neither is publicly confirmed.
+- Combined fixture contract: include attempts with exact public listing, explicit `resolution='visible'`, explicit public verification/readback status, explicit public-readback-visible flag, or a public-action-held record. Exclude a bare generic confirmation with no public readback fields and no visible resolution. This yields one badge/readback diagnostic for the two listed notification replies plus the explicit resolution-visible third reply, while held status and exact-public visibility remain separately counted.
+- Update only the diagnostic predicate. Do not alter publication counts, badge proof rules, challenge-failure counts, held classification, or heartbeat outcome. No production Worker/Workflow/Cron, D1/KV, Moltbook content, credentials, model, budgets, live heartbeat, challenge, merge or deployment changed.
+
+---
+
 ## 2026-12-29T00:05:45.832Z UTC — post-fix audit: accepted badge-pending actions distinguished from uncertain holds
 
 - Source correction committed as `d62862f8eef618cebad32da00d434abda9bfc029` after pre-fix audit `4886227e5311e80de51da58a76e6a1849ad81155`.
