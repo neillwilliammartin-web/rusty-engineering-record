@@ -6106,3 +6106,11 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - Benchmarked the final priority-aware conditional lanes against one-query recovery-aware SQL on 100,000 historical completed rows and six synthetic workload mixes. Exact output matched in all cases; final lane plans used the due index without temp sorting. The final approach is much cheaper for fresh-heavy same-priority mixes, similar for recovery-heavy mixes, but 2.35× the one-query strategy in a higher-priority-recovery skew case. VM counts are local SQLite proxies only, not D1 rows_read or CPU.
 - Rejected a more complex priority-probe design because it added scans/queries and lost in sparse/high-priority recovery mixes. No source changes; keep the validated lane implementation and record the trade-off. Evidence: `docs/evidence/2026-12-29-due-job-final-priority-lane-vm-benchmark.md`.
 - Current branch head: 5d101a6f85c9c957ba070eaea147cf0a65e11c61 (documentation-only after fully tested source d87fab052250348a6452cac398b9fbc02861aa33). PR #1587 remains draft, open, unmerged and undeployed. No Cloudflare/D1/KV or production action.
+
+
+## 2026-12-29T23:04:45Z — hot-path inventory added
+
+- Read-only inventory now maps due jobs, open jobs, public-comment history, discussion candidate selection, discovery windows, due joined conversations, research records, learning history, generic runtime history and community budget paths to their bounds/indexes/tests.
+- Remaining unbounded-by-row-count gaps are called out: qualifying public-comment history, 72-hour discussion-candidate eligibility and held recovery within open-job selection. No unsafe LIMIT or index change adopted.
+- Task 4 remains in progress; next audit community-budget aggregate/reservation plans and reconcile known scan trade-offs. No source/migration or production change.
+- Branch head 2c0a32fea581bc0c5fab8951a64cabff8ae0c916 is documentation-only after tested source d87fab052250348a6452cac398b9fbc02861aa33. PR #1587 remains draft/open/unmerged/undeployed.
