@@ -51,6 +51,14 @@ function fakeD1() {
             return { meta: { changes: 0 } };
           },
           async all() {
+            if (sql.startsWith('SELECT * FROM rusty_community_action_reservations')) {
+              const row = await this.first();
+              return { results: row ? [row] : [], meta: { rows_read: row ? 1 : 0, rows_written: 0 } };
+            }
+            if (sql.startsWith('INSERT INTO rusty_community_action_reservations')) {
+              const row = await this.first();
+              return { results: row ? [row] : [], meta: { rows_read: 2, rows_written: row ? 1 : 0 } };
+            }
             if (sql.includes('GROUP BY bucket')) {
               const dayUtc = values[0];
               const result = [];
@@ -62,9 +70,9 @@ function fakeD1() {
                   pending: records.filter(row => row.status === 'pending').reduce((sum, row) => sum + row.amount, 0),
                   uncertain: records.filter(row => row.status === 'uncertain').reduce((sum, row) => sum + row.amount, 0) });
               }
-              return { results: result };
+              return { results: result, meta: { rows_read: result.length, rows_written: 0 } };
             }
-            return { results: [] };
+            return { results: [], meta: { rows_read: 0, rows_written: 0 } };
           }
         };
       } };
@@ -207,7 +215,7 @@ test('community action budget repository reports D1 usage through the shared met
     version: 1,
     rowsRead: 2,
     rowsWritten: 1,
-    queryCount: 1,
+    queryCount: 2,
     unknownMetadataCount: 0,
     status: 'complete'
   });
