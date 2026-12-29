@@ -146,6 +146,18 @@ test('D1 daily row allowance is not a deployment gate; remaining Free reserves a
   assert.doesNotMatch(releaseWorkflow, /\/d1\/insights|\/d1\/database|node scripts\/verify-rusty-d1-free-reserve\.mjs/u,
     'deployment must not query or gate on Rusty\'s live D1 row allowance');
   assert.match(releaseWorkflow, /No production D1 row reads, writes or migrations are performed by release/u);
+  const reserveFunctionStart = d1ReserveCli.indexOf('export async function runCloudflareFreeReserveCheck(');
+  const reserveFunctionEnd = d1ReserveCli.indexOf("\\nif (process.argv[1]?.endsWith('verify-rusty-d1-free-reserve.mjs'))", reserveFunctionStart);
+  assert.ok(reserveFunctionStart >= 0 && reserveFunctionEnd > reserveFunctionStart,
+    'the remaining account-wide Free reserve function must be isolated for review');
+  const nonD1ReserveFunction = d1ReserveCli.slice(reserveFunctionStart, reserveFunctionEnd);
+  assert.doesNotMatch(nonD1ReserveFunction, /\\/d1\\/insights|\\/d1\\/database|rows_read|rows_written/u,
+    'the release-time Free reserve function must not inspect D1 usage or rows');
+  const analyticsQueryStart = d1ReserveCli.indexOf('const ACCOUNT_ANALYTICS_QUERY = `');
+  const analyticsQueryEnd = d1ReserveCli.indexOf('`;', analyticsQueryStart);
+  assert.ok(analyticsQueryStart >= 0 && analyticsQueryEnd > analyticsQueryStart);
+  assert.doesNotMatch(d1ReserveCli.slice(analyticsQueryStart, analyticsQueryEnd), /d1|database|rows_read|rows_written/iu,
+    'release account analytics must remain limited to non-D1 resources');
   assert.ok(verifyTraffic < released, 'RELEASED is recorded only after 100% traffic and Cron readback');
   assert.equal(releaseWorkflow.includes('post-release-monitor:'), false,
     'normal natural-heartbeat reports are the monitor; do not create a separate observer job');
