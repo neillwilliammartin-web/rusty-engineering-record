@@ -6026,3 +6026,10 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - Across sparse, dense and recovery-heavy fixture populations, adaptive-lane VM proxies were 697k / 60k / 888k versus 842k / 666k / 1.218m for recovery-aware ORDER BY. Adaptive design used 2 / 1 / 2 queries and avoided temporary ORDER BY trees in these fixtures. Candidate outputs matched by ordered IDs.
 - This is not D1 rows_read evidence. The fixtures did not contain saved intent/submission/outcome or completed uncertain-thread rows, so exact full-branch differential and identity/freshness coverage remain outstanding. No source patch or index adopted.
 - Evidence: docs/evidence/2026-12-29-due-job-lane-benchmark-exploration.md. Corrected starvation regression CI is still pending; PR #1587 remains draft, open, unmerged and undeployed. No Cloudflare or production activity.
+
+
+## 2026-12-29T22:55:00Z — adaptive early-exit lane variant rejected
+
+- Rejected an adaptive shortcut that skipped the recovery query when the fresh lane filled LIMIT: it breaks priority-first ordering when a higher-priority recovery competes with lower-priority fresh work.
+- Corrected benchmark evidence to retain only the always-two-query lane design. Its local SQLite VM proxies were 701k / 101k / 897k versus 842k / 666k / 1.218m for recovery-aware SQL ordering in sparse, dense and recovery-heavy fixtures. Ordered IDs matched in those limited fixtures; neither lane required a temporary ORDER BY tree.
+- This remains exploratory SQLite evidence, not D1 rows_read. Full identity/submission/outcome and completed uncertain-thread differential populations remain outstanding. No source patch or migration adopted.
