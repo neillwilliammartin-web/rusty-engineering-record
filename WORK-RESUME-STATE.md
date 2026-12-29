@@ -2527,3 +2527,8 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Candidate artifact: `rusty-production-candidate-15639fa247ea9954cba434bf9f9124fc32af1329`, artifact ID 18191847607, source bundle SHA-256 `17c2b56d4e8ea3cdbe2120c875e8994e55aa86ab06ce251e0753d79110a8e908`.
 - Offline CPU profiling run 52631726057 passed and produced 46 component profiles; this is profiling evidence, not a live CPU measurement or proof of the under-11-ms Cron ceiling. Fast PR feedback was cancelled after a docs-only commit advanced the PR head to 72bfb180269ea43bac6e15c79cada872668dec07; its completed checks before cancellation included actionlint, dependency installation and affected-test selection. The exact source commit above remains the tested source; latest PR-head delta is docs-only.
 - PR #1587 remains draft, open, unmerged and undeployed. Continue with deeper lane differential/query-cost evidence and Task 4/Phase 2 work; do not merge/deploy without the separate release decision and any required migration authorisation.
+
+## 2026-12-29T22:56:45Z UTC — expanded mixed-state lane ordering assertion
+
+- After the exact-source green run, strengthened the 2,500-history mixed-state selector test. It now checks the complete returned order across fresh and recovery lanes (priority first, then fresh-before-recovery within priority, then stable ID), confirms both bounded queries are present and correctly partitioned, and checks each query plan for the composite due index and no temporary ORDER BY B-tree.
+- This is a test-only change at commit b78ac976e9df02eb5885f081f91b1bd0e4e5da08. Exact-head CI has not yet appeared; do not treat this new assertion as passed until it runs. No production or Cloudflare action.
