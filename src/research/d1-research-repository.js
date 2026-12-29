@@ -721,7 +721,12 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       let cached = recordCache.get(key);
       if (!cached || (!cached.complete && cached.limit < bounded)) {
         const fetchLimit = Math.max(bounded, cached?.limit ?? 0);
-        const rows = await all('SELECT payload_json FROM rusty_research_records' + where + ' ORDER BY created_at DESC, id DESC LIMIT ?', ...values, fetchLimit);
+        const rows = kind === 'rss-item' && lane === 'rusty_self'
+          ? await all(`SELECT payload_json FROM rusty_research_records
+            INDEXED BY idx_rusty_research_rss_self_created
+            WHERE kind = 'rss-item' AND lane = 'rusty_self'
+            ORDER BY created_at DESC, id DESC LIMIT ?`, fetchLimit)
+          : await all('SELECT payload_json FROM rusty_research_records' + where + ' ORDER BY created_at DESC, id DESC LIMIT ?', ...values, fetchLimit);
         const records = rows.map(decode);
         cached = {
         records, limit: fetchLimit, complete: records.length < fetchLimit,
