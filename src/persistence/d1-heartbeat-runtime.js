@@ -601,8 +601,9 @@ export function createD1HeartbeatRuntime({
           } else if (job.state === 'completed' &&
               ['post', 'ordinary-comment', 'notification-reply', 'thread-participation'].includes(job.kind)) {
             // A legacy "completed" comment/post may have been marked visible
-            // before the rendered green-badge gate existed. Downgrade that
-            // terminal read-model state when a fresh GET cannot confirm the badge.
+            // before exact public-listing evidence was required. Downgrade it only
+            // when a fresh GET cannot confirm public visibility; badge absence alone
+            // is not a publication failure.
             const held = { ...job, state: 'held', reason: finalisation.reason, nextAttemptAt: null };
             if (await repository.updateJob(held) !== true) {
               throw new Error('stale-action-completed-job-downgrade-not-confirmed');

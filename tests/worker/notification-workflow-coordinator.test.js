@@ -2000,7 +2000,8 @@ test('reply selection is one zero-retry durable step and keeps only the selected
         ports: {
           notifications: {
             async selectReplyWorkUnit() {
-              return { status: 'available', notificationId: selectedId, selectedCount: 2 };
+              return { status: 'available', notificationId: selectedId, selectedCount: 2,
+                expiredNotificationCount: 2, expiryWarnings: [] };
             }
           }
         }
@@ -2009,6 +2010,9 @@ test('reply selection is one zero-retry durable step and keeps only the selected
   });
   assert.equal(outcome.status, 'available');
   assert.equal(outcome.notificationId, selectedId);
+  assert.equal(outcome.selectedCount, 2);
+  assert.equal(outcome.expiredNotificationCount, 2);
+  assert.deepEqual(outcome.expiryWarnings, []);
   assert.equal(outcome.envelope.phase, 'notification-reply');
   assert.equal(outcome.envelope.workUnit.kind, 'notification-reply');
   assert.equal(outcome.envelope.cursor.notificationReply.notificationId, selectedId);
@@ -2025,6 +2029,53 @@ test('reply selection is one zero-retry durable step and keeps only the selected
     runtimeFactory() { throw new Error('replay must reuse the saved selection result'); }
   });
   assert.deepEqual(replay, outcome);
+});
+
+test('empty notification reply selection exposes expiry diagnostics and replays without another read', async () => {
+  const step = durableStep();
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile: 'b',
+    phase: 'notification-page',
+    cursor: { notificationPageCursor: null },
+    subrequestBudgetSnapshot: snapshot()
+  });
+  let selectorCalls = 0;
+  const input = {
+    step, envelope: initial, env: {}, now: '2026-12-21T22:45:01.000Z',
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({ notificationUsed: 3 }),
+        ports: {
+          notifications: {
+            async selectReplyWorkUnit() {
+              selectorCalls += 1;
+              return {
+                status: 'empty', selectedCount: 0, expiredNotificationCount: 2,
+                expiryWarnings: ['notification-expiry-write-failed']
+              };
+            }
+          }
+        }
+      };
+    }
+  };
+  const outcome = await runNotificationReplySelectionStep(input);
+  assert.equal(outcome.status, 'empty');
+  assert.equal(outcome.selectedCount, 0);
+  assert.equal(outcome.expiredNotificationCount, 2);
+  assert.deepEqual(outcome.expiryWarnings, ['notification-expiry-write-failed']);
+  assert.equal(outcome.envelope.phase, 'notification-page');
+  assert.equal(outcome.envelope.workUnit, null);
+  assert.equal(JSON.stringify(outcome.envelope).includes('notification-expiry-write-failed'), false);
+  assert.equal(step.calls[0].options.retries.limit, 0);
+  const replay = await runNotificationReplySelectionStep({
+    ...input, runtimeFactory() { throw new Error('replay must reuse the saved expiry diagnostics'); }
+  });
+  assert.deepEqual(replay, outcome);
+  assert.equal(selectorCalls, 1);
 });
 
 test('one notification reply draft is a zero-retry durable step and stores no draft text in the envelope', async () => {

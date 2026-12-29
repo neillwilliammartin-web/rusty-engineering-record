@@ -618,10 +618,13 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // Re-reading those tables inside the owner CTE doubled their daily D1
       // row-read cost on every stale-run inspection.
       const reservationJobIds=reservations.map((item)=>item.job_id).filter(Boolean);
-      const communityOwnerJobIds=communityReservations.map((item)=>item.owner_job_id).filter(Boolean);
-      // Only include queued/deferred intents created during this expired run.
-      // Older readback-only jobs remain queued for the next normal wake; they
-      // must not consume this run's bounded recovery allowance or pin its lease.
+      const communityOwnerJobIds=communityReservations
+        .map((item)=>item.owner_job_id).filter(Boolean);
+      // Only include work owned by this expired run or by a genuinely open
+      // resource reservation. Historical terminal uncertain actions remain held
+      // for normal GET-only recovery; they must not consume this run's bounded
+      // allowance or pin its lease. Terminal uncertain community reservations
+      // remain conservatively charged but are not in-flight work.
       const intentRows=await all(
         `WITH action_owners(record_id) AS (
            SELECT value FROM json_each(?)
@@ -640,9 +643,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
            SELECT value FROM json_each(?)
            UNION
            SELECT job.record_id FROM (
-             SELECT record_id,created_at
+             SELECT record_id,created_at,updated_at
              FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_type_created_id
              WHERE record_type='job' AND state IN ('held','completed','failed')
+               AND updated_at>=?
              ORDER BY created_at DESC,record_id DESC
              LIMIT 2000
            ) AS job
@@ -664,8 +668,11 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
          WHERE intent.record_type='action_intent'
          ORDER BY intent.created_at ASC,intent.record_id ASC`,
         JSON.stringify(runningIds),runStartedAt,
-         JSON.stringify(reservationJobIds),JSON.stringify(communityOwnerJobIds)
+         JSON.stringify(reservationJobIds),JSON.stringify(communityOwnerJobIds),runStartedAt
       );
+      // Terminal uncertain community owners are excluded by the owner-ID
+      // query above. Current-run terminal actions are still selected by the
+      // updated_at fence and must receive their bounded readback.
       const actions=intentRows.map((row)=>{
         const record=parse({payload_json:row.payload_json});
         const outcome=row.outcome_payload_json ? parse({payload_json:row.outcome_payload_json}) : null;
@@ -685,9 +692,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         const resolutionState=item.resolution?.state;
         if(['visible','not-visible'].includes(resolutionState)) return false;
         // A terminal uncertain action with saved readback evidence needs no
-        // repeated GET. Legacy outcomes with no readback evidence still need one
-        // bounded read-only reconciliation before the stale lease can be released.
-        // The public action is never auto-resubmitted.
+        // repeated GET. Only terminal actions updated during this expired run
+        // reach this list; historical readback-only work is isolated from the
+        // stale lease. The public action is never auto-resubmitted.
         if(resolutionState==='uncertain' && ['held','completed','failed'].includes(item.jobState) &&
             item.publicReadbackEvidence?.staleRecoveryReadback === true) return false;
         return true;
