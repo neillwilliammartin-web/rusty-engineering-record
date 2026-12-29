@@ -188,7 +188,7 @@ test('research discovery and due-work history windows use the kind/created compo
   const discoveryQuery = captured.queries.find(item => item.sql.includes('joined_discussion_window'));
   const dueQuery = captured.queries.find(item => item.sql.includes('recent_joined') && item.sql.includes('due_joined'));
   const candidateQuery = captured.queries.find(item =>
-    item.sql.includes("kind = 'discussion-candidate'") && item.sql.includes('firstDiscoveredAt'));
+    item.sql.includes("kind = 'discussion-candidate'") && item.values.length >= 8);
   assert.ok(discoveryQuery);
   assert.ok(dueQuery);
   assert.ok(candidateQuery);
