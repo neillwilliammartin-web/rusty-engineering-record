@@ -72,3 +72,10 @@ The strengthened SQLite test uses 2,500 historical completed jobs plus 360 eligi
 Exact source commit `d87fab052250348a6452cac398b9fbc02861aa33` passed Source CI with 2,609 tests / 0 failures and all four companion workflows. The test proves ordering and index-plan shape, **not VM-step totals, D1 rows_read savings, or live CPU savings**. The earlier unconditional-B VM-step figures above are directional exploration only and must not be applied to this final conditional implementation. A separate exact-SQL dense/sparse/recovery-heavy VM benchmark remains outstanding.
 
 No Cloudflare/D1/KV, Worker/Workflow, production or public Moltbook operation occurred.
+
+
+## Final implementation VM benchmark supersedes the earlier open question — 2026-12-29T23:00:10Z UTC
+
+The separate final-implementation benchmark is now recorded in `docs/evidence/2026-12-29-due-job-final-priority-lane-vm-benchmark.md`. It copied the exact final eligibility/recovery SQL and used 100,000 historical completed rows with six dense/sparse/recovery/priority distributions. The final conditional lanes matched the one-query SQL recovery-aware strategy's ordered IDs in every fixture and used the due index without a temporary ORDER BY B-tree. VM proxies ranged from 35k to 3.436m; strategy A ranged from 48k to 3.512m. The final lanes were much cheaper for fresh-heavy same-priority cases, close to A for recovery-heavy cases, but 2.35× A for one priority-skew case with 2,000 priority-2 fresh and 500 priority-1 recovery rows. These are local SQLite VM instructions, not D1 rows_read or CPU.
+
+A further four-stage priority-probe alternative was also explored privately and rejected: it matched the same output but added extra scans/queries and was worse than the final candidate in sparse and high-priority-recovery fixtures. No additional source change is justified by this exploration. Keep the final implementation, retain the priority-skew trade-off as a known risk, and do not claim universal query-cost savings.
