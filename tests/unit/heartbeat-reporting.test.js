@@ -1224,8 +1224,8 @@ test('an attempted public comment with unavailable readback reports FAIL and ret
   assert.equal(report.outcome, 'FAIL');
   assert.equal(report.counts.commentActionsUnconfirmed, 1);
   assert.equal(report.counts.commentActionsNotVisible, 0);
-  assert.equal(report.counts.commentActionsNotVerified, 0);
-  assert.match(formatHeartbeatReport(report), /comment actions not verified: 0/u);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.match(formatHeartbeatReport(report), /comment actions not verified: 1/u);
 });
 
 test('heartbeat report retains per-action rendered Verified badge readback evidence', () => {
@@ -1320,7 +1320,7 @@ test('Workflow readback report never treats API-only verified status as a green 
   });
   assert.equal(report.counts.publicActionsConfirmed, 0);
   assert.equal(report.counts.commentsVerified, 0);
-  assert.equal(report.counts.commentActionsNotVerified, 0);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.publicActionReadbacks[0].publicVerificationStatus, 'unverified');
   assert.match(formatHeartbeatReport(report), /rendered badge evidence not available/u);
 });
