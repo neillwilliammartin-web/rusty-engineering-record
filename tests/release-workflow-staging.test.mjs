@@ -483,7 +483,7 @@ test('production CPU gate stays explicitly pending until the first natural Cron 
 
   assert.match(block, /RUSTY_WORKFLOW_ACTIVATED_AT="\\$active_deployment_created_on"/);
   assert.match(block, /RUSTY_ALLOW_PENDING_POST_ACTIVATION_CPU: "true"/);
-  assert.match(block, /96\\/96 natural Cron completeness/);
+  assert.match(block, /complete 96\\/96 natural Cron history/);
   assert.match(block, /first subsequent natural slot must pass the strict below-11-ms p95 and maximum/);
   assert.match(d1ReserveCli, /allowPendingPostActivationCpu: process\\.env\\.RUSTY_ALLOW_PENDING_POST_ACTIVATION_CPU === 'true'/);
   assert.match(d1ReserveCli, /awaiting-first-natural-cron/);
