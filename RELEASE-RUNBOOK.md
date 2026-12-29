@@ -1,3 +1,13 @@
+## 2026-12-29T00:09:45.098Z UTC — pre-fix audit: recovery-first gate also blocks fresh-heartbeat work
+
+- Current PR #1552 head before this change: `135cb01f9aa334cdf5e8b10cdf7cf332e8df9846`.
+- Further inspection of `runPublicActionPreparationStep` found a second part of the same blocker: independent due work is allowed to bypass an eligible pending readback only when `leaseContinuationMatches` is true. On a fresh natural heartbeat, an eligible 30-minute GET-only revisit therefore runs first and prevents unrelated due work from being selected.
+- For a safely isolated accepted pending action, its exact action ID is already excluded from due-job selection, the saved receipt is immutable, and the recovery path is GET-only. Therefore unrelated due work can safely proceed on both a fresh heartbeat and a continuation. Let independent due work defer the pending GET-only revisit whenever the pending set is fully isolatable and below the 50-row truncation boundary.
+- Change the existing quarantined-post fixture to an aged (31-minute) accepted item with no continuation lease, then assert independent Profile A posts, follows, comments and replies all reach the runner. Keep Profile B's own allowlist as the final authority so it can never select posts/follows. Keep same action IDs excluded, no POST/retry/replay, 30-minute readback revisit, shared daily cap and pacing unchanged.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook content, secrets, model, budgets, live heartbeat, challenge, merge or deployment changed.
+
+---
+
 ## 2026-12-29T00:09:34.034Z UTC — post-fix audit: legacy recovery uses the same exact-public-evidence boundary
 
 - Source helper correction committed as 3f58d62fb8b13a7d0aa7f627c45c6bfd5d036919; regression fixture correction committed as d8bce35ac8c6aa7464d3c80cdfdc741ad8751f67.
