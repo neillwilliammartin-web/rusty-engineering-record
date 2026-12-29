@@ -75,3 +75,12 @@ Proceed with Phase 1 metering and query-cost evidence first. Do not implement a 
 - Exact-head Source CI: 2,602 tests passed, zero failed; fast PR feedback, offline verification regression checks, offline CPU profile and first-pass writing regression passed.
 - No production Worker changes, D1/KV operations, migrations, synthetic heartbeats, manual Workflow triggers or public Moltbook actions were performed.
 - Phase 1 instrumentation is implemented. Offline query-plan/scan-bound evidence remains Task 4. Phase 2 daily pacing governor is deliberately not included in this PR. The meter only measures the Worker-bound database; the second account D1 database remains unmeasured, so no account-wide allocation claim is made.
+
+
+## Phase 2 allocation boundary review — 2026-12-29T22:32:00Z
+
+- Re-read the current account-wide reserve verifier and the historical account audit. The verifier totals usage across all returned databases and checks both required database IDs, while the Worker runtime binds and meters only `rusty-balls-v1-live`.
+- The 2026-12-08 historical account audit recorded 2,611 account-wide rows read and 868 rows written, of which the Rusty-bound database accounted for 2,470 reads and 821 writes. The other account databases therefore accounted for 141 reads and 47 writes during that observed partial-day window. This is historical evidence only, not a current-day allocation or a safe upper bound.
+- The second required database cannot be assumed idle, and no current account-wide usage was fetched because live Cloudflare calls are prohibited for engineering/diagnostics. Therefore a fixed runtime allocation cannot safely treat the Worker-bound meter as account-wide usage.
+- Phase 2 remains blocked on a documented account-wide allocation boundary: either establish an evidence-backed maximum for non-Rusty databases from already-authorised existing records, or design a safe externally reconciled reservation model that does not add Cloudflare calls to each heartbeat and fails closed when account-wide usage is unknown. Do not allocate the full 3.75m reads / 75k writes working threshold to Rusty on the basis of the Worker meter alone.
+- No source, migration, release configuration or production state changed as a result of this review. No Cloudflare call, D1/KV operation, Worker deployment or public Moltbook action occurred.
