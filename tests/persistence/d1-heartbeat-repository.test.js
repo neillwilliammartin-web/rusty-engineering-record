@@ -130,14 +130,14 @@ test('exact mixed-state due-job selector uses the composite due index without a 
     const scheduledAt = new Date(Date.parse('2026-12-01T00:00:00.000Z') + index * 1000).toISOString();
     const record = { ...job(`historical-completed-${index}`, 'ordinary-comment', 4), state: 'completed' };
     historicalIds.push(record.id);
-    insertJob.run('completed', record.id, record.priority, scheduledAt, scheduledAt, scheduledAt, JSON.stringify(record));
+    insertJob.run(record.id, 'completed', record.priority, scheduledAt, scheduledAt, scheduledAt, JSON.stringify(record));
   }
 
   const expectedIds = [];
   const addJob = (id, state, kind = 'ordinary-comment', reason = 'due-work', priority = 2) => {
     const scheduledAt = '2026-12-07T11:00:00.000Z';
     const record = { ...job(id, kind, priority), state, reason, scheduledAt, createdAt: scheduledAt };
-    insertJob.run(state, id, priority, scheduledAt, scheduledAt, scheduledAt, JSON.stringify(record));
+    insertJob.run(id, state, priority, scheduledAt, scheduledAt, scheduledAt, JSON.stringify(record));
     expectedIds.push(id);
     return record;
   };
