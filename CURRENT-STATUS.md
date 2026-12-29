@@ -1,3 +1,14 @@
+# Current snapshot — 2026-12-29T22:19:36Z
+
+- PR #1587 remains the single open, draft, unmerged and undeployed candidate on `fix/rusty-d1-daily-pacing-20261229`.
+- The new offline branch-split benchmark shows promising sparse-workload improvements using three partial indexes and explicit SQLite index hints, with exact output/order equivalence across four deterministic fixtures and 100 randomized fixtures × five limits.
+- Trade-off: the dense 500-job fixture used 4.1% more SQLite VM instructions. Index hints are required; the unindexed split did not improve sparse scans. No runtime source or migration has been changed.
+- Discussion-candidate 72-hour freshness and open-job eligibility remain scan-bound areas. Task 4 and the Phase 2 daily governor remain incomplete. The second account D1 database remains unmeasured; do not claim account-wide totals.
+- Candidate index DDL and source query must be validated with the repository's D1-compatible test harness, including index maintenance, NULL schedule and ordering cases, before a source patch. No live D1 migration or production deployment is authorised or performed.
+- No Cloudflare/D1/KV operations, Worker/Workflow activity, synthetic heartbeats or public Moltbook actions occurred in this continuation.
+
+---
+
 # Current snapshot — 2026-12-29T22:15:00Z
 
 - PR #1587 remains the single open, draft, unmerged and undeployed candidate on `fix/rusty-d1-daily-pacing-20261229`.
