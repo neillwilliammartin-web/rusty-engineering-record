@@ -41,6 +41,12 @@ test('Cloudflare Workflow adapter forwards the durable event, step and bound env
   assert.equal(reports[0].result.heartbeatId, 'workflow-test-1');
 });
 
+test('Workflow entrypoint does not statically load the full heartbeat runtime', async () => {
+  const source = await readFile(new URL('../../src/worker/research-workflow-entrypoint.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /from ['"]\.\/research-workflow-instance\.js['"]/u);
+  assert.match(source, /import\(['"]\.\/research-workflow-instance\.js['"]\)/u);
+});
+
 test('Workflow adapter rejects a missing platform base or runner', () => {
   assert.throws(() => createRustyResearchWorkflowClass(null), /WorkflowEntrypoint base class/u);
   assert.throws(() => createRustyResearchWorkflowClass(class {}, 42), /WorkflowEntrypoint base class/u);
