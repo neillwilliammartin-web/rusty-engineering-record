@@ -1,6 +1,6 @@
 # Exact primary due-job selector review
 
-**Recorded:** 2026-12-29T22:41:00Z UTC  
+**Recorded:** 2026-12-29T22:39:54.372Z UTC  
 **Source:** `src/persistence/d1-heartbeat-repository.js:listDueJobs` (candidate branch `fix/rusty-d1-daily-pacing-20261229`)  
 **Purpose:** establish the exact selector's safety and performance requirements before considering any index or query rewrite.
 
