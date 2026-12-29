@@ -1,0 +1,31 @@
+# Rusty Cron CPU acceptance threshold decision — 2026-12-29
+
+**Recorded:** 2026-12-29T00:48:40.429Z UTC  
+**Baseline:** `db2ff2fc04278fd0a9899fc8c1c969cae2963ba5`  
+**Change branch:** `rusty-cpu-11ms-acceptance-20261229`  
+**Disposition:** Offline source and test change only; no production deployment.
+
+## Owner decision
+
+The owner directed that measured Rusty CPU readings strictly below **11 ms** should pass the release acceptance check. A reading of exactly 11.000 ms or higher must fail.
+
+This supersedes the previous measured-CPU acceptance ceiling of strictly below 10 ms.
+
+## Scope and distinction
+
+- Scheduled Rusty Cron CPU p95 and maximum acceptance: strictly below 11 ms.
+- Direct Workflow per-step CPU p95 and maximum acceptance: strictly below 11 ms.
+- Adaptive Cron recovery evidence: matching p95/p99.9 values strictly below 11 ms.
+- Cloudflare Worker configured CPU override safeguard remains at 10 ms. This is not being raised; it continues to reject a configured override above the existing Free-plan allowance.
+- All non-CPU release checks, including exact-source CI, first-pass writing, D1 reserve, account-wide Free reserve, natural-Cron completeness, Workflow inventory and production safeguards remain unchanged.
+
+## Evidence context
+
+The last guarded release was blocked by a measured natural Cron CPU sample of 10.780 ms. Under the owner-approved new acceptance rule, that sample is below 11 ms and no longer blocks on its own. This does not establish that a new candidate has already passed; the full guarded workflow must still run and verify all other required evidence.
+
+## Safety
+
+- No Worker upload, staging, Workflow activation, traffic promotion or production configuration change was performed.
+- No Cron schedule, D1/KV data, secret, AI setting, public Moltbook activity or resource allowance was changed.
+- No synthetic heartbeat, manual heartbeat, challenge replay or production experiment was performed.
+- Automatic rollback remains disabled; manual emergency rollback only.
