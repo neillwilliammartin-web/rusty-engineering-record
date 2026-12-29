@@ -2344,3 +2344,12 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Partial indexes were not selected automatically; explicit index hints were required. The unindexed branch split was worse in the sparse fixture. Dense 500-job case was 4.1% slower, so this is not a universal speedup.
 - **No runtime source, migration or production change.** Next: test NULL scheduled times and ordering edge cases; measure index maintenance overhead; confirm the exact query and partial-index DDL with the repository's D1-compatible test harness; then assess whether a migration-gated candidate patch is justified. No live D1 migration is authorised.
 - All measurements are local SQLite 3.46.1 VM instructions, not D1 rows_read or production savings. No Cloudflare, D1, KV, Worker, Workflow or Moltbook action occurred.
+
+
+## 2026-12-29T22:23:38Z — parameterized partial-index correction
+
+- Re-read current repository query, D1-compatible SQLite test harness and migration definitions before follow-up validation.
+- Found that the held-recovery reasons are bound SQL parameters. A held partial index whose WHERE clause hard-codes those JSON reason/kind values cannot be forced by the parameterized branch query; SQLite returns `no query solution`. The earlier branch-split VM-step savings are now explicitly marked provisional and withdrawn from optimisation decisions.
+- A broader partial index restricted only to `record_type='job' AND state='held'` is compatible. On a 120-job randomized local edge fixture including NULL scheduled times and timestamp ties, the revised branch query returned the same 59 selected payloads/order as the original. EXPLAIN showed all three partial indexes in use and a final global-order temp B-tree.
+- This proves neither a cost win nor production savings: the broad held index still contains ineligible held rows. Next: remeasure the exact parameterized SQL with the compatible index across sparse, dense and high-held populations; measure index maintenance. No source/migration change until that evidence is sound.
+- Offline SQLite only; no Cloudflare/D1/KV, Worker/Workflow, production or Moltbook activity.
