@@ -1,3 +1,13 @@
+## 2026-12-29T00:15:28.933Z UTC — post-audit: legacy visibility helpers already aligned and covered
+
+- The pre-fix audit at `e1ec976e35cd895130b030a2d4ca95fd85305a64` identified two helper gaps. Review of the exact commit history confirmed both were already corrected in earlier candidate commits: `3f58d62fb8b13a7d0aa7f627c45c6bfd5d036919` and `d8bce35ac8c6aa7464d3c80cdfdc741ad8751f67`.
+- `isPubliclyVisiblePostOutcome` now requires `profileListed=true`, `renderedListed=true`, the approved rendered posts-tab source and a valid remote ID. API-only legacy post outcomes are not completed; they receive one bounded GET-only recovery and are never resubmitted.
+- `isPubliclyVisibleCommentOutcome` now accepts exact thread/profile-parent listing or an exact rendered public comment card whose `commentId` matches the valid `remoteId`, without requiring the green badge.
+- Regression coverage was added for legacy exact-card comment completion without another GET and API-only post readback remaining uncertain after GET-only recovery. These changes are present in the currently validated candidate source; no duplicate patch was needed.
+- No production resource, public content, credential, model, budget, live heartbeat, challenge, merge or deployment changed.
+
+---
+
 ## 2026-12-29T00:14:43.774Z UTC — pre-fix audit: heartbeat-engine legacy outcome proof must match new publication rules
 
 - PR #1552 current head before this change: `1774d8c134c489cfa962e05e89e3117744c92b04`.
