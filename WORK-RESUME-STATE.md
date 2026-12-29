@@ -1,3 +1,12 @@
+
+
+## 2026-12-29T22:42:44.799Z UTC — exact mixed-state due-job regression added
+
+- Updated the due-index test to exercise the actual repository `listDueJobs` method over 2,500 historical completed jobs plus 360 mixed eligible records: queued, deferred, held readback, running intent-only recovery, running submission-marker recovery, and completed thread uncertain-outcome recovery.
+- Captures the actual SQL and bind values at the D1 adapter, verifies selected IDs/exclusions, and EXPLAINs the captured query for the existing composite due index and no temporary ORDER BY B-tree. No candidate index or source logic change.
+- Corrected fixture SQL binding order. Five PR workflows are queued/pending for exact head `eb3afcd5abe463a30434c48953200aad01c17629`; no test result claimed yet. Check CI before relying on the regression.
+- PR #1587 description now reflects the owner's clarification: all account Cloudflare resources and full account-wide D1 Free allowance are Rusty's; both databases' actual usage must be counted. Do not reserve a hypothetical second-user share.
+- Next: inspect all five workflow results and fix any test failure; then proceed to randomized exact-query cost differential. No Cloudflare/D1/KV or production activity.
 ## 2026-12-29T02:30:35.259Z — continuous safe deployment fix merged and verified
 
 - Merged owner-approved PR #1568 at exact release commit `b2b9f78a051d4675975350be83665a035e0d9667`; PR head `28d615c08ddf96aab094ce442a7d4f550102888e`.
