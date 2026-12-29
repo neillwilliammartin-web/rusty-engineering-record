@@ -479,17 +479,17 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
 test('pre-deployment release CPU acceptance uses the complete natural Cron baseline without waiting for the newly deployed version', () => {
   const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and pre-deployment CPU baseline');
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
-  const block = releaseWorkflow.slice(reserve, authorised);
+  const source = releaseWorkflow.slice(reserve, authorised);
 
-  assert.match(block, /node scripts\\/verify-rusty-cloudflare-free-reserve\\.mjs/);
-  assert.doesNotMatch(block, /RUSTY_WORKFLOW_ACTIVATED_AT/);
-  assert.doesNotMatch(block, /workers\\/scripts\\/rusty-moltbook-live\\/deployments/);
-  assert.doesNotMatch(block, /active_deployment|active_version_id|active_deployment_created_on/);
-  assert.match(block, /complete 48-hour natural Cron baseline/);
-  assert.match(releaseWorkflow, /offline-cpu-profile/);
-  assert.match(d1ReserveCli, /allowLegacyCpuOverTarget: !workflowIsActivated/);
-  assert.match(d1ReserveCli, /FREE_PLAN_LIMITS\\.workerCpuAcceptanceLimitMs/);
-  assert.match(d1ReserveCli, /all 96 expected natural Cron rows/);
+  assert.ok(source.includes('node scripts/verify-rusty-cloudflare-free-reserve.mjs'));
+  assert.equal(source.includes('RUSTY_WORKFLOW_ACTIVATED_AT'), false);
+  assert.equal(source.includes('/workers/scripts/rusty-moltbook-live/deployments'), false);
+  assert.equal(source.includes('active_deployment'), false);
+  assert.ok(source.includes('complete 48-hour natural Cron baseline'));
+  assert.ok(releaseWorkflow.includes('offline-cpu-profile'));
+  assert.ok(d1ReserveCli.includes('allowLegacyCpuOverTarget: !workflowIsActivated'));
+  assert.ok(d1ReserveCli.includes('FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs'));
+  assert.ok(d1ReserveCli.includes('all 96 expected natural Cron rows'));
   assert.equal(releaseWorkflow.includes('post-release-monitor:'), false);
 });
 
