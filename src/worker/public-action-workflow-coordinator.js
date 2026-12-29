@@ -595,10 +595,13 @@ export async function runPublicActionPreparationStep({
       pendingSubmissions.every(pending =>
         isSafelyIsolatedQuarantinedPost(pending) ||
         isSafelyIsolatedAcceptedComment(pending));
-    // Safely isolated pending actions must not block unrelated work.
-    // Profile B's separate profilePermittedKinds allowlist still excludes posts/follows.
+    // A fresh heartbeat may use any Profile A action kind while a safe
+    // pending readback waits; a same-heartbeat continuation remains comments-only.
+    // Profile B's separate profilePermittedKinds allowlist always excludes posts/follows.
     const permittedKinds = canIsolatePendingPublicActions
-      ? new Set(PUBLIC_ACTION_KINDS)
+      ? leaseContinuationMatches
+        ? new Set(['ordinary-comment', 'notification-reply', 'thread-participation'])
+        : new Set(PUBLIC_ACTION_KINDS)
       : null;
     const profilePermittedKinds = current.workProfile === 'b'
       ? new Set(['ordinary-comment', 'notification-reply', 'thread-participation'])
