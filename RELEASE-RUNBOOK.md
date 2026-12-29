@@ -1,3 +1,11 @@
+## 2026-12-29T02:51:38Z — POST-CORRECTION AUDIT: isolate the persistent-mismatch test run
+
+- Reset the scheduled-CPU fixture cursor before the second, independent persistent-mismatch invocation. This prevents the first run's two consumed 48-row partitions from leaking into the second test run.
+- The correction changes only test fixture state; production reconciliation logic is unchanged. The regression still expects exactly three aggregate/detail snapshot pairs and two one-second delays before persistent mismatch fails closed.
+- Exact-head Source CI, fast feedback, first-pass writing and offline CPU profile must rerun against the new PR head; no previous failed-head result is carried forward.
+
+---
+
 ## 2026-12-29T02:50:33Z — TEST-FAILURE AUDIT: isolate the persistent-mismatch fixture's analytics cursor
 
 - Exact-head Source CI run #52436114110 failed the full suite: 2,568 passed, 1 failed. The failing regression was the new bounded-reconciliation test.
