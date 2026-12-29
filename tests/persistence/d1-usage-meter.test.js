@@ -228,3 +228,39 @@ test('metered D1 batch receives the bound statement returned by bind()', async (
   assert.deepEqual(submitted[0].values, ['bound-value']);
   assert.equal(meter.snapshot().rowsRead, 1);
 });
+
+test('D1 usage meter aggregates a validated durable-step snapshot', () => {
+  const meter = createD1UsageMeter();
+  meter.addSnapshot({
+    version: 1,
+    rowsRead: 18,
+    rowsWritten: 3,
+    queryCount: 4,
+    unknownMetadataCount: 0,
+    status: 'complete'
+  });
+
+  assert.deepEqual(meter.snapshot(), {
+    version: 1,
+    rowsRead: 18,
+    rowsWritten: 3,
+    queryCount: 4,
+    unknownMetadataCount: 0,
+    status: 'complete'
+  });
+});
+
+test('D1 usage meter treats malformed durable-step snapshots as unknown', () => {
+  const meter = createD1UsageMeter();
+  meter.addSnapshot({
+    version: 1,
+    rowsRead: 18,
+    rowsWritten: 3,
+    queryCount: 4,
+    unknownMetadataCount: 0,
+    status: 'unknown'
+  });
+
+  assert.equal(meter.snapshot().status, 'unknown');
+  assert.equal(meter.snapshot().unknownMetadataCount, 1);
+});
