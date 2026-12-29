@@ -1025,10 +1025,15 @@ export function buildHeartbeatReport({
   const confirmed = (event) => isPubliclyVisibleAction(event) && (
     requiresPublicVerification(event) || actionKind('follow-agent')(event)
   );
-  // This diagnostic counts attempted comments/replies without complete
-  // rendered green-badge proof. Publication and held status are separate metrics.
+  // Count badge/readback-pending attempts only after exact public listing or
+  // an explicitly accepted Moltbook challenge/submission. An uncertain hold
+  // or API-only "verified" field is not enough to enter this diagnostic.
   const notVerified = (event) => attempted(event) &&
-    requiresPublicVerification(event) && !verificationConfirmed(event);
+    requiresPublicVerification(event) && !verificationConfirmed(event) && (
+      isPubliclyVisibleAction(event) ||
+      event.details?.verificationStatus === 'verified' ||
+      resolutionState(event) === 'visible'
+    );
   const researchProfileEvents = normalizedEvents.filter(event =>
     ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type));
   const sumResearchProfileDetail = (key, { missingAsNull = false } = {}) => {
