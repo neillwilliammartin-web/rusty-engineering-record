@@ -1598,7 +1598,7 @@ test('reconciles only the five exact 28–29 December readback-recovery reserve 
       readbackRecoveryErroredFixtures.map(readbackRecoveryErroredInstance)
     ),
     verifiedHistoricalErroredWorkflowInstanceIds: expectedIds.slice(1)
-  }), /active or errored instances/u,
+  }), /current-day Workflow instance is failed/u,
   'one unregistered or unverified retained error must still block release');
 });
 
