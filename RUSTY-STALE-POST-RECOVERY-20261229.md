@@ -84,3 +84,14 @@ This is an offline source/test candidate only. No production database read/write
 - No manual or synthetic heartbeat, Workflow start/pause/restart, Cron change, public Moltbook write, challenge replay, secret/model/permission/resource-limit change or public test action occurred.
 - £0 / Cloudflare Free, Gemma 4 26B, Cron `15,45 * * * *`, strict measured Cron CPU below 11 ms, configured Worker CPU override 10 ms, shared 50/day comment/reply cap, max 3 public actions per heartbeat, Profile B's 7 protected discovery requests, 3 thread reads and 1 optional research request remain unchanged.
 - This branch has not been tested, merged or deployed yet. Exact-head Source CI, fast feedback, first-pass writing and offline CPU profile must pass before merge and the normal guarded production release.
+
+
+## 2026-12-29T02:38:10Z — exact-head CI failure diagnosis and correction
+
+- The first full Source CI run on candidate `f40057bb11ef4016f5854b5d2dd0da7a9dc60bb7` completed 2,563 of 2,568 tests successfully; five persistence recovery regressions failed. First-pass writing passed; fast feedback and offline CPU profiling were still running.
+- Root causes were isolated from the exact failing assertions:
+  1. The new historical-terminal community-owner filter was too broad. The repository query already fences community reservations to the expired run or genuinely open owners. Filtering all terminal owner states again wrongly excluded terminal actions created/updated during the expired run, skipping required GET-only reconciliation. Restored all owners returned by that already-bounded query; historical terminal uncertainty remains excluded by the query's time fence.
+  2. One new test attempted recovery one second after acquiring a 60-second lease. It was testing an active lease, not an expired lease. Advanced the fake clock beyond expiry before asserting stale recovery.
+- Changes are confined to repository recovery selection and its regression test. No production resources or public activity were touched.
+- Continuous guarded deployment remains intentional: missing post-deployment natural CPU evidence is PENDING and does not block a second otherwise-safe release; historical 96/96 baseline and exact candidate offline profile remain required, and any available measured current-version evidence must remain strictly below 11 ms.
+- Exact-head checks must rerun from the new commit. No failed or in-progress result is treated as passing; no merge or deployment has occurred.
