@@ -91,3 +91,19 @@ The correction is deliberately narrow:
 Regression coverage proves the all-exact-failures repair-forward case and proves that leaving even one expected instance unverified still fails closed. This exception does not turn absent evidence into a pass or weaken the configured 10 ms Worker CPU override safeguard.
 
 **Disposition at record time:** source/test candidate only. Merge, guarded deployment and next-natural-heartbeat verification must be recorded separately.
+
+
+## Guarded release stopped safely at Cron-idle preflight — 2026-12-29T01:44:19Z UTC
+
+Release run [52427098873](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52427098873) passed the exact-source, source-CI, first-pass-writing, immutable-artifact, reproducible-build, no-D1-migration, D1-reserve, Cloudflare Free reserve and current-production CPU gates. It uploaded the exact approved candidate as an **undeployed Worker version** bcbcfd2a-b16c-47c2-8535-a880104cf07f (version number 484).
+
+The release correctly stopped before activating staging because it was too close to the natural Cron boundary at 01:45 UTC. The heartbeat-idle guard requires at least 90 seconds clear of both the previous and next Cron boundaries. No staging promotion, Workflow mutation or production traffic change occurred. All subsequent deployment steps were skipped.
+
+Independent read-only Cloudflare API verification after the stop confirmed:
+- Current production deployment remains f3866cd3-110d-49d6-abfd-e4ec7e72df27.
+- Current production version remains 8670d0b1-3bd1-4166-9dad-43def9dc920f at 100% traffic.
+- Candidate version 484 is present in the versions list but is not allocated to a deployment.
+- The existing Workflow resource identity remains rusty-research-workflow / rusty-moltbook-live / RustyResearchWorkflow.
+- Workflow instance inventory at readback: queued 0, running 0, paused 0, waiting 0, unknown 0, waiting-for-pause 0, rolling-back 0; retained errored 8 and complete 137.
+
+This was a successful safety stop, not a production deployment. Do not delete or promote the undeployed candidate manually. Retry only through the normal owner-merged guarded release after the natural 01:45 UTC heartbeat has settled and the 90-second boundary clearance has elapsed (earliest 01:46:30 UTC). The full release gates must run again; do not assume previous checks remain sufficient. No synthetic/manual heartbeat, live experiment, Cron/Workflow change, direct Worker upload, D1/KV write, public Moltbook action, secret/model/plan/quota change or automatic rollback is authorised. Strict measured CPU below 11 ms and the configured 10 ms Worker CPU override safeguard remain unchanged.
