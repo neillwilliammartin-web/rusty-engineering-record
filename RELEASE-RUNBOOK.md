@@ -1,3 +1,13 @@
+## 2026-12-29T00:09:10.111Z UTC — pre-fix audit: safely isolated pending actions must not block independent Profile A posts/follows
+
+- PR #1552 exact head before this change: `e69892bb3dd27ed74116709a1f029c2d56a727b4`. Latest full Source CI, offline CPU profile, offline challenge, writing and fast-feedback workflows passed on `09ae76c65d73569e4f5cd1cf1b59b9feeacfa3ac` (the current PR head may have newer audit-only commits).
+- Reviewed `src/worker/public-action-workflow-coordinator.js` and the recovery tests. When every pending submission is already accepted and safely isolated (exact public post listing, exact public comment listing/card, or a safely identified accepted comment awaiting readback), the current `permittedKinds` set allows only comments/replies. This blocks unrelated Profile A scheduled posts and follows, despite the exact pending action ID being excluded from fresh due-job selection.
+- This violates the standing requirement that missing badge/readback must not become a cooldown blocker. Correct the isolation lane to permit every action kind already allowed by the current profile: Profile A retains its normal post/comment/reply/follow kinds; Profile B remains strictly comment/reply only. The exact pending action IDs stay excluded, accepted submissions stay GET-only, and no duplicate POST/retry is permitted.
+- Update the existing isolated-post test to prove an independent Profile A post and follow can proceed alongside independent comments/replies; retain/add a Profile B assertion proving posts/follows remain excluded. Keep the bounded 30-minute GET-only revisit for the old pending item if it does not block independent work.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook public content, credentials, model, budgets, live heartbeat, challenge, merge or deployment changed. This is a selector and offline-test correction only.
+
+---
+
 ## 2026-12-29T00:08:54.271Z UTC — pre-fix audit: legacy post recovery accepts API-only profile data as publication
 
 - PR #1552 current head before correction: `f82fac0bb1eb3f53062d9f3723dcfd8faa21e213`. Final five CI gates are green on source commit `09ae76c65d73569e4f5cd1cf1b59b9feeacfa3ac`, but code review found a remaining inconsistency not covered by those tests.
