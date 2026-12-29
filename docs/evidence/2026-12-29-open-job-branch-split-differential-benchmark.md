@@ -33,8 +33,10 @@ The branch query needed explicit SQLite `INDEXED BY` hints to select these parti
 |---|---:|---:|---:|
 | Dense: 500 queued/eligible jobs | 23,647 | 24,619 | 4.1% more |
 | Sparse/mixed: 99,500 completed ordinary jobs, 500 queued jobs, 10,000 ineligible held jobs, 40 eligible held recoveries and 30 uncertain completed-thread recoveries | 1,512,389 | 29,100 | 98.1% fewer |
+| High held-recovery population: 100,000 eligible held jobs with saved intents | 7,603,210 | 5,427,619 | 28.6% fewer |
+| High completed-thread recovery population: 30,000 completed thread-participation jobs with uncertain accepted outcomes | 2,163,196 | 1,917,630 | 11.4% fewer |
 
-Both variants returned the same 500 jobs in the same order in both fixtures. The sparse/mixed fixture included real saved-intent and uncertain-outcome records for the held and completed recovery branches.
+Both variants returned the same 500 jobs in the same order in all four fixtures. The sparse/mixed fixture included saved-intent and uncertain-outcome records for the held and completed recovery branches. The high-population fixtures separately stress the two recovery branches, so the result is not solely a gain from skipping completed ordinary jobs.
 
 The candidate indexes added 9 SQLite pages (36,864 bytes) to a 100,000-job synthetic database in a separate storage-size fixture: 29,876,224 bytes without them and 29,913,088 bytes with them. This is fixture-specific and does not measure D1 storage billing or write overhead.
 
