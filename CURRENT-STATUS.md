@@ -5919,3 +5919,12 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - Documentation-only follow-up commits: completion register `f611cbe0caf13083b895f68ee38ba61f55eeafe1`; operations manual `a1ae9a4a980e0d7fa41cfb897666d1e7bcecf4f5`. These markdown-only changes do not trigger another Worker release.
 - **Live acceptance pending:** at 12:06:41 UTC no heartbeat report existed after the v272 deployment. Last pre-deployment natural 11:45 heartbeat: 2 comments confirmed/verified, 7 notification items seen, 0 notification replies confirmed, 1 notification draft rejected (`writing-quality-rejected`), overall outcome FAIL; inbox reported 50 unread and 38 held reply jobs. The next natural :15/:45 heartbeat is the first post-v272 test. No manual heartbeat, replay, challenge replay or test public write.
 
+
+
+## 2026-12-29T22:30:00Z — PR #1587 candidate checkpoint
+
+- Exact head `218dd0b097f30cd3becf42cb296dd5b1f2358eb1`: all five required PR checks passed (writing regression, offline verification, offline CPU profile, fast PR feedback and full source CI).
+- RSS cache-coherence regression added and passed: saving a new Rusty RSS record updates the cached top-10 result without another D1 history read.
+- Exploratory discussion-candidate score-order expression-index test is recorded in `docs/evidence/2026-12-29-discussion-candidate-score-index-exploration.md`. It is a simplified query projection, not the full production eligibility/reordering path. The forced index helped a favourable fixture but gave little benefit when stale candidates had the highest scores; SQLite did not choose it automatically.
+- No score-order index or candidate selector source change proposed. The 72-hour candidate scan remains without a hard row-count ceiling.
+- PR #1587 remains draft/unmerged. Migration 0010 is included in the candidate and must be separately reviewed/authorised before any deployment; no live D1 migration, Cloudflare call or Worker deployment occurred.
