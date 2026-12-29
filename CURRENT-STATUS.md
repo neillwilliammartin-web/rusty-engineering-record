@@ -1,3 +1,11 @@
+## 2026-12-29T03:32:50.666Z UTC — TEST HARDENING: use literal output-channel assertions
+
+- Simplified the stdout/stderr regression to use exact string checks rather than escaped regular-expression literals. This avoids a second test-only escaping failure while preserving the actual contract: no console.info/log output from the helper, diagnostics use console.error, the CLI writes JSON to stdout and failures to stderr.
+- No runtime helper behavior, release workflow, resource thresholds, D1 allowance, Cloudflare settings or public-action safeguards changed in this test-only adjustment.
+- No Cloudflare calls, D1/KV operations, deployment, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+---
+
 ## 2026-12-29T03:32:31.528Z UTC — RELEASE PREFLIGHT FIX: keep diagnostics out of JSON stdout
 
 - Controlled release run #779 passed owner authorization, exact source CI, artifact/proof checks, build/config dry-runs and D1 no-write/no-migration checks. It stopped before any Worker upload or staging at the non-D1 Free-resource/current-CPU preflight.

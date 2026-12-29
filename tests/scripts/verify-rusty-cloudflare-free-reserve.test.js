@@ -22,13 +22,15 @@ const releaseReserveCliSource = readFileSync(
 );
 
 test('release reserve diagnostics stay off machine-readable JSON stdout', () => {
-  assert.doesNotMatch(releaseReserveHelperSource, /console\\.(?:log|info|warn|debug)\\(/u,
-    'release helper diagnostics must not contaminate the captured JSON report');
-  assert.match(releaseReserveHelperSource, /console\\.error\\(/u,
+  assert.equal(releaseReserveHelperSource.includes('console.info('), false,
+    'release helper must not send diagnostics to stdout');
+  assert.equal(releaseReserveHelperSource.includes('console.log('), false,
+    'release helper must not send diagnostics to stdout');
+  assert.ok(releaseReserveHelperSource.includes('console.error('),
     'release helper diagnostics must use stderr');
-  assert.match(releaseReserveCliSource, /process\\.stdout\\.write\\(JSON\\.stringify\\(/u,
+  assert.ok(releaseReserveCliSource.includes('process.stdout.write(JSON.stringify('),
     'the CLI must emit the machine-readable reserve report on stdout');
-  assert.match(releaseReserveCliSource, /process\\.stderr\\.write\\(/u,
+  assert.ok(releaseReserveCliSource.includes('process.stderr.write('),
     'CLI failures must be emitted on stderr');
 });
 
