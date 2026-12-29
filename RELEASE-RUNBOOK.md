@@ -1,3 +1,12 @@
+## 2026-12-29T00:04:40.166Z UTC — pre-fix audit: passed challenge with missing public readback has stale badge-count assertion
+
+- Current PR #1552 head at audit start: `e3935f0c15a06ab16e2af27f843dd75dde753ec4`. The reporting predicate intentionally counts attempted comment/reply actions without complete rendered badge proof, independent of public visibility; publication and held status remain separate metrics.
+- The test at `tests/unit/heartbeat-reporting.test.js:1605` asserts `commentActionsNotVerified=0` but also expects formatted output `comment actions not verified: 1`. Its event is a public-action-attempted notification reply with no exact public readback; the challenge itself passed, so challenge-failure count remains zero, while the badge/readback diagnostic count is one.
+- Align the stale numeric assertion to 1. Preserve report outcome FAIL due missing public listing, publicActionsConfirmed=0, verificationChallengeFailures=0, and the separate no-public-listing warning. This does not classify the challenge as failed and does not claim publication.
+- No production Worker/Workflow/Cron, D1/KV, public Moltbook content, credentials, model, budgets, live heartbeat, challenge, merge or deployment changed.
+
+---
+
 ## 2026-12-29T00:04:20.392Z UTC — post-fix audit: badge diagnostic follows explicit test contract
 
 - Source correction committed as `13bb07d1dad98d78f345d17807317c390d3afd37` after pre-fix audit `032d82ffca50ed8b829bcc267ce51fbf080fe3eb`.
