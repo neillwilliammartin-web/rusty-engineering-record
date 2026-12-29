@@ -1,3 +1,19 @@
+## 2026-12-29T03:11:32.998Z UTC — OWNER-APPROVED RELEASE TRIGGER: D1-efficient runtime and deployment independence
+
+This current marker supersedes the earlier 03:01 UTC instruction to defer until the D1 daily reset. **Do not wait for midnight.** The owner requires production deployments to remain available whenever requested, independently of Rusty's live D1 row usage.
+
+The controlled release workflow no longer queries D1 Insights or the D1 database-usage endpoints and does not gate deployment on daily rows read/written. The release performs no D1 row reads, writes or migrations. Rusty's D1 row allowance remains reserved for genuine live Moltbook work. The separate non-D1 Cloudflare Free resource checks, current-version CPU checks, 96/96 natural Cron history, exact Workflow inventory/error reconciliation, no-write/migration checks, 90-second idle guard, serialized promotion, immutable artifact/build, staging, binding verification, unchanged Cron and final 100% traffic verification remain mandatory. No failed or incomplete gate may be bypassed.
+
+The runtime candidate uses the existing parent index for bounded stale-run recovery lookups and adds local SQLite query-plan and recovery-semantics regressions. This is not proof that the 24-hour D1 usage problem is solved; that requires genuine natural production evidence after an owner-approved deployment. No D1 migration, index/schema change, quota/threshold change, synthetic heartbeat, challenge replay, public Moltbook action, manual dispatch, forced upload or automatic rollback is included.
+
+Production remains Worker v486 / 100% traffic, Cron `15,45 * * * *` until the ordinary controlled release succeeds and independent readback confirms the exact new version and 100% traffic. Manual emergency rollback only.
+
+---
+
+---
+
+---
+
 ## 2026-12-29T02:54:00Z — owner-merged controlled release trigger for bounded Workflow inventory snapshot reconciliation
 
 - PR #1574 was squash-merged at exact release commit `ed072a5d24fe0bcc6508d41c08bdea06e3cac300`; exact tested PR head `8047eff013f4f410e8a40b350a98b1fa1a9452df`. Exact-head Source CI/full offline suite, fast PR feedback, first-pass writing regression and offline CPU profile all passed.
