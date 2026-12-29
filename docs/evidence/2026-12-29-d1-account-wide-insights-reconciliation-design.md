@@ -28,6 +28,18 @@ The GraphQL `d1AnalyticsAdaptiveGroups` dataset exposes row and query metrics an
 - A separate periodic reconciler could refresh the account snapshot without adding a D1 query to each heartbeat. Its cadence, storage path, Cloudflare API permission, rate limits, and stale-tail policy remain design decisions. This document does not authorise live API calls or any Cloudflare resource use.
 - Do not implement the poller, add a token, add a Worker binding, write a D1 ledger, or change production until the user separately authorises the required live Cloudflare access and the complete no-double-counting/interruption design is reviewed.
 
+## Repository D1 binding inventory (static configuration audit, 2026-12-29T23:14Z)
+
+The current Wrangler configurations in this repository declare two distinct D1 database IDs:
+
+| Configuration | Binding / database | Database ID | Role evidenced by config |
+|---|---|---|---|
+| `wrangler.production-live.jsonc` | `DB` / `rusty-balls-v1-live` | `7d3e71bd-77c5-4840-9e72-f38686a900b6` | Live Worker database |
+| `wrangler.production-stage.jsonc` | `DB` / `rusty-balls-v1-live` | `7d3e71bd-77c5-4840-9e72-f38686a900b6` | Staging config points at the same live DB ID; it is not a third database |
+| `wrangler.isolated-runtime.jsonc` | `DB` / `rusty-isolated-clean-test-20261210` | `beef045c-1d5a-416d-b76b-0468a1065167` | Isolated test Worker database |
+
+The safe default, isolated-test harness and offline research-Workflow configs declare no D1 binding. This static repository inventory agrees with the two known database IDs used in the Phase 2 design and avoids double-counting the stage config as a separate database. It does **not** prove that no other D1 database exists in the Cloudflare account; only the account-wide usage endpoint can return the complete set that had activity in a confirmed query window. Both known database IDs must be included when reconciling usage.
+
 ## Open questions before Phase 2 implementation
 
 1. What refresh cadence is acceptable while keeping the unknown tail safely bounded?
