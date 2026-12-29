@@ -1229,7 +1229,7 @@ test('fails closed when Workflow step CPU analytics omit an expected natural hea
         omitLastSlot: true
       })
     })
-  }), /missing the successful Workflow event/);
+  }), /Cloudflare recorded failed Workflow event/);
 });
 
 test('uses promotion time rather than earlier Workflow resource creation for CPU acceptance', () => {
