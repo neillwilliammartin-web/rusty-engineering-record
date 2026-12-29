@@ -1,3 +1,10 @@
+## 2026-12-29T22:39:45.505Z UTC — exact primary due-job selector reviewed
+
+- Re-read the full current listDueJobs SQL and the relevant D1-compatible repository tests. The selector covers queued/deferred work, interrupted running jobs, held public-action recovery, stale-action exact-identity reconciliation and completed thread uncertain-outcome recovery, plus notification/discussion/follow freshness filters.
+- Existing tests cover these correctness and GET-only recovery boundaries, but the only scan-plan fixture is queued-only. The earlier mixed-history projection was simplified and cannot establish full-selector scan savings.
+- Added docs/evidence/2026-12-29-list-due-jobs-exact-query-review.md with the exact branch inventory, regression coverage and required differential benchmark matrix. No source or migration change.
+- Next: run an exact parameterized SQL differential benchmark over mixed state/evidence populations; preserve full selected IDs and final in-memory ordering. No Cloudflare/D1/KV or production operation.
+
 ## 2026-12-29T22:39:19.597Z UTC — owner confirmed all Cloudflare resources are for Rusty
 
 - User explicitly confirmed that all Cloudflare account resources and allowances are for Rusty. There is no other user/project allocation to reserve.
