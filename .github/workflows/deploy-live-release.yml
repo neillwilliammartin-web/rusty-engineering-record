@@ -3,7 +3,7 @@ name: Rusty controlled production release
 # Only code-affecting pushes to the dedicated release branch can start this workflow.
 # The workflow independently verifies the exact merged PR and owner identity before deployment.
 # Engineering validation is offline-only; no isolated Cloudflare Worker is deployed.
-# Production release requires exact-source CI, first-pass writing regression, the account-wide Free reserve gate and the offline CPU profile.
+# Production release requires exact-source CI, first-pass writing regression, non-D1 Free resource checks and the offline CPU profile.
 
 on:
   push:
@@ -331,7 +331,7 @@ jobs:
           fi
           echo "No production D1 row reads, writes or migrations are performed by release. Rusty's daily D1 row allowance is reserved for genuine live Moltbook work and is never a deployment prerequisite."
 
-      - name: Verify remaining Cloudflare Free reserves and current-production-version CPU
+      - name: Verify remaining non-D1 Cloudflare Free reserves and current-production-version CPU
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
