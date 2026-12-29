@@ -300,13 +300,14 @@ test('community budget snapshot and reservation use day and idempotency indexes 
   }
 
   const repository = createD1CommunityActionBudgetRepository(db);
+  const benchmarkNow = '2026-12-29T12:00:00.000Z';
   const reserved = await repository.reserveCommunityAction({
     idempotencyKey: 'query-plan-comment-reservation',
     actionType: 'thread-participation',
-    now
+    now: benchmarkNow
   });
   assert.equal(reserved.ok, true);
-  const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
+  const snapshot = await repository.getCommunityActionBudgetSnapshot(benchmarkNow);
   assert.equal(snapshot.buckets.ordinary_comment.committed, 11);
 
   const reservationInsert = db.queries.find(query =>
