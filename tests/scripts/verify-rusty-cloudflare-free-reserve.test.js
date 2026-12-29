@@ -2235,12 +2235,12 @@ test('partitions scheduled Cron CPU history and recovers one missing slot from e
   );
   await assertAdaptiveRejects(
     adaptiveCronFixture(scheduledAt, { cronOverrides: { cpuTimeP95: 11_000, cpuTimeP999: 11_000 } }),
-    /matching p95\/p99\.9 CPU below 10 ms/u,
+    /matching p95\/p99\.9 CPU below 11 ms/u,
     'CPU at the 11 ms ceiling must fail closed'
   );
   await assertAdaptiveRejects(
     adaptiveCronFixture(scheduledAt, { cronOverrides: { cpuTimeP95: 4_576, cpuTimeP999: 5_000 } }),
-    /matching p95\/p99\.9 CPU below 10 ms/u,
+    /matching p95\/p99\.9 CPU below 11 ms/u,
     'ambiguous p95/p99.9 CPU must fail closed'
   );
   await assertAdaptiveRejects(
