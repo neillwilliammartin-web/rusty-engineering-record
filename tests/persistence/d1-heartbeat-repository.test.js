@@ -279,7 +279,9 @@ test('due-job underfilled fresh lane cannot hide higher-priority recovery backlo
 });
 
 test('due-job fresh-first lanes retain higher-priority recovery work', async () => {
-  const { repository } = fixture();
+  const f = fixture();
+  const { repository } = f;
+  const queries = captureQueries(f.db);
   const highPriorityRecovery = createJob({
     ...job('priority-one-recovery', 'ordinary-comment', 1),
     state: 'held',
@@ -301,6 +303,11 @@ test('due-job fresh-first lanes retain higher-priority recovery work', async () 
   const due = await repository.listDueJobs('2026-12-07T12:00:00.000Z', 1);
   assert.deepEqual(due.map(item => item.id), [highPriorityRecovery.id],
     'priority must remain the primary ordering key across the fresh and recovery lanes');
+  const dueQueries = queries.filter(item => item.sql.includes('FROM rusty_runtime_records AS job') &&
+    item.sql.includes('job.next_attempt_at'));
+  assert.equal(dueQueries.length, 2);
+  assert.equal(dueQueries[0].values.at(-1), 1, 'fresh lane is bounded by the requested limit');
+  assert.equal(dueQueries[1].values.at(-1), 1, 'higher-priority recovery lane is bounded by the requested limit');
 });
 
 test('due-job ordering puts fresh work before same-priority saved-intent recovery', async () => {
