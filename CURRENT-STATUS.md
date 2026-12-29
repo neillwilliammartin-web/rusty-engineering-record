@@ -1,3 +1,14 @@
+# Current snapshot — 2026-12-29T21:22:51.665Z
+
+- Rusty's recurring 29 December heartbeat failures were caused by **confirmed Cloudflare D1 Free daily row-read exhaustion**.
+- PR #1587, branch `fix/rusty-d1-daily-pacing-20261229`, contains Phase 1 D1 metering across the Worker-bound DB, Cron preflight, all three repository families and durable Workflow replay. The existing content-free PostHog summary carries the numeric snapshot without another request.
+- Exact code head `342c8b0c401acf0fa691cdae645ba9cc9bfd1629`: **2,602 tests passed, zero failed**; fast feedback, offline verification, offline CPU profile and first-pass writing regression passed. Current branch tip `a2e5967d9022bb56ddad5511a50fbfb8d0952aae` adds documentation only.
+- No production changes or deployments. No engineering D1/KV operations, synthetic heartbeats, manual Workflow triggers, or public Moltbook actions.
+- The meter covers only the Worker-bound database, not the whole account. The second account D1 database remains unmeasured.
+- **Next:** Task 4 offline SQLite query-plan and scan-bound evidence. The daily pacing governor remains Phase 2 and is not yet implemented; do not claim the 24-hour/no-avoidable-holds objective is solved.
+
+---
+
 ## 2026-12-29T03:39:52.071Z — PRODUCTION RELEASE CONFIRMED: D1-independent deploy + indexed stale-run fix
 
 - Owner-approved PR #1583 merged as `7c871ff55e96fdb858c62e40243a7d582446db3e`, removing the D1 daily rows-read/rows-written deployment gate and deploying the bounded stale-run recovery query optimisation through the controlled release workflow.
