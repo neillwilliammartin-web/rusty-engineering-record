@@ -1,3 +1,14 @@
+## 2026-12-29T03:32:48.889Z — RELEASE BLOCKER FIX: reserve report stdout must remain JSON-only
+
+- Controlled release run `#779` stopped at `Verify remaining non-D1 Cloudflare Free reserves and current-production-version CPU`. The verifier output included diagnostic `[rusty-release]` lines on stdout before the JSON object, so the following `jq` parse failed with `Invalid numeric literal`.
+- The non-D1 reserve report itself showed Workers request headroom of 99,979, Workflow step projection of 2,352 against 3,000 daily, and one active Workflow with zero active instances. The CPU report showed 24 invocation groups/requests and p95 828.954 ms for the aggregate Worker invocation metric; this is not the scheduled Cron CPU measurement. The release stopped on output formatting, not a D1 allowance gate.
+- The failure occurred before any Worker version upload, staging, Workflow mutation or production promotion. All later upload/promote steps were skipped. Production remains Worker v486 / 100%, Cron `15,45 * * * *`.
+- Changed the seven `console.info` diagnostic calls in `scripts/verify-rusty-d1-free-reserve.mjs` to `console.error` so diagnostics go to stderr and the CLI JSON report remains clean on stdout. Added an offline regression asserting no `console.info` remains and stderr diagnostics are present.
+- No D1 rows were queried or changed by this fix; no Cloudflare calls, D1/KV operations, Worker uploads, live experiments, synthetic heartbeats, challenge replays or public Moltbook actions were performed during engineering.
+- The release marker now authorizes an immediate normal guarded retry after this parser fix. It does not waive or weaken any release gate.
+
+---
+
 ## 2026-12-29T03:27:15.573Z — HARDENING AUDIT: prove the remaining reserve helper is D1-free
 
 - Strengthened the release-workflow regression to inspect the exact `runCloudflareFreeReserveCheck` function and the account analytics query. It now asserts that the release-time non-D1 reserve helper contains no D1 usage endpoints or `rows_read`/`rows_written` fields.
