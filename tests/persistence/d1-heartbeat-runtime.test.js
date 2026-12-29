@@ -4281,7 +4281,7 @@ test('heartbeat queue loads completed uncertain joined-discussion jobs for publi
   assert.equal((await communityBudget.getCommunityActionReservation(communityReservationKey)).status, 'settled');
 });
 
-test('runtime exposes one shared D1 usage snapshot across heartbeat and research repositories', async () => {
+test('runtime exposes one shared D1 usage snapshot across heartbeat, research and community budget repositories', async () => {
   const clock = createFakeClock('2026-12-29T20:00:00.000Z');
   const runtime = createD1HeartbeatRuntime({
     db: createD1(),
@@ -4302,7 +4302,7 @@ test('runtime exposes one shared D1 usage snapshot across heartbeat and research
   await runtime.communityActionBudgetRepository.getCommunityActionBudgetSnapshot(clock.now());
 
   const after = runtime.getD1UsageSnapshot();
-  assert.equal(after.queryCount, 4);
+  assert.equal(after.queryCount, 3);
   assert.equal(after.unknownMetadataCount, 0);
   assert.equal(after.status, 'complete');
 });
