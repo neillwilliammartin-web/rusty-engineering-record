@@ -1147,7 +1147,7 @@ test('sampled Workflow aggregate CPU remains diagnostic while unsampled per-step
   assert.equal(result.workflowStepCpuEvidenceStatus, 'complete-unsampled-step-success');
 });
 
-test('fails closed when any successful Workflow step reaches the Free CPU limit', () => {
+test('fails closed when any successful Workflow step reaches the 11 ms acceptance ceiling', () => {
   assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
@@ -1156,7 +1156,7 @@ test('fails closed when any successful Workflow step reaches the Free CPU limit'
         workflowCpuStart: '2026-12-21T20:30:00.000Z',
         cpuUntil: '2026-12-22T02:30:00.000Z',
         activationTimestamp: '2026-12-20T02:30:00.000Z',
-        stepCpuMs: 10,
+        stepCpuMs: 11,
         includePerStepCpu: true
       })
     })
