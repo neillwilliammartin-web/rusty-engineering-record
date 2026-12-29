@@ -1,3 +1,15 @@
+## 2026-12-29T00:20:02.707Z UTC — post-validation audit: exact candidate gates green; owner merge required for release
+
+- Exact candidate source commit validated: `9c3db37c3fa85ad484d99a47c4e3c61601a3cfb2`.
+- Exact-head checks passed: Rusty Source CI run `52415325859` (targeted regressions, release workflow YAML/approval fixtures, full offline test suite, reproducible production build, production dry-run upload, isolated build, isolated D1/KV runtime dry-run); offline CPU profile run `52415325901`; first-pass writing run `52415325907`; offline challenge/verification regression run `52415325854`; fast PR feedback run `52415325899`.
+- Candidate remains PR #1552, branch `fix/profile-b-deferred-research-checkpoint-20261228-r1`, base `rusty-production-release-20261211`. No other open PR candidate is retained. No merge or production deployment performed by this session.
+- Read-only live preflight snapshot: Worker `rusty-moltbook-live` remains version `bd323fbe-0d2c-4c28-88b9-2953f914b311` at 100%; Cron remains `15,45 * * * *`; existing Workflow `rusty-research-workflow` remains resource `1d58ffe8-1579-4833-a57d-19ac3c3337d8` on version `fc029f29-e44c-497c-9581-9b57ac5cab26`. Workflow inventory showed 0 queued/running/unknown and 7 terminal errored instances (138 complete).
+- Exact error review: four errored instances on current Workflow version `fc029f29` (15:15, 18:15, 19:15 and 21:15 UTC) ended with `Workflow request-budget lane is exhausted: readback-recovery`; candidate corrects the reserve threshold from five to four while keeping the lane limit unchanged. Three older-version errors were Profile B permission guard (07:45), Worker subrequest limit (01:45) and heartbeat event-ID conflict (00:15); these are retained as historical evidence and are not claimed fixed by the current-version reserve change.
+- The controlled release workflow is owner-gated: only a push to `rusty-production-release-20261211` by `neillwilliammartin-web` can proceed. It reuses the existing Workflow resource, stages a legacy-safe Worker, then promotes the exact Workflow-enabled version after account-wide Free reserve, 96/96 Cron, CPU, quiet-window and active-instance gates. It performs no D1 migration/write and has no automatic rollback; emergency rollback remains manual. Do not attempt to merge through a non-owner automation identity.
+- No live heartbeat, Moltbook public write, challenge submission/replay, Worker/Workflow mutation, D1/KV write, secret/model/plan/resource-limit change, or Barry Onions action occurred.
+
+---
+
 ## 2026-12-29T00:15:28.933Z UTC — post-audit: legacy visibility helpers already aligned and covered
 
 - The pre-fix audit at `e1ec976e35cd895130b030a2d4ca95fd85305a64` identified two helper gaps. Review of the exact commit history confirmed both were already corrected in earlier candidate commits: `3f58d62fb8b13a7d0aa7f627c45c6bfd5d036919` and `d8bce35ac8c6aa7464d3c80cdfdc741ad8751f67`.
