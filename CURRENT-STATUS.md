@@ -1,3 +1,13 @@
+## 2026-12-29T22:13:50.536Z UTC — D1 candidate prompt-version mismatch fixed
+
+- Found D1 selector hard-coded v5 while shared policy current version is v6; retry eligibility was inverted for writing-quality-rejected candidates.
+- Fixed selector to bind shared `INITIAL_DISCUSSION_PROMPT_VERSION`; added SQLite/D1-adapter regression for v5 retry vs v6 terminal and updated the existing SQL parameter assertion.
+- Evidence: docs/evidence/2026-12-29-d1-candidate-prompt-version-alignment.md; latest PR head 8ba1f9d47538c6837b5cbdf55c6832208bfab573; read-back verified.
+- Code commit fdbfc9ff3693dbadcefc1ce41ea9f5480f21d860 passed targeted research/editorial tests, full offline suite, exact-commit proof, reproducible production build dry-runs and isolated builds. Offline verification, first-pass writing and candidate CPU profile passed. Fast PR feedback rerun queued after evidence-only commit.
+- No Cloudflare/D1/KV production calls, Worker/Workflow actions, Moltbook activity or deployment. PR #1587 remains open/draft/unmerged/undeployed.
+
+---
+
 ## 2026-12-29T22:10:40.206Z UTC — Candidate ordering-index adversarial benchmark
 
 - PR #1587 head: 471177a95ed2867b3e028d0347dde9434ee6870d. Evidence file: docs/evidence/2026-12-29-discussion-candidate-order-index-adversarial-benchmark.md; read-back verified.
