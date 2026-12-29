@@ -1,5 +1,13 @@
 
 
+## 2026-12-29T22:45:20Z UTC — next task: validate due-job LIMIT-before-reorder risk
+
+- Source review shows SQL applies LIMIT before the in-memory fresh-before-recovery sort. Existing test only checks a pair that both fit under limit. Older recovery rows could fill the SQL limit and exclude later fresh work in the same priority band.
+- Evidence recorded at `docs/evidence/2026-12-29-due-job-limit-ordering-risk.md`. This is a potential source-level correctness gap, not a production incident.
+- Add deterministic test with >limit older recoveries plus later fresh queued jobs; execute actual repository method. Then benchmark bounded alternatives. Do not remove SQL limit or weaken identity/GET-only safety without evidence.
+- Prior latest candidate CI on `8780a99c7a351f5f5da1c66693841b54384c7752`: 2,607 passed, 0 failed; all five workflows green. Latest docs-only commit `84a840de3526d10c5a3d68ec2b3c323ddb3bca70` requires normal PR workflow validation.
+
+
 ## 2026-12-29T22:44:15Z UTC — exact mixed-state due-job regression passed
 
 - Candidate head `8780a99c7a351f5f5da1c66693841b54384c7752`; code/test change is `eb3afcd5abe463a30434c48953200aad01c17629`, later commits docs-only.
