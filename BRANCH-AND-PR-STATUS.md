@@ -1,3 +1,12 @@
+## 2026-12-29T02:24:05Z — owner approval marker applied; preserve the protected workflow guard
+
+- Updated PR #1568's title to begin with the exact repository-required `[Owner-approved release lifecycle]` prefix. The PR author is the repository owner, and the user explicitly requested this release-lifecycle correction. The protected-workflow parity guard itself is unchanged.
+- Added a further offline regression proving that pending current-version CPU evidence does **not** bypass the full 96-of-96 historical natural Cron requirement. The earlier exact-head attempt had already passed 192/192 targeted regressions and release workflow YAML/approval fixtures before the missing title marker stopped Source CI; the full suite was skipped as designed.
+- The title edit alone does not trigger the repository's path-filtered PR workflows. This additional test-file commit triggers exact-head Source CI, fast feedback, first-pass writing and offline CPU profiling again. All results must be checked against the new final head.
+- No production state or live public activity changed.
+
+---
+
 ## 2026-12-29T02:23:06Z — protected-workflow check requires the explicit owner-approval marker
 
 - First PR #1568 exact-head Source CI run #52432580662 reached the protected-workflow parity guard and stopped because the PR title did not begin with the repository's required `[Owner-approved release lifecycle]` marker. The guard explicitly checks that the PR author is `neillwilliammartin-web` and that exact title prefix before accepting a change to `.github/workflows/deploy-live-release.yml`.
