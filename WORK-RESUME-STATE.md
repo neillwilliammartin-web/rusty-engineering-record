@@ -2631,3 +2631,12 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - The five residual D1 scan risks are now recorded explicitly: newest-10 visible-comment qualification, dynamic 72-hour discussion-candidate selection, broad held-job recovery, pending public-action submission markers, and pending usage-reservation recovery by job/bucket across UTC days. No unsafe early cap or index adopted.
 - Audited every `.first()` query in the three metered repositories. Current calls are single-row via primary/unique key, explicit LIMIT 1, aggregate shape or single-row RETURNING. The adapter's internal `.all()` materialises only one row or one aggregate row at current call sites; no source change required. Future `.first()` calls must remain demonstrably single-row. Evidence: `docs/evidence/2026-12-29-d1-first-metadata-adapter-callsite-audit.md`.
 - Phase 2 remains fail-closed: the D1 Insights endpoint is authoritative for account totals but has a delayed tail with no published maximum or ingestion watermark; the repository's offline evaluator is not wired to a live account feed. No Cloudflare call, D1/KV operation, Worker/Workflow operation, deployment, production diagnostic or public Moltbook action.
+
+
+## 2026-12-29T23:38:00Z UTC — remove migration-blocked RSS optimization from release candidate
+
+- Final release-workflow review found that `.github/workflows/deploy-live-release.yml` explicitly rejects any PR merge that changes files under `migrations/`; the gate requires separate migration review and must not be bypassed.
+- Removed the candidate-only RSS partial-index query and its index-dependent test from PR #1587, and deleted `migrations/0010_rusty_self_rss_context_index.sql`. The existing generic cached RSS query remains. Other validated research selector and D1 metering changes are unchanged.
+- This keeps the consolidated Worker candidate compatible with the existing no-production-D1-change release gate. It intentionally drops the optional RSS scan optimisation; its local SQLite benefit is not worth bypassing the migration gate.
+- Exact new source head awaits full CI, repeatable build/archive and isolated dry-runs. Do not merge or deploy until those checks pass and the controlled release workflow confirms its remaining live safeguards.
+- Phase 2 account-wide D1 governor remains a separate fail-closed design; it is not claimed as implemented by this Phase 1 candidate. No Cloudflare/D1/KV or Moltbook operation was performed during this edit.
