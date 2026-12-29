@@ -668,6 +668,7 @@ test('current release marker supersedes the midnight deferral and reserves D1 ro
   const currentMarker = releaseMarker.split('\n---\n', 1)[0];
   assert.match(currentMarker, /supersedes the earlier 03:01 UTC instruction to defer until the D1 daily reset/u);
   assert.match(currentMarker, /Do not wait for midnight/u);
-  assert.match(currentMarker, /does not gate deployment on daily rows read/written/u);
+  assert.ok(currentMarker.includes('does not gate deployment on daily rows read/written'),
+    'the current release marker must explicitly keep deployment independent of D1 row totals');
   assert.doesNotMatch(currentMarker, /DO NOT MERGE BEFORE/u);
 });
