@@ -139,6 +139,8 @@ test('Gate 15 repair-forward accepts only a window fully covered by exact verifi
   });
   assert.equal(result.instanceCount, 0);
   assert.equal(result.sampleCount, 0);
+  assert.equal(result.workflowCpuAggregateExact, false);
+  assert.equal(result.workflowCpuTotalMs, null);
   assert.equal(result.perStepCpuTargetMet, null);
   assert.equal(result.workflowCpuEvidenceUnavailableDueToVerifiedFailures, true);
   assert.equal(result.perStepCpuEvidenceStatus, 'unavailable-all-natural-instances-exact-verified-failures');
