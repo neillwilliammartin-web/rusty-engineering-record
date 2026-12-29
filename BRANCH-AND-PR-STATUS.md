@@ -1,3 +1,12 @@
+## 2026-12-29T22:08:49.534Z UTC — PR #1587 Workflow query-call-path evidence
+
+- Sole open PR: #1587, open/draft/unmerged/undeployed.
+- Branch: fix/rusty-d1-daily-pacing-20261229; exact head f221ed32c74469ff7a74ebe5a8b82364722d7890.
+- New evidence: docs/evidence/2026-12-29-research-workflow-query-call-path-audit.md. Workflow refreshes are retained because they observe durable changes and updated request budgets.
+- Candidate 72-hour range remains without hard row-count cap; no safe rewrite proven. Task 4 remains partial; no live D1 rows_read evidence.
+
+---
+
 ## 2026-12-29T22:07:21.698Z UTC — PR #1587 updated with research scan-bound evidence
 
 - Sole open PR: #1587, open/draft/mergeable/unmerged/undeployed.
