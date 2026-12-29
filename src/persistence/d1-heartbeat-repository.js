@@ -794,7 +794,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async listDueJobs(at,limit=100) {
       const timestamp=iso(at,'now'), bounded=positive(limit,'limit',500);
       const readbackReasonPlaceholders = READBACK_RECOVERY_HELD_JOB_REASONS.map(() => '?').join(',');
-      const result=await all(`SELECT job.payload_json,
+      const eligibleSql = `SELECT job.payload_json,
         EXISTS (
           SELECT 1 FROM rusty_runtime_records AS action_intent
           WHERE action_intent.record_type='action_intent'
@@ -907,13 +907,38 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         )
         AND (COALESCE(json_extract(job.payload_json,'$.kind'),'')<>'follow-agent' OR
           datetime(COALESCE(json_extract(job.payload_json,'$.payload.followingStateObservedAt'),job.scheduled_at,job.created_at),'+6 hours')>=datetime(?))
-        -- Keep SQL ordering aligned with the composite due index. The bounded result
-        -- is re-ordered in memory so fresh work precedes recovery within each priority band.
-        ORDER BY job.priority ASC,
-          COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,
-      ...READBACK_RECOVERY_HELD_JOB_REASONS,
-      timestamp,timestamp,timestamp,timestamp,timestamp,
-      bounded);
+      const recoveryReasonPlaceholders = RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',');
+      const recoveryPredicate = `(
+        EXISTS (
+          SELECT 1 FROM rusty_runtime_records AS recovery_intent
+          WHERE recovery_intent.record_type='action_intent'
+            AND recovery_intent.parent_id=job.record_id
+        )
+        OR json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery'
+        OR json_extract(job.payload_json,'$.reason') IN (${recoveryReasonPlaceholders})
+      )`;
+      const dueOrder = `ORDER BY job.priority ASC,
+        COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`;
+      const commonValues = [
+        ...READBACK_RECOVERY_HELD_JOB_REASONS,
+        timestamp,timestamp,timestamp,timestamp,timestamp
+      ];
+      // Select fresh work first, using the existing composite due index. Only
+      // query the recovery lane when fresh work cannot fill the requested limit.
+      // This prevents SQL LIMIT from hiding fresh jobs behind an older recovery
+      // backlog while keeping each lane independently bounded.
+      const freshRows = await all(
+        `${eligibleSql} AND NOT ${recoveryPredicate} ${dueOrder}`,
+        ...commonValues, ...RECOVERABLE_HELD_JOB_REASONS, bounded
+      );
+      let result = freshRows;
+      if (freshRows.length < bounded) {
+        const recoveryRows = await all(
+          `${eligibleSql} AND ${recoveryPredicate} ${dueOrder}`,
+          ...commonValues, ...RECOVERABLE_HELD_JOB_REASONS, bounded - freshRows.length
+        );
+        result = [...freshRows, ...recoveryRows];
+      }
       const jobs = result.map(row => {
         const job = parse(row);
         const hasActionIntent = row.has_action_intent === true || Number(row.has_action_intent) === 1;
