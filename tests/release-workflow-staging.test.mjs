@@ -136,7 +136,7 @@ test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workfl
 });
 
 test('D1 daily row allowance is not a deployment gate; remaining Free reserves and CPU are checked before staging', () => {
-  const accountReserve = stepIndex('Verify remaining Cloudflare Free reserves and current-production-version CPU');
+  const accountReserve = stepIndex('Verify remaining non-D1 Cloudflare Free reserves and current-production-version CPU');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
   const verifyTraffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const released = stepIndex('Record production deployment as RELEASED');
@@ -160,7 +160,7 @@ test('D1 daily row allowance is not a deployment gate; remaining Free reserves a
 });
 
 test('allows repair-forward release when current-version CPU is explicitly pending before the first natural slot', () => {
-  const reserve = stepIndex('Verify remaining Cloudflare Free reserves and current-production-version CPU');
+  const reserve = stepIndex('Verify remaining non-D1 Cloudflare Free reserves and current-production-version CPU');
   const upload = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
   const reserveBlock = releaseWorkflow.slice(reserve, upload);
 
@@ -497,7 +497,7 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
 
 
 test('pre-deployment reserve check does not treat Workflow resource creation as activation', () => {
-  const reserve = stepIndex('Verify remaining Cloudflare Free reserves and current-production-version CPU');
+  const reserve = stepIndex('Verify remaining non-D1 Cloudflare Free reserves and current-production-version CPU');
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
   const traffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const released = stepIndex('Record production deployment as RELEASED');
@@ -517,7 +517,7 @@ test('pre-deployment reserve check does not treat Workflow resource creation as 
 });
 
 test('current production CPU gate uses the latest deployment and rejects split traffic', () => {
-  const reserve = stepIndex('Verify remaining Cloudflare Free reserves and current-production-version CPU');
+  const reserve = stepIndex('Verify remaining non-D1 Cloudflare Free reserves and current-production-version CPU');
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
   const block = releaseWorkflow.slice(reserve, authorised);
 
