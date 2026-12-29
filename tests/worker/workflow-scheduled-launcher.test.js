@@ -54,9 +54,9 @@ test('Workflow-required Cron path exercises the production-default D1 preflight 
             order.push('d1-bind');
             bindings.push(values);
             return {
-              async first() {
+              async all() {
                 order.push('d1-first');
-                return { payload_json: JSON.stringify({ mode: 'online', version: 7 }) };
+                return { results: [{ payload_json: JSON.stringify({ mode: 'online', version: 7 }) }], meta: { rows_read: 1, rows_written: 0 } };
               }
             };
           }
