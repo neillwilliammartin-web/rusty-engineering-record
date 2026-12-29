@@ -1063,6 +1063,7 @@ test('accepts the 10.780 ms natural Cron reading under the below-11-ms threshold
   assert.equal(result.scheduledCpuP95Ms, 10.78);
   assert.equal(result.scheduledCpuMaxMs, 10.78);
   assert.equal(result.scheduledCpuTargetMet, true);
+  assert.equal(result.scheduledCpuEvidenceStatus, 'measured');
 });
 
 test('fails closed when an active Workflow launcher CPU sample reaches the 11 ms acceptance ceiling', () => {
