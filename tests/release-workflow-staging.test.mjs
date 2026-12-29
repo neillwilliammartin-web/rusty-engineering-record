@@ -665,9 +665,9 @@ test('final Workflow inventory jq filter parses and rejects active instances', (
 
 
 test('current release marker supersedes the midnight deferral and reserves D1 rows for live Rusty work', () => {
-  const currentMarker = releaseMarker.split('\\n---\\n', 1)[0];
+  const currentMarker = releaseMarker.split('\n---\n', 1)[0];
   assert.match(currentMarker, /supersedes the earlier 03:01 UTC instruction to defer until the D1 daily reset/u);
   assert.match(currentMarker, /Do not wait for midnight/u);
-  assert.match(currentMarker, /not gated by Rusty's live D1 row consumption/u);
+  assert.match(currentMarker, /does not gate deployment on daily rows read/written/u);
   assert.doesNotMatch(currentMarker, /DO NOT MERGE BEFORE/u);
 });
