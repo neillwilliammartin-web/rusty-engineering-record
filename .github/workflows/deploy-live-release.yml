@@ -383,7 +383,7 @@ jobs:
           echo "Current production Worker version: $active_version_id"
           echo "Current production deployment time: $active_deployment_created_on"
           RUSTY_WORKFLOW_ACTIVATED_AT="$active_deployment_created_on" node scripts/verify-rusty-cloudflare-free-reserve.mjs
-          echo "Account-wide Free reserves and 96/96 natural Cron completeness verified. Strict below-10-ms Cron p95 and maximum, plus available Workflow per-step p95 and maximum, apply from the exact current 100%-traffic deployment timestamp; older versions remain retained as audit baseline only."
+          echo "Account-wide Free reserves and 96/96 natural Cron completeness verified. Strict below-11-ms Cron p95 and maximum, plus available Workflow per-step p95 and maximum, apply from the exact current 100%-traffic deployment timestamp; older versions remain retained as audit baseline only."
 
       - name: Confirm the whole exact candidate is authorised for promotion
         shell: bash
