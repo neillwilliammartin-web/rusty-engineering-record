@@ -1,3 +1,14 @@
+## 2026-12-29T03:13:36.879Z — POST-CHANGE AUDIT: release no longer checks Rusty's live D1 row allowance
+
+- Updated `.github/workflows/deploy-live-release.yml` to remove the standalone D1 Insights/database-usage preflight and renamed the remaining gate to make clear it checks only non-D1 Cloudflare Free resources and current-production CPU.
+- The release still performs no D1 row reads, writes or migrations. Its existing non-D1 resource/CPU, Workflow, natural Cron, idle, serialization, immutable-artifact, staging, binding, Cron and 100%-traffic safeguards remain.
+- Updated `tests/release-workflow-staging.test.mjs` to assert that the D1 usage endpoints and D1 usage-verifier invocation are absent while the non-D1 reserve/CPU guard remains before staging.
+- Workflow change commit: `a8b21ef36ebe22a6237bb1944540a3aec585bcd1`. Regression-test change commit: `71733bb090932bf70484616abebceb6e6523bbcc`. The exact candidate head is being revalidated; passing results from an earlier head do not carry forward.
+- No Cloudflare call, deployment, Worker upload, live test, synthetic heartbeat, challenge replay, public Moltbook action, D1/KV operation, migration, threshold/plan/quota change or automatic rollback occurred.
+- The stale-run recovery SQL optimisation remains a separate runtime change. Its offline query-plan and semantic regressions do not prove the full-day D1 allowance will last 24 hours; only normal natural production activity after a guarded deployment can establish that.
+
+---
+
 ## 2026-12-29T03:12:19.714Z — OWNER CLARIFICATION: D1 live allowance must not gate deployments
 
 - The owner has explicitly directed that production deployments must be available whenever requested, and Rusty's Cloudflare Free D1 row allowance must be reserved for genuine live Moltbook work.
