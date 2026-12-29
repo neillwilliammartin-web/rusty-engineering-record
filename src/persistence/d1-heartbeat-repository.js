@@ -931,14 +931,25 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         `${eligibleSql} AND NOT ${recoveryPredicate} ${dueOrder}`,
         ...commonValues, ...RECOVERABLE_HELD_JOB_REASONS, bounded
       );
-      let result = freshRows;
+      let recoveryRows = [];
       if (freshRows.length < bounded) {
-        const recoveryRows = await all(
+        // All fresh candidates fit. Fill only the remaining slots from recovery.
+        recoveryRows = await all(
           `${eligibleSql} AND ${recoveryPredicate} ${dueOrder}`,
           ...commonValues, ...RECOVERABLE_HELD_JOB_REASONS, bounded - freshRows.length
         );
-        result = [...freshRows, ...recoveryRows];
+      } else {
+        // Fresh work is full, but a higher-priority recovery must still outrank
+        // lower-priority fresh work. Same-priority fresh remains ahead of recovery.
+        const lastFreshPriority = Number(freshRows[freshRows.length - 1]?.priority);
+        if (lastFreshPriority > 1) {
+          recoveryRows = await all(
+            `${eligibleSql} AND ${recoveryPredicate} AND job.priority < ? ${dueOrder}`,
+            ...commonValues, ...RECOVERABLE_HELD_JOB_REASONS, lastFreshPriority, bounded
+          );
+        }
       }
+      const result = [...freshRows, ...recoveryRows];
       const jobs = result.map(row => {
         const job = parse(row);
         const hasActionIntent = row.has_action_intent === true || Number(row.has_action_intent) === 1;
