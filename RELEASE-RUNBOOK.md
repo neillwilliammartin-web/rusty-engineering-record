@@ -1,3 +1,13 @@
+## 2026-12-29T00:05:27.428Z UTC — pre-fix audit: distinguish accepted challenge from uncertain/unlisted action
+
+- PR #1552 current head before correction: `b1292e1ff613f8af56d6a1bf1b7df055e5a43f14`. Offline CPU profile run `52413692638` on source commit `13bb07d1dad98d78f345d17807317c390d3afd37` completed the 120 reporting tests with 117 pass / 3 fail; challenge fixture and writing checks passed.
+- Two failures at `tests/unit/heartbeat-reporting.test.js:1227` and `:1323` show the badge diagnostic must not count an action whose public result is uncertain, or an API-only record that lacks exact rendered listing. Those are held/unconfirmed, not visible badge-pending actions.
+- Third failure at `:1627` is internally inconsistent: it asserts `commentActionsNotVerified === 0` but immediately expects the formatted report to say `comment actions not verified: 1`. Its event is a `public-action-attempted` with `verificationStatus: verified` (challenge accepted) but no public badge readback. The report should count this as badge/readback-pending diagnostic (1), while still not counting it as publicly visible/confirmed and retaining FAIL because public readback is uncertain. Align the numeric assertion to the already-expected formatted output.
+- Correct metric definition: count attempted comment/reply actions without complete rendered badge proof only when there is exact public listing OR the Moltbook challenge/submission was explicitly accepted (`verificationStatus === 'verified'` or resolution `visible`). Exclude uncertain held actions and API-only pseudo-verification. Keep publication counters dependent only on exact public listing; this diagnostic must not affect PASS/FAIL or publication status.
+- No production Worker/Workflow/Cron, D1/KV, public Moltbook action, secret, model, budget, live heartbeat, challenge, merge or deployment changed. PR remains draft. Next patch is limited to the metric predicate and contradictory test assertion, followed by full exact-head validation.
+
+---
+
 ## 2026-12-29T00:04:52.862Z UTC — post-fix audit: unlisted passed submission retains badge diagnostic without challenge failure
 
 - Test correction committed at `08a60ff9a495e561980f50b8089f39cdc286c47c` following pre-fix audit `45b5367a54dcedb332dee99d3aa6f441a742ccbd`.
