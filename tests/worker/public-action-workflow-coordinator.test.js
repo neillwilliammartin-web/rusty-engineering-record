@@ -422,7 +422,9 @@ test('Workflow public-action preparation reconciles an expired heartbeat lease b
     released: true,
     reason: null,
     reconciledActionCount: 1,
-    heldActionCount: 1
+    heldActionCount: 1,
+    abandonedPrePublicationPostCount: 0,
+    inspectionBlockers: null
   });
   assert.equal(result.heartbeatState.activeRun, null);
   assert.equal(result.publicWrites, 0);
@@ -555,7 +557,9 @@ test('Workflow public-action preparation fails closed when stale-run recovery is
     released: false,
     reason: 'recovery-unavailable',
     reconciledActionCount: 0,
-    heldActionCount: 0
+    heldActionCount: 0,
+    abandonedPrePublicationPostCount: 0,
+    inspectionBlockers: null
   });
   assert.equal(result.publicWrites, 0);
   assert.equal(result.readbackOnlyRecovery, true);

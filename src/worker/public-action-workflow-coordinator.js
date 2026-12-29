@@ -529,13 +529,33 @@ export async function runPublicActionPreparationStep({
           subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
         };
       }
+      const recoveryInspection = recovery?.inspection && typeof recovery.inspection === 'object'
+        ? recovery.inspection : null;
+      const runningJobs = Array.isArray(recoveryInspection?.runningJobs)
+        ? recoveryInspection.runningJobs : null;
       const recoverySummary = Object.freeze({
         released: recovery?.released === true,
         reason: typeof recovery?.reason === 'string' ? recovery.reason.slice(0, 80) : null,
         reconciledActionCount: Array.isArray(recovery?.reconciledActions)
           ? recovery.reconciledActions.length : 0,
         heldActionCount: Array.isArray(recovery?.heldActions)
-          ? recovery.heldActions.length : 0
+          ? recovery.heldActions.length : 0,
+        abandonedPrePublicationPostCount: Array.isArray(recovery?.abandonedPrePublicationPosts)
+          ? recovery.abandonedPrePublicationPosts.length : 0,
+        inspectionBlockers: recoveryInspection ? Object.freeze({
+          runningJobs: runningJobs?.length ?? null,
+          runningJobKinds: runningJobs
+            ? [...new Set(runningJobs.map(job => job?.kind).filter(value => typeof value === 'string'))].sort()
+            : null,
+          unresolvedActions: Array.isArray(recoveryInspection.unresolvedActions)
+            ? recoveryInspection.unresolvedActions.length : null,
+          pendingUsageReservations: Array.isArray(recoveryInspection.pendingReservations)
+            ? recoveryInspection.pendingReservations.length : null,
+          pendingCommunityReservations: Array.isArray(recoveryInspection.pendingCommunityReservations)
+            ? recoveryInspection.pendingCommunityReservations.length : null,
+          orphanedCommunityReservations: Array.isArray(recoveryInspection.orphanedCommunityReservations)
+            ? recoveryInspection.orphanedCommunityReservations.length : null
+        }) : null
       });
       if (recovery?.released !== true) {
         return {

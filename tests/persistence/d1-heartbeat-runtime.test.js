@@ -939,6 +939,80 @@ test('scheduled steps settle orphaned AI reservations before releasing a stale l
   assert.equal(platform.writes.length, 0);
 });
 
+test('stale pre-publication post drafts are abandoned and their AI reservation is settled without a public write', async () => {
+  const clock = createFakeClock('2026-12-14T03:00:00.000Z');
+  const platform = createFakePlatform();
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(), limits: limits(), clock, platform
+  });
+  await runtime.repository.acquireHeartbeatLease('stale-post-draft-run', clock.now(), 60000);
+  const job = createJob({
+    id: 'stale-post-draft-before-intent',
+    idempotencyKey: 'stale-post-draft-before-intent-key',
+    priority: 1,
+    reason: 'interrupted post draft',
+    kind: 'post',
+    sourceId: 'post-slot-stale-draft',
+    payload: { postSlotKey: 'post-slot-stale-draft', text: 'Draft not submitted' },
+    createdAt: clock.now(),
+    scheduledAt: clock.now()
+  });
+  await runtime.repository.saveJob(job);
+  const reservation = await runtime.repository.reserveUsage('aiNeurons', 151, job.id, clock.now());
+  assert.equal(reservation.ok, true);
+  assert.equal(await runtime.repository.updateJob({ ...job, state: 'running' }), true);
+  clock.advanceBy(120000);
+
+  const recovered = await runtime.recoverStaleRun(clock.now());
+
+  assert.equal(recovered.released, true, JSON.stringify(recovered.inspection));
+  assert.deepEqual(recovered.abandonedPrePublicationPosts, [job.id]);
+  const held = await runtime.repository.getJob(job.id);
+  assert.equal(held.state, 'held');
+  assert.equal(held.reason, 'stale-post-draft-abandoned-before-public-action');
+  assert.equal(await runtime.repository.getPublicActionIntent(job.id), null);
+  assert.equal(await runtime.repository.getPublicOutcome(job.id), null);
+  const budget = await runtime.repository.getBudgetSnapshot('aiNeurons', clock.now());
+  assert.equal(budget.pending, 0);
+  assert.equal(budget.used, 151);
+  assert.equal((await runtime.repository.getHeartbeatState()).activeRun, null);
+  assert.equal(platform.writes.length, 0);
+});
+
+test('stale pre-publication post with a non-AI reservation keeps the lease held', async () => {
+  const clock = createFakeClock('2026-12-14T04:00:00.000Z');
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(), limits: limits(), clock, platform: createFakePlatform()
+  });
+  await runtime.repository.acquireHeartbeatLease('stale-post-non-ai-reservation', clock.now(), 60000);
+  const job = createJob({
+    id: 'stale-post-non-ai-reservation-job',
+    idempotencyKey: 'stale-post-non-ai-reservation-key',
+    priority: 1,
+    reason: 'interrupted post draft',
+    kind: 'post',
+    sourceId: 'post-slot-non-ai-reservation',
+    payload: { postSlotKey: 'post-slot-non-ai-reservation' },
+    createdAt: clock.now(),
+    scheduledAt: clock.now()
+  });
+  await runtime.repository.saveJob(job);
+  const reservation = await runtime.repository.reserveUsage('ordinaryComments', 1, job.id, clock.now());
+  assert.equal(reservation.ok, true);
+  assert.equal(await runtime.repository.updateJob({ ...job, state: 'running' }), true);
+  clock.advanceBy(120000);
+
+  const recovered = await runtime.recoverStaleRun(clock.now());
+
+  assert.equal(recovered.released, false);
+  assert.equal(recovered.reason, 'stale-run-has-unresolved-work');
+  assert.deepEqual(recovered.abandonedPrePublicationPosts, []);
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'running');
+  const budget = await runtime.repository.getBudgetSnapshot('ordinaryComments', clock.now());
+  assert.equal(budget.pending, 1);
+  assert.equal((await runtime.repository.getHeartbeatState()).activeRun.runId, 'stale-post-non-ai-reservation');
+});
+
 test('pending resource or community reservations prevent stale lease release', async () => {
   const clock = createFakeClock('2026-12-07T12:00:00.000Z');
   const runtime = createD1HeartbeatRuntime({

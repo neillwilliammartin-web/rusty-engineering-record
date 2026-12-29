@@ -625,6 +625,48 @@ export function createD1HeartbeatRuntime({
       const actionIntentJobIdSet = new Set(
         inspection.staleRun.actions.filter(action => action.intent).map(action => action.jobId)
       );
+
+      // A post draft can be interrupted before its public-action intent is
+      // saved. In that state the POST is impossible by contract, but the
+      // running job and its AI reservation would otherwise pin the old lease.
+      // Abandon only an exact running post with no intent and no outcome;
+      // unknown lookups or any non-AI reservation remain hard blockers.
+      const abandonedPrePublicationPosts = [];
+      for (const job of inspection.staleRun.runningJobs ?? []) {
+        if (job?.kind !== 'post' || job.state !== 'running' ||
+            typeof job.id !== 'string' || !job.id.trim() ||
+            actionIntentJobIdSet.has(job.id)) continue;
+        if (typeof repository.getPublicActionIntent !== 'function' ||
+            typeof repository.getPublicOutcome !== 'function') continue;
+        let savedIntent;
+        let savedOutcome;
+        try {
+          savedIntent = await repository.getPublicActionIntent(job.id);
+          savedOutcome = await repository.getPublicOutcome(job.id);
+        } catch (error) {
+          if (isD1DailyResourceLimitError(error)) throw error;
+          continue;
+        }
+        if (savedIntent !== null || savedOutcome !== null) continue;
+        const ownedReservations = (inspection.staleRun.pendingReservations ?? [])
+          .filter(reservation => reservation?.job_id === job.id);
+        if (ownedReservations.some(reservation => reservation.bucket !== 'aiNeurons')) continue;
+        for (const reservation of ownedReservations) {
+          if (!Number.isFinite(reservation.estimate)) {
+            throw new Error('stale-post-ai-usage-estimate-unavailable');
+          }
+          await repository.settleUsage(reservation.id, reservation.estimate, { usageSource: 'estimated' });
+        }
+        const held = transitionJob(job, 'held', {
+          reason: 'stale-post-draft-abandoned-before-public-action',
+          nextAttemptAt: null
+        });
+        if (await repository.updateJob(held) !== true) {
+          throw new Error('stale-post-draft-abandonment-not-confirmed');
+        }
+        abandonedPrePublicationPosts.push(job.id);
+      }
+
       for (const reservation of inspection.staleRun.pendingReservations) {
         const ownerId = String(reservation.job_id ?? '');
         // Only accounted AI calls can be orphaned without a public action
@@ -642,7 +684,13 @@ export function createD1HeartbeatRuntime({
       }
       const released = await repository.releaseStaleLeaseAfterInspection(inspection.runId,at);
       const finalInspection = await this.inspectRecovery(at);
-      return {...released,reconciledActions,heldActions,inspection:finalInspection.staleRun ?? finalInspection};
+      return {
+        ...released,
+        reconciledActions,
+        heldActions,
+        abandonedPrePublicationPosts,
+        inspection: finalInspection.staleRun ?? finalInspection
+      };
     },
     async run(input = {}) {
       const now = clock.now();

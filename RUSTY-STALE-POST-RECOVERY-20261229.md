@@ -37,3 +37,11 @@ The current recovery summary also omits the final inspection's blocker counts. T
 ### Release decision
 
 This is an offline source/test candidate only. No production database read/write, public action, Worker/Workflow/Cron change, secret change, quota change, or deployment has been performed. Merge and deploy only after exact-head CI and the normal guarded release workflow pass every existing gate. The 01:45 evidence remains pre-v486 and must not be represented as proof of v486 behaviour.
+
+## 2026-12-29T02:02Z — patch implementation
+
+- Added a narrow recovery path for a stale `running` post job only when both the saved public-action intent and saved public outcome are confirmed absent. This is pre-publication work; no submission marker can be created before the intent under the existing runtime contract.
+- The path settles only existing `aiNeurons` reservations at their recorded estimates, then marks the abandoned draft terminally held. Any non-AI reservation, missing estimate, missing repository method, failed lookup, saved intent or saved outcome leaves the job untouched and the lease blocked.
+- The recovery result now reports the count of abandoned pre-publication post drafts and privacy-safe final blocker counts/kinds (no IDs, draft text or secrets).
+- Added offline regressions for successful safe abandonment and for a non-AI reservation remaining a hard blocker. Updated Workflow summary assertions.
+- This is still an offline candidate. Exact-head CI, release gates and the next genuine natural heartbeat remain required.

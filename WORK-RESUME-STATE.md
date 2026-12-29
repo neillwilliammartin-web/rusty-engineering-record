@@ -2207,3 +2207,13 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - **Validation:** earlier PR #1552 head run had 5 failures in heartbeat-reporting assertions. The current fixes have been applied; exact-head workflow results still need to be checked. No merge/deploy.
 - **Next:** inspect latest PR #1552 workflow run results; repair only remaining evidence-backed test failures in this same branch; then run full offline suite, fast PR checks, first-pass writing, CPU profile, reproducible build and isolated binding dry-runs. Only then consider owner merge and controlled release gates.
 
+
+
+## 2026-12-29T02:02:19Z UTC — stale-run recovery repair candidate
+
+- Pre-change evidence: genuine 01:45 Profile B Workflow `rusty-online-20261229014500000` completed with holds on old Worker version `8670d0b1-3bd1-4166-9dad-43def9dc920f`. Cron CPU was 4 ms; no public write occurred. Stale recovery reported two held actions but omitted the final inspection blocker counts.
+- Notification page/cursor processing completed. The post queue had 29 remaining items and returned `more-pending`; notification reply selection returned empty. Two reported reply-work items came from the pending-notification count, not from two selected reply jobs. Profile B's OpenAI News RSS item was safely checkpointed as deferred after its allowed research budget was used; no limits were raised.
+- Candidate branch: `fix/stale-post-recovery-20261229-r1`, based on production branch head `9715142a1796013b938a99eb561a9a49958454e8`.
+- Offline patch: safely abandon only stale running post drafts with confirmed absence of both public-action intent and outcome; settle only recorded AI Neurons usage estimates; preserve every non-AI/unknown reservation as a hard blocker. No public POST, no draft retry, no migration.
+- Added privacy-safe blocker counts to the stale recovery Workflow result, plus regressions for safe abandonment and fail-closed non-AI reservation handling.
+- Current candidate patch commit and exact-head checks are pending. Do not merge or deploy until all existing required checks and guarded release gates pass. Production remains Worker v486 at 100%; no production state changed by this patch.
