@@ -128,3 +128,8 @@ No Cloudflare/D1/KV, Worker/Workflow, production or Moltbook activity occurred.
 ## Scope clarification
 
 This branch-split benchmark is specifically for `listOpenJobs` (the research-cycle/fallback selector). It is **not** a benchmark of the primary heartbeat `listDueJobs` query. Do not apply its VM-step results to `listDueJobs`; that query has a different held-recovery predicate with bound reason parameters and requires its own exact-query evidence. The branch-split candidate described here remains unadopted because of its local index write-cost trade-off.
+
+
+## Partial-index predicate clarification
+
+The held partial index in this benchmark was defined against the **three literal reason values and four literal kinds in the `listOpenJobs` WHERE clause**. The separate 17-value `RECOVERABLE_HELD_JOB_REASONS` list remains bound only in the global `ORDER BY CASE` classification. The benchmark's forced plan succeeded with that exact source shape. A different partial-index predicate based on the 17 bound ordering values is not implied by the WHERE clause and must not be treated as equivalent. The query still has to be rechecked against the exact branch head before any future source/migration use.
