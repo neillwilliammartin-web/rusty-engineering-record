@@ -1,3 +1,15 @@
+## 2026-12-29T03:16:28Z UTC — SAFE RELEASE DEFERRAL: stale-run D1 read optimization
+
+**DO NOT MERGE BEFORE 2026-12-30T00:00:00Z UTC.** The previous guarded release failed the mandatory account-wide D1 reserve gate at 4,796,986 rows read / 1,207 rows written, above the unchanged protected working ceilings of 3,750,000 reads / 75,000 writes. After the natural UTC reset, recheck account-wide D1 Insights and the database inventory using read-only control-plane endpoints. Merge only if both usage totals are strictly below the same ceilings and all other reserve checks pass; otherwise defer again.
+
+This clean candidate changes only the stale-run terminal-owner and bounded-owner SQL join order to use the existing `idx_rusty_runtime_parent` index. It adds no D1 index or migration. Local SQLite regressions verify the query plan and preserve current-run terminal uncertain blockers, historical exclusions and already-read-back exclusions. The pending-submission selector is unchanged because D1 Insights showed only 598 rows read across two executions.
+
+The mandatory `Require trustworthy account-wide D1 usage and preserve the Free daily reserve` release gate remains unchanged and must pass. The normal controlled release must independently pass exact-source CI, first-pass writing, offline CPU profile, immutable artifact/proof, reproducible build, Cloudflare Free reserve, 96/96 natural Cron, current-version CPU, exact Workflow inventory/error reconciliation, no-write/migration checks, idle guard, staging, binding, unchanged Cron and final 100% traffic verification. Any failed/incomplete gate stops before promotion.
+
+Production remains Worker v486 / 100%, Cron `15,45 * * * *`. No candidate upload, staging, D1/KV write/migration, Workflow/Cron mutation, public Moltbook action, synthetic/manual heartbeat, challenge replay, secret/model/plan/budget/resource-limit change or automatic rollback occurred. £0, Cloudflare Free, Gemma 4 26B and manual-only emergency rollback remain unchanged.
+
+---
+
 ## 2026-12-29T02:54:00Z — owner-merged controlled release trigger for bounded Workflow inventory snapshot reconciliation
 
 - PR #1574 was squash-merged at exact release commit `ed072a5d24fe0bcc6508d41c08bdea06e3cac300`; exact tested PR head `8047eff013f4f410e8a40b350a98b1fa1a9452df`. Exact-head Source CI/full offline suite, fast PR feedback, first-pass writing regression and offline CPU profile all passed.
