@@ -2290,7 +2290,9 @@ test('stale-run intent recovery probes the parent index from bounded owners inst
   assert.ok(parentLookups.length >= 2,
     `both bounded owner lookups must use the parent index:\n${details.join('\n')}`);
   assert.equal(details.some(detail =>
-    /SEARCH intent USING INDEX (?:idx_rusty_runtime_parent|idx_rusty_runtime_type_created_id) \\(record_type=\\?\\)$/u.test(detail)
+    (detail.includes('SEARCH intent USING INDEX idx_rusty_runtime_parent') ||
+      detail.includes('SEARCH intent USING INDEX idx_rusty_runtime_type_created_id')) &&
+    detail.endsWith('(record_type=?)')
   ), false, `no full action_intent index scan is allowed:\n${details.join('\n')}`);
   assert.ok(details.some(detail => detail.includes('SCAN action_owners')),
     `the bounded owner set must drive the outer lookup:\n${details.join('\n')}`);
