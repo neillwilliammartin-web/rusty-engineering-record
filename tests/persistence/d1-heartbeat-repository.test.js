@@ -231,6 +231,31 @@ test('due-job limit cannot let an older recovery backlog starve newer fresh work
   );
 });
 
+test('due-job fresh-first lanes retain higher-priority recovery work', async () => {
+  const { repository } = fixture();
+  const highPriorityRecovery = createJob({
+    ...job('priority-one-recovery', 'ordinary-comment', 1),
+    state: 'held',
+    reason: 'public-readback-not-confirmed',
+    nextAttemptAt: null,
+    scheduledAt: '2026-12-07T08:00:00.000Z',
+    createdAt: '2026-12-07T08:00:00.000Z'
+  });
+  const lowerPriorityFresh = createJob({
+    ...job('priority-two-fresh', 'ordinary-comment', 2),
+    state: 'queued',
+    reason: 'new-community-comment',
+    scheduledAt: '2026-12-07T11:00:00.000Z',
+    createdAt: '2026-12-07T11:00:00.000Z'
+  });
+  await repository.saveJob(highPriorityRecovery);
+  await repository.saveJob(lowerPriorityFresh);
+
+  const due = await repository.listDueJobs('2026-12-07T12:00:00.000Z', 1);
+  assert.deepEqual(due.map(item => item.id), [highPriorityRecovery.id],
+    'priority must remain the primary ordering key across the fresh and recovery lanes');
+});
+
 test('due-job ordering puts fresh work before same-priority saved-intent recovery', async () => {
   const { repository } = fixture();
   const recovery = createJob({
