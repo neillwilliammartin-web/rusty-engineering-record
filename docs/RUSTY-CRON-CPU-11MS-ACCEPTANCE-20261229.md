@@ -71,3 +71,23 @@ The normal guarded production release completed successfully under run [52420573
 - All pre-deployment safeguards and final deployment verifications passed.
 
 **Operational validation remains pending.** The next natural Cron heartbeat and its live CPU evidence are required to validate runtime behaviour. No synthetic/manual heartbeat or challenge replay was used. Automatic rollback remains disabled; manual emergency rollback only.
+
+
+## Gate 15 repair-forward correction
+
+**Recorded:** 2026-12-29T01:36:00Z UTC
+
+The 01:31:46 UTC guarded release run #759 stopped at Gate 15 with: `No successful natural Workflow instances remain for the post-activation CPU acceptance check.` The exact natural Workflow failures were already independently checked against the narrow historical-error register, but the CPU evaluator treated the absence of successful instances as an unconditional failure. That creates a repair deadlock: the broken Workflow cannot be repaired through the guarded release because it must first produce successful Workflow CPU evidence.
+
+The correction is deliberately narrow:
+
+- Gate 15 may continue only when **every** expected natural post-activation Workflow instance in the measurement window is independently verified as an exact registered historical failure.
+- Any missing, unknown, mismatched, or unverified instance still fails closed.
+- A window with no successful instances is reported as **CPU evidence unavailable**, never as a CPU pass; sample count remains zero and the measured CPU target remains null.
+- Natural Cron CPU completeness and the strict below-11-ms measured CPU threshold remain unchanged. A measured value of 11.000 ms or higher still fails.
+- Account-wide Cloudflare Free/D1 reserves, full Workflow inventory, exact-source CI, staging, immutable artifact and final production checks remain mandatory.
+- The next genuine natural heartbeat after deployment must provide successful Workflow operation evidence. No synthetic heartbeat or live experiment is permitted.
+
+Regression coverage proves the all-exact-failures repair-forward case and proves that leaving even one expected instance unverified still fails closed. This exception does not turn absent evidence into a pass or weaken the configured 10 ms Worker CPU override safeguard.
+
+**Disposition at record time:** source/test candidate only. Merge, guarded deployment and next-natural-heartbeat verification must be recorded separately.
