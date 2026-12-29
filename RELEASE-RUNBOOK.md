@@ -1,3 +1,11 @@
+## 2026-12-29T02:49:24Z — TEST FIX AUDIT: exercise the post-activation retry branch
+
+- Review of the new regression fixture found it had not supplied the explicit Worker activation timestamp, so it would exercise the pre-activation fail-closed path rather than the production post-activation reconciliation branch.
+- Corrected both the transient-race and persistent-mismatch test invocations to pass an exact activation timestamp. The intended production branch is now directly exercised; no production code or live resource changed in this test-fixture correction.
+- Exact-head checks remain pending.
+
+---
+
 ## 2026-12-29T02:49:02Z — POST-CHANGE AUDIT: bounded read-only Workflow snapshot reconciliation added
 
 - Updated `scripts/verify-rusty-d1-free-reserve.mjs` on the single repair branch to retry only the exact post-activation error where aggregate active Workflow counts disagree with the complete detailed natural-instance list.
