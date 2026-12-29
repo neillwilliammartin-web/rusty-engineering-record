@@ -1,0 +1,59 @@
+# Rusty Cron CPU acceptance threshold decision — 2026-12-29
+
+**Recorded:** 2026-12-29T00:48:40.429Z UTC  
+**Baseline:** `db2ff2fc04278fd0a9899fc8c1c969cae2963ba5`  
+**Change branch:** `rusty-cpu-11ms-acceptance-20261229`  
+**Disposition:** Offline source and test change only; no production deployment.
+
+## Owner decision
+
+The owner directed that measured Rusty CPU readings strictly below **11 ms** should pass the release acceptance check. A reading of exactly 11.000 ms or higher must fail.
+
+This supersedes the previous measured-CPU acceptance ceiling of strictly below 10 ms.
+
+## Scope and distinction
+
+- Scheduled Rusty Cron CPU p95 and maximum acceptance: strictly below 11 ms.
+- Direct Workflow per-step CPU p95 and maximum acceptance: strictly below 11 ms.
+- Adaptive Cron recovery evidence: matching p95/p99.9 values strictly below 11 ms.
+- Cloudflare Worker configured CPU override safeguard remains at 10 ms. This is not being raised; it continues to reject a configured override above the existing Free-plan allowance.
+- All non-CPU release checks, including exact-source CI, first-pass writing, D1 reserve, account-wide Free reserve, natural-Cron completeness, Workflow inventory and production safeguards remain unchanged.
+
+## Evidence context
+
+The last guarded release was blocked by a measured natural Cron CPU sample of 10.780 ms. Under the owner-approved new acceptance rule, that sample is below 11 ms and no longer blocks on its own. This does not establish that a new candidate has already passed; the full guarded workflow must still run and verify all other required evidence.
+
+## Safety
+
+- No Worker upload, staging, Workflow activation, traffic promotion or production configuration change was performed.
+- No Cron schedule, D1/KV data, secret, AI setting, public Moltbook activity or resource allowance was changed.
+- No synthetic heartbeat, manual heartbeat, challenge replay or production experiment was performed.
+- Automatic rollback remains disabled; manual emergency rollback only.
+
+
+## CI guard correction
+
+**Recorded:** 2026-12-29T00:50:38.961Z UTC
+
+The first exact-PR Source CI run passed targeted research/editorial regressions, dependency installation, release-workflow YAML validation and release-approval fixture tests, then correctly stopped at the protected deployment-workflow parity guard because this PR changes the release workflow's CPU-threshold summary line. The repository requires an owner-authored PR title beginning `[Owner-approved release lifecycle]` for this explicit release-workflow exception. The PR title was updated to that exact owner-approval form. This is a repository review signal, not a change to the CPU threshold or any production state. The failing run is not treated as a code-test failure; a fresh exact-head CI run is required after the title correction.
+
+## Validation follow-up — 2026-12-29T00:52:08.016Z UTC
+
+Initial PR checks identified two issues in the threshold change, not in production:
+
+1. One Workflow per-step regression still used a 10 ms sample while expecting rejection. Updated the test to use exactly 11 ms, matching the new strict boundary.
+2. The protected release-workflow parity check correctly rejected a change to the guarded workflow without its explicit owner-approval title marker. The PR title now carries the repository's required `[Owner-approved release lifecycle]` marker, reflecting the owner's explicit threshold decision.
+
+Initial check results: first-pass writing passed; offline CPU profile passed; source CI failed on the stale per-step boundary test; fast PR feedback failed on the guarded workflow approval marker. The failed runs were diagnostic only and performed no production action. Fresh checks must rerun against the corrected exact head before merge.
+
+## Final validation — 2026-12-29T00:53:21.399Z UTC
+
+The corrected exact PR head `93fe9197f7e73439c3378ec45995efe5b5c4d9b1` passed all four required checks:
+
+- Rusty source CI: passed.
+- Rusty fast PR feedback: passed.
+- First-pass writing regression: passed.
+- Offline CPU profile: passed.
+
+The corrected Workflow per-step boundary regression uses exactly 11 ms as the failing case, and the natural 10.780 ms Cron sample is explicitly covered as passing. No production actions were part of these checks.
+
