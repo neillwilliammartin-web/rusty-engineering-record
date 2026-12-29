@@ -109,3 +109,42 @@ No production, Cloudflare/D1/KV, Worker/Workflow or public Moltbook operation oc
 ### Task 4 closure boundary
 
 The offline query-plan and scan-bound review is complete for the reviewed runtime/research paths, including the 10,000-row community-budget fixture and the exact public-action submission scan probe. Five residual scans remain deliberately unbounded by row count: newest-10 visible-comment qualification, dynamic 72-hour candidate selection, broad held-job recovery, pending public-action submission selection, and pending usage-reservation recovery lookup. Existing differential and write/storage evidence does not justify early caps or new indexes. The repository has no authoritative production D1 query-level usage frames for these paths, and no live Cloudflare telemetry was accessed; no production root cause is claimed.
+
+## Live read-only confirmation — 2026-12-29T23:56:53Z UTC
+
+A fresh owner-authorised, read-only Cloudflare investigation supersedes the earlier evidence-limited statement that no live usage or Workflow telemetry had been queried. No production mutation, D1/KV query, Worker trigger, Workflow restart, public Moltbook action or deployment was performed.
+
+### Account-wide D1 Insights result
+
+The account D1 Insights databases endpoint was queried for the exact UTC window `2026-12-29T00:00:00Z` through `2026-12-30T00:00:00Z`. Cloudflare returned the same requested `query_window` and one database with activity:
+
+| Database | Rows read | Rows written | Queries |
+|---|---:|---:|---:|
+| `rusty-balls-v1-live` (`7d3e71bd-77c5-4840-9e72-f38686a900b6`) | 6,389,923 | 1,917 | 1,959 |
+
+The isolated database `rusty-isolated-clean-test-20261210` (`beef045c-1d5a-416d-b76b-0468a1065167`) was not returned in the usage result, consistent with no recorded activity in this window. This is an account-wide billing-matched D1 Insights response, not a per-query attribution report.
+
+The observed read total exceeds the 5,000,000-row Free daily hard limit by 1,389,923 and the existing 3,750,000-row working ceiling by 2,639,923. Writes remain below both the 100,000 hard limit and 75,000 working ceiling. The response confirms the requested time window but does not prove ingestion completeness through the current time; Cloudflare documents a few-minute delay without a maximum or complete-through watermark.
+
+### Workflow failure inventory
+
+The account Workflow inventory returned 47 retained errored Rusty research instances. They divide into:
+
+- 39 instances on 29 December, from the 04:45 through 23:45 scheduled slots, spanning both profiles and Workflow version `33ca2c2e`. Read-only detail inspection confirmed daily D1 rows-read exhaustion as the cause in the inspected instances; the complete inventory was retained for exact-instance matching.
+- 8 earlier, distinct historical incidents already covered by the narrow exact-instance register: five readback-recovery budget failures, one Profile B permission violation, one Worker request-limit failure and one heartbeat event-ID conflict.
+
+Do not add the 39 current D1-exhaustion instances to the historical allowlist as though they were harmless pre-release defects. They are genuine resource-exhaustion failures and must remain visible until the code prevents recurrence and the natural production evidence confirms recovery.
+
+### Engineering consequence
+
+PR #1587 Phase 1 metering is merged in source but not deployed. It measures the Worker-bound database per durable step; it is not the account-wide governor. The account-wide Phase 2 design still lacks a defensible delayed-tail policy and proof that every possible account consumer is covered. A Worker-only counter or a `query_window.to` value must not be represented as a complete account-wide watermark.
+
+The consolidated candidate must therefore:
+
+1. Prevent new D1 work from starting when the daily allowance cannot be safely established or the protected working ceiling has been breached.
+2. Preserve the existing 1,250,000-read / 25,000-write operational headroom inside Rusty's full Free allocation.
+3. Account for measured D1 use and unknown/failed-query metadata without counting durable Workflow replays twice.
+4. Prove safe pacing across all 48 natural slots, both profiles, overlapping/replayed work and UTC rollover; no guessed delay bound or arbitrary reserve.
+5. Keep the account-wide release check hard-failing on this observed 29 December total; do not bypass it to force deployment.
+
+**Current disposition:** production remains unchanged. The existing release workflow is held at the unexplained errored Workflow-instance gate; the 29 December D1 exhaustion is now explained by direct account-wide usage evidence. A single consolidated candidate is being prepared from the production release branch. It is not yet code-complete, validated, merged or deployed.
