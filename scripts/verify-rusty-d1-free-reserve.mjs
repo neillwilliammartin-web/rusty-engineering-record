@@ -979,8 +979,9 @@ export function readWorkflowStepCpu(groups, {
 }) {
   requireCondition(Array.isArray(groups) && groups.length > 0 && groups.length < 1000,
     'Cloudflare Workflows analytics does not include Workflow execution events; Workflow acceptance cannot be verified.');
-  requireCondition(expectedCronSlots instanceof Set && expectedCronSlots.size > 0,
-    'No natural Workflow CPU slots are available for the post-activation acceptance check.');
+  requireCondition(expectedCronSlots instanceof Set,
+    'Cloudflare Workflow CPU expected natural-slot set is invalid.');
+  const noNaturalSlotsSinceActivation = expectedCronSlots.size === 0;
   const expectedInstanceIds = new Set([...expectedCronSlots].map(slot => {
     const scheduledAt = new Date(slot * 60_000).toISOString();
     return 'rusty-online-' + scheduledAt.replace(/[-:.TZ]/gu, '');
@@ -1001,9 +1002,10 @@ export function readWorkflowStepCpu(groups, {
   // the candidate that repairs the verified failures to reach guarded staging.
   // Any unverified/missing instance still fails closed below.
   const allExpectedInstancesAreVerifiedFailures =
+    expectedInstanceIds.size > 0 &&
     measuredInstanceIds.size === 0 &&
     historicalExpectedInstanceIds.size === expectedInstanceIds.size;
-  requireCondition(measuredInstanceIds.size > 0 || allExpectedInstancesAreVerifiedFailures,
+  requireCondition(noNaturalSlotsSinceActivation || measuredInstanceIds.size > 0 || allExpectedInstancesAreVerifiedFailures,
     'No successful natural Workflow instances remain and the missing samples are not fully explained by exact verified historical failures; CPU acceptance fails closed.');
   const instances = new Map();
   const failedEventTypes = new Set([
@@ -1185,8 +1187,10 @@ export function readWorkflowStepCpu(groups, {
     return instance.stepStartIntervals.size > 0 ||
       instance.stepSuccessIntervals.size > 0;
   });
-  let perStepCpuEvidenceStatus = hasAnyPerStepEvidence
-    ? 'partial-or-sampled-step-cpu-evidence' : 'not-exposed-by-cloudflare-workflows-analytics';
+  let perStepCpuEvidenceStatus = noNaturalSlotsSinceActivation
+    ? 'pending-no-natural-slots-since-active-deployment'
+    : hasAnyPerStepEvidence
+      ? 'partial-or-sampled-step-cpu-evidence' : 'not-exposed-by-cloudflare-workflows-analytics';
   if (hasCompletePerStepEvidence) {
     perStepCpuP95Ms = percentile(allPerStepSamples, 0.95);
     perStepCpuMaxMs = Math.max(...allPerStepSamples);
@@ -1203,19 +1207,22 @@ export function readWorkflowStepCpu(groups, {
     instanceCount: measuredInstanceIds.size,
     historicalErroredInstanceCount: historicalExpectedInstanceIds.size,
     workflowCpuTotalMs: aggregateCpuExact ? totalCpuMs : null,
-    workflowStepCountTotal: totalStepCountExact ? totalStepCount : null,
+    workflowStepCountTotal: noNaturalSlotsSinceActivation ? null : totalStepCountExact ? totalStepCount : null,
     workflowCpuAverageMsPerStep: aggregateCpuExact && totalStepCountExact && totalStepCount > 0
       ? totalCpuMs / totalStepCount : null,
     workflowCpuAggregateExact: aggregateCpuExact,
-    workflowCpuSampleIntervalMax: aggregateCpuSampleIntervalMax,
+    workflowCpuSampleIntervalMax: noNaturalSlotsSinceActivation ? null : aggregateCpuSampleIntervalMax,
     perStepCpuSampleCount: hasCompletePerStepEvidence ? allPerStepSamples.length : 0,
     perStepCpuP95Ms,
     perStepCpuMaxMs,
     perStepCpuTargetMet,
-    perStepCpuEvidenceStatus: allExpectedInstancesAreVerifiedFailures
-      ? 'unavailable-all-natural-instances-exact-verified-failures'
-      : perStepCpuEvidenceStatus,
-    workflowCpuEvidenceUnavailableDueToVerifiedFailures: allExpectedInstancesAreVerifiedFailures
+    perStepCpuEvidenceStatus: noNaturalSlotsSinceActivation
+      ? 'pending-no-natural-slots-since-active-deployment'
+      : allExpectedInstancesAreVerifiedFailures
+        ? 'unavailable-all-natural-instances-exact-verified-failures'
+        : perStepCpuEvidenceStatus,
+    workflowCpuEvidenceUnavailableDueToVerifiedFailures:
+      !noNaturalSlotsSinceActivation && allExpectedInstancesAreVerifiedFailures
   };
 }
 
@@ -1261,10 +1268,6 @@ function readAccountAnalytics(response, {
   const expectedWorkflowCpuCronSlots = workflowCpuMeasurementStartMs < Date.parse(cpuUntil)
     ? expectedNaturalCronSlots(new Date(workflowCpuMeasurementStartMs).toISOString(), cpuUntil)
     : new Set();
-  if (!allowLegacyCpuOverTarget) {
-    requireCondition(expectedWorkflowCpuCronSlots.size > 0,
-      'No natural Cron invocation has occurred since the Rusty Workflow was activated.');
-  }
   const workflowStepCpu = allowLegacyCpuOverTarget ? null : readWorkflowStepCpu(workflowStepGroups, {
     workflowCpuStart,
     cpuUntil,
@@ -1324,30 +1327,34 @@ function readAccountAnalytics(response, {
   const baselineSamples = allowLegacyCpuOverTarget
     ? scheduledSamples
     : scheduledSamples.filter(sample => sample.scheduledTimestamp < activationTimestamp);
+  const postActivationStartMs = allowLegacyCpuOverTarget
+    ? null : Math.max(Date.parse(cpuStart), activationTimestamp);
+  const expectedPostActivationSlots = allowLegacyCpuOverTarget ||
+      postActivationStartMs >= Date.parse(cpuUntil)
+    ? new Set()
+    : expectedNaturalCronSlots(new Date(postActivationStartMs).toISOString(), cpuUntil);
   if (!allowLegacyCpuOverTarget) {
-    const postActivationStartMs = Math.max(Date.parse(cpuStart), activationTimestamp);
-    requireCondition(postActivationStartMs < Date.parse(cpuUntil),
-      'No natural Cron invocation has occurred since the Rusty Workflow was activated.');
-    const postActivationStart = new Date(postActivationStartMs).toISOString();
-    const expectedPostActivationSlots = expectedNaturalCronSlots(postActivationStart, cpuUntil);
-    requireCondition(expectedPostActivationSlots.size > 0,
-      'No natural Cron invocation has occurred since the Rusty Workflow was activated.');
     const seenPostActivationSlots = new Set(postActivationSamples.map(sample => sample.slot));
     requireCondition(postActivationSamples.length === expectedPostActivationSlots.size &&
       [...expectedPostActivationSlots].every(slot => seenPostActivationSlots.has(slot)),
     'Post-activation Rusty Cron CPU history is missing one or more expected natural slots.');
   }
   const measuredScheduledSamples = allowLegacyCpuOverTarget ? scheduledSamples : postActivationSamples;
+  const hasMeasuredScheduledSamples = measuredScheduledSamples.length > 0;
   const measuredCpuValues = measuredScheduledSamples.map(sample => sample.cpuUs);
-  const medianUs = percentile(measuredCpuValues, 0.5);
-  const p95Us = percentile(measuredCpuValues, 0.95);
-  const maxUs = Math.max(...measuredCpuValues);
-  const medianMs = medianUs / 1000;
-  const p95Ms = p95Us / 1000;
-  const maxMs = maxUs / 1000;
-  const scheduledCpuTargetMet =
-    p95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs &&
-    maxMs < FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs;
+  const medianUs = hasMeasuredScheduledSamples ? percentile(measuredCpuValues, 0.5) : null;
+  const p95Us = hasMeasuredScheduledSamples ? percentile(measuredCpuValues, 0.95) : null;
+  const maxUs = hasMeasuredScheduledSamples ? Math.max(...measuredCpuValues) : null;
+  const medianMs = medianUs === null ? null : medianUs / 1000;
+  const p95Ms = p95Us === null ? null : p95Us / 1000;
+  const maxMs = maxUs === null ? null : maxUs / 1000;
+  const scheduledCpuEvidenceStatus = allowLegacyCpuOverTarget
+    ? 'legacy-baseline-only'
+    : hasMeasuredScheduledSamples ? 'measured' : 'pending-no-natural-slots-since-active-deployment';
+  const scheduledCpuTargetMet = hasMeasuredScheduledSamples
+    ? p95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs &&
+      maxMs < FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs
+    : null;
 
   // Keep Workers invocation CPU quantiles as supplementary diagnostics.
   // Direct Workflow-step acceptance is measured separately from workflowsAdaptive.
@@ -1387,7 +1394,7 @@ function readAccountAnalytics(response, {
   }
   const workerInvocationCpuP95Ms = percentile(allInvocationCpuP95Us, 0.95) / 1000;
   const workerInvocationCpuP999MaxMs = Math.max(...allInvocationCpuP999Us) / 1000;
-  if (!allowLegacyCpuOverTarget) {
+  if (!allowLegacyCpuOverTarget && hasMeasuredScheduledSamples) {
     requireCondition(p95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs,
       `Rusty Cron CPU p95 ${p95Ms} ms is not below the owner-approved ${FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs} ms acceptance target.`);
     requireCondition(maxMs < FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs,
@@ -1405,6 +1412,7 @@ function readAccountAnalytics(response, {
     scheduledCpuP95Ms: p95Ms,
     scheduledCpuMaxMs: maxMs,
     scheduledCpuTargetMet,
+    scheduledCpuEvidenceStatus,
     scheduledCpuBaselineOnly: allowLegacyCpuOverTarget,
     workflowCpuWindow: { from: workflowCpuStart, to: cpuUntil },
     workerInvocationCpuGroupCount: rustyInvocationGroups.length,
@@ -1663,7 +1671,7 @@ export function evaluateCloudflareFreeReserve({
     aiNeurons, workerRequests, scheduledCpuSampleCount,
     scheduledCpuWindow, scheduledCpuMedianMs, scheduledCpuP95Ms, scheduledCpuMaxMs,
     scheduledCpuBaselineSampleCount, scheduledCpuPostActivationSampleCount, scheduledCpuActivationTime,
-    scheduledCpuTargetMet, scheduledCpuBaselineOnly, workflowCpuWindow,
+    scheduledCpuTargetMet, scheduledCpuEvidenceStatus, scheduledCpuBaselineOnly, workflowCpuWindow,
     workerInvocationCpuGroupCount, workerInvocationCpuRequestCount,
     workerInvocationCpuErrorCount, workerInvocationCpuP95Ms,
     workerInvocationCpuP999MaxMs, workerInvocationCpuWorkflowRequestCount,
@@ -1725,6 +1733,7 @@ export function evaluateCloudflareFreeReserve({
     scheduledCpuPostActivationSampleCount,
     scheduledCpuActivationTime,
     scheduledCpuTargetMet,
+    scheduledCpuEvidenceStatus,
     scheduledCpuBaselineOnly,
     workflowCpuWindow,
     workerInvocationCpuGroupCount,

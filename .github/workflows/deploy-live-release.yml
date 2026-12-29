@@ -382,8 +382,41 @@ jobs:
           date -u -d "$active_deployment_created_on" +%s >/dev/null
           echo "Current production Worker version: $active_version_id"
           echo "Current production deployment time: $active_deployment_created_on"
-          RUSTY_WORKFLOW_ACTIVATED_AT="$active_deployment_created_on" node scripts/verify-rusty-cloudflare-free-reserve.mjs
-          echo "Account-wide Free reserves and 96/96 natural Cron completeness verified. Strict below-11-ms Cron p95 and maximum, plus available Workflow per-step p95 and maximum, apply from the exact current 100%-traffic deployment timestamp; older versions remain retained as audit baseline only."
+          reserve_report="$(RUSTY_WORKFLOW_ACTIVATED_AT="$active_deployment_created_on" node scripts/verify-rusty-cloudflare-free-reserve.mjs)"
+          printf '%s\n' "$reserve_report"
+          scheduled_cpu_evidence_status="$(jq -er '.scheduledCpuEvidenceStatus' <<< "$reserve_report")"
+          workflow_step_cpu_evidence_status="$(jq -er '.workflowStepCpuEvidenceStatus' <<< "$reserve_report")"
+          case "$scheduled_cpu_evidence_status" in
+            pending-no-natural-slots-since-active-deployment)
+              jq -e '
+                .scheduledCpuPostActivationSampleCount == 0 and
+                .scheduledCpuTargetMet == null and
+                .scheduledCpuMedianMs == null and
+                .scheduledCpuP95Ms == null and
+                .scheduledCpuMaxMs == null and
+                .workflowStepCpuEvidenceStatus == "pending-no-natural-slots-since-active-deployment" and
+                .workflowStepCpuTargetMet == null
+              ' <<< "$reserve_report" >/dev/null || {
+                echo "::error::Pending CPU evidence was not represented explicitly without claiming a CPU pass."
+                exit 1
+              }
+              echo "::notice::No natural Cron slot has occurred since the exact active deployment. Current-version CPU evidence is PENDING, not PASS; another otherwise-safe guarded repair-forward release may proceed. The next natural heartbeat supplies the first live CPU sample."
+              ;;
+            measured)
+              jq -e '
+                .scheduledCpuPostActivationSampleCount > 0 and
+                .scheduledCpuTargetMet == true
+              ' <<< "$reserve_report" >/dev/null || {
+                echo "::error::Measured current-version Cron CPU did not satisfy the strict below-11-ms p95 and maximum gates."
+                exit 1
+              }
+              echo "Measured current-version Cron CPU p95 and maximum are strictly below 11 ms. Workflow per-step CPU evidence status: $workflow_step_cpu_evidence_status."
+              ;;
+            *)
+              echo "::error::Unknown current-version CPU evidence status '$scheduled_cpu_evidence_status'; refusing promotion."
+              exit 1
+              ;;
+          esac
 
       - name: Confirm the whole exact candidate is authorised for promotion
         shell: bash

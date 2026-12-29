@@ -1,3 +1,68 @@
+## 2026-12-29T02:25:49Z — post-correction audit: preserve release-step identity and pin pending policy in staging tests
+
+- Restored the existing release workflow step name `Verify account-wide Cloudflare Free reserve and current-production-version CPU` so the protected release workflow's established step identity remains stable.
+- Updated `tests/release-workflow-staging.test.mjs` to recognise the new zero-slot pending state and explicitly assert: pending Cron/Workflow metrics remain null; a measured result must have `scheduledCpuTargetMet=true`; unknown statuses fail closed; and the below-11-ms message remains in the guarded step.
+- The existing staging assertions now match the new `noNaturalSlotsSinceActivation` evidence classification. No deployment order, protected environment, owner-only release condition, 90-second idle guard, artifact, traffic or rollback behaviour was changed.
+- Intermediate PR checks were superseded/cancelled as later commits were pushed; no result from those earlier heads counts as final-head validation. The final run must use the final branch head after documentation and tests are complete.
+- No production state or live public activity changed.
+
+---
+
+## 2026-12-29T02:24:05Z — pre-test correction: retain protected release-step identity
+
+- Review of `tests/release-workflow-staging.test.mjs` found existing assertions intentionally pin the release gate's exact step name and the previous Workflow evidence-status expression. The step name is not part of the policy change and should remain stable; update the workflow to keep its existing name.
+- Update the two staging-test assertions to recognise the new explicit pending Workflow evidence state, and add a regression proving the release step accepts only the null-metric/zero-sample pending shape or a measured result with `scheduledCpuTargetMet=true`; unknown states must still fail closed.
+- This is a test/compatibility correction only. The no-slot pending policy, strict below-11-ms threshold, 96/96 historical Cron check and all other release gates remain unchanged. Prior exact-head runs are superseded; final checks must run on the final PR head.
+- No production state or live public activity changed.
+
+---
+
+## 2026-12-29T02:24:05Z — owner approval marker applied; preserve the protected workflow guard
+
+- Updated PR #1568's title to begin with the exact repository-required `[Owner-approved release lifecycle]` prefix. The PR author is the repository owner, and the user explicitly requested this release-lifecycle correction. The protected-workflow parity guard itself is unchanged.
+- Added a further offline regression proving that pending current-version CPU evidence does **not** bypass the full 96-of-96 historical natural Cron requirement. The earlier exact-head attempt had already passed 192/192 targeted regressions and release workflow YAML/approval fixtures before the missing title marker stopped Source CI; the full suite was skipped as designed.
+- The title edit alone does not trigger the repository's path-filtered PR workflows. This additional test-file commit triggers exact-head Source CI, fast feedback, first-pass writing and offline CPU profiling again. All results must be checked against the new final head.
+- No production state or live public activity changed.
+
+---
+
+## 2026-12-29T02:23:06Z — protected-workflow check requires the explicit owner-approval marker
+
+- First PR #1568 exact-head Source CI run #52432580662 reached the protected-workflow parity guard and stopped because the PR title did not begin with the repository's required `[Owner-approved release lifecycle]` marker. The guard explicitly checks that the PR author is `neillwilliammartin-web` and that exact title prefix before accepting a change to `.github/workflows/deploy-live-release.yml`.
+- This is an intentional approval gate, not a code failure. The owner authored this PR and expressly requested the continuous-safe-deployment change. Use the documented title marker as the explicit approval signal; do not edit, weaken or bypass the parity guard.
+- Before the guard stopped Source CI, targeted regressions (192/192), release-workflow YAML validation and release-approval validator fixtures passed. The full offline suite, proof generation and build were correctly skipped after the guard failure. First-pass writing, fast feedback and offline CPU profiling were still running on the prior PR head and do not count as final-head checks.
+- Planned action: record the owner approval in the PR title using the exact required prefix, then rerun all exact-head checks on the new head. No merge, production deployment, Worker/Workflow/Cron change, D1/KV write, live heartbeat, public Moltbook action, challenge replay, secret/model/plan/budget change or automatic rollback occurred.
+
+---
+
+## 2026-12-29T02:22:09Z — POST-PATCH AUDIT: zero-slot CPU evidence is pending, not a release blocker
+
+- Applied the focused change on the single candidate branch `fix/continuous-safe-deploy-no-heartbeat-cpu-block-20261229-r1`, based on release head `0e68d7ca97ca67311d86aca2bccde17456a3c445`.
+- `scripts/verify-rusty-d1-free-reserve.mjs` now treats an empty set of expected natural slots after the exact active deployment as an explicit pending state. Cron median/p95/max and target result are null; the full 96/96 successful historical Cron requirement remains unchanged. No CPU PASS is fabricated.
+- Workflow per-step CPU evidence uses the same explicit pending state only when zero natural slots are expected. Any post-activation event that does not belong to an expected natural heartbeat still fails closed. Exact verified historical failures remain a separate, non-overlapping exception.
+- When one or more natural slots are expected, the verifier still requires complete exact Cron and Workflow evidence. Missing/duplicate/failed/unrecognized records remain blockers. The existing strict p95 and maximum limits remain **below 11 ms**; 11.000 ms or higher does not pass.
+- `.github/workflows/deploy-live-release.yml` now validates the pending report shape (zero samples, null metrics, null target result) before allowing the ordinary guarded release to continue. A measured report must have at least one sample and `scheduledCpuTargetMet=true`; unknown statuses fail closed. The next natural heartbeat is still the first live CPU verification.
+- Replaced the old zero-slot failure regression with explicit pending/null assertions and added a regression that rejects an unexpected Workflow event after activation when no natural slot is expected. Added an assertion that a real post-activation slot is labelled `measured`.
+- No tests have yet been claimed as passed; exact-head Source CI, fast feedback, first-pass writing and offline CPU profiling remain required. No production Worker/Workflow/Cron mutation, upload, deployment, D1/KV write/migration, live heartbeat, public Moltbook action, challenge replay, secret/model/plan/budget/resource-limit change or automatic rollback occurred.
+
+---
+
+## 2026-12-29T02:20:42Z — PRE-CHANGE AUDIT: continuous safe deployment without waiting for a natural heartbeat
+
+- Production release branch before this work: `rusty-production-release-20261211`, exact head `0e68d7ca97ca67311d86aca2bccde17456a3c445` (merged PR #1566).
+- PR #1566 merged at 02:07:26Z. Its exact-SHA Source CI run #52430576568, first-pass writing run #52430576602 and offline CPU profile passed. Controlled release run #52430576563 failed at gate 15 at 02:09:46Z, before any staging or production promotion.
+- Gate 15 log's terminal error was: `No natural Cron invocation has occurred since the Rusty Workflow was activated.`
+- Independent read-only Cloudflare readback at 02:20Z: Worker `rusty-moltbook-live` v486, version `78890946-bde9-4ce0-9c19-e8178c7ad3bc`, deployment `ae76da50-e082-4781-a5b7-69e089213583`, created `2026-12-29T01:49:12.482485Z`, 100% traffic. Version tag/annotation identifies source `324884da344dfa5780a507b6ba4e2de925b8153a`. Cron remains exactly `15,45 * * * *`.
+- Existing Workflow `rusty-research-workflow` (resource `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, class `RustyResearchWorkflow`) readback: 0 queued/running/paused/waiting/unknown/rollingBack, 137 complete, 8 errored, 0 terminated. No active instance was present.
+- Gate 14's read-only D1 reserve check passed at 1,727,940 rows read and 915 written. The 48-hour historical Cron query recovered its missing 07:45 row by exact-minute lookup; the terminal failure was specifically the zero-post-activation-slot condition.
+- Root cause: the release verifier requires at least one post-activation natural Cron slot. The active deployment was made at 01:49, after the 01:45 slot; at the 02:09:46 gate evaluation the 02:15 slot had not occurred (and the analytics ingestion cutoff was earlier still). Zero eligible current-version samples are therefore a normal pending state, not a CPU failure. This blocks a second otherwise-safe deployment until a natural heartbeat runs.
+- Planned correction: when **zero** natural Cron slots are expected after the exact active 100%-traffic deployment within the analytics window, report CPU evidence as `pending-no-natural-slots-since-active-deployment`, with sample count 0, null CPU metrics and null target result. This is explicitly NOT a CPU PASS and must not block another otherwise-safe repair-forward deployment. When one or more slots are expected, retain exact complete-slot and Workflow evidence requirements; missing/duplicate/failed/unrecognized evidence remains a blocker, and every measured Cron/per-step p95 and maximum must remain strictly below 11 ms.
+- Preserve the full 96/96 successful natural Cron history, account-wide Cloudflare Free and D1 reserves, exact current deployment identity, Workflow inventory/error allowlist, offline CPU profile, exact artifact/build, no-write/no-migration rules, 90-second Cron-boundary idle guard, zero active/unknown Workflow instances, serialized promotion, 100% traffic verification and manual-only emergency rollback. The next natural heartbeat is live verification, not a prerequisite for another safe deployment.
+- No Worker/Workflow/Cron mutation, production upload, D1/KV write or migration, manual/synthetic heartbeat, public Moltbook action, challenge replay, secret/model/plan/budget/resource-limit change, or automatic rollback occurred during this pre-change investigation. The current production Worker remains v486 / 100%.
+- Candidate branch created from the exact release head: `fix/continuous-safe-deploy-no-heartbeat-cpu-block-20261229-r1`. No other open PR existed when this candidate was started.
+
+---
+
 ## 2026-12-28T01:39:39Z — apply approved Option A to the current production Worker
 
 - Owner-approved policy: preserve all 96/96 natural Cron records as the complete historical audit baseline, but apply the strict below-10-ms Cron p95 and maximum acceptance rule only to samples at or after the exact creation time of the latest 100%-traffic production deployment. All older Worker-version samples remain visible and retained, but cannot block a release as retired-version CPU.
