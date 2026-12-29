@@ -204,8 +204,8 @@ test('due-job limit cannot let an older recovery backlog starve newer fresh work
       state: 'held',
       reason: 'public-readback-not-confirmed',
       nextAttemptAt: null,
-      scheduledAt: `2026-12-07T0${String(index + 1).padStart(2, '0')}:00:00.000Z`,
-      createdAt: `2026-12-07T0${String(index + 1).padStart(2, '0')}:00:00.000Z`
+      scheduledAt: `2026-12-07T${String(index + 1).padStart(2, '0')}:00:00.000Z`,
+      createdAt: `2026-12-07T${String(index + 1).padStart(2, '0')}:00:00.000Z`
     });
     olderRecovery.push(item);
     await repository.saveJob(item);
