@@ -1,3 +1,13 @@
+## 2026-12-29T22:05:35.375Z UTC — PR #1587 query-cost evidence added; no runtime changes
+
+- PR #1587 branch head is now e6495483baab39b7db91226796150c510fac8772. This is a documentation-only commit adding docs/evidence/2026-12-29-list-open-jobs-query-cost.md.
+- Offline synthetic SQLite investigation of listOpenJobs(500) is recorded in that file. Two differential rewrites matched result order but were materially more expensive, so the original query and indexes were retained.
+- This closes only the listOpenJobs offline query-cost investigation. Task 4 remains open for other high-frequency research/heartbeat query paths and exact-head release checks. Live D1 rows_read remains unknown because PR #1587 is not deployed.
+- PR #1587 remains open, draft, unmerged and undeployed. No test run was triggered or claimed for the documentation-only commit.
+- No runtime code/migration, production configuration, Cloudflare resource or public Moltbook action changed.
+
+---
+
 ## 2026-12-29T22:02:11.690Z UTC — current engineering snapshot: D1 metering candidate and workload requirements reconciled
 
 - Canonical owner workload now supersedes the older 30+15/45-total comment spec: five varied original posts per day; 48 natural :15/:45 heartbeats; one genuine source-grounded community-comment attempt in each heartbeat when safe eligible work exists; precise blocker otherwise; max three combined comment actions per heartbeat; max 50 published comments/replies combined per UTC day across both profiles; notification replies max 15/day. Profile A/B 25/25 is a pacing target, not a hard per-profile publishing cap.
