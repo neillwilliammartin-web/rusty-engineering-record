@@ -6074,3 +6074,10 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - Due-job starvation fix and stronger mixed-state ordering/query-plan test passed exact source CI at d87fab052250348a6452cac398b9fbc02861aa33: 2,609 passed, zero failed; all five workflows green. Production build reproducibility, exact-SHA offline proof, prebuilt candidate and isolated build/runtime dry-runs passed. No deployment or Cloudflare resource use. Artifact ID 18192022478.
 - New public-docs finding: Cloudflare's beta D1 Insights databases endpoint provides per-database account-wide rows_read/rows_written using billing-matched totals, including imports/exports and failed batches, with a few-minute delay. It may support periodic reconciliation for both account databases, but the reporting tail remains unknown and must be bounded or fail closed. Evidence and Phase 2 spec note added. No live Cloudflare calls or token use.
 - Current branch head: 0604e134bb117e283be5f064108d748f69b0cf57 (documentation-only commits after tested source commit d87fab052250348a6452cac398b9fbc02861aa33). PR #1587 remains draft, open, unmerged and undeployed. Next: measure the final two-lane query against representative offline dense/sparse/recovery-heavy fixtures, then finish Task 4 hot-query cost evidence and Phase 2 watermark/tail design.
+
+
+## 2026-12-29T22:59:30Z — Phase 2 account-wide governor design checkpoint
+
+- Added separate Phase 2 design: docs/superpowers/specs/2026-12-29-rusty-d1-account-wide-governor-design.md. Covers atomic A/B reservations, step settlement/replay, conservative unknown debits, 48-slot UTC pacing and rollover.
+- Implementation is blocked until the second required account database's usage can be reconciled without a new per-heartbeat Cloudflare request. No hypothetical non-Rusty reserve is allowed, but actual use by every database must count. Design explicitly fails closed while the account-wide total is unknown.
+- No production or Cloudflare activity. PR #1587 remains draft, open, unmerged and undeployed.
