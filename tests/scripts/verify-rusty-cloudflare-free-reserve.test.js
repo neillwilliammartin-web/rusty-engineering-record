@@ -644,6 +644,16 @@ const readbackRecoveryErroredFixtures = Object.freeze([
     startedAt: '2026-12-28T21:15:49.417Z',
     endedAt: '2026-12-28T21:18:19.700Z',
     stepCount: 37
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229011500000',
+    createdOn: '2026-12-29T01:15:49.237Z',
+    scheduledAt: '2026-12-29T01:15:00.000Z',
+    startedAt: '2026-12-29T01:15:49.706Z',
+    endedAt: '2026-12-29T01:17:18.897Z',
+    stepCount: 33,
+    versionId: 'b8df2768-33d3-4208-ae8b-3579f28cc53b',
+    workProfile: 'a'
   })
 ]);
 
@@ -662,10 +672,10 @@ function readbackRecoveryErroredWorkflowDetails(expected, overrides = {}) {
       params: {
         heartbeatId: expected.id,
         scheduledAt: expected.scheduledAt,
-        workProfile: 'a'
+        workProfile: expected.workProfile ?? 'a'
       },
       trigger: { source: 'binding' },
-      versionId: 'fc029f29-e44c-497c-9581-9b57ac5cab26',
+      versionId: expected.versionId ?? 'fc029f29-e44c-497c-9581-9b57ac5cab26',
       start: expected.startedAt,
       end: expected.endedAt,
       success: false,
@@ -1527,20 +1537,20 @@ test('fails closed when another active Workflow could consume account step allow
 
 
 
-test('reconciles only the four exact 28 December readback-recovery reserve failures', () => {
+test('reconciles only the five exact 28–29 December readback-recovery reserve failures', () => {
   const expectedIds = readbackRecoveryErroredFixtures.map(item => item.id);
-  assert.equal(new Set(expectedIds).size, 4);
+  assert.equal(new Set(expectedIds).size, 5);
 
   for (const fixture of readbackRecoveryErroredFixtures) {
     const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item => item.id === fixture.id);
     assert.ok(expected, 'each exact Cloudflare failure must have its own allowlist entry');
-    assert.equal(expected.versionId, 'fc029f29-e44c-497c-9581-9b57ac5cab26');
-    assert.equal(expected.workProfile, 'a');
+    assert.equal(expected.versionId, fixture.versionId ?? 'fc029f29-e44c-497c-9581-9b57ac5cab26');
+    assert.equal(expected.workProfile, fixture.workProfile ?? 'a');
     assert.equal(expected.stepCount, fixture.stepCount);
     assert.equal(verifyHistoricalWorkflowInstance(
       readbackRecoveryErroredWorkflowDetails(fixture).result,
       expected,
-      '2026-12-29T00:30:00.000Z'
+      '2026-12-29T02:00:00.000Z'
     ), fixture.id);
 
     assert.throws(() => verifyHistoricalWorkflowInstance(
@@ -1548,7 +1558,7 @@ test('reconciles only the four exact 28 December readback-recovery reserve failu
         error: { name: 'RangeError', message: 'different Workflow failure' }
       }).result,
       expected,
-      '2026-12-29T00:30:00.000Z'
+      '2026-12-29T02:00:00.000Z'
     ), /exact approved historical incident/u);
   }
 
@@ -1559,7 +1569,7 @@ test('reconciles only the four exact 28 December readback-recovery reserve failu
     workflowResponse: activeRustyWorkflow({
       created_on: '2026-12-20T02:30:00.000Z',
       instances: {
-        queued: 0, running: 0, paused: 0, waiting: 0, errored: 4,
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 5,
         complete: 45, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
       }
     }),
@@ -1569,8 +1579,8 @@ test('reconciles only the four exact 28 December readback-recovery reserve failu
     verifiedHistoricalErroredWorkflowInstanceIds: expectedIds
   });
   assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, expectedIds);
-  assert.equal(result.accountWideWorkflowInstancesToday, 4);
-  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 4 * 49,
+  assert.equal(result.accountWideWorkflowInstancesToday, 5);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 5 * 49,
     'historical failures still consume the full conservative step allowance');
 
   assert.throws(() => evaluate({
