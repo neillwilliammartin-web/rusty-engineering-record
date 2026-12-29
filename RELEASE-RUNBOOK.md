@@ -1,3 +1,13 @@
+## 2026-12-29T00:06:26.645Z UTC — pre-fix audit: restore broad badge-diagnostic count after test contract update
+
+- Current PR #1552 head before correction: `368874ad93b99bef43c4af9b224423b49a37b068`. CPU profile run `52413901193` on source `d62862f8eef618cebad32da00d434abda9bfc029` completed with 118/120 reporting tests passing; two failures were at test lines 1227 and 1323.
+- The tests were updated after the preceding source run: line 1227 now expects one badge-unverified attempted comment despite uncertain public readback; line 1323 now expects one for an API-only "verified" claim without rendered badge proof; line 1627 expects one accepted submission with no public badge readback; line 1997 expects two notification replies lacking complete badge proof. These are consistent with the diagnostic's intended broad meaning: count attempted comment/reply actions without complete rendered green-badge proof, regardless of publication/readback state.
+- Publication remains separately governed by exact rendered public listing; uncertain and API-only actions still do not count as publicly visible or confirmed. Held/unconfirmed counts and PASS/FAIL remain separate. The previous narrow predicate incorrectly suppressed the badge diagnostic for attempted actions without public listing.
+- Restore the broad badge-only predicate `attempted && requiresPublicVerification && !verificationConfirmed`, leaving all publication, held, and challenge logic unchanged. No tests will be weakened.
+- No production Worker/Workflow/Cron, D1/KV, public Moltbook action, secret, model, budget, live heartbeat, merge or deployment changed. PR remains draft.
+
+---
+
 ## 2026-12-29T00:06:17.718Z UTC — pre-fix audit: retain explicit uncertain-readback diagnostics
 
 - PR #1552 current head before this change: `5b6a99d7bea813d7c33c8938edce4c3e897d3e59`. CPU run `52413901193` on source commit `d62862f8eef618cebad32da00d434abda9bfc029` passed 118/120 heartbeat-reporting tests; two failures are the unavailable-readback held comment and API-only claimed-verified comment.
