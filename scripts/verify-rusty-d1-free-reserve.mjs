@@ -1221,6 +1221,7 @@ export function readWorkflowStepCpu(groups, {
 
 function readAccountAnalytics(response, {
   cpuStart, cpuUntil, workflowCpuStart, allowLegacyCpuOverTarget = false,
+  allowPendingPostActivationCpu = false,
   workflowActivatedOn = null, verifiedHistoricalErroredWorkflowInstanceIds = []
 }) {
   const errors = response?.errors;
@@ -1261,11 +1262,15 @@ function readAccountAnalytics(response, {
   const expectedWorkflowCpuCronSlots = workflowCpuMeasurementStartMs < Date.parse(cpuUntil)
     ? expectedNaturalCronSlots(new Date(workflowCpuMeasurementStartMs).toISOString(), cpuUntil)
     : new Set();
-  if (!allowLegacyCpuOverTarget) {
+  const pendingBeforeFirstNaturalCron = !allowLegacyCpuOverTarget &&
+    allowPendingPostActivationCpu && expectedWorkflowCpuCronSlots.size === 0;
+  if (!allowLegacyCpuOverTarget && !allowPendingPostActivationCpu) {
     requireCondition(expectedWorkflowCpuCronSlots.size > 0,
       'No natural Cron invocation has occurred since the Rusty Workflow was activated.');
   }
-  const workflowStepCpu = allowLegacyCpuOverTarget ? null : readWorkflowStepCpu(workflowStepGroups, {
+  const workflowStepCpu = allowLegacyCpuOverTarget || pendingBeforeFirstNaturalCron
+    ? null
+    : readWorkflowStepCpu(workflowStepGroups, {
     workflowCpuStart,
     cpuUntil,
     activationTimestamp,
@@ -1324,7 +1329,7 @@ function readAccountAnalytics(response, {
   const baselineSamples = allowLegacyCpuOverTarget
     ? scheduledSamples
     : scheduledSamples.filter(sample => sample.scheduledTimestamp < activationTimestamp);
-  if (!allowLegacyCpuOverTarget) {
+  if (!allowLegacyCpuOverTarget && !pendingBeforeFirstNaturalCron) {
     const postActivationStartMs = Math.max(Date.parse(cpuStart), activationTimestamp);
     requireCondition(postActivationStartMs < Date.parse(cpuUntil),
       'No natural Cron invocation has occurred since the Rusty Workflow was activated.');
@@ -1339,15 +1344,21 @@ function readAccountAnalytics(response, {
   }
   const measuredScheduledSamples = allowLegacyCpuOverTarget ? scheduledSamples : postActivationSamples;
   const measuredCpuValues = measuredScheduledSamples.map(sample => sample.cpuUs);
-  const medianUs = percentile(measuredCpuValues, 0.5);
-  const p95Us = percentile(measuredCpuValues, 0.95);
-  const maxUs = Math.max(...measuredCpuValues);
-  const medianMs = medianUs / 1000;
-  const p95Ms = p95Us / 1000;
-  const maxMs = maxUs / 1000;
-  const scheduledCpuTargetMet =
-    p95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs &&
-    maxMs < FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs;
+  const baselineCpuValues = baselineSamples.map(sample => sample.cpuUs);
+  const medianMs = measuredCpuValues.length ? percentile(measuredCpuValues, 0.5) / 1000 : null;
+  const p95Ms = measuredCpuValues.length ? percentile(measuredCpuValues, 0.95) / 1000 : null;
+  const maxMs = measuredCpuValues.length ? Math.max(...measuredCpuValues) / 1000 : null;
+  const baselineP95Ms = baselineCpuValues.length ? percentile(baselineCpuValues, 0.95) / 1000 : null;
+  const baselineMaxMs = baselineCpuValues.length ? Math.max(...baselineCpuValues) / 1000 : null;
+  const scheduledCpuTargetMet = measuredCpuValues.length
+    ? p95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs &&
+      maxMs < FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs
+    : null;
+  const scheduledCpuEvidenceStatus = allowLegacyCpuOverTarget
+    ? 'legacy-baseline-only'
+    : pendingBeforeFirstNaturalCron
+      ? 'awaiting-first-natural-cron'
+      : 'measured-post-activation';
 
   // Keep Workers invocation CPU quantiles as supplementary diagnostics.
   // Direct Workflow-step acceptance is measured separately from workflowsAdaptive.
@@ -1387,7 +1398,7 @@ function readAccountAnalytics(response, {
   }
   const workerInvocationCpuP95Ms = percentile(allInvocationCpuP95Us, 0.95) / 1000;
   const workerInvocationCpuP999MaxMs = Math.max(...allInvocationCpuP999Us) / 1000;
-  if (!allowLegacyCpuOverTarget) {
+  if (!allowLegacyCpuOverTarget && !pendingBeforeFirstNaturalCron) {
     requireCondition(p95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs,
       `Rusty Cron CPU p95 ${p95Ms} ms is not below the owner-approved ${FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs} ms acceptance target.`);
     requireCondition(maxMs < FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs,
@@ -1404,7 +1415,10 @@ function readAccountAnalytics(response, {
     scheduledCpuMedianMs: medianMs,
     scheduledCpuP95Ms: p95Ms,
     scheduledCpuMaxMs: maxMs,
+    scheduledCpuBaselineP95Ms: baselineP95Ms,
+    scheduledCpuBaselineMaxMs: baselineMaxMs,
     scheduledCpuTargetMet,
+    scheduledCpuEvidenceStatus,
     scheduledCpuBaselineOnly: allowLegacyCpuOverTarget,
     workflowCpuWindow: { from: workflowCpuStart, to: cpuUntil },
     workerInvocationCpuGroupCount: rustyInvocationGroups.length,
@@ -1427,7 +1441,8 @@ function readAccountAnalytics(response, {
     workflowStepCpuP95Ms: workflowStepCpu?.perStepCpuP95Ms ?? null,
     workflowStepCpuMaxMs: workflowStepCpu?.perStepCpuMaxMs ?? null,
     workflowStepCpuTargetMet: workflowStepCpu?.perStepCpuTargetMet ?? null,
-    workflowStepCpuEvidenceStatus: workflowStepCpu?.perStepCpuEvidenceStatus ?? 'not-activated'
+    workflowStepCpuEvidenceStatus: workflowStepCpu?.perStepCpuEvidenceStatus ??
+      (pendingBeforeFirstNaturalCron ? 'awaiting-first-natural-cron' : 'not-activated')
   };
 }
 
@@ -1621,6 +1636,7 @@ export function evaluateCloudflareFreeReserve({
   graphqlResponse, workflowResponse, workflowInstancesResponse = null,
   workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart,
   workflowActivatedOn = null,
+  allowPendingPostActivationCpu = false,
   verifiedHistoricalErroredWorkflowInstanceIds = []
 }) {
   const from = Date.parse(since);
@@ -1679,6 +1695,7 @@ export function evaluateCloudflareFreeReserve({
     cpuUntil,
     workflowCpuStart,
     allowLegacyCpuOverTarget: !workflowIsActivated,
+    allowPendingPostActivationCpu,
     workflowActivatedOn: workflowActivationCutover,
     verifiedHistoricalErroredWorkflowInstanceIds
   });
@@ -1770,6 +1787,7 @@ export async function runCloudflareFreeReserveCheck({
   fetchImpl = fetch,
   now = new Date(),
   workflowActivatedOn = null,
+  allowPendingPostActivationCpu = false,
   sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
 } = {}) {
   requireCondition(typeof token === 'string' && token.trim(), 'CLOUDFLARE_API_TOKEN is required.');
@@ -1907,7 +1925,7 @@ export async function runCloudflareFreeReserveCheck({
   return evaluateCloudflareFreeReserve({
     graphqlResponse, workflowResponse, workflowInstancesResponse,
     workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart,
-    workflowActivatedOn, verifiedHistoricalErroredWorkflowInstanceIds
+    workflowActivatedOn, allowPendingPostActivationCpu, verifiedHistoricalErroredWorkflowInstanceIds
   });
 }
 
