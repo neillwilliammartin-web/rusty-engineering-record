@@ -1,3 +1,10 @@
+## 2026-12-29T22:41:04.348Z UTC — mixed-state due-job index probe
+
+- Ran an offline SQLite 3.46.1 mixed-state probe with historical completed jobs, due queued/deferred work, running jobs with submissions and intent-only recovery, eligible/ineligible held jobs, and completed uncertain thread outcomes.
+- The existing composite due index was selected. A candidate partial index spanning queued/deferred/running/held/completed states was not selected and did not reduce approximate VM work (baseline ~4,800; candidate ~4,900); both returned the same 100 rows.
+- Added docs/evidence/2026-12-29-list-due-jobs-mixed-state-index-probe.md. This is exploratory local evidence only, not D1 rows-read/CPU/latency evidence. No source or migration change.
+- Next: capture the exact SQL and bound values directly from the D1-compatible repository test harness, then run randomized mixed-state differential tests against the repository method, including its in-memory fresh-before-recovery ordering. No Cloudflare or production operation.
+
 ## 2026-12-29T22:39:45.505Z UTC — exact primary due-job selector reviewed
 
 - Re-read the full current listDueJobs SQL and the relevant D1-compatible repository tests. The selector covers queued/deferred work, interrupted running jobs, held public-action recovery, stale-action exact-identity reconciliation and completed thread uncertain-outcome recovery, plus notification/discussion/follow freshness filters.
