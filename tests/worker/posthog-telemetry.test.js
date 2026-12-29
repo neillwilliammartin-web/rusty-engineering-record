@@ -467,3 +467,59 @@ test('PostHog summary maps the authentic Workflow envelope and top-level counter
   assert.equal(event.properties.profile_a_attempted, true);
   assert.equal(event.properties.profile_b_attempted, false);
 });
+
+test('PostHog summary includes content-free D1 usage counters scoped only to the Worker-bound database', () => {
+  const event = buildPostHogHeartbeatEvent({
+    result: {
+      workflowResult: true,
+      heartbeatStatus: 'completed',
+      d1Usage: {
+        version: 1,
+        rowsRead: 1250,
+        rowsWritten: 42,
+        queryCount: 19,
+        unknownMetadataCount: 0,
+        status: 'complete'
+      }
+    }
+  });
+
+  assert.equal(event.properties.d1_usage_scope, 'worker-bound-database');
+  assert.equal(event.properties.d1_usage_status, 'complete');
+  assert.equal(event.properties.d1_rows_read, 1250);
+  assert.equal(event.properties.d1_rows_written, 42);
+  assert.equal(event.properties.d1_query_count, 19);
+  assert.equal(event.properties.d1_unknown_metadata_count, 0);
+  assert.equal(event.properties.d1_usage_version, 1);
+  assert.equal(JSON.stringify(event).includes('SELECT'), false);
+  assert.equal(JSON.stringify(event).includes('Moltbook'), false);
+});
+
+test('PostHog failure summary preserves partial D1 usage as unknown rather than zero', () => {
+  const error = new Error('private raw exception text must not be captured');
+  error.d1UsageSnapshot = {
+    version: 1,
+    rowsRead: 7,
+    rowsWritten: 0,
+    queryCount: 3,
+    unknownMetadataCount: 1,
+    status: 'unknown'
+  };
+  const event = buildPostHogHeartbeatEvent({ error });
+
+  assert.equal(event.properties.d1_usage_scope, 'worker-bound-database');
+  assert.equal(event.properties.d1_usage_status, 'unknown');
+  assert.equal(event.properties.d1_rows_read, 7);
+  assert.equal(event.properties.d1_rows_written, 0);
+  assert.equal(event.properties.d1_query_count, 3);
+  assert.equal(event.properties.d1_unknown_metadata_count, 1);
+  assert.equal(JSON.stringify(event).includes('private raw exception text'), false);
+});
+
+test('PostHog summary leaves D1 usage absent when no measured snapshot exists', () => {
+  const event = buildPostHogHeartbeatEvent({ result: { heartbeatStatus: 'failed' } });
+  assert.equal(event.properties.d1_usage_scope, null);
+  assert.equal(event.properties.d1_usage_status, null);
+  assert.equal(event.properties.d1_rows_read, null);
+  assert.equal(event.properties.d1_rows_written, null);
+});
