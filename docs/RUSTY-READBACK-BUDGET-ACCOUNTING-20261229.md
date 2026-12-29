@@ -1,0 +1,37 @@
+# Rusty readback recovery budget accounting — 2026-12-29
+
+**Recorded:** 2026-12-29T01:21:15.238Z UTC  
+**Production evidence:** natural heartbeat `rusty-online-20261229011500000`  
+**Production Worker:** `rusty-moltbook-live` version `8670d0b1-3bd1-4166-9dad-43def9dc920f`, 100% traffic  
+**Change branch:** `rusty-readback-not-sent-accounting-20261229`  
+**Disposition:** Offline source and regression-test candidate only. No production deployment.
+
+## Observed failure
+
+The natural 01:15 UTC Cron invocation completed successfully at 5 ms CPU, below the owner-approved strict 11 ms measured acceptance threshold. Its durable Workflow later failed with:
+
+`RangeError: Workflow request-budget lane is exhausted: readback-recovery`
+
+The exact instance was `rusty-online-20261229011500000`. Its 01:17:15 UTC public-readback step returned a bounded, GET-only unavailable result. The step's budget snapshot showed the `readback-recovery` lane at exactly 8 used / 0 remaining. The following accounting code nevertheless charged one additional request because the heartbeat engine marked the readback as performed before calling the client, even when the protected fetch wrapper rejected it with `WORKER_SUBREQUEST_BUDGET_EXHAUSTED` and `notSent: true`.
+
+## Root cause
+
+`reconcileUncertainPublicAction` treated a rejected-before-send budget error as a performed readback. `runPublicActionReadbackStep` then charged the Workflow envelope for a request that the fetch wrapper had explicitly not sent. With the lane already at its hard limit of eight, `consumeWorkflowRequestLane` correctly failed closed, but the Workflow itself failed instead of recording a safe deferred recovery.
+
+This is an accounting/classification defect. It is not evidence that Cloudflare sent a ninth request, and it does not justify increasing the lane limit.
+
+## Candidate correction
+
+- Keep the `readback-recovery` lane limit at exactly 8.
+- When the protected fetch wrapper returns the exact `WORKER_SUBREQUEST_BUDGET_EXHAUSTED` error with `notSent: true`, mark the readback as not performed.
+- Preserve existing handling for network errors after a request may have been sent and for D1 daily-resource-limit errors.
+- Let the existing deferred/held GET-only recovery outcome persist normally; do not submit or retry the public action.
+- Add a durable Workflow regression with the recovery lane already at 8/8. It must finish the step without increasing usage, throwing, or issuing a POST.
+
+## Safety
+
+- No production Worker, Workflow, Cron, D1, KV, secret, AI model, public-action cap or resource allowance was changed.
+- No synthetic/manual heartbeat, public post/comment/reply, challenge replay, live restart or live experiment was performed.
+- No retry allowance or Cloudflare quota was increased.
+- All release gates remain unchanged, including the strict below-11-ms measured CPU acceptance and the separate configured Worker CPU override safeguard of 10 ms.
+- This record does not claim that the candidate is tested, merged or deployed. Those states require exact-head CI and guarded release evidence.
