@@ -1,3 +1,14 @@
+## 2026-12-29T00:08:49.974Z UTC — pre-fix audit: saved-outcome visibility helper must enforce exact rendered post listing
+
+- Current PR #1552 head at audit start: `02eb573af87905b279ae57e3e3d2903456afc0fe`. Full Source CI, offline CPU profile, fast feedback, writing regression and challenge/variety regressions passed on this revision.
+- Review found a remaining boundary mismatch in `src/application/heartbeat-engine.js`: `isPubliclyVisiblePostOutcome` currently accepts `profileListed=true` plus a remote ID without requiring `renderedListed=true` and an approved rendered posts-tab source. This can cause a legacy API-only post outcome to skip the required GET-only recheck, despite the exact public-profile posts-tab rule.
+- The saved-outcome regression at `tests/unit/heartbeat-engine.test.js` still labels an API-only post record as already public and expects zero readbacks/completed. Correct it: API-only legacy post evidence must receive one bounded GET-only recheck; if the recheck remains unavailable, keep it unconfirmed/held and never resubmit. Retain a separate exact rendered posts-tab, no-badge case that can complete without a green badge.
+- The matching comment helper should also accept the exact rendered-card path already used by publication evidence (rendered card found and its comment ID equals the exact remote ID), as well as thread listing or confirmed profile-parent listing; this avoids an unnecessary GET when that is the only valid public evidence.
+- Preserve no-resubmit, one GET-only stale recovery, action caps, exact remote-ID checks, no badge publication gate, £0/Cloudflare Free, Gemma 4 26B, 50/day shared comment/reply cap, 3 per heartbeat, 21-second spacing and Profile B protected discovery limits.
+- No production Worker/Workflow/Cron, D1/KV, public Moltbook content, credentials, budgets, live heartbeat, challenge, merge or deployment changed. Planned code/test changes are limited to saved-outcome evidence classification.
+
+---
+
 ## 2026-12-29T00:08:43.520Z UTC — pre-change audit: align saved-outcome shortcuts with exact public visibility
 
 - Exact candidate head reviewed: `09ae76c65d73569e4f5cd1cf1b59b9feeacfa3ac`. All five required offline gates on this head passed: Source CI, offline CPU profile, fast PR feedback, first-pass writing, and challenge/verification regressions; production and isolated D1/KV dry-run build completed without deployment.
