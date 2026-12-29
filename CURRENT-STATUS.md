@@ -1,3 +1,12 @@
+## 2026-12-29T22:08:49.534Z UTC — Workflow query-call-path audit added; no runtime changes
+
+- PR #1587 head: f221ed32c74469ff7a74ebe5a8b82364722d7890. Evidence: docs/evidence/2026-12-29-research-workflow-query-call-path-audit.md; read-back verified.
+- Workflow source/tests confirm selection refresh after completed units is intentional to observe durable record updates, discovery-created candidates, refreshed RSS cursor and consumed thread-read budget. No refresh removed.
+- Existing tests cover continuation semantics and research query index plans. Candidate 72-hour indexed range still has no hard row-count ceiling; no safe cap proven.
+- PR #1587 remains open/draft/unmerged/undeployed. Documentation-only commit; no CI result claimed. No live D1 rows_read evidence or production activity.
+
+---
+
 ## 2026-12-29T22:07:21.698Z UTC — research query scan-bound evidence added; no runtime changes
 
 - PR #1587 branch head: c7349dae24bc53686585fd2798629abfa47ac00d. New docs-only evidence: docs/evidence/2026-12-29-research-query-scan-bound-review.md; file read-back verified.
