@@ -6047,3 +6047,10 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - Drafted a bounded fresh/recovery lane fix for confirmed listDueJobs starvation. Fresh jobs are selected first using the existing due index; recovery is queried only for remaining slots, or for strictly higher-priority recovery when the fresh lane fills the limit. Same-priority fresh stays ahead of recovery, while priority remains the primary key. Merged output is capped at the requested limit.
 - Preserved the full existing eligibility and GET-only safeguards; added a higher-priority recovery regression. Exact-head CI has not yet been observed. Do not claim pass or deploy.
 - Current head: 9e584f1ad57ca6146fcdb8e7de3546b1c643d983. PR #1587 remains draft, open, unmerged and undeployed. No Cloudflare/D1/KV or production action.
+
+
+## 2026-12-29T22:55:40Z — due-job lane fix passes full Source CI
+
+- Corrected due-job lane implementation passed exact-head Source CI: **2,609/2,609 tests, zero failures**. This includes starvation reproduction, higher-priority recovery precedence, existing mixed-state/identity/GET-only tests and due-index query-plan checks.
+- Exact-commit acceptance proof, production build dry run, reproducibility, archive hash, prebuilt candidate dry run, candidate artifact/manifest upload and isolated build/runtime dry runs all passed. Writing, offline verification and comparative CPU profile workflows passed; fast PR feedback still running.
+- The implementation is correctness-validated, but final lane design still needs D1-specific rows-read/CPU cost evidence; local SQLite VM steps are not D1 measurements. PR #1587 remains draft, open, unmerged and undeployed. No Cloudflare or production activity.
