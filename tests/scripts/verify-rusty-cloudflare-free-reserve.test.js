@@ -27,7 +27,7 @@ test('reserve verifier diagnostics go to stderr while stdout remains parseable J
     scheduledCpuEvidenceStatus: 'measured',
     scheduledCpuTargetMet: true
   });
-  assert.deepEqual(diagnostics, ['[rusty-release] scheduled CPU lookup complete\\n']);
+  assert.deepEqual(diagnostics, ['[rusty-release] scheduled CPU lookup complete\n']);
   assert.equal(console.info, originalInfo, 'console.info must always be restored after the report is produced');
 });
 
