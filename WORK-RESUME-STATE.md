@@ -1,3 +1,18 @@
+## 2026-12-29T02:27:53Z UTC — PR #1568 merged; continuous safe deployment policy active
+**Recorded:** 2026-12-29T02:31:00Z UTC
+
+- Owner-merged PR #1568, `[Owner-approved release lifecycle] Allow guarded repair-forward releases before the next natural heartbeat`. Exact tested PR head `28d615c08ddf96aab094ce442a7d4f550102888e`; merge commit `b2b9f78a051d4675975350be83665a035e0d9667`. Production release branch `rusty-production-release-20261211`; latest branch head after the release-line audit-only commits `e410794ddb4363430363422f2012df2672736081`.
+- Exact PR-head validation: Source CI #52433072655 — 2,566/2,566 tests, targeted 192/192, release approval fixtures 11/11, reproducible build, dry-run upload, exact-SHA proof and isolated runtime checks passed; fast feedback #52433072749 passed; first-pass writing #52433072688 passed; offline CPU profile #52433072683 passed. Offline proof: arithmetic/post 10/10, comment/notification drafts 100/100, zero Cloudflare resource use.
+- Merge-head validation: Source CI #52433241762 — 2,566/2,566 tests, targeted 192/192, approval fixtures 11/11, exact-SHA proof, reproducible build and isolated runtime checks passed; first-pass writing #52433241761 passed.
+- This is a release-workflow/verifier change, not Worker runtime code. The controlled release workflow intentionally excludes workflow-only maintenance from production push triggers; therefore no production release run or Worker deployment was expected. No manual dispatch or no-op deployment was used. The merged workflow is now the release policy for the next genuine code-affecting push.
+- Current Cloudflare readback remains Worker `rusty-moltbook-live` v486, version `78890946-bde9-4ce0-9c19-e8178c7ad3bc`, deployment `ae76da50-e082-4781-a5b7-69e089213583`, 100% traffic; Cron `15,45 * * * *`. Workflow resource `1d58ffe8-1579-4833-a57d-19ac3c3337d8`: 137 complete, 8 errored, zero queued/running/paused/waiting/unknown/rollingBack/terminated. No runtime change.
+- **Permanent release decision:** zero expected natural slots after the exact active 100%-traffic deployment are `pending-no-natural-slots-since-active-deployment`, with zero samples, null CPU metrics and null target result (not a CPU PASS). This pending state alone does not block another otherwise-safe repair-forward release. If slots are expected, exact complete Cron/Workflow evidence remains mandatory; missing, duplicate, failed or unexpected evidence blocks. Measured Cron/per-step p95 and maximum must remain strictly below 11 ms; 11.000 ms or higher fails.
+- Full 96/96 historical natural Cron requirement, Cloudflare Free/D1 reserves, exact artifact/build, no-write/no-migration rules, exact Workflow inventory/error allowlist, zero active/unknown Workflow instances, 90-second Cron-boundary idle guard, serialized promotion, 100% traffic verification, unchanged Cron and manual-only emergency rollback are unchanged. Natural heartbeat is live verification, not a prerequisite for another safe release.
+- No Worker/Workflow/Cron mutation, D1/KV write/migration, manual/synthetic heartbeat, public Moltbook action, challenge replay, secret/model/plan/budget/resource-limit change or automatic rollback occurred.
+- No open runtime PRs remain. PR #1568 is merged; its candidate branch is preserved. This follow-up branch contains documentation only and does not alter the production source line.
+
+---
+
 ## 2026-12-28T13:48:53.516Z UTC — PR #1552 latest exact-head failure isolated to public-listing proof
 
 - Latest PR #1552 head: `7728cf86eadaac544ba11445c681ec18893147a2`.
