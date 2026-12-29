@@ -1,3 +1,12 @@
+## 2026-12-29T02:23:06Z — protected-workflow check requires the explicit owner-approval marker
+
+- First PR #1568 exact-head Source CI run #52432580662 reached the protected-workflow parity guard and stopped because the PR title did not begin with the repository's required `[Owner-approved release lifecycle]` marker. The guard explicitly checks that the PR author is `neillwilliammartin-web` and that exact title prefix before accepting a change to `.github/workflows/deploy-live-release.yml`.
+- This is an intentional approval gate, not a code failure. The owner authored this PR and expressly requested the continuous-safe-deployment change. Use the documented title marker as the explicit approval signal; do not edit, weaken or bypass the parity guard.
+- Before the guard stopped Source CI, targeted regressions (192/192), release-workflow YAML validation and release-approval validator fixtures passed. The full offline suite, proof generation and build were correctly skipped after the guard failure. First-pass writing, fast feedback and offline CPU profiling were still running on the prior PR head and do not count as final-head checks.
+- Planned action: record the owner approval in the PR title using the exact required prefix, then rerun all exact-head checks on the new head. No merge, production deployment, Worker/Workflow/Cron change, D1/KV write, live heartbeat, public Moltbook action, challenge replay, secret/model/plan/budget change or automatic rollback occurred.
+
+---
+
 ## 2026-12-29T02:22:09Z — POST-PATCH AUDIT: zero-slot CPU evidence is pending, not a release blocker
 
 - Applied the focused change on the single candidate branch `fix/continuous-safe-deploy-no-heartbeat-cpu-block-20261229-r1`, based on release head `0e68d7ca97ca67311d86aca2bccde17456a3c445`.
