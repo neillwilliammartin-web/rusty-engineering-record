@@ -1,3 +1,200 @@
+## 2026-12-28T23:51:35.536Z — post-change audit: one-shot terminal stale readback marker
+
+- Added the bounded terminal-job owner lookup to stale-run inspection. It selects at most 2,000 recent held/completed/failed jobs with an uncertain action outcome whose `publicReadbackEvidence.staleRecoveryReadback` marker is absent/false, using the existing runtime-type/created index and action-parent index.
+- The runtime already stamps `staleRecoveryReadback:true` on every stale GET result, including explicit unavailable/error results. The inspection's terminal-uncertain filter now treats the action as resolved for recovery only after that marker exists. This handles both legacy records with no evidence and older API-only evidence that does not prove public visibility.
+- Updated the regression fixture to begin with an older API-only profile listing (`profileListed=true`, `renderedListed=false`) and no stale-recovery marker. It must receive exactly one GET, remain held/unconfirmed, save the marker, perform zero public writes, and not repeat the GET on the next wake.
+- Preserved the two-action-per-natural-wake cap, no-resubmit rule, reservation settlement order, exact rendered visibility boundary, and no D1 migration. No live heartbeat, public action, challenge, production D1/KV write, Worker/Workflow/Cron change, merge or deployment.
+
+## 2026-12-28T23:49:12.980Z — stale recovery: legacy uncertain actions without evidence get one bounded GET
+
+- Exact-head offline CPU-profile run `52411178126` failed the new API-only post stale-recovery regression: the D1 inspection query treated every terminal uncertain job as resolved for lease purposes, even when it had never saved public-readback evidence. This prevented the runtime's bounded readback recovery from seeing that legacy action.
+- The inspection filter now treats a terminal uncertain action as complete only when saved public-readback evidence exists. A terminal uncertain action with no evidence remains eligible for one bounded GET-only reconciliation. After that GET, even an unavailable result is persisted, so later wakes do not repeat it. Existing two-actions-per-pass cap, no-resubmit behavior, usage settlement and community reservation safeguards remain unchanged.
+- Stage 56 and Stage 62 were re-read before this change. Their confirmed/uncertain separation and lease-release guarantees remain intact for actions with saved evidence; this is a narrow exception for legacy records that have no readback evidence at all.
+- Regression fixture already asserts one GET, held outcome for API-only visibility, lease release, and no second GET on the following recovery pass. No live heartbeat, Moltbook request, challenge, public write, production D1/KV mutation, or deployment was performed.
+
+## 2026-12-28T23:43:41.356Z — test correction: API-only held event asserts stable fields
+
+- The latest exact-head CPU-profile failure was limited to an assertion for optional `details.visible`, which the event mapper does not emit. The same fixture already checks the authoritative fields: `confirmed=false`, `publicReadbackVisible=false`, `publicReadbackStatus=unavailable`, and `resolution=uncertain`. Removed only the unsupported optional-field assertion.
+- The stale comment recovery fixture already uses the correct `thread-participation` reservation action type on the current branch; the earlier CI run was on a preceding commit.
+- No production behavior changed; no live request, public write, challenge, D1/KV mutation, or deployment performed.
+
+## 2026-12-28T23:41:43.931Z — test correction: readback helper does not resolve actions
+
+- Exact-head CPU profile run `52410103546` passed all prior visibility assertions except the API-only post negative fixture, which attempted to inspect `observed.resolution.state`.
+- The tested `readPublicActionWorkUnit` helper intentionally returns readback evidence only; action resolution is applied by the subsequent persistence/execution layer. The fixture now asserts the required boundary result (`publicReadback='unavailable'`) and does not inspect a resolution field the helper does not expose.
+- No production logic changed. API-only post data remains unconfirmed; rendered public profile listing without a green badge remains publication success. No live action, challenge, database mutation, or deployment performed.
+
+## 2026-12-29T00:02:00Z UTC — post-change audit: engine visibility positive and negative controls separated
+
+- The engine's positive post test now uses an actual rendered profile listing (`profileListed:true`, `renderedListed:true`, approved rendered source) and asserts publication with no green badge.
+- Added a separate API-only negative control. An API response that claims visible/profile-listed but lacks rendered listing proof remains `unavailable` and uncertain.
+- The engine predicate, Workflow projection and heartbeat report now share the same rendered-post visibility boundary. The badge is metadata, not a publication condition.
+- No production changes, live requests, public writes, D1/KV changes, or deployment.
+
+---
+
+## 2026-12-29T00:01:10Z UTC — pre-change audit: engine positive-control fixture is still API-only
+
+- The latest CPU-profile run failed the engine visibility fixture because it expects `visible-unverified` from a response whose source is still `anonymous-public-profile-api-only` and whose `renderedListed` field is null.
+- This is not a valid positive example of public visibility under the user's clarified rule. API-only data must remain unavailable/uncertain; an exact rendered public profile listing without a badge must resolve as visible/published.
+- Split the fixture into two cases: preserve the API-only negative case; add a rendered listing positive case with `profileListed:true`, `renderedListed:true`, and an approved rendered-profile source. The positive case should assert `publicReadback:'visible'`, `resolution.state:'visible'`, and separate unverified badge metadata.
+- No production state or public action changed.
+
+---
+
+## 2026-12-28T23:59:00Z UTC — post-change audit: Workflow post proof restored
+
+- Restored `hasExactPublicListing(post)` to require exact rendered public-profile evidence: profile listed, rendered listing confirmed, and an approved rendered-profile source.
+- The Workflow recovery projection now agrees with the application engine and heartbeat report. A visible rendered post without a green badge counts as published; API-only profile data and badge-only evidence do not.
+- Existing API-only negative and rendered-visible/unbadged positive regressions remain in place. The current consolidated candidate is still unmerged and undeployed.
+- No production Worker, Workflow, Cron, D1/KV, Moltbook content, challenge, secret, model, or account state changed.
+
+---
+
+## 2026-12-28T23:58:15Z UTC — pre-change audit: do not weaken rendered-post proof in Workflow projection
+
+- Latest commit `f314e7582dd0ee5d78f9ea721c7273fee74f7572` changed `hasExactPublicListing(post)` back to `profileListed === true` only. This repeats the API-only visibility regression already documented at 23:28 and 23:50.
+- The user's rule is public rendered visibility without a green badge, not API-only metadata. The application engine and heartbeat report require `profileListed`, `renderedListed`, and an approved rendered profile source. The Workflow projection must use the same evidence.
+- Restore the strict rendered-profile condition. Keep the existing positive test for rendered visible/unbadged publication and negative test for API-only listing. Do not relax the API-only safeguard.
+- No production state or public action changed.
+
+---
+
+## 2026-12-28T23:36:03.652Z UTC — stale recovery must perform one readback for legacy uncertain reservations with no saved evidence
+
+- **Source CI evidence:** the exact rendered public comment-card stale-recovery regression failed because terminal jobs with an uncertain community reservation were excluded from `actionsToRecover` whenever their saved resolution was `uncertain`, even if no public readback evidence had ever been saved.
+- **Root cause:** the anti-repeat filter only re-included uncertain reservations when the saved resolution was already `visible`. That prevented a first GET-only recovery of older visible-unverified actions.
+- **Decision:** include a terminal uncertain reservation for one bounded GET-only reconciliation when no public readback evidence exists; after that GET, persist evidence (including an explicit unavailable result) so the same uncertain action is not repeatedly read every heartbeat. Continue to re-include saved-visible actions only when their reservation still needs settlement.
+- **Safety:** no POST or challenge retry is introduced. Keep the two-actions-per-pass cap and existing resource budgets. A visible exact card settles as published without a green badge; an unavailable readback stays held but stops monopolising subsequent heartbeats.
+
+---
+
+## 2026-12-28T23:34:29.894Z UTC — final production event mapper still labelled visible comments as held
+
+- **Full Source CI evidence:** after the public visibility resolver correctly returned `resolution.state='visible'` for an exact public listing without a green badge, `src/persistence/d1-heartbeat-runtime.js` still used `visibleUnverified` to force event type `public-action-held`. Its plain-English description also said the action "remains held for readback".
+- **Decision:** publication event type must follow the resolution state: exact visible => `public-action-confirmed`; uncertain/unavailable => held; other unsent/rejected cases => attempted. Keep a separate badge-metadata flag and description for visible-but-unverified items, but never label them held.
+- **Expected outcome:** visible comments/posts count as published; missing green badge remains metadata only; truly unlisted/API-only content remains held/unconfirmed.
+- **No production changes:** candidate-only event/reporting correction.
+
+---
+
+## 2026-12-28T23:28:05.562Z UTC — restore rendered proof for public post visibility
+
+- **CPU-profile evidence:** two report regressions show API-only public profile post listings are being counted as published even when no rendered profile-post listing is available.
+- **User rule applied:** a post counts as published when it is publicly visible to the user. An API-only record is not sufficient evidence that the user can actually see it; exact rendered public-profile listing is required. Green badge remains separate and is not required for publication.
+- **Decision:** require `profileListed`, `renderedListed`, and one of the known rendered public-profile sources for post publication confirmation. Keep badge verification separate. Comment visibility continues to accept exact thread/profile-parent or exact rendered comment-card evidence.
+- **Regression:** retain API-only test expecting no public confirmation; retain rendered comment card test expecting publication without badge.
+- **No production changes:** candidate-only report evidence fix.
+
+---
+
+## 2026-12-28T23:26:19.782Z UTC — explicit second-claw addition parser missed its own OCR normalisation
+
+- **Latest offline regression evidence:** after excluding the intentionally ambiguous mixed-speed fixture from the positive-solve matrix, the full verification suite exposed one genuine deterministic parser gap: `the other claw adds` is normalised by repeated-consonant collapse to `the other claw ads`, but the two-claw scalar-total recogniser still matched only `add/adds/added/adding`.
+- **Failure mode:** deterministic source parsing returned null; the offline fake solver then returned error-shaped model outputs, and the otherwise explicit 25 N + 33 N scalar-total challenge was quarantined. No Moltbook HTTP request or answer submission occurred.
+- **Decision:** make the narrowly scoped second-claw contribution recogniser accept the normalised `ad/ads/aded/ading` forms only in the explicit `the other claw` clause, retaining both Newton operands, first-claw exertion, total-force question, no-net/resultant, and one-use submission safeguards.
+- **Regression:** existing test asserts deterministic 58.00 result, zero AI calls, and exactly one fake submission. Keep the intentionally ambiguous mixed-speed fixture quarantined.
+- **No production changes:** candidate-only parser/test correction; no challenge replay to Moltbook.
+
+---
+
+## 2026-12-28T23:24:15.894Z UTC — offline challenge regression workflow misclassified intentional quarantine
+
+- **CI evidence:** the full Moltbook verification test file passed. One isolated fixture, `mixed speed-change wording`, correctly returned `quarantined` / `safe-quarantine` with no Moltbook HTTP status or answer submission, and its test passed. The workflow nevertheless marked the isolated run as a failed captured challenge because it lists this intentionally ambiguous fixture among cases expected to solve.
+- **Decision:** remove only `mixed speed-change wording` from the positive-solve case matrix. Keep the full test-file run, which already asserts that ambiguous mixed-operation wording is safely quarantined. Do not relax the solver or force an answer.
+- **Safety:** offline test workflow only; no challenge was sent to Moltbook and no production state changed.
+
+---
+
+## 2026-12-28T23:22:53.534Z UTC — deduplicate visible-without-badge report entries by stable action ID
+
+- **Latest CPU-profile evidence:** after action-history aggregation fixes, all reporting assertions passed except `visibleButUnverifiedActions.length` in the duplicate stable-action test (actual 2, expected 1).
+- **Root cause:** the attempted event inherits public visibility from a later exact readback for the same action ID; both events then appear in the visible-but-unverified detail list.
+- **Decision:** aggregate this detail list by stable action ID and emit one latest public-visibility record per action. Preserve the separate count metrics and do not mark visible content as held or unpublished.
+- **No production state changes:** candidate-only reporting fix; no public actions, D1/KV writes or resource changes.
+
+---
+
+## 2026-12-28T23:19:55.895Z UTC — expanded exact-head reporting regressions; aggregate action history correctly
+
+- **Latest CPU-profile evidence:** the new notification-reply verified-count positive control passed, but five older reporting fixtures still encode the former badge-gated publication semantics or omit exact listing evidence. A duplicate-event test also exposed that `commentActionsNotVerified` evaluates the earlier attempt event in isolation even when a later event for the same action proves visibility.
+- **Decision:** fix action-history aggregation so one action is evaluated across all its events; a later exact public readback must clear an earlier attempted-only state. Keep badge metadata separate from publication. Exclude follow actions from badge-pending counts because follows do not require the Moltbook comment/post challenge badge.
+- **Fixture updates:** add the exact profile listing to the legacy published-post fixture; update published/confirmed counts to reflect visibility; mark follow listing evidence explicitly; keep unknown/unlisted actions unconfirmed; count a notification reply without exact public listing as held.
+- **No production changes:** candidate source/tests only; no live actions, D1/KV writes, or resource changes.
+- **Next:** rerun full offline reporting suite and all exact-head gates after this final aggregation repair.
+
+---
+
+## 2026-12-28T23:17:33.384Z UTC — add positive control for verified notification reply metric
+
+- **Reason:** the prior regression proves a visible reply without a rendered badge is published but not verified. Add the complementary positive control to ensure a reply with an exact matching rendered green badge increments both publication and verified counts.
+- **Scope:** test-only change in `tests/unit/heartbeat-reporting.test.js`; require exact remote comment ID, exact thread listing, allowed rendered-readback source, and matching badge comment ID.
+- **Safety:** no source runtime behaviour, live request, public action, or production state changes.
+
+---
+
+## 2026-12-28T23:17:02.828Z UTC — reporting assertions aligned; consolidated candidate awaiting clean final CI
+
+- Corrected `postsVerified` to require exact rendered green-badge evidence; `postsConfirmed` remains exact public visibility/publication.
+- Added a separate `verificationConfirmed` aggregation for badge metadata; scheduled-wake `publicActionsPendingVerification` now reports badge metadata without making publication a hold.
+- Added `notificationRepliesVerified`; the notification summary now reports visible/published replies separately from the green-badge `Verified` count.
+- Corrected the final report regression assertion to match the existing lower-case recorded-count label. The prior CPU-profile failure was an assertion wording mismatch, not a runtime failure.
+- Offline challenge regression checks and first-pass writing checks passed on the latest code/test head; the earlier Source CI/fast-feedback jobs were cancelled by subsequent exact-head updates before their full suites completed. A fresh complete CI set is required on the final doc/source head.
+- Candidate remains one open PR (#1552); superseded PR #1554 is closed and its branch ref retained. No production changes.
+
+---
+
+## 2026-12-28T23:15:17.643Z UTC — remaining CPU-profile assertion is a case-sensitive wording mismatch
+
+- **Evidence:** the notification-reply summary now correctly reports `1` publicly visible/published and `0` verified; the recorded-counts section correctly reports `notification replies confirmed: 1`.
+- **Failure cause:** the existing test still expected the capitalised phrase `Notification replies confirmed: 1`, while the formatter emits the recorded metric in lower case. The separate summary already asserts the public-visible and badge-verified split.
+- **Decision:** correct the assertion to match the existing recorded-count wording; do not alter report semantics or add redundant text.
+- **No production changes:** test-only correction, candidate branch only.
+
+---
+
+## 2026-12-28T23:14:24.090Z UTC — notification reply badge count corrected separately from publication
+
+- **CI evidence:** latest CPU-profile reporting tests found the notification reply summary printed `Verified: 1` by reusing `notificationRepliesConfirmed`, even though the exact public comment was visible and the rendered green badge was not confirmed.
+- **Fix:** added `notificationRepliesVerified`, based only on exact rendered green-badge proof, and changed the plain-English `Verified:` label to use it. `notificationRepliesConfirmed` remains the publication-success count based on exact public visibility.
+- **Regression:** the visible notification reply test now asserts `notificationRepliesConfirmed=1` and `notificationRepliesVerified=0`, while retaining `notificationsReplied=1`.
+- **No production changes:** candidate-only report/test correction; no public action, synthetic heartbeat, D1/KV write, budget increase, or release.
+- **Next:** rerun the full exact-head Source CI, fast feedback, offline challenge checks and CPU profile on the new branch head.
+
+---
+
+## 2026-12-28T23:13:50.787Z UTC — latest CPU-profile found one remaining badge-count presentation defect
+
+- **Latest exact-head evidence:** offline challenge fixtures passed; first-pass writing passed; the candidate CPU-profile ran the full reporting regression set and failed only on a notification-reply summary showing `Verified: 1` where the exact rendered badge evidence was absent.
+- **Root cause:** the top-level `notificationRepliesConfirmed` count now correctly means publicly visible/published, but the plain-English summary incorrectly reuses it for the word `Verified`.
+- **Decision:** add a separate `notificationRepliesVerified` count based on exact rendered green-badge proof and use that only for the `Verified:` label. Keep `notificationRepliesConfirmed` as the public-visibility/published count. No badge requirement will be reintroduced.
+- **Safety:** candidate-only reporting fix and tests. No public actions, production state, budgets, or release workflow changes.
+- **Next:** patch the report metric and focused regression, then rerun exact-head Source CI, fast feedback and CPU profile.
+
+---
+
+## 2026-12-28T23:11:55.667Z UTC — exact-head CPU-profile regression findings; reporting distinction repair planned
+
+- **CI evidence:** first-pass writing and offline challenge regression checks passed. The CPU-profile workflow ran the reporting regression tests and failed on stale badge-as-publication expectations plus one real metric distinction.
+- **Confirmed stale expectations:** scheduled-wake `publicActionsConfirmed` now means exact public visibility (published), so the fixture with two visible actions must expect 2, not 0. Visible-without-badge actions are no longer publication-pending; badge metadata should be tracked separately.
+- **Confirmed reporting defect:** `postsVerified` currently counts `confirmed()` (public visibility) rather than `verificationConfirmed()` (exact rendered badge proof). That conflates publication success with challenge/badge verification and must be corrected; `postsConfirmed` remains the publication-success count.
+- **Decision:** add an independent per-action `verificationConfirmed` aggregation flag; count badge metadata pending as visible but not verification-confirmed; make `postsVerified` use exact rendered proof only. Update only the affected test assertions and descriptions. Do not reintroduce a badge publication gate.
+- **No production changes:** candidate source/test only; no live requests, database writes, synthetic heartbeats, or release.
+- **Next:** patch `src/application/heartbeat-reporting.js` and the exact reporting regressions, then wait for full source CI, fast PR feedback and CPU profile on the new exact head.
+
+---
+
+## 2026-12-28T23:10:29.070Z UTC — consolidated comment throughput finding added to the single candidate
+
+- **Evidence:** natural Profile B 17:45 and Profile A 22:15 heartbeat Workflow steps both had `authoritative-readback` limit 7, used 3, remaining 4, then deferred the next eligible comment before POST with `minimum-immediate-readback-reserve-unavailable`.
+- **Root cause:** `src/worker/public-action-workflow-coordinator.js` required 5 remaining requests. The configured fresh comment readback path is bounded to four GETs when production identity is present: exact thread lookup, one delayed propagation recheck, profile-comments fallback and public post-page fallback.
+- **Decision:** lower the minimum reserve to 4, without increasing the lane limit, changing the Free-plan budget, removing any readback check, or weakening the exact visibility requirements. This should allow a second eligible comment attempt in heartbeats where the first readback consumed three requests, while still blocking a write when fewer than four remain.
+- **Consolidation:** this repair is being applied to PR #1552's branch, which already contains the deferred-research checkpoint correction and the user's public-visibility/first-pass challenge rules. PR #1554 will be closed as superseded after the consolidated branch and its CI are verified.
+- **No production actions:** candidate-only source/test changes; no Worker deployment, public POST, D1/KV write, manual trigger or synthetic heartbeat.
+- **Validation next:** add tests for four remaining requests allowing the next comment and three remaining requests blocking it; run the full exact-head test/CI set.
+
+---
+
 # Current resume checkpoint — 2026-12-28T02:42:53.136Z
 
 - Release #746 failed closed at the same 27 December 07:45 UTC Cron CPU slot. The bounded 48-hour scheduledDatetime query returned 95 valid Rusty rows but not the missing slot; exact-minute attempts 1 and 3 returned zero. All API responses were DYNAMIC.
@@ -1998,3 +2195,15 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Release workflow was inspected on the candidate branch: no `wrangler rollback`, no Workflow termination or deletion action; failed verification reports a HOLD and leaves the live Worker in place. Manual emergency rollback remains a separate, owner-triggered workflow with production environment protection and typed confirmation.
 - Production remains v331 at 100% traffic. No live heartbeat/replay, Worker restart/pause, D1/KV write/migration, public Moltbook action, secret movement or paid service has been performed. £0 budget, Cloudflare Free, Gemma 4 26B production default.
 - Next action: inspect all five exact-head check results for `ad259f2`. If any fail, fix the concrete failing test/code and rerun. Merge/deploy only after first-pass writing, offline verification, CPU profile, fast feedback and full source CI all pass. Then verify the next natural heartbeat and rendered public readback; do not manually trigger a heartbeat.
+
+## 2026-12-28T23:20:37.462Z UTC — active consolidated candidate checkpoint
+
+- **Active PR:** #1552, branch `fix/profile-b-deferred-research-checkpoint-20261228-r1`. Do not create a second candidate. PR #1554 is superseded/closed; preserve its branch without merging.
+- **Heartbeat review completed:** exact natural Workflow IDs for 10:45, 11:15, 11:45, 12:15, 12:45 and 13:15 UTC on 2026-12-28. No new public writes or challenge submissions in that interval. 11:15 Profile A returned external Moltbook `403 geo_blocked`; do not bypass or retry. Profile B resource-deferred research remains bounded.
+- **Publication rule:** exact public profile listing for posts, or exact public thread/profile-parent/rendered-card evidence for comments, means published. The green badge is optional and not a publication gate. Generic API visibility without exact public listing remains insufficient.
+- **Current code change:** `src/application/heartbeat-reporting.js` now reconciles public-action events by stable action ID so an early attempt record does not remain marked unverified after a later exact public readback of the same action. Held-item counts and notification reply totals use the same action-level visibility rule.
+- **Current test changes:** exact public listing added to the plain-English post fixture; exact following-list evidence added to the follow fixture. Notification reply with no exact listing remains held. Same-action attempted/readback events are reconciled once.
+- **Challenge handling:** production `firstPassOnly=true` is already wired; existing test at `tests/platform/moltbook-verification.test.js` verifies no repair/retry or answer POST if independent first-pass readings disagree. No challenge submission was observed in the six-heartbeat review window.
+- **Validation:** earlier PR #1552 head run had 5 failures in heartbeat-reporting assertions. The current fixes have been applied; exact-head workflow results still need to be checked. No merge/deploy.
+- **Next:** inspect latest PR #1552 workflow run results; repair only remaining evidence-backed test failures in this same branch; then run full offline suite, fast PR checks, first-pass writing, CPU profile, reproducible build and isolated binding dry-runs. Only then consider owner merge and controlled release gates.
+

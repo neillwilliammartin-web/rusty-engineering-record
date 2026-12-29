@@ -371,6 +371,33 @@ function isVerifiedPostOutcome(job, outcome) {
     badge.verified === true;
 }
 
+function isPubliclyVisiblePostOutcome(job, outcome) {
+  if (job?.kind !== 'post') return false;
+  const evidence = outcome?.publicReadbackEvidence ?? {};
+  const renderedProfileSource = [
+    'anonymous-rendered-public-profile-posts-tab-and-api',
+    'rendered-public-profile-posts-tab-and-api'
+  ].includes(evidence.profileReadbackSource);
+  return evidence.available === true && evidence.visible === true &&
+    evidence.profileListed === true && evidence.renderedListed === true &&
+    renderedProfileSource &&
+    typeof evidence.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
+}
+
+function isPubliclyVisibleCommentOutcome(job, outcome) {
+  if (!['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) return false;
+  const evidence = outcome?.publicReadbackEvidence ?? {};
+  const validRemoteId = typeof evidence.remoteId === 'string' &&
+    /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
+  const listedInThread = evidence.threadListed === true ||
+    (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
+  const exactRenderedCard = validRemoteId &&
+    evidence.renderedBadgeEvidence?.found === true &&
+    evidence.renderedBadgeEvidence.commentId === evidence.remoteId;
+  return evidence.available === true && evidence.visible === true &&
+    validRemoteId && (listedInThread || exactRenderedCard);
+}
+
 function isVerifiedCommentOutcome(job, outcome) {
   if (!['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) return false;
   const evidence = outcome?.publicReadbackEvidence ?? {};
@@ -515,6 +542,8 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
 
   const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind);
   const verificationConfirmed = readback?.verificationStatus === 'verified';
+  // Exact rendered presence in the public profile posts tab establishes
+  // publication. Green-badge verification is separate metadata.
   const postListingConfirmed = intent.kind !== 'post' || (
     readback?.profileListed === true && readback?.renderedListed === true &&
     ['anonymous-rendered-public-profile-posts-tab-and-api',
@@ -522,6 +551,14 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
   );
   const commentListingConfirmed = !commentAction || readback?.threadListed === true ||
     (readback?.profileListed === true && readback?.parentRelationConfirmed === true);
+  // A rendered public comment card with the exact returned comment ID proves
+  // visibility even when the green Verified badge is absent. Keep this separate
+  // from renderedBadgeConfirmed below, which is challenge metadata only.
+  const exactRenderedCommentVisible = commentAction &&
+    readback?.renderedBadgeEvidence?.found === true &&
+    typeof readback?.remoteId === 'string' &&
+    /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId) &&
+    readback.renderedBadgeEvidence.commentId === readback.remoteId;
   const renderedBadgeConfirmed = readback?.renderedVerificationStatus === 'verified' &&
     ((readback?.renderedBadgeEvidence?.found === true && readback?.renderedBadgeEvidence?.verified === true) ||
       (intent.kind === 'post' && readback?.profileListed === true &&
@@ -532,10 +569,17 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
   const verified = readback?.visible === true && readback?.verified === true &&
     verificationConfirmed && renderedBadgeConfirmed && commentBadgeMatches &&
     postListingConfirmed && commentListingConfirmed;
+  const publicVisibilityConfirmed = intent.kind === 'post'
+    ? postListingConfirmed
+    : commentAction
+      ? commentListingConfirmed || exactRenderedCommentVisible
+      : readback?.visible === true;
   const publicReadback = definitiveNoPublicResult ? 'not-visible'
-    : verified ? 'visible'
-      : (readback?.available === true && readback?.visible === true ? 'visible-unverified'
-        : readback?.available === false ? 'unavailable' : 'not-visible');
+    : readback?.available === true && readback?.visible === true && publicVisibilityConfirmed
+      ? 'visible'
+      : readback?.available === false ||
+          (readback?.available === true && readback?.visible === true && !publicVisibilityConfirmed)
+        ? 'unavailable' : 'not-visible';
   const resolution = resolvePublicAction(intent, effectiveTransportOutcome, publicReadback);
   const remoteId = typeof readback?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId)
     ? readback.remoteId : submissionEvidence?.remoteId ?? null;
@@ -634,7 +678,7 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
     }
   }
 
-  const writingQualityExampleSaved = outcomeSaved && resolution.state === 'visible'
+  const writingQualityExampleSaved = outcomeSaved && resolution.state === 'visible' && publicReadback === 'visible'
     ? await persistVerifiedWritingExample(
         ports, job, intent, publicReadback, publicReadbackEvidence, resolution, readbackAt
       )
@@ -712,6 +756,10 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
       ? readback.verificationStatus : 'unknown',
     verificationReason: typeof submissionEvidence?.verificationReason === 'string'
       ? submissionEvidence.verificationReason : null,
+    verificationAttemptCount: Number.isInteger(submissionEvidence?.verificationAttemptCount)
+      ? submissionEvidence.verificationAttemptCount : 0,
+    answerSubmissionAttempted: submissionEvidence?.answerSubmissionAttempted === true ||
+      submissionEvidence?.verificationAnswerWasSubmitted === true,
     publicWrites: 0,
     ordinaryCommentsSent: 0,
     publicReadbackEvidence,
@@ -1461,9 +1509,9 @@ export async function submitPublicActionWorkUnit({
 
 /**
  * Perform one GET-only public readback for a previously submitted intent.
- * This may inspect the public rendered item page for its Verified badge, but
- * never submits or retries the public action. Its bounded result is safe to
- * checkpoint independently from the submission step.
+ * Rendered badge details are optional challenge metadata; exact public
+ * listing/card evidence determines publication. This never submits or retries
+ * the public action and is safe to checkpoint independently.
  */
 export async function readPublicActionWorkUnit({
   platform,
@@ -1549,6 +1597,7 @@ export async function readPublicActionWorkUnit({
       renderedBadgeEvidence?.found === true && renderedBadgeEvidence?.verified === true;
     const commentBadgeMatches = !commentAction ||
       (typeof result?.remoteId === 'string' && renderedBadgeEvidence?.commentId === result.remoteId);
+    // The exact public profile listing proves publication; badge metadata is separate.
     const postListingConfirmed = intent.kind !== 'post' || (
       result?.profileListed === true && result?.renderedListed === true &&
       ['anonymous-rendered-public-profile-posts-tab-and-api',
@@ -1556,17 +1605,30 @@ export async function readPublicActionWorkUnit({
     );
     const commentListingConfirmed = !commentAction || result?.threadListed === true ||
       (result?.profileListed === true && result?.parentRelationConfirmed === true);
+    const exactRenderedCommentVisible = commentAction &&
+      renderedBadgeEvidence?.found === true &&
+      typeof result?.remoteId === 'string' &&
+      renderedBadgeEvidence.commentId === result.remoteId;
+    const verifiedPostListingConfirmed = postListingConfirmed;
     const verifiedPublicResult = result?.visible === true &&
       result?.verified === true && verificationConfirmed &&
-      renderedBadgeConfirmed && commentBadgeMatches && postListingConfirmed && commentListingConfirmed;
+      renderedBadgeConfirmed && commentBadgeMatches &&
+      verifiedPostListingConfirmed && commentListingConfirmed;
+    const publicVisibilityConfirmed = intent.kind === 'post'
+      ? postListingConfirmed
+      : commentAction
+        ? commentListingConfirmed || exactRenderedCommentVisible
+        : result?.visible === true;
     const publicVerificationStatus = verifiedPublicResult
       ? 'verified'
       : (commentAction || intent.kind === 'post') && result?.verificationStatus === 'verified'
         ? 'unverified'
         : typeof result?.verificationStatus === 'string' ? result.verificationStatus : 'unknown';
-    publicReadback = verifiedPublicResult ? 'visible'
-      : (result?.available === true && result?.visible === true ? 'visible-unverified'
-        : result?.available === false ? 'unavailable' : 'not-visible');
+    publicReadback = result?.available === true && result?.visible === true && publicVisibilityConfirmed
+      ? 'visible'
+      : result?.available === false ||
+          (result?.available === true && result?.visible === true && !publicVisibilityConfirmed)
+        ? 'unavailable' : 'not-visible';
     if (result?.metrics && typeof result.metrics === 'object' && !Array.isArray(result.metrics)) {
       publicMetrics = result.metrics;
     }
@@ -3395,23 +3457,28 @@ export async function runHeartbeat(input, ports) {
   const previousOutcomeIsVerified = job.kind === 'post'
     ? isVerifiedPostOutcome(job, previousOutcome)
     : isVerifiedCommentOutcome(job, previousOutcome);
+  const previousOutcomeIsPubliclyVisible = job.kind === 'post'
+    ? isPubliclyVisiblePostOutcome(job, previousOutcome)
+    : isPubliclyVisibleCommentOutcome(job, previousOutcome);
 
   if (previousOutcome?.resolution?.state === 'visible' && supportedPublicKind &&
-      !previousOutcomeIsVerified) {
-    // Older releases could treat a retrievable-but-unlisted or challenge-pending
-    // item as complete. Re-read it only; never submit it a second time.
+      !previousOutcomeIsPubliclyVisible) {
+    // A legacy terminal state without exact public listing evidence is still
+    // rechecked GET-only. A missing green badge alone is not a publication failure.
     previousOutcome = {
       ...previousOutcome,
-      publicReadback: 'visible-unverified',
-      resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-proof-incomplete' }
+      publicReadback: 'unavailable',
+      resolution: { state: 'uncertain', retryable: false, reason: 'public-visibility-proof-incomplete' }
     };
   }
 
-  if (previousOutcome?.resolution?.state === 'visible' && previousOutcomeIsVerified) {
-    const writingQualityExampleSaved = await persistVerifiedWritingExample(
-      ports, job, intent, previousOutcome.publicReadback,
-      previousOutcome.publicReadbackEvidence, previousOutcome.resolution, now
-    );
+  if (previousOutcome?.resolution?.state === 'visible' && previousOutcomeIsPubliclyVisible) {
+    const writingQualityExampleSaved = previousOutcomeIsVerified
+      ? await persistVerifiedWritingExample(
+          ports, job, intent, previousOutcome.publicReadback,
+          previousOutcome.publicReadbackEvidence, previousOutcome.resolution, now
+        )
+      : null;
     if (writingQualityExampleSaved === false) {
       const deferred = deferWritingExampleCapture(job, nowMs);
       await replaceAndSave(input, ports, job, deferred);
@@ -3431,7 +3498,11 @@ export async function runHeartbeat(input, ports) {
       previousOutcome.publicReadbackEvidence?.readbackAt ?? now
     );
     return finish(input, ports, now, 'processed', {
-      job: completed, resolution: previousOutcome.resolution, publicWrites: 0,
+      job: completed, resolution: previousOutcome.resolution,
+      publicReadback: previousOutcome.publicReadback,
+      publicVerificationStatus: previousOutcome.publicReadbackEvidence?.verificationStatus ?? 'unknown',
+      publicReadbackEvidence: previousOutcome.publicReadbackEvidence ?? null,
+      publicWrites: 0,
       ...(writingQualityExampleSaved === null ? {} : { writingQualityExampleSaved })
     });
   }
@@ -3839,6 +3910,9 @@ export async function runHeartbeat(input, ports) {
     publicVerificationStatus: publicReadbackEvidence.verificationStatus,
     ...(typeof submissionResult?.verificationReason === 'string'
       ? { verificationReason: submissionResult.verificationReason } : {}),
+    verificationAttemptCount: Number.isInteger(submissionResult?.verificationAttemptCount)
+      ? submissionResult.verificationAttemptCount : 0,
+    answerSubmissionAttempted: submissionResult?.answerSubmissionAttempted === true,
     ordinaryCommentsSent: job.kind === 'ordinary-comment' && attempted ? 1 : 0,
     ...(ideaLearningRecordSaved === null ? {} : { ideaLearningRecordSaved }),
     ...(creativeUseRecordSaved === null ? {} : { creativeUseRecordSaved }),

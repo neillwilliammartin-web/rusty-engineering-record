@@ -15,27 +15,22 @@ import { getD1DailyResource, isD1DailyResourceLimitError } from './d1-resource-e
 
 const MAX_STALE_ACTIONS_PER_RECOVERY_PASS = 2;
 
-function hasCompleteRenderedPublicProof(evidence, actionKind) {
-  const badge = evidence?.renderedBadgeEvidence;
-  const badgeVerified = evidence?.available === true && evidence?.visible === true &&
-    evidence?.verificationStatus === 'verified' &&
-    evidence?.renderedVerificationStatus === 'verified' &&
-    badge?.found === true && badge?.verified === true;
-  if (!badgeVerified) return false;
+function hasExactPublicVisibilityProof(evidence, actionKind) {
+  if (evidence?.available !== true || evidence?.visible !== true) return false;
   if (actionKind === 'post') {
     return evidence.profileListed === true && evidence.renderedListed === true &&
       ['anonymous-rendered-public-profile-posts-tab-and-api',
         'rendered-public-profile-posts-tab-and-api'].includes(evidence.profileReadbackSource);
   }
   if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(actionKind)) {
-    const exactCommentId = typeof evidence.remoteId === 'string' &&
-      /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId) &&
-      badge.commentId === evidence.remoteId;
-    if (!exactCommentId) return false;
-    // A page-only badge is useful visible evidence, but without the exact
-    // thread listing or a profile listing with confirmed parent relation it
-    // must remain unverified and the reservation stays uncertain.
-    return evidence.threadListed === true ||
+    const validRemoteId = typeof evidence.remoteId === 'string' &&
+      /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
+    const exactRenderedCard = validRemoteId &&
+      evidence.renderedBadgeEvidence?.found === true &&
+      evidence.renderedBadgeEvidence.commentId === evidence.remoteId;
+    // A matching rendered public comment card is publication evidence even
+    // without a green badge. Exact thread/profile-parent listing also counts.
+    return exactRenderedCard || evidence.threadListed === true ||
       (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
   }
   return false;
@@ -46,11 +41,11 @@ function stalePublicReadbackStatus(readback, actionKind) {
       typeof readback.visible !== 'boolean') return 'unavailable';
   if (!readback.visible) return 'not-visible';
   // A following-list match is authoritative follow evidence. Posts and
-  // comments require the same complete listing + rendered-badge proof as
-  // normal action finalisation; a page-only card is visible, not verified.
+  // comments require exact public listing evidence, not a green badge.
+  // Badge verification remains separate from whether the item was published.
   if (actionKind === 'follow-agent') return 'visible';
-  return hasCompleteRenderedPublicProof(readback, actionKind)
-    ? 'visible' : 'visible-unverified';
+  return hasExactPublicVisibilityProof(readback, actionKind)
+    ? 'visible' : 'unavailable';
 }
 
 function safeStalePublicReadbackEvidence(readback) {
@@ -61,6 +56,7 @@ function safeStalePublicReadbackEvidence(readback) {
     visible: readback.visible === true,
     verified: readback.verified === true
   };
+  if (readback.staleRecoveryReadback === true) result.staleRecoveryReadback = true;
   const readbackAtMs = Date.parse(readback.readbackAt ?? '');
   if (Number.isFinite(readbackAtMs)) {
     result.readbackAt = new Date(readbackAtMs).toISOString();
@@ -158,7 +154,7 @@ function safeHeartbeatFailureDetails(error) {
 function publicActionDescription({ confirmed, visibleUnverified, actionName, publicWrites, job, resolution }) {
   const reason = job?.reason ?? resolution?.reason ?? null;
   if (visibleUnverified) {
-    return `Rusty found the ${actionName} visible on Moltbook, but its Verified badge is not confirmed. It remains held for readback.`;
+    return `Rusty published the ${actionName}; it is publicly visible. Its separate Verified badge is not confirmed and does not affect publication.`;
   }
   if (job?.state === 'held' && reason === 'conversation-record-save-not-confirmed') {
     return 'Rusty confirmed the action was visible on Moltbook but held completion because its conversation record could not be saved.';
@@ -377,8 +373,9 @@ export function createD1HeartbeatRuntime({
             !action.outcomeRecorded ||
             pendingUsageJobIds.has(action.jobId) ||
             pendingCommunityActionKeys.has(action.intent.idempotencyKey) ||
-            (action.resolution?.state === 'visible' &&
-              uncertainCommunityActionKeys.has(action.intent.idempotencyKey))))
+            (action.resolution?.state === 'uncertain' && action.publicReadbackEvidence?.staleRecoveryReadback !== true) ||
+            (uncertainCommunityActionKeys.has(action.intent.idempotencyKey) &&
+              (action.resolution?.state === 'visible' || action.publicReadbackEvidence?.staleRecoveryReadback !== true))))
         .slice(0, MAX_STALE_ACTIONS_PER_RECOVERY_PASS);
       const actionJobIds = [...new Set(actionsToRecover.map(action => action.jobId))];
       const jobsById = new Map();
@@ -419,17 +416,17 @@ export function createD1HeartbeatRuntime({
         let job = jobsById.get(action.jobId);
         if (!job || !['queued','deferred','running','held','completed','failed'].includes(job.state)) continue;
 
-        const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
+        const publicVisibilityEvidenceRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
           .includes(action.intent.kind);
-        const savedProofConfirmed = hasCompleteRenderedPublicProof(
+        const savedPublicVisibilityConfirmed = hasExactPublicVisibilityProof(
           action.publicReadbackEvidence, action.intent.kind
         );
-        // A legacy saved "visible" resolution may predate the complete listing
-        // + rendered green-badge gate. Reuse it only when all proof was saved.
+        // Reuse a saved visible resolution only when its exact public listing
+        // evidence was saved. A green badge is not required for publication.
         let confirmedVisible = action.resolution?.state === 'visible' &&
-          (!badgeRequired || savedProofConfirmed);
-        // Preserve the exact saved public evidence (including the remote comment ID)
-        // when a prior green-badge proof is sufficient to settle stale recovery.
+          (!publicVisibilityEvidenceRequired || savedPublicVisibilityConfirmed);
+        // Preserve exact saved public evidence (including the remote comment ID)
+        // when a prior public listing is sufficient to settle stale recovery.
         let publicReadback = confirmedVisible
           ? action.publicReadbackEvidence ?? null
           : null;
@@ -445,7 +442,30 @@ export function createD1HeartbeatRuntime({
           } catch (error) {
             if (isD1DailyResourceLimitError(error)) throw error;
             confirmedVisible = false;
+            readback = {
+              available: false,
+              authoritative: false,
+              visible: false,
+              readbackAt: at,
+              staleRecoveryReadback: true,
+              evidence: 'stale-public-readback-request-failed'
+            };
           }
+          if (!readback || typeof readback !== 'object') {
+            readback = {
+              available: false,
+              authoritative: false,
+              visible: false,
+              readbackAt: at,
+              staleRecoveryReadback: true,
+              evidence: 'stale-public-readback-unavailable'
+            };
+          }
+          readback = {
+            ...readback,
+            readbackAt: typeof readback.readbackAt === 'string' ? readback.readbackAt : at,
+            staleRecoveryReadback: true
+          };
           publicReadback = readback;
         }
 
@@ -454,7 +474,7 @@ export function createD1HeartbeatRuntime({
             state:'uncertain',retryable:false,
             reason:'stale-action-public-outcome-could-not-be-confirmed'
           };
-          if (action.resolution?.state !== 'uncertain') {
+          if (action.resolution?.state !== 'uncertain' || publicReadback) {
             await repository.recordPublicOutcome(action.actionId,{
               transportOutcome:'unknown-before-recovery',
               publicReadback:stalePublicReadbackStatus(publicReadback, action.intent.kind),
@@ -480,7 +500,7 @@ export function createD1HeartbeatRuntime({
           state:'visible',retryable:false,
           reason:'stale-action-recovered-by-positive-public-readback'
         };
-        if (action.resolution?.state !== 'visible' || (badgeRequired && !savedProofConfirmed)) {
+        if (action.resolution?.state !== 'visible' || (publicVisibilityEvidenceRequired && !savedPublicVisibilityConfirmed)) {
           await repository.recordPublicOutcome(action.actionId,{
             transportOutcome:'unknown-before-recovery',
             publicReadback:'visible',
@@ -1103,9 +1123,9 @@ export function createD1HeartbeatRuntime({
           id: `${runId}:public-action:${result.job.id}`,
           heartbeatId: logicalHeartbeatId,
           at: finishedAt,
-          type: visibleUnverified ? 'public-action-held'
-            : confirmed ? 'public-action-confirmed'
-              : result.job.state === 'held' ? 'public-action-held' : 'public-action-attempted',
+          type: confirmed ? 'public-action-confirmed'
+            : result.resolution?.state === 'uncertain' || result.job.state === 'held'
+              ? 'public-action-held' : 'public-action-attempted',
           description: publicActionDescription({
             confirmed, visibleUnverified, actionName, publicWrites: result.publicWrites,
             job: result.job, resolution: result.resolution
@@ -1116,7 +1136,7 @@ export function createD1HeartbeatRuntime({
             ...(result.job.kind === 'notification-reply' && typeof result.job.payload?.notificationId === 'string'
               ? { notificationId: result.job.payload.notificationId } : {}),
             attempted: Number(result.publicWrites ?? 0) > 0 || confirmed, confirmed,
-            visible: result.publicReadbackEvidence?.visible === true,
+            visible: ['visible', 'visible-unverified'].includes(result.publicReadback),
             resolution: result.resolution?.state ?? 'unknown',
             ...(typeof result.job?.reason === 'string' ? { holdReason: result.job.reason } : {}),
             ...(typeof result.resolution?.reason === 'string' ? { resolutionReason: result.resolution.reason } : {}),
@@ -1148,12 +1168,16 @@ export function createD1HeartbeatRuntime({
             ...(result.publicReadbackEvidence?.renderedBadgeEvidence &&
               typeof result.publicReadbackEvidence.renderedBadgeEvidence === 'object'
               ? { renderedBadgeEvidence: result.publicReadbackEvidence.renderedBadgeEvidence } : {}),
-            ...(result.publicReadbackEvidence?.visible === true || ['visible', 'visible-unverified'].includes(result.publicReadback)
+            ...(['visible', 'visible-unverified'].includes(result.publicReadback)
               ? { publicReadbackVisible: true } : {}),
             ...(typeof result.publicReadback === 'string' ? { publicReadbackStatus: result.publicReadback } : {}),
             ...(typeof result.publicReadbackEvidence?.readbackSource === 'string'
               ? { publicReadbackSource: result.publicReadbackEvidence.readbackSource } : {}),
-            ...(typeof result.verificationReason === 'string' ? { verificationReason: result.verificationReason } : {})
+            ...(typeof result.verificationReason === 'string' ? { verificationReason: result.verificationReason } : {}),
+            ...(Number.isInteger(result.verificationAttemptCount)
+              ? { verificationAttemptCount: result.verificationAttemptCount } : {}),
+            ...(typeof result.answerSubmissionAttempted === 'boolean'
+              ? { answerSubmissionAttempted: result.answerSubmissionAttempted } : {})
           }
         };
         await repository.recordHeartbeatEvent(actionEvent);

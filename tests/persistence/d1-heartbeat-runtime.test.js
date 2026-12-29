@@ -23,7 +23,10 @@ function createD1() {
     'migrations/0003_persistent_heartbeat_runtime.sql',
     'migrations/0004_ai_usage_source.sql',
     'migrations/0005_post_slot_day_index.sql',
-    'migrations/0006_error_event_classifications.sql'
+    'migrations/0006_error_event_classifications.sql',
+    'migrations/0007_daily_read_efficiency.sql',
+    'migrations/0008_remaining_heartbeat_read_paths.sql',
+    'migrations/0009_error_classification_public_readback_fix.sql'
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   return {
     prepare(sql) {
@@ -1275,7 +1278,7 @@ test('stale public action without positive readback holds only its job and lets 
 });
 
 
-test('stale visible-but-unverified public comments remain held and are never completed', async () => {
+test('stale publicly listed comments complete without a green badge or a second write', async () => {
   const clock = createFakeClock('2026-12-07T18:30:00.000Z');
   const platform = createFakePlatform();
   platform.readPublic = async actionId => ({
@@ -1285,6 +1288,7 @@ test('stale visible-but-unverified public comments remain held and are never com
     verified: false,
     verificationStatus: 'pending',
     remoteId: actionId,
+    threadListed: true,
     readbackSource: 'anonymous-public-thread-comments',
     evidence: 'exact-comment-visible-but-rendered-green-badge-not-confirmed'
   });
@@ -1311,16 +1315,17 @@ test('stale visible-but-unverified public comments remain held and are never com
 
   const recovered = await runtime.recoverStaleRun(clock.now());
   assert.equal(recovered.released, true);
-  assert.deepEqual(recovered.reconciledActions, []);
-  assert.deepEqual(recovered.heldActions, [job.id]);
-  assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
+  assert.deepEqual(recovered.reconciledActions, [job.id]);
+  assert.deepEqual(recovered.heldActions, []);
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
   const outcome = await runtime.repository.getPublicOutcome(job.id);
-  assert.equal(outcome.resolution.state, 'uncertain');
-  assert.equal(outcome.publicReadback, 'visible-unverified');
+  assert.equal(outcome.resolution.state, 'visible');
+  assert.equal(outcome.publicReadback, 'visible');
   assert.equal(outcome.publicReadbackEvidence.visible, true);
+  assert.equal(outcome.publicReadbackEvidence.threadListed, true);
   assert.equal(outcome.publicReadbackEvidence.verified, false);
   assert.equal(outcome.publicReadbackEvidence.verificationStatus, 'pending');
-  assert.equal(platform.writes.length, 0);
+  assert.equal(platform.writes.length, 0, 'recovery must remain GET-only');
   assert.equal((await runtime.repository.getHeartbeatState()).activeRun, null);
 });
 
@@ -2144,7 +2149,7 @@ test('runtime scheduled step connects the persisted :15/:45 controller to real h
 });
 
 
-test('visible-but-unverified post evidence is carried into the persisted heartbeat event and counts', async () => {
+test('individual-post API visibility without public profile listing is not counted as published', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-18T18:15:00.000Z');
   const platform = createFakePlatform();
@@ -2166,6 +2171,7 @@ test('visible-but-unverified post evidence is carried into the persisted heartbe
     remoteId: 'visible-unverified-post-id',
     verificationStatus: 'pending',
     profileListed: false,
+    renderedListed: false,
     profileVerificationStatus: 'unknown',
     apiVerificationStatus: 'pending',
     readbackSource: 'authenticated-individual-post-api',
@@ -2190,15 +2196,15 @@ test('visible-but-unverified post evidence is carried into the persisted heartbe
 
   assert.ok(actionEvent);
   assert.equal(actionEvent.details.confirmed, false);
-  assert.equal(actionEvent.details.visible, true);
   assert.equal(actionEvent.details.resolution, 'uncertain');
-  assert.equal(actionEvent.details.publicReadbackVisible, true);
-  assert.equal(actionEvent.details.publicReadbackStatus, 'visible-unverified');
+  assert.equal(actionEvent.details.publicReadbackStatus, 'unavailable');
   assert.equal(actionEvent.details.publicVerificationStatus, 'pending');
-  assert.equal(report.report.counts.postsVisible, 1);
-  assert.equal(report.report.counts.postsVisibleButUnverified, 1);
+  assert.equal(report.report.counts.postsVisible, 0);
+  assert.equal(report.report.counts.postsVisibleButUnverified, 0);
   assert.equal(report.report.counts.postsVerified, 0);
-  assert.equal(report.report.counts.verificationChallengeFailures, 1);
+  assert.equal(report.report.counts.verificationChallengeFailures, 0,
+    'the challenge was abandoned before any one-use answer was submitted');
+  assert.equal(report.report.counts.challengeCandidatesAbandoned, 1);
   assert.equal(report.report.outcome, 'FAIL');
 });
 
@@ -2430,7 +2436,7 @@ test('unconfirmed notification types remain held in the runtime without a public
   assert.equal(events.some(event => event.type === 'notification-retired'), false);
 });
 
-test('a visible but unverified notification reply stays held and is not acknowledged', async () => {
+test('a notification reply without exact public thread listing stays held and is not acknowledged', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-07T17:15:00.000Z');
   const platform = createFakePlatform();
@@ -2477,7 +2483,7 @@ test('a visible but unverified notification reply stays held and is not acknowle
   assert.equal(events.some((event) => event.type === 'notification-reply-confirmed'), false);
   const actionEvent = events.find((event) => event.type === 'public-action-held');
   assert.ok(actionEvent);
-  assert.equal(actionEvent.details.visible, true);
+  assert.equal(actionEvent.details.visible, false, 'API-only visibility without an exact public thread listing is not public confirmation');
   assert.equal(actionEvent.details.confirmed, false);
   assert.equal(actionEvent.details.publicVerificationStatus, 'quarantined');
 });
@@ -2623,6 +2629,91 @@ test('held scheduled post intent conflict is loaded after restart and reconciled
   assert.equal(saved.resolution.state, 'visible');
   assert.equal(saved.publicReadback, 'visible');
   assert.equal((await restarted.repository.getJob(id)).state, 'completed');
+});
+
+test('stale recovery does not treat an API-only profile post record as rendered publication', async () => {
+  const clock = createFakeClock('2026-12-13T15:45:00.000Z');
+  const platform = createFakePlatform();
+  let readbackCalls = 0;
+  platform.readPublic = async actionId => {
+    readbackCalls += 1;
+    return {
+      available: true, authoritative: true, visible: true, verified: false,
+      verificationStatus: 'pending', remoteId: 'profile-listed-post-no-badge',
+      profileListed: true, renderedListed: false,
+      profileReadbackSource: 'public-profile-api-only-fallback',
+      evidence: 'exact post is present in the public profile listing; green badge absent'
+    };
+  };
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(), limits: limits(), clock, platform, notifications: null, research: null
+  });
+  const job = createJob({
+    id: 'scheduled-post:2026-12-13:profile-listed-without-badge',
+    idempotencyKey: 'post-slot:2026-12-13:profile-listed-without-badge',
+    priority: 1, state: 'held', reason: 'post-visible-verification-pending',
+    kind: 'post', sourceId: '2026-12-13:profile-listed-without-badge',
+    payload: { text: 'A post already present on the public profile.' },
+    scheduledAt: '2026-12-13T14:00:00.000Z',
+    createdAt: '2026-12-13T01:45:47.334Z'
+  });
+  await runtime.repository.saveJob(job);
+  await runtime.repository.savePublicActionIntent({
+    id: job.id, idempotencyKey: job.idempotencyKey, kind: 'post',
+    sourceId: job.sourceId, payload: job.payload,
+    createdAt: '2026-12-13T14:15:59.520Z', state: 'intent-saved'
+  }, job.id, 1);
+  await runtime.repository.recordOutcome({
+    actionId: job.id, idempotencyKey: job.idempotencyKey,
+    transportOutcome: 'accepted', publicReadback: 'visible-unverified',
+    publicReadbackEvidence: {
+      available: true, authoritative: true, visible: true, verified: false,
+      verificationStatus: 'pending', remoteId: 'profile-listed-post-no-badge',
+      profileListed: true, renderedListed: false,
+      profileReadbackSource: 'public-profile-api-only-fallback',
+      readbackAt: '2026-12-13T14:16:06.000Z',
+      evidence: 'older API-only profile listing; no rendered public Posts-tab proof'
+    },
+    submissionEvidence: {
+      remoteId: 'profile-listed-post-no-badge',
+      submittedAt: '2026-12-13T14:16:05.653Z',
+      verificationRequired: true, verificationStatus: 'quarantined',
+      verified: false, answerSubmissionAttempted: false
+    },
+    resolution: { state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending' }
+  });
+  await runtime.repository.acquireHeartbeatLease('profile-listed-post-no-badge-run', clock.now(), 60_000);
+  clock.advanceBy(120_000);
+
+  const inspection = await runtime.inspectRecovery(clock.now());
+  const inspectedAction = inspection.staleRun?.actions?.find(action => action.jobId === job.id);
+  assert.ok(inspectedAction, 'the terminal uncertain intent must appear in bounded stale inspection: ' +
+    JSON.stringify(inspection.staleRun));
+  assert.equal(inspectedAction.jobState, 'held');
+  assert.equal(inspectedAction.resolution?.state, 'uncertain');
+  assert.notEqual(inspectedAction.publicReadbackEvidence?.staleRecoveryReadback, true);
+
+  const recovered = await runtime.recoverStaleRun(clock.now());
+  assert.equal(recovered.released, true, JSON.stringify(recovered));
+  assert.deepEqual(recovered.reconciledActions, []);
+  assert.deepEqual(recovered.heldActions, [job.id]);
+  assert.equal(readbackCalls, 1);
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
+  const outcome = await runtime.repository.getPublicOutcome(job.id);
+  assert.equal(outcome.publicReadback, 'unavailable');
+  assert.equal(outcome.publicReadbackEvidence.profileListed, true);
+  assert.equal(outcome.publicReadbackEvidence.renderedListed, false);
+  assert.equal(outcome.publicReadbackEvidence.staleRecoveryReadback, true,
+    'the one recovery GET is marked so later wakes do not repeat it');
+  assert.equal(outcome.resolution.state, 'uncertain');
+  assert.equal(outcome.resolution.retryable, false);
+  assert.equal(platform.writes.length, 0, 'an API-only post record must never trigger a resubmission');
+
+  await runtime.repository.acquireHeartbeatLease('profile-listed-post-no-badge-run-2', clock.now(), 60_000);
+  clock.advanceBy(120_000);
+  const retried = await runtime.recoverStaleRun(clock.now());
+  assert.equal(retried.released, true, JSON.stringify(retried));
+  assert.equal(readbackCalls, 1, 'persisted unavailable evidence prevents repeated GETs on later wakes');
 });
 
 test('held intent conflict without a durable saved intent remains held and cannot create a new post', async () => {
@@ -2877,6 +2968,76 @@ test('stale recovery rechecks legacy visible comments without rendered badge pro
   assert.equal(runtime.ports.platform?.writes?.length ?? 0, 0);
 });
 
+test('stale recovery reconciles an exact rendered public comment card without a green badge', async () => {
+  const clock = createFakeClock('2026-12-07T22:00:00.000Z');
+  let readbackCalls = 0;
+  const communityActions = {
+    async readback() {
+      readbackCalls += 1;
+      return {
+        available: true, authoritative: true, visible: true, verified: false,
+        verificationStatus: 'pending',
+        renderedVerificationStatus: 'unverified',
+        remoteId: 'stale-comment-visible-without-badge',
+        threadListed: false,
+        profileListed: false,
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html',
+          found: true,
+          verified: false,
+          commentId: 'stale-comment-visible-without-badge',
+          evidence: 'exact public comment card found; no green badge'
+        },
+        evidence: 'exact rendered public comment card confirms publication'
+      };
+    },
+    async submit() { throw new Error('stale recovery must never resubmit a visible comment'); }
+  };
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(), limits: limits(), clock, platform: createFakePlatform(), communityActions
+  });
+  const job = createJob({
+    id: 'stale-comment-visible-without-badge',
+    idempotencyKey: 'stale-comment-visible-without-badge-key',
+    priority: 1, reason: 'interrupted comment with exact public card',
+    kind: 'thread-participation', sourceId: 'thread-visible-without-badge',
+    payload: { text: 'A comment already visible on the public page.' },
+    createdAt: clock.now(), scheduledAt: clock.now()
+  });
+  await runtime.repository.saveJob(job);
+  await runtime.repository.savePublicActionIntent({
+    id: job.id, idempotencyKey: job.idempotencyKey, kind: job.kind,
+    sourceId: job.sourceId, payload: job.payload, createdAt: clock.now(), state: 'intent-saved'
+  }, job.id, 1);
+  const key = job.idempotencyKey + ':community:' + clock.now().slice(0, 10) + ':first-attempt';
+  const reserved = await runtime.repository.reserveCommunityAction({
+    idempotencyKey: key, actionType: 'thread-participation', now: clock.now()
+  });
+  assert.equal(reserved.ok, true);
+  await runtime.repository.markCommunityActionUncertain(key, clock.now());
+  await runtime.repository.recordPublicOutcome(job.id, {
+    transportOutcome: 'unknown-before-recovery',
+    publicReadback: 'visible-unverified',
+    resolution: { state: 'uncertain', retryable: false, reason: 'legacy-public-readback-uncertain' }
+  });
+  assert.equal(await runtime.repository.updateJob({ ...job, state: 'held' }), true);
+  await runtime.repository.acquireHeartbeatLease('stale-comment-visible-without-badge-run', clock.now(), 60000);
+  clock.advanceBy(120000);
+
+  const recovered = await runtime.recoverStaleRun(clock.now());
+  assert.equal(recovered.released, true, JSON.stringify(recovered));
+  assert.deepEqual(recovered.reconciledActions, [job.id]);
+  assert.deepEqual(recovered.heldActions, []);
+  assert.equal(readbackCalls, 1);
+  assert.equal((await runtime.repository.getCommunityActionReservation(key)).status, 'settled');
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
+  const outcome = await runtime.repository.getPublicOutcome(job.id);
+  assert.equal(outcome.resolution.state, 'visible');
+  assert.equal(outcome.publicReadback, 'visible');
+  assert.equal(outcome.publicReadbackEvidence.verified, false);
+  assert.equal(runtime.ports.platform?.writes?.length ?? 0, 0);
+});
+
 test('stale recovery persists fresh rendered proof when a legacy visible comment is reverified', async () => {
   const clock = createFakeClock('2026-12-07T22:00:00.000Z');
   let readbackCalls = 0;
@@ -2967,7 +3128,7 @@ test('stale recovery persists fresh rendered proof when a legacy visible comment
   assert.equal(runtime.ports.platform?.writes?.length ?? 0, 0);
 });
 
-test('stale recovery does not settle a page-only green badge without exact thread listing', async () => {
+test('stale recovery accepts an exact page-only public comment card without a green-badge or thread-listing gate', async () => {
   const clock = createFakeClock('2026-12-07T22:00:00.000Z');
   let readbackCalls = 0;
   const communityActions = {
@@ -3033,11 +3194,12 @@ test('stale recovery does not settle a page-only green badge without exact threa
 
   const recovered = await runtime.recoverStaleRun(clock.now());
   assert.equal(recovered.released, true, JSON.stringify(recovered));
-  assert.deepEqual(recovered.heldActions, [job.id]);
-  assert.equal(readbackCalls, 1, 'saved badge without listing proof must trigger a fresh anonymous GET');
-  assert.equal((await runtime.repository.getCommunityActionReservation(key)).status, 'uncertain');
-  assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
-  assert.equal((await runtime.repository.getPublicOutcome(job.id)).resolution.state, 'uncertain');
+  assert.deepEqual(recovered.reconciledActions, [job.id]);
+  assert.deepEqual(recovered.heldActions, []);
+  assert.equal(readbackCalls, 0, 'the saved exact rendered card is sufficient; no further GET or POST is needed');
+  assert.equal((await runtime.repository.getCommunityActionReservation(key)).status, 'settled');
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
+  assert.equal((await runtime.repository.getPublicOutcome(job.id)).resolution.state, 'visible');
   assert.equal(runtime.ports.platform?.writes?.length ?? 0, 0);
 });
 

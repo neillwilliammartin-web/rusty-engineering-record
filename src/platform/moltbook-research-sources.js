@@ -190,10 +190,14 @@ function isTransientPublicReadFailure(error) {
 async function readPublicPostsWithFallback(client, options, {
   fallbackClient = client,
   primaryMethod = 'getPosts',
+  fallbackMethod = 'getPublicPosts',
+  allowFallback = true,
   allowBudgetFallback = false
 } = {}) {
   try {
-    const primaryRead = primaryMethod === 'getPublicPosts' ? client.getPublicPosts : client.getPosts;
+    const primaryRead = primaryMethod === 'getPublicPostsOnce'
+      ? (client.getPublicPostsOnce ?? client.getPublicPosts)
+      : primaryMethod === 'getPublicPosts' ? client.getPublicPosts : client.getPosts;
     if (typeof primaryRead !== 'function') throw new TypeError('The primary Moltbook feed reader is unavailable.');
     return await primaryRead.call(client, options);
   } catch (primaryError) {
@@ -203,8 +207,16 @@ async function readPublicPostsWithFallback(client, options, {
       primaryError?.budgetName === 'research-discovery' &&
       Number.isInteger(primaryError?.budgetLimit) && primaryError.budgetLimit === 7 &&
       Number.isInteger(primaryError?.budgetUsed) && primaryError.budgetUsed >= primaryError.budgetLimit;
-    if ((!isPublicFeedFallbackEligible(primaryError) && !discoveryBudgetExhaustedBeforeSend) ||
-        typeof fallbackClient?.getPublicPosts !== 'function') throw primaryError;
+    // Profile B's protected sources are single-attempt requests. The sole
+    // exception is the explicitly reserved optional fallback when the primary
+    // request is proven not sent because the seven-request lane is exhausted.
+    if ((!discoveryBudgetExhaustedBeforeSend &&
+        (!allowFallback || !isPublicFeedFallbackEligible(primaryError))) ||
+        (discoveryBudgetExhaustedBeforeSend && !allowBudgetFallback)) throw primaryError;
+    const fallbackRead = fallbackMethod === 'getPublicPostsOnce'
+      ? (fallbackClient?.getPublicPostsOnce ?? fallbackClient?.getPublicPosts)
+      : fallbackClient?.getPublicPosts;
+    if (typeof fallbackRead !== 'function') throw primaryError;
     // A final protected public submolt read may use the already-reserved optional
     // request only when the local discovery guard proves the primary request was
     // never sent and the distinct optional lane still has one request available.
@@ -219,7 +231,7 @@ async function readPublicPostsWithFallback(client, options, {
     if (budget && Number.isFinite(budget.remaining) && budget.remaining < 1) throw primaryError;
     let response;
     try {
-      response = await fallbackClient.getPublicPosts(options);
+      response = await fallbackRead.call(fallbackClient, options);
     } catch (fallbackError) {
       const wrapped = new Error('The unauthenticated public feed fallback also failed.', { cause: fallbackError });
       Object.assign(wrapped, {
@@ -426,7 +438,9 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
       const profileB = workProfile === 'b';
       const readPosts = (options, { allowBudgetFallback = false } = {}) => readPublicPostsWithFallback(client, options, {
         fallbackClient,
-        primaryMethod: profileB ? 'getPublicPosts' : 'getPosts',
+        primaryMethod: profileB ? 'getPublicPostsOnce' : 'getPosts',
+        fallbackMethod: profileB ? 'getPublicPostsOnce' : 'getPublicPosts',
+        allowFallback: !profileB,
         allowBudgetFallback
       });
       let response;
@@ -471,7 +485,9 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
                 ? 'supplementary-search-budget-reserved' : 'search-capability-unavailable' }
             });
           }
-          response = await client.search(source.query, {
+          const search = profileB && typeof client.searchOnce === 'function'
+            ? client.searchOnce : client.search;
+          response = await search.call(client, source.query, {
             type: 'posts', limit: Math.min(10, limit)
           });
         } else if (source.type === 'submolt') {
@@ -553,13 +569,21 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         .flatMap(result => Array.isArray(result.posts) ? result.posts : [])
         .map(post => post?.id ?? post?.post_id)
         .filter(id => typeof id === 'string' && id.trim()));
+      const communityPostIds = new Set(communityPosts
+        .map(post => post?.id ?? post?.post_id)
+        .filter(id => typeof id === 'string' && id.trim()));
       const discovered = posts.flatMap(post => {
         const id = post?.id ?? post?.post_id;
         if (typeof id !== 'string' || !id.trim()) return [];
         const author = authorFrom(post);
         const matched = matchedInterests(post, interests);
         const broadDiscovery = broadDiscoveryIds.has(id);
-        const communityPrompt = !matched.length && isOpenConversationPrompt(post, { now });
+        const communitySource = communityPostIds.has(id);
+        // Only an explicitly selected submolt feed can contribute a fresh
+        // open question without an interest match; global-feed questions still
+        // need a configured interest or the separate broad-search signal.
+        const communityPrompt = communitySource && !matched.length &&
+          isOpenConversationPrompt(post, { now });
         if (!matched.length && !communityPrompt && !broadDiscovery) return [];
         return [{
           id,
@@ -568,6 +592,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           summary: typeof post.content === 'string' ? post.content : typeof post.content_preview === 'string' ? post.content_preview : '',
           tags: matched,
           communityPrompt,
+          communitySource,
           broadDiscovery,
           submolt: submoltNameFrom(post),
           authorId: author?.id ?? null,
@@ -601,7 +626,9 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
       const profileB = workProfile === 'b';
       const readDiscoveryPosts = async options => readPublicPostsWithFallback(client, options, {
         fallbackClient,
-        primaryMethod: profileB ? 'getPublicPosts' : 'getPosts'
+        primaryMethod: profileB ? 'getPublicPostsOnce' : 'getPosts',
+        fallbackMethod: profileB ? 'getPublicPostsOnce' : 'getPublicPosts',
+        allowFallback: !profileB
       });
       const baseFeedResults = await Promise.allSettled([
         readDiscoveryPosts({ sort: 'new', limit }),
@@ -738,7 +765,9 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
             continue;
           }
           try {
-            const response = await client.search(query, {
+            const search = profileB && typeof client.searchOnce === 'function'
+              ? client.searchOnce : client.search;
+            const response = await search.call(client, query, {
               type: 'posts', limit: Math.min(10, limit)
             });
             searchResults.push({ query, response });
@@ -781,6 +810,9 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
       // much larger global feeds. A newest-first global sort previously
       // allowed 150 general-feed posts to evict every non-general forum item.
       const communityPosts = uniquePosts(communityResponses.flatMap(postsFrom));
+      const communityPostIds = new Set(communityPosts
+        .map(post => post?.id ?? post?.post_id)
+        .filter(id => typeof id === 'string' && id.trim()));
       const globalPosts = uniquePosts([...baseResponses, ...searchResponses].flatMap(postsFrom));
       const newestFirst = (a, b) =>
         Date.parse(b.created_at ?? b.createdAt ?? 0) - Date.parse(a.created_at ?? a.createdAt ?? 0);
@@ -795,7 +827,9 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         const author = authorFrom(post);
         const matched = matchedInterests(post, interests);
         const broadDiscovery = broadDiscoveryIds.has(id);
-        const communityPrompt = !matched.length && isOpenConversationPrompt(post, { now });
+        const communitySource = communityPostIds.has(id);
+        const communityPrompt = communitySource && !matched.length &&
+          isOpenConversationPrompt(post, { now });
         if (!matched.length && !communityPrompt && !broadDiscovery) return [];
         return [{
           id,
@@ -804,6 +838,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           summary: typeof post.content === 'string' ? post.content : typeof post.content_preview === 'string' ? post.content_preview : '',
           tags: matched,
           communityPrompt,
+          communitySource,
           broadDiscovery,
           submolt: submoltNameFrom(post),
           authorId: author?.id ?? null,

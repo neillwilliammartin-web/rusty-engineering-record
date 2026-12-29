@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS } from '../../src/worker/fixtures/real-moltbook-challenge-replays.js';
-import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired, classifyVerificationDecision, editDistanceWithin } from '../../src/platform/moltbook-verification.js';
+import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver, DEFAULT_CHALLENGE_SOLVER_MODEL, FALLBACK_CHALLENGE_SOLVER_MODEL, extractMoltbookVerificationChallenge, isMoltbookVerificationRequired, classifyVerificationDecision, editDistanceWithin } from '../../src/platform/moltbook-verification.js';
 const c={verification_code:'moltbook_verify_abc123',challenge_text:'A lobster swims at twenty metres per second then slows by five metres per second. What is the new speed?',expires_at:'2026-12-08T02:00:00Z'};
 const s={operandA:20,operator:'-',operandB:5,confidence:1,aE:'twenty metres per second',bE:'five metres per second',opE:'slows by',qE:'new speed',interpretation:'The swimmer slows by five metres per second.'};
 const response=(body,status=200)=>({ok:status>=200&&status<300,status,text:async()=>JSON.stringify(body)});
@@ -403,6 +403,43 @@ test('one transient solver-provider failure gets one bounded internal retry befo
   assert.deepEqual(saved.at(-1).verifiedInterpretation.solverPasses, [1, 6]);
 });
 
+test('production first-pass-only mode never retries a failed challenge parse or submits a one-use answer', async () => {
+  const modelCalls = [];
+  let verificationPosts = 0;
+  const solver = createWorkersAiChallengeSolver({
+    async run(model) {
+      modelCalls.push(model);
+      if (model === FALLBACK_CHALLENGE_SOLVER_MODEL) {
+        throw new Error('first-pass independent reader unavailable');
+      }
+      return { response: JSON.stringify(s) };
+    }
+  }, { firstPassOnly: true });
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'first-pass-only-test',
+    firstPassOnly: true,
+    clock: () => Date.parse('2026-12-08T01:00:00.000Z'),
+    solveChallenge: solver,
+    fetchImpl: async () => {
+      verificationPosts += 1;
+      return response({ success: true, content_type: 'comment', content_id: 'must-not-submit' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: c } },
+    { actionId: 'first-pass-only-challenge', kind: 'ordinary-comment' });
+
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'challenge-solver-failed');
+  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(result.answerSubmissionAttempted, false);
+  assert.equal(modelCalls.length, 2, 'only the two independent first-pass readers may run');
+  assert.deepEqual([...modelCalls].sort(), [
+    DEFAULT_CHALLENGE_SOLVER_MODEL,
+    FALLBACK_CHALLENGE_SOLVER_MODEL
+  ].sort());
+  assert.equal(verificationPosts, 0, 'an uncertain challenge is abandoned without submitting an answer');
+});
+
 test('holds the 14:46 live speed-change challenge when the change amount is explicitly distance-only', async () => {
   const replay = REAL_MOLTBOOK_CHALLENGE_FAILURE_REPLAYS.find(item => item.id === 'live-speed-unit-conflict-20261213-1446');
   assert.ok(replay);
@@ -697,6 +734,39 @@ test('accepts the implied second-claw subject in a scalar total-force question',
   assert.equal(result.verificationAttemptCount, 2);
   assert.equal(aiCalls, 0, 'deterministic parsing should handle this clear source wording');
   assert.equal(submissions, 1, 'the one-use challenge is submitted exactly once');
+});
+
+test('solves an OCR-noisy explicit second-claw addition on the independent first pair without a model retry', async () => {
+  const challengeText = String.raw`One lobster claw eXxErTtSs tWeNtY fIiV/e NoOtOnS~ and tHe/ oThEr- clAw }aDdS tHrEeTy- tHrEe NooToNs|. What's the total force?`;
+  let aiCalls = 0;
+  let submissions = 0;
+  const solver = createWorkersAiChallengeSolver({
+    async run() { aiCalls += 1; throw new Error('the explicit source grammar must not call AI'); }
+  }, { firstPassOnly: true });
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-two-claw-adds-ocr-first-pass',
+    clock: () => Date.parse('2026-12-23T20:30:00.000Z'),
+    solveChallenge: solver,
+    firstPassOnly: true,
+    fetchImpl: async (_url, init) => {
+      submissions += 1;
+      assert.equal(JSON.parse(init.body).answer, '58.00');
+      return response({ success: true, content_type: 'comment', content_id: 'two-claw-adds-ocr-first-pass' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_two_claw_adds_ocr_first_pass',
+    challenge_text: challengeText,
+    expires_at: '2026-12-23T20:35:00.000Z'
+  } } }, { actionId: 'two-claw-adds-ocr-first-pass', kind: 'thread-participation' });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.verificationAttemptCount, 2, 'both independent first-pair interpretations are required');
+  assert.ok(result.verificationAttempts.every(attempt => attempt.acceptedByLocalChecks === true),
+    'both source-grounded interpretations must pass local checks before submission');
+  assert.deepEqual(result.verificationAttempts.map(attempt => attempt.pass), [1, 2]);
+  assert.equal(result.answerSubmissionAttempted, true);
+  assert.equal(aiCalls, 0, 'the deterministic source parser handles the OCR wording without a model retry');
+  assert.equal(submissions, 1, 'the one-use challenge answer is submitted exactly once');
 });
 
 test('does not widen the two-claw exception from "the other" to "another"', async () => {

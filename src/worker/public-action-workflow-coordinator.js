@@ -24,10 +24,11 @@ import {
 
 const MAX_HEARTBEAT_MS = 30 * 60_000;
 
-// A fresh public item can consume five immediate-readback requests across the
-// exact thread lookup, propagation recheck and rendered post-page check. Never
-// authorise a new POST unless this reserve is still available.
-const MINIMUM_IMMEDIATE_PUBLIC_READBACK_REQUESTS = 5;
+// A fresh comment can consume at most four immediate-readback requests with
+// the configured production identity: exact thread lookup, propagation
+// recheck, profile-comments fallback and public post-page fallback. Never
+// authorise a new POST unless that full bounded path remains available.
+const MINIMUM_IMMEDIATE_PUBLIC_READBACK_REQUESTS = 4;
 
 function hasMinimumImmediatePublicReadbackCapacity(snapshot) {
   const lane = snapshot?.lanes?.['authoritative-readback'];
@@ -207,6 +208,11 @@ function isSafelyIsolatedVisibleUnverifiedComment(pending) {
     evidence?.commentId === remoteId &&
     (evidence?.threadListed === true ||
       (evidence?.profileListed === true && evidence?.parentRelationConfirmed === true));
+  const canonicalRenderedCardEvidence =
+    evidence?.renderedBadgeEvidence?.source === 'public-post-page-html' &&
+    evidence?.renderedBadgeEvidence?.found === true &&
+    evidence?.renderedBadgeEvidence?.verified === false &&
+    evidence?.renderedBadgeEvidence?.commentId === remoteId;
   // Older anonymous Moltbook readbacks persist threadListed + remoteId and
   // the rendered badge result, but do not emit the newer authoritative/found/
   // commentId aliases. Require the exact public thread source and a negative
@@ -280,7 +286,7 @@ function isSafelyIsolatedVisibleUnverifiedComment(pending) {
     outcome?.resolution?.reason === 'comment-visible-verification-pending' &&
     evidence?.available === true &&
     evidence?.visible === true &&
-    (canonicalThreadEvidence || legacyAnonymousThreadEvidence) &&
+    (canonicalThreadEvidence || canonicalRenderedCardEvidence || legacyAnonymousThreadEvidence) &&
     (acceptedQuarantinedReceipt || acceptedVerifiedReceipt || acceptedLocalFailureReceipt);
 }
 
@@ -359,12 +365,8 @@ function ownsActiveHeartbeatLease(state, heartbeatId, now) {
   return active?.runId === heartbeatId && Number.isFinite(expiry) && expiry > Date.parse(now);
 }
 
-function hasPersistedRenderedBadgeProof(kind, evidence) {
+function hasPersistedPublicVisibilityProof(kind, evidence) {
   if (!evidence || evidence.available !== true || evidence.visible !== true ||
-      evidence.verificationStatus !== 'verified' ||
-      evidence.renderedVerificationStatus !== 'verified') return false;
-  const badge = evidence.renderedBadgeEvidence;
-  if (badge?.found !== true || badge?.verified !== true ||
       typeof evidence.remoteId !== 'string' ||
       !/^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId)) return false;
   if (kind === 'post') {
@@ -375,7 +377,9 @@ function hasPersistedRenderedBadgeProof(kind, evidence) {
   if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(kind)) {
     const commentListingConfirmed = evidence.threadListed === true ||
       (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
-    return commentListingConfirmed && badge.commentId === evidence.remoteId;
+    const exactRenderedCard = evidence.renderedBadgeEvidence?.found === true &&
+      evidence.renderedBadgeEvidence.commentId === evidence.remoteId;
+    return commentListingConfirmed || exactRenderedCard;
   }
   return true;
 }
@@ -591,8 +595,13 @@ export async function runPublicActionPreparationStep({
       pendingSubmissions.every(pending =>
         isSafelyIsolatedQuarantinedPost(pending) ||
         isSafelyIsolatedAcceptedComment(pending));
+    // A fresh heartbeat may use any Profile A action kind while a safe
+    // pending readback waits; a same-heartbeat continuation remains comments-only.
+    // Profile B's separate profilePermittedKinds allowlist always excludes posts/follows.
     const permittedKinds = canIsolatePendingPublicActions
-      ? new Set(['ordinary-comment', 'notification-reply', 'thread-participation'])
+      ? leaseContinuationMatches
+        ? new Set(['ordinary-comment', 'notification-reply', 'thread-participation'])
+        : new Set(PUBLIC_ACTION_KINDS)
       : null;
     const profilePermittedKinds = current.workProfile === 'b'
       ? new Set(['ordinary-comment', 'notification-reply', 'thread-participation'])
@@ -608,7 +617,7 @@ export async function runPublicActionPreparationStep({
     // opportunity to progress independent due comments/replies. Its exact ID
     // stays excluded below, so this never retries or resubmits that item.
     let deferRecoveryForIndependentWork = false;
-    if (pendingForRecovery && leaseContinuationMatches &&
+    if (pendingForRecovery &&
         canIsolatePendingPublicActions && ['a', 'b'].includes(current.workProfile) &&
         typeof runtime.repository.listDueJobs === 'function') {
       dueJobs = await runtime.repository.listDueJobs(now, 500);
@@ -1375,13 +1384,11 @@ export async function runPublicActionReadbackStep({
         existingOutcome.idempotencyKey !== intent.idempotencyKey)) {
       throw new Error('public-action readback outcome conflicts with its exact saved intent');
     }
-    const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
-      .includes(job.kind);
-    const legacyVisibleWithoutBadge = existingOutcome?.resolution?.state === 'visible' &&
-      badgeRequired && !hasPersistedRenderedBadgeProof(job.kind, existingOutcome.publicReadbackEvidence);
+    const legacyVisibleWithoutVisibilityProof = existingOutcome?.resolution?.state === 'visible' &&
+      !hasPersistedPublicVisibilityProof(job.kind, existingOutcome.publicReadbackEvidence);
     let outcome = null;
     if (existingOutcome && existingOutcome.resolution?.state !== 'uncertain' &&
-        !legacyVisibleWithoutBadge) {
+        !legacyVisibleWithoutVisibilityProof) {
       const usageReservationId = existingOutcome.submissionEvidence?.usageReservationId ??
         marker?.usageReservationId ?? null;
       await settlePublicActionUsageWorkUnit({
@@ -1454,19 +1461,18 @@ export async function runPublicActionReadbackStep({
         ? 'public-action-submission-marker-recovery'
         : 'orphaned-public-action-intent-recovery';
       const previousOutcome = existingOutcome
-        ? legacyVisibleWithoutBadge
+        ? legacyVisibleWithoutVisibilityProof
           ? {
               ...existingOutcome,
-              // The prior "visible" record predates the rendered green-badge
-              // requirement. Treat it as uncertain only for this GET-only
-              // reconciliation; never trust it as a verified success.
+              // A legacy terminal state without an exact public listing is
+              // rechecked GET-only. Badge absence alone does not undo visibility.
               transportOutcome: ['accepted', 'timeout', 'unknown-before-recovery']
                 .includes(existingOutcome.transportOutcome)
                 ? existingOutcome.transportOutcome : 'unknown-before-recovery',
               resolution: {
                 state: 'uncertain',
                 retryable: false,
-                reason: 'legacy-visible-outcome-without-rendered-badge-proof'
+                reason: 'legacy-visible-outcome-without-public-visibility-proof'
               }
             }
           : existingOutcome

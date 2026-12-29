@@ -30,26 +30,54 @@ function publicReadbackState(readback, intent) {
   if (readback?.available !== true || readback?.authoritative !== true ||
       typeof readback.visible !== 'boolean') return 'unavailable';
   if (!readback.visible) return 'not-visible';
-  if (intent?.kind === 'thread-participation') {
-    const listingConfirmed = readback.threadListed === true ||
-      (readback.profileListed === true && readback.parentRelationConfirmed === true);
-    const badgeMatchesExactComment = readback.renderedVerificationStatus === 'verified' &&
+  const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation']
+    .includes(intent?.kind);
+  if (commentAction) {
+    const validRemoteId = typeof readback.remoteId === 'string' &&
+      /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId);
+    const exactRenderedCard = validRemoteId &&
       readback.renderedBadgeEvidence?.found === true &&
-      readback.renderedBadgeEvidence?.verified === true &&
-      typeof readback.remoteId === 'string' &&
       readback.renderedBadgeEvidence.commentId === readback.remoteId;
-    // Public visibility counts as a sent attempt, but a joined discussion is
-    // verified only when its exact thread/profile relationship and its own
-    // rendered green badge are both tied to the exact remote comment ID.
-    if (readback.verified !== true || !listingConfirmed || !badgeMatchesExactComment) {
-      return 'visible-unverified';
-    }
+    const listingConfirmed = readback.threadListed === true ||
+      (readback.profileListed === true && readback.parentRelationConfirmed === true) ||
+      exactRenderedCard;
+    // An exact rendered card tied to the remote comment ID is public visibility
+    // even when the green badge is absent. Otherwise require an exact thread or
+    // profile-parent listing; a bare API-visible flag is not enough.
+    if (!listingConfirmed) return 'unavailable';
+    return 'visible';
+  }
+  // A scheduled post is public only when the exact item appears in the
+  // rendered public-profile posts tab. API-only profile metadata is not proof
+  // of user-visible publication. A green badge is not required.
+  if (intent?.kind === 'post') {
+    const renderedPostSource = [
+      'anonymous-rendered-public-profile-posts-tab-and-api',
+      'rendered-public-profile-posts-tab-and-api'
+    ].includes(readback.profileReadbackSource);
+    if (readback.profileListed !== true || readback.renderedListed !== true ||
+        !renderedPostSource) return 'unavailable';
     return 'visible';
   }
   // Follow visibility has its own authoritative following-list evidence and
   // does not use the comment badge requirement.
   if (readback.verified === false) return 'visible-unverified';
   return 'visible';
+}
+
+function publicCommentVerificationStatus(readback, intent, state) {
+  const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation']
+    .includes(intent?.kind);
+  if (!commentAction) return readback?.verificationStatus ?? 'unknown';
+  const remoteId = typeof readback?.remoteId === 'string' ? readback.remoteId : '';
+  const exactVerifiedCommentBadge = state === 'visible' &&
+    readback?.verificationStatus === 'verified' &&
+    readback?.renderedVerificationStatus === 'verified' &&
+    readback?.renderedBadgeEvidence?.found === true &&
+    readback?.renderedBadgeEvidence?.verified === true &&
+    /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId) &&
+    readback.renderedBadgeEvidence.commentId === remoteId;
+  return state === 'visible' ? exactVerifiedCommentBadge ? 'verified' : 'unverified' : 'unknown';
 }
 
 const SAFE_COMMUNITY_ACTION_ERROR_NAMES = new Set([
@@ -214,6 +242,7 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
           readback = null;
         }
   const state = publicReadbackState(readback, intent);
+  const publicVerificationStatus = publicCommentVerificationStatus(readback, intent, state);
   const running = job.state === 'running'
     ? job
     : transitionJob(job, 'running', { reason: 'reconciling-existing-community-action-reservation' });
@@ -226,9 +255,9 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     resolution = { state: 'visible', retryable: false, reason: 'reused-reservation-publicly-visible' };
     await storage.settleCommunityAction(reservation.idempotencyKey, { now, verifiedVisible: true });
   } else if (state === 'visible-unverified') {
-    resolution = { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' };
-    // The comment is publicly visible; only the separate challenge result is
-    // pending. Count the public action, but keep its verification state open.
+    resolution = { state: 'visible', retryable: false, reason: 'public-readback-confirmed' };
+    // The exact public listing proves publication. The missing/mismatched badge
+    // does not turn a visible comment into a failed or retryable action.
     await storage.settleCommunityAction(reservation.idempotencyKey, { now, verifiedVisible: true });
   } else if (state === 'not-visible' && safeToRetry) {
     resolution = { state: 'not-visible', retryable: true, reason: 'reused-reservation-publicly-not-visible-after-confirmed-unsent-or-rejected-transport' };
@@ -333,7 +362,7 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
       verificationRequired: submissionEvidence?.verificationRequired === true,
       verificationStatus: submissionEvidence?.verificationStatus ?? 'unknown',
       verificationReason: submissionEvidence?.verificationReason ?? null,
-      publicVerificationStatus: readback?.verificationStatus ?? 'unknown',
+      publicVerificationStatus,
       publicWrites: 0, ordinaryCommentsSent: 0, reconciledExistingReservation: true,
       readbackOnlyRecovery: true, readbackRequestUsed: true,
       followedRecordSaved, followStateSaved
@@ -352,7 +381,7 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
     verificationRequired: submissionEvidence?.verificationRequired === true,
     verificationStatus: submissionEvidence?.verificationStatus ?? 'unknown',
     verificationReason: submissionEvidence?.verificationReason ?? null,
-    publicVerificationStatus: readback?.verificationStatus ?? 'unknown',
+    publicVerificationStatus,
     publicWrites: 0,
     ordinaryCommentsSent: 0,
     reconciledExistingReservation: true,
@@ -767,6 +796,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
 
   const attempted = !alreadyFollowingNoOp &&
     (!['not-sent', 'disabled'].includes(transportOutcome) || resolution.state === 'visible');
+  const publicVerificationStatus = publicCommentVerificationStatus(readback, intent, publicReadback);
   let conversationSaved = true;
   if (resolution.state === 'visible' && job.kind === 'thread-participation') {
     try { await saveConfirmedConversationRecord({ job, now: observedAt, readback, storage }); }
@@ -849,7 +879,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
     verificationRequired: submissionEvidence.verificationRequired === true,
     verificationStatus: submissionEvidence.verificationStatus,
     verificationReason: submissionEvidence.verificationReason ?? null,
-    publicVerificationStatus: readback?.verificationStatus ?? 'unknown',
+    publicVerificationStatus,
     publicWrites: attempted ? 1 : 0,
     // Keep the per-heartbeat cap charged on attempts, but only call a comment
     // "sent" after authoritative public readback confirms it is visible.

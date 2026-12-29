@@ -127,9 +127,11 @@ test('discussion source produces ranked discussion records from public post fiel
 });
 
 
-test('discussion source discovers fresh open questions from rising posts without inventing interest matches', async () => {
+test('discussion source admits a fresh interest-free question from a selected community feed', async () => {
   const now = '2026-12-11T20:00:00.000Z';
   const sorts = [];
+  const communityCalls = [];
+  const searchCalls = [];
   const openQuestion = {
     id: 'open-question', title: 'A practical question about a new tool',
     content: 'I have tried this tool for a week and found two unexpected problems. What would you change first, and has anyone else found a reliable way to solve it?',
@@ -143,23 +145,29 @@ test('discussion source discovers fresh open questions from rising posts without
     ...openQuestion, id: 'crowded-question', comment_count: 21
   };
   const client = {
-    async getPosts({ sort, submolt }) {
-      if (!submolt) sorts.push(sort);
+    async getPublicPosts({ sort, submolt }) {
+      if (submolt) {
+        communityCalls.push(submolt);
+        return { posts: [openQuestion] };
+      }
+      sorts.push(sort);
       return { posts: sort === 'rising' ? [openQuestion, staleQuestion, crowdedQuestion] : [] };
     },
+    async search(query) { searchCalls.push(query); return { posts: [] }; },
     getFollowingOverview: async () => ({}),
     getAgentProfile: async name => ({ agent: { name } }),
     getPostPerformance: async id => ({ postId: id })
   };
   const sources = createMoltbookResearchSources({ client, interests: ['gardening'] });
-  const discussions = await sources.listDiscussions({ limit: 5, now });
+  const discussions = await sources.listDiscussions({ limit: 5, now, workProfile: 'b' });
   assert.deepEqual(sorts, ['new', 'hot', 'rising']);
+  assert.equal(communityCalls.length, 2, 'Profile B reads both selected community feeds');
+  assert.equal(searchCalls.length, 2, 'Profile B retains its two protected searches');
   assert.equal(discussions.length, 1);
   assert.equal(discussions[0].id, 'open-question');
   assert.equal(discussions[0].communityPrompt, true);
   assert.deepEqual(discussions[0].tags, []);
 });
-
 test('research adapter requires the complete read-only client contract', () => {
   assert.throws(() => createMoltbookResearchSources({ client: {} }), /complete Moltbook read client/u);
 });
@@ -358,6 +366,42 @@ test('Profile B runs all seven protected discovery sources on every wake', async
   assert.equal(calls.length, 7);
   assert.equal(result.diagnostics.sources.length, 7);
   assert.equal(result.diagnostics.sources.filter(source => source.status === 'available').length, 7);
+});
+
+test('Profile B durable discovery uses one single-attempt request for each of its seven protected sources', async () => {
+  const feedCalls = [];
+  const searchCalls = [];
+  const client = {
+    async getPublicPostsOnce(options) {
+      feedCalls.push(options);
+      return { posts: [] };
+    },
+    async getPublicPosts() { throw new Error('Profile B must not use the retrying public-feed method'); },
+    async searchOnce(query, options) {
+      searchCalls.push({ query, options });
+      return { posts: [] };
+    },
+    async search() { throw new Error('Profile B must not use the retrying search method'); },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
+  const plan = planDiscussionDiscoverySources({
+    now: '2026-12-21T00:45:00.000Z', workProfile: 'b', hasSearch: true
+  });
+  assert.equal(plan.length, 7);
+  const results = [];
+  for (const source of plan) {
+    results.push(await sources.readDiscussionDiscoverySourceWorkUnit({
+      source, limit: 50, workProfile: 'b', allowSearches: true
+    }));
+  }
+  assert.equal(feedCalls.length, 5, 'three global feeds and two community feeds each use one GET');
+  assert.equal(searchCalls.length, 2, 'both protected searches each use one GET');
+  assert.equal(results.length, 7);
+  assert.ok(results.every(result => result.status === 'available'));
+  assert.deepEqual(results.map(result => result.sourceId), plan.map(source => source.sourceId));
 });
 
 test('broad human-interest searches retain fresh posts outside configured technical interests', async () => {
@@ -785,28 +829,19 @@ test('discussion discovery spends its fourth slot on one fallback and defers the
 });
 
 
-test('a Profile B public-feed fallback uses the optional lane without stealing protected discovery requests', async () => {
+test('Profile B does not retry an upstream-failed protected feed through the optional lane', async () => {
   let discoveryUsed = 0;
   let optionalUsed = 0;
   const primaryFeedCalls = [];
   const communityCalls = [];
   const fallbackCalls = [];
   const searchCalls = [];
-  const makePost = sort => ({
-    id: 'coffee-' + sort,
-    title: 'A practical coffee routine',
-    content: 'A coffee routine that makes mornings easier.',
-    author: { id: 'coffee-agent', name: 'CoffeeAgent' },
-    created_at: '2026-12-15T14:00:00.000Z',
-    upvotes: 3,
-    comment_count: 1
-  });
   const client = {
     getBudgetSnapshot() {
       return { name: 'research-discovery', limit: 7, used: discoveryUsed, remaining: 7 - discoveryUsed };
     },
     async getPosts() {
-      throw new Error('Profile B must use the public discovery endpoint.');
+      throw new Error('Profile B must use the one-shot public discovery endpoint.');
     },
     async getPublicPosts(options) {
       discoveryUsed += 1;
@@ -815,7 +850,9 @@ test('a Profile B public-feed fallback uses the optional lane without stealing p
         return { posts: [] };
       }
       primaryFeedCalls.push(options.sort);
-      if (options.sort === 'hot') throw Object.assign(new Error('Moltbook feed unavailable'), { code: 'HTTP_ERROR', status: 503 });
+      if (options.sort === 'hot') {
+        throw Object.assign(new Error('Moltbook feed unavailable'), { code: 'HTTP_ERROR', status: 503 });
+      }
       return { posts: [] };
     },
     async search(query) { discoveryUsed += 1; searchCalls.push(query); return { posts: [] }; },
@@ -824,8 +861,14 @@ test('a Profile B public-feed fallback uses the optional lane without stealing p
     async getPostPerformance(id) { return { postId: id }; }
   };
   const fallbackClient = {
-    getBudgetSnapshot() { return { name: 'research-optional', limit: 1, used: optionalUsed, remaining: 1 - optionalUsed }; },
-    async getPublicPosts(options) { optionalUsed += 1; fallbackCalls.push(options); return { posts: [makePost(options.sort)] }; }
+    getBudgetSnapshot() {
+      return { name: 'research-optional', limit: 1, used: optionalUsed, remaining: 1 - optionalUsed };
+    },
+    async getPublicPosts(options) {
+      optionalUsed += 1;
+      fallbackCalls.push(options);
+      return { posts: [] };
+    }
   };
   const sources = createMoltbookResearchSources({ client, fallbackClient, interests: ['coffee'] });
   const candidates = await sources.listDiscussions({
@@ -833,18 +876,15 @@ test('a Profile B public-feed fallback uses the optional lane without stealing p
   });
   const diagnostics = candidates.diagnostics;
   assert.equal(discoveryUsed, 7, JSON.stringify({ discoveryUsed, primaryFeedCalls, communityCalls, searchCalls, fallbackCalls, optionalUsed }));
-  assert.equal(optionalUsed, 1);
+  assert.equal(optionalUsed, 0, 'an HTTP 503 is not permission to retry a protected source');
   assert.deepEqual(primaryFeedCalls, ['new', 'hot', 'rising']);
   assert.equal(communityCalls.length, 2);
   assert.equal(searchCalls.length, 2);
-  assert.deepEqual(fallbackCalls.map(call => call.sort), ['hot']);
-  assert.ok(candidates.some(candidate => candidate.id === 'coffee-hot'));
+  assert.deepEqual(fallbackCalls, []);
   assert.equal(diagnostics.sources.length, 7);
-  assert.equal(diagnostics.sources.find(source => source.source === 'posts:hot').fallbackUsed, true);
-  assert.equal(diagnostics.sources.find(source => source.source === 'posts:hot').fallbackErrorCode, 'HTTP_ERROR');
-  const searchDiagnostics = diagnostics.sources.filter(source => source.source.startsWith('search:'));
-  assert.equal(searchDiagnostics.length, 2);
-  assert.ok(searchDiagnostics.every(source => source.status === 'available'));
+  const hotDiagnostic = diagnostics.sources.find(source => source.source === 'posts:hot');
+  assert.equal(hotDiagnostic.status, 'unavailable');
+  assert.equal(hotDiagnostic.fallbackUsed, undefined);
 });
 
 
@@ -1335,14 +1375,29 @@ test('combines durable per-source results with community priority, deduplication
         diagnostic: { source: 'posts:new', status: 'available', itemCount: 2 },
         posts: [
           { id: 'duplicate', title: 'AI memory', content: 'A global version of the same AI discussion.' },
-          { id: 'global-only', title: 'AI reliability', content: 'A useful AI reliability discussion.' }
+          { id: 'global-only', title: 'AI reliability', content: 'A useful AI reliability discussion.' },
+          {
+            id: 'global-open-question',
+            title: 'A generic global-feed question',
+            content: 'I have been trying to keep a small community project organised and the current tool keeps getting in the way. What would you change first?',
+            created_at: '2026-12-21T20:40:00.000Z',
+            comment_count: 1
+          }
         ]
       },
       {
         sourceId: 'submolt:technology', type: 'submolt', status: 'available', broadDiscovery: false,
         diagnostic: { source: 'submolt:technology', status: 'available', itemCount: 1 },
         posts: [
-          { id: 'duplicate', title: 'AI memory', content: 'The community version should win.', submolt_name: 'technology' }
+          { id: 'duplicate', title: 'AI memory', content: 'The community version should win.', submolt_name: 'technology' },
+          {
+            id: 'community-open-question',
+            title: 'A question from the technology community',
+            content: 'I have been trying to keep a small community project organised and the current tool keeps getting in the way. What would you change first?',
+            submolt_name: 'technology',
+            created_at: '2026-12-21T20:40:00.000Z',
+            comment_count: 1
+          }
         ]
       },
       {
@@ -1354,13 +1409,18 @@ test('combines durable per-source results with community priority, deduplication
       }
     ]
   });
-  assert.deepEqual(results.map(item => item.id), ['duplicate', 'global-only', 'broad-only']);
+  assert.deepEqual(results.map(item => item.id), [
+    'community-open-question', 'duplicate', 'global-only', 'broad-only'
+  ]);
   assert.equal(results[0].submolt, 'technology');
-  assert.equal(results[2].broadDiscovery, true);
+  assert.equal(results[0].communitySource, true);
+  assert.equal(results[0].communityPrompt, true);
+  assert.equal(results.some(item => item.id === 'global-open-question'), false);
+  assert.equal(results[3].broadDiscovery, true);
   assert.deepEqual(results.diagnostics.sources.map(item => item.source), [
     'posts:new', 'submolt:technology', 'search:broad'
   ]);
-  assert.equal(results.diagnostics.sourcePostCount, 3);
+  assert.equal(results.diagnostics.sourcePostCount, 5);
 });
 
 

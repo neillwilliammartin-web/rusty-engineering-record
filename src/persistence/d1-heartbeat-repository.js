@@ -638,6 +638,20 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
            SELECT value FROM json_each(?)
            UNION
            SELECT value FROM json_each(?)
+           UNION
+           SELECT job.record_id FROM (
+             SELECT record_id,created_at
+             FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_type_created_id
+             WHERE record_type='job' AND state IN ('held','completed','failed')
+             ORDER BY created_at DESC,record_id DESC
+             LIMIT 2000
+           ) AS job
+           JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_parent
+             ON intent.record_type='action_intent' AND intent.parent_id=job.record_id
+           JOIN rusty_runtime_records AS outcome
+             ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+           WHERE json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+             AND COALESCE(json_extract(outcome.payload_json,'$.publicReadbackEvidence.staleRecoveryReadback'),0) != 1
          )
          SELECT intent.record_id,intent.parent_id,intent.payload_json,
                 owner.state AS owner_state,outcome.payload_json AS outcome_payload_json
@@ -670,9 +684,12 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const unresolvedActions=actions.filter((item)=>{
         const resolutionState=item.resolution?.state;
         if(['visible','not-visible'].includes(resolutionState)) return false;
-        // An uncertain outcome is terminal for recovery once its owning job is
-        // held or otherwise terminal. The public action is never auto-resubmitted.
-        if(resolutionState==='uncertain' && ['held','completed','failed'].includes(item.jobState)) return false;
+        // A terminal uncertain action with saved readback evidence needs no
+        // repeated GET. Legacy outcomes with no readback evidence still need one
+        // bounded read-only reconciliation before the stale lease can be released.
+        // The public action is never auto-resubmitted.
+        if(resolutionState==='uncertain' && ['held','completed','failed'].includes(item.jobState) &&
+            item.publicReadbackEvidence?.staleRecoveryReadback === true) return false;
         return true;
       });
       const orphanedCommunityReservations=communityReservations

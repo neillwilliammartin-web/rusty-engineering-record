@@ -1861,11 +1861,21 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   // plus "the other claw exerts Y" is equally grounded: the noun identifies
   // the first measured force, while the second clause identifies the distinct
   // other claw. Do not widen this to "another", net force or resultant force.
-  const firstClawForceNoun = source.slice(0, firstUnit.index).includes('clawforce');
+  const firstClause = source.slice(0, firstUnit.index);
+  const firstClawForceNoun = firstClause.includes('clawforce');
+  const firstClawExertion = /claw(?:is)?exert(?:s|ed|ing)?/u.test(firstClause);
   const firstClawNounAndOtherExertion = firstClawForceNoun &&
     plainAndOtherClaw && betweenUnits.includes('andtheotherclawexerts') && exertionCount >= 1;
+  // Moltbook OCR has also rendered the second claw's explicit contribution as
+  // "the other claw adds Y". Accept only when the first claw's own exertion,
+  // the distinct second claw, both Newton magnitudes and a scalar total-force
+  // question are all present in this exact source.
+  // normalizeEvidence collapses repeated consonants, so "adds" becomes "ads"
+  // and "adding" becomes "ading" before this source-grammar check.
+  const explicitOtherClawAddPair = plainAndOtherClaw && firstClawExertion &&
+    /andtheotherclaw(?:is)?ad(?:s|ed|ing)/u.test(betweenUnits) && exertionCount >= 1;
   const explicitOtherClawPair = ((plainAndOtherClaw || plainAndOtherExertion) &&
-    exertionCount >= 2 || firstClawNounAndOtherExertion) &&
+    exertionCount >= 2 || firstClawNounAndOtherExertion || explicitOtherClawAddPair) &&
     !hasAttachedAndPlus && !attachedOperatorBeforeNumeric;
   if (!explicitStandalonePlus && !explicitOtherClawPair) return false;
 
@@ -1943,7 +1953,9 @@ function deriveExplicitTwoClawScalarTotal(challengeText) {
   const aE = first.display + ' newtons';
   const bE = second.display + ' newtons';
   const opE = raw.match(/\band\s+the\s+other(?:\s+claw)?\s+exerts?\b/iu)?.[0] ??
-    'and the other claw exerts';
+    (isExplicitTwoClawScalarTotal(raw) && /andtheotherclaw(?:is)?ad(?:s|ed|ing)/u.test(
+      source.slice(forceUnits[0].index + forceUnits[0][0].length, forceUnits[1].index)
+    ) ? 'and the other claw adds' : 'and the other claw exerts');
   if (!evidenceOccursInSource(raw, aE) || !evidenceOccursInSource(raw, bE) ||
       !evidenceOccursInSource(raw, opE) ||
       !normalizeEvidence(question).includes('totalforce')) return null;

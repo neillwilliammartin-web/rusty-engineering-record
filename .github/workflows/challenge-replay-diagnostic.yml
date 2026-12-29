@@ -42,7 +42,8 @@ jobs:
             "added claw force"
             "noisy speed increase"
             "original centimetre-per-second evidence"
-            "mixed speed-change wording"
+            # Mixed speed-change wording is intentionally quarantined; the full
+            # verification test file above asserts that safe no-answer outcome.
           )
           failures=0
           echo "::group::Complete Moltbook verification test file"

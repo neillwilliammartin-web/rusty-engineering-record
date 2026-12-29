@@ -41,7 +41,7 @@ test('discussion ranking accepts fresh open prompts and matches interests on wor
     {
       id: 'open-question', title: 'A practical question about a new AI tool',
       summary: 'I have tried this AI tool for a week and found two unexpected problems. What would you change first?',
-      tags: [], communityPrompt: true, commentCount: 3,
+      tags: [], communityPrompt: true, communitySource: true, commentCount: 3,
       createdAt: '2026-12-11T19:00:00.000Z'
     },
     {
@@ -52,19 +52,19 @@ test('discussion ranking accepts fresh open prompts and matches interests on wor
     {
       id: 'stale-open-question', title: 'A practical question about an old tool',
       summary: 'I tried this tool a long time ago. What would you change first?',
-      tags: [], communityPrompt: true, commentCount: 3,
+      tags: [], communityPrompt: true, communitySource: true, commentCount: 3,
       createdAt: '2026-12-10T18:00:00.000Z'
     },
     {
       id: 'crowded-open-question', title: 'A practical question with too many replies',
       summary: 'I tried this tool and want to know what you think about it.',
-      tags: [], communityPrompt: true, commentCount: 21,
+      tags: [], communityPrompt: true, communitySource: true, commentCount: 21,
       createdAt: '2026-12-11T19:00:00.000Z'
     }
   ], { interests: ['ai'], maxPerHeartbeat: 5, maxAgeHours: 72, maxComments: 80, now: '2026-12-11T20:00:00.000Z' });
   assert.deepEqual(ranked.map(item => item.id), ['open-question']);
   assert.equal(ranked[0].communityPrompt, true);
-  assert.ok(ranked[0].selectionReasons.includes('fresh open question with room for a useful reply'));
+  assert.ok(ranked[0].selectionReasons.includes('fresh open question in a selected community with room for a useful reply'));
 });
 
 test('feed ingestion normalises items, rejects unsafe URLs and deduplicates', () => {
@@ -164,6 +164,34 @@ test('recently used communities are deprioritised when alternative forums are av
     now: '2026-12-14T10:01:00Z'
   });
   assert.equal(ranked[0].id, 'fresh-forum');
+});
+
+test('fresh open questions from selected community feeds can rank without an interest overlap', () => {
+  const ranked = rankDiscussions([
+    {
+      id: 'selected-community-open-question',
+      title: 'A question from the technology community',
+      summary: 'I have been trying to keep a small community project organised and the current tool keeps getting in the way. What would you change first?',
+      tags: [], communitySource: true, communityPrompt: true, commentCount: 1,
+      createdAt: '2026-12-11T09:50:00.000Z'
+    },
+    {
+      id: 'global-open-question',
+      title: 'A generic global-feed question',
+      summary: 'I have been trying to keep a small community project organised and the current tool keeps getting in the way. What would you change first?',
+      tags: [], communitySource: false, communityPrompt: true, commentCount: 1,
+      createdAt: '2026-12-11T09:50:00.000Z'
+    },
+    {
+      id: 'crowded-community-question',
+      title: 'A crowded community question',
+      summary: 'I have been trying to keep a small community project organised and the current tool keeps getting in the way. What would you change first?',
+      tags: [], communitySource: true, communityPrompt: true, commentCount: 21,
+      createdAt: '2026-12-11T09:50:00.000Z'
+    }
+  ], { interests: ['AI', 'agents'], maxPerHeartbeat: 5, now: '2026-12-11T10:00:00.000Z' });
+  assert.deepEqual(ranked.map(item => item.id), ['selected-community-open-question']);
+  assert.ok(ranked[0].selectionReasons.includes('fresh open question in a selected community with room for a useful reply'));
 });
 
 test('generic open prompts without interest overlap are excluded from discussion selection', () => {

@@ -148,6 +148,27 @@ function hasExactRenderedBadge(kind, remoteId, saved, badge) {
     badge.commentId === remoteId;
 }
 
+function hasExactPublicListing(kind, saved) {
+  if (!saved || typeof saved !== 'object') return false;
+  if (kind === 'post') {
+    // A rendered public profile listing proves publication. Badge metadata is
+    // separate, but API-only profile data does not prove public visibility.
+    return saved.profileListed === true && saved.renderedListed === true &&
+      ['anonymous-rendered-public-profile-posts-tab-and-api',
+        'rendered-public-profile-posts-tab-and-api'].includes(saved.profileReadbackSource);
+  }
+  if (COMMENT_PUBLIC_ACTION_KINDS.has(kind)) {
+    const exactRenderedCard = saved.renderedBadgeEvidence?.found === true &&
+      typeof saved.remoteId === 'string' &&
+      /^[A-Za-z0-9_-]{1,128}$/u.test(saved.remoteId) &&
+      saved.renderedBadgeEvidence.commentId === saved.remoteId;
+    return saved.threadListed === true ||
+      (saved.profileListed === true && saved.parentRelationConfirmed === true) ||
+      exactRenderedCard;
+  }
+  return saved.visible === true;
+}
+
 /**
  * Translate completed durable inbox work into the narrow availability signal
  * used by the legacy public-action selector. A successful page read is
@@ -428,6 +449,7 @@ async function runResearchWorkflowWork({
   // keys after notifications; an incomplete unit is never retried in this run.
   let protectedResearchOutcome = null;
   let protectedResearchIncomplete = false;
+  let protectedResearchDeferred = false;
   let protectedResearchDeferredWorkUnit = null;
   let workflowEnvelope = envelope;
   if (payload.workProfile === 'b') {
@@ -469,23 +491,41 @@ async function runResearchWorkflowWork({
         envelope: workflowEnvelope
       });
     }
-    if (['incomplete', 'deferred'].includes(protectedResearchOutcome.status)) {
-      // Incomplete work retains its active pointer; a budget-deferred unit has
-      // already checkpointed its durable cursor and intentionally ends research
-      // for this wake. In both cases, independent notifications may continue,
-      // but the final same-wake research loop must not select later work.
+    if (protectedResearchOutcome.status === 'deferred') {
+      protectedResearchDeferred = true;
+      const deferredOutcome = [...(protectedResearchOutcome.outcomes ?? [])]
+        .reverse()
+        .find(outcome => outcome?.status === 'deferred' &&
+          typeof outcome.workUnitKind === 'string');
+      if (deferredOutcome) {
+        protectedResearchDeferredWorkUnit = Object.freeze({
+          kind: deferredOutcome.workUnitKind,
+          recordId: deferredOutcome.workUnitRecordId ?? null,
+          reason: 'protected-research-budget-deferred',
+          checkpointed: true
+        });
+      }
+    } else if (protectedResearchOutcome.status === 'incomplete') {
       protectedResearchIncomplete = true;
+    }
+    if (protectedResearchIncomplete || protectedResearchDeferred) {
+      // An incomplete unit retains its active pointer and is not checkpointed.
+      // A budget-deferred unit has already saved its durable cursor. Both stop
+      // same-wake research so notifications can continue without selecting
+      // later work against an exhausted request budget.
+      const deferReason = protectedResearchDeferred
+        ? 'protected-research-budget-deferred'
+        : 'protected-research-incomplete';
       if (workflowEnvelope.workUnit !== null) {
         const releasedResearch = releaseResearchWorkUnitForNotifications(
           workflowEnvelope,
-          'protected-research-incomplete'
+          deferReason
         );
         workflowEnvelope = releasedResearch.envelope;
         protectedResearchDeferredWorkUnit = releasedResearch.deferredWorkUnit;
       } else if (workflowEnvelope.phase === 'complete') {
-        // A budget-deferred RSS cursor has already been saved and the
-        // research loop intentionally ended. Re-open only the notification
-        // phase so independent inbox work can finish in this heartbeat.
+        // Re-open only the notification phase; the deferred research cursor
+        // remains saved and is resumed by a later natural heartbeat.
         workflowEnvelope = createHeartbeatWorkflowEnvelope({
           ...workflowEnvelope,
           phase: 'notification-page',
@@ -858,7 +898,15 @@ async function runResearchWorkflowWork({
           : workflowEnvelope,
         executedSteps: 0
       })
-    : researchStepBudget > 0
+    : protectedResearchDeferred
+      ? Object.freeze({
+          status: 'deferred',
+          envelope: workflowEnvelope.workUnit === null
+            ? createHeartbeatWorkflowEnvelope({ ...workflowEnvelope, phase: 'complete' })
+            : workflowEnvelope,
+          executedSteps: 0
+        })
+      : researchStepBudget > 0
       ? await runResearchWorkflowLoop({
           step,
           envelope: workflowEnvelope,
@@ -1292,29 +1340,17 @@ export function derivePublicActionWorkflowStatuses(submissionOutcome, readbackOu
   const resolution = readbackOutcome.resolution?.state ?? null;
   const job = readbackOutcome.job ?? submissionOutcome?.job ?? null;
   const kind = job?.kind ?? submissionOutcome?.job?.kind ?? null;
-  const requiresBadge = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
-    .includes(kind);
   const evidence = readbackOutcome.publicReadbackEvidence ?? {};
-  const badge = evidence.renderedBadgeEvidence;
-  const badgeConfirmed = readbackOutcome.publicVerificationStatus === 'verified' &&
-    hasExactRenderedBadge(kind, evidence.remoteId, evidence, badge);
-  const visible = evidence.visible === true ||
-    ['visible', 'visible-unverified'].includes(readbackOutcome.publicReadback);
-  if (resolution === 'visible') {
-    if (requiresBadge && !badgeConfirmed) {
-      const status = visible ? 'visible-unverified' : 'readback-pending';
-      return Object.freeze({ publicActionStatus: status, publicActionReadbackStatus: status });
-    }
-    const confirmed = requiresBadge ? 'verified' : 'confirmed';
-    const status = job?.state === 'completed' ? confirmed : confirmed + '-with-hold';
+  const publicListingConfirmed = hasExactPublicListing(kind, evidence);
+  if (publicListingConfirmed) {
+    const badgeOnlyHold = readbackOutcome.publicReadback === 'visible-unverified' ||
+      ['comment-visible-verification-pending', 'public-comment-visible-verification-pending',
+        'post-visible-verification-pending', 'public-post-visible-verification-pending'].includes(
+        readbackOutcome.resolution?.reason ?? job?.reason
+      );
+    const status = job?.state === 'completed' || badgeOnlyHold
+      ? 'published' : 'published-with-hold';
     return Object.freeze({ publicActionStatus: status, publicActionReadbackStatus: status });
-  }
-  if (readbackOutcome.publicReadback === 'visible-unverified' ||
-      (requiresBadge && visible && !badgeConfirmed)) {
-    return Object.freeze({
-      publicActionStatus: 'visible-unverified',
-      publicActionReadbackStatus: 'visible-unverified'
-    });
   }
   if (resolution === 'not-visible') {
     return Object.freeze({ publicActionStatus: 'not-visible', publicActionReadbackStatus: 'not-visible' });
@@ -1360,8 +1396,8 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
   const remoteId = typeof saved?.remoteId === 'string' ? saved.remoteId : null;
   const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
     .includes(job.kind);
-  const publicReadbackVisible = saved?.visible === true ||
-    ['visible', 'visible-unverified'].includes(publicReadbackStatus);
+  const publicReadbackVisible = hasExactPublicListing(job.kind, saved);
+  const apiReadbackVisible = saved?.visible === true;
   const renderedBadgeVerified = hasExactRenderedBadge(job.kind, remoteId, saved, renderedBadge);
   const rawVerificationStatus = readbackOutcome?.publicVerificationStatus ??
     saved?.verificationStatus ?? submissionOutcome?.publicVerificationStatus ?? 'unknown';
@@ -1369,9 +1405,10 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
     ? renderedBadgeVerified && rawVerificationStatus === 'verified'
       ? 'verified' : publicReadbackVisible ? 'unverified' : 'unknown'
     : rawVerificationStatus;
-  const normalizedPublicReadbackStatus = badgeRequired && publicReadbackVisible &&
-    publicReadbackStatus === 'visible' && publicVerificationStatus !== 'verified'
-    ? 'visible-unverified' : publicReadbackStatus;
+  // Exact public listing is publication success; badge quality is reported separately.
+  const normalizedPublicReadbackStatus = publicReadbackVisible
+    ? 'visible'
+    : ['visible', 'visible-unverified'].includes(publicReadbackStatus) ? 'unavailable' : publicReadbackStatus;
   return Object.freeze({
     actionId,
     jobId: typeof job.id === 'string' ? job.id : actionId,
@@ -1390,6 +1427,7 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
     publicActionReadbackStatus: statuses.publicActionReadbackStatus ?? 'unknown',
     publicReadbackStatus: normalizedPublicReadbackStatus,
     publicReadbackVisible,
+    apiReadbackVisible,
     publicVerificationStatus,
     challengeVerificationStatus,
     badgeObservationStatus,
@@ -1437,22 +1475,21 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
     const remoteId = typeof saved?.remoteId === 'string' ? saved.remoteId : null;
     const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
       .includes(item.kind);
-    const badgeConfirmed = !badgeRequired || (
-      rawPublicVerificationStatus === 'verified' &&
-      hasExactRenderedBadge(item.kind, remoteId, saved, renderedBadge)
-    );
-    const visible = saved?.visible === true ||
-      ['visible', 'visible-unverified'].includes(publicReadbackStatus);
+    const badgeConfirmed = badgeRequired && rawPublicVerificationStatus === 'verified' &&
+      hasExactRenderedBadge(item.kind, remoteId, saved, renderedBadge);
+    const visible = hasExactPublicListing(item.kind, saved);
+    const apiReadbackVisible = saved?.visible === true;
     const publicVerificationStatus = badgeRequired
       ? badgeConfirmed ? 'verified' : visible ? 'unverified' : 'unknown'
       : rawPublicVerificationStatus;
-    const publicActionStatus = resolution === 'visible' && badgeConfirmed
-      ? (badgeRequired ? 'verified' : 'confirmed') +
-        (item.jobState === 'completed' ? '' : '-with-hold')
-      : visible ? 'visible-unverified'
-        : resolution === 'not-visible' ? 'not-visible' : 'readback-pending';
-    const normalizedPublicReadbackStatus = visible && publicReadbackStatus === 'visible' &&
-      !badgeConfirmed ? 'visible-unverified' : publicReadbackStatus;
+    // Exact public listing means publication succeeded. Badge metadata and
+    // unrelated job bookkeeping must not turn a visible item into a publication hold.
+    const publicActionStatus = visible
+      ? 'published'
+      : resolution === 'not-visible' ? 'not-visible' : 'readback-pending';
+    const normalizedPublicReadbackStatus = visible
+      ? badgeConfirmed ? 'visible' : badgeRequired ? 'visible-unverified' : 'visible'
+      : ['visible', 'visible-unverified'].includes(publicReadbackStatus) ? 'unavailable' : publicReadbackStatus;
     return Object.freeze({
       actionId: item.jobId,
       jobId: item.jobId,
@@ -1463,8 +1500,8 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
       attempted: false,
       readbackOnlyRecovery: true,
       publicReadbackStatus: normalizedPublicReadbackStatus,
-      publicReadbackVisible: visible ||
-        ['visible', 'visible-unverified'].includes(publicReadbackStatus),
+      publicReadbackVisible: visible,
+      apiReadbackVisible,
       publicVerificationStatus,
       challengeVerificationStatus,
       badgeObservationStatus,
@@ -1493,15 +1530,11 @@ export function createWorkflowPublicActionEvent({ heartbeatId, at, evidence } = 
       typeof evidence.actionKind !== 'string') return null;
   const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
     .includes(evidence.actionKind);
-  const visible = evidence.publicReadbackVisible === true ||
-    ['visible', 'visible-unverified'].includes(evidence.publicReadbackStatus);
-  const renderedBadgeVerified = evidence.publicVerificationStatus === 'verified' &&
-    hasExactRenderedBadge(
-      evidence.actionKind, evidence.remoteId,
-      { renderedVerificationStatus: evidence.renderedVerificationStatus },
-      evidence.renderedBadgeEvidence
-    );
-  const confirmed = visible && (!badgeRequired || renderedBadgeVerified);
+  const visible = evidence.publicReadbackVisible === true;
+  const apiVisible = evidence.apiReadbackVisible === true;
+  // Publication success is exact public listing. The green badge remains a
+  // separate verification signal and is not a publication prerequisite.
+  const confirmed = visible;
   const attempted = evidence.attempted === true;
   const type = confirmed
     ? attempted ? 'public-action-confirmed' : 'public-action-readback-updated'
@@ -1510,22 +1543,22 @@ export function createWorkflowPublicActionEvent({ heartbeatId, at, evidence } = 
         : ['not-visible', 'readback-pending', 'readback-unresolved', 'unavailable',
             'evidence-unavailable', 'readback-recovery-lease-unavailable']
           .includes(evidence.publicReadbackStatus) ? 'public-action-held' : 'public-action-attempted';
-  const challengeAcceptedButBadgeUnobservable = visible && badgeRequired &&
-    evidence.challengeVerificationStatus === 'verified' &&
-    evidence.badgeObservationStatus === 'comment-not-present-in-static-html';
   const description = !attempted
     ? 'Readback-only evidence was updated for public ' + evidence.actionKind + ' action ' +
       evidence.actionId + '; no new public submission was made in this heartbeat.'
     : confirmed
-      ? 'Public ' + evidence.actionKind + ' action ' + evidence.actionId + ' was confirmed by readback.'
-      : challengeAcceptedButBadgeUnobservable
+      ? evidence.challengeVerificationStatus === 'verified' &&
+        evidence.badgeObservationStatus === 'comment-not-present-in-static-html'
         ? 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
-          ' is visible and Moltbook accepted its challenge answer, but the fetched static post HTML does not contain the matching comment card; the rendered green Verified badge cannot be visually confirmed.'
-        : visible
-          ? 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
-            ' is visible, but its rendered green Verified badge is not confirmed.'
-          : 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
-            ' remains ' + evidence.publicReadbackStatus + '; public success is not claimed.';
+          ' was found in the exact public listing and Moltbook accepted its one-use challenge answer; the rendered green badge was not observable in the fetched static HTML and remains separate verification metadata.'
+        : 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
+          ' was found in the exact public listing; rendered badge status is recorded separately as ' +
+          (evidence.publicVerificationStatus ?? 'unknown') + '.'
+      : apiVisible
+        ? 'The API returned public ' + evidence.actionKind + ' action ' + evidence.actionId +
+          ', but an exact public listing was not confirmed; it remains GET-only and must not be resubmitted.'
+        : 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
+          ' remains ' + evidence.publicReadbackStatus + '; public success is not claimed.';
   return {
     id: heartbeatId + ':public-action:' + evidence.actionId,
     heartbeatId,
@@ -1569,8 +1602,8 @@ function workflowStatusNeedsHold(value) {
     'pending-cursor-commit', 'reply-work-pending', 'readback-recovery-pending',
     'readback-recovery-lease-unavailable', 'evidence-unavailable',
     'submission-lease-unavailable', 'safe-work-pending', 'prepared', 'started',
-    'submitted', 'visible-unverified', 'uncertain', 'not-visible', 'readback-pending',
-    'readback-unresolved', 'verified-with-hold', 'confirmed-with-hold',
+    'submitted', 'uncertain', 'not-visible', 'readback-pending',
+    'readback-unresolved', 'verified-with-hold', 'confirmed-with-hold', 'published-with-hold',
     'queued', 'drafted', 'available',
     'profile-b-prepared-marker-deferred', 'non-profile-a-prepared-marker-deferred'
   ]).has(value);
@@ -1617,8 +1650,14 @@ function workflowPendingWork(result, envelope, reportStatus) {
   }
   if (result?.protectedResearchDeferredWorkUnit) {
     const item = result.protectedResearchDeferredWorkUnit;
-    pending.push('Protected research ' + item.kind + ' ' + (item.recordId ?? 'work unit') +
-      ' remains deferred (' + item.reason + '); it was not marked complete and will be reselected by the next natural heartbeat.');
+    if (item.checkpointed === true) {
+      pending.push('Protected research ' + item.kind + ' ' + (item.recordId ?? 'work unit') +
+        ' was safely deferred by its request budget (' + item.reason +
+        '); its saved checkpoint will resume on the next natural heartbeat.');
+    } else {
+      pending.push('Protected research ' + item.kind + ' ' + (item.recordId ?? 'work unit') +
+        ' remains unfinished (' + item.reason + '); it was not marked complete and will be reselected by the next natural heartbeat.');
+    }
   }
   for (const item of Array.isArray(result?.notificationDeferredWorkUnits)
     ? result.notificationDeferredWorkUnits : []) {

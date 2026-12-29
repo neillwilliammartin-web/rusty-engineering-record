@@ -324,7 +324,7 @@ test('a same-wake POST remains an attempt when its following GET-only readback i
   assert.equal(evidence.publicWrites, 1);
   assert.equal(evidence.readbackOnlyRecovery, false);
   const event = createWorkflowPublicActionEvent({ heartbeatId, at: '2026-12-25T00:15:00.000Z', evidence });
-  assert.equal(event.type, 'public-action-held');
+  assert.equal(event.type, 'public-action-confirmed');
   assert.equal(event.details.attempted, true);
   assert.equal(event.details.readbackOnlyRecovery, false);
   assert.equal(event.details.publicReadbackVisible, true);
@@ -362,6 +362,7 @@ test('a prior-wake public action remains readback-only and consumes no new attem
   assert.equal(evidence.publicWrites, 0);
   assert.equal(evidence.readbackOnlyRecovery, true);
   const event = createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence });
+  assert.equal(event.type, 'public-action-readback-updated');
   assert.equal(event.details.attempted, false);
   assert.equal(event.details.readbackOnlyRecovery, true);
 });
@@ -430,7 +431,7 @@ test('comment badge evidence must match the exact remote comment ID in normal an
     resolution: { state: 'visible' }, publicReadback: 'visible',
     publicVerificationStatus: 'verified',
     publicReadbackEvidence: {
-      available: true, visible: true, remoteId: 'comment-expected',
+      available: true, visible: true, remoteId: 'comment-expected', threadListed: true,
       verificationStatus: 'verified', renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
         source: 'public-post-page-html', commentId: 'comment-other',
@@ -439,18 +440,26 @@ test('comment badge evidence must match the exact remote comment ID in normal an
     }
   };
   const statuses = derivePublicActionWorkflowStatuses(submission, readback);
-  assert.equal(statuses.publicActionStatus, 'visible-unverified');
+  assert.equal(statuses.publicActionStatus, 'published');
   const evidence = createWorkflowPublicActionEvidence(submission, readback, statuses);
   assert.equal(evidence.publicVerificationStatus, 'unverified');
+  assert.equal(evidence.publicReadbackVisible, true);
   assert.equal(evidence.renderedBadgeEvidence.commentId, 'comment-other');
-  assert.equal(createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence }).type, 'public-action-held');
+  assert.equal(createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence }).type, 'public-action-confirmed');
+  assert.equal(workflowHeartbeatReportStatus({
+    status: 'complete',
+    publicActionStatus: statuses.publicActionStatus,
+    publicActionReadbackStatus: statuses.publicActionReadbackStatus,
+    replyWorkPendingCount: 0
+  }, { workUnit: null }, 'not-pending'), 'completed',
+  'an exact public listing counts as published even when the badge for this exact comment is not confirmed');
 
   const recovery = createWorkflowPublicActionRecoveryEvidence([{
     jobId: 'recovery-mismatch', kind: 'thread-participation', jobState: 'completed',
     publicReadback: 'visible', publicVerificationStatus: 'verified',
     resolution: { state: 'visible' },
     publicReadbackEvidence: {
-      visible: true, remoteId: 'reply-expected', verificationStatus: 'verified',
+      visible: true, remoteId: 'reply-expected', threadListed: true, verificationStatus: 'verified',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
         source: 'public-post-page-html', commentId: 'reply-other',
@@ -458,9 +467,9 @@ test('comment badge evidence must match the exact remote comment ID in normal an
       }
     }
   }]);
-  assert.equal(recovery[0].publicActionStatus, 'visible-unverified');
+  assert.equal(recovery[0].publicActionStatus, 'published');
   assert.equal(recovery[0].publicVerificationStatus, 'unverified');
-  assert.equal(createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence: recovery[0] }).type, 'public-action-held');
+  assert.equal(createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence: recovery[0] }).type, 'public-action-readback-updated');
 });
 
 test('community readback recovery results become per-action report evidence', () => {
@@ -487,7 +496,7 @@ test('community readback recovery results become per-action report evidence', ()
   }]);
   assert.equal(items.length, 1);
   assert.equal(items[0].actionId, 'thread-recovery-1');
-  assert.equal(items[0].publicActionStatus, 'verified');
+  assert.equal(items[0].publicActionStatus, 'published');
   assert.equal(items[0].renderedBadgeEvidence.verified, true);
   const event = createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence: items[0] });
   assert.equal(event.type, 'public-action-readback-updated');
@@ -514,7 +523,7 @@ test('follow recovery confirms public visibility without requiring a challenge b
     }
   }]);
   assert.equal(items.length, 1);
-  assert.equal(items[0].publicActionStatus, 'confirmed');
+  assert.equal(items[0].publicActionStatus, 'published');
   assert.equal(items[0].publicReadbackStatus, 'visible');
   assert.equal(items[0].verificationRequired, false);
   const event = createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence: items[0] });
@@ -535,6 +544,7 @@ test('a fully Verified public action readback clears the earlier submitted hold'
       publicReadbackEvidence: {
         visible: true,
         remoteId: 'comment-remote-1',
+        threadListed: true,
         verificationStatus: 'verified',
         renderedVerificationStatus: 'verified',
         renderedBadgeEvidence: {
@@ -545,8 +555,8 @@ test('a fully Verified public action readback clears the earlier submitted hold'
     }
   );
   assert.deepEqual(statuses, {
-    publicActionStatus: 'verified',
-    publicActionReadbackStatus: 'verified'
+    publicActionStatus: 'published',
+    publicActionReadbackStatus: 'published'
   });
   assert.equal(workflowHeartbeatReportStatus({
     status: 'complete',
@@ -560,7 +570,61 @@ test('a fully Verified public action readback clears the earlier submitted hold'
   }, { workUnit: null }, 'not-pending'), 'completed');
 });
 
-test('visible-but-unverified public actions remain held in the heartbeat report', () => {
+test('publicly visible content without a green badge does not create a heartbeat hold', () => {
+  assert.equal(workflowHeartbeatReportStatus({
+    status: 'complete',
+    publicActionStatus: 'published',
+    publicActionReadbackStatus: 'visible-unverified',
+    replyWorkPendingCount: 0
+  }, { workUnit: null }, 'completed'), 'completed');
+});
+
+test('API-only public profile metadata does not complete Workflow readback without rendered visibility', () => {
+  const statuses = derivePublicActionWorkflowStatuses(
+    { status: 'submitted', job: { id: 'api-only-post', kind: 'post', state: 'running' } },
+    {
+      status: 'processed',
+      job: { id: 'api-only-post', kind: 'post', state: 'deferred', reason: 'public-post-visible-verification-pending' },
+      resolution: { state: 'uncertain', retryable: false },
+      publicReadback: 'visible-unverified',
+      publicReadbackEvidence: {
+        visible: true,
+        profileListed: true,
+        renderedListed: false,
+        profileReadbackSource: 'public-profile-api-only-fallback'
+      }
+    }
+  );
+  assert.deepEqual(statuses, {
+    publicActionStatus: 'readback-pending',
+    publicActionReadbackStatus: 'readback-pending'
+  });
+});
+
+test('rendered public post listing without a green badge completes publication readback', () => {
+  const statuses = derivePublicActionWorkflowStatuses(
+    { status: 'submitted', job: { id: 'visible-post', kind: 'post', state: 'running' } },
+    {
+      status: 'processed',
+      job: { id: 'visible-post', kind: 'post', state: 'completed' },
+      resolution: { state: 'visible', retryable: false },
+      publicReadback: 'visible-unverified',
+      publicVerificationStatus: 'pending',
+      publicReadbackEvidence: {
+        visible: true,
+        profileListed: true,
+        renderedListed: true,
+        profileReadbackSource: 'rendered-public-profile-posts-tab-and-api'
+      }
+    }
+  );
+  assert.deepEqual(statuses, {
+    publicActionStatus: 'published',
+    publicActionReadbackStatus: 'published'
+  });
+});
+
+test('API-visible public actions without an exact public listing remain held in the heartbeat report', () => {
   const statuses = derivePublicActionWorkflowStatuses(
     { status: 'submitted', job: { id: 'action-2', kind: 'ordinary-comment', state: 'running' } },
     {
@@ -572,8 +636,8 @@ test('visible-but-unverified public actions remain held in the heartbeat report'
     }
   );
   assert.deepEqual(statuses, {
-    publicActionStatus: 'visible-unverified',
-    publicActionReadbackStatus: 'visible-unverified'
+    publicActionStatus: 'readback-pending',
+    publicActionReadbackStatus: 'readback-pending'
   });
   assert.equal(workflowHeartbeatReportStatus({
     status: 'complete',
@@ -598,6 +662,9 @@ test('a Verified action with a separate held follow-up remains a heartbeat hold'
       publicVerificationStatus: 'verified',
       publicReadbackEvidence: {
         visible: true,
+        profileListed: true,
+        renderedListed: true,
+        profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
         verificationStatus: 'verified',
         renderedVerificationStatus: 'verified',
         renderedBadgeEvidence: { found: true, verified: true, source: 'public-post-page-html' }
@@ -605,8 +672,8 @@ test('a Verified action with a separate held follow-up remains a heartbeat hold'
     }
   );
   assert.deepEqual(statuses, {
-    publicActionStatus: 'verified-with-hold',
-    publicActionReadbackStatus: 'verified-with-hold'
+    publicActionStatus: 'published-with-hold',
+    publicActionReadbackStatus: 'published-with-hold'
   });
 });
 
@@ -617,7 +684,7 @@ test('unverified community recovery evidence keeps the heartbeat report on hold'
     publicActionRecoveryEvidence: [{
       actionId: 'recovered-comment-1',
       actionKind: 'thread-participation',
-      publicActionStatus: 'visible-unverified'
+      publicActionStatus: 'readback-pending'
     }]
   }, { workUnit: null }, 'completed');
   assert.equal(status, 'completed-with-holds');
@@ -2546,8 +2613,8 @@ test('Profile B makes a comment-only continuation after its first public write w
           actionId: firstActionId,
           readbackOnlyRecovery: false,
           transportOutcome: 'accepted',
-          resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' },
-          publicReadback: 'visible-unverified',
+          resolution: { state: 'visible', retryable: false, reason: 'public-thread-listing-confirmed' },
+          publicReadback: 'visible',
           publicReadbackEvidence: publicEvidence('remote-first-comment'),
           publicWrites: 1,
           pendingHeartbeatCompletion: firstCompletion,
@@ -2578,8 +2645,8 @@ test('Profile B makes a comment-only continuation after its first public write w
         actionId: secondActionId,
         readbackOnlyRecovery: false,
         transportOutcome: 'accepted',
-        resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' },
-        publicReadback: 'visible-unverified',
+        resolution: { state: 'visible', retryable: false, reason: 'public-thread-listing-confirmed' },
+        publicReadback: 'visible',
         publicReadbackEvidence: publicEvidence('remote-second-comment'),
         publicWrites: 1,
         pendingHeartbeatCompletion: secondCompletion,
@@ -2601,12 +2668,12 @@ test('Profile B makes a comment-only continuation after its first public write w
         first ? firstCompletion.finishedAt : secondCompletion.finishedAt);
       const actionId = first ? firstActionId : secondActionId;
       return {
-        status: 'visible-unverified',
+        status: 'visible',
         actionId,
         job: { id: actionId, kind: first ? 'notification-reply' : 'thread-participation', state: 'completed' },
-        resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' },
-        publicReadback: 'visible-unverified',
-        publicVerificationStatus: 'pending',
+        resolution: { state: 'visible', retryable: false, reason: 'public-thread-listing-confirmed' },
+        publicReadback: 'visible',
+        publicVerificationStatus: 'unverified',
         publicReadbackEvidence: publicEvidence(first ? 'remote-first-comment' : 'remote-second-comment'),
         heartbeatState,
         pendingHeartbeatCompletion,
@@ -2627,7 +2694,7 @@ test('Profile B makes a comment-only continuation after its first public write w
   assert.equal(outcome.publicActionWrites, 2);
   assert.deepEqual(outcome.publicActionJobIds, [firstActionId, secondActionId]);
   assert.equal(outcome.publicActionEvidenceHistory.length, 2);
-  assert.equal(outcome.publicActionEvidenceHistory[0].publicReadbackStatus, 'visible-unverified');
+  assert.equal(outcome.publicActionEvidenceHistory[0].publicReadbackStatus, 'visible');
   assert.equal(outcome.publicActionEvidenceHistory[1].jobId, secondActionId);
   const reportEvent = runtime.reportRepository.events.find(event => event.type === 'heartbeat-report-updated');
   assert.deepEqual(reportEvent.details.publicActionEvents.map(event => event.details.actionId),
@@ -2636,7 +2703,8 @@ test('Profile B makes a comment-only continuation after its first public write w
   const report = runtime.reportRepository.reports[0];
   assert.equal(report.counts.publicActionsAttempted, 2);
   assert.equal(report.counts.publicActionsVisible, 2);
-  assert.equal(report.counts.commentActionsNotVerified, 2);
+  assert.equal(report.visibleButUnverifiedActions.length, 2,
+    'both publicly listed comments remain published while their separate badge metadata is unverified');
   assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
   assert.equal(outcome.heartbeatCompletionStatus, 'completed');
   assert.equal(completedHeartbeatStates.length, 1);
@@ -3503,16 +3571,28 @@ test('a budget-deferred Profile B RSS feed stops same-wake research but does not
     runtimeFactory: calls.factory
   });
 
-  assert.equal(outcome.status, 'incomplete');
+  assert.equal(outcome.status, 'deferred');
   assert.equal(outcome.protectedResearchStatus, 'deferred');
   assert.deepEqual(calls.calls.researchUnits, ['rss-feed'],
     'the later same-wake research loop must not select SEC after Federal Reserve was deferred');
   assert.equal(calls.calls.events.includes('notification-inbox'), true,
     'independent notification processing must still run');
-  assert.equal(outcome.researchPhaseCheckpointed, false);
+  assert.equal(outcome.researchPhaseCheckpointed, true,
+    'a budget-deferred RSS cursor is durably checkpointed even though the feed remains pending');
+  assert.deepEqual(outcome.protectedResearchDeferredWorkUnit, {
+    kind: 'rss-feed',
+    recordId: 'b:federal-reserve-press',
+    reason: 'protected-research-budget-deferred',
+    checkpointed: true
+  });
   assert.equal(outcome.envelope.phase, 'complete');
   assert.ok(outcome.envelope.completedWorkUnitKeys.includes('rss-feed:b:federal-reserve-press'));
   assert.equal(outcome.envelope.completedWorkUnitKeys.includes('rss-feed:b:sec-press-releases'), false);
+  const reportEvent = calls.repository.events.find(event => event.type === 'heartbeat-report-updated');
+  assert.equal(reportEvent.details.workflowSummary.researchPhaseCheckpointed, true);
+  assert.ok(calls.repository.reports[0].stillWaiting.some(item =>
+    item.includes('was safely deferred by its request budget') &&
+    item.includes('b:federal-reserve-press')));
   assert.equal(workflowHeartbeatReportStatus(outcome, outcome.envelope, outcome.heartbeatCompletionStatus), 'completed-with-holds');
 });
 
@@ -3530,13 +3610,20 @@ test('a budget-deferred Profile B discovery source stops same-wake research but 
     runtimeFactory: calls.factory
   });
 
-  assert.equal(outcome.status, 'incomplete');
+  assert.equal(outcome.status, 'deferred');
   assert.equal(outcome.protectedResearchStatus, 'deferred');
   assert.deepEqual(calls.calls.researchUnits, ['discussion-source'],
     'the post-notification loop must not attempt discovery finalisation after the search budget was deferred');
   assert.equal(calls.calls.events.includes('notification-inbox'), true,
     'independent notification processing must still run');
-  assert.equal(outcome.researchPhaseCheckpointed, false);
+  assert.equal(outcome.researchPhaseCheckpointed, true,
+    'a budget-deferred discovery source is durably checkpointed without finalising the scan');
+  assert.deepEqual(outcome.protectedResearchDeferredWorkUnit, {
+    kind: 'discussion-source',
+    recordId: heartbeatId + ':posts:new',
+    reason: 'protected-research-budget-deferred',
+    checkpointed: true
+  });
   assert.equal(outcome.envelope.phase, 'complete');
   assert.ok(outcome.envelope.completedWorkUnitKeys.includes(
     'discussion-source:' + heartbeatId + ':posts:new'
@@ -3544,6 +3631,11 @@ test('a budget-deferred Profile B discovery source stops same-wake research but 
   assert.equal(outcome.envelope.completedWorkUnitKeys.includes(
     'discussion-discovery:discussion-discovery:' + heartbeatId
   ), false, 'the deferred discovery scan must not be finalised in the same heartbeat');
+  const reportEvent = calls.repository.events.find(event => event.type === 'heartbeat-report-updated');
+  assert.equal(reportEvent.details.workflowSummary.researchPhaseCheckpointed, true);
+  assert.ok(calls.repository.reports[0].stillWaiting.some(item =>
+    item.includes('was safely deferred by its request budget') &&
+    item.includes(heartbeatId + ':posts:new')));
   assert.equal(workflowHeartbeatReportStatus(outcome, outcome.envelope, outcome.heartbeatCompletionStatus), 'completed-with-holds');
 });
 
@@ -3716,9 +3808,10 @@ test('challenge acceptance is distinct from a rendered badge that static HTML ca
     at: scheduledAt,
     evidence
   });
-  assert.equal(event.type, 'public-action-held');
-  assert.match(event.description, /Moltbook accepted its challenge answer/u);
-  assert.match(event.description, /static post HTML does not contain the matching comment card/u);
+  assert.equal(event.type, 'public-action-confirmed');
+  assert.match(event.description, /exact public listing/u);
+  assert.match(event.description, /Moltbook accepted its one-use challenge answer/u);
+  assert.match(event.description, /separate verification metadata/u);
   assert.equal(event.details.challengeVerificationStatus, 'verified');
   assert.equal(event.details.badgeObservationStatus, 'comment-not-present-in-static-html');
 
@@ -3729,8 +3822,9 @@ test('challenge acceptance is distinct from a rendered badge that static HTML ca
     publicReadback: 'visible-unverified',
     publicVerificationStatus: 'verified',
     publicReadbackEvidence: saved,
-    resolution: { state: 'uncertain', retryable: false }
+    resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' }
   }]);
+  assert.equal(recovery.publicActionStatus, 'published');
   assert.equal(recovery.challengeVerificationStatus, 'verified');
   assert.equal(recovery.badgeObservationStatus, 'comment-not-present-in-static-html');
   assert.equal(recovery.publicVerificationStatus, 'unverified');
