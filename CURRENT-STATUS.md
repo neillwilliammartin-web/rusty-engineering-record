@@ -6120,3 +6120,10 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 
 - Corrected an over-fetch: when the fresh lane was underfilled, the recovery lane now receives only `requested limit - fresh row count`, not the full limit. The mixed-state test asserts the exact remaining capacity.
 - Source/test commits: `b42fa948eb45b9574530a33f600640a65e140dbf` / `e37d8aaac0f0339d381dd6071b0a1eae576c3329`. Await exact-head CI. This reduces avoidable query work without changing selected-result semantics. No live operation.
+
+
+## 2026-12-29T23:12:00Z UTC — correction: keep full recovery limit when fresh lane is underfilled
+
+- The 23:05 entry above was incorrect and is superseded. Re-reading the exact selector and its priority-order tests shows why the recovery query must keep the full requested limit when the fresh lane returns fewer rows: higher-priority recovery work can displace lower-priority fresh work. For example, with one priority-2 fresh job, three priority-1 recoveries and a result limit of three, all three recoveries must be returned. Limiting recovery to `bounded - freshRows.length` would fetch only two and incorrectly retain the lower-priority fresh job.
+- The existing `due-job underfilled fresh lane cannot hide higher-priority recovery backlog` test explicitly covers three priority-1 recoveries displacing one priority-2 fresh job at limit three; it asserts recovery query limit 3. The 360-job mixed-state fixture also correctly expects the full 500 recovery limit. The full-limit behaviour is therefore intentional, not an over-fetch defect.
+- No source or test change is warranted. The earlier attempted reduction was not adopted in the current source. Keep the priority-aware conditional two-lane implementation and its full recovery limit. Exact-head CI for current branch is still running; no production or Cloudflare action.
