@@ -1096,7 +1096,7 @@ test('public action events with the same stable action ID are counted once', () 
   assert.equal(report.counts.publicActionsVisible, 1);
   assert.equal(report.counts.commentActionsAttempted, 1);
   assert.equal(report.counts.commentActionsVisible, 1);
-  assert.equal(report.counts.commentActionsNotVerified, 0);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.counts.commentsConfirmed, 1);
   assert.equal(report.heldPublicActions.length, 0);
   assert.equal(report.visibleButUnverifiedActions.length, 1);
@@ -1400,8 +1400,8 @@ test('an exact rendered comment card counts as published while an API-only post 
   assert.equal(report.counts.postsVisible, 0,
     'API-only profile data does not prove that the post is publicly visible');
   assert.equal(report.counts.postsVisibleButUnverified, 0);
-  assert.equal(report.counts.commentActionsNotVerified, 0,
-    'the exact rendered comment card is public visibility even without a verified listing relation');
+  assert.equal(report.counts.commentActionsNotVerified, 1,
+    'publication is confirmed while the separate badge-verification metric remains unverified');
   assert.equal(report.outcome, 'FAIL');
 });
 
@@ -1590,7 +1590,7 @@ test('a publicly visible comment without a green badge counts as published and d
   assert.equal(report.counts.commentsVisible, 1);
   assert.equal(report.counts.commentsConfirmed, 1);
   assert.equal(report.counts.commentsVerified, 0);
-  assert.equal(report.counts.commentActionsNotVerified, 0);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.counts.verificationChallengeFailures, 0);
   assert.equal(report.counts.challengeCandidatesAbandoned, 1);
   assert.equal(report.heldPublicActions.length, 0, 'visible comments are completed publication, not held work');
@@ -1994,7 +1994,7 @@ test('notification replies are confirmed by public listing; the green badge is s
   assert.equal(report.counts.publicActionsConfirmed, 2);
   assert.equal(report.counts.commentsVerified, 1);
   assert.equal(report.counts.notificationRepliesConfirmed, 2);
-  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.equal(report.counts.commentActionsNotVerified, 2);
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 3);
   assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 2);
   assert.equal(report.scheduledWakes[0].publicActionsHeld, 1,
@@ -3087,7 +3087,7 @@ test('publicly visible but verification-pending comments consume capacity withou
   assert.equal(report.counts.heldItems, 0);
   assert.equal(report.counts.publicActionsVisible, 1);
   assert.equal(report.counts.publicActionsConfirmed, 1);
-  assert.equal(report.counts.commentActionsNotVerified, 0);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.dailyCommentCapacity.status, 'PASS');
   assert.equal(report.outcome, 'PASS');
   assert.match(formatHeartbeatReport(report), /PUBLIC ACTIONS VISIBLE — BADGE STATUS SEPARATE/u);
