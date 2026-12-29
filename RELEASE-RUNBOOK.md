@@ -1,3 +1,12 @@
+## 2026-12-29T00:03:21.250Z UTC — pre-fix audit: unlisted reply must not inflate visible badge diagnostic
+
+- Current PR #1552 head at audit start: `cabb5ac2df2505e4560860ff09b72fac892b9cbe`. Offline CPU profile run `52413458458` passed 119/120 heartbeat-reporting tests; the sole failure is `tests/unit/heartbeat-reporting.test.js:1997`.
+- The updated regression explicitly distinguishes the two visible notification replies from a third reply with no exact public listing. Exactly one visible reply lacks complete green-badge proof; the unlisted reply remains not-visible and must not be counted as a *visible but badge-unverified* action. The expected `commentActionsNotVerified` value is 1.
+- Current broad predicate counts both visible and unlisted attempts (actual 2). Narrow it to attempted actions that are publicly visible, require public verification, and lack complete rendered badge proof. Keep `commentActionsNotVisible` as the separate no-listing diagnostic and the warning gate. This maintains publication status independent of badge verification.
+- No production Worker/Workflow/Cron, D1/KV, public Moltbook content, credentials, model, budgets, live heartbeat, challenge, merge or deployment changed.
+
+---
+
 ## 2026-12-29T00:02:58.982Z UTC — pre-change audit: scope unverified-badge counts to publicly visible actions
 
 - Offline CPU profile run `52413371611` on source commit `b387713fb584d74bffda8036148a8e26d863f5b3` shows four remaining stale reporting assertions. Re-read the current report implementation: `commentActionsNotVerified` is intentionally limited to actions already proven publicly visible but lacking exact rendered badge proof. Unavailable readback/API-only evidence is not a published action and remains in the separate unconfirmed/not-visible accounting.
