@@ -1,3 +1,13 @@
+## 2026-12-29T03:20:30Z UTC — D1 OVER-ALLOWANCE CONFIRMED; DO NOT MERGE
+
+The natural 03:15 heartbeat completed with holds and no public writes, but D1 Insights reports 1,523,572 rows read / 189 writes in its 03:15:45–03:17:00Z window. Account-wide usage by 03:19:30Z is 6,320,692 rows read / 1,396 writes: above the 5,000,000-row Free daily read allowance and the unchanged 3,750,000 protected working ceiling. The reserve gate remains mandatory.
+
+Query-level D1 Insights does not attribute the full 03:15 aggregate to the sampled statements. The stale-run intent query remains a targeted optimization candidate based on the broader window and offline query plan, not a proven complete explanation of the latest spike. Do not merge before 2026-12-30T00:00:00Z UTC, and after reset merge only if fresh account-wide reads and writes are strictly below 3,750,000 / 75,000 and all other release gates pass.
+
+Production remains Worker v486 / 100%, Cron `15,45 * * * *`. PR #1582 is closed unmerged; branch preserved. No production change occurred.
+
+---
+
 ## 2026-12-29T03:16:28Z UTC — SAFE RELEASE DEFERRAL: stale-run D1 read optimization
 
 **DO NOT MERGE BEFORE 2026-12-30T00:00:00Z UTC.** The previous guarded release failed the mandatory account-wide D1 reserve gate at 4,796,986 rows read / 1,207 rows written, above the unchanged protected working ceilings of 3,750,000 reads / 75,000 writes. After the natural UTC reset, recheck account-wide D1 Insights and the database inventory using read-only control-plane endpoints. Merge only if both usage totals are strictly below the same ceilings and all other reserve checks pass; otherwise defer again.
