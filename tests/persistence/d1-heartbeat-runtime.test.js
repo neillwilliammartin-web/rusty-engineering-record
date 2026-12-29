@@ -2935,6 +2935,7 @@ test('uncertain stale public action charges its full pending AI reservation cons
 });
 
 test('stale recovery settles an uncertain community reservation when its saved outcome is visible', async () => {
+  // Acquire the expired-run lease before creating its action and reservation records.
   const clock = createFakeClock('2026-12-07T22:00:00.000Z');
   let readbackCalls = 0;
   const communityActions = {
