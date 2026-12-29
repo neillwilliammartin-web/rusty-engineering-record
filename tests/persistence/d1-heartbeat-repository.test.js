@@ -184,8 +184,9 @@ test('exact mixed-state due-job selector uses the composite due index without a 
   assert.equal(dueJobs.length, expectedIds.length,
     'all eligible mixed-state jobs should be returned while historical completed jobs stay excluded');
   const priorityFor = id => {
-    const match = id.match(/^mixed-(?:queued|deferred|held-readback)-(\\d+)$/u);
-    return match ? 1 + Number(match[1]) % 3 : 2;
+    if (!/^(?:mixed-queued|mixed-deferred|mixed-held-readback)-/u.test(id)) return 2;
+    const suffix = Number(id.slice(id.lastIndexOf('-') + 1));
+    return 1 + suffix % 3;
   };
   const isRecovery = id => id.startsWith('mixed-held-readback-') ||
     id.startsWith('mixed-running-intent-') || id.startsWith('mixed-completed-uncertain-');
@@ -203,8 +204,8 @@ test('exact mixed-state due-job selector uses the composite due index without a 
   const dueQueries = statements.filter(item => item.sql.includes('job.next_attempt_at') &&
     item.sql.includes('FROM rusty_runtime_records AS job'));
   assert.equal(dueQueries.length, 2, 'mixed fresh and recovery work should use two bounded lanes');
-  assert.match(dueQueries[0].sql, /AND NOT \\(/u, 'the first bounded query must select only fresh work');
-  assert.match(dueQueries[1].sql, /AND \\(/u, 'the second bounded query must select only recovery work');
+  assert.ok(dueQueries[0].sql.includes('AND NOT ('), 'the first bounded query must select only fresh work');
+  assert.ok(dueQueries[1].sql.includes('AND ('), 'the second bounded query must select only recovery work');
   for (const query of dueQueries) {
     assert.ok(query.values.length >= 8, 'all recovery-reason and freshness parameters must be bound');
     const plan = explainPlan(f.database, query);
