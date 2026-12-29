@@ -2532,3 +2532,9 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 
 - After the exact-source green run, strengthened the 2,500-history mixed-state selector test. It now checks the complete returned order across fresh and recovery lanes (priority first, then fresh-before-recovery within priority, then stable ID), confirms both bounded queries are present and correctly partitioned, and checks each query plan for the composite due index and no temporary ORDER BY B-tree.
 - This is a test-only change at commit b78ac976e9df02eb5885f081f91b1bd0e4e5da08. Exact-head CI has not yet appeared; do not treat this new assertion as passed until it runs. No production or Cloudflare action.
+
+## 2026-12-29T22:58:10Z UTC — expanded lane-order/query-plan coverage passes all checks
+
+- Added stronger exact mixed-state assertions: expected order now checks priority, fresh-before-recovery and stable ID ordering across queued, deferred, held readback, running intent, running submission and completed uncertain-thread rows. The test now asserts both fresh and recovery SQL lanes are issued and both retain the composite due index without temporary ORDER BY B-trees.
+- Exact head d87fab052250348a6452cac398b9fbc02861aa33 completed all five workflows successfully: Source CI 2,609 passed / 0 failed; fast PR feedback passed; offline verification passed; first-pass writing passed; offline CPU profile passed. Source CI exact proof, repeatable production build, deployable asset archive/hash, prebuilt artifact, and isolated build/runtime dry runs all passed. Candidate artifact created by this exact run.
+- Final candidate remains unmerged/undeployed. This establishes offline correctness and release reproducibility, not actual D1 rows-read or production CPU savings. Next measure final two-lane SQL with representative dense/sparse/recovery-heavy offline fixtures and retain a strict distinction between VM proxy and D1 metrics.
