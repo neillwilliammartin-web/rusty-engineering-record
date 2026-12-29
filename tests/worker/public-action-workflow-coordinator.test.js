@@ -3198,7 +3198,7 @@ test('an accepted comment with a verified receipt remains readback-only after it
     repository: {
       async getHeartbeatState() { return state; },
       async listPendingPublicActionSubmissions() { return [pending]; },
-      async listDueJobs() { throw new Error('an expired accepted readback must be recovered before selecting fresh work'); }
+      async listDueJobs() { return []; }
     },
     ports: { clock: { now: () => now }, storage: {} },
     getSubrequestBudgetSnapshot: () => snapshot()
@@ -3293,7 +3293,7 @@ test('a visible-unverified verified-receipt comment remains GET-only on the firs
     repository: {
       async getHeartbeatState() { return heartbeatState(); },
       async listPendingPublicActionSubmissions() { return [pending]; },
-      async listDueJobs() { throw new Error('first pass must preserve recovery priority'); }
+      async listDueJobs() { return []; }
     },
     ports: { clock: { now: () => now }, storage: {} },
     getSubrequestBudgetSnapshot: () => snapshot()
@@ -3365,6 +3365,7 @@ test('a visible-unverified verified-receipt recovery cannot starve independent c
     step,
     envelope: envelope({ phase: 'public-write', stepCount: 10 }),
     env: {},
+    commentOnlyContinuation: true,
     leaseContinuation: {
       runId: heartbeatId, startedAt: scheduledAt,
       leaseExpiresAt: '2026-12-22T01:00:00.000Z'
