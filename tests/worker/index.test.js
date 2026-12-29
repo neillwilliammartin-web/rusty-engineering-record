@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { createWorker, createReleaseRuntime, readOperationModePreflight } from '../../src/worker/index.js';
 import { OFFICIAL_CRON } from '../../src/worker/scheduled-handler.js';
+import { createD1UsageMeter } from '../../src/persistence/d1-usage-meter.js';
 
 function d1Row(payload) {
   const calls = [];
@@ -319,3 +320,22 @@ test('legacy scheduled path lazily sends exactly one best-effort PostHog summary
   }
 });
 
+
+test('operation-mode preflight records its D1 read in the shared usage meter', async () => {
+  const usageMeter = createD1UsageMeter();
+  const result = await readOperationModePreflight({
+    env: d1Row({ mode: 'online', version: 1 }),
+    now: Date.parse('2026-12-29T20:15:00.000Z'),
+    d1UsageMeter: usageMeter
+  });
+
+  assert.equal(result, null);
+  assert.deepEqual(usageMeter.snapshot(), {
+    version: 1,
+    rowsRead: 1,
+    rowsWritten: 0,
+    queryCount: 1,
+    unknownMetadataCount: 0,
+    status: 'complete'
+  });
+});
