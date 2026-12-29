@@ -148,3 +148,17 @@ The consolidated candidate must therefore:
 5. Keep the account-wide release check hard-failing on this observed 29 December total; do not bypass it to force deployment.
 
 **Current disposition:** production remains unchanged. The existing release workflow is held at the unexplained errored Workflow-instance gate; the 29 December D1 exhaustion is now explained by direct account-wide usage evidence. A single consolidated candidate is being prepared from the production release branch. It is not yet code-complete, validated, merged or deployed.
+
+
+## Offline runtime and release-gate source audit — 2026-12-29T23:56:53Z UTC
+
+Reviewed the exact source on the candidate branch (based on the production release commit):
+
+- `src/worker/scheduled-handler.js` creates a D1 meter for Cron preflight and carries its snapshot into the Workflow payload. It stops early when Cloudflare itself returns a recognised D1 daily-limit error (including provider error 7500). It does not reserve or enforce a daily per-slot read/write allowance before starting work.
+- `src/persistence/d1-usage-meter.js` measures provider rows-read/rows-written metadata after each query and marks missing/invalid/failed metadata unknown. It does not enforce a daily budget or share an account-wide reservation across Workflow instances.
+- `src/worker/d1-metered-workflow-step.js` preserves per-step usage in durable results and restores saved usage on replay without double-counting completed steps. This is measurement, not a cross-heartbeat daily governor.
+- `scripts/verify-rusty-d1-free-reserve.mjs` is a pure evaluator over supplied account snapshots. It validates exact requested time bounds, complete account database inventory, and the 3.75m/75k working ceilings. The source audit found no live D1 Insights poller feeding this evaluator during normal heartbeats.
+
+This establishes the missing safety layer: existing code can identify provider exhaustion and report measured usage, but it cannot prevent a new heartbeat from consuming more than its fair share of the daily allowance. A naive post-query per-slot cap cannot guarantee the hard ceiling because the query that crosses the cap has already consumed its rows, and the reviewed residual scans have no proven maximum D1 rows-read cost. Do not claim a strict governor without a defensible bound or complete metering/reservation of every account consumer.
+
+**Candidate decision:** keep Phase 2 fail-closed until the governor design is proven. Do not add a D1 migration to this candidate (the protected release workflow rejects migration diffs), do not add an extra D1 query per statement, and do not invent a Cloudflare Insights delay maximum. This is a real release blocker, not a documentation-only warning.
