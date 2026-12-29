@@ -1,3 +1,12 @@
+## 2026-12-29T03:27:15.573Z — HARDENING AUDIT: prove the remaining reserve helper is D1-free
+
+- Strengthened the release-workflow regression to inspect the exact `runCloudflareFreeReserveCheck` function and the account analytics query. It now asserts that the release-time non-D1 reserve helper contains no D1 usage endpoints or `rows_read`/`rows_written` fields.
+- Corrected the test's helper-function boundary to use an actual newline delimiter and replaced slash-heavy path regexes with explicit string checks. This is offline test-only coverage; the helper implementation and release workflow are unchanged by this patch.
+- Patch commit: `85e803dd7f3010ed6eced71007ab15de7eb94ca6`. All required checks must pass on the final exact candidate head.
+- No Cloudflare calls, D1/KV operations, deployment, Worker upload, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+---
+
 ## 2026-12-29T03:25:40Z — AUDIT: correct the release-marker regression test syntax
 
 - Exact-head offline Source CI on `c6173edda3f0155b7d5460044df90ec4369cc5ed` passed 2,541 of 2,542 tests. The single failure was a JavaScript syntax error in the new release-marker test title: the apostrophe in `Rusty's` terminated its single-quoted string.
