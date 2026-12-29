@@ -1,3 +1,13 @@
+## 2026-12-29T00:12:19.801Z UTC — post-test audit: independent-work bypass retains recovery and continuation safeguards
+
+- Updated test fixtures committed as `085128942a357ce1498ad02cc76a62d6ed694041` after pre-test audit `3a724b94a2758626aec2e06df530cb309aa9d9d7`.
+- The two recovery-first fixtures now return an empty due-job list, proving that when no independent work exists, the pending accepted action still receives GET-only recovery first.
+- The two same-heartbeat continuation fixtures now explicitly set `commentOnlyContinuation: true`, preserving the rule that a second discussion slot is comments/replies only and cannot become a second post/follow slot.
+- The fresh-heartbeat aged-pending fixture remains without a continuation flag and asserts all independent Profile A action kinds proceed. Profile B's separate allowlist remains unchanged and still excludes posts/follows.
+- No production operation, public write, live heartbeat, challenge, Worker/Workflow/Cron, D1/KV, credential, model, budget, merge or deployment performed. Re-run exact-head offline and source validation.
+
+---
+
 ## 2026-12-29T00:12:12.535Z UTC — post-fix audit: fresh heartbeat yields all Profile A work; continuations stay comment-only
 
 - Selector correction committed as 945612acbf9aa26f21990558ebde351e9a3513f5 after pre-fix audit 6fb294740c1adf4aad3a6f6f3e1b9e3809aa03d2.
