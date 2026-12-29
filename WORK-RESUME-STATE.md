@@ -1,3 +1,14 @@
+## 2026-12-29T22:01:37.366Z UTC — current Rusty work checkpoint: D1 metering candidate + full-day comment acceptance gap
+
+- **Candidate:** PR #1587 (https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1587), branch fix/rusty-d1-daily-pacing-20261229, exact current head e7b1c2fd15d8e71e8a857f5850f728ce04a9b60a, base a0251e4b5fd3f81ce61e9dc6f7b58449afa17258. PR is open, draft, mergeable, unmerged and undeployed. Its code head is 342c8b0c401acf0fa691cdae645ba9cc9bfd1629; later commits are documentation-only. The code-head Source CI reported 2,602 passed, zero failed; fast feedback, offline verification, offline CPU profile and first-pass writing also passed. Task 4 offline query-cost/scan-bound evidence is still outstanding; do not merge or deploy on metering alone.
+- **Latest source audit:** active candidate has five London-time post slots, A at :15/B at :45 (24 wakes each), shared 50/day comment/reply budget, notification sub-cap 15/day and three combined comment actions per heartbeat. Profile 25/25 is pacing opportunity, not a hard publishing cap. The heartbeat engine and research cycle implement the maximum but do not guarantee one eligible community comment per natural heartbeat. Existing 24-hour tests still encode the superseded 30 community + 15 notification workload.
+- **Owner workload requirement now recorded in FROZEN-SPECIFICATION.md:** five meaningfully varied original posts/day; one genuine source-grounded community-comment attempt each heartbeat when safe eligible work exists; exact blocker recorded otherwise; maximum three combined comment actions per heartbeat; maximum 50 published comments/replies combined/day across both profiles; notification sub-cap 15/day. Uncertain outcomes remain readback-only and protected from duplicate publication.
+- **Next engineering steps:** finish Task 4 query-cost evidence on local/synthetic SQLite only; preserve exact listOpenJobs(500) eligibility, order and uncertain-readback semantics. Then prepare a separate full-day acceptance design/implementation for the comment floor and variation. Do not widen PR #1587 beyond its D1 metering/query-evidence scope without a deliberate scope decision; keep one consolidated runtime candidate and never create a parallel branch.
+- **Current safety:** no Cloudflare calls or D1/KV reads/writes/migrations, no synthetic/manual heartbeat or Workflow trigger, no public Moltbook action, no challenge replay, no Worker setting change, no code change or tests run in this checkpoint. Current live Worker state was not rechecked and must not be inferred from old handovers.
+- **Source of truth:** Notion Rusty Heartbeat Control Board https://app.notion.com/p/43581affb0fd81cabaffd6faf5ac576f.
+
+---
+
 ## 2026-12-29T02:35:44Z UTC — correction: PR #1571 closed unmerged; no open PRs remain
 **Event:** PR #1571 closed at 2026-12-29T02:34:20Z. **Recorded:** 2026-12-29T02:35:44Z UTC.
 
