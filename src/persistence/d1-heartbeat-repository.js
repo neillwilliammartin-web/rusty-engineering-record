@@ -672,14 +672,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         JSON.stringify(runningIds),runStartedAt,
          JSON.stringify(reservationJobIds),JSON.stringify(communityOwnerJobIds),runStartedAt
       );
-      const pendingCommunityOwnerIds=new Set(communityReservations
-        .filter((item)=>item.status==='pending')
-        .map((item)=>item.owner_job_id).filter(Boolean));
-      const quarantinedCommunityOwnerIds=new Set(communityReservations
-        .filter((item)=>item.status==='uncertain' &&
-          ['held','completed','failed'].includes(item.owner_job_state) &&
-          !pendingCommunityOwnerIds.has(item.owner_job_id))
-        .map((item)=>item.owner_job_id).filter(Boolean));
+      // Terminal uncertain community owners are excluded by the owner-ID
+      // query above. Current-run terminal actions are still selected by the
+      // updated_at fence and must receive their bounded readback.
       const actions=intentRows.map((row)=>{
         const record=parse({payload_json:row.payload_json});
         const outcome=row.outcome_payload_json ? parse({payload_json:row.outcome_payload_json}) : null;
@@ -694,7 +689,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             ? clone(latestOutcome.publicReadbackEvidence) : null,
           outcomeRecorded:!!outcome
         };
-      }).filter((item)=>!quarantinedCommunityOwnerIds.has(item.jobId));
+      });
       const unresolvedActions=actions.filter((item)=>{
         const resolutionState=item.resolution?.state;
         if(['visible','not-visible'].includes(resolutionState)) return false;
