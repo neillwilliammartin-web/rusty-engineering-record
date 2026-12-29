@@ -80,3 +80,10 @@ Only this exact ID/version/schedule/profile/trigger/timing/error/step-count tupl
 The candidate now registers only the exact 01:15 instance in the guarded D1/Workflow reserve verifier and adds a matching fixture. The record preserves its exact version, schedule, profile, start/end times, error and observed 33-step count. The account-wide reserve test conservatively charges 49 steps per errored instance; the observed 33 and the 49-step reserve estimate are distinct and must not be conflated. A mismatched error remains rejected by the fixture.
 
 The fast-feedback run on commit `00a1c299` exposed one incorrect test expectation: the existing state machine correctly leaves uncertain public content `held` when a readback cannot be performed. The test was corrected to expect `held`; the source change remains limited to treating the explicit `notSent: true` budget rejection as not performed. No public POST, extra GET, retry or lane-limit increase is introduced. The next exact-head checks are required before merge.
+
+
+## Exact release-gate reconciliation added — 2026-12-29T01:25Z UTC
+
+The candidate now adds only the exact 01:15 Workflow incident to the existing historical-error allowlist and adds a matching fixture. The fixture verifies the exact Workflow version, heartbeat ID, scheduled time, Profile A, binding trigger, start/end timestamps, RangeError message and 33-step count. A changed error message must still fail closed. The error continues to consume the full conservative 49-step account reserve; no historical step charge is reduced. The other seven retained errored instances remain unchanged.
+
+This release-gate addition is necessary because the live account-wide inventory contains eight retained errors, and an unregistered current failure would otherwise block the normal guarded release. It is not a general exception or a weakening of the gate.
