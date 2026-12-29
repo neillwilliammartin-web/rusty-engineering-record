@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getCloudflareAccountAnalyticsToken, withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
+import { getCloudflareAccountAnalyticsToken, withConsoleInfoOnStderr, withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
 import { readWorkflowStepCpu } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
 import {
   evaluateCloudflareFreeReserve,
@@ -12,6 +12,24 @@ import {
 
 const since = '2026-12-22T00:00:00.000Z';
 const until = '2026-12-22T02:30:00.000Z';
+
+
+test('reserve verifier diagnostics go to stderr while stdout remains parseable JSON', async () => {
+  const diagnostics = [];
+  const originalInfo = console.info;
+  const report = await withConsoleInfoOnStderr(async () => {
+    console.info('[rusty-release] scheduled CPU lookup complete');
+    return { scheduledCpuEvidenceStatus: 'measured', scheduledCpuTargetMet: true };
+  }, {
+    write(chunk) { diagnostics.push(chunk); }
+  });
+  assert.deepEqual(report, {
+    scheduledCpuEvidenceStatus: 'measured',
+    scheduledCpuTargetMet: true
+  });
+  assert.deepEqual(diagnostics, ['[rusty-release] scheduled CPU lookup complete\\n']);
+  assert.equal(console.info, originalInfo, 'console.info must always be restored after the report is produced');
+});
 
 test('Cloudflare account analytics token is required and trimmed', () => {
   assert.equal(getCloudflareAccountAnalyticsToken({
