@@ -1,3 +1,67 @@
+## 2026-12-29T02:51:40Z — TEST-HARDENING AUDIT: assert reconciliation is GET-only
+
+- Add an explicit assertion that all four Workflow snapshot reconciliation requests (two inventory reads and two detailed instance-list reads) are GET requests. This makes the no-mutation property of the retry path directly visible in the regression, in addition to asserting that no non-GraphQL POST is issued.
+- This is a test-only strengthening; the production retry bound and fail-closed behavior are unchanged.
+
+---
+
+## 2026-12-29T02:51:38Z — POST-CORRECTION AUDIT: isolate the persistent-mismatch test run
+
+- Reset the scheduled-CPU fixture cursor before the second, independent persistent-mismatch invocation. This prevents the first run's two consumed 48-row partitions from leaking into the second test run.
+- The correction changes only test fixture state; production reconciliation logic is unchanged. The regression still expects exactly three aggregate/detail snapshot pairs and two one-second delays before persistent mismatch fails closed.
+- Exact-head Source CI, fast feedback, first-pass writing and offline CPU profile must rerun against the new PR head; no previous failed-head result is carried forward.
+
+---
+
+## 2026-12-29T02:50:33Z — TEST-FAILURE AUDIT: isolate the persistent-mismatch fixture's analytics cursor
+
+- Exact-head Source CI run #52436114110 failed the full suite: 2,568 passed, 1 failed. The failing regression was the new bounded-reconciliation test.
+- The transient completion scenario itself reached the expected successful reconciliation. The persistent-mismatch subcase reused the same fake GraphQL response closure after the first run had consumed both 48-row scheduled-CPU partitions. Its cursor therefore returned an empty first partition on the second invocation, causing a fixture error before the intended persistent Workflow mismatch assertion.
+- This is a test-fixture state leak, not a production verifier failure. Planned correction: reset the fixture's scheduled-CPU partition cursor before the second independent run (or isolate that cursor) so the persistent mismatch test reaches the same reserve gate with complete synthetic analytics fixtures.
+- No production state, public activity, Worker/Workflow/Cron resource, D1/KV data or secrets were changed. The failed CI result is not being treated as passed.
+
+---
+
+## 2026-12-29T02:50:38Z — TEST FAILURE AUDIT: reset isolated GraphQL fixture between sequential scenarios
+
+- PR #1574 full offline suite ran 2,569 tests: 2,568 passed, 1 failed. The failing new test was the persistent-mismatch assertion in `tests/scripts/verify-rusty-cloudflare-free-reserve.test.js`.
+- The production implementation was not implicated by the assertion: the test reused a fake GraphQL response cursor from the preceding success scenario. The second scenario therefore returned 0/48 scheduled CPU rows and failed earlier than the intended persistent Workflow inventory mismatch assertion.
+- Corrective test-only change: reset the fixture's scheduled-query index before the persistent-mismatch scenario. No production logic change is intended. Re-run the full suite and all other PR checks on the updated exact commit before merge.
+- This is a test-fixture defect, not a production reserve/CPU finding. No production changes or Cloudflare mutations occurred.
+
+---
+
+## 2026-12-29T02:49:24Z — TEST FIX AUDIT: exercise the post-activation retry branch
+
+- Review of the new regression fixture found it had not supplied the explicit Worker activation timestamp, so it would exercise the pre-activation fail-closed path rather than the production post-activation reconciliation branch.
+- Corrected both the transient-race and persistent-mismatch test invocations to pass an exact activation timestamp. The intended production branch is now directly exercised; no production code or live resource changed in this test-fixture correction.
+- Exact-head checks remain pending.
+
+---
+
+## 2026-12-29T02:49:02Z — POST-CHANGE AUDIT: bounded read-only Workflow snapshot reconciliation added
+
+- Updated `scripts/verify-rusty-d1-free-reserve.mjs` on the single repair branch to retry only the exact post-activation error where aggregate active Workflow counts disagree with the complete detailed natural-instance list.
+- Reconciliation is capped at three paired snapshots total, with a one-second wait between retries. Each retry re-reads the complete account Workflow inventory and current-day instance list using GET only. It also rechecks the current errored-instance count and exact ID set against the already detail-verified historical allowlist; any new, missing, duplicate or unknown errored ID fails closed.
+- All other validation failures remain immediate blockers. A persistent mismatch still fails closed after the bounded attempts. No quota, CPU threshold, instance status, historical error allowlist, public-action safeguard, Cron schedule or deployment/rollback policy is relaxed.
+- Added regression coverage for the observed natural-completion race (running in aggregate inventory, complete in detailed list, then a consistent second snapshot) and for a persistent mismatch that must fail after exactly three snapshots. The tests assert the retry delays and that reconciliation uses no non-GraphQL POST.
+- Exact branch head after implementation and tests: `6ff713a736f709aea42511a90738a352686405be`; final diagnostic-log addition: `0be138f7f74c746033048dac77a50ebcc1397ef5`. Tests have **not yet been claimed as passed**; exact-head Source CI, first-pass writing and offline CPU profiling remain required.
+- No Worker version upload, production promotion, Workflow/Cron mutation, D1/KV write or migration, live/synthetic heartbeat, public Moltbook action, challenge replay, secret/model/plan/budget/resource-limit change or automatic rollback occurred. Production remains v486 / 100%, Cron `15,45 * * * *`.
+
+---
+
+## 2026-12-29T02:46:25Z — PRE-CHANGE AUDIT: reconcile transient Cloudflare Workflow inventory snapshots
+
+- Controlled release run #52435364225 for merge commit `25301156f5e74880709b91e5ed18e74edcb323d2` stopped at gate 15 before any Worker version upload or production mutation. Exact failure: `Cloudflare active Rusty Workflow inventory counts do not match the verified natural instance list.`
+- Read the exact release workflow, `scripts/verify-rusty-d1-free-reserve.mjs`, `tests/scripts/verify-rusty-cloudflare-free-reserve.test.js`, current status and release runbook before changing code.
+- Read-only Cloudflare evidence explains a lifecycle race: at 02:45:49Z the account Workflow inventory showed one running instance; the detailed current-day list fetched moments later showed the same natural instance `rusty-online-20261229024500000` as complete (ended 02:46:38.965Z). The workflow's strict count comparison treated the two independently fetched snapshots as a contradiction. The 02:45 natural heartbeat itself completed; no manual/synthetic heartbeat was used.
+- Gate 14 passed, including the account-wide D1 reserve check. The release gate 15 failure is specifically a transient mismatch between aggregate Workflow instance counts and the detailed natural-instance list; it is not evidence of an exceeded D1/Workers Free reserve or CPU threshold.
+- Planned repair: on this one exact aggregate-vs-detailed active-instance count mismatch only, perform a small bounded number of additional GET-only paired Workflow-inventory/current-day-instance reads, then re-evaluate the full reserve gate from a consistent pair. Reconcile errored counts against the already exact historical allowlist on every re-evaluation. If snapshots remain inconsistent, any unknown/unsafe instance appears, or any other validation fails, stop and fail closed. No POST/PUT/DELETE, Workflow mutation, D1/KV write, public action, heartbeat replay or relaxed quota/CPU/instance rule.
+- Production remains Worker v486 / version `78890946-bde9-4ce0-9c19-e8178c7ad3bc`, deployment `ae76da50-e082-4781-a5b7-69e089213583`, 100% traffic; Cron `15,45 * * * *`. No candidate version was uploaded by failed run #52435364225.
+- Single repair branch created from exact release head: `fix/workflow-inventory-snapshot-race-20261229-r1`. No other open PR existed. £0, Cloudflare Free, Gemma 4 26B, public-action limits, secret protections and manual-only emergency rollback remain unchanged.
+
+---
+
 ## 2026-12-29T02:30:35.259Z — continuous safe deployment fix merged and verified
 
 - Merged owner-approved PR #1568 at exact release commit `b2b9f78a051d4675975350be83665a035e0d9667`; PR head `28d615c08ddf96aab094ce442a7d4f550102888e`.

@@ -121,6 +121,8 @@ const EXPECTED_CRON_SCHEDULE = '15,45 * * * *';
 const MAX_ADAPTIVE_CRON_RECOVERIES_PER_RELEASE = 1;
 const MAX_ERRORED_WORKFLOW_LIST_ATTEMPTS = 2;
 const ERRORED_WORKFLOW_LIST_RETRY_DELAY_MS = 1_000;
+const MAX_WORKFLOW_SNAPSHOT_RECONCILIATION_ATTEMPTS = 3;
+const WORKFLOW_SNAPSHOT_RECONCILIATION_DELAY_MS = 1_000;
 export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
   Object.freeze({
     id: 'rusty-online-20261223061500000',
@@ -1913,11 +1915,73 @@ export async function runCloudflareFreeReserveCheck({
       verifiedHistoricalErroredWorkflowInstanceIds.push(id);
     }
   }
-  return evaluateCloudflareFreeReserve({
-    graphqlResponse, workflowResponse, workflowInstancesResponse,
-    workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart,
-    workflowActivatedOn, verifiedHistoricalErroredWorkflowInstanceIds
-  });
+  const evaluateSnapshot = (snapshotWorkflowResponse, snapshotInstancesResponse) =>
+    evaluateCloudflareFreeReserve({
+      graphqlResponse,
+      workflowResponse: snapshotWorkflowResponse,
+      workflowInstancesResponse: snapshotInstancesResponse,
+      workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart,
+      workflowActivatedOn, verifiedHistoricalErroredWorkflowInstanceIds
+    });
+
+  let currentWorkflowResponse = workflowResponse;
+  let currentWorkflowInstancesResponse = workflowInstancesResponse;
+  for (let attempt = 1; attempt <= MAX_WORKFLOW_SNAPSHOT_RECONCILIATION_ATTEMPTS; attempt += 1) {
+    try {
+      return evaluateSnapshot(currentWorkflowResponse, currentWorkflowInstancesResponse);
+    } catch (error) {
+      const isActiveCountSnapshotMismatch = error instanceof Error &&
+        error.message.includes('active Rusty Workflow inventory counts do not match the verified natural instance list');
+      if (!isActiveCountSnapshotMismatch || !workflowActivatedOn ||
+          attempt === MAX_WORKFLOW_SNAPSHOT_RECONCILIATION_ATTEMPTS) {
+        throw error;
+      }
+
+      // Cloudflare's aggregate Workflow inventory and detailed instance list
+      // are separate GET snapshots. A natural heartbeat can complete between
+      // them, making running=1 disagree with a detailed status=complete row.
+      // Re-read the pair only for this exact race; all other failures remain
+      // immediately fail-closed. No Workflow or Worker mutation is performed.
+      console.info('[rusty-release] aggregate Workflow inventory and detailed natural-instance snapshots disagreed; performing bounded read-only reconciliation attempt ' + (attempt + 1) + '/' + MAX_WORKFLOW_SNAPSHOT_RECONCILIATION_ATTEMPTS + '.');
+      await sleep(WORKFLOW_SNAPSHOT_RECONCILIATION_DELAY_MS);
+      currentWorkflowResponse = await requestCloudflareJson(fetchImpl,
+        CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) + '/workflows?per_page=100',
+        { method: 'GET', headers },
+        'reconciled Workflow inventory');
+      const currentExpectedWorkflow = currentWorkflowResponse?.result?.find(workflow =>
+        workflow?.name === EXPECTED_WORKFLOW_NAME && workflow?.script_deleted !== true
+      ) ?? null;
+      const currentErroredCount = currentExpectedWorkflow
+        ? safeAnalyticsInteger(currentExpectedWorkflow.instances?.errored, 'Workflow errored instance')
+        : 0;
+      const currentErroredInstances = currentErroredCount > 0
+        ? await fetchCompleteCurrentErroredWorkflowInstances(
+          fetchImpl, accountId, headers, currentErroredCount, sleep
+        )
+        : [];
+      const currentErroredIds = currentErroredInstances.map(instance => instance?.id);
+      requireCondition(
+        currentErroredIds.length === verifiedHistoricalErroredWorkflowInstanceIds.length &&
+        new Set(currentErroredIds).size === currentErroredIds.length &&
+        currentErroredIds.every((id, index) =>
+          typeof id === 'string' &&
+          currentErroredInstances[index]?.status === 'errored' &&
+          verifiedHistoricalErroredWorkflowInstanceIds.includes(id)
+        ),
+        'Cloudflare errored Workflow inventory changed during bounded snapshot reconciliation; release reserve check fails closed.'
+      );
+      const currentExpectedWorkflowPresent = currentExpectedWorkflow !== null;
+      currentWorkflowInstancesResponse = currentExpectedWorkflowPresent
+        ? await requestCloudflareJson(fetchImpl,
+          CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
+            '/workflows/' + encodeURIComponent(EXPECTED_WORKFLOW_NAME) + '/instances?per_page=100' +
+            '&date_start=' + encodeURIComponent(since) + '&date_end=' + encodeURIComponent(until),
+          { method: 'GET', headers },
+          'reconciled current-day Workflow instances')
+        : null;
+    }
+  }
+  throw new Error('Workflow inventory snapshot reconciliation ended without a verified result.');
 }
 
 if (process.argv[1]?.endsWith('verify-rusty-d1-free-reserve.mjs')) {
