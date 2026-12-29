@@ -979,7 +979,8 @@ export async function runNotificationReplySelectionStep({
     throw new TypeError('notification reply selection must follow completed post processing');
   }
   if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
-    return Object.freeze({ status: 'step-ceiling', envelope: current, notificationId: null });
+    return Object.freeze({ status: 'step-ceiling', envelope: current, notificationId: null,
+      selectedCount: 0, expiredNotificationCount: 0, expiryWarnings: [] });
   }
   const active = createHeartbeatWorkflowEnvelope({
     ...current,
@@ -1013,6 +1014,11 @@ export async function runNotificationReplySelectionStep({
         reason: result.reason ?? null,
         notificationId: result.notificationId ?? null,
         selectedCount: Number.isInteger(result.selectedCount) ? result.selectedCount : null,
+        expiredNotificationCount: Number.isSafeInteger(result.expiredNotificationCount) &&
+          result.expiredNotificationCount >= 0 ? result.expiredNotificationCount : 0,
+        expiryWarnings: Array.isArray(result.expiryWarnings)
+          ? result.expiryWarnings.filter(value => typeof value === 'string' && /^[a-z][a-z0-9-]{0,79}$/u.test(value)).slice(0, 5)
+          : [],
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
@@ -1022,6 +1028,13 @@ export async function runNotificationReplySelectionStep({
       !persisted.subrequestBudgetSnapshot) {
     throw new TypeError('durable notification reply selection returned an invalid checkpoint');
   }
+  // Older durable Workflow step results predate expiry diagnostics; default them
+  // safely so replay remains compatible while new runs expose the counters.
+  const expiredNotificationCount = Number.isSafeInteger(persisted.expiredNotificationCount) &&
+    persisted.expiredNotificationCount >= 0 ? persisted.expiredNotificationCount : 0;
+  const expiryWarnings = Array.isArray(persisted.expiryWarnings)
+    ? persisted.expiryWarnings.filter(value => typeof value === 'string' && /^[a-z][a-z0-9-]{0,79}$/u.test(value)).slice(0, 5)
+    : [];
   if (persisted.status === 'unavailable') {
     const held = advanceHeartbeatWorkflowEnvelope(active, {
       phase: 'notification-reply',
@@ -1034,7 +1047,10 @@ export async function runNotificationReplySelectionStep({
       status: 'unavailable',
       reason: persisted.reason,
       envelope: held,
-      notificationId: null
+      notificationId: null,
+      selectedCount: persisted.selectedCount,
+      expiredNotificationCount,
+      expiryWarnings
     });
   }
   if (persisted.status === 'empty') {
@@ -1049,7 +1065,9 @@ export async function runNotificationReplySelectionStep({
       status: 'empty',
       envelope: completed,
       notificationId: null,
-      selectedCount: persisted.selectedCount
+      selectedCount: persisted.selectedCount,
+      expiredNotificationCount,
+      expiryWarnings
     });
   }
   const notificationId = persisted.notificationId;
@@ -1070,7 +1088,9 @@ export async function runNotificationReplySelectionStep({
     status: 'available',
     envelope: selected,
     notificationId,
-    selectedCount: persisted.selectedCount
+    selectedCount: persisted.selectedCount,
+    expiredNotificationCount,
+    expiryWarnings
   });
 }
 
