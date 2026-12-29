@@ -87,3 +87,8 @@ The fast-feedback run on commit `00a1c299` exposed one incorrect test expectatio
 The candidate now adds only the exact 01:15 Workflow incident to the existing historical-error allowlist and adds a matching fixture. The fixture verifies the exact Workflow version, heartbeat ID, scheduled time, Profile A, binding trigger, start/end timestamps, RangeError message and 33-step count. A changed error message must still fail closed. The error continues to consume the full conservative 49-step account reserve; no historical step charge is reduced. The other seven retained errored instances remain unchanged.
 
 This release-gate addition is necessary because the live account-wide inventory contains eight retained errors, and an unregistered current failure would otherwise block the normal guarded release. It is not a general exception or a weakening of the gate.
+
+
+## Validation log retrieval note — 2026-12-29T01:27:22Z UTC
+
+A read-only attempt to fetch the still-running fast-feedback job log returned GitHub's temporary `BlobNotFound` response. The workflow itself remained in progress; no conclusion was inferred and no code or production state changed. Continue checking the workflow's published job/check status rather than retrying or treating the missing log blob as a test failure.
