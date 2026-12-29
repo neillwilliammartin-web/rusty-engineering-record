@@ -1,3 +1,12 @@
+## 2026-12-29T03:15:46.867Z — PRE-CHANGE AUDIT: resynchronise the release candidate PR with its latest branch head
+
+- The current branch ref contains the D1-efficient stale-run query change, the release-workflow change removing D1 daily row usage as a deployment gate, updated marker/runbook documentation, and the corrected release-marker regression assertion.
+- GitHub PR #1579 still reports older head `08425401b8e7e8dc7f5df3793e8eb9657a0697a8`, while resolving the named branch ref returns newer commit `d121c16679ba8db9adfda938652d7d51b5e990f2`. The PR's checks therefore refer to an older revision; its Source CI failure is not a valid result for the corrected branch head, and the branch's corrected head has not yet received its own full exact-head check set.
+- Decision: do not merge PR #1579. Close it as stale/unmerged and open one replacement PR from the same existing branch against the same production release branch, so all checks bind to the exact current head. Do not create another engineering branch or change production.
+- No Cloudflare call, D1/KV operation, Worker deployment, synthetic heartbeat, public Moltbook action, secret/model/permission change or release-gate bypass is part of this correction.
+
+---
+
 ## 2026-12-29T03:14:09.156Z — TEST FAILURE AND CORRECTION: release-marker assertion syntax
 
 - The first exact-head full Source CI and fast-feedback runs failed before evaluating the release-workflow test suite because a newly added regular-expression assertion used an unescaped `/` in the literal phrase `read/written`.
