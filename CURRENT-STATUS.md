@@ -1,3 +1,13 @@
+## 2026-12-29T03:32:31.528Z UTC — RELEASE PREFLIGHT FIX: keep diagnostics out of JSON stdout
+
+- Controlled release run #779 passed owner authorization, exact source CI, artifact/proof checks, build/config dry-runs and D1 no-write/no-migration checks. It stopped before any Worker upload or staging at the non-D1 Free-resource/current-CPU preflight.
+- The preflight report contained valid JSON and showed scheduled Cron CPU p95 5.181 ms / max 5.181 ms, Workers AI 9.46 / 10,000 neurons, Worker requests 21 / 100,000, and projected Workflow steps 2,352 / 3,000. The check then failed with jq "Invalid numeric literal" because the shared verifier emitted diagnostic console.info messages to stdout before its JSON report.
+- Corrective change: route all shared release-verifier diagnostic messages through console.error (stderr), leaving the CLI's JSON report as the only stdout content. Add a regression test that rejects stdout logging and requires the CLI's JSON stdout / error stderr separation.
+- This does not alter D1 allowance thresholds, D1 usage, non-D1 reserve thresholds, CPU gates, Workflow safeguards, quota/plan, schema, public-action caps or release authorization. The failed preflight made no Worker upload, staging, Workflow mutation or production traffic change. Production remains Worker v486 / 100%, Cron 15,45 * * * *.
+- No Cloudflare call, D1/KV operation, synthetic heartbeat, challenge replay, public Moltbook action or deployment was performed for this GitHub-only correction. The correction must pass exact-head CI before a new owner-merged guarded release is attempted.
+
+---
+
 ## 2026-12-29T03:27:15.573Z — HARDENING AUDIT: prove the remaining reserve helper is D1-free
 
 - Strengthened the release-workflow regression to inspect the exact `runCloudflareFreeReserveCheck` function and the account analytics query. It now asserts that the release-time non-D1 reserve helper contains no D1 usage endpoints or `rows_read`/`rows_written` fields.
