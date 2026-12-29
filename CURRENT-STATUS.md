@@ -6054,3 +6054,9 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - Corrected due-job lane implementation passed exact-head Source CI: **2,609/2,609 tests, zero failures**. This includes starvation reproduction, higher-priority recovery precedence, existing mixed-state/identity/GET-only tests and due-index query-plan checks.
 - Exact-commit acceptance proof, production build dry run, reproducibility, archive hash, prebuilt candidate dry run, candidate artifact/manifest upload and isolated build/runtime dry runs all passed. Writing, offline verification and comparative CPU profile workflows passed; fast PR feedback still running.
 - The implementation is correctness-validated, but final lane design still needs D1-specific rows-read/CPU cost evidence; local SQLite VM steps are not D1 measurements. PR #1587 remains draft, open, unmerged and undeployed. No Cloudflare or production activity.
+
+
+## 2026-12-29T22:56:45Z — stronger mixed-state lane test added
+
+- Strengthened the 360-job mixed-state test to assert full ordering across both lanes, not just membership; also asserts fresh-first/recovery-second SQL partitioning and checks both query plans retain the due index without temporary ORDER BY sorting.
+- Test-only commit b78ac976e9df02eb5885f081f91b1bd0e4e5da08. Exact-head CI pending; prior source head 15639fa passed 2,609/2,609 tests, but that result does not cover this new assertion. PR #1587 remains draft/unmerged/undeployed.
