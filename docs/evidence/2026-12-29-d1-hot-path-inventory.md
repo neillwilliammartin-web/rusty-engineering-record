@@ -17,7 +17,7 @@
 | General research record listing | Caller limit capped at 2,000; top-N cached; RSS self lane uses a dedicated forced partial index | `idx_rusty_research_kind_created_id`; `idx_rusty_research_rss_self_created` | 50k-record RSS fixture and query-plan/cache regression; candidate migration 0010 is not live-applied. |
 | Learning history | Caller limit capped at 2,000 | `idx_rusty_learning_observed` | Schema index matches observed-time/ID ordering; no new index proposed. |
 | Generic runtime histories (idea use, post drafts, heartbeat reports) | Callers pass explicit limits capped at 2,000 or lower | `idx_rusty_runtime_type_created_id` | Shared helper filters by record type and orders by created time/ID, matching the composite index. |
-| Community action budget | Day/bucket/status aggregates and idempotent reservation checks | `idx_rusty_runtime_day_bucket`, `idx_rusty_usage_day_bucket_status`, `idx_rusty_community_action_day_bucket_status` (where defined by migration) | Existing budget tests and schema indexes; no new change justified in this pass. |
+| Community action budget | Day/bucket/status aggregates and idempotent reservation checks | `idx_rusty_runtime_day_bucket`, `idx_rusty_usage_day_bucket_status`, `idx_rusty_community_budget_day_bucket_status` | Existing budget tests and schema indexes; no new change justified in this pass. |
 
 ## Main conclusions
 
