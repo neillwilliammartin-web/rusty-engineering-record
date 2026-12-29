@@ -1,6 +1,8 @@
-# Current handover pointer — 2026-12-28T13:41:29.790Z UTC
+# Current handover pointer — 2026-12-29T02:31:00Z UTC
 
-Latest operational checkpoint: [CURRENT-HANDOVER-2026-12-28-1336.md](CURRENT-HANDOVER-2026-12-28-1336.md). It supersedes the 27 December handover for current production/review status; historical audit entries below remain preserved.
+Latest operational checkpoint: [CURRENT-HANDOVER-2026-12-29-0229.md](CURRENT-HANDOVER-2026-12-29-0229.md). It supersedes the 28 December handover for current production/release-policy status; historical audit entries below remain preserved.
+
+**Release-policy update:** PR #1568 is merged. Zero expected post-deployment natural CPU slots are explicitly pending (not a CPU PASS) and no longer block another otherwise-safe release. All other release gates, including 96/96 historical Cron completeness and strict below-11-ms measured CPU, remain mandatory.
 
 ---
 

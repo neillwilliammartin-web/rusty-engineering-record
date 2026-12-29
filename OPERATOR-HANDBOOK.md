@@ -1,3 +1,16 @@
+## 2026-12-29T02:27:53Z UTC — permanent release policy: continuous safe deployment
+
+A natural heartbeat is **not** a release mutex. Multiple independently tested fixes may be merged and released before the next natural heartbeat, provided every normal release gate passes and promotion remains outside the 90-second Cron-boundary/active-Workflow safety window.
+
+- If zero natural Cron slots are expected after the exact current 100%-traffic Worker deployment, current-version CPU evidence is `pending-no-natural-slots-since-active-deployment`. Report zero samples, null metrics and a null target result. This is **not** a CPU PASS, but the pending state alone must not block a further guarded repair-forward release.
+- If one or more natural slots are expected, require exact complete Cron and Workflow evidence. Missing, duplicate, failed, unrecognised or unexpected evidence blocks release.
+- Any measured Cron/per-step p95 or maximum must be strictly below 11 ms; 11.000 ms or higher fails.
+- Keep the full 96/96 historical natural Cron requirement and every other gate: Cloudflare Free/D1 reserve, exact source/artifact/build, no unintended writes/migrations, exact Workflow inventory and error allowlist, zero active/unknown Workflow instances, 90-second Cron boundary, serialized promotion, 100% traffic and unchanged Cron.
+- Natural heartbeats provide live verification after deployment; they are not required to make another otherwise-safe deployment eligible. Do not synthesize/replay heartbeats, dispatch a no-op deployment or weaken any other gate.
+- Owner-approved in PR #1568, merge commit `b2b9f78a051d4675975350be83665a035e0d9667`. Worker runtime was not changed by this workflow-only policy update.
+
+---
+
 ## 2026-12-27T13:58:30Z UTC — current production and release hold
 
 - Cloudflare confirms Worker `rusty-moltbook-live` v477 at 100%; version `fcb82935-5c09-46a4-a92e-ee68d69c2a08`; deployment `860d7ebc-b6ee-4230-a460-e0d955924132`. Workflow `rusty-research-workflow` version `1609f728-7e59-400e-8d75-1dca285e09ea`; Cron `15,45 * * * *` unchanged.
