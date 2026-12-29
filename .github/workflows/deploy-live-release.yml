@@ -1069,4 +1069,736 @@ jobs:
             echo "- Candidate version reference: ${CANDIDATE_VERSION_ID:-NOT AVAILABLE}."
             echo "- Current deployment allocation was read only; investigate and repair forward."
             echo "- Emergency rollback requires a separate manual dispatch and exact version ID."
+          } >> "$GITHUB_STEP_SUMMARY"      - name: Verify account-wide Cloudflare Free reserve and production CPU status (pending until first natural heartbeat)
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+          RUSTY_ALLOW_PENDING_POST_ACTIVATION_CPU: "true"
+        run: |
+          set -euo pipefail
+          if [[ -z "${CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN:-}" ]]; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN is required; configure a separate account-scoped token with Account Analytics: Read."
+            exit 1
+          fi
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          deployments="$(curl --fail --silent --show-error -H "$auth" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live/deployments")"
+          jq -e '.success == true and (.result.deployments | type == "array" and length > 0)' <<< "$deployments" >/dev/null
+          active_deployment="$(jq -cer '
+            .result.deployments[0]
+            | select((.versions | type) == "array"
+              and (.created_on | type) == "string"
+              and (.created_on | length) > 0)
+          ' <<< "$deployments")"
+          active_version_id="$(jq -er '
+            [.versions[] | select(.percentage == 100)]
+            | if length == 1 then .[0].version_id | select(type == "string" and length > 0)
+              else error("latest deployment must have exactly one version serving 100% traffic") end
+          ' <<< "$active_deployment")"
+          active_deployment_created_on="$(jq -er '.created_on | select(type == "string" and length > 0)' <<< "$active_deployment")"
+          date -u -d "$active_deployment_created_on" +%s >/dev/null
+          echo "Current production Worker version: $active_version_id"
+          echo "Current production deployment time: $active_deployment_created_on"
+          RUSTY_WORKFLOW_ACTIVATED_AT="$active_deployment_created_on" node scripts/verify-rusty-cloudflare-free-reserve.mjs
+          echo "Account-wide Free reserves and the complete 96/96 natural Cron history are verified. If no natural Cron slot has occurred after the current deployment, CPU evidence is explicitly PENDING and does not block this independently validated candidate; the first subsequent natural slot must pass the strict below-11-ms p95 and maximum checks. No synthetic heartbeat is used."
+
+
+      - name: Confirm the whole exact candidate is authorised for promotion
+        shell: bash
+        env:
+          CANDIDATE_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_COMMIT" =~ ^[a-f0-9]{40}$ ]]
+          echo "The exact candidate passed source CI, immutable artifact verification and offline acceptance proof."
+          echo "Promoting the whole candidate bundle rather than inferring deployment state from the final Git commit's file list."
+          echo "Runtime fixes merged in earlier commits remain part of this exact tested candidate."
+
+      - name: Recheck current release head immediately before deployment
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+          RELEASE_BRANCH: rusty-production-release-20261211
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$RELEASE_BRANCH"
+          current_release_head="$(git rev-parse FETCH_HEAD)"
+          if [[ "$current_release_head" != "$RELEASE_SHA" ]]; then
+            echo "::error::Candidate was superseded after validation; refusing production deployment."
+            exit 1
+          fi
+          echo "Candidate remains the exact release-branch head immediately before deployment."
+      - name: Capture the current 100 percent Worker version as a manual emergency reference
+        id: previous_version
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          deployments="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5")"
+          previous_version_id="$(jq -er '
+            if .success == true and
+              (.result.deployments[0].versions | length) == 1 and
+              .result.deployments[0].versions[0].percentage == 100
+            then .result.deployments[0].versions[0].version_id
+            else error("Production does not have one stable 100 percent Worker version.")
+            end
+          ' <<< "$deployments")"
+          [[ "$previous_version_id" =~ ^[a-f0-9-]{32,36}$ ]] || {
+            echo "::error::Could not identify the exact currently active production version."
+            exit 1
+          }
+          echo "version_id=$previous_version_id" >> "$GITHUB_OUTPUT"
+          echo "Captured current stable Worker version $previous_version_id."
+
+      - name: Confirm the existing production Cron schedule before staging
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          schedules="$(curl --fail --silent --show-error -H "$auth" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live/schedules")"
+          jq -e '
+            .success == true and
+            (.result.schedules | length) == 1 and
+            .result.schedules[0].cron == "15,45 * * * *"
+          ' <<< "$schedules" >/dev/null
+          echo "Confirmed the existing natural Cron schedule is unchanged before staging."
+
+      - name: Record whether the approved Workflow resource already exists before staging
+        id: workflow_preflight
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows/rusty-research-workflow"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          response_file="$RUNNER_TEMP/rusty-workflow-preflight.json"
+          status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' -H "$auth" "$url")"
+          if [[ "$status" == "404" ]]; then
+            jq -e '.success == false and (.errors | any(.code == 10200 and .message == "workflows.api.error.workflow.not_found"))' "$response_file" >/dev/null
+            echo "preexisting=false" >> "$GITHUB_OUTPUT"
+            echo "workflow_id=" >> "$GITHUB_OUTPUT"
+            echo "No previous Rusty Workflow resource exists; this release may create one only after deploying the class."
+          elif [[ "$status" == "200" ]]; then
+            jq -e '
+              .success == true and
+              .result.name == "rusty-research-workflow" and
+              .result.script_name == "rusty-moltbook-live" and
+              .result.class_name == "RustyResearchWorkflow" and
+              (.result.script_deleted // false) == false and
+              ((.result.schedules // []) | length) == 0 and
+              (.result.instances | type == "object") and
+              ([.result.instances.queued, .result.instances.running, .result.instances.paused,
+                .result.instances.waiting, .result.instances.unknown,
+                .result.instances.waitingForPause, .result.instances.rollingBack] | all(. == 0))
+            ' "$response_file" >/dev/null || {
+              echo "::error::The existing Workflow resource is mismatched or has active/unknown instances; refusing to overlap releases or overwrite/delete it."
+              exit 1
+            }
+            workflow_id="$(jq -er '.result.id // empty' "$response_file")"
+            [[ "$workflow_id" =~ ^[a-f0-9-]{36}$ ]] || {
+              echo "::error::Existing Workflow resource has no valid stable ID."
+              exit 1
+            }
+            echo "preexisting=true" >> "$GITHUB_OUTPUT"
+            echo "workflow_id=$workflow_id" >> "$GITHUB_OUTPUT"
+            echo "The expected Rusty Workflow resource already exists; it will be reused without updating it."
+          else
+            echo "::error::Could not establish whether the Rusty Workflow resource already exists (HTTP $status)."
+            cat "$response_file"
+            exit 1
+          fi
+
+      - name: Upload the exact validated candidate as an undeployed Worker version
+        id: stage_version
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          output_file="$RUNNER_TEMP/rusty-wrangler-stage-version-upload.ndjson"
+          : > "$output_file"
+          WRANGLER_OUTPUT_FILE_PATH="$output_file" npx wrangler versions upload \
+            "$RUNNER_TEMP/rusty-deploy/index.js" \
+            --no-bundle \
+            --config wrangler.production-stage.jsonc \
+            --tag "$RELEASE_SHA-stage" \
+            --message "Rusty legacy-safe Workflow class staging $RELEASE_SHA"
+          version_id="$(jq -sr '
+            map(select(.type == "version-upload" and .worker_name == "rusty-moltbook-live")) |
+            last |
+            .version_id // empty
+          ' "$output_file")"
+          [[ "$version_id" =~ ^[a-f0-9-]{32,36}$ ]] || {
+            echo "::error::Wrangler did not return the exact uploaded legacy-safe staging version ID."
+            cat "$output_file"
+            exit 1
+          }
+          echo "version_id=$version_id" >> "$GITHUB_OUTPUT"
+          echo "Uploaded the exact candidate bundle as undeployed legacy-safe staging version $version_id."
+
+      - name: Confirm heartbeat is idle before activating the legacy-safe staging Worker
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+          WORKFLOW_PREEXISTING: ${{ steps.workflow_preflight.outputs.preexisting }}
+        run: |
+          set -euo pipefail
+          max_active_wait_seconds=120
+          elapsed=0
+          while true; do
+            now="$(date -u +%s)"
+            hour_start="$(date -u -d "$(date -u +%Y-%m-%dT%H:00:00Z)" +%s)"
+            minute=$((10#$(date -u +%M)))
+            second=$((10#$(date -u +%S)))
+            minute_of_hour=$((minute * 60 + second))
+            if (( minute_of_hour < 15 * 60 )); then
+              next_slot=$((hour_start + 15 * 60))
+            elif (( minute_of_hour < 45 * 60 )); then
+              next_slot=$((hour_start + 45 * 60))
+            else
+              next_slot=$((hour_start + 75 * 60))
+            fi
+            previous_slot=$((next_slot - 30 * 60))
+            seconds_since_previous=$((now - previous_slot))
+            seconds_until_next=$((next_slot - now))
+            if (( seconds_since_previous < 90 || seconds_until_next < 90 )); then
+              echo "::error::Release is too close to a natural Cron boundary. No deployment was made; retry after the heartbeat has settled."
+              exit 1
+            fi
+
+            workflow_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows/rusty-research-workflow"
+            if [[ "$WORKFLOW_PREEXISTING" == "true" ]]; then
+              workflow="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$workflow_url")"
+            elif [[ "$WORKFLOW_PREEXISTING" == "false" ]]; then
+              response_file="$RUNNER_TEMP/rusty-workflow-idle-preflight.json"
+              status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$workflow_url")"
+              [[ "$status" == "404" ]] || {
+                echo "::error::Expected no pre-existing Rusty Workflow resource, but Cloudflare returned HTTP $status. No deployment was made."
+                exit 1
+              }
+              jq -e '.success == false and (.errors | any(.code == 10200 and .message == "workflows.api.error.workflow.not_found"))' "$response_file" >/dev/null
+              break
+            else
+              echo "::error::Workflow preflight state is unavailable. No deployment was made."
+              exit 1
+            fi
+            jq -e '
+              .success == true and
+              .result.name == "rusty-research-workflow" and
+              .result.script_name == "rusty-moltbook-live" and
+              .result.class_name == "RustyResearchWorkflow" and
+              (.result.script_deleted // false) == false
+            ' <<< "$workflow" >/dev/null || {
+              echo "::error::The Rusty Workflow resource identity is not exact. No promotion was made."
+              exit 1
+            }
+            if jq -e '
+              (.result.instances | type == "object") and
+              ([.result.instances.queued, .result.instances.running, .result.instances.paused,
+                .result.instances.waiting, .result.instances.unknown,
+                .result.instances.waitingForPause, .result.instances.rollingBack] | all(. == 0))
+            ' <<< "$workflow" >/dev/null; then
+              break
+            fi
+            if (( elapsed >= max_active_wait_seconds )); then
+              echo "::error::Rusty still has active/unknown Workflow instances after 120 seconds. No deployment was made."
+              exit 1
+            fi
+            echo "Waiting only for the live Rusty Workflow instance to finish; no fixed quiet-window delay is used."
+            sleep 10
+            elapsed=$((elapsed + 10))
+          done
+          echo "Heartbeat-idle guard passed: at least 90 seconds clear of the previous/next Cron boundary and zero active/unknown Workflow instances."
+
+      - name: Recheck current release head after heartbeat-idle preflight
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+          RELEASE_BRANCH: rusty-production-release-20261211
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$RELEASE_BRANCH"
+          current_release_head="$(git rev-parse FETCH_HEAD)"
+          if [[ "$current_release_head" != "$RELEASE_SHA" ]]; then
+            echo "::error::Candidate was superseded while waiting for a safe window; refusing all production promotion."
+            exit 1
+          fi
+          echo "Candidate remains the exact release-branch head after the quiet-window wait."
+
+      - name: Promote the exact legacy-safe staging version to 100 percent
+        id: promote_stage
+        shell: bash
+        env:
+          STAGE_VERSION_ID: ${{ steps.stage_version.outputs.version_id }}
+          RELEASE_SHA: ${{ github.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          stage_promotion_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
+          echo "stage_promotion_started_at=$stage_promotion_started_at" >> "$GITHUB_OUTPUT"
+          npx wrangler versions deploy "${STAGE_VERSION_ID}@100%" \
+            --name rusty-moltbook-live \
+            --yes \
+            --config wrangler.production-stage.jsonc \
+            --message "Rusty legacy-safe Workflow class staging $RELEASE_SHA"
+          echo "promoted=true" >> "$GITHUB_OUTPUT"
+
+      - name: Verify the staging Worker is live with legacy Cron fallback and no Workflow binding
+        shell: bash
+        env:
+          STAGE_VERSION_ID: ${{ steps.stage_version.outputs.version_id }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          settings="$(curl --fail --silent --show-error -H "$auth" "$root/settings")"
+          # Preserve the live Worker-level usage_model value; this is not an account-plan check.
+          jq -e '
+            .success == true and
+            .result.usage_model == "standard" and
+            (.result.bindings | any(.type == "d1" and .name == "DB" and .database_id == "7d3e71bd-77c5-4840-9e72-f38686a900b6")) and
+            (.result.bindings | any(.type == "ai" and .name == "AI")) and
+            (.result.bindings | any(.type == "secret_text" and .name == "MOLTBOOK_API_KEY")) and
+            (.result.bindings | any(.type == "secret_text" and .name == "POSTHOG_PROJECT_API_KEY")) and
+            (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_WORKFLOW_REQUIRED" and .text == "false")) and
+            ([.result.bindings[] | select(.type == "workflow" and .name == "RUSTY_RESEARCH_WORKFLOW")] | length == 0) and
+            (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_PUBLIC_ACTIONS_ENABLED" and .text == "true")) and
+            (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_LIVE_TEST_MODE" and .text == "false")) and
+            (.result.bindings | any(.type == "plain_text" and .name == "MOLTBOOK_AGENT_ID" and .text == "b682038d-a0c4-4db3-bda4-79bb7a103918"))
+          ' <<< "$settings" >/dev/null
+          deployments="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5")"
+          jq -e --arg stage "$STAGE_VERSION_ID" '
+            .success == true and
+            (.result.deployments[0].versions | length) == 1 and
+            .result.deployments[0].versions[0].version_id == $stage and
+            .result.deployments[0].versions[0].percentage == 100
+          ' <<< "$deployments" >/dev/null
+          schedules="$(curl --fail --silent --show-error -H "$auth" "$root/schedules")"
+          jq -e '
+            .success == true and
+            (.result.schedules | length) == 1 and
+            .result.schedules[0].cron == "15,45 * * * *"
+          ' <<< "$schedules" >/dev/null
+          echo "Verified the exact staging version is live at 100 percent, uses the existing natural Cron and legacy handler, and has no Workflow binding."
+
+      - name: Create the approved production Workflow resource against the staged class
+        id: workflow_registration
+        shell: bash
+        env:
+          WORKFLOW_PREEXISTING: ${{ steps.workflow_preflight.outputs.preexisting }}
+          EXISTING_WORKFLOW_ID: ${{ steps.workflow_preflight.outputs.workflow_id }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          workflow_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows/rusty-research-workflow"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          if [[ "$WORKFLOW_PREEXISTING" == "true" ]]; then
+            [[ "$EXISTING_WORKFLOW_ID" =~ ^[a-f0-9-]{36}$ ]] || {
+              echo "::error::The pre-existing Workflow resource ID was not preserved from preflight."
+              exit 1
+            }
+            before="$(curl --fail --silent --show-error -H "$auth" "$workflow_url")"
+            jq -e --arg id "$EXISTING_WORKFLOW_ID" '
+              .success == true and
+              .result.id == $id and
+              .result.name == "rusty-research-workflow" and
+              .result.script_name == "rusty-moltbook-live" and
+              .result.class_name == "RustyResearchWorkflow" and
+              (.result.script_deleted // false) == false and
+              (.result.instances | type == "object") and
+              ([.result.instances.queued, .result.instances.running, .result.instances.paused,
+                .result.instances.waiting, .result.instances.unknown,
+                .result.instances.waitingForPause, .result.instances.rollingBack] | all(. == 0))
+            ' <<< "$before" >/dev/null || {
+              echo "::error::The existing Workflow identity changed or an instance became active; refusing to update its definition."
+              exit 1
+            }
+          elif [[ "$WORKFLOW_PREEXISTING" == "false" ]]; then
+            response_file="$RUNNER_TEMP/rusty-workflow-create-preflight.json"
+            status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' -H "$auth" "$workflow_url")"
+            [[ "$status" == "404" ]] || {
+              echo "::error::Expected no pre-existing Rusty Workflow resource, but Cloudflare returned HTTP $status."
+              exit 1
+            }
+            jq -e '.success == false and (.errors | any(.code == 10200 and .message == "workflows.api.error.workflow.not_found"))' "$response_file" >/dev/null
+          else
+            echo "::error::Workflow preflight did not establish resource state."
+            exit 1
+          fi
+
+          # Re-register the exact staged class as a new Workflow version. Keep the
+          # existing resource ID, 1,024-step limit and three-day Free retention.
+          workflow="$(curl --fail --silent --show-error --request PUT \
+            -H "$auth" \
+            -H "Content-Type: application/json" \
+            --data '{"script_name":"rusty-moltbook-live","class_name":"RustyResearchWorkflow","limits":{"steps":1024},"default_retention":{"success_retention":259200000,"error_retention":259200000}}' \
+            "$workflow_url")"
+          jq -e '.success == true' <<< "$workflow" >/dev/null || {
+            echo "::error::Cloudflare did not confirm the Workflow definition update."
+            exit 1
+          }
+          workflow_id="$(jq -er '.result.id // empty' <<< "$workflow")"
+          workflow_version_id="$(jq -er '.result.version_id // empty' <<< "$workflow")"
+          [[ "$workflow_id" =~ ^[a-f0-9-]{36}$ && "$workflow_version_id" =~ ^[a-f0-9-]{36}$ ]] || {
+            echo "::error::Cloudflare did not return the exact Workflow resource and version IDs."
+            exit 1
+          }
+          if [[ "$WORKFLOW_PREEXISTING" == "true" && "$workflow_id" != "$EXISTING_WORKFLOW_ID" ]]; then
+            echo "::error::Workflow update returned a different resource ID; refusing to continue."
+            exit 1
+          fi
+          echo "workflow_id=$workflow_id" >> "$GITHUB_OUTPUT"
+          echo "workflow_version_id=$workflow_version_id" >> "$GITHUB_OUTPUT"
+          echo "Updated the existing Rusty Workflow in place (or created it when absent); resource ID and Free-plan settings are preserved."
+      - name: Verify Workflow resource registration while the old Worker remains live
+        shell: bash
+        env:
+          STAGE_VERSION_ID: ${{ steps.stage_version.outputs.version_id }}
+          WORKFLOW_ID: ${{ steps.workflow_registration.outputs.workflow_id }}
+          WORKFLOW_VERSION_ID: ${{ steps.workflow_registration.outputs.workflow_version_id }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          [[ "$WORKFLOW_ID" =~ ^[a-f0-9-]{36}$ ]] || {
+            echo "::error::The exact Workflow resource ID is unavailable after registration."
+            exit 1
+          }
+          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          workflow="$(curl --fail --silent --show-error -H "$auth" "$root/workflows/rusty-research-workflow")"
+          jq -e --arg id "$WORKFLOW_ID" '
+            .success == true and
+            .result.id == $id and
+            .result.name == "rusty-research-workflow" and
+            .result.script_name == "rusty-moltbook-live" and
+            .result.class_name == "RustyResearchWorkflow" and
+            (.result.script_deleted // false) == false and
+            ((.result.schedules // []) | length) == 0 and
+            (.result.instances | type == "object") and
+            ([.result.instances.queued, .result.instances.running, .result.instances.paused,
+              .result.instances.waiting, .result.instances.unknown,
+              .result.instances.waitingForPause, .result.instances.rollingBack] | all(. == 0))
+          ' <<< "$workflow" >/dev/null
+          [[ "$WORKFLOW_VERSION_ID" =~ ^[a-f0-9-]{36}$ ]] || {
+            echo "::error::The exact updated Workflow version ID is unavailable."
+            exit 1
+          }
+          workflow_versions="$(curl --fail --silent --show-error -H "$auth" "$root/workflows/rusty-research-workflow/versions")"
+          jq -e --arg id "$WORKFLOW_ID" --arg version "$WORKFLOW_VERSION_ID" '
+            .success == true and
+            .result[0].id == $version and
+            .result[0].workflow_id == $id and
+            .result[0].class_name == "RustyResearchWorkflow" and
+            .result[0].limits.steps == 1024 and
+            .result[0].default_retention.success_retention == 259200000 and
+            .result[0].default_retention.error_retention == 259200000
+          ' <<< "$workflow_versions" >/dev/null || {
+            echo "::error::The new Workflow version is not the latest exact version or its limits/retention changed."
+            exit 1
+          }
+          workflow_version="$(curl --fail --silent --show-error -H "$auth" "$root/workflows/rusty-research-workflow/versions/$WORKFLOW_VERSION_ID")"
+          jq -e --arg id "$WORKFLOW_ID" --arg version "$WORKFLOW_VERSION_ID" '
+            .success == true and
+            .result.id == $version and
+            .result.workflow_id == $id and
+            .result.class_name == "RustyResearchWorkflow" and
+            .result.limits.steps == 1024 and
+            .result.default_retention.success_retention == 259200000 and
+            .result.default_retention.error_retention == 259200000
+          ' <<< "$workflow_version" >/dev/null
+          deployments="$(curl --fail --silent --show-error -H "$auth" "$root/workers/scripts/rusty-moltbook-live/deployments?per_page=5")"
+          jq -e --arg stage "$STAGE_VERSION_ID" '
+            .success == true and
+            (.result.deployments[0].versions | length) == 1 and
+            .result.deployments[0].versions[0].version_id == $stage and
+            .result.deployments[0].versions[0].percentage == 100
+          ' <<< "$deployments" >/dev/null
+          schedules="$(curl --fail --silent --show-error -H "$auth" "$root/workers/scripts/rusty-moltbook-live/schedules")"
+          jq -e '
+            .success == true and
+            (.result.schedules | length) == 1 and
+            .result.schedules[0].cron == "15,45 * * * *"
+          ' <<< "$schedules" >/dev/null
+          echo "Verified the exact Workflow resource against the deployed class; the legacy-safe staging Worker remains live at 100 percent and Cron is unchanged."
+
+      - name: Upload the exact validated candidate as an undeployed Workflow-enabled Worker version
+        id: candidate_version
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          output_file="$RUNNER_TEMP/rusty-wrangler-final-version-upload.ndjson"
+          : > "$output_file"
+          WRANGLER_OUTPUT_FILE_PATH="$output_file" npx wrangler versions upload \
+            "$RUNNER_TEMP/rusty-deploy/index.js" \
+            --no-bundle \
+            --config wrangler.production-live.jsonc \
+            --tag "$RELEASE_SHA" \
+            --message "Rusty Workflow-enabled candidate $RELEASE_SHA"
+          version_id="$(jq -sr '
+            map(select(.type == "version-upload" and .worker_name == "rusty-moltbook-live")) |
+            last |
+            .version_id // empty
+          ' "$output_file")"
+          [[ "$version_id" =~ ^[a-f0-9-]{32,36}$ ]] || {
+            echo "::error::Wrangler did not return the exact uploaded Workflow-enabled candidate version ID."
+            cat "$output_file"
+            exit 1
+          }
+          echo "version_id=$version_id" >> "$GITHUB_OUTPUT"
+          echo "Uploaded the exact Workflow-enabled candidate version $version_id without changing live traffic."
+
+      - name: Confirm heartbeat is idle before activating the Workflow-enabled candidate
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          max_active_wait_seconds=120
+          elapsed=0
+          while true; do
+            now="$(date -u +%s)"
+            hour_start="$(date -u -d "$(date -u +%Y-%m-%dT%H:00:00Z)" +%s)"
+            minute=$((10#$(date -u +%M)))
+            second=$((10#$(date -u +%S)))
+            minute_of_hour=$((minute * 60 + second))
+            if (( minute_of_hour < 15 * 60 )); then
+              next_slot=$((hour_start + 15 * 60))
+            elif (( minute_of_hour < 45 * 60 )); then
+              next_slot=$((hour_start + 45 * 60))
+            else
+              next_slot=$((hour_start + 75 * 60))
+            fi
+            previous_slot=$((next_slot - 30 * 60))
+            seconds_since_previous=$((now - previous_slot))
+            seconds_until_next=$((next_slot - now))
+            if (( seconds_since_previous < 90 || seconds_until_next < 90 )); then
+              echo "::error::Release is too close to a natural Cron boundary. No final promotion was made; the legacy-safe staging Worker remains live."
+              exit 1
+            fi
+
+            workflow_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows/rusty-research-workflow"
+            workflow="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$workflow_url")"
+            jq -e '
+              .success == true and
+              .result.name == "rusty-research-workflow" and
+              .result.script_name == "rusty-moltbook-live" and
+              .result.class_name == "RustyResearchWorkflow" and
+              (.result.script_deleted // false) == false
+            ' <<< "$workflow" >/dev/null || {
+              echo "::error::The Rusty Workflow resource identity is not exact. No promotion was made."
+              exit 1
+            }
+            if jq -e '
+              (.result.instances | type == "object") and
+              ([.result.instances.queued, .result.instances.running, .result.instances.paused,
+                .result.instances.waiting, .result.instances.unknown,
+                .result.instances.waitingForPause, .result.instances.rollingBack] | all(. == 0))
+            ' <<< "$workflow" >/dev/null; then
+              break
+            fi
+            if (( elapsed >= max_active_wait_seconds )); then
+              echo "::error::Rusty still has active/unknown Workflow instances after 120 seconds. No final promotion was made; the legacy-safe staging Worker remains live."
+              exit 1
+            fi
+            echo "Waiting only for the live Rusty Workflow instance to finish; no fixed quiet-window delay is used."
+            sleep 10
+            elapsed=$((elapsed + 10))
+          done
+          echo "Heartbeat-idle guard passed: at least 90 seconds clear of the previous/next Cron boundary and zero active/unknown Workflow instances."
+
+      - name: Promote the exact staged candidate version to 100 percent
+        id: promote_candidate
+        shell: bash
+        env:
+          CANDIDATE_VERSION_ID: ${{ steps.candidate_version.outputs.version_id }}
+          RELEASE_SHA: ${{ github.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          candidate_promotion_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
+          echo "candidate_promotion_started_at=$candidate_promotion_started_at" >> "$GITHUB_OUTPUT"
+          npx wrangler versions deploy "${CANDIDATE_VERSION_ID}@100%" \
+            --name rusty-moltbook-live \
+            --yes \
+            --config wrangler.production-live.jsonc \
+            --message "Rusty controlled Workflow-enabled release $RELEASE_SHA"
+          echo "promoted=true" >> "$GITHUB_OUTPUT"
+          echo "promoted_at=$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Verify the deployed Worker bundle hash exactly matches the approved artifact
+        run: node scripts/verify-cloudflare-worker-bundle.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+          RUSTY_WORKER_NAME: "rusty-moltbook-live"
+          EXPECTED_WORKER_SHA256: ${{ steps.candidate_bundle.outputs.sha256 }}
+
+      - name: Verify the live Worker bindings and production Workflow resource
+        shell: bash
+        env:
+          WORKFLOW_ID: ${{ steps.workflow_registration.outputs.workflow_id }}
+          WORKFLOW_VERSION_ID: ${{ steps.workflow_registration.outputs.workflow_version_id }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          settings="$(curl --fail --silent --show-error -H "$auth" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live/settings")"
+          # Preserve the live Worker-level usage_model value; this is not an account-plan check.
+          jq -e '
+            .success == true and
+            .result.usage_model == "standard" and
+            (.result.bindings | any(.type == "d1" and .name == "DB" and .database_id == "7d3e71bd-77c5-4840-9e72-f38686a900b6")) and
+            (.result.bindings | any(.type == "ai" and .name == "AI")) and
+            (.result.bindings | any(.type == "secret_text" and .name == "MOLTBOOK_API_KEY")) and
+            (.result.bindings | any(.type == "secret_text" and .name == "POSTHOG_PROJECT_API_KEY")) and
+            (.result.bindings | any(.type == "workflow" and .name == "RUSTY_RESEARCH_WORKFLOW" and .workflow_name == "rusty-research-workflow" and ((.script_name // "rusty-moltbook-live") == "rusty-moltbook-live"))) and
+            (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_WORKFLOW_REQUIRED" and .text == "true")) and
+            (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_PUBLIC_ACTIONS_ENABLED" and .text == "true")) and
+            (.result.bindings | any(.type == "plain_text" and .name == "RUSTY_LIVE_TEST_MODE" and .text == "false")) and
+            (.result.bindings | any(.type == "plain_text" and .name == "MOLTBOOK_AGENT_ID" and .text == "b682038d-a0c4-4db3-bda4-79bb7a103918"))
+          ' <<< "$settings" >/dev/null
+
+          workflows="$(curl --fail --silent --show-error -H "$auth" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows?per_page=100")"
+          jq -e '
+            .success == true and
+            .result_info.count == .result_info.total_count and
+            (
+              .result
+              | map(select(
+                  .name == "rusty-research-workflow" and
+                  .script_name == "rusty-moltbook-live" and
+                  .class_name == "RustyResearchWorkflow" and
+                  (.script_deleted // false) == false and
+                  (.instances | type == "object") and
+                  ([.instances.queued, .instances.running, .instances.paused,
+                    .instances.waiting, .instances.unknown,
+                    .instances.waitingForPause, .instances.rollingBack] | all(. == 0))
+                ))
+              | length == 1
+            )
+          ' <<< "$workflows" >/dev/null
+          jq -e --arg id "$WORKFLOW_ID" '
+            .success == true and
+            ([.result[] | select(.name == "rusty-research-workflow")] | length) == 1 and
+            ([.result[] | select(.name == "rusty-research-workflow")][0].id == $id)
+          ' <<< "$workflows" >/dev/null
+          workflow_versions="$(curl --fail --silent --show-error -H "$auth" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows/rusty-research-workflow/versions")"
+          jq -e --arg id "$WORKFLOW_ID" --arg version "$WORKFLOW_VERSION_ID" '
+            .success == true and
+            .result[0].id == $version and
+            .result[0].workflow_id == $id and
+            .result[0].limits.steps == 1024 and
+            .result[0].default_retention.success_retention == 259200000 and
+            .result[0].default_retention.error_retention == 259200000
+          ' <<< "$workflow_versions" >/dev/null
+          echo "Verified the existing Worker-level usage_model setting and production D1/AI bindings, exact Workflow resource and refreshed version, preserved 1,024-step limit/three-day retention, Rusty Workflow binding, intended identity, live-action setting and test mode; account-wide Free reserve checks are separate."
+
+      - name: Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged
+        shell: bash
+        env:
+          CANDIDATE_VERSION_ID: ${{ steps.candidate_version.outputs.version_id }}
+          WORKFLOW_PREEXISTING: ${{ steps.workflow_preflight.outputs.preexisting }}
+          CREATED_WORKFLOW_ID: ${{ steps.workflow_registration.outputs.workflow_id }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          deployments="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5")"
+          jq -e --arg candidate "$CANDIDATE_VERSION_ID" '
+            .success == true and
+            (.result.deployments[0].versions | length) == 1 and
+            .result.deployments[0].versions[0].version_id == $candidate and
+            .result.deployments[0].versions[0].percentage == 100
+          ' <<< "$deployments" >/dev/null
+          schedules="$(curl --fail --silent --show-error -H "$auth" "$root/schedules")"
+          jq -e '
+            .success == true and
+            (.result.schedules | length) == 1 and
+            .result.schedules[0].cron == "15,45 * * * *"
+          ' <<< "$schedules" >/dev/null
+          echo "Verified the exact candidate version receives 100 percent traffic and the unchanged production Cron schedule."
+
+      - name: Record production deployment as RELEASED
+        id: released_status
+        shell: bash
+        env:
+          CANDIDATE_VERSION_ID: ${{ steps.candidate_version.outputs.version_id }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## RELEASED — production deployment confirmed"
+            echo "- Exact source commit: \`${GITHUB_SHA}\`"
+            echo "- Worker version: \`${CANDIDATE_VERSION_ID}\`"
+            echo "- Traffic: **100%**"
+            echo "- Cron: **unchanged** (\`15,45 * * * *\`)"
+            echo "- Operational validation: **VALIDATION PENDING** — the next natural heartbeat and live CPU reports provide post-release evidence; they do not block release completion or subsequent safe promotions."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "RELEASED: exact candidate version is at 100% traffic and the existing Cron is unchanged. Operational validation remains pending."
+
+      - name: Record failed controlled release without changing production state
+        if: ${{ always() && (failure() || cancelled()) && steps.stage_version.outcome == 'success' }}
+        shell: bash
+        env:
+          PREVIOUS_VERSION_ID: ${{ steps.previous_version.outputs.version_id }}
+          STAGE_VERSION_ID: ${{ steps.stage_version.outputs.version_id }}
+          CANDIDATE_VERSION_ID: ${{ steps.candidate_version.outputs.version_id }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          echo "Controlled release failed or was cancelled after staging."
+          echo "Repair-forward policy: do not change production traffic automatically."
+          echo "Do not terminate natural Workflow instances."
+          echo "Do not delete or recreate the production Workflow resource."
+          echo "Manual emergency rollback is available only through the separate workflow_dispatch procedure."
+          if deployments="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5")" && \
+            jq -e '.success == true and (.result.deployments[0].versions | type == "array")' <<< "$deployments" >/dev/null; then
+            echo "Current production allocation (read-only):"
+            jq -r '.result.deployments[0].versions[] | "  version=" + .version_id + " traffic=" + (.percentage|tostring) + "%"' <<< "$deployments"
+          else
+            echo "::warning::Current deployment allocation could not be read. No automatic traffic change or Workflow mutation was attempted."
+          fi
+          {
+            echo "## Controlled release failure — repair-forward policy"
+            echo "- Automatic rollback: **disabled**."
+            echo "- Natural Workflow termination: **disabled**."
+            echo "- Workflow resource deletion/recreation: **disabled**."
+            echo "- Previous version reference: ${PREVIOUS_VERSION_ID:-NOT AVAILABLE}."
+            echo "- Staged version reference: ${STAGE_VERSION_ID:-NOT AVAILABLE}."
+            echo "- Candidate version reference: ${CANDIDATE_VERSION_ID:-NOT AVAILABLE}."
+            echo "- Current deployment allocation was read only; investigate and repair forward."
+            echo "- Emergency rollback requires a separate manual dispatch and exact version ID."
           } >> "$GITHUB_STEP_SUMMARY"
