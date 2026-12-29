@@ -1,3 +1,17 @@
+## 2026-12-29T02:57:30Z UTC — defer guarded release after genuine D1 Free-plan reserve exhaustion
+
+Controlled release #52436894103 passed owner/head authorization, exact-merge Source CI (2,569/2,569 offline tests, exact-SHA proof, reproducible build and isolated D1/KV checks), first-pass writing, offline CPU profile, immutable artifact, production/isolated dry-runs, and no-migration/no-production-D1-write checks. It stopped at the account-wide D1 reserve gate before any Worker version upload, staging, Workflow activation or traffic promotion.
+
+Cloudflare D1 Insights reported **4,796,986 rows read / 1,207 rows written** for the UTC day at 02:57:30Z. The unchanged protected working ceilings are strictly below 3,750,000 reads / 75,000 writes, preserving 1,250,000 reads / 25,000 writes against the Cloudflare Free daily limits of 5,000,000 reads / 100,000 writes. Read usage is 1,046,986 above the working ceiling and only 203,014 reads remain before the Free daily limit. This is genuine account-wide usage exhaustion, not a code or verifier defect.
+
+**DO NOT MERGE THIS MARKER BEFORE 2026-12-30T00:00:00Z UTC.** After the UTC daily reset, perform a fresh read-only account-wide D1 Insights and database-list check. Merge this marker only if fresh reads and writes are strictly below the same protected working ceilings and all required database/reserve checks pass. If not, defer again. The ordinary controlled release workflow must then independently repeat every exact-head, CI/writing, offline CPU, artifact/proof, reproducible-build, Cloudflare Free/D1, 96/96 natural Cron, current-version CPU, exact Workflow inventory/error, no-write/migration, idle, staging, binding, unchanged-Cron and 100%-traffic gate. No gate may be bypassed or relaxed.
+
+Production remains Worker v486 / version `78890946-bde9-4ce0-9c19-e8178c7ad3bc`, deployment `ae76da50-e082-4781-a5b7-69e089213583`, at 100% traffic; Cron remains `15,45 * * * *`. Run #52436894103 uploaded no candidate version and changed no production state.
+
+No reserve/plan/quota/resource-limit change, manual dispatch, synthetic/manual heartbeat, challenge replay, public Moltbook action, D1/KV write or migration, secret/model/permission change, Workflow/Cron mutation or automatic rollback is authorised. £0, Cloudflare Free, Gemma 4 26B, public-action caps and manual-only emergency rollback remain unchanged.
+
+---
+
 ## 2026-12-29T02:54:00Z — owner-merged controlled release trigger for bounded Workflow inventory snapshot reconciliation
 
 - PR #1574 was squash-merged at exact release commit `ed072a5d24fe0bcc6508d41c08bdea06e3cac300`; exact tested PR head `8047eff013f4f410e8a40b350a98b1fa1a9452df`. Exact-head Source CI/full offline suite, fast PR feedback, first-pass writing regression and offline CPU profile all passed.
