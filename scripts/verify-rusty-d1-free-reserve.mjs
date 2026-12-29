@@ -994,8 +994,17 @@ function readWorkflowStepCpu(groups, {
     .filter(id => verifiedHistoricalIds.has(id)));
   const measuredInstanceIds = new Set([...expectedInstanceIds]
     .filter(id => !verifiedHistoricalIds.has(id)));
-  requireCondition(measuredInstanceIds.size > 0,
-    'No successful natural Workflow instances remain for the post-activation CPU acceptance check.');
+  // Repair-forward exception: if every expected post-activation natural
+  // heartbeat is independently verified against the exact historical-error
+  // allowlist, there is no successful Workflow CPU sample to measure. Keep
+  // this evidence explicitly unavailable (never a CPU pass), while allowing
+  // the candidate that repairs the verified failures to reach guarded staging.
+  // Any unverified/missing instance still fails closed below.
+  const allExpectedInstancesAreVerifiedFailures =
+    measuredInstanceIds.size === 0 &&
+    historicalExpectedInstanceIds.size === expectedInstanceIds.size;
+  requireCondition(measuredInstanceIds.size > 0 || allExpectedInstancesAreVerifiedFailures,
+    'No successful natural Workflow instances remain and the missing samples are not fully explained by exact verified historical failures; CPU acceptance fails closed.');
   const instances = new Map();
   const failedEventTypes = new Set([
     'WORKFLOW_FAILURE', 'WORKFLOW_TERMINATED', 'ROLLBACK_START', 'ROLLBACK_FAILED',
@@ -1202,7 +1211,10 @@ function readWorkflowStepCpu(groups, {
     perStepCpuP95Ms,
     perStepCpuMaxMs,
     perStepCpuTargetMet,
-    perStepCpuEvidenceStatus
+    perStepCpuEvidenceStatus: allExpectedInstancesAreVerifiedFailures
+      ? 'unavailable-all-natural-instances-exact-verified-failures'
+      : perStepCpuEvidenceStatus,
+    workflowCpuEvidenceUnavailableDueToVerifiedFailures: allExpectedInstancesAreVerifiedFailures
   };
 }
 
