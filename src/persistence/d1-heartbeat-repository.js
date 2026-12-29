@@ -1932,9 +1932,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const value={...clone(ideaUse),id,cardId,postSlotKey:slot,theme,selectedAt,status:'reserved'};
       const existing=await get('idea_use',id);
       if (existing) { if(same(existing,value)) return clone(existing); throw new Error('idea use ID conflict'); }
-      const byCard=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=?','idea_use',cardId);
+      const byCard=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','idea_use',cardId);
       if(byCard) throw new Error('idea card already used');
-      const bySlot=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND tertiary_key=?','idea_use',slot);
+      const bySlot=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND tertiary_key=? LIMIT 1','idea_use',slot);
       if(bySlot) throw new Error('post slot already has an idea');
       await insert('idea_use',id,value,{secondaryKey:cardId,tertiaryKey:slot,createdAt:selectedAt});
       const saved=await get('idea_use',id);
@@ -1955,7 +1955,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         if(!Number.isFinite(metrics[key]) || metrics[key]<0) throw new RangeError('performance metrics must be non-negative numbers');
         clean[key]=metrics[key];
       }
-      const useRow=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=?','idea_use',cardId);
+      const useRow=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','idea_use',cardId);
       if(!useRow) throw new Error('idea use not found');
       const use=parse(useRow);
       const existing=await get('idea_performance',postId);
@@ -1983,7 +1983,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       for(const field of ['openingKey','structureKey','mechanismKey','premiseKey']) text(draft?.[field],`draft.${field}`);
       if(draft.status!=='ready') throw new TypeError('only a ready draft can be saved');
       if(draft.claimType!=='satire_or_opinion') throw new TypeError('draft claim type must be satire or opinion');
-      const bySlot=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=?','post_draft',slot);
+      const bySlot=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','post_draft',slot);
       if(bySlot) {
         const existing=parse(bySlot);
         if(existing.cardId===cardId && existing.text===body) return clone(existing);
@@ -1998,7 +1998,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async getPostDraftBySlot(postSlotKey) {
       const slot=text(postSlotKey,'postSlotKey');
-      const row=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=?','post_draft',slot);
+      const row=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','post_draft',slot);
       return clone(parse(row));
     },
     async listPostDraftHistory(limit=100) { return rows('post_draft','created_at DESC,record_id DESC',positive(limit,'limit',5000)); },
