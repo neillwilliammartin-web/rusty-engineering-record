@@ -6114,3 +6114,9 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - Remaining unbounded-by-row-count gaps are called out: qualifying public-comment history, 72-hour discussion-candidate eligibility and held recovery within open-job selection. No unsafe LIMIT or index change adopted.
 - Task 4 remains in progress; next audit community-budget aggregate/reservation plans and reconcile known scan trade-offs. No source/migration or production change.
 - Branch head 2c0a32fea581bc0c5fab8951a64cabff8ae0c916 is documentation-only after tested source d87fab052250348a6452cac398b9fbc02861aa33. PR #1587 remains draft/open/unmerged/undeployed.
+
+
+## 2026-12-29T23:05Z — due-job recovery query limit tightened
+
+- Corrected an over-fetch: when the fresh lane was underfilled, the recovery lane now receives only `requested limit - fresh row count`, not the full limit. The mixed-state test asserts the exact remaining capacity.
+- Source/test commits: `b42fa948eb45b9574530a33f600640a65e140dbf` / `e37d8aaac0f0339d381dd6071b0a1eae576c3329`. Await exact-head CI. This reduces avoidable query work without changing selected-result semantics. No live operation.
