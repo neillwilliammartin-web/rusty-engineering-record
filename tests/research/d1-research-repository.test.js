@@ -255,3 +255,38 @@ test('research discovery and due-work history windows use the kind/created compo
   }
   assert.match(candidatePlan, /created_at>\?/u);
 });
+
+
+test('Rusty self RSS context uses its narrow partial index and preserves cached ordering', async () => {
+  const db = createD1();
+  const insert = db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`);
+  const now = Date.parse('2026-12-29T22:00:00.000Z');
+  const expectedIds = [];
+  for (let index = 0; index < 2500; index += 1) {
+    const kind = index % 20 === 0 ? 'discussion-candidate' : 'rss-item';
+    const lane = index % 100 === 0 || index % 100 === 1 ? 'rusty_self' : 'external';
+    const id = `research-record-${index}`;
+    const createdAt = new Date(now - index * 1000).toISOString();
+    const record = { id, kind, lane, createdAt, publishedAt: createdAt, title: `record ${index}` };
+    await insert.bind(id, kind, lane, id, createdAt, createdAt, JSON.stringify(record)).run();
+    if (kind === 'rss-item' && lane === 'rusty_self') expectedIds.push(id);
+  }
+
+  const captured = captureQueries(db);
+  const repository = createD1ResearchRepository(db);
+  const records = await repository.listResearchRecords({ kind: 'rss-item', lane: 'rusty_self', limit: 10 });
+  assert.deepEqual(records.map(record => record.id), expectedIds.slice(0, 10));
+
+  const firstQueryCount = captured.queries.length;
+  const smaller = await repository.listResearchRecords({ kind: 'rss-item', lane: 'rusty_self', limit: 5 });
+  assert.deepEqual(smaller.map(record => record.id), expectedIds.slice(0, 5));
+  assert.equal(captured.queries.length, firstQueryCount, 'the existing in-memory top-N cache should serve a smaller repeat');
+
+  const query = captured.queries[0];
+  assert.match(query.sql, /INDEXED BY idx_rusty_research_rss_self_created/u);
+  const plan = await captured.explain(query);
+  assert.match(plan, /idx_rusty_research_rss_self_created/u);
+  assert.doesNotMatch(plan, /USE TEMP B-TREE FOR ORDER BY/u);
+});
