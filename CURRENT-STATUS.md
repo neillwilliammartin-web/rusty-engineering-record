@@ -6000,3 +6000,13 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - Exploratory discussion-candidate score-order expression-index test is recorded in `docs/evidence/2026-12-29-discussion-candidate-score-index-exploration.md`. It is a simplified query projection, not the full production eligibility/reordering path. The forced index helped a favourable fixture but gave little benefit when stale candidates had the highest scores; SQLite did not choose it automatically.
 - No score-order index or candidate selector source change proposed. The 72-hour candidate scan remains without a hard row-count ceiling.
 - PR #1587 remains draft/unmerged. Migration 0010 is included in the candidate and must be separately reviewed/authorised before any deployment; no live D1 migration, Cloudflare call or Worker deployment occurred.
+
+
+## 2026-12-29T22:48:00Z — deterministic due-job recovery starvation regression added
+
+- Added a repository-level test invoking the actual `listDueJobs(now, 4)` method with eight older same-priority held readback recoveries and two later same-priority fresh queued comments. Required output is fresh work first, then the first two recoveries.
+- Current SQL orders by priority/time/ID and applies LIMIT before the existing in-memory fresh-before-recovery comparator. Source analysis predicts the baseline returns four recoveries and omits both fresh jobs. The new test has not yet been executed by a confirmed CI run; no pass is claimed.
+- Evidence: `docs/evidence/2026-12-29-due-job-recovery-starvation-regression.md`.
+- Bounded fix candidates are SQL recovery-aware ordering (likely temporary sort) and two bounded lanes (duplicate eligibility scan/query work). Fixed over-fetch is not a correctness guarantee. No source or migration change adopted.
+- Preserve all GET-only recovery identity/submission/outcome predicates and freshness gates. Next: run the regression, then benchmark both bounded candidates on exact captured SQL/parameters and dense/sparse/recovery-heavy fixtures. Reject unbounded or materially more expensive designs.
+- PR #1587 remains draft, open, unmerged and undeployed. No Cloudflare/D1/KV, Worker/Workflow, production or public Moltbook operation.
