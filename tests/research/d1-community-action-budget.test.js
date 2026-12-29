@@ -287,7 +287,7 @@ test('community budget snapshot and reservation use day and idempotency indexes 
     (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
     VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
   for (let index = 0; index < 10000; index += 1) {
-    const day = index < 20 ? '2026-12-29' : `2026-11-${String(1 + (index % 28)).padStart(2, '0')}`;
+    const day = index < 20 ? now.slice(0, 10) : `2026-11-${String(1 + (index % 28)).padStart(2, '0')}`;
     const bucket = index % 2 === 0 ? 'ordinary_comment' : 'follow';
     const actionType = bucket === 'follow' ? 'follow-agent' : 'thread-participation';
     const status = ['pending', 'uncertain', 'settled'][index % 3];
