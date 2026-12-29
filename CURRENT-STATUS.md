@@ -1,3 +1,16 @@
+## 2026-12-29T03:16:05.121Z UTC — OWNER DIRECTIVE: deployments independent of Rusty's live D1 allowance
+
+**Current release rule:** the deployment process must be available whenever the owner requests a release. Do not defer releases until midnight and do not use Rusty's daily D1 rows-read/rows-written totals as a deployment gate.
+
+- Rusty's Cloudflare Free D1 row allowance is reserved exclusively for genuine live Moltbook work. The controlled release workflow must not call D1 Insights/database-usage endpoints, list D1 databases for a daily reserve calculation, or invoke the D1 daily usage verifier.
+- The controlled release still makes the Cloudflare control-plane calls necessary to deploy and independently verify the exact Worker version. Keep the separate non-D1 Free-resource/CPU safeguards, exact-source checks, immutable artifact/build, Workflow inventory and error reconciliation, natural Cron evidence, no-D1-write/no-migration checks, idle guard, serialized promotion, staging/binding verification, unchanged Cron, final 100% traffic verification and manual-only emergency rollback.
+- No D1 allowance, threshold, quota, plan, schema, permission, model, public-action cap or safety gate is raised or weakened. Release does not perform D1 row reads/writes or migrations.
+- This owner directive explicitly supersedes the earlier candidate text that required waiting for the 2026-12-30 UTC reset and required a D1 usage preflight. Those instructions are no longer current.
+- The stale-run action_owners/action_intent optimisation remains a separate runtime repair. Offline SQLite query-plan and semantic regressions are not proof of a 24-hour production saving. Only genuine natural activity after an owner-approved deployment can establish the real daily read rate.
+- No Cloudflare call, Worker upload, staging, deployment, D1/KV write, migration, synthetic heartbeat, challenge replay or public Moltbook action was performed for this source/documentation correction.
+
+---
+
 ## 2026-12-29T03:14:10Z — CLEAN-CANDIDATE AUDIT: preserve D1 reserve gate and isolate stale-run SQL repair
 
 - The account-wide D1 reserve failure and read-only usage evidence remain as recorded below: 4,796,986 rows read / 1,207 written in the 00:00–02:57:30Z window, above the unchanged 3,750,000 / 75,000 protected working ceilings. Do not merge or deploy before 2026-12-30T00:00:00Z UTC. After the natural reset, require fresh read-only account-wide D1 Insights and database inventory evidence below both ceilings; otherwise defer.
