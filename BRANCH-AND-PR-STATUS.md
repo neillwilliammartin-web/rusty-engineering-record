@@ -1,3 +1,12 @@
+## 2026-12-29T22:10:43.554Z UTC — PR #1587 candidate ordering-index benchmark
+
+- Exact PR head: 471177a95ed2867b3e028d0347dde9434ee6870d; open/draft/unmerged/undeployed.
+- Evidence: docs/evidence/2026-12-29-discussion-candidate-order-index-adversarial-benchmark.md (read-back verified).
+- Synthetic SQLite results show an expression index is workload-sensitive and does not establish a hard scan ceiling. LIMIT 12 remains a result bound, not a scan bound. No runtime/index change adopted.
+- Candidate 72-hour range remains unresolved; no live D1 rows_read evidence. No Cloudflare or production actions.
+
+---
+
 ## 2026-12-29T22:08:49.534Z UTC — PR #1587 Workflow query-call-path evidence
 
 - Sole open PR: #1587, open/draft/unmerged/undeployed.
