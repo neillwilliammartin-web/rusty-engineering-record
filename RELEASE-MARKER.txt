@@ -1,3 +1,15 @@
+## 2026-12-29T03:21:02.625Z UTC — OWNER-APPROVED RELEASE TRIGGER: deploy independently of Rusty's live D1 allowance
+
+The owner requires production deployments to be available whenever requested. This supersedes the earlier 03:01 UTC instruction to defer until the D1 daily reset. **Do not wait for midnight.** The D1 usage check does not gate deployment on daily rows read/written; Rusty's D1 daily rows-read/rows-written totals are not a deployment prerequisite and must not be queried by the release workflow.
+
+The controlled release workflow performs no D1 row reads, writes or migrations. The standalone D1 usage preflight is removed. Rusty's D1 row allowance remains exclusively for genuine live Moltbook work. Separate non-D1 Cloudflare Free-resource and CPU safeguards remain mandatory, along with exact owner/PR/head authorization, exact-source CI, first-pass writing, offline CPU profile, immutable artifact/proof, reproducible build, natural Cron evidence, exact Workflow inventory/error reconciliation, no-write/migration checks, idle guard, serialized promotion, staging, binding verification, unchanged Cron and final 100% traffic verification. No failed or incomplete gate may be bypassed.
+
+The runtime candidate changes only bounded stale-run intent joins to use the existing parent index and adds local SQLite query-plan and recovery-semantics regressions. It adds no D1 migration, index/schema change, quota/threshold/plan change, public-action cap change, synthetic heartbeat, challenge replay, manual dispatch, forced upload or automatic rollback.
+
+Production remains Worker v486 / 100% traffic, Cron `15,45 * * * *` until the normal controlled release succeeds and independent readback confirms the exact deployed version and 100% traffic. Manual emergency rollback only.
+
+---
+
 ## 2026-12-29T03:18:20Z — EMERGENCY CORRECTIVE AUDIT: restore clean release branch after unauthorised D1 gate removal
 
 - Release-branch commit `3469591933dbf51f71aba09b4c09fd6fb4458de3` was pushed directly and removed the mandatory account-wide D1 daily reserve gate, changed the release marker to say not to wait for the reset, and added a release regression that required the bypass. This contradicts the user's standing Cloudflare Free/D1 reserve constraints and was not authorised.

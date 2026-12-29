@@ -23,6 +23,10 @@ const releaseWorkflow = readFileSync(
   new URL('../.github/workflows/deploy-live-release.yml', import.meta.url),
   'utf8'
 );
+const releaseMarker = readFileSync(
+  new URL('../RELEASE-MARKER.txt', import.meta.url),
+  'utf8'
+);
 const manualRollbackWorkflow = readFileSync(
   new URL('../.github/workflows/rusty-manual-emergency-rollback.yml', import.meta.url),
   'utf8'
@@ -131,14 +135,34 @@ test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workfl
   assert.ok(verifyTraffic < released);
 });
 
-test('account-wide Cloudflare Free reserve is checked before staging and release status follows traffic verification', () => {
-  const accountReserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
+test('D1 daily row allowance is not a deployment gate; remaining Free reserves and CPU are checked before staging', () => {
+  const accountReserve = stepIndex('Verify remaining non-D1 Cloudflare Free reserves and current-production-version CPU');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
   const verifyTraffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const released = stepIndex('Record production deployment as RELEASED');
 
-  assert.ok(accountReserve < uploadStage, 'account-wide Free reserve must pass before any staged version is uploaded');
+  assert.ok(accountReserve < uploadStage, 'remaining Free-plan and CPU checks must pass before staging');
   assert.match(releaseWorkflow.slice(accountReserve, uploadStage), /verify-rusty-cloudflare-free-reserve\.mjs/);
+  assert.doesNotMatch(releaseWorkflow, /\/d1\/insights|\/d1\/database|node scripts\/verify-rusty-d1-free-reserve\.mjs/u,
+    'deployment must not query or gate on Rusty\'s live D1 row allowance');
+  assert.match(releaseWorkflow, /No production D1 row reads, writes or migrations are performed by release/u);
+  const reserveFunctionStart = d1ReserveCli.indexOf('export async function runCloudflareFreeReserveCheck(');
+  const reserveFunctionEnd = d1ReserveCli.indexOf(
+    String.fromCharCode(10) + "if (process.argv[1]?.endsWith('verify-rusty-d1-free-reserve.mjs'))",
+    reserveFunctionStart
+  );
+  assert.ok(reserveFunctionStart >= 0 && reserveFunctionEnd > reserveFunctionStart,
+    'the remaining account-wide Free reserve function must be isolated for review');
+  const nonD1ReserveFunction = d1ReserveCli.slice(reserveFunctionStart, reserveFunctionEnd);
+  for (const forbidden of ['/d1/insights', '/d1/database', 'rows_read', 'rows_written']) {
+    assert.equal(nonD1ReserveFunction.includes(forbidden), false,
+      'release-time non-D1 reserve checks must not inspect ' + forbidden);
+  }
+  const analyticsQueryStart = d1ReserveCli.indexOf('const ACCOUNT_ANALYTICS_QUERY = `');
+  const analyticsQueryEnd = d1ReserveCli.indexOf('`;', analyticsQueryStart);
+  assert.ok(analyticsQueryStart >= 0 && analyticsQueryEnd > analyticsQueryStart);
+  assert.doesNotMatch(d1ReserveCli.slice(analyticsQueryStart, analyticsQueryEnd), /d1|database|rows_read|rows_written/iu,
+    'release account analytics must remain limited to non-D1 resources');
   assert.ok(verifyTraffic < released, 'RELEASED is recorded only after 100% traffic and Cron readback');
   assert.equal(releaseWorkflow.includes('post-release-monitor:'), false,
     'normal natural-heartbeat reports are the monitor; do not create a separate observer job');
@@ -153,7 +177,7 @@ test('account-wide Cloudflare Free reserve is checked before staging and release
 });
 
 test('allows repair-forward release when current-version CPU is explicitly pending before the first natural slot', () => {
-  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
+  const reserve = stepIndex('Verify remaining non-D1 Cloudflare Free reserves and current-production-version CPU');
   const upload = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
   const reserveBlock = releaseWorkflow.slice(reserve, upload);
 
@@ -490,7 +514,7 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
 
 
 test('pre-deployment reserve check does not treat Workflow resource creation as activation', () => {
-  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
+  const reserve = stepIndex('Verify remaining non-D1 Cloudflare Free reserves and current-production-version CPU');
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
   const traffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const released = stepIndex('Record production deployment as RELEASED');
@@ -510,7 +534,7 @@ test('pre-deployment reserve check does not treat Workflow resource creation as 
 });
 
 test('current production CPU gate uses the latest deployment and rejects split traffic', () => {
-  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
+  const reserve = stepIndex('Verify remaining non-D1 Cloudflare Free reserves and current-production-version CPU');
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
   const block = releaseWorkflow.slice(reserve, authorised);
 
@@ -654,4 +678,14 @@ test('final Workflow inventory jq filter parses and rejects active instances', (
   const rejected = evaluate(active);
   assert.notEqual(rejected.status, 0,
     'a Workflow with an active instance must fail the release gate');
+});
+
+
+test("current release marker confirms deployment independence from Rusty's live D1 allowance", () => {
+  const currentMarker = releaseMarker.split('\n---\n', 1)[0];
+  assert.match(currentMarker, /supersedes the earlier 03:01 UTC instruction to defer until the D1 daily reset/u);
+  assert.match(currentMarker, /Do not wait for midnight/u);
+  assert.ok(currentMarker.includes('does not gate deployment on daily rows read/written'));
+  assert.match(currentMarker, /D1 row allowance remains exclusively for genuine live Moltbook work/u);
+  assert.doesNotMatch(currentMarker, /DO NOT MERGE BEFORE/u);
 });
