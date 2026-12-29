@@ -37,3 +37,10 @@ No source or migration change was made. No GET-only recovery predicate, identity
 - Reject any candidate that weakens exact identity or GET-only recovery, introduces unbounded scans, or materially increases database work without an evidenced benefit.
 
 No Cloudflare, D1, KV, Worker, Workflow, production or public Moltbook operation occurred.
+
+
+## 2026-12-29T22:50:00Z UTC — first CI execution and fixture correction
+
+The first latest-head Source CI full-suite execution reported 2,607 passed and one failed. The new regression failed during fixture setup in createJob: the generated held-job hour was malformed as T001:00. The test did not reach listDueJobs, so this run provides no observed baseline result for the starvation hypothesis.
+
+Corrected the generated hour to use the two-digit hour directly (for example, T01:00) in commit cbf924de272f08ecdd10855b2f781e9dbd318971. The corrected test has not yet been executed. The earlier statement that a confirmed CI execution would establish the baseline failure remains pending.
