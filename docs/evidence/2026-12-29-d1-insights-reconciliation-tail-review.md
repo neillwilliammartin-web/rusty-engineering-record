@@ -69,3 +69,15 @@ Until Options 1 or 2 are proven, account-wide available capacity is **unknown**.
 **Phase 2 remains blocked in fail-closed design mode.** The correct authoritative reconciliation source is identified, but its reporting tail has no documented maximum and the complete set of account consumers is not proven. No governor implementation, D1 migration, Cloudflare call, Worker/Workflow operation, deployment or public Moltbook action is justified.
 
 This is a design/evidence conclusion, not a claim that Rusty has used any particular amount of D1 today.
+
+
+## Repository integration check — 2026-12-29T23:23:00Z UTC
+
+A read-only repository check distinguishes the public API capability from what the current release code actually does:
+
+- `scripts/verify-rusty-d1-free-reserve.mjs` contains a pure `evaluateD1FreeReserve({ databaseList, usage, since, until })` function and a CLI that reads two supplied JSON files. It validates the response window, counts all returned database rows, requires both known Rusty database IDs in the separate database inventory, and fails closed when values or result completeness are missing. It does **not** fetch Cloudflare data itself.
+- `scripts/verify-rusty-cloudflare-free-reserve.mjs` invokes the Cloudflare reserve checker for Workers/AI/Workflow analytics. The inspected D1-free-reserve implementation's network path calls the GraphQL analytics endpoint for those non-D1 metrics; it does not call `/d1/insights/databases`.
+- Workflow inventory shows the D1 evaluator is explicitly excluded from the live deployment asset bundle and is referenced by the offline CPU-profile workflow only. No current scheduled heartbeat or normal release workflow was found to fetch the D1 database-usage endpoint and pass its result into the evaluator.
+- Therefore the evaluator is a useful offline acceptance component, not an existing live account-wide D1 watermark feed. It must not be described as already supplying current usage to the governor.
+
+This narrows the Phase 2 integration question: the account-wide endpoint and a strict evaluator exist as separate pieces, but no authorised live data path connects them. Do not wire a new poller or call the endpoint as part of this continuation. A separate approved design would need to choose a safe operational refresh process, account analytics permission, exact time-window/watermark persistence, and fail-closed treatment of the delayed tail without introducing a per-heartbeat request.
