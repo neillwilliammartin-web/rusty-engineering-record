@@ -1,3 +1,13 @@
+## 2026-12-29T00:10:15.792Z UTC — post-fix audit: safely isolated pending actions no longer block independent work
+
+- Source selector fix committed as `c1eec5787174b93240d8ae5ed55037940b0a0f9c`; regression test committed as `e415d4ba72c1703ead2a20126997bcdcee8e7ef4`, following pre-fix audits `737f350b4b972dd0ec9ab92c4c0be7b807bd917d` and `fdb104064a09f05ecabd9af9228879e07bd5d66a`.
+- When all pending submissions are safely isolatable, the permitted-kind set now includes the normal public action kinds. The existing per-profile allowlist remains authoritative: Profile A can continue posts, comments, replies and follows; Profile B remains comments/replies only.
+- Removed the same-heartbeat-continuation-only condition from deferring a pending GET-only recovery when independent due work exists. This now applies on fresh natural heartbeats as well as continuations. Exact pending action IDs remain excluded, and the saved action is not resubmitted. The 30-minute interval remains only a bounded GET-only revisit cadence, not a work cooldown.
+- Updated the quarantined-post regression to age the accepted pending readback by 31 minutes with no continuation lease, then assert an independent Profile A post, follow, notification reply and ordinary comment all reach the runner while the original action is excluded.
+- No public write, live heartbeat, challenge, production Worker/Workflow/Cron, D1/KV, secret, model, budget, merge or deployment performed. Exact-head validation is required next.
+
+---
+
 ## 2026-12-29T00:09:45.098Z UTC — pre-fix audit: recovery-first gate also blocks fresh-heartbeat work
 
 - Current PR #1552 head before this change: `135cb01f9aa334cdf5e8b10cdf7cf332e8df9846`.
