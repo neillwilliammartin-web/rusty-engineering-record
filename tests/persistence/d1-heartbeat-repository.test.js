@@ -121,7 +121,7 @@ test('due job query uses the existing composite due index with a realistic histo
     VALUES ('job',?, 'queued', ?, ?, NULL, ?, ?, ?)`);
   for (let index = 0; index < 2500; index += 1) {
     const scheduledAt = new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 1000).toISOString();
-    const record = job(`due-fixture-${index}`, 'ordinary-comment', index % 3);
+    const record = job(`due-fixture-${index}`, 'ordinary-comment', 1 + index % 3);
     insertJob.run(record.id, record.priority, scheduledAt, scheduledAt, scheduledAt, JSON.stringify(record));
   }
   const statements = [];
