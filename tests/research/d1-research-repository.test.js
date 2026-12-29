@@ -257,6 +257,63 @@ test('research discovery and due-work history windows use the kind/created compo
 });
 
 
+test('high-volume discussion candidate selection uses the indexed freshness range and keeps source-time eligibility', async () => {
+  const db = createD1();
+  const insert = db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`);
+  const now = '2026-12-29T22:00:00.000Z';
+  const createdAt = '2026-12-29T21:00:00.000Z';
+  const expectedId = 'candidate-fresh-999';
+
+  for (let index = 0; index < 3000; index += 1) {
+    const id = `candidate-stale-${index}`;
+    const payload = {
+      id, status: 'ready', score: 10000 + index, submolt: 'general',
+      sourceCreatedAt: '2026-12-20T00:00:00.000Z',
+      firstDiscoveredAt: '2026-12-20T00:00:00.000Z',
+      createdAt, terminalSkip: false, draftQaAttemptCount: 0,
+      draftAttemptCount: 0, nextAttemptAt: null, skipUntil: null
+    };
+    await insert.bind(id, 'discussion-candidate', 'moltbook', id, createdAt, createdAt,
+      JSON.stringify(payload)).run();
+  }
+  for (let index = 0; index < 1000; index += 1) {
+    const id = `candidate-fresh-${index}`;
+    const payload = {
+      id, status: 'ready', score: index, submolt: 'general',
+      sourceCreatedAt: '2026-12-29T20:00:00.000Z',
+      firstDiscoveredAt: '2026-12-29T20:00:00.000Z',
+      createdAt, terminalSkip: false, draftQaAttemptCount: 0,
+      draftAttemptCount: 0, nextAttemptAt: null, skipUntil: null
+    };
+    await insert.bind(id, 'discussion-candidate', 'moltbook', id, createdAt, createdAt,
+      JSON.stringify(payload)).run();
+  }
+  for (let index = 0; index < 1000; index += 1) {
+    const id = `unrelated-research-${index}`;
+    await insert.bind(id, 'rss-item', 'external', id, createdAt, createdAt,
+      JSON.stringify({ id, title: 'unrelated' })).run();
+  }
+
+  const captured = captureQueries(db);
+  const repository = createD1ResearchRepository(db);
+  const selected = await repository.getNextDiscussionCandidateWorkUnit({
+    now, maxAgeHours: 72, completedWorkUnitKeys: []
+  });
+  assert.equal(selected.id, expectedId,
+    'high-scoring rows with stale source timestamps must not outrank eligible fresh candidates');
+
+  const query = captured.queries.find(item =>
+    item.sql.includes("kind = 'discussion-candidate'") && item.sql.includes('created_at >= ?'));
+  assert.ok(query, 'candidate selection should use its indexed creation-time freshness range');
+  assert.equal(query.values.at(-1), 1, 'without community history only one candidate is returned');
+  const plan = await captured.explain(query);
+  assert.match(plan, /idx_rusty_research_kind_created_id/u);
+  assert.match(plan, /created_at>\?/u);
+  assert.doesNotMatch(plan, /SCAN rusty_research_records(?! USING INDEX)/u);
+});
+
 test('Rusty self RSS context uses its narrow partial index and preserves cached ordering', async () => {
   const db = createD1();
   const insert = db.prepare(`INSERT INTO rusty_research_records
