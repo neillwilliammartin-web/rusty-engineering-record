@@ -1,3 +1,13 @@
+## 2026-12-29T00:00:57.985Z UTC — pre-fix audit: visible badge-pending actions miscounted as missing public readback
+
+- PR #1552 exact head before this change: `321913fb7e57b7c3c085e6f73d96bd0c162439d6`. CPU profile run `52412996712` isolated 120 heartbeat-reporting tests; 115 passed and 5 failed.
+- All five failures share one incorrect metric definition: `commentActionsNotVerified` must count attempted comment actions without exact public listing evidence, not actions that are publicly visible but lack the optional green badge. Exact public visibility is independently counted by `commentActionsVisible`/`commentsConfirmed`; badge quality is represented by `commentsVerified` and `visibleButUnverifiedActions`.
+- Evidence: failing assertions at `tests/unit/heartbeat-reporting.test.js:1099, 1403, 1593, 1997, 3090` all expected `commentActionsNotVerified` to be zero for exact-publicly-listed actions, while badge-pending diagnostics remain separately available. The broad `notVerified` predicate counted badge-pending visible actions and inflated this missing-public-readback metric.
+- Correct only the predicate to exclude actions already reconciled as publicly visible, and restore the warning to trigger only when exact public listing evidence is absent. Do not alter exact public listing requirements, badge counters, publication outcome, challenge policy, recovery or capacity controls.
+- Source CI and fast feedback for this candidate are still running. No production Worker/Workflow/Cron, D1/KV, Moltbook public content, secrets, model, budgets, live heartbeat, challenge, merge or deployment changed.
+
+---
+
 ## 2026-12-29T00:00:46.652Z UTC — pre-change audit: reporting tests after badge metric separation
 
 - Offline CPU profile run `52412996712` on source head `f1ac733955e3880d1f59d3bb4abc7371f1e28786` failed five assertions in `tests/unit/heartbeat-reporting.test.js`; these all concern the revised meaning of `commentActionsNotVerified`, not public publication or challenge submission.
