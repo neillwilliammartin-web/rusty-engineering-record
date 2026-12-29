@@ -921,7 +921,7 @@ export function createScheduledHandler({
           preflight: false
         });
       }
-      return { ...last, stepBatch: batch, steps: [] };
+      return { ...last, d1Usage: preflightD1UsageMeter.snapshot(), stepBatch: batch, steps: [] };
     }
     if (!runtime || typeof runtime.runScheduledStep !== 'function') {
       const error = new TypeError('runtime must expose runScheduledStep');
@@ -946,7 +946,7 @@ export function createScheduledHandler({
           errorDescription: last.errorDescription, heartbeatId: null
         });
       }
-      return { ...last, stepBatch: batch, steps: [] };
+      return { ...last, d1Usage: preflightD1UsageMeter.snapshot(), stepBatch: batch, steps: [] };
     }
 
     const steps = [];
