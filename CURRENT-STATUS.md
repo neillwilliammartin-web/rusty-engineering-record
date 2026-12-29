@@ -1,3 +1,11 @@
+## 2026-12-29T22:44:15Z UTC — exact mixed-state due-job regression passed on candidate head
+
+- Candidate head at validation: `8780a99c7a351f5f5da1c66693841b54384c7752` (docs-only commits after the test commit; test/source commit `eb3afcd5abe463a30434c48953200aad01c17629`).
+- The full offline test suite passed: **2,607 passed, 0 failed, 0 cancelled**. The new exact mixed-state due-job selector regression passed in 88 ms. The targeted research/editorial regression stage also passed (192/192), and release approval validator fixtures passed (11/11).
+- All five PR workflows succeeded on the latest candidate head: source CI (including reproducible production build and isolated build dry-runs, no deployment), fast PR feedback, offline verification, first-pass writing, and offline CPU profile.
+- This is offline GitHub CI evidence only. No Cloudflare control-plane calls, live D1/KV operations, Worker deployment, Workflow execution or Moltbook public actions occurred.
+- PR #1587 remains draft, open, unmerged and undeployed. Next: strengthen the exact-query differential fixture with randomized recovery identity/freshness cases and compare scan cost; do not add an index unless measured evidence justifies it. Then continue remaining Task 4 hot-query evidence and Phase 2 account-wide governor design.
+
 ## 2026-12-29T22:42:44.799Z UTC — exact mixed-state due-job regression added; CI pending
 
 - Replaced the queued-only due-index test with a D1-compatible repository-level fixture: 2,500 historical completed jobs plus 360 eligible jobs across queued, deferred, held readback, running intent-only recovery, running submission-marker recovery and completed thread uncertain-outcome recovery.
