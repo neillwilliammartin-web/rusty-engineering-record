@@ -1,3 +1,14 @@
+# Current snapshot — 2026-12-29T22:26:40Z
+
+- PR #1587 remains open, draft, unmerged and undeployed.
+- Candidate patch now targets the narrow Rusty-owned RSS context query: existing kind/created index scans RSS history then filters lane; a dedicated partial index reduced synthetic SQLite work by about 98.5% for sparse matches and from about 200,030 to 10 steps when no matching rows existed. Exact output/order preserved.
+- Added migration 0010, a literal-indexed query special case only for `rss-item` + `rusty_self`, and a D1-compatible test for query plan, ordering and cache reuse. Exact-head CI is in progress; no checks are yet claimed passed for this patch.
+- No live D1 migration or production deployment. The migration must be authorised and applied before any Worker code referencing the index is deployed.
+- The open-job branch-split idea remains unadopted due partial-index parameter compatibility and synthetic write/storage cost. Discussion-candidate scan bound remains unresolved; Phase 2 daily governor remains incomplete; second account D1 remains unmeasured.
+- No Cloudflare/D1/KV operations, synthetic heartbeat, manual Workflow trigger or public Moltbook action occurred.
+
+---
+
 # Current snapshot — 2026-12-29T22:25:50Z
 
 - PR #1587 remains the single open, draft, unmerged and undeployed candidate.
