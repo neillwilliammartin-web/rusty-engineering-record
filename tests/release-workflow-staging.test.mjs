@@ -131,14 +131,17 @@ test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workfl
   assert.ok(verifyTraffic < released);
 });
 
-test('account-wide Cloudflare Free reserve is checked before staging and release status follows traffic verification', () => {
-  const accountReserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
+test('D1 daily row allowance is not a deployment gate; remaining Free reserves and CPU are checked before staging', () => {
+  const accountReserve = stepIndex('Verify remaining Cloudflare Free reserves and current-production-version CPU');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
   const verifyTraffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const released = stepIndex('Record production deployment as RELEASED');
 
-  assert.ok(accountReserve < uploadStage, 'account-wide Free reserve must pass before any staged version is uploaded');
+  assert.ok(accountReserve < uploadStage, 'remaining Free-plan and CPU checks must pass before staging');
   assert.match(releaseWorkflow.slice(accountReserve, uploadStage), /verify-rusty-cloudflare-free-reserve\.mjs/);
+  assert.doesNotMatch(releaseWorkflow, /\/d1\/insights|\/d1\/database|node scripts\/verify-rusty-d1-free-reserve\.mjs/u,
+    'deployment must not query or gate on Rusty\'s live D1 row allowance');
+  assert.match(releaseWorkflow, /No production D1 row reads, writes or migrations are performed by release/u);
   assert.ok(verifyTraffic < released, 'RELEASED is recorded only after 100% traffic and Cron readback');
   assert.equal(releaseWorkflow.includes('post-release-monitor:'), false,
     'normal natural-heartbeat reports are the monitor; do not create a separate observer job');
@@ -153,7 +156,7 @@ test('account-wide Cloudflare Free reserve is checked before staging and release
 });
 
 test('allows repair-forward release when current-version CPU is explicitly pending before the first natural slot', () => {
-  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
+  const reserve = stepIndex('Verify remaining Cloudflare Free reserves and current-production-version CPU');
   const upload = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
   const reserveBlock = releaseWorkflow.slice(reserve, upload);
 
@@ -490,7 +493,7 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
 
 
 test('pre-deployment reserve check does not treat Workflow resource creation as activation', () => {
-  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
+  const reserve = stepIndex('Verify remaining Cloudflare Free reserves and current-production-version CPU');
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
   const traffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const released = stepIndex('Record production deployment as RELEASED');
@@ -510,7 +513,7 @@ test('pre-deployment reserve check does not treat Workflow resource creation as 
 });
 
 test('current production CPU gate uses the latest deployment and rejects split traffic', () => {
-  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and current-production-version CPU');
+  const reserve = stepIndex('Verify remaining Cloudflare Free reserves and current-production-version CPU');
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
   const block = releaseWorkflow.slice(reserve, authorised);
 
