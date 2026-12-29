@@ -1,3 +1,15 @@
+## 2026-12-29T03:34:12.272Z — RELEASE PREFLIGHT FIX: reserve diagnostics must not corrupt JSON stdout
+
+- Controlled release run `#779` passed owner authorization, exact source CI, first-pass writing, immutable artifact/proof, reproducible build, configuration dry-runs and D1 no-write/no-migration checks.
+- It stopped at the separate non-D1 reserve/CPU check because seven `console.info` diagnostics from `scripts/verify-rusty-d1-free-reserve.mjs` were written to stdout before the JSON report; `jq` then failed with `Invalid numeric literal`.
+- The report values included scheduled Cron CPU p95/max 5.181 ms, estimated Workers AI neurons remaining 9,990.5, Worker requests remaining 99,979, and projected Workflow steps 2,352 / 3,000. The preflight did not complete, so these are not recorded as a successful reserve pass.
+- The release stopped before any Worker version upload, staging, Workflow mutation or production promotion. All later upload/promote steps were skipped. Production remains Worker v486 / 100%, Cron `15,45 * * * *`.
+- Changed all seven diagnostic calls to `console.error` so they go to stderr while the verifier's machine-readable JSON remains the only stdout output. Added an offline regression checking no `console.info` or `console.log` calls remain and the CLI uses stdout for JSON / stderr for errors.
+- No D1 usage endpoint or row operation is reintroduced. No Cloudflare calls, D1/KV operations, live Worker tests, synthetic heartbeats, challenge replays or public Moltbook actions were performed for this fix.
+- The current release marker authorizes an immediate normal guarded retry. No deployment gate or reserve criterion is bypassed or weakened.
+
+---
+
 ## 2026-12-29T03:32:50.666Z UTC — TEST HARDENING: use literal output-channel assertions
 
 - Simplified the stdout/stderr regression to use exact string checks rather than escaped regular-expression literals. This avoids a second test-only escaping failure while preserving the actual contract: no console.info/log output from the helper, diagnostics use console.error, the CLI writes JSON to stdout and failures to stderr.
