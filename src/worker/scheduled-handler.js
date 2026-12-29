@@ -1,5 +1,6 @@
 import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
 import { ERROR_CODE_CATALOGUE, safeErrorSourceCodeFromError, safeErrorSourceFrameFromError } from '../application/error-catalogue.js';
+import { createD1UsageMeter } from '../persistence/d1-usage-meter.js';
 
 export const OFFICIAL_CRON = '15,45 * * * *';
 
@@ -246,7 +247,7 @@ function validateController(controller) {
   return controller.scheduledTime;
 }
 
-function createScheduledWorkflowPayload(controller, scheduledTime) {
+function createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Usage = null) {
   if (controller?.cron !== OFFICIAL_CRON) throw new TypeError('Workflow launcher Cron does not match the approved natural schedule');
   const scheduledDate = new Date(scheduledTime);
   const minute = scheduledDate.getUTCMinutes();
@@ -258,7 +259,13 @@ function createScheduledWorkflowPayload(controller, scheduledTime) {
   // jitter, in the Workflow ID and saved heartbeat timestamp.
   const scheduledAt = new Date(Math.floor(scheduledDate.getTime() / 60_000) * 60_000).toISOString();
   const heartbeatId = 'rusty-online-' + scheduledAt.replace(/[-:.TZ]/gu, '');
-  return Object.freeze({ heartbeatId, scheduledAt, workProfile: minute === 15 ? 'a' : 'b' });
+  return Object.freeze({
+    heartbeatId,
+    scheduledAt,
+    workProfile: minute === 15 ? 'a' : 'b',
+    ...(preflightD1Usage && typeof preflightD1Usage === 'object'
+      ? { preflightD1Usage } : {})
+  });
 }
 
 function isExistingWorkflowInstanceError(error) {
@@ -283,7 +290,7 @@ function scheduledWorkflowResult({ payload, instance, duplicate, workflowStatus 
   };
 }
 
-async function startScheduledWorkflow({ controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs }) {
+async function startScheduledWorkflow({ controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs, preflightD1Usage }) {
   const binding = env?.RUSTY_RESEARCH_WORKFLOW;
   if (!binding || typeof binding.create !== 'function' || typeof binding.get !== 'function') {
     const details = recordScheduledError(logger,
@@ -293,7 +300,7 @@ async function startScheduledWorkflow({ controller, env, scheduledTime, logger, 
   }
   let payload;
   try {
-    payload = createScheduledWorkflowPayload(controller, scheduledTime);
+    payload = createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Usage);
   } catch (error) {
     const details = recordScheduledError(logger, error, 'workflow-schedule');
     return failedWakeResult(details, 'workflow-schedule-invalid');
@@ -776,11 +783,13 @@ export function createScheduledHandler({
       throw error;
     }
 
+    const preflightD1UsageMeter = createD1UsageMeter();
     if (preflight) {
       let early = null;
       try {
-        early = await preflight({ env, controller, scheduledTime, maxStepsPerCron, publicWriteGapMs });
+        early = await preflight({ env, controller, scheduledTime, maxStepsPerCron, publicWriteGapMs, d1UsageMeter: preflightD1UsageMeter });
       } catch (error) {
+        if (preflightD1UsageMeter.snapshot().queryCount === 0) preflightD1UsageMeter.recordUnknown();
         // A D1 daily row-read limit is a real resource lock, not a failed
         // optimisation. Do not construct the runtime after error 7500.
         if (getD1DailyResource(error)) {
@@ -826,19 +835,27 @@ export function createScheduledHandler({
             preflight: true
           });
         }
-        return { ...last, preflight: true, stepBatch: batch, steps: [] };
+        return { ...last, preflight: true, d1Usage: preflightD1UsageMeter.snapshot(), stepBatch: batch, steps: [] };
       }
     }
 
     if (env.RUSTY_WORKFLOW_REQUIRED === 'true') {
-      return startScheduledWorkflow({ controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs });
+      return startScheduledWorkflow({
+        controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs,
+        preflightD1Usage: preflightD1UsageMeter.snapshot()
+      }).then(result => ({ ...result, d1Usage: preflightD1UsageMeter.snapshot() }));
     }
 
     let runtime;
     try {
       const scheduledMinute = new Date(scheduledTime).getUTCMinutes();
       const workProfile = scheduledMinute === 15 ? 'a' : scheduledMinute === 45 ? 'b' : 'all';
-      runtime = await createRuntime(env, { workProfile });
+      const runtimeOptions = { workProfile };
+      Object.defineProperty(runtimeOptions, 'd1UsageMeter', {
+        value: preflightD1UsageMeter,
+        enumerable: false
+      });
+      runtime = await createRuntime(env, runtimeOptions);
     } catch (error) {
       if (getD1DailyResource(error)) {
         recordScheduledError(logger, error, 'runtime-start', {
@@ -875,7 +892,7 @@ export function createScheduledHandler({
             preflight: false
           });
         }
-        return { ...last, stepBatch: batch, steps: [] };
+        return { ...last, d1Usage: preflightD1UsageMeter.snapshot(), stepBatch: batch, steps: [] };
       }
       const last = d1DailyResourceLimitResult(scheduledTime, getD1DailyResource(error));
       const batch = {
@@ -1057,6 +1074,14 @@ export function createScheduledHandler({
       });
     }
 
-    return { ...last, heartbeatId, observabilityEventTimestampMs, stepBatch: batch, steps };
+    return {
+      ...last,
+      heartbeatId,
+      observabilityEventTimestampMs,
+      d1Usage: typeof runtime.getD1UsageSnapshot === 'function'
+        ? runtime.getD1UsageSnapshot() : preflightD1UsageMeter.snapshot(),
+      stepBatch: batch,
+      steps
+    };
   };
 }
