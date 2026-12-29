@@ -787,7 +787,12 @@ export function createScheduledHandler({
     if (preflight) {
       let early = null;
       try {
-        early = await preflight({ env, controller, scheduledTime, maxStepsPerCron, publicWriteGapMs, d1UsageMeter: preflightD1UsageMeter });
+        const preflightOptions = { env, controller, scheduledTime, maxStepsPerCron, publicWriteGapMs };
+        Object.defineProperty(preflightOptions, 'd1UsageMeter', {
+          value: preflightD1UsageMeter,
+          enumerable: false
+        });
+        early = await preflight(preflightOptions);
       } catch (error) {
         if (preflightD1UsageMeter.snapshot().queryCount === 0) preflightD1UsageMeter.recordUnknown();
         // A D1 daily row-read limit is a real resource lock, not a failed
