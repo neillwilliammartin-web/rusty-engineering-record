@@ -6181,3 +6181,12 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - Task 4 offline query evidence is complete for reviewed hot paths. Five residual scan risks remain explicit: qualifying visible-comment history, dynamic 72-hour discussion-candidate eligibility, broad held-job recovery, pending public-action submission markers, and pending usage-reservation recovery. No unsafe early LIMIT or unproven index adopted.
 - Account-wide Phase 2 remains blocked in fail-closed design mode. The billing-matched D1 Insights databases endpoint has no documented maximum reporting delay, and repository config inventory cannot prove every account consumer is covered. Do not invent a blind-tail reserve or add per-heartbeat Cloudflare requests. No live Cloudflare/D1/KV, Worker/Workflow, production or public Moltbook operation.
 - PR #1587 remains draft, open, unmerged and undeployed. Current source/test proof is for `97c73db9b2236b524f339ea09624b45cf3cc3265`; subsequent documentation-only updates do not change the tested source.
+
+
+## 2026-12-29T23:38:00Z UTC — remove migration-blocked RSS optimization from release candidate
+
+- Final release-workflow review found that `.github/workflows/deploy-live-release.yml` explicitly rejects any PR merge that changes files under `migrations/`; the gate requires separate migration review and must not be bypassed.
+- Removed the candidate-only RSS partial-index query and its index-dependent test from PR #1587, and deleted `migrations/0010_rusty_self_rss_context_index.sql`. The existing generic cached RSS query remains. Other validated research selector and D1 metering changes are unchanged.
+- This keeps the consolidated Worker candidate compatible with the existing no-production-D1-change release gate. It intentionally drops the optional RSS scan optimisation; its local SQLite benefit is not worth bypassing the migration gate.
+- Exact new source head awaits full CI, repeatable build/archive and isolated dry-runs. Do not merge or deploy until those checks pass and the controlled release workflow confirms its remaining live safeguards.
+- Phase 2 account-wide D1 governor remains a separate fail-closed design; it is not claimed as implemented by this Phase 1 candidate. No Cloudflare/D1/KV or Moltbook operation was performed during this edit.
