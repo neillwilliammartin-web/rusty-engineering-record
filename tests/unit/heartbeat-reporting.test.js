@@ -1624,7 +1624,8 @@ test('a passed submission with missing public badge readback is not mislabeled a
   });
   assert.equal(report.outcome, 'FAIL');
   assert.equal(report.counts.publicActionsConfirmed, 0);
-  assert.equal(report.counts.commentActionsNotVerified, 0);
+  assert.equal(report.counts.commentActionsNotVerified, 1,
+    'the attempted reply lacks exact rendered badge/readback proof even though its challenge passed');
   assert.equal(report.counts.verificationChallengeFailures, 0);
   assert.match(formatHeartbeatReport(report), /comment actions not verified: 1/u);
 });
