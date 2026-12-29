@@ -1,3 +1,11 @@
+## 2026-12-29T00:29:55.113Z — failed-check diagnosis and correction audit
+
+- Exact-head CI exposed a syntax error in the historical incident list: the previous final entry and the four new entries were not separated by a comma. The fast-feedback selector also failed because it parses the same source module.
+- This is a source formatting defect in the candidate only; no production state was touched.
+- Correction: add the missing array separator, inspect both edited modules around their insertion points, and rerun the exact-head tests. No incident matching rules or runtime behavior will be broadened.
+
+---
+
 ## 2026-12-29T00:28:14.402Z — post-change audit: exact readback-budget incident register and fail-closed regression added
 
 - Added four historical records using the exact Cloudflare instance IDs, old Workflow version, Profile A identity, scheduled timestamps, start/end timestamps, RangeError message and step counts. The list API creation timestamps are also captured in offline fixtures.
