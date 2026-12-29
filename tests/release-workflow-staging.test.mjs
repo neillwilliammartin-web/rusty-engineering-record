@@ -138,8 +138,8 @@ test('D1 live row allowance never gates deployment; non-D1 Free reserves and CPU
   const released = stepIndex('Record production deployment as RELEASED');
 
   assert.ok(accountReserve < uploadStage, 'non-D1 Free resource and CPU safeguards must pass before staging');
-  assert.match(releaseWorkflow.slice(accountReserve, uploadStage), /verify-rusty-cloudflare-free-reserve\\.mjs/);
-  assert.doesNotMatch(releaseWorkflow, /\\/d1\\/insights|\\/d1\\/database|verify-rusty-d1-free-reserve\\.mjs/u,
+  assert.match(releaseWorkflow.slice(accountReserve, uploadStage), /verify-rusty-cloudflare-free-reserve\.mjs/);
+  assert.doesNotMatch(releaseWorkflow, /\/d1\/insights|\/d1\/database|verify-rusty-d1-free-reserve\.mjs/u,
     'deployment must not inspect or gate on Rusty\'s live D1 row allowance');
   assert.match(releaseWorkflow, /No production D1 row reads, writes or migrations are performed by release/u);
   assert.ok(verifyTraffic < released, 'RELEASED is recorded only after 100% traffic and Cron readback');
@@ -151,8 +151,8 @@ test('D1 live row allowance never gates deployment; non-D1 Free reserves and CPU
   assert.match(cloudflareFreeReserveCli, /getCloudflareAccountAnalyticsToken/);
   assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_ACCOUNT_ID/);
   assert.match(cloudflareFreeReserveCli, /RUSTY_WORKFLOW_ACTIVATED_AT/);
-  assert.match(releaseWorkflow, /CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN:\\s*\\$\\{\\{\\s*secrets\\.CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN\\s*\\}\\}/u);
-  assert.match(releaseWorkflow, /["']!scripts\\/verify-rusty-cloudflare-free-reserve\\.mjs["']/u);
+  assert.match(releaseWorkflow, /CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN:\s*\$\{\{\s*secrets\.CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN\s*\}\}/u);
+  assert.match(releaseWorkflow, /["']!scripts\/verify-rusty-cloudflare-free-reserve\.mjs["']/u);
 });
 
 test('allows repair-forward release when current-version CPU is explicitly pending before the first natural slot', () => {
