@@ -6099,3 +6099,10 @@ The next scheduled production heartbeat after this deployment is the `23:15 UTC`
 - Created an evidence-limited D1 incident record and marked Task 4's offline query-plan/scan-bound steps complete in the metering/pacing plan. Covered RSS context, public-comment history, open jobs and primary due-job selector. No live production usage attribution is claimed; SQLite VM steps are not D1 rows_read.
 - Exact source/test head d87fab052250348a6452cac398b9fbc02861aa33 passed all five workflows, including Source CI 2,609/2,609. Latest branch changes are documentation-only.
 - Phase 2 account-wide governor remains separate and blocked on reconciliation of actual usage across both required databases. PR #1587 remains draft, open, unmerged and undeployed. No Cloudflare/production operations.
+
+
+## 2026-12-29T23:00:30Z — final due-job lane cost trade-off measured offline
+
+- Benchmarked the final priority-aware conditional lanes against one-query recovery-aware SQL on 100,000 historical completed rows and six synthetic workload mixes. Exact output matched in all cases; final lane plans used the due index without temp sorting. The final approach is much cheaper for fresh-heavy same-priority mixes, similar for recovery-heavy mixes, but 2.35× the one-query strategy in a higher-priority-recovery skew case. VM counts are local SQLite proxies only, not D1 rows_read or CPU.
+- Rejected a more complex priority-probe design because it added scans/queries and lost in sparse/high-priority recovery mixes. No source changes; keep the validated lane implementation and record the trade-off. Evidence: `docs/evidence/2026-12-29-due-job-final-priority-lane-vm-benchmark.md`.
+- Current branch head: 5d101a6f85c9c957ba070eaea147cf0a65e11c61 (documentation-only after fully tested source d87fab052250348a6452cac398b9fbc02861aa33). PR #1587 remains draft, open, unmerged and undeployed. No Cloudflare/D1/KV or production action.
