@@ -1,3 +1,13 @@
+## 2026-12-29T00:08:43.520Z UTC — pre-change audit: align saved-outcome shortcuts with exact public visibility
+
+- Exact candidate head reviewed: `09ae76c65d73569e4f5cd1cf1b59b9feeacfa3ac`. All five required offline gates on this head passed: Source CI, offline CPU profile, fast PR feedback, first-pass writing, and challenge/verification regressions; production and isolated D1/KV dry-run build completed without deployment.
+- Final code review found two saved-outcome shortcuts that do not yet share the exact visibility contract used by normal and stale recovery. `isPubliclyVisiblePostOutcome` checks only `profileListed` and remote ID, omitting `renderedListed` and the approved rendered profile source; this could short-circuit a legacy API-only post as published. `isPubliclyVisibleCommentOutcome` requires thread/profile-parent listing but omits the explicitly accepted exact rendered comment-card + matching remote ID proof.
+- The workflow coordinator's `hasPersistedPublicVisibilityProof` has the same omission for exact rendered comment cards. Align all three predicates: posts require exact rendered posts-tab listing and approved source; comments accept exact thread listing, exact profile-parent relation, or exact rendered card tied to the remote ID. Keep green badge out of publication proof.
+- Add offline regressions for API-only saved post remaining unconfirmed/rechecked and exact rendered comment card being accepted in saved-outcome recovery. No public POST or challenge replay; all recovery remains GET-only.
+- No production Worker/Workflow/Cron, D1/KV, Moltbook content, secrets, model, quotas, manual heartbeat, merge or deployment changed.
+
+---
+
 ## 2026-12-29T00:06:31.465Z UTC — post-fix audit: explicit readback diagnostic preserved
 
 - Source correction committed as `f8ea86198021a3729ee942212c108979325008e5` after pre-fix audit `368874ad93b99bef43c4af9b224423b49a37b068`.
