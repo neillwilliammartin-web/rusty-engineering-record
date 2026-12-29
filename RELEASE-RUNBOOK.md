@@ -1,3 +1,13 @@
+## 2026-12-29T00:11:49.034Z UTC — pre-fix audit: preserve comment-only continuation while unblocking fresh-heartbeat work
+
+- Exact candidate source under test: `978c171b60d24b8e895b0974a55e8d14152d8635`. The full Source CI test suite exposed one regression at `tests/worker/public-action-workflow-coordinator.test.js:3516`: an existing same-heartbeat continuation now selected an unrelated Profile A post as well as its intended independent comment.
+- The preceding recovery-selector fix correctly removed the continuation-lease requirement for deferring a safe pending GET-only recovery, and the fresh-heartbeat regression now asserts that an aged (31-minute) isolated pending post does not block independent Profile A posts, follows, comments or replies.
+- The remaining issue is the allowed-kind set: it was widened to all Profile A action kinds for every context. Preserve the prior same-heartbeat continuation contract by keeping continuations comment/reply-only; widen to all Profile A kinds only on a fresh heartbeat with no matching continuation lease. Profile B remains comment/reply-only in both cases.
+- Exact pending action IDs remain excluded; no public POST, challenge replay, retry or queue is introduced. Keep the bounded GET-only revisit and fail-closed behavior for full/truncated pending scans.
+- No production Worker/Workflow/Cron, D1/KV, public Moltbook action, secret, model, budget, live heartbeat, merge or deployment changed. Correct only the selector's permitted-kind choice, then rerun the full exact-head gates.
+
+---
+
 ## 2026-12-29T00:10:15.792Z UTC — post-fix audit: safely isolated pending actions no longer block independent work
 
 - Source selector fix committed as `c1eec5787174b93240d8ae5ed55037940b0a0f9c`; regression test committed as `e415d4ba72c1703ead2a20126997bcdcee8e7ef4`, following pre-fix audits `737f350b4b972dd0ec9ab92c4c0be7b807bd917d` and `fdb104064a09f05ecabd9af9228879e07bd5d66a`.
