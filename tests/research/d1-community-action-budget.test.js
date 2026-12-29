@@ -310,14 +310,20 @@ test('community budget snapshot and reservation use day and idempotency indexes 
   const snapshot = await repository.getCommunityActionBudgetSnapshot(benchmarkNow);
   assert.equal(snapshot.buckets.ordinary_comment.committed, 11);
 
+  const idempotencyLookup = db.queries.find(query =>
+    query.sql.includes('FROM rusty_community_action_reservations WHERE idempotency_key = ?'));
   const reservationInsert = db.queries.find(query =>
     query.sql.startsWith('INSERT INTO rusty_community_action_reservations'));
   const snapshotQuery = db.queries.find(query => query.sql.includes('GROUP BY bucket'));
+  assert.ok(idempotencyLookup, 'reservation reuse must perform an exact idempotency-key lookup');
   assert.ok(reservationInsert);
   assert.ok(snapshotQuery);
 
+  const idempotencyPlan = explainPlan(db.database, idempotencyLookup);
   const insertPlan = explainPlan(db.database, reservationInsert);
   const snapshotPlan = explainPlan(db.database, snapshotQuery);
+  assert.match(idempotencyPlan, /sqlite_autoindex_rusty_community_action_reservations_1/u,
+    'the primary-key idempotency lookup must use SQLite’s unique primary-key index');
   assert.match(insertPlan, /idx_rusty_community_budget_day_bucket_status/u);
   assert.match(insertPlan, /idx_rusty_usage_day_bucket_status|idx_rusty_usage_day_status/u);
   assert.match(snapshotPlan, /idx_rusty_community_budget_day_bucket_status/u);
