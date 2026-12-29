@@ -1,3 +1,10 @@
+## 2026-12-29T02:51:40Z — TEST-HARDENING AUDIT: assert reconciliation is GET-only
+
+- Add an explicit assertion that all four Workflow snapshot reconciliation requests (two inventory reads and two detailed instance-list reads) are GET requests. This makes the no-mutation property of the retry path directly visible in the regression, in addition to asserting that no non-GraphQL POST is issued.
+- This is a test-only strengthening; the production retry bound and fail-closed behavior are unchanged.
+
+---
+
 ## 2026-12-29T02:51:38Z — POST-CORRECTION AUDIT: isolate the persistent-mismatch test run
 
 - Reset the scheduled-CPU fixture cursor before the second, independent persistent-mismatch invocation. This prevents the first run's two consumed 48-row partitions from leaking into the second test run.
