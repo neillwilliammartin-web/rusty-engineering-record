@@ -2987,6 +2987,11 @@ test('reconciles a natural Workflow completion between aggregate inventory and d
   });
   assert.equal(inventoryCalls, 2);
   assert.equal(instanceCalls, 2);
+  const snapshotReads = calls.filter(call =>
+    call.url.endsWith('/workflows?per_page=100') || call.url.includes('/workflows/rusty-research-workflow/instances?')
+  );
+  assert.equal(snapshotReads.length, 4);
+  assert.ok(snapshotReads.every(call => call.method === 'GET'));
   assert.deepEqual(retryDelays, [1_000]);
   assert.equal(result.accountWideWorkflowInstancesToday, 1);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 49);
