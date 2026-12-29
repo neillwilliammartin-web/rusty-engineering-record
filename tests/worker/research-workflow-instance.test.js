@@ -3962,7 +3962,7 @@ test('expired notification replies are not treated as eligible backlog or a hear
 test('Workflow instance carries measured D1 usage across durable step replay without rerunning completed work', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
-  const event = { payload: { heartbeatId, scheduledAt, workProfile: 'b' } };
+  const event = { payload: { heartbeatId, scheduledAt, workProfile: 'b', preflightD1Usage: { version: 1, rowsRead: 0, rowsWritten: 0, queryCount: 0, unknownMetadataCount: 0, status: 'complete' } } };
   const runtimeFactory = (env, options) => {
     assert.ok(options.d1UsageMeter, 'every Workflow runtime must receive the shared per-step D1 meter');
     options.d1UsageMeter.recordResult({
