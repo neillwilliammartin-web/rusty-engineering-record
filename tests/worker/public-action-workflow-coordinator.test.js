@@ -2206,8 +2206,8 @@ test('a readback rejected before network send does not consume an exhausted reco
   assert.equal(result.envelope.subrequestBudgetSnapshot.lanes['readback-recovery'].remaining, 0);
   assert.equal(calls.some(call => call[0] === 'POST'), false);
   assert.deepEqual(calls.map(call => call[0]), [
-    'blocked-readback', 'record-outcome', 'update-job', 'complete-marker'
-  ]);
+    'blocked-readback', 'update-job'
+  ], 'the rejected-before-send recovery only updates the held job; it records no extra readback or public submission');
 });
 
 test('readback step recovers a queued intent after reservation-before-job-state crash with GET only', async () => {
