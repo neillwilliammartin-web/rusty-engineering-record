@@ -1,3 +1,13 @@
+## 2026-12-29T00:03:43.693Z UTC — pre-fix audit: exclude unlisted notification event from badge-only metric
+
+- PR #1552 head before this change: `9ca317e82a82eb2d77c470ddf3b30bf7a7aa68d4`. CPU profile run `52413458458` on source commit `744c3fae9aab9e4f813b8e72ec7f497043a84eb7` ran 120 reporting tests; 119 passed and one failed at `tests/unit/heartbeat-reporting.test.js:1997`.
+- The failing notification fixture has three replies: one exact-listed and badge-verified; one exact-listed but badge-unverified; one generic confirmation event with no public listing/readback evidence. Expected `commentActionsNotVerified=1` counts only the second reply. The third must remain not publicly visible/held and must not be mislabeled as a badge-pending published reply.
+- Existing regression fixtures also require NOT VERIFIED diagnostics for explicit unavailable-readback holds, API-only readback claims, and explicit not-visible/pending readback states. Keep those diagnostics, while excluding a bare generic confirmation with no public readback/badge evidence.
+- Planned predicate: count an attempted comment/reply lacking complete rendered badge proof only when there is a public listing, an explicit public-readback/verification status, an explicit readback-visible flag, or a held event. This is a diagnostic only; it must not change publication, visibility, held counts, or PASS/FAIL decisions.
+- Preserve exact rendered-post and comment-listing evidence, no badge publication gate, one-shot challenge, GET-only recovery, shared 50/day cap, max 3 per heartbeat, 21-second spacing, Profile B limits, Gemma 4 26B, £0 and Cloudflare Free. No production operation or public write performed.
+
+---
+
 ## 2026-12-29T00:03:38.380Z UTC — post-fix audit: visible badge diagnostic excludes unlisted replies
 
 - Reporting predicate corrected in commit `dbee5db3f080e332b2da272e7e7cdfd9ca9f31ad` after pre-fix audit `419e0cb83d65a695abe9d49f11d7c2e79713cb34`.
