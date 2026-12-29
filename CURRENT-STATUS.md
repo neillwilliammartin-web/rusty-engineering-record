@@ -1,3 +1,14 @@
+## 2026-12-29T03:39:52.071Z — PRODUCTION RELEASE CONFIRMED: D1-independent deploy + indexed stale-run fix
+
+- Owner-approved PR #1583 merged as `7c871ff55e96fdb858c62e40243a7d582446db3e`, removing the D1 daily rows-read/rows-written deployment gate and deploying the bounded stale-run recovery query optimisation through the controlled release workflow.
+- The first release attempt #779 stopped before upload because diagnostic `console.info` messages polluted the JSON reserve report. PR #1585 then moved all seven diagnostics to stderr and added offline regression coverage. It merged as `cbd19e72f5aabb8a63df3c58775ff515400db366`.
+- Controlled release run #780 (`52442220290`) completed successfully. Exact Worker version: `d8954bab-473e-4394-a3ce-3926450dbe3f`. Approved bundle SHA-256: `46f59196102795e4a4b7cef9f175bc48a6192731b10a465e13214fbade455e3b`. Final readback confirmed the exact candidate at **100% traffic** and Cron unchanged at `15,45 * * * *`.
+- The non-D1 Free-resource/CPU reserve check passed after the JSON-output correction. The release workflow contains no D1 Insights/database-usage endpoint and does not inspect Rusty's daily D1 row totals. Release performed no D1 row reads, writes or migrations. The allowance remains reserved for genuine live Moltbook work.
+- All release safeguards remained active: owner-merged PR/exact-head authorisation, source CI, first-pass writing, offline CPU profile, immutable artifact/proof, reproducible build, non-D1 reserve/CPU, Workflow inventory/error, idle guard, serialized staging/promotion, exact bundle hash, binding/Workflow verification, unchanged Cron, 100% traffic and manual-only emergency rollback.
+- **Operational validation is pending.** The release workflow explicitly awaits the next natural heartbeat and live CPU evidence for the new active version. The 24-hour D1 sustainability improvement is not yet proven; do not claim the daily allowance is fixed until genuine natural operation demonstrates it across a full day. No synthetic heartbeat, challenge replay, public test action, or extra Cloudflare diagnostic was used.
+
+---
+
 ## 2026-12-29T03:39:06Z UTC — CONTROLLED PRODUCTION RELEASE #780 SUCCEEDED
 
 - Merged owner-approved PR #1585 fixed the release reserve verifier's stdout contamination: diagnostic messages now go to stderr, leaving the captured non-D1 reserve report as valid JSON. The exact-head full source suite, fast PR feedback, first-pass writing regression and offline CPU profile passed.
