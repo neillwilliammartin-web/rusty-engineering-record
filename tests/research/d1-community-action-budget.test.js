@@ -316,6 +316,8 @@ test('community budget snapshot and reservation use day and idempotency indexes 
     query.sql.startsWith('INSERT INTO rusty_community_action_reservations'));
   const snapshotQuery = db.queries.find(query => query.sql.includes('GROUP BY bucket'));
   assert.ok(idempotencyLookup, 'reservation reuse must perform an exact idempotency-key lookup');
+  assert.deepEqual(idempotencyLookup.values, ['query-plan-comment-reservation'],
+    'the indexed lookup must bind the exact reservation identity, not a broad or interpolated predicate');
   assert.ok(reservationInsert);
   assert.ok(snapshotQuery);
 
