@@ -195,6 +195,42 @@ test('exact mixed-state due-job selector uses the composite due index without a 
   assert.doesNotMatch(plan, /USE TEMP B-TREE FOR ORDER BY/u);
 });
 
+test('due-job limit cannot let an older recovery backlog starve newer fresh work', async () => {
+  const { repository } = fixture();
+  const olderRecovery = [];
+  for (let index = 0; index < 8; index += 1) {
+    const item = createJob({
+      ...job(`older-recovery-${index}`, 'ordinary-comment', 2),
+      state: 'held',
+      reason: 'public-readback-not-confirmed',
+      nextAttemptAt: null,
+      scheduledAt: `2026-12-07T0${String(index + 1).padStart(2, '0')}:00:00.000Z`,
+      createdAt: `2026-12-07T0${String(index + 1).padStart(2, '0')}:00:00.000Z`
+    });
+    olderRecovery.push(item);
+    await repository.saveJob(item);
+  }
+  const fresh = [];
+  for (let index = 0; index < 2; index += 1) {
+    const item = createJob({
+      ...job(`fresh-after-recovery-backlog-${index}`, 'ordinary-comment', 2),
+      state: 'queued',
+      reason: 'new-community-comment',
+      scheduledAt: `2026-12-07T11:0${index}:00.000Z`,
+      createdAt: `2026-12-07T11:0${index}:00.000Z`
+    });
+    fresh.push(item);
+    await repository.saveJob(item);
+  }
+
+  const due = await repository.listDueJobs('2026-12-07T12:00:00.000Z', 4);
+  assert.deepEqual(
+    due.map(item => item.id),
+    [...fresh.map(item => item.id), ...olderRecovery.slice(0, 2).map(item => item.id)],
+    'fresh work must be selected before an older recovery backlog consumes the bounded result'
+  );
+});
+
 test('due-job ordering puts fresh work before same-priority saved-intent recovery', async () => {
   const { repository } = fixture();
   const recovery = createJob({
