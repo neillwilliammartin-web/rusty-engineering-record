@@ -123,3 +123,8 @@ In this synthetic fixture, the three indexes increased insert time by about 54%,
 The corrected, parameter-compatible branch split has measurable read-work reductions in these synthetic larger fixtures, but is slower for dense small queues and adds material write/storage overhead. The held branch remains unbounded by eligible-row count because the compatible index is state-only. No runtime source or migration change is justified yet. Before any source patch, test representative job-state distributions and write rates, confirm D1's exact SQLite planner behavior, and compare the full heartbeat's read/write balance. Do not deploy `INDEXED BY` code before the required indexes are present; no live migration or deployment is authorised or performed.
 
 No Cloudflare/D1/KV, Worker/Workflow, production or Moltbook activity occurred.
+
+
+## Scope clarification
+
+This branch-split benchmark is specifically for `listOpenJobs` (the research-cycle/fallback selector). It is **not** a benchmark of the primary heartbeat `listDueJobs` query. Do not apply its VM-step results to `listDueJobs`; that query has a different held-recovery predicate with bound reason parameters and requires its own exact-query evidence. The branch-split candidate described here remains unadopted because of its local index write-cost trade-off.
