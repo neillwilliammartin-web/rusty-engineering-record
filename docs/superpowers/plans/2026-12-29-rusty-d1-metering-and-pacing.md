@@ -4,7 +4,7 @@
 
 **Goal:** Measure the D1 rows read and written by every genuine Rusty Workflow step, preserve those measurements through durable replay, and establish reliable offline evidence for reducing and pacing database work across the UTC day.
 
-**Architecture:** A small adapter wraps the single production D1 binding and records provider metadata from `.all()`, `.run()`, and `.batch()`; `.first()` is implemented through the metadata-bearing `.all()` path while preserving its caller-facing result. A durable-step proxy stores a versioned, content-free usage summary alongside each step's result, then unwraps the original result for existing callers and aggregates the saved summary on replay. No extra Cloudflare request or D1 query is added per statement.
+**Architecture:** A small adapter wraps the Worker-bound D1 binding and records provider metadata from `.all()`, `.run()` and `.batch()`; `.first()` is implemented through the metadata-bearing `.all()` path while preserving its caller-facing result. The Cron operation-mode preflight uses the same meter and passes its snapshot in the Workflow payload. A durable-step proxy stores a versioned, content-free usage summary alongside each step's result, then unwraps the original result for existing callers and aggregates the saved summary on replay. The aggregate is included in the existing content-free PostHog heartbeat summary; no extra Cloudflare request or D1 query is added per statement.
 
 **Tech Stack:** JavaScript ES modules, Cloudflare D1 API, Cloudflare Workflows, Node built-in test runner, SQLite test fixtures.
 
@@ -42,18 +42,18 @@
 - Modify: `tests/helpers/d1.js`
 
 **Interfaces:**
-- Produce `createD1UsageMeter()`, returning `recordResult(result)`, `recordUnknown()`, `snapshot()`, and `reset()`.
+- Produce `createD1UsageMeter()`, returning `recordResult(result)`, `recordUnknown()`, `addSnapshot(snapshot)`, `snapshot()`, and `reset()`.
 - Produce `createMeteredD1Database(db, meter)`, preserving the D1 database interface used by Rusty.
 - Snapshot fields: `version`, `rowsRead`, `rowsWritten`, `queryCount`, `unknownMetadataCount`, and `status` (`complete` or `unknown`).
 
-- [ ] **Step 1: Write failing meter tests.** Cover valid metadata, zero metadata, missing fields, negative/fractional/unsafe values, and aggregation.
-- [ ] **Step 2: Run RED.** `node --test tests/persistence/d1-usage-meter.test.js`. Expected: tests fail because the module does not exist.
-- [ ] **Step 3: Write failing adapter tests.** Cover `.all()`, `.run()`, `.first()` with and without a column argument, null results, bind chaining, errors and batch results.
+- [x] **Step 1: Write failing meter tests.** Cover valid metadata, zero metadata, missing fields, negative/fractional/unsafe values, and aggregation.
+- [x] **Step 2: Run RED.** `node --test tests/persistence/d1-usage-meter.test.js`. Expected: tests fail because the module does not exist.
+- [x] **Step 3: Write failing adapter tests.** Cover `.all()`, `.run()`, `.first()` with and without a column argument, null results, bind chaining, errors and batch results.
 - [ ] **Step 4: Run RED.** Same targeted command. Expected: adapter tests fail for the missing implementation.
-- [ ] **Step 5: Implement the smallest adapter.** `.first()` uses the metadata-bearing `.all()` method and returns the first row or selected column; `.all()` and `.run()` preserve provider result shape; `.batch()` records each result once. Mark metadata unknown when a statement throws or the provider omits/invalidates counters.
-- [ ] **Step 6: Update the SQLite D1 test helper.** Add deterministic metadata for rows read/written and batch statements; keep the helper's existing result contract.
-- [ ] **Step 7: Run targeted and full tests.** `node --test tests/persistence/d1-usage-meter.test.js`, then `npm test`. Expected: targeted tests green and full suite reports zero failures.
-- [ ] **Step 8: Commit.** `feat: add exact D1 usage metering adapter`.
+- [x] **Step 5: Implement the smallest adapter.** `.first()` uses the metadata-bearing `.all()` method and returns the first row or selected column; `.all()` and `.run()` preserve provider result shape; `.batch()` records each result once. Mark metadata unknown when a statement throws or the provider omits/invalidates counters.
+- [x] **Step 6: Update the SQLite D1 test helper.** Add deterministic metadata for rows read/written and batch statements; keep the helper's existing result contract.
+- [x] **Step 7: Run targeted and full tests.** `node --test tests/persistence/d1-usage-meter.test.js`, then `npm test`. Expected: targeted tests green and full suite reports zero failures.
+- [x] **Step 8: Commit.** Included in the single candidate PR #1587.
 
 ### Task 2: Integrate metering with the production D1 repositories
 
@@ -69,14 +69,14 @@
 - Modify: `tests/worker/runtime-factory.test.js`
 
 **Interfaces:**
-- Runtime factory creates one meter and one metered DB wrapper for each runtime instance and passes that same wrapper to every D1 repository.
+- One per-step meter is passed through the runtime factory; createD1HeartbeatRuntime wraps the DB binding once and passes the same metered wrapper to the heartbeat, research and community-action-budget repositories.
 - Runtime exposes a read-only `getD1UsageSnapshot()` method; existing repository contracts and return values remain unchanged.
 
-- [ ] **Step 1: Write failing integration tests** proving that a runtime's snapshot includes reads/writes from all three repository families and does not double-count shared wrapper calls.
+- [x] **Step 1: Write failing integration tests** proving that a runtime's snapshot includes reads/writes from all three repository families and does not double-count shared wrapper calls.
 - [ ] **Step 2: Run RED.** `node --test tests/worker/runtime-factory.test.js tests/persistence/d1-heartbeat-repository.test.js tests/research/d1-research-repository.test.js tests/research/d1-community-action-budget.test.js`. Expected: the new snapshot assertions fail.
-- [ ] **Step 3: Integrate the single metered binding.** Do not wrap a repository independently or create multiple counters.
-- [ ] **Step 4: Run targeted and full tests.** Expected: all new assertions pass and `npm test` has zero failures.
-- [ ] **Step 5: Commit.** `feat: meter D1 usage across Rusty repositories`.
+- [x] **Step 3: Integrate the single metered binding.** Do not wrap a repository independently or create multiple counters.
+- [x] **Step 4: Run targeted and full tests.** Expected: all new assertions pass and `npm test` has zero failures.
+- [x] **Step 5: Commit.** Included in the single candidate PR #1587.
 
 ### Task 3: Preserve usage across durable Workflow step execution and replay
 
@@ -89,18 +89,28 @@
 - Modify: `tests/worker/research-workflow-entrypoint.test.js`
 
 **Interfaces:**
-- `createD1MeteredWorkflowStep(step, meter)` proxies `step.do(...args)`, wraps only the callback's durable return value in a versioned internal envelope, and unwraps it before returning to existing callers.
+- `createD1MeteredWorkflowStep(step, stepMeter, heartbeatMeter)` proxies `step.do(...args)`, wraps only the callback's durable return value in a versioned internal envelope, and unwraps it before returning to existing callers. A per-step meter isolates each callback; a separate aggregate meter collects the saved snapshots.
 - A replayed envelope contributes its saved usage summary exactly once to the current aggregate; the callback is not executed again.
 - Failed callbacks preserve measured prior statements and mark the current step incomplete/unknown.
-- The runtime receives a proxied environment whose `DB` binding is the metered adapter. Other environment bindings are forwarded unchanged.
+- The runtime factory receives the per-step meter as a non-enumerable option; the D1 runtime wraps only DB, leaving every other environment binding unchanged. The Cron preflight snapshot is validated and seeded into the heartbeat aggregate before Workflow steps run.
 
-- [ ] **Step 1: Write failing step-proxy tests.** Cover first execution, replay, zero-query steps, callback failure, malformed/legacy stored values, options and 2-argument/3-argument `step.do` signatures.
+- [x] **Step 1: Write failing step-proxy tests.** Cover first execution, replay, zero-query steps, callback failure, malformed/legacy stored values, options and 2-argument/3-argument `step.do` signatures.
 - [ ] **Step 2: Run RED.** `node --test tests/worker/d1-metered-workflow-step.test.js`. Expected: module-not-found or missing-contract failures.
-- [ ] **Step 3: Implement the step proxy.** Preserve original return values and Cloudflare retry/timeout options; never expose internal envelope objects to business logic.
-- [ ] **Step 4: Integrate once at the Workflow instance boundary.** All coordinator calls, final reporting and failure reporting use the same metered environment and step proxy.
-- [ ] **Step 5: Add regression tests** showing a previously completed D1 step is replayed from its stored result and counted once, with no second D1 execution.
-- [ ] **Step 6: Run targeted and full tests.** Expected: targeted tests and `npm test` pass with zero failures.
-- [ ] **Step 7: Commit.** `feat: preserve D1 usage across durable Workflow steps`.
+- [x] **Step 3: Implement the step proxy.** Preserve original return values and Cloudflare retry/timeout options; never expose internal envelope objects to business logic.
+- [x] **Step 4: Integrate once at the Workflow instance boundary.** All coordinator calls, final reporting and failure reporting use the same metered environment and step proxy.
+- [x] **Step 5: Add regression tests** showing a previously completed D1 step is replayed from its stored result and counted once, with no second D1 execution.
+- [x] **Step 6: Run targeted and full tests.** Expected: targeted tests and `npm test` pass with zero failures.
+- [x] **Step 7: Commit.** Included in the single candidate PR #1587.
+
+### Implementation rulings recorded during Tasks 2–3
+
+1. **Wrap the D1 binding inside createD1HeartbeatRuntime, not by proxying the whole Worker environment.** The per-step meter is passed through the runtime factory and the D1 runtime wraps DB once for all three repository families. This keeps non-D1 environment bindings unchanged and prevents independent repository meters. Residual risk: any future direct D1 path outside the runtime/preflight wrappers could escape measurement; source audit and adapter tests are required when adding a new D1 path.
+2. **Use separate per-step and heartbeat aggregate meters.** The per-step meter is reset at the start of each durable callback; the aggregate meter adds each completed or replayed step snapshot exactly once. This prevents counter leakage between steps and preserves replay accounting. The current Workflow call paths are sequential; do not share one resettable meter across concurrently running step callbacks.
+3. **Keep the existing Workflow entrypoint and PostHog request.** The entrypoint already forwards the full result/error to the existing summary reporter, so adding content-free D1 counters in that reporter avoids a second event or request. The Cron preflight snapshot is carried in the existing Workflow payload; no D1 query is added for accounting.
+4. **Legacy Workflow results without a metering envelope are unknown, not zero.** This avoids claiming zero-cost for a step that was completed before metering was deployed.
+5. **No D1 migration was added.** All accounting is in memory during a step and carried in the existing Workflow result; Phase 2 must separately design a concurrency-safe daily ledger.
+
+---
 
 ### Task 4: Offline D1 query-cost and account-allocation evidence
 
