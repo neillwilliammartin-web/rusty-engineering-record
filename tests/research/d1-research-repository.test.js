@@ -284,7 +284,20 @@ test('Rusty self RSS context uses its narrow partial index and preserves cached 
   assert.deepEqual(smaller.map(record => record.id), expectedIds.slice(0, 5));
   assert.equal(captured.queries.length, firstQueryCount, 'the existing in-memory top-N cache should serve a smaller repeat');
 
-  const query = captured.queries[0];
+  const newest = {
+    id: 'research-record-newest-rusty-rss',
+    kind: 'rss-item',
+    lane: 'rusty_self',
+    createdAt: '2026-12-29T22:00:01.000Z',
+    publishedAt: '2026-12-29T22:00:01.000Z'
+  };
+  await repository.saveResearchRecord(newest);
+  const refreshed = await repository.listResearchRecords({ kind: 'rss-item', lane: 'rusty_self', limit: 10 });
+  assert.equal(refreshed[0].id, newest.id, 'saving a new record should update the cached top-N view');
+  assert.equal(captured.queries.filter(item => /^SELECT/u.test(item.sql.trim())).length, 1,
+    'the updated cache should avoid a second D1 history read');
+
+  const query = captured.queries.find(item => item.sql.includes('INDEXED BY idx_rusty_research_rss_self_created'));
   assert.match(query.sql, /INDEXED BY idx_rusty_research_rss_self_created/u);
   const plan = await captured.explain(query);
   assert.match(plan, /idx_rusty_research_rss_self_created/u);
