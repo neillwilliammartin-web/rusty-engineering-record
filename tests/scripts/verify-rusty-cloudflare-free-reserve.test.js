@@ -3011,6 +3011,10 @@ test('reconciles a natural Workflow completion between aggregate inventory and d
     }
     return fetchImpl(url, options);
   };
+  // The successful scenario consumed both scheduled-CPU fixture windows.
+  // Reset that fixture cursor so this second scenario reaches the intended
+  // persistent Workflow inventory mismatch rather than failing on empty CPU rows.
+  scheduledQueryIndex = 0;
   const persistentDelays = [];
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
