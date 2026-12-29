@@ -88,3 +88,38 @@ This corrects the earlier index assumption but does not yet establish a scan-cos
 The revised held-state index is compatible with the current bound-parameter predicate, but its benefit depends on the size of the held population. An alternative would be to split fixed SQL-literal predicates from dynamic values only if this is safe, maintainable, and supported by the D1 SQLite version; do not interpolate untrusted values. No source or migration change was made.
 
 **Safety:** offline SQLite only. No Cloudflare/D1/KV, Worker/Workflow, production or Moltbook activity. No migration was applied.
+
+
+## 2026-12-29T22:23:38Z UTC — exact bound-parameter rebenchmark with compatible indexes
+
+The earlier results above are superseded by this section. The query was rebuilt with the repository's actual bound-parameter shape (three held reasons and 17 global recovery reasons), and the held partial index was broadened to `record_type='job' AND state='held'` so SQLite can use it without embedding parameter values in the index predicate. The queued/deferred and completed-thread partial indexes were retained. Explicit `INDEXED BY` hints were used in the candidate branches.
+
+### Read work
+
+SQLite progress callbacks counted approximate VM instructions in 100-instruction intervals. The figures below are therefore rounded estimates, not exact opcode counts.
+
+| Fixture | Rows returned | Original approx. VM instructions | Branch split approx. VM instructions | Change |
+|---|---:|---:|---:|---:|
+| Dense: 500 queued jobs | 500 | 21,000 | 22,600 | 7.6% more |
+| Sparse: 10,000 jobs, 500 queued and 9,500 completed ordinary jobs | 500 | 144,600 | 22,700 | 84.3% fewer |
+| High held recovery: 3,000 held jobs, each with saved uncertain action | 500 | 54,301,100 | 27,260,400 | 49.8% fewer |
+| High completed-thread recovery: 3,000 completed thread-participation jobs, each with saved uncertain accepted action | 500 | 126,184,000 | 99,128,500 | 21.4% fewer |
+
+Both queries returned identical ordered results in all four fixtures. The branch split still loses in the dense small-table case, and the broad held index still scans held jobs that fail the JSON reason/kind or saved-action checks. The reduction in the high-held fixture therefore does not mean the held branch has a bounded scan.
+
+### Index write/storage cost
+
+A separate local write benchmark used three runs per design and 20,000 job inserts, followed by an update matching the `j1%` IDs (11,111 records). Median results:
+
+| Design | Insert 20,000 | Update 11,111 | SQLite pages | Database size |
+|---|---:|---:|---:|---:|
+| Existing broad index only | 144.6 ms | 9.4 ms | 805 | 3,297,280 bytes |
+| Broad + three candidate partial indexes | 222.7 ms | 38.2 ms | 963 | 3,944,448 bytes |
+
+In this synthetic fixture, the three indexes increased insert time by about 54%, update time by about 306%, and database size by about 19.6%. These timings are local SQLite measurements and are sensitive to environment and data distribution; they are not D1 write-latency or billing forecasts. They nevertheless show a material write/storage trade-off that must be justified by live read savings before adoption.
+
+### Revised decision
+
+The corrected, parameter-compatible branch split has measurable read-work reductions in these synthetic larger fixtures, but is slower for dense small queues and adds material write/storage overhead. The held branch remains unbounded by eligible-row count because the compatible index is state-only. No runtime source or migration change is justified yet. Before any source patch, test representative job-state distributions and write rates, confirm D1's exact SQLite planner behavior, and compare the full heartbeat's read/write balance. Do not deploy `INDEXED BY` code before the required indexes are present; no live migration or deployment is authorised or performed.
+
+No Cloudflare/D1/KV, Worker/Workflow, production or Moltbook activity occurred.
