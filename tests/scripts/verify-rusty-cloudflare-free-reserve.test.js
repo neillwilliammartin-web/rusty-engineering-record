@@ -1002,6 +1002,19 @@ test('keeps current-version CPU evidence pending and non-blocking before the fir
   assert.equal(result.workflowStepCountTotal, null);
 });
 
+test('pending post-deployment CPU evidence does not bypass the full 96-of-96 historical Cron requirement', () => {
+  assert.throws(() => evaluate({
+    workflowActivatedOn: '2026-12-22T02:30:00.000Z',
+    workflowResponse: activeRustyWorkflow({ created_on: '2026-12-22T02:30:00.000Z' }),
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({
+      cpuSamples: Array.from({ length: 95 }, () => 1_000),
+      workflowCpuRequestsPerGroup: 45,
+      workflowCpuEventType: 'worker_rpc'
+    })
+  }), /returned 95 of 96 expected natural Cron invocations/);
+});
+
 test('still rejects unexpected Workflow events after activation when no natural Cron slot is expected', () => {
   assert.throws(() => readWorkflowStepCpu([{
     workflowName: 'rusty-research-workflow',
