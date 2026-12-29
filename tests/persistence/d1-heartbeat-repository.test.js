@@ -2301,6 +2301,58 @@ test('stale-run intent recovery probes the parent index from bounded owners inst
   ), 'the separate recent queued/deferred-intent path should retain its selective time-range lookup');
 });
 
+test('stale-run inspection includes only terminal uncertain intents updated during the expired run', async () => {
+  const f = fixture();
+  const makeUncertainOwner = async (id, staleRecoveryReadback = false) => {
+    const owner = { ...job(id, 'ordinary-comment', 2), state: 'running' };
+    await f.repository.saveJob(owner);
+    const intent = createPublicActionIntent({
+      id: owner.id,
+      idempotencyKey: owner.idempotencyKey,
+      kind: owner.kind,
+      sourceId: owner.sourceId,
+      payload: owner.payload,
+      createdAt: owner.createdAt
+    });
+    await f.repository.savePublicActionIntent(intent, owner.id, 1);
+    await f.repository.recordOutcome({
+      actionId: intent.id,
+      idempotencyKey: intent.idempotencyKey,
+      transportOutcome: 'accepted',
+      publicReadback: 'unavailable',
+      ...(staleRecoveryReadback ? { publicReadbackEvidence: { staleRecoveryReadback: true } } : {}),
+      resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
+    });
+    return owner;
+  };
+
+  f.setNow('2026-12-07T11:59:00.000Z');
+  const historical = await makeUncertainOwner('historical-terminal-uncertain');
+  const current = await makeUncertainOwner('current-run-terminal-uncertain');
+  const alreadyReadBack = await makeUncertainOwner('current-run-already-read-back', true);
+  await f.repository.updateJob({
+    ...historical, state: 'held', reason: 'stale-action-public-outcome-could-not-be-confirmed'
+  });
+
+  await f.repository.acquireHeartbeatLease(
+    'terminal-uncertain-owner-run', '2026-12-07T12:00:00.000Z', 1_000
+  );
+  f.setNow('2026-12-07T12:00:00.500Z');
+  for (const owner of [current, alreadyReadBack]) {
+    await f.repository.updateJob({
+      ...owner, state: 'held', reason: 'stale-action-public-outcome-could-not-be-confirmed'
+    });
+  }
+
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+  assert.equal(inspection.status, 'stale');
+  assert.deepEqual(inspection.actions.map(item => item.jobId), [current.id],
+    'only the terminal uncertain action updated during this expired run is selected');
+  assert.deepEqual(inspection.unresolvedActions.map(item => item.jobId), [current.id],
+    'the selected uncertain action remains a hard lease-release blocker');
+  assert.equal(inspection.safeToReleaseLease, false);
+});
+
 test('D1 OFFLINE lock can be persisted with one version-checked write and no readback', async () => {
   const f = fixture();
   const initial = await f.repository.getOperationModeState();
