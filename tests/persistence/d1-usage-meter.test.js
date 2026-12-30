@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  createD1QueryCatalogue,
   createD1UsageMeter,
   createMeteredD1Database
 } from '../../src/persistence/d1-usage-meter.js';
