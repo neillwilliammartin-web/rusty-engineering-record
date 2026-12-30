@@ -216,7 +216,7 @@ const HEARTBEAT_STALE_COMMUNITY_RESERVATION_CANDIDATES_READ_SQL = `WITH communit
             r.idempotency_key, 1, instr(r.idempotency_key, ':community:') - 1
           )
          ORDER BY r.created_at ASC,r.idempotency_key ASC`;
-const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH action_owners(record_id) AS (
+const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH owner_candidates(record_id) AS (
            SELECT value FROM json_each(?)
            UNION
            SELECT record_id FROM (
@@ -249,9 +249,36 @@ const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH action_owners(record
              ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
            WHERE json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
              AND COALESCE(json_extract(outcome.payload_json,'$.publicReadbackEvidence.staleRecoveryReadback'),0) != 1
+         ),
+         owner_counts AS (
+           SELECT COUNT(*) AS owner_count FROM owner_candidates
+         ),
+         action_owners(record_id) AS (
+           SELECT record_id FROM owner_candidates LIMIT 2001
+         ),
+         action_rows AS (
+           SELECT intent.record_id,intent.parent_id,intent.payload_json,
+                  owner.state AS owner_state,outcome.payload_json AS outcome_payload_json
+           FROM action_owners
+           CROSS JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_parent
+           LEFT JOIN rusty_runtime_records AS owner
+             ON owner.record_type='job' AND owner.record_id=intent.parent_id
+           JOIN rusty_runtime_records AS outcome
+             ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+           WHERE intent.record_type='action_intent'
+             AND action_owners.record_id=intent.parent_id
+             AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+             AND COALESCE(json_extract(outcome.payload_json,'$.publicReadbackEvidence.staleRecoveryReadback'),0) != 1
+           LIMIT 2001
          )
-         SELECT intent.record_id,intent.parent_id,intent.payload_json,
-                owner.state AS owner_state,outcome.payload_json AS outcome_payload_json
+         SELECT owner_counts.owner_count,NULL AS record_id,NULL AS parent_id,
+                NULL AS payload_json,NULL AS owner_state,NULL AS outcome_payload_json
+         FROM owner_counts
+         UNION ALL
+         SELECT owner_counts.owner_count,action_rows.record_id,action_rows.parent_id,
+                action_rows.payload_json,action_rows.owner_state,action_rows.outcome_payload_json
+         FROM owner_counts CROSS JOIN action_rows
+         LIMIT 2002
          -- The owner CTE is the bounded side of this join. Force owner-first
          -- iteration and use the existing (record_type,parent_id,attempt_number)
          -- index; scanning all historical intents here burns the daily D1 reserve.
