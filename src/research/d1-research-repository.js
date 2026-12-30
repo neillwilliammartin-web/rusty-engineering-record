@@ -3,12 +3,20 @@ import { createD1QueryCatalogue } from '../persistence/d1-usage-meter.js';
 import { INITIAL_DISCUSSION_PROMPT_VERSION } from './discussion-candidate-policy.js';
 
 const MAX_DISCUSSION_CHECKPOINT_CANDIDATES = 2000;
+const RESEARCH_RECORD_BY_ID_SQL =
+  'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1';
 const DISCUSSION_CHECKPOINT_WINDOW_SQL = `SELECT id FROM rusty_research_records
       WHERE id >= ? AND id < ?
       LIMIT ${MAX_DISCUSSION_CHECKPOINT_CANDIDATES + 1}`;
 
 export function createD1ResearchQueryCatalogueEntries() {
   return [{
+    id: 'research-record-by-id-read',
+    sql: RESEARCH_RECORD_BY_ID_SQL,
+    validateBindings: values => values.length === 1 &&
+      typeof values[0] === 'string' && values[0].length > 0 &&
+      values[0].length <= 160 && !/[\\u0000-\\u001f]/u.test(values[0])
+  }, {
     id: 'research-discussion-checkpoint-window',
     sql: DISCUSSION_CHECKPOINT_WINDOW_SQL,
     validateBindings: values => {
@@ -53,6 +61,11 @@ export function createD1ResearchRepository(db, {
     }
     const admittedSql = (queryCatalogue ?? localQueryCatalogue).admit(queryId, values);
     return db.prepare(admittedSql).bind(...values);
+  };
+  const readResearchRecordById = async id => {
+    const result = await prepareAdmitted('research-record-by-id-read', id).all();
+    if (!Array.isArray(result?.results)) throw new Error('d1-bounded-first-result-unavailable');
+    return result.results[0] ?? null;
   };
   const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
   const all = async (sql, ...values) => {
@@ -666,10 +679,7 @@ export function createD1ResearchRepository(db, {
       if (typeof id !== 'string' || !id.trim() || id.length > 160 || /[\u0000-\u001f]/u.test(id)) {
         throw new TypeError('valid research record ID is required');
       }
-      const row = await firstBounded(
-        'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1',
-        id
-      );
+      const row = await readResearchRecordById(id);
       return decode(row);
     },
     async createResearchRecordIfAbsent(record) {
@@ -689,10 +699,7 @@ export function createD1ResearchRepository(db, {
       );
       const created = (result?.meta?.changes ?? result?.changes ?? 0) === 1;
       if (created) updateRecordCache(saved);
-      const current = created ? saved : await firstBounded(
-        'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1',
-        record.id
-      );
+      const current = created ? saved : await readResearchRecordById(record.id);
       return Object.freeze({
         created,
         record: created ? saved : decode(current)
@@ -714,10 +721,7 @@ export function createD1ResearchRepository(db, {
         updatedAt, JSON.stringify(saved), record.id, record.requestHeartbeatId
       );
       const claimed = (result?.meta?.changes ?? result?.changes ?? 0) === 1;
-      const current = claimed ? saved : await firstBounded(
-        'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1',
-        record.id
-      );
+      const current = claimed ? saved : await readResearchRecordById(record.id);
       const resolved = claimed ? saved : decode(current);
       if (resolved) updateRecordCache(resolved);
       return Object.freeze({ claimed, record: resolved });
