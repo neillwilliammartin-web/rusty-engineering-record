@@ -135,12 +135,11 @@ export async function reconcileD1AccountUsage(env = process.env, now = new Date(
     aggregate.primaryRowsWritten < previousPrimaryWrite ||
     (Number.isFinite(previousTo) && Date.parse(until) < previousTo)
   );
-  const watermarkMs = Date.parse(usage.result_info?.completeness_watermark ?? '');
-  const completenessVerified = Number.isFinite(watermarkMs) &&
-    watermarkMs >= Date.parse(until) && watermarkMs <= now.getTime() + 60_000;
-  const completenessWatermark = completenessVerified
-    ? new Date(watermarkMs).toISOString()
-    : null;
+  // The published D1 Insights response contract has no completeness watermark
+  // or maximum reporting-delay guarantee. Never promote an undocumented
+  // response extension (or the echoed query window) into proof of completeness.
+  const completenessVerified = false;
+  const completenessWatermark = null;
   const snapshot = {
     version: 1,
     status: completenessVerified ? 'complete' : 'unverified',
