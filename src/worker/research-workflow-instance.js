@@ -7,7 +7,15 @@ import {
   safeErrorSourceFrameFromError
 } from '../application/heartbeat-reporting.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
-import { createD1UsageMeter } from '../persistence/d1-usage-meter.js';
+import { createD1UsageMeter, createMeteredD1Database } from '../persistence/d1-usage-meter.js';
+import {
+  D1_DAILY_GOVERNOR_LIMITS,
+  D1DailyGovernorError,
+  createD1DailyGovernor,
+  d1GovernorSlotIndex,
+  d1StepClassForName,
+  evaluateD1StepBudget
+} from '../persistence/d1-daily-governor.js';
 import { createD1MeteredWorkflowStep } from './d1-metered-workflow-step.js';
 import { mergeWorkflowPublicActionHeartbeatState } from '../domain/workflow-heartbeat-state.js';
 import {
@@ -289,13 +297,47 @@ function validateWorkflowPayload(event) {
   if (heartbeatId.trim() !== expectedHeartbeatId) {
     throw new TypeError('research Workflow heartbeat ID does not match its natural UTC schedule slot');
   }
+  const preflightD1Reservation = validatePreflightD1Reservation(
+    payload.preflightD1Reservation,
+    expectedHeartbeatId,
+    normalizedScheduledAt
+  );
+  if (preflightD1Reservation && !preflightD1Usage) {
+    throw new TypeError('research Workflow D1 reservation requires a complete preflight usage snapshot');
+  }
   return Object.freeze({
     heartbeatId: expectedHeartbeatId,
     scopeId: expectedHeartbeatId,
     scheduledAt: normalizedScheduledAt,
     workProfile: expectedProfile,
-    ...(preflightD1Usage ? { preflightD1Usage } : {})
+    ...(preflightD1Usage ? { preflightD1Usage } : {}),
+    ...(preflightD1Reservation ? { preflightD1Reservation } : {})
   });
+}
+
+
+function validatePreflightD1Reservation(value, heartbeatId, scheduledAt) {
+  if (value === undefined || value === null) return null;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new TypeError('research Workflow D1 reservation must be an object');
+  }
+  const slotIndex = d1GovernorSlotIndex(scheduledAt);
+  const dayUtc = scheduledAt.slice(0, 10);
+  if (value.version !== 1 || value.heartbeatId !== heartbeatId ||
+      value.dayUtc !== dayUtc || value.slotIndex !== slotIndex ||
+      value.status !== 'pending' ||
+      value.reservedRowsRead !== D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatRowsRead ||
+      value.reservedRowsWritten !== D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatRowsWritten ||
+      value.crossMidnight !== (slotIndex === 47) ||
+      !Number.isSafeInteger(value.estimatedRowsRead) || value.estimatedRowsRead < 0 ||
+      !Number.isSafeInteger(value.estimatedRowsWritten) || value.estimatedRowsWritten < 0 ||
+      !Number.isSafeInteger(value.remainingSlots) || value.remainingSlots < 1 ||
+      !Number.isFinite(Date.parse(value.snapshotRetrievedAt ?? '')) ||
+      !Number.isFinite(Date.parse(value.snapshotWindowTo ?? '')) ||
+      !Number.isFinite(Date.parse(value.createdAt ?? ''))) {
+    throw new TypeError('research Workflow D1 reservation does not match its natural heartbeat slot');
+  }
+  return Object.freeze({ ...value });
 }
 
 function releaseResearchWorkUnitForNotifications(envelope, reason) {
