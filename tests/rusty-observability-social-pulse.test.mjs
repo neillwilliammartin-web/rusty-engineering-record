@@ -451,3 +451,24 @@ test('does not infer notification-count changes from partial or gapped heartbeat
   assert.equal(result.summaryCoverageStatus, 'partial');
   assert.equal(result.pendingNotificationsLoadedDelta, null);
 });
+
+
+test('missing per-heartbeat counters remain unknown rather than becoming zero', () => {
+  const normalized = normalizeObservabilitySocialPulseRows([{
+    timestamp: Date.parse('2026-12-20T05:30:00.000Z'),
+    source: {
+      event: 'rusty-worker-step-batch-finished',
+      heartbeatId: 'hb-missing-summary',
+      stepSummaries: [{ socialPulse: { status: 'checked', recentInteractions: [] } }]
+    }
+  }]);
+  const summary = normalized.heartbeats[0].socialSummary;
+  assert.equal(summary.newFollowerNotifications, null);
+  assert.equal(summary.pendingNotificationsLoaded, null);
+  assert.equal(summary.unclassifiedNotificationsHeld, null);
+  const aggregate = aggregateObservabilitySocialPulse(normalized.heartbeats, {
+    from: '2026-12-20T05:00:00.000Z', to: '2026-12-20T06:00:00.000Z'
+  });
+  assert.equal(aggregate.summaryCoverageStatus, 'partial');
+  assert.equal(aggregate.pendingNotificationsLoadedDelta, null);
+});
