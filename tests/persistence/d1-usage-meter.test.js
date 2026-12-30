@@ -100,6 +100,55 @@ test('D1 query catalogue rejects unknown IDs and invalid bindings before provide
   assert.equal(meter.snapshot().rowsRead, 1);
 });
 
+test('D1 query catalogue rejects a mixed unsafe batch before any provider call', async () => {
+  const providerCalls = [];
+  const db = {
+    prepare(sql) {
+      providerCalls.push({ method: 'prepare', sql });
+      return {
+        bind(...values) {
+          providerCalls.push({ method: 'bind', values });
+          return this;
+        }
+      };
+    },
+    async batch(statements) {
+      providerCalls.push({ method: 'batch', count: statements.length });
+      return statements.map(() => providerResult(0, 1));
+    }
+  };
+  const catalogue = createD1QueryCatalogue([
+    {
+      id: 'counter-init',
+      sql: 'INSERT OR IGNORE INTO rusty_runtime_records(record_type,record_id) VALUES (?,?)',
+      validateBindings: values => values.length === 2 && values.every(value => typeof value === 'string')
+    },
+    {
+      id: 'counter-increment',
+      sql: 'UPDATE rusty_runtime_records SET amount=amount+1 WHERE record_type=? AND record_id=?',
+      validateBindings: values => values.length === 2 && values.every(value => typeof value === 'string')
+    }
+  ]);
+  const meter = createD1UsageMeter();
+  const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
+
+  await assert.rejects(metered.batchAdmitted([
+    { queryId: 'counter-init', values: ['usage', '2026-12-30'] },
+    { queryId: 'unlisted-write', values: ['usage', '2026-12-30'] }
+  ]), /d1-query-not-admitted:unlisted-write/u);
+  assert.deepEqual(providerCalls, []);
+
+  const results = await metered.batchAdmitted([
+    { queryId: 'counter-init', values: ['usage', '2026-12-30'] },
+    { queryId: 'counter-increment', values: ['usage', '2026-12-30'] }
+  ]);
+  assert.equal(results.length, 2);
+  assert.deepEqual(providerCalls.map(call => call.method),
+    ['prepare', 'bind', 'prepare', 'bind', 'batch']);
+  assert.equal(providerCalls.at(-1).count, 2);
+  assert.equal(meter.snapshot().rowsWritten, 2);
+});
+
 test('D1 query catalogue rejects malformed and duplicate entries', () => {
   assert.throws(() => createD1QueryCatalogue([]), /entries are required/u);
   assert.throws(() => createD1QueryCatalogue([
