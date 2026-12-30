@@ -59,8 +59,14 @@ test('D1 governor budgets all databases, local primary usage, poller overhead an
     slotIndex: 2, now: '2026-12-30T01:00:00.000Z'
   });
   assert.equal(decision.allowed, true);
-  assert.equal(decision.reservation.reservedRowsRead, D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatRowsRead);
-  assert.equal(decision.reservation.reservedRowsWritten, D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatRowsWritten);
+  assert.equal(decision.reservation.reservedRowsRead, Math.floor(
+    (D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - decision.reservation.estimatedRowsRead) /
+      decision.reservation.remainingSlots
+  ));
+  assert.equal(decision.reservation.reservedRowsWritten, Math.floor(
+    (D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten - decision.reservation.estimatedRowsWritten) /
+      decision.reservation.remainingSlots
+  ));
 });
 
 test('D1 governor fails closed when daily account-wide working allowance is spent', () => {
@@ -275,12 +281,18 @@ test('D1 governor CAS reservations serialize two worst-case natural slots withou
   const denied = outcomes.filter(outcome => outcome.status === 'rejected');
   assert.equal(admitted.length, 1);
   assert.equal(denied.length, 1);
-  assert.equal(denied[0].reason.code, 'daily-working-budget-exhausted');
+  assert.equal(denied[0].reason.code, 'd1-governor-heartbeat-in-flight');
 
   const state = db.get('d1_daily_governor', '2026-12-30');
   assert.equal(state.reservations.length, 1);
-  assert.equal(state.reservations[0].reservedRowsRead, D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatRowsRead);
-  assert.equal(state.reservations[0].reservedRowsWritten, D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatRowsWritten);
+  assert.equal(state.reservations[0].reservedRowsRead, Math.floor(
+    (D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - state.reservations[0].estimatedRowsRead) /
+      state.reservations[0].remainingSlots
+  ));
+  assert.equal(state.reservations[0].reservedRowsWritten, Math.floor(
+    (D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten - state.reservations[0].estimatedRowsWritten) /
+      state.reservations[0].remainingSlots
+  ));
 
   const request = requests.find(item => item.heartbeatId === state.reservations[0].heartbeatId);
   const duplicate = await governor.reserveHeartbeat({
@@ -338,7 +350,9 @@ test('D1 governor allows a bounded initialization step while preserving the acco
     reservation: {
       version: 1,
       estimatedRowsRead: 1_750_000,
-      estimatedRowsWritten: 10_000
+      estimatedRowsWritten: 10_000,
+      reservedRowsRead: 80_000,
+      reservedRowsWritten: 2_000
     },
     preflightUsage: {
       status: 'complete',
@@ -364,7 +378,9 @@ test('D1 governor blocks a work unit before it can cross the protected account c
     reservation: {
       version: 1,
       estimatedRowsRead: 4_300_000,
-      estimatedRowsWritten: 80_000
+      estimatedRowsWritten: 80_000,
+      reservedRowsRead: 80_000,
+      reservedRowsWritten: 2_000
     },
     preflightUsage: {
       status: 'complete',
@@ -389,7 +405,9 @@ test('D1 governor fails closed for unknown step classes or incomplete usage meta
     reservation: {
       version: 1,
       estimatedRowsRead: 1000,
-      estimatedRowsWritten: 100
+      estimatedRowsWritten: 100,
+      reservedRowsRead: 80_000,
+      reservedRowsWritten: 2_000
     },
     preflightUsage: {
       status: 'complete',
@@ -428,7 +446,9 @@ test('D1 governor enforces a total per-heartbeat execution ceiling across repeat
     reservation: {
       version: 1,
       estimatedRowsRead: 100_000,
-      estimatedRowsWritten: 100
+      estimatedRowsWritten: 100,
+      reservedRowsRead: 200_000,
+      reservedRowsWritten: 4_000
     },
     preflightUsage: {
       status: 'complete',
@@ -446,7 +466,7 @@ test('D1 governor enforces a total per-heartbeat execution ceiling across repeat
   });
   assert.equal(decision.allowed, false);
   assert.equal(decision.reason, 'd1-governor-heartbeat-read-budget-exhausted');
-  assert.ok(decision.projectedHeartbeatRowsRead > D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsRead);
+  assert.ok(decision.projectedHeartbeatRowsRead > decision.reservedRowsRead);
 });
 
 
@@ -498,7 +518,9 @@ test('D1 step guard uses the latest account-wide total and preserves the daily w
     reservation: {
       version: 1,
       estimatedRowsRead: 1_000_000,
-      estimatedRowsWritten: 10_000
+      estimatedRowsWritten: 10_000,
+      reservedRowsRead: 80_000,
+      reservedRowsWritten: 2_000
     },
     preflightUsage: {
       status: 'complete',
@@ -512,7 +534,7 @@ test('D1 step guard uses the latest account-wide total and preserves the daily w
       rowsWritten: 10,
       unknownMetadataCount: 0
     },
-    latestAccountWideRowsRead: 3_500_000,
+    latestAccountWideRowsRead: 3_740_000,
     latestAccountWideRowsWritten: 70_000,
     stepClass: 'work-unit'
   });
