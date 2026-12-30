@@ -2,6 +2,7 @@ import { createD1CommunityActionBudgetRepository } from '../research/d1-communit
 import { createPublicActionSubmissionReceipt } from '../domain/public-action-submission.js';
 import { REPOSITORY_METHODS, assertRepositoryContract } from '../ports/repository.js';
 import { isD1DailyResourceLimitError } from './d1-resource-errors.js';
+import { AI_DAILY_INVOCATION_LIMIT } from '../domain/ai-invocation-limits.js';
 
 export const RECOVERABLE_HELD_JOB_KINDS = Object.freeze([
   'follow-agent', 'thread-participation', 'post', 'ordinary-comment', 'notification-reply'
@@ -104,7 +105,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   const maxDailyUsageReservationAttempts = 1000;
   // Sum of the bounded AI_DAILY_WORKLOAD call allowances in runtime-factory.js.
   // This is an independent invocation ceiling; usage settlements never refund it.
-  const maxDailyAiInvocations = 179;
+  const maxDailyAiInvocations = AI_DAILY_INVOCATION_LIMIT;
   const maxUsageReservationChainDepth = 3;
   async function reserveDailyUsageReservationSlot(dayUtc, timestamp, isAiInvocation = false) {
     if (typeof db.batch !== 'function') throw new TypeError('D1 batch is required for the usage reservation counters');
