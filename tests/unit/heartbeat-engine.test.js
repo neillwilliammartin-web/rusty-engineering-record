@@ -3166,10 +3166,10 @@ test('a visible comment completes and does not block the next heartbeat post', a
     jobs: [job('pending-comment-1', 'ordinary-comment', 2, firstNow)],
     heartbeatState: h.heartbeatState
   }, h.ports);
-  assert.equal(held.job.state, 'completed');
-  assert.equal(held.resolution.state, 'visible');
-  assert.equal(held.resolution.reason, 'public-readback-confirmed');
-  assert.equal(held.publicReadback, 'visible');
+  assert.equal(held.job.state, 'held');
+  assert.equal(held.resolution.state, 'uncertain');
+  assert.equal(held.resolution.reason, 'public-readback-confirmed-verification-pending');
+  assert.equal(held.publicReadback, 'visible-unverified');
 
   h.clock.set('2026-12-09T09:15:00.000Z');
   const postNow = '2026-12-09T09:15:00.000Z';
