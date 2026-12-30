@@ -579,3 +579,10 @@ The offline benchmark ran 250 warm-up calls followed by 2,000 fake-D1 launches, 
 | Production-default path (controller + fake-D1 preflight + stub Workflow create) | 0.0073 ms | 7.68 µs | 25.80 µs |
 
 The CPU p95 is explicitly the p95 of 100 batch-average process-CPU samples to limit timer overhead; it is not presented as individual-call CPU p95 or Cloudflare Worker CPU. Wall p95 is measured per launch. These are offline Node diagnostics only and do not replace natural production telemetry or the owner-approved below-11-ms Cloudflare acceptance rule.
+
+
+## 2026-12-30T04:34:00Z UTC — reconcile CPU gate to latest owner decision
+
+The release acceptance rule is strictly below 11 ms for measured Cron p95/max and direct Workflow-step p95/max. The configured Cloudflare Free Worker CPU override remains 10 ms. The earlier below-10-ms measured acceptance note was superseded by the owner's 2026-12-29 decision; p95 below 5 ms is not required. If no natural post-activation CPU samples exist, evidence is marked PENDING and does not by itself block an otherwise-safe repair-forward release.
+
+Restored the 11 ms acceptance constants and messages, and added a regression test. No production Worker experiment was run.
