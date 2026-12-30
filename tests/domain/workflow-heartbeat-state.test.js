@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mergeWorkflowPublicActionHeartbeatState } from '../../src/domain/workflow-heartbeat-state.js';
 
-const heartbeatId = 'rusty-online-20261227031500000';
+const heartbeatId = 'rusty-online-20261227031000000';
 const activeRun = {
   runId: heartbeatId,
   startedAt: '2026-12-27T03:10:00.000Z',
@@ -12,8 +12,8 @@ const activeRun = {
 test('workflow heartbeat-state merge carries the latest per-heartbeat counters into a fresh D1 read', () => {
   const persisted = {
     activeRun,
-    commentActionsByHeartbeat: { heartbeatId: 'rusty-online-20261226234500000', count: 1 },
-    notificationReplyActionsByHeartbeat: { heartbeatId: 'rusty-online-20261226214500000', count: 1 },
+    commentActionsByHeartbeat: { heartbeatId: 'rusty-online-20261226234000000', count: 1 },
+    notificationReplyActionsByHeartbeat: { heartbeatId: 'rusty-online-20261226214000000', count: 1 },
     lastPublicWriteAt: '2026-12-26T23:46:51.373Z',
     lastCommentLane: { dayUtc: '2026-12-26', lane: 'discussion', at: '2026-12-26T23:46:51.373Z' },
     postCountByUtcDate: { '2026-12-27': 0 }
@@ -21,7 +21,7 @@ test('workflow heartbeat-state merge carries the latest per-heartbeat counters i
   const workflow = {
     activeRun: { ...activeRun, leaseExpiresAt: '2026-12-27T03:50:00.000Z' },
     commentActionsByHeartbeat: { heartbeatId, count: 1 },
-    notificationReplyActionsByHeartbeat: { heartbeatId: 'rusty-online-20261226214500000', count: 1 },
+    notificationReplyActionsByHeartbeat: { heartbeatId: 'rusty-online-20261226214000000', count: 1 },
     lastPublicWriteAt: '2026-12-27T03:16:16.778Z',
     lastCommentLane: { dayUtc: '2026-12-27', lane: 'discussion', at: '2026-12-27T03:16:16.778Z' },
     postCountByUtcDate: { '2026-12-27': 1 },
