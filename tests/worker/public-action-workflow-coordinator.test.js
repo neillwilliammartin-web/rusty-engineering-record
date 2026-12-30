@@ -101,7 +101,7 @@ function heartbeatState() {
       startedAt: scheduledAt,
       leaseExpiresAt: '2026-12-22T01:00:00.000Z'
     },
-    nextHeartbeatAt: '2026-12-22T01:10:00.000Z',
+    nextHeartbeatAt: '2026-12-22T01:15:00.000Z',
     lastPublicWriteAt: '2026-12-22T00:30:30.000Z'
   };
 }
@@ -1594,7 +1594,7 @@ test('Profile B defers a prepared Profile A comment marker without acquiring a l
 
   assert.equal(result.status, 'profile-mismatch-deferred');
   assert.equal(result.reason, 'comment-profile-mismatch');
-  assert.equal(result.nextAttemptAt, '2026-12-22T01:10:00.000Z');
+  assert.equal(result.nextAttemptAt, '2026-12-22T01:15:00.000Z');
   assert.equal(result.readbackOnlyRecovery, false);
   assert.equal(result.publicWrites, 0);
   assert.equal(result.envelope.phase, 'notification-page');
