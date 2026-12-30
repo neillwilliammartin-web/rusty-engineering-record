@@ -672,6 +672,57 @@ test('Profile B candidate cursor yields after four 24-row pages and resumes from
   assert.equal(allPages.length, 5, 'the second invocation resumes after the 96 already-scanned records');
 });
 
+test('candidate cursor restarts from the first page when completed candidate keys change', async () => {
+  const db = createD1();
+  const now = '2026-12-29T22:00:00.000Z';
+  const insert = db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`);
+  for (let index = 0; index < 2; index += 1) {
+    const createdAt = new Date(Date.parse(now) - index * 1000).toISOString();
+    const id = 'discussion-candidate:completed-scan-' + index;
+    const payload = {
+      id, status: 'discovered', score: 10 - index, submolt: index ? 'science' : 'technology',
+      sourceCreatedAt: createdAt, firstDiscoveredAt: createdAt, createdAt,
+      draftQaAttemptCount: 0, draftAttemptCount: 0, terminalSkip: false,
+      skipUntil: null, nextAttemptAt: null, lastDraftAttemptAt: null
+    };
+    await insert.bind(id, 'discussion-candidate', 'moltbook', id, createdAt, createdAt,
+      JSON.stringify(payload)).run();
+  }
+  const repository = createD1ResearchRepository(db);
+  const first = await repository.scanNextDiscussionCandidateWorkUnit({ now, limit: 24 });
+  assert.equal(first.status, 'selected');
+  assert.equal(first.candidate.id, 'discussion-candidate:completed-scan-0');
+
+  const second = await repository.scanNextDiscussionCandidateWorkUnit({
+    now, limit: 24, completedWorkUnitKeys: ['discussion-candidate:discussion-candidate:completed-scan-0']
+  });
+  assert.equal(second.status, 'selected');
+  assert.equal(second.candidate.id, 'discussion-candidate:completed-scan-1',
+    'a changed completed-key definition restarts at the same fixed source boundary and steps past the completed ID');
+});
+
+test('candidate cursor respects a competing lease and safely takes over an expired claim', async () => {
+  const db = createD1();
+  const now = '2026-12-29T22:00:00.000Z';
+  const cursorId = 'research-scan-cursor:discussion-candidate:profile-b';
+  await db.prepare(`INSERT INTO rusty_research_scan_cursors
+    (cursor_id,scan_type,version,status,claim_token,claim_expires_at,state_json,created_at,updated_at)
+    VALUES (?,?,0,'scanning',?,?, '{}',?,?)`).bind(
+      cursorId, 'discussion-candidate-profile-b', 'competing-candidate-claim',
+      '2026-12-29T22:02:00.000Z', now, now
+    ).run();
+  const repository = createD1ResearchRepository(db);
+  const busy = await repository.scanNextDiscussionCandidateWorkUnit({ now, limit: 24 });
+  assert.deepEqual(busy, { status: 'busy', candidate: null });
+
+  await db.prepare('UPDATE rusty_research_scan_cursors SET claim_expires_at = ? WHERE cursor_id = ?')
+    .bind('2026-12-29T21:59:00.000Z', cursorId).run();
+  const takeover = await repository.scanNextDiscussionCandidateWorkUnit({ now, limit: 24 });
+  assert.deepEqual(takeover, { status: 'complete', candidate: null });
+});
+
 test('completed candidate cursor restarts when a future retry becomes eligible', async () => {
   const db = createD1();
   const now = '2026-12-29T22:00:00.000Z';
