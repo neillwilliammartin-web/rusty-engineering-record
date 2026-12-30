@@ -155,3 +155,25 @@ If a complete bound cannot be established, the governor must withhold new D1 wor
 ### Safety
 
 No Cloudflare API, D1 query, D1 write, production migration, Worker setting change, deployment, synthetic heartbeat, manual Workflow trigger, or public Moltbook action was performed for this review.
+
+
+## 2026-12-30T01:38:00Z UTC — exact held-job recovery query inspection
+
+Inspected the deployed-base source at `b5e0248095ff46fc4933b48b5b759b023c206d50`, specifically `src/persistence/d1-heartbeat-repository.js`.
+
+- `listOpenJobs(limit)` does not simply fetch a bounded page of jobs and then inspect them. Its SQL filters job state and held-job reason/kind, uses correlated `EXISTS` / `NOT EXISTS` checks over action intents and action outcomes, and then applies a multi-part priority/reconciliation/age ordering before `LIMIT`.
+- `listRecoverableHeldJobs(limit, at)` similarly filters held jobs by JSON fields and due timestamps, then checks action-intent, action-submission and action-outcome relationships before limiting the result.
+- The public-action reconciliation rules are deliberately conservative: started/accepted/unknown submissions and uncertain outcomes must not be skipped merely because a page is full or a cursor advances.
+
+**Decision:** do not add a cursor or LIMIT to either existing SQL statement and call it safe. That could still scan a large relationship range before the limit, or change which job is selected first. A viable prototype must separate (a) bounded ordered candidate-key pages over stable job columns from (b) bounded, exact-key relationship checks for only those candidate IDs. It must also prove that the two-stage algorithm preserves the current selection order and that a cursor cannot strand an uncertain public action.
+
+**Open proof obligations before implementation:**
+1. Establish which deployed schema indexes support the candidate-key order and the exact-key relationship lookups.
+2. Define a stable scan high-watermark and cursor tuple matching the current priority, effective schedule time and record ID order.
+3. Prove how queued/deferred jobs and held reconciliation jobs are merged without allowing a large held backlog to starve fresh work or vice versa.
+4. Prove uncertain/started public submissions are independently discoverable even when ordinary candidate-page budgets are exhausted.
+5. Derive a finite maximum number of base rows and relationship rows read per page from local fixtures and query plans; do not infer this from result count alone.
+
+**Check status:** GitHub fast PR feedback run `52655329453` completed successfully (job `162950265872`, all listed steps successful). The current PR metadata now reports head `c103a3c2da763e0d569d641375ff283ac576e9bd`; the completed run above was for the preceding checked revision, so it is not evidence that this newer head has passed every check. Re-check all required checks against the exact current head before changing PR state.
+
+**Safety:** source inspection and repository documentation only. No Cloudflare calls, D1 reads/writes, migrations, production changes, synthetic heartbeats, manual Workflow triggers, or public Moltbook actions.
