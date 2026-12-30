@@ -1705,8 +1705,10 @@ test('daily usage reservation counter initialises above the cap and fails closed
   for (let index = 0; index < 1001; index += 1) {
     insert.run(`over-cap-released-usage-${index}`, `over-cap-job-${index}`, at, at);
   }
-  const denied = await f.repository.reserveUsage('testUsage', 1, 'must-stay-denied', at);
-  assert.deepEqual(denied, { ok: false, reason: 'daily-usage-reservation-attempt-limit' });
+  await assert.rejects(
+    f.repository.reserveUsage('testUsage', 1, 'must-stay-denied', at),
+    /daily-usage-reservation-history-overflow/u
+  );
   const total = f.database.prepare(
     "SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE day_utc='2026-12-07'"
   ).get().count;
