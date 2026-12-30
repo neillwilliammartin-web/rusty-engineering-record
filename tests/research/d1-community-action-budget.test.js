@@ -93,6 +93,9 @@ function fakeD1() {
             return { meta: { changes: 0 } };
           },
           async all() {
+            if (sql.includes('INDEXED BY idx_rusty_usage_day_status')) {
+              return { results: [], meta: { rows_read: 0, rows_written: 0 } };
+            }
             if (sql.startsWith('SELECT * FROM rusty_community_action_reservations')) {
               const row = rows.get(values[0]) ?? null;
               return { results: row ? [row] : [], meta: { rows_read: row ? 1 : 0, rows_written: 0 } };
@@ -331,4 +334,34 @@ test('community budget snapshot and reservation use day and idempotency indexes 
   assert.match(snapshotPlan, /idx_rusty_community_budget_day_bucket_status/u);
   assert.doesNotMatch(insertPlan, /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
   assert.doesNotMatch(snapshotPlan, /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
+});
+
+
+test('ordinary-comment admission fails closed before shared JSON aggregation when usage history exceeds 1,000 rows', async () => {
+  const db = sqliteD1WithMigrations();
+  const insertUsage = db.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,'aiVerificationChecks','["commentReplyAttempts"]',1,NULL,?,'2026-12-07','released',?,?,NULL)`);
+  for (let index = 0; index < 1001; index += 1) {
+    insertUsage.run(`legacy-usage-${index}`, `legacy-job-${index}`, now, now);
+  }
+  const repository = createD1CommunityActionBudgetRepository(db);
+  await assert.rejects(
+    repository.reserveCommunityAction({
+      idempotencyKey: 'must-not-aggregate-overflow-history',
+      actionType: 'thread-participation',
+      now
+    }),
+    /daily-usage-reservation-history-overflow/u
+  );
+  assert.equal(
+    db.queries.some(query => query.sql.startsWith('INSERT INTO rusty_community_action_reservations')),
+    false,
+    'the over-cap sentinel must reject before the conditional reservation insert and its shared JSON aggregate'
+  );
+  assert.equal(
+    db.queries.filter(query => query.sql.includes('INDEXED BY idx_rusty_usage_day_status')).length,
+    1,
+    'the only same-day usage scan is the indexed 1,001-row sentinel'
+  );
 });
