@@ -219,3 +219,9 @@ Exact-head source CI [#52692300921](https://github.com/neillwilliammartin-web/ru
 - No deployment or resource creation.
 
 Exact-head offline CPU profile [#52692300916](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52692300916) passed. Production-default fake-D1 scheduled-launcher benchmark: wall p95 0.0087 ms; mean Node process CPU 7.62 µs/call; p95 batch-average process CPU 20.80 µs/call (100 batches × 20 calls). This remains local offline evidence, not Cloudflare CPU acceptance evidence.
+
+## Exact current-head rerun — 2026-12-30T06:12:38Z UTC
+
+Documentation-only commit `2dfc3ec011c55a6756f74f5488a9f6acb66e1a7f` is the current PR head. Exact-head source CI [#52692585911](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52692585911) and offline CPU profile [#52692585904](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52692585904) both passed. The full suite remains 2,686 passed / 0 failed, and all production/isolated build dry-runs passed.
+
+The exact-head scheduled-launcher benchmark measured wall p95 0.0066 ms, mean Node process CPU 6.50 µs/call, and p95 batch-average process CPU 19.55 µs/call (100 batches × 20 calls). This is offline Node/fake-D1 evidence only. No Cloudflare CPU measurement was performed.
