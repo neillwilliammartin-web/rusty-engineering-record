@@ -81,6 +81,9 @@ const HEARTBEAT_OUTSTANDING_JOBS_READ_SQL = `SELECT payload_json FROM rusty_runt
 const HEARTBEAT_HELD_JOBS_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
         WHERE record_type='job' AND state='held'
         ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`;
+const HEARTBEAT_DAILY_USAGE_RESERVATION_WINDOW_READ_SQL = `SELECT id,substr(chain_json,1,513) AS chain_json_prefix
+        FROM rusty_usage_reservations INDEXED BY idx_rusty_usage_day_status
+        WHERE day_utc=? LIMIT 1001`;
 const HEARTBEAT_SUBMITTED_POST_ATTEMPT_COUNT_READ_SQL =         "SELECT COUNT(*) AS submitted_count, " +
           "COALESCE(SUM(CASE WHEN " +
             "COALESCE(json_type(submission.payload_json,'$.startedAt'),'missing') <> 'text' " +
@@ -338,6 +341,8 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
     { id: 'heartbeat-held-jobs-read', sql: HEARTBEAT_HELD_JOBS_READ_SQL,
       validateBindings: values => values.length === 1 && Number.isSafeInteger(values[0]) &&
         values[0] >= 1 && values[0] <= 2000 },
+    { id: 'heartbeat-daily-usage-reservation-window-read', sql: HEARTBEAT_DAILY_USAGE_RESERVATION_WINDOW_READ_SQL,
+      validateBindings: values => values.length === 1 && validUtcDay(values[0]) },
     { id: 'heartbeat-pending-public-action-submissions-read', sql: HEARTBEAT_PENDING_PUBLIC_ACTION_SUBMISSIONS_READ_SQL,
       validateBindings: values => values.length === 2 && validTimestamp(values[0]) &&
         Number.isSafeInteger(values[1]) && values[1] >= 1 && values[1] <= 50 },
@@ -619,9 +624,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       return usageReservationWindowPromise;
     }
     const validation = (async () => {
-      const candidates = await all(`SELECT id,substr(chain_json,1,513) AS chain_json_prefix FROM rusty_usage_reservations
-        INDEXED BY idx_rusty_usage_day_status WHERE day_utc=?
-        LIMIT ${maxDailyUsageReservationAttempts + 1}`, dayUtc);
+      const candidates = await allAdmitted('heartbeat-daily-usage-reservation-window-read', dayUtc);
       if (candidates.length > maxDailyUsageReservationAttempts) {
         throw new Error('daily-usage-reservation-history-overflow');
       }
