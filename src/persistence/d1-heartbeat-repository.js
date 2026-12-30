@@ -101,6 +101,25 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   const first = (sql, ...values) => db.prepare(sql).bind(...values).first();
   const all = async (sql, ...values) => (await db.prepare(sql).bind(...values).all()).results ?? [];
   const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
+  const maxJobCandidates = 2000;
+  const jobCandidatePredicate = `record_type='job' AND (
+    state IN ('queued','deferred','running','held')
+    OR (state='completed' AND json_extract(payload_json,'$.kind')='thread-participation')
+  )`;
+  async function assertBoundedJobCandidateSet() {
+    const candidates = await all(`SELECT record_id FROM rusty_runtime_records
+      INDEXED BY idx_rusty_runtime_job_candidates_order
+      WHERE ${jobCandidatePredicate} LIMIT ?`, maxJobCandidates + 1);
+    if (candidates.length > maxJobCandidates) {
+      throw new Error('job-candidate-history-overflow');
+    }
+  }
+  const jobCandidateCte = `WITH candidate_jobs AS (
+    SELECT * FROM rusty_runtime_records
+    INDEXED BY idx_rusty_runtime_job_candidates_order
+    WHERE ${jobCandidatePredicate}
+    LIMIT ${maxJobCandidates + 1}
+  )`;
   const community = createD1CommunityActionBudgetRepository(db);
   const maxDailyUsageReservationAttempts = 1000;
   // Sum of the bounded AI_DAILY_WORKLOAD call allowances in runtime-factory.js.
@@ -370,8 +389,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async listOpenJobs(limit=500) {
       const bounded=positive(limit,'limit',2000);
+      await assertBoundedJobCandidateSet();
       const recoverableReasonPlaceholders = RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',');
-      const result=await all(`SELECT job.payload_json FROM rusty_runtime_records AS job
+      const result=await all(`${jobCandidateCte}
+        SELECT job.payload_json FROM candidate_jobs AS job
         WHERE job.record_type='job' AND (
           job.state IN ('queued','deferred')
           OR (
@@ -895,14 +916,16 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async listDueJobs(at,limit=100) {
       const timestamp=iso(at,'now'), bounded=positive(limit,'limit',500);
+      await assertBoundedJobCandidateSet();
       const readbackReasonPlaceholders = READBACK_RECOVERY_HELD_JOB_REASONS.map(() => '?').join(',');
-      const eligibleSql = `SELECT job.payload_json,
+      const eligibleSql = `${jobCandidateCte}
+        SELECT job.payload_json,
         EXISTS (
           SELECT 1 FROM rusty_runtime_records AS action_intent
           WHERE action_intent.record_type='action_intent'
             AND action_intent.parent_id=job.record_id
         ) AS has_action_intent
-        FROM rusty_runtime_records AS job
+        FROM candidate_jobs AS job
         WHERE job.record_type='job'
         AND (job.state IN ('queued','deferred') OR
           (job.state='running' AND EXISTS (
