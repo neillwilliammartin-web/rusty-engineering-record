@@ -1,3 +1,12 @@
+## 2026-12-30T13:30:18.385Z UTC — D1 first semantics fix and exact-head CI verified
+
+- Exact validated source head: `8ae7d4911d27b243b882a9999bff33a53d41b571`.
+- Native D1 `.first()` semantics and bounded internal repository reads are covered by the exact-head source CI run `52759957937`: **2,700/2,700 offline tests passed**; targeted regressions 192/192; release-validator fixtures 11/11.
+- Production build dry-run, reproducibility, deployable archive, exact prebuilt artifact, isolated build and isolated D1/KV runtime all passed.
+- First-pass writing, independent Cron wake watchdog, fast PR feedback and offline CPU profile all passed on this exact head. Offline CPU values are diagnostic only, not production Worker CPU proof.
+- Evidence: `docs/evidence/2026-12-30-d1-first-native-semantics-fix.md`.
+- Hard blockers remain: universal D1 SQL pre-execution admission, authorised read-only production job-history count, verified account-wide Insights completeness, natural production CPU below 10ms, and separate research-index migration assessment/approval. PR #1611 remains draft, open, unmerged and undeployed. No production action was performed.
+
 ## 2026-12-30T13:28:52.996Z UTC — exact-head CI green after D1 first semantics and benchmark fixture fixes
 
 - Exact validated head: `23e7b6e6680bf451e2758678b39cc4af7ddcb33c`.
