@@ -5,6 +5,7 @@ import {
   createInitialD1DailyGovernorState,
   createD1DailyGovernor,
   d1GovernorSlotIndex,
+  d1StepClassForName,
   validateD1AccountUsageSnapshot
 } from '../../src/persistence/d1-daily-governor.js';
 
@@ -403,4 +404,14 @@ test('D1 governor fails closed for unknown step classes or incomplete usage meta
     ...base,
     usageSnapshot: { ...base.usageSnapshot, status: 'unknown', unknownMetadataCount: 1 }
   }).reason, 'd1-governor-usage-unknown');
+});
+
+
+test('D1 governor classifies known durable Workflow step names and rejects unknown names', () => {
+  assert.equal(d1StepClassForName('rusty-heartbeat-initialize-v1'), 'initialization');
+  assert.equal(d1StepClassForName('rusty-online-20261230011500:03:research-discovery:discussion-discovery:1a2b3c4d'), 'work-unit');
+  assert.equal(d1StepClassForName('rusty-online-20261230011500:49:report:no-unit'), 'finalization');
+  assert.equal(d1StepClassForName('rusty-research:rusty-online-20261230011500:failure-report'), 'finalization');
+  assert.equal(d1StepClassForName('rusty-d1-governor-settle-v1'), 'settlement');
+  assert.equal(d1StepClassForName('unreviewed-step-name'), null);
 });
