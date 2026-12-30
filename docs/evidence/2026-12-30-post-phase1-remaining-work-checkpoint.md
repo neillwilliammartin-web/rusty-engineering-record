@@ -1,3 +1,39 @@
+# Rusty post-00:15 release checkpoint — 2026-12-30 00:30 UTC
+
+## Current release state
+
+- Production Worker remains `a55a80c4-5d12-4a0d-9d2d-26b37be980b6` at 100% traffic; Cron remains `15,45 * * * *`.
+- Workflow version remains `5e7d55d4-aac9-4cc3-be39-485006ffea09`.
+- The natural 00:15 heartbeat failed with `TypeError: The RPC receiver does not implement the method "bind".` It completed only the PostHog summary step; no research, notifications or public actions are evidenced.
+- PR #1594 merged at `b2fd1087cf9ea1f39157d5012416898bf839838f` and fixes RPC method forwarding without `.bind()`. Exact-merge Source CI passed.
+- Controlled release run #785 failed at the Workflow inventory reconciliation gate before any Worker upload, staging or production mutation. All earlier exact-SHA source, writing, artifact, offline CPU and dry-run checks passed.
+- Cloudflare aggregate inventory still reports one running Workflow, while status-filtered running/queued/waiting lists return zero and the current-day list contains only the exact allowlisted 00:15 errored instance.
+- One candidate branch remains: `candidate/rusty-all-outstanding-20261230`. It now contains the RPC hotfix as inherited release-base content, a bounded stale-inventory reconciliation repair, tests and evidence. No parallel candidate or PR is being created.
+
+## D1 findings
+
+- 29 December D1 Insights returned 6,389,923 rows read and 1,917 rows written for `rusty-balls-v1-live`; read usage exceeded the 5,000,000 Free daily ceiling by 1,389,923.
+- The account inventory contained 10 databases; Insights returned one usage record. Absence of other records is not assumed to prove zero unless endpoint semantics confirm it.
+- Phase 1 Worker-bound D1 metering is deployed. Phase 2 account-wide governor remains unresolved; do not claim otherwise or bypass the existing account-wide safety policy.
+- No D1 migration, ledger, write, quota change or paid fallback is included.
+
+## CPU and operational evidence
+
+- Natural 00:15 Cron CPU: 9 ms, below the 10 ms Free allowance. One sample does not close the sustained CPU acceptance issue.
+- Workflow CPU: 55 ms, a separate measurement.
+- The RPC failure occurred before research, notification or public activity. Do not report this heartbeat as complete.
+- No synthetic/manual heartbeat, Workflow trigger, restart/pause, public action or automatic rollback has been used.
+
+## Next safe steps
+
+1. Run exact-SHA Source CI and offline regression on the candidate verifier repair.
+2. If green, open the single owner-merged PR against `rusty-production-release-20261211`, with the release marker as the documented controlled-release trigger.
+3. Let the protected workflow rerun every gate; do not skip or override any failure.
+4. After deployment, independently verify exact Worker version, bundle, bindings, Cron and 100% traffic.
+5. The next natural heartbeat must prove the RPC fix. Keep Phase 2 D1 and the other open acceptance issues visible until independently resolved.
+
+---
+
 # Rusty post-Phase-1 remaining-work checkpoint
 
 **Recorded:** 2026-12-30T00:18:07.820Z UTC  
