@@ -246,7 +246,7 @@ function validateWorkflowPayload(event) {
     const scheduledDate = new Date(timestamp);
     const scheduledMinute = scheduledDate.getUTCMinutes();
     if (![15, 45].includes(scheduledMinute)) {
-      throw new TypeError('research Workflow scheduled time is outside the approved :10/:40 slots');
+      throw new TypeError('research Workflow scheduled time is outside the approved :15/:45 slots');
     }
     // Cloudflare may deliver a scheduled event several seconds after its Cron
     // minute. Normalize to the UTC minute slot so a delayed delivery still
