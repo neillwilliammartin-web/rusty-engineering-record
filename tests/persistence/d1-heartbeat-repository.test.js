@@ -1768,6 +1768,10 @@ test('resource reservations enforce parent buckets and settle once', async () =>
 
 test('combined comment budget snapshot reads uncertain joined actions and notification use consistently', async () => {
   const db = sqliteD1();
+  const admitted = createMeteredD1Database(db, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  db.batchAdmitted = admitted.batchAdmitted.bind(admitted);
   const limits = createLimitTable({
     ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
