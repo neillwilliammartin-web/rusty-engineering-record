@@ -56,8 +56,8 @@ test('D1 governor budgets all databases, local primary usage, poller overhead an
     slotIndex: 2, now: '2026-12-30T01:00:00.000Z'
   });
   assert.equal(decision.allowed, true);
-  assert.equal(decision.reservation.reservedRowsRead, Math.floor((3750000 - 100000 - 1000 - 400 - 100) / 46));
-  assert.equal(decision.reservation.reservedRowsWritten, Math.floor((75000 - 1000 - 20 - 50) / 46));
+  assert.equal(decision.reservation.reservedRowsRead, D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatRowsRead);
+  assert.equal(decision.reservation.reservedRowsWritten, D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatRowsWritten);
 });
 
 test('D1 governor fails closed when daily account-wide working allowance is spent', () => {
@@ -272,6 +272,15 @@ test('D1 governor CAS reservations do not double-spend when two natural slots ra
   const reservedWrite = state.reservations.reduce((sum, item) => sum + item.reservedRowsWritten, 0);
   assert.ok(reservedRead <= 3_750_000);
   assert.ok(reservedWrite <= 75_000);
+
+  await assert.rejects(
+    () => governor.reserveHeartbeat({
+      heartbeatId: 'rusty-online-20261230101500',
+      scheduledAt: '2026-12-30T10:15:00.000Z',
+      now: '2026-12-30T10:16:00.000Z'
+    }),
+    error => error.code === 'daily-working-budget-exhausted'
+  );
 
   const duplicate = await governor.reserveHeartbeat({
     heartbeatId: 'rusty-online-20261230004500',
