@@ -571,7 +571,7 @@ test('research record primary-key read admission rejects unsafe IDs before provi
     /bindings-not-admitted/u
   );
   assert.throws(
-    () => metered.prepareAdmitted('research-record-by-id-read', 'bad\\u0000id'),
+    () => metered.prepareAdmitted('research-record-by-id-read', 'bad\u0000id'),
     /bindings-not-admitted/u
   );
   assert.throws(
