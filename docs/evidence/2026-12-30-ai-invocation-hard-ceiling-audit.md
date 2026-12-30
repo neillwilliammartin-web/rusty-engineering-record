@@ -32,3 +32,16 @@ The exact numeric ceiling must be derived from the maximum approved AI work per 
 ## Safety
 
 No code, schema, production database, Worker, scheduled workflow or public Moltbook activity was changed during this review.
+
+## Follow-up: durable invocation ceiling verified — 2026-12-30T05:40:43Z UTC
+
+The previous conclusion that no durable hard ceiling existed is superseded by the daily usage-reservation counter documented in `docs/evidence/2026-12-30-usage-reservation-daily-hard-cap.md`.
+
+Additional source-path audit:
+- `ai.run(model, input)` occurs only inside `runAiWithTimeout()` in `src/content/ai-writing-service.js`.
+- The two production AI entry points are `createAccountedAiWritingService()` (drafts and independent critic) and `createAccountedAiRunner()` (challenge inference).
+- `src/worker/runtime-factory.js` supplies `env.AI` only to those two accounted services.
+- Both entry points reserve through `repository.reserveUsage()` before invoking the provider.
+- `reserveUsage()` consumes the durable daily counter before its Neuron aggregate or reservation insert. The counter is monotonic and caps all usage reservation rows at 1,000/day, including released rows and calls that later settle at zero Neurons.
+
+**Revised conclusion:** the candidate has a hard maximum of 1,000 AI invocations per UTC day, because AI invocations are a subset of the 1,000 total daily usage-reservation attempts. This is deliberately a shared reservation ceiling, not a separate AI-only allowance. Existing tests cover denial after the 1,000th reservation, over-cap initial history, denied inference before provider call, and conservative settlement of lost responses. The remaining D1 aggregate-reader overflow concern is separate and remains open.
