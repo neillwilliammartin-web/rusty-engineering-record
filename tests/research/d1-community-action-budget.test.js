@@ -128,9 +128,13 @@ function fakeD1() {
               const dayUtc = values[0];
               const result = [];
               for (const bucket of ['follow', 'ordinary_comment']) {
-                const records = [...rows.values()].filter(row => row.day_utc === dayUtc && row.bucket === bucket);
+                const candidateLimit = bucket === 'follow' ? 4 : 51;
+                const records = [...rows.values()]
+                  .filter(row => row.day_utc === dayUtc && row.bucket === bucket &&
+                    ['settled', 'pending', 'uncertain'].includes(row.status))
+                  .slice(0, candidateLimit);
                 if (!records.length) continue;
-                result.push({ bucket,
+                result.push({ bucket, candidate_count: records.length,
                   used: records.filter(row => row.status === 'settled').reduce((sum, row) => sum + row.amount, 0),
                   pending: records.filter(row => row.status === 'pending').reduce((sum, row) => sum + row.amount, 0),
                   uncertain: records.filter(row => row.status === 'uncertain').reduce((sum, row) => sum + row.amount, 0) });
@@ -198,6 +202,24 @@ test('D1 adapter preserves pending and uncertain charges and only releases on co
   await repository.releaseCommunityAction('comment-1', { now, verifiedNotVisible: true });
   snapshot = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(snapshot.buckets.ordinary_comment.committed, 0);
+});
+
+test('D1 community snapshot fails closed when active rows exceed the hard candidate bound', async () => {
+  const db = fakeD1();
+  const repository = createD1CommunityActionBudgetRepository(db);
+  for (let index = 0; index < 51; index++) {
+    db.rows.set('overflow-' + index, {
+      idempotency_key: 'overflow-' + index, day_utc: '2026-12-07',
+      bucket: 'ordinary_comment', amount: 1, status: 'settled'
+    });
+  }
+  await assert.rejects(
+    () => repository.getCommunityActionBudgetSnapshot(now),
+    /community-action-ordinary_comment-history-overflow/u
+  );
+  const snapshotQuery = db.calls.at(-1);
+  assert.ok(snapshotQuery.sql.includes('LIMIT 4'));
+  assert.ok(snapshotQuery.sql.includes('LIMIT 51'));
 });
 
 test('D1 adapter settles once and retains settled use in the daily count', async () => {
