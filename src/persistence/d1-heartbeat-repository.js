@@ -128,7 +128,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     return changes === 1;
   }
   // Keep this bounded sentinel ahead of every same-day reservation aggregate below.
-  // The D1 meter also enforces a separate pre-execution query-cost policy before release.
+  // A universal pre-execution query-cost policy remains a separate release gate.
   let verifiedUsageReservationDay = null;
   async function assertDailyUsageReservationWindow(dayUtc) {
     if (verifiedUsageReservationDay === dayUtc) return;
