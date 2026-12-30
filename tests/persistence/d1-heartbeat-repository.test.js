@@ -2576,6 +2576,61 @@ test('public-action recovery catalogue accepts bounded valid bindings', () => {
   assert.equal(providerPrepareCalls, 2);
 });
 
+test('submitted-post daily count catalogue rejects mismatched UTC boundaries before provider prepare', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not run for malformed daily count bindings');
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const valid = [
+    '2026-12-30',
+    '2026-12-31',
+    '2026-12-30',
+    '2026-12-31',
+    '2026-12-30T00:00:00.000Z',
+    '2027-01-01T00:00:00.000Z'
+  ];
+  const invalid = [
+    [...valid.slice(0, 1), '2027-01-01', ...valid.slice(2)],
+    [...valid.slice(0, 4), '2026-12-30T00:00:00Z', valid[5]],
+    ['2026-02-30', ...valid.slice(1)]
+  ];
+  for (const values of invalid) {
+    assert.throws(
+      () => metered.prepareAdmitted('heartbeat-submitted-post-attempt-count-read', ...values),
+      /d1-query-bindings-not-admitted:heartbeat-submitted-post-attempt-count-read/u
+    );
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid UTC count boundaries must be rejected before provider prepare');
+});
+
+test('submitted-post daily count catalogue accepts exact UTC day boundaries', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      const statement = { bind() { return statement; }, async all() { return { results: [] }; } };
+      return statement;
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const statement = metered.prepareAdmitted(
+    'heartbeat-submitted-post-attempt-count-read',
+    '2026-12-30', '2026-12-31', '2026-12-30', '2026-12-31',
+    '2026-12-30T00:00:00.000Z', '2027-01-01T00:00:00.000Z'
+  );
+  assert.ok(statement);
+  assert.equal(providerPrepareCalls, 1);
+});
+
 test('runtime record type lists use one admitted indexed query with a bounded limit', async () => {
   const { repository, db } = fixture();
   const originalPrepare = db.prepare.bind(db);
