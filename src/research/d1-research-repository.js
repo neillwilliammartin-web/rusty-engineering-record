@@ -5,6 +5,28 @@ import { INITIAL_DISCUSSION_PROMPT_VERSION } from './discussion-candidate-policy
 const MAX_DISCUSSION_CHECKPOINT_CANDIDATES = 2000;
 const RESEARCH_RECORD_BY_ID_SQL =
   'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1';
+const RESEARCH_RECORDS_READ_SQL =
+  'SELECT payload_json FROM rusty_research_records ORDER BY created_at DESC, id DESC LIMIT ?';
+const RESEARCH_RECORDS_BY_KIND_READ_SQL =
+  'SELECT payload_json FROM rusty_research_records WHERE kind = ? ORDER BY created_at DESC, id DESC LIMIT ?';
+const RESEARCH_RECORDS_BY_LANE_READ_SQL =
+  'SELECT payload_json FROM rusty_research_records WHERE lane = ? ORDER BY created_at DESC, id DESC LIMIT ?';
+const RESEARCH_RECORDS_BY_KIND_LANE_READ_SQL = `WITH candidate_window AS MATERIALIZED (
+  SELECT id,lane,created_at,payload_json
+  FROM rusty_research_records INDEXED BY idx_rusty_research_kind_created_id
+  WHERE kind=?
+  ORDER BY created_at DESC,id DESC
+  LIMIT 2001
+),
+candidate_count AS (
+  SELECT COUNT(*) AS total FROM candidate_window
+)
+SELECT candidate_count.total AS candidate_count,
+  candidate_window.payload_json
+FROM candidate_count
+LEFT JOIN candidate_window ON candidate_window.lane=?
+ORDER BY candidate_window.created_at DESC,candidate_window.id DESC
+LIMIT ?`;
 const RESEARCH_RECORD_CREATE_IF_ABSENT_SQL =
   'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING';
 const RESEARCH_RECORD_UPSERT_SQL =
@@ -92,6 +114,34 @@ export function createD1ResearchQueryCatalogueEntries() {
       typeof values[0] === 'string' && values[0].length > 0 &&
       values[0].length <= 80 && !/[\u0000-\u001f]/u.test(values[0]) &&
       validResearchTimestamp(values[1])
+  }, {
+    id: 'research-records-read',
+    sql: RESEARCH_RECORDS_READ_SQL,
+    validateBindings: values => values.length === 1 &&
+      Number.isInteger(values[0]) && values[0] >= 1 && values[0] <= 2000
+  }, {
+    id: 'research-records-by-kind-read',
+    sql: RESEARCH_RECORDS_BY_KIND_READ_SQL,
+    validateBindings: values => values.length === 2 &&
+      typeof values[0] === 'string' && values[0].length > 0 &&
+      values[0].length <= 80 && !/[\\u0000-\\u001f]/u.test(values[0]) &&
+      Number.isInteger(values[1]) && values[1] >= 1 && values[1] <= 2000
+  }, {
+    id: 'research-records-by-lane-read',
+    sql: RESEARCH_RECORDS_BY_LANE_READ_SQL,
+    validateBindings: values => values.length === 2 &&
+      typeof values[0] === 'string' && values[0].length > 0 &&
+      values[0].length <= 80 && !/[\\u0000-\\u001f]/u.test(values[0]) &&
+      Number.isInteger(values[1]) && values[1] >= 1 && values[1] <= 2000
+  }, {
+    id: 'research-records-by-kind-lane-read',
+    sql: RESEARCH_RECORDS_BY_KIND_LANE_READ_SQL,
+    validateBindings: values => values.length === 3 &&
+      typeof values[0] === 'string' && values[0].length > 0 &&
+      values[0].length <= 80 && !/[\\u0000-\\u001f]/u.test(values[0]) &&
+      typeof values[1] === 'string' && values[1].length > 0 &&
+      values[1].length <= 80 && !/[\\u0000-\\u001f]/u.test(values[1]) &&
+      Number.isInteger(values[2]) && values[2] >= 1 && values[2] <= 2000
   }, {
     id: 'research-record-by-id-read',
     sql: RESEARCH_RECORD_BY_ID_SQL,
@@ -1062,56 +1112,48 @@ export function createD1ResearchRepository(db, {
       return changes === 1 ? saved : null;
     },
     async listResearchRecords({ kind, lane, limit = 500 } = {}) {
-      const clauses = [];
-      const values = [];
-      if (kind) { clauses.push('kind = ?'); values.push(kind); }
-      if (lane) { clauses.push('lane = ?'); values.push(lane); }
-      const where = clauses.length ? ' WHERE ' + clauses.join(' AND ') : '';
       const bounded = Math.max(0, Math.min(2000, Math.floor(limit)));
       if (bounded === 0) return [];
       const key = JSON.stringify([kind ?? null, lane ?? null]);
       let cached = recordCache.get(key);
       if (!cached || (!cached.complete && cached.limit < bounded)) {
         const fetchLimit = Math.max(bounded, cached?.limit ?? 0);
-        let rows;
+        let result;
         if (kind && lane) {
           // The deployed kind/created index bounds the source scan. The
           // lane predicate is applied only inside this finite window; if the
           // source kind itself exceeds the ceiling, fail closed rather than
           // silently omit older matching lane records.
-          const candidateLimit = 2001;
-          const windowRows = await all(
-            `WITH candidate_window AS MATERIALIZED (
-               SELECT id,lane,created_at,payload_json
-               FROM rusty_research_records INDEXED BY idx_rusty_research_kind_created_id
-               WHERE kind=?
-               ORDER BY created_at DESC,id DESC
-               LIMIT ${candidateLimit}
-             ),
-             candidate_count AS (
-               SELECT COUNT(*) AS total FROM candidate_window
-             )
-             SELECT candidate_count.total AS candidate_count,
-               candidate_window.payload_json
-             FROM candidate_count
-             LEFT JOIN candidate_window ON candidate_window.lane=?
-             ORDER BY candidate_window.created_at DESC,candidate_window.id DESC
-             LIMIT ?`,
-            kind, lane, fetchLimit
-          );
+          result = await prepareAdmitted(
+            'research-records-by-kind-lane-read', kind, lane, fetchLimit
+          ).all();
+          if (!Array.isArray(result?.results)) {
+            throw new Error('d1-bounded-first-result-unavailable');
+          }
+          const windowRows = result.results;
           const candidateCount = Number(windowRows[0]?.candidate_count ?? 0);
-          if (candidateCount > candidateLimit - 1) {
+          if (candidateCount > 2000) {
             throw new RangeError('research-record-kind-history-overflow');
           }
-          rows = windowRows.filter(row => typeof row.payload_json === 'string');
+          const rows = windowRows.filter(row => typeof row.payload_json === 'string');
+          result = rows;
         } else {
-          rows = await all('SELECT payload_json FROM rusty_research_records' + where + ' ORDER BY created_at DESC, id DESC LIMIT ?', ...values, fetchLimit);
+          const queryId = kind
+            ? 'research-records-by-kind-read'
+            : lane ? 'research-records-by-lane-read' : 'research-records-read';
+          const values = kind ? [kind, fetchLimit]
+            : lane ? [lane, fetchLimit] : [fetchLimit];
+          const admitted = await prepareAdmitted(queryId, ...values).all();
+          if (!Array.isArray(admitted?.results)) {
+            throw new Error('d1-bounded-first-result-unavailable');
+          }
+          result = admitted.results;
         }
-        const records = rows.map(decode);
+        const records = result.map(decode);
         cached = {
-        records, limit: fetchLimit, complete: records.length < fetchLimit,
-        kind: kind ?? null, lane: lane ?? null
-      };
+          records, limit: fetchLimit, complete: records.length < fetchLimit,
+          kind: kind ?? null, lane: lane ?? null
+        };
         recordCache.set(key, cached);
       }
       return cached.records.slice(0, bounded);
