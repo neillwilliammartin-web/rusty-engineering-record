@@ -473,6 +473,94 @@ const HEARTBEAT_USAGE_RESERVATION_FOR_ACTION_SQL = 'SELECT id,bucket,job_id,stat
 const HEARTBEAT_PENDING_USAGE_RESERVATION_FOR_ACTION_SQL = 'SELECT id FROM rusty_usage_reservations WHERE id=? AND job_id=? AND bucket=? AND status=? LIMIT 1';
 const HEARTBEAT_USAGE_RESERVATION_SETTLE_SQL = "UPDATE rusty_usage_reservations SET status='settled',actual=?,usage_source=?,updated_at=? WHERE id=? AND status IN ('pending','unknown')";
 const HEARTBEAT_USAGE_RESERVATION_MARK_UNKNOWN_SQL = "UPDATE rusty_usage_reservations SET status='unknown',updated_at=? WHERE id=? AND status='pending'";
+const HEARTBEAT_BUDGET_SNAPSHOTS_READ_SQL = `SELECT bucket,status,SUM(amount) AS amount,
+        SUM(publicly_visible) AS publiclyVisible,SUM(unverified) AS unverified FROM (
+        SELECT json_each.value AS bucket,status,
+          CASE WHEN status='settled' THEN actual
+            WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END AS amount,
+          CASE WHEN status='settled' AND usage_source='measured' THEN actual ELSE 0 END AS publicly_visible,
+          CASE WHEN status='settled' AND COALESCE(usage_source,'') NOT IN ('measured','estimated')
+            THEN actual ELSE 0 END AS unverified
+        FROM rusty_usage_reservations,json_each(chain_json)
+        WHERE day_utc=?
+        UNION ALL
+        SELECT 'aiCommunityWriting' AS bucket,status,
+          SUM(CASE WHEN status='settled' THEN actual
+            WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END) AS amount,
+          SUM(CASE WHEN status='settled' AND usage_source='measured' THEN actual ELSE 0 END) AS publicly_visible,
+          SUM(CASE WHEN status='settled' AND COALESCE(usage_source,'') NOT IN ('measured','estimated')
+            THEN actual ELSE 0 END) AS unverified
+        FROM rusty_usage_reservations r
+        WHERE day_utc=? AND bucket IN (
+          'aiCommunityComments','aiCommunityCommentRepairs',
+          'aiConversationReturns','aiInitialDiscussionComments'
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM json_each(r.chain_json) WHERE value='aiCommunityWriting'
+        )
+        GROUP BY status
+      ) GROUP BY bucket,status`;
+const HEARTBEAT_BUDGET_SNAPSHOTS_NO_LEGACY_READ_SQL = `SELECT bucket,status,SUM(amount) AS amount,
+        SUM(publicly_visible) AS publiclyVisible,SUM(unverified) AS unverified FROM (
+        SELECT json_each.value AS bucket,status,
+          CASE WHEN status='settled' THEN actual
+            WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END AS amount,
+          CASE WHEN status='settled' AND usage_source='measured' THEN actual ELSE 0 END AS publicly_visible,
+          CASE WHEN status='settled' AND COALESCE(usage_source,'') NOT IN ('measured','estimated')
+            THEN actual ELSE 0 END AS unverified
+        FROM rusty_usage_reservations,json_each(chain_json)
+        WHERE day_utc=?
+      ) GROUP BY bucket,status`;
+const HEARTBEAT_BUDGET_SNAPSHOT_READ_SQL = `SELECT status,SUM(amount) AS amount FROM (
+        SELECT status,CASE WHEN status='settled' THEN actual
+          WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END AS amount
+        FROM rusty_usage_reservations,json_each(chain_json)
+        WHERE day_utc=? AND json_each.value=?
+        UNION ALL
+        SELECT status,SUM(CASE WHEN status='settled' THEN actual
+          WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END) AS amount
+        FROM rusty_usage_reservations r
+        WHERE day_utc=? AND bucket IN (
+          'aiCommunityComments','aiCommunityCommentRepairs',
+          'aiConversationReturns','aiInitialDiscussionComments'
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM json_each(r.chain_json) WHERE value='aiCommunityWriting'
+        )
+        GROUP BY status
+      ) GROUP BY status`;
+const HEARTBEAT_BUDGET_SNAPSHOT_NO_LEGACY_READ_SQL = `SELECT status,SUM(amount) AS amount FROM (
+        SELECT status,CASE WHEN status='settled' THEN actual
+          WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END AS amount
+        FROM rusty_usage_reservations,json_each(chain_json)
+        WHERE day_utc=? AND json_each.value=?
+      ) GROUP BY status`;
+const HEARTBEAT_AI_USAGE_REPORT_READ_SQL = `SELECT CASE
+        WHEN job_id LIKE 'ai-verification:%' OR job_id LIKE 'ai-verification-%' THEN 'verification-checks'
+        WHEN job_id LIKE 'ai-writing:%' THEN
+          CASE
+            WHEN substr(job_id,12)='scheduled-post' OR substr(job_id,12) LIKE 'scheduled-post:%' THEN 'scheduled-posts'
+            WHEN substr(job_id,12)='community-comment' OR substr(job_id,12) LIKE 'community-comment:%' THEN 'community-comments'
+            WHEN substr(job_id,12)='conversation-follow-up' OR substr(job_id,12) LIKE 'conversation-follow-up:%' THEN 'conversation-follow-ups'
+            WHEN substr(job_id,12)='initial-discussion-comment' OR substr(job_id,12) LIKE 'initial-discussion-comment:%' THEN 'initial-discussion-comments'
+            WHEN substr(job_id,12)='notification-reply' OR substr(job_id,12) LIKE 'notification-reply:%' THEN 'notification-replies'
+            WHEN substr(job_id,12)='research-recommendation' OR substr(job_id,12) LIKE 'research-recommendation:%' THEN 'research-recommendations'
+            WHEN substr(job_id,12)='verification' OR substr(job_id,12) LIKE 'verification:%' THEN 'verification-checks'
+            WHEN instr(substr(job_id,12),':')>0 THEN substr(substr(job_id,12),1,instr(substr(job_id,12),':')-1)
+            ELSE substr(job_id,12)
+          END
+        ELSE 'other'
+      END AS purpose,status,usage_source,COUNT(*) AS calls,
+        SUM(CASE WHEN status='settled' THEN COALESCE(actual,0) ELSE 0 END) AS used,
+        SUM(CASE WHEN status='settled' AND usage_source='measured' THEN COALESCE(actual,0) ELSE 0 END) AS measured,
+        SUM(CASE WHEN status='settled' AND usage_source='estimated' THEN COALESCE(actual,0) ELSE 0 END) AS estimated,
+        SUM(CASE WHEN status='settled' AND COALESCE(usage_source,'') NOT IN ('measured','estimated') THEN COALESCE(actual,0) ELSE 0 END) AS unverified,
+        SUM(CASE WHEN status='pending' THEN COALESCE(estimate,0) ELSE 0 END) AS pending,
+        SUM(CASE WHEN status='unknown' THEN COALESCE(estimate,0) ELSE 0 END) AS uncertain
+        FROM rusty_usage_reservations
+        WHERE day_utc=? AND EXISTS (SELECT 1 FROM json_each(chain_json) AS parent WHERE parent.value='aiNeurons')
+        GROUP BY purpose,status,usage_source ORDER BY MIN(created_at) ASC`;
+
 const HEARTBEAT_RESEARCH_RECORD_SAVE_SQL = `INSERT INTO rusty_research_records
       (id, kind, lane, subject_id, created_at, updated_at, payload_json)
       VALUES (?, ?, ?, ?, ?, ?, ?)
