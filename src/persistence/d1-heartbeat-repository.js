@@ -73,6 +73,9 @@ const HEARTBEAT_JOB_CANDIDATE_WINDOW_SQL = `SELECT record_id FROM rusty_runtime_
 const HEARTBEAT_PUBLIC_ACTION_INTENT_HISTORY_SQL = `SELECT payload_json FROM rusty_runtime_records
       INDEXED BY idx_rusty_runtime_parent
       WHERE record_type=? AND parent_id=? ORDER BY attempt_number ASC LIMIT ?`;
+const HEARTBEAT_USAGE_RESERVATION_BY_ID_SQL = 'SELECT * FROM rusty_usage_reservations WHERE id=? LIMIT 1';
+const HEARTBEAT_USAGE_RESERVATION_FOR_ACTION_SQL = 'SELECT id,bucket,job_id,status FROM rusty_usage_reservations WHERE id=? LIMIT 1';
+const HEARTBEAT_PENDING_USAGE_RESERVATION_FOR_ACTION_SQL = 'SELECT id FROM rusty_usage_reservations WHERE id=? AND job_id=? AND bucket=? AND status=? LIMIT 1';
 const HEARTBEAT_RESEARCH_RECORD_SAVE_SQL = `INSERT INTO rusty_research_records
       (id, kind, lane, subject_id, created_at, updated_at, payload_json)
       VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -137,6 +140,14 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
     { id: 'heartbeat-public-action-intent-history-read', sql: HEARTBEAT_PUBLIC_ACTION_INTENT_HISTORY_SQL,
       validateBindings: values => values.length === 3 && values[0] === 'action_intent' &&
         validRuntimeRecordId(values[1]) && values[2] === 1001 },
+    { id: 'heartbeat-usage-reservation-by-id-read', sql: HEARTBEAT_USAGE_RESERVATION_BY_ID_SQL,
+      validateBindings: values => values.length === 1 && validRuntimeRecordId(values[0]) },
+    { id: 'heartbeat-usage-reservation-for-action-read', sql: HEARTBEAT_USAGE_RESERVATION_FOR_ACTION_SQL,
+      validateBindings: values => values.length === 1 && validRuntimeRecordId(values[0]) },
+    { id: 'heartbeat-pending-usage-reservation-for-action-read', sql: HEARTBEAT_PENDING_USAGE_RESERVATION_FOR_ACTION_SQL,
+      validateBindings: values => values.length === 4 && validRuntimeRecordId(values[0]) &&
+        validRuntimeRecordId(values[1]) && ['ordinaryComments', 'notificationReplies'].includes(values[2]) &&
+        values[3] === 'pending' },
     { id: 'heartbeat-runtime-record-by-type-id-read', sql: HEARTBEAT_RUNTIME_RECORD_BY_TYPE_ID_READ_SQL,
       validateBindings: values => values.length === 2 && RUNTIME_RECORD_TYPES.has(values[0]) && validRuntimeRecordId(values[1]) },
     { id: 'heartbeat-research-record-save', sql: HEARTBEAT_RESEARCH_RECORD_SAVE_SQL,
@@ -1285,9 +1296,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         return { status: 'reservation-mismatch', submission: null };
       }
       if (reservationId) {
-        const reservation = await firstBounded(
-          'SELECT id,bucket,job_id,status FROM rusty_usage_reservations WHERE id=? LIMIT 1', reservationId
-        );
+        const reservation = await firstAdmitted('heartbeat-usage-reservation-for-action-read', reservationId);
         if (!reservation || reservation.job_id !== job.id || reservation.bucket !== expectedBucket ||
             reservation.status !== 'pending') {
           return { status: 'reservation-not-pending', submission: null };
@@ -1364,10 +1373,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             return { status: 'reservation-mismatch', submission: clone(existing) };
           }
           if (reservationId) {
-            const reservation = await firstBounded(
-              'SELECT id FROM rusty_usage_reservations WHERE id=? AND job_id=? AND bucket=? AND status=? LIMIT 1',
-              reservationId, job.id, expectedBucket, 'pending'
-            );
+            const reservation = await firstAdmitted('heartbeat-pending-usage-reservation-for-action-read',
+              reservationId, job.id, expectedBucket, 'pending');
             if (!reservation) return { status: 'reservation-not-pending', submission: clone(existing) };
           }
           if (await get('action_outcome', id)) return { status: 'outcome-exists', submission: clone(existing) };
@@ -2470,7 +2477,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const id=text(reservationId,'reservationId');
       if(!Number.isFinite(actual)||actual<0) throw new TypeError('actual usage must be non-negative');
       if(usageSource!==null&&!['measured','estimated'].includes(usageSource)) throw new TypeError('usageSource must be measured or estimated');
-      const row=await firstBounded('SELECT * FROM rusty_usage_reservations WHERE id=? LIMIT 1',id);
+      const row=await firstAdmitted('heartbeat-usage-reservation-by-id-read',id);
       if(!row) throw new Error('reservation not open');
       if(row.status==='settled') {
         if(Number(row.actual)!==actual) throw new Error('reservation already settled with different actual');
@@ -2515,7 +2522,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async markUsageUncertain(reservationId) {
       const id=text(reservationId,'reservationId');
-      const row=await firstBounded('SELECT * FROM rusty_usage_reservations WHERE id=?',id);
+      const row=await firstAdmitted('heartbeat-usage-reservation-by-id-read',id);
       if(!row) throw new Error('reservation not found');
       // Settled usage is terminal. A later unavailable public readback must
       // not downgrade an earlier measured charge or fail the recovery Workflow.
