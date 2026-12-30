@@ -353,7 +353,8 @@ export function createD1DailyGovernor(db) {
             ? validateD1GovernorState(parseJson(rows.nextRaw, 'D1 next-day governor state'), nextDayUtc)
             : createInitialD1DailyGovernorState(nextDayUtc, now);
           const carryovers = recordArray(nextState, 'carryoverReservations');
-          if (!carryovers.some(item => item.heartbeatId === heartbeatId)) {
+          const existingCarryover = carryovers.find(item => item.heartbeatId === heartbeatId);
+          if (!existingCarryover) {
             carryovers.push({
               heartbeatId,
               status: 'pending',
@@ -362,6 +363,8 @@ export function createD1DailyGovernor(db) {
               createdAt: existing.createdAt
             });
             if (!await saveState(nextDayUtc, rows.nextRaw, nextState, now)) continue;
+          } else if (existingCarryover.status !== 'pending') {
+            throw new D1DailyGovernorError('d1-governor-carryover-conflict', 'The next-day reservation does not match the pending heartbeat.');
           }
         }
         return Object.freeze({ status: 'reserved', reservation: Object.freeze({ ...existing }) });
@@ -394,7 +397,8 @@ export function createD1DailyGovernor(db) {
           ? validateD1GovernorState(parseJson(rows.nextRaw, 'D1 next-day governor state'), nextDayUtc)
           : createInitialD1DailyGovernorState(nextDayUtc, now);
         const carryovers = recordArray(nextState, 'carryoverReservations');
-        if (!carryovers.some(item => item.heartbeatId === heartbeatId)) {
+        const existingCarryover = carryovers.find(item => item.heartbeatId === heartbeatId);
+        if (!existingCarryover) {
           carryovers.push({
             heartbeatId,
             status: 'pending',
@@ -403,6 +407,8 @@ export function createD1DailyGovernor(db) {
             createdAt: reservation.createdAt
           });
           if (!await saveState(nextDayUtc, rows.nextRaw, nextState, now)) continue;
+        } else if (existingCarryover.status !== 'pending') {
+          throw new D1DailyGovernorError('d1-governor-carryover-conflict', 'The next-day reservation does not match the new heartbeat.');
         }
       }
       return Object.freeze({ status: 'reserved', reservation: Object.freeze({ ...reservation }) });
