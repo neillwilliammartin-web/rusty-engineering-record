@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
-import { createD1HeartbeatRepository, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_REASONS, READBACK_RECOVERY_HELD_JOB_REASONS } from '../../src/persistence/d1-heartbeat-repository.js';
+import { createD1HeartbeatRepository, createD1HeartbeatReservationQueryCatalogue, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_REASONS, READBACK_RECOVERY_HELD_JOB_REASONS } from '../../src/persistence/d1-heartbeat-repository.js';
+import { createD1UsageMeter, createMeteredD1Database } from '../../src/persistence/d1-usage-meter.js';
 import { createLimitTable } from '../../src/domain/limits.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
@@ -78,6 +79,10 @@ function sqliteD1() {
 }
 function fixture() {
   const db = sqliteD1();
+  const admitted = createMeteredD1Database(db, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  db.batchAdmitted = admitted.batchAdmitted.bind(admitted);
   let current = '2026-12-07T12:00:00.000Z';
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
