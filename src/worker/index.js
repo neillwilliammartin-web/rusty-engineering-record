@@ -160,6 +160,7 @@ export async function readOperationModePreflight({ env, now = Date.now(), schedu
       });
       return { d1GovernorReservation: reserved.reservation };
     } catch (error) {
+      if (getD1DailyResource(error)) throw error;
       const reason = error instanceof D1DailyGovernorError ? error.code : 'd1-governor-check-failed';
       return {
         skip: true,

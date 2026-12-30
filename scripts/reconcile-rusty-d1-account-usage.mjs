@@ -103,7 +103,12 @@ export async function reconcileD1AccountUsage(env = process.env, now = new Date(
       params: [D1_SNAPSHOT_RECORD_TYPE, D1_SNAPSHOT_RECORD_ID]
     })
   });
-  const previousRow = queryResult(readPayload, 'snapshot read').results[0] ?? null;
+  const readResult = queryResult(readPayload, 'snapshot read');
+  if (!Number.isSafeInteger(readResult.meta?.rows_read) || readResult.meta.rows_read > D1_POLLER_ROWS_READ_RESERVE ||
+      !Number.isSafeInteger(readResult.meta?.rows_written) || readResult.meta.rows_written !== 0) {
+    throw new Error('D1 snapshot read exceeded its reserved resource budget.');
+  }
+  const previousRow = readResult.results[0] ?? null;
   let previous = null;
   if (previousRow?.payload_json) {
     try { previous = JSON.parse(previousRow.payload_json); } catch { throw new Error('The previous D1 account snapshot is malformed.'); }

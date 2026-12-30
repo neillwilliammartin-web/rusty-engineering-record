@@ -189,7 +189,8 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
   const reservedRowsRead = Math.floor(remainingRead / remainingSlots);
   const reservedRowsWritten = Math.floor(remainingWrite / remainingSlots);
   if (remainingRead <= 0 || remainingWrite <= 0 ||
-      reservedRowsRead < 1 || reservedRowsWritten < 1) {
+      reservedRowsRead < D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve ||
+      reservedRowsWritten < D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve) {
     return Object.freeze({
       allowed: false,
       reason: 'daily-working-budget-exhausted',
