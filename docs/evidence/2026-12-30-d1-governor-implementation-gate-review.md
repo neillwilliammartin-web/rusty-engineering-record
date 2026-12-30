@@ -298,3 +298,27 @@ Recheck the exact final head after any further commit. A later audit-only commit
 ### Safety
 
 No Cloudflare API or D1 calls, D1 writes, production migrations, Worker setting changes, deployment, manual Workflow trigger, synthetic heartbeat, or public Moltbook action was performed for this review.
+
+
+## 2026-12-30T02:05:00Z UTC — candidate CI failures triaged before test correction
+
+Inspected logs from the checks run against code commit `dc73d22b30bff2dc1e467cfa22ec7e8d3000e121`.
+
+### Confirmed test defects
+
+1. `tests/persistence/d1-daily-governor.test.js` calls `evaluateD1StepBudget` but does not import it. The source module exports the function; this is a test import defect.
+2. The D1 governor tests construct heartbeat IDs with a 14-digit timestamp suffix (for example `rusty-online-20261230001500`). The production scheduler constructs the canonical ID from `toISOString()`, retaining the three millisecond digits after removing punctuation (for example `rusty-online-20261230001500000`). The test IDs therefore fail the governor's exact ID check and cause reservation/concurrency tests to fail before exercising their intended assertions.
+3. `tests/worker/research-workflow-instance.test.js` expects nine executed steps in the unclassified-inbox case. The candidate now adds a separate durable governor-settlement step, and the returned count includes it; the observed value is ten. The expectation needs updating only if the test's durable-step trace confirms the extra settlement step is actually invoked once.
+
+### CI status
+
+- First-pass writing regression passed.
+- Offline CPU profile failed because of the executed-step count mismatch.
+- Full source CI and fast feedback were cancelled after the candidate branch advanced; the full source log had already exposed the D1 test import and ID fixture defects above.
+- The audit-only commit `80a4f72931f9db8bdb9ae4db7b25cbcf1865b7ae` changed only this evidence document. It did not change executable source or tests. GitHub did not create new checks for that documentation-only commit.
+
+### Planned correction
+
+Correct only the test import and canonical heartbeat-ID fixtures, then update the executed-step assertion after confirming the new settlement step appears in the fake durable-step trace. Do not alter production logic merely to satisfy these assertions. Re-run the affected tests and full offline CI on the resulting source commit. This does not resolve the separate missing scheduled reservation/snapshot integration gate.
+
+No production calls, writes, migration, configuration change, deployment, Workflow trigger, synthetic heartbeat or public Moltbook action was performed.
