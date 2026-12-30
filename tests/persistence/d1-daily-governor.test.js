@@ -293,7 +293,7 @@ test('D1 governor CAS reservations do not double-spend when two natural slots ra
   const duplicate = await governor.reserveHeartbeat({
     heartbeatId: 'rusty-online-20261230004500',
     scheduledAt: '2026-12-30T00:45:00.000Z',
-    now: '2026-12-30T00:45:00.000Z'
+    now: '2026-12-30T01:16:00.000Z'
   });
   assert.equal(duplicate.reservation.reservedRowsRead, second.reservation.reservedRowsRead);
   assert.equal(db.get('d1_daily_governor', '2026-12-30').reservations.length, 2);
