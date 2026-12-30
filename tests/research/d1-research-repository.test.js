@@ -589,3 +589,46 @@ test('research record primary-key read admission rejects unsafe IDs before provi
   });
   assert.equal(providerPrepareCalls, 1);
 });
+
+
+test('research schedule lookup admission rejects unsafe names before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const db = {
+    prepare(sql) {
+      providerPrepareCalls += 1;
+      assert.equal(sql, 'SELECT next_at FROM rusty_research_schedules WHERE name = ? LIMIT 1');
+      return {
+        bind(name) {
+          return {
+            async all() { return { results: [{ next_at: name === 'discussions' ? '2026-12-31T00:00:00.000Z' : null }] }; }
+          };
+        }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(
+    db, createD1UsageMeter(),
+    { queryCatalogue: createD1QueryCatalogue(createD1ResearchQueryCatalogueEntries()) }
+  );
+
+  assert.throws(
+    () => metered.prepareAdmitted('research-schedule-by-name-read', ''),
+    /bindings-not-admitted/u
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('research-schedule-by-name-read', 'bad\\u0000name'),
+    /bindings-not-admitted/u
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('research-schedule-by-name-read', 'x'.repeat(81)),
+    /bindings-not-admitted/u
+  );
+  assert.equal(providerPrepareCalls, 0,
+    'invalid schedule names must be rejected before provider prepare');
+
+  const result = await metered.prepareAdmitted(
+    'research-schedule-by-name-read', 'discussions'
+  ).all();
+  assert.equal(result.results[0].next_at, '2026-12-31T00:00:00.000Z');
+  assert.equal(providerPrepareCalls, 1);
+});
