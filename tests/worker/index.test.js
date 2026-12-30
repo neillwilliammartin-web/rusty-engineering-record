@@ -425,7 +425,9 @@ test('required D1 governor reserves account-wide capacity before launching a nat
       result.d1Reservation.remainingSlots
   ));
   assert.equal(usageMeter.snapshot().status, 'complete');
-  assert.equal(usageMeter.snapshot().rowsWritten, 1);
+  assert.equal(usageMeter.snapshot().rowsRead, 2);
+  // The preflight stores both today's reservation and its next-day carryover.
+  assert.equal(usageMeter.snapshot().rowsWritten, 2);
 });
 
 test('required D1 governor holds preflight when the account-wide snapshot is missing', async () => {
