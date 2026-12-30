@@ -632,3 +632,51 @@ test('research schedule lookup admission rejects unsafe names before provider pr
   assert.equal(result.results[0].next_at, '2026-12-31T00:00:00.000Z');
   assert.equal(providerPrepareCalls, 1);
 });
+
+
+test('research schedule update admission rejects unsafe bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  let runCalls = 0;
+  const db = {
+    prepare(sql) {
+      providerPrepareCalls += 1;
+      assert.equal(sql, 'INSERT INTO rusty_research_schedules (name, next_at) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET next_at=excluded.next_at');
+      return {
+        bind(name, nextAt) {
+          assert.equal(name, 'discussions');
+          assert.equal(nextAt, '2026-12-31T00:00:00.000Z');
+          return { async run() { runCalls += 1; return { meta: { changes: 1 } }; } };
+        }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(
+    db, createD1UsageMeter(),
+    { queryCatalogue: createD1QueryCatalogue(createD1ResearchQueryCatalogueEntries()) }
+  );
+
+  assert.throws(
+    () => metered.prepareAdmitted('research-schedule-by-name-update', '', '2026-12-31T00:00:00.000Z'),
+    /bindings-not-admitted/u
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('research-schedule-by-name-update', 'bad\\u0000name', '2026-12-31T00:00:00.000Z'),
+    /bindings-not-admitted/u
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('research-schedule-by-name-update', 'x'.repeat(81), '2026-12-31T00:00:00.000Z'),
+    /bindings-not-admitted/u
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('research-schedule-by-name-update', 'discussions', 'not-a-date'),
+    /bindings-not-admitted/u
+  );
+  assert.equal(providerPrepareCalls, 0,
+    'invalid schedule update bindings must be rejected before provider prepare');
+
+  await metered.prepareAdmitted(
+    'research-schedule-by-name-update', 'discussions', '2026-12-31T00:00:00.000Z'
+  ).run();
+  assert.equal(providerPrepareCalls, 1);
+  assert.equal(runCalls, 1);
+});
