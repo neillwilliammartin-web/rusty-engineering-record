@@ -431,7 +431,7 @@ test('Workflow readback does not promote a page-only green badge without exact t
     transportOutcome: 'accepted',
     nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
-  assert.equal(observed.publicReadback, 'visible');
+  assert.equal(observed.publicReadback, 'visible-unverified');
   assert.equal(observed.publicReadbackEvidence.renderedVerificationStatus, 'verified',
     'the rendered badge fact remains recorded');
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, true);
@@ -1258,6 +1258,12 @@ test('legacy publicly listed comment without green badge stays quarantined', asy
   const now = '2026-12-13T21:45:00.000Z';
   const id = 'legacy-api-only-comment-outcome';
   const h = createHarness({ now, visibleIds: [id] });
+  h.ports.platform.readPublic = async () => ({
+    available: true, visible: true, verified: false,
+    verificationStatus: 'pending', remoteId: 'legacy-api-only-comment',
+    threadListed: true, readbackSource: 'authenticated-thread-comments',
+    evidence: 'API listing only; rendered green badge is absent'
+  });
   const queued = job(id, 'notification-reply', 1, now);
   const intent = createPublicActionIntent({
     id: queued.id, idempotencyKey: queued.idempotencyKey, kind: 'notification-reply',
@@ -1285,8 +1291,8 @@ test('legacy publicly listed comment without green badge stays quarantined', asy
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.notEqual(result.job.state, 'completed');
-  assert.notEqual(result.publicReadback, 'visible');
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.publicReadback, 'visible-unverified');
   assert.equal(h.events.includes('submit'), false,
     'legacy recovery must never repeat the public submission');
   assert.equal(h.events.includes('submit'), false,
@@ -3120,7 +3126,7 @@ test('a public comment without a green badge stays quarantined', async () => {
   assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible-unverified');
 });
 
-test('a visible comment completes and does not block the next heartbeat post', async () => {
+test('a visible-but-unverified comment is held and does not block the next heartbeat post', async () => {
   const firstNow = '2026-12-09T09:00:00.000Z';
   const h = createHarness({ now: firstNow });
   const submitted = [];
