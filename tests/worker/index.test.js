@@ -430,6 +430,6 @@ test('required D1 governor holds preflight when the account-wide snapshot is mis
   });
   assert.equal(result.skip, true);
   assert.equal(result.result.heartbeatStatus, 'd1-budget-deferred');
-  assert.equal(result.result.errorCode, 'RST-D1-GOV-001');
+  assert.equal(result.result.errorCode, 'RST-RES-006');
   assert.equal(result.result.reason, 'd1-account-usage-snapshot-unavailable');
 });
