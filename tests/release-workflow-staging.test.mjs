@@ -195,7 +195,7 @@ test('allows repair-forward release when current-version CPU is explicitly pendi
 test('the first deployed version contains the class but remains on the existing legacy Cron path', () => {
   assert.equal(stagingConfig.name, productionConfig.name);
   assert.equal(stagingConfig.main, productionConfig.main);
-  assert.deepEqual(stagingConfig.triggers.crons, ['10,40 * * * *']);
+  assert.deepEqual(stagingConfig.triggers.crons, ['15,45 * * * *']);
   assert.deepEqual(stagingConfig.d1_databases, productionConfig.d1_databases);
   assert.deepEqual(stagingConfig.ai, productionConfig.ai);
   assert.equal(stagingConfig.vars.RUSTY_WORKFLOW_REQUIRED, 'false');
