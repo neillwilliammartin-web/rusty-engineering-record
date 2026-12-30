@@ -65,3 +65,27 @@ test('canonical direct resource and unknown codes retain their own owner-facing 
     assert.ok(classified.errorDescription.length > 10);
   }
 });
+
+
+test('D1 governor safety holds map to the canonical resource warning', () => {
+  for (const sourceCode of [
+    'd1-account-usage-snapshot-unavailable',
+    'd1-account-usage-snapshot-stale',
+    'd1-account-usage-snapshot-invalid',
+    'daily-working-budget-exhausted',
+    'd1-governor-state-unknown',
+    'd1-governor-reservation-missing',
+    'd1-governor-step-read-budget-exhausted',
+    'd1-governor-step-write-budget-exhausted',
+    'd1-governor-heartbeat-read-budget-exhausted',
+    'd1-governor-heartbeat-write-budget-exhausted',
+    'd1-governor-settlement-unknown'
+  ]) {
+    assert.equal(safeErrorSourceCode(sourceCode), 'RST-RES-006');
+  }
+  const canonical = ERROR_CODE_CATALOGUE['RST-RES-006'];
+  assert.equal(canonical.errorCategory, 'resource');
+  assert.equal(canonical.severity, 'warning');
+  assert.equal(canonical.retryable, true);
+  assert.match(canonical.errorDescription, /account-wide D1 Free allowance/u);
+});
