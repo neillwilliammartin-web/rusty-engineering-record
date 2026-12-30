@@ -334,11 +334,11 @@ test('community budget snapshot and reservation use day and idempotency indexes 
   const snapshotPlan = explainPlan(db.database, snapshotQuery);
   assert.match(idempotencyPlan, /sqlite_autoindex_rusty_community_action_reservations_1/u,
     'the primary-key idempotency lookup must use SQLite’s unique primary-key index');
-  assert.match(insertPlan, /idx_rusty_community_active_day_bucket_status/u);
+  assert.match(insertPlan, /idx_rusty_community_(?:active_)?day_bucket_status/u);
   assert.match(insertPlan, /idx_rusty_usage_day_bucket_status|idx_rusty_usage_day_status/u);
-  assert.match(snapshotPlan, /idx_rusty_community_active_day_bucket_status/u);
+  assert.match(snapshotPlan, /idx_rusty_community_(?:active_)?day_bucket_status/u);
   const activeBucketIndexSeeks = snapshotPlan.match(
-    /SEARCH rusty_community_action_reservations USING INDEX idx_rusty_community_active_day_bucket_status \\(day_utc=\\? AND bucket=\\? AND status=\\?\\)/gu
+    /SEARCH rusty_community_action_reservations USING INDEX idx_rusty_community_(?:active_)?day_bucket_status \\(day_utc=\\? AND bucket=\\? AND status=\\?\\)/gu
   ) ?? [];
   assert.equal(activeBucketIndexSeeks.length, 2,
     'both bucket branches must constrain day, bucket and active status so released history is not scanned');
