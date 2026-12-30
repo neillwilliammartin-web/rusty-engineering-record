@@ -302,7 +302,7 @@ test('community action budget repository reports D1 usage through the shared met
     version: 1,
     rowsRead: 2,
     rowsWritten: 1,
-    queryCount: 2,
+    queryCount: 3,
     unknownMetadataCount: 0,
     status: 'complete'
   });
@@ -390,10 +390,12 @@ test('community budget snapshot and reservation use existing composite indexes o
   assert.match(insertPlan, /idx_rusty_usage_day_bucket_status|idx_rusty_usage_day_status/u);
   assert.match(snapshotPlan, /idx_rusty_community_budget_day_bucket_status/u);
   const activeBucketIndexSeeks = snapshotPlan.match(
-    /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \(day_utc=\? AND bucket=\? AND status=\?\)/gu
+    /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \(day_utc=\? AND bucket=\?\)/gu
   ) ?? [];
-  assert.equal(activeBucketIndexSeeks.length, 6,
-    'all six bucket/status branches must seek by day, bucket and exact active status');
+  assert.equal(activeBucketIndexSeeks.length, 2,
+    'the two bounded bucket CTEs must seek by day and bucket through the existing composite index');
+  assert.match(snapshotQuery.sql, /LIMIT 4/u);
+  assert.match(snapshotQuery.sql, /LIMIT 51/u);
   const insertBucketIndexSeeks = insertPlan.match(
     /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \(day_utc=\? AND bucket=\? AND status=\?\)/gu
   ) ?? [];
