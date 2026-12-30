@@ -135,13 +135,11 @@ export function createMeteredD1Database(db, meter) {
       },
       async first(columnName) {
         try {
-          // D1 first() returns only a row and drops meta. all() provides the
-          // same selected row plus the metadata required for exact accounting.
-          const result = await statement.all();
-          meter.recordResult(result);
-          const row = result?.results?.[0] ?? null;
-          if (row === null || columnName === undefined) return row;
-          return row[columnName] ?? null;
+          // Preserve D1's native one-row execution semantics. The provider
+          // first() response omits row counters, so never infer usage from it.
+          const row = await statement.first(columnName);
+          meter.recordUnknown();
+          return row;
         } catch (error) {
           meter.recordUnknown();
           throw error;
