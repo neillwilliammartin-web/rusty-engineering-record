@@ -71,6 +71,62 @@ test('community reservation window catalogue rejects invalid bindings before pro
   assert.equal(providerPrepareCalls, 4, 'valid bindings should prepare exact catalogue statements');
 });
 
+
+test('community reservation INSERT and shared usage aggregate catalogue reject invalid bindings before provider prepare', () => {
+  const queryCatalogue = createD1QueryCatalogue(createD1CommunityActionBudgetQueryCatalogueEntries());
+  let providerPrepareCalls = 0;
+  const db = {
+    prepare(sql) {
+      providerPrepareCalls += 1;
+      return { bind() { return this; }, async all() { return { results: [] }; } };
+    }
+  };
+  const metered = createMeteredD1Database(db, createD1UsageMeter(), { queryCatalogue });
+  const validInsert = [
+    'reservation-key', '2026-12-30', 'ordinary_comment', 'thread-participation',
+    '2026-12-30T14:00:00.000Z', '2026-12-30T14:00:00.000Z',
+    '2026-12-30', 'ordinary_comment', '2026-12-30', 'ordinary_comment',
+    '2026-12-30', 'ordinary_comment', 50, 'reservation-key',
+    'ordinary_comment', '2026-12-30', '2026-12-30', '2026-12-30', '2026-12-30', 50
+  ];
+  assert.throws(
+    () => metered.prepareAdmitted('community-reservation-insert', ...validInsert.slice(0, 19)),
+    /bindings-not-admitted/
+  );
+  const wrongAction = [...validInsert];
+  wrongAction[3] = 'follow-agent';
+  assert.throws(
+    () => metered.prepareAdmitted('community-reservation-insert', ...wrongAction),
+    /bindings-not-admitted/
+  );
+  const wrongIdentity = [...validInsert];
+  wrongIdentity[13] = 'different-key';
+  assert.throws(
+    () => metered.prepareAdmitted('community-reservation-insert', ...wrongIdentity),
+    /bindings-not-admitted/
+  );
+  const wrongDay = [...validInsert];
+  wrongDay[18] = '2026-12-29';
+  assert.throws(
+    () => metered.prepareAdmitted('community-reservation-insert', ...wrongDay),
+    /bindings-not-admitted/
+  );
+  const wrongLimit = [...validInsert];
+  wrongLimit[19] = 51;
+  assert.throws(
+    () => metered.prepareAdmitted('community-reservation-insert', ...wrongLimit),
+    /bindings-not-admitted/
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('community-shared-usage-aggregate-read', '2026-02-30'),
+    /bindings-not-admitted/
+  );
+  assert.equal(providerPrepareCalls, 0, 'invalid INSERT and aggregate bindings must be rejected before provider prepare');
+  metered.prepareAdmitted('community-reservation-insert', ...validInsert);
+  metered.prepareAdmitted('community-shared-usage-aggregate-read', '2026-12-30');
+  assert.equal(providerPrepareCalls, 2, 'valid bindings should prepare the exact admitted SQL');
+});
+
 function sqliteD1WithMigrations() {
   const database = new DatabaseSync(':memory:');
   for (const file of [
