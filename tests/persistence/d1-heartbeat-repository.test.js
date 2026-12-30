@@ -4506,3 +4506,39 @@ test('notification ID and heartbeat-event reads reject invalid bindings before p
   assert.equal(providerPrepareCalls, 3,
     'each valid fixed read shape should prepare exactly once');
 });
+
+
+test('pending notification comment-page state read rejects invalid bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return { bind() { return this; }, async all() { return { results: [] }; } };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-pending-notification-comment-page-states-read',
+      'wrong_record_type', 100),
+    () => metered.prepareAdmitted('heartbeat-pending-notification-comment-page-states-read',
+      'notification_comment_page_cursor', 0),
+    () => metered.prepareAdmitted('heartbeat-pending-notification-comment-page-states-read',
+      'notification_comment_page_cursor', 501),
+    () => metered.prepareAdmitted('heartbeat-pending-notification-comment-page-states-read',
+      'notification_comment_page_cursor', 1.5)
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid record types and limits must be rejected before provider prepare');
+
+  await metered.prepareAdmitted(
+    'heartbeat-pending-notification-comment-page-states-read',
+    'notification_comment_page_cursor', 100
+  ).all();
+  assert.equal(providerPrepareCalls, 1,
+    'the valid bounded query should prepare exactly once');
+});
