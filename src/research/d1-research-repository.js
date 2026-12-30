@@ -9,8 +9,31 @@ const RESEARCH_SCHEDULE_BY_NAME_SQL =
   'SELECT next_at FROM rusty_research_schedules WHERE name = ? LIMIT 1';
 const RESEARCH_SCHEDULE_UPDATE_SQL =
   'INSERT INTO rusty_research_schedules (name, next_at) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET next_at=excluded.next_at';
+const RESEARCH_FINALIZATION_RECORD_SQL =
+  'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, lane=excluded.lane, subject_id=excluded.subject_id, updated_at=excluded.updated_at, payload_json=excluded.payload_json';
+const RESEARCH_FINALIZATION_SOURCE_CLEANUP_SQL =
+  'DELETE FROM rusty_research_records WHERE id >= ? AND id < ?';
+const RESEARCH_FINALIZATION_PLAN_CLEANUP_SQL =
+  'DELETE FROM rusty_research_records WHERE kind = ? AND id = ?';
 const validResearchTimestamp = value => typeof value === 'string' &&
   Number.isFinite(Date.parse(value)) && new Date(Date.parse(value)).toISOString() === value;
+const validFinalizationHeartbeatId = value => typeof value === 'string' &&
+  value.length > 0 && value.length <= 128 && !/[\\u0000-\\u001f]/u.test(value);
+const validFinalizationRecordBindings = values => {
+  if (values.length !== 7 || typeof values[0] !== 'string' ||
+      typeof values[3] !== 'string' || !validFinalizationHeartbeatId(values[3]) ||
+      values[0] !== 'discussion-discovery-finalized:' + values[3] ||
+      values[1] !== 'discussion-discovery-finalized' || values[2] !== 'owner_other' ||
+      !validResearchTimestamp(values[4]) || !validResearchTimestamp(values[5]) ||
+      typeof values[6] !== 'string') return false;
+  try {
+    const payload = JSON.parse(values[6]);
+    return payload && payload.id === values[0] && payload.kind === values[1] &&
+      payload.lane === values[2] && payload.subjectId === values[3] &&
+      payload.createdAt === values[4] && payload.updatedAt === values[5] &&
+      payload.heartbeatId === values[3];
+  } catch { return false; }
+};
 const DISCUSSION_CHECKPOINT_WINDOW_SQL = `SELECT id FROM rusty_research_records
       WHERE id >= ? AND id < ?
       LIMIT ${MAX_DISCUSSION_CHECKPOINT_CANDIDATES + 1}`;
@@ -35,6 +58,29 @@ export function createD1ResearchQueryCatalogueEntries() {
     validateBindings: values => values.length === 1 &&
       typeof values[0] === 'string' && values[0].length > 0 &&
       values[0].length <= 160 && !/[\u0000-\u001f]/u.test(values[0])
+  }, {
+    id: 'research-finalization-record-upsert',
+    sql: RESEARCH_FINALIZATION_RECORD_SQL,
+    validateBindings: validFinalizationRecordBindings
+  }, {
+    id: 'research-finalization-schedule-upsert',
+    sql: RESEARCH_SCHEDULE_UPDATE_SQL,
+    validateBindings: values => values.length === 2 && values[0] === 'discussions' &&
+      validResearchTimestamp(values[1])
+  }, {
+    id: 'research-finalization-source-cleanup',
+    sql: RESEARCH_FINALIZATION_SOURCE_CLEANUP_SQL,
+    validateBindings: values => values.length === 2 &&
+      typeof values[0] === 'string' && values[0].startsWith('discussion-source:') &&
+      values[0].endsWith(':') && validFinalizationHeartbeatId(values[0].slice(18, -1)) &&
+      values[1] === values[0] + '\\uffff'
+  }, {
+    id: 'research-finalization-plan-cleanup',
+    sql: RESEARCH_FINALIZATION_PLAN_CLEANUP_SQL,
+    validateBindings: values => values.length === 2 &&
+      values[0] === 'discussion-discovery-plan' &&
+      typeof values[1] === 'string' && values[1].startsWith('discussion-discovery-plan:') &&
+      validFinalizationHeartbeatId(values[1].slice('discussion-discovery-plan:'.length))
   }, {
     id: 'research-discussion-checkpoint-window',
     sql: DISCUSSION_CHECKPOINT_WINDOW_SQL,
@@ -74,6 +120,27 @@ export function createD1ResearchRepository(db, {
   const localQueryCatalogue = createD1QueryCatalogue(
     createD1ResearchQueryCatalogueEntries()
   );
+  const batchAdmitted = async specifications => {
+    const expectedIds = [
+      'research-finalization-record-upsert',
+      'research-finalization-schedule-upsert',
+      'research-finalization-source-cleanup',
+      'research-finalization-plan-cleanup'
+    ];
+    if (!Array.isArray(specifications) || specifications.length !== expectedIds.length ||
+        specifications.some((specification, index) => specification?.queryId !== expectedIds[index])) {
+      throw new Error('d1-research-finalization-batch-not-admitted');
+    }
+    if (typeof db.batchAdmitted === 'function') return db.batchAdmitted(specifications);
+    if (typeof db.batch !== 'function') throw new TypeError('D1 atomic batch support is required');
+    const catalogue = queryCatalogue ?? localQueryCatalogue;
+    const admitted = specifications.map(specification => ({
+      sql: catalogue.admit(specification.queryId, specification.values),
+      values: specification.values
+    }));
+    const statements = admitted.map(item => db.prepare(item.sql).bind(...item.values));
+    return db.batch(statements);
+  };
   const prepareAdmitted = (queryId, ...values) => {
     if (typeof db.prepareAdmitted === 'function') {
       return db.prepareAdmitted(queryId, ...values);
@@ -653,22 +720,27 @@ export function createD1ResearchRepository(db, {
         sourceDiagnostics,
         subrequestBudgetSnapshot
       };
-      const recordStatement = db.prepare(
-        'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, lane=excluded.lane, subject_id=excluded.subject_id, updated_at=excluded.updated_at, payload_json=excluded.payload_json'
-      ).bind(
-        id, record.kind, record.lane, record.subjectId, record.createdAt,
-        updatedAt, JSON.stringify(record)
-      );
-      const scheduleStatement = db.prepare(
-        'INSERT INTO rusty_research_schedules (name, next_at) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET next_at=excluded.next_at'
-      ).bind('discussions', value);
-      const cleanupSourceStatement = db.prepare(
-        "DELETE FROM rusty_research_records WHERE id >= ? AND id < ?"
-      ).bind(sourcePrefix, sourceUpperBound);
-      const cleanupPlanStatement = db.prepare(
-        "DELETE FROM rusty_research_records WHERE kind = ? AND id = ?"
-      ).bind('discussion-discovery-plan', planId);
-      await db.batch([recordStatement, scheduleStatement, cleanupSourceStatement, cleanupPlanStatement]);
+      await batchAdmitted([
+        {
+          queryId: 'research-finalization-record-upsert',
+          values: [
+            id, record.kind, record.lane, record.subjectId, record.createdAt,
+            updatedAt, JSON.stringify(record)
+          ]
+        },
+        {
+          queryId: 'research-finalization-schedule-upsert',
+          values: ['discussions', value]
+        },
+        {
+          queryId: 'research-finalization-source-cleanup',
+          values: [sourcePrefix, sourceUpperBound]
+        },
+        {
+          queryId: 'research-finalization-plan-cleanup',
+          values: ['discussion-discovery-plan', planId]
+        }
+      ]);
       invalidateRecordCache();
       updateRecordCache(record);
       return record;
