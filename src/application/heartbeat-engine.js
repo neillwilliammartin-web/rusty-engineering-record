@@ -1604,7 +1604,7 @@ export async function readPublicActionWorkUnit({
       renderedBadgeEvidence?.found === true && renderedBadgeEvidence?.verified === true;
     const commentBadgeMatches = !commentAction ||
       (typeof result?.remoteId === 'string' && renderedBadgeEvidence?.commentId === result.remoteId);
-    // The exact public profile listing proves publication; badge metadata is separate.
+    // Exact listing proves visibility; posts and comments are confirmed only when the rendered green Verified badge is also proven.
     const postListingConfirmed = intent.kind !== 'post' || (
       result?.profileListed === true && result?.renderedListed === true &&
       ['anonymous-rendered-public-profile-posts-tab-and-api',
