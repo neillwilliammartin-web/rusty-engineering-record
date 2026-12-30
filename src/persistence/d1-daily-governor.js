@@ -439,9 +439,14 @@ export function createD1DailyGovernor(db) {
         typeof reservation.snapshotWindowTo !== 'string') {
       throw new D1DailyGovernorError('d1-governor-reservation-invalid', 'The D1 reservation is missing its account snapshot baseline.');
     }
-    const result = await db.prepare(
-      'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1'
-    ).bind(SNAPSHOT_TYPE, SNAPSHOT_ID).all();
+    let result;
+    try {
+      result = await db.prepare(
+        'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1'
+      ).bind(SNAPSHOT_TYPE, SNAPSHOT_ID).all();
+    } catch {
+      throw new D1DailyGovernorError('d1-account-usage-snapshot-unavailable', 'The latest account-wide D1 usage snapshot could not be read safely.');
+    }
     const raw = result?.results?.[0]?.payload_json;
     if (typeof raw !== 'string') {
       throw new D1DailyGovernorError('d1-account-usage-snapshot-unavailable', 'The latest account-wide D1 usage snapshot is missing.');
