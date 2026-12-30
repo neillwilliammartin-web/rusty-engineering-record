@@ -5071,3 +5071,40 @@ test('public action submission start claim rejects invalid bindings before provi
   assert.equal(providerPrepareCalls, 1,
     'the valid single-writer start claim should prepare exactly once');
 });
+
+
+test('usage-ledger aggregate reads reject invalid day and bucket bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-budget-snapshots-read', '2026-02-30', '2026-02-30'),
+    () => metered.prepareAdmitted('heartbeat-budget-snapshots-no-legacy-read', '2026-02-30'),
+    () => metered.prepareAdmitted('heartbeat-budget-snapshot-read', '2026-02-28', 'bad bucket', '2026-02-28'),
+    () => metered.prepareAdmitted('heartbeat-budget-snapshot-no-legacy-read', '2026-02-28', 'bad bucket'),
+    () => metered.prepareAdmitted('heartbeat-ai-usage-report-read', '2026-02-30')
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid aggregate-read day and bucket bindings must be rejected before provider prepare');
+
+  await metered.prepareAdmitted('heartbeat-budget-snapshots-read', '2026-02-28', '2026-02-28').all();
+  await metered.prepareAdmitted('heartbeat-budget-snapshots-no-legacy-read', '2026-02-28').all();
+  await metered.prepareAdmitted('heartbeat-budget-snapshot-read', '2026-02-28', 'aiCommunityWriting', '2026-02-28').all();
+  await metered.prepareAdmitted('heartbeat-budget-snapshot-no-legacy-read', '2026-02-28', 'aiNeurons').all();
+  await metered.prepareAdmitted('heartbeat-ai-usage-report-read', '2026-02-28').all();
+  assert.equal(providerPrepareCalls, 5,
+    'each valid usage-ledger aggregate variant should prepare exactly once');
+});
