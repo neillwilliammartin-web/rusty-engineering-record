@@ -51,10 +51,9 @@ test('migration 0011 makes pending public-action candidates use an ordered parti
   db.close();
 });
 
-
-test('guarded migration workflow uses real unescaped GitHub expressions', () => {
+test('guarded D1 migration workflow uses live GitHub context and secret expressions', () => {
   const workflow = readFileSync(new URL('../../.github/workflows/apply-reviewed-rusty-d1-0011.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /ref:\s*\$\{\{\s*github\.sha\s*\}\}/u);
-  assert.match(workflow, /CLOUDFLARE_API_TOKEN:\s*\$\{\{\s*secrets\.CLOUDFLARE_API_TOKEN\s*\}\}/u);
   assert.equal(workflow.includes('\\${{'), false);
+  assert.ok(workflow.includes('ref: ${{ github.sha }}'));
+  assert.ok(workflow.includes('CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}'));
 });
