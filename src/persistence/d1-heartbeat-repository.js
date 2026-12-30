@@ -543,6 +543,16 @@ const validHeartbeatLeaseAcquireBindings = values => {
       state.recoveryAlarm === state.activeRun.leaseExpiresAt;
   } catch { return false; }
 };
+const validOperationModeVersionedUpdateBindings = values => {
+  if (values.length !== 3 || !validCheckpointPayload(values[0]) ||
+      !validTimestamp(values[1]) || !Number.isSafeInteger(values[2]) ||
+      values[2] < 0 || values[2] >= Number.MAX_SAFE_INTEGER) return false;
+  try {
+    const state = JSON.parse(values[0]);
+    return typeof state.mode === 'string' && state.mode.length > 0 &&
+      Number.isSafeInteger(state.version) && state.version === values[2] + 1;
+  } catch { return false; }
+};
 const validHeartbeatLeaseCompleteBindings = values => {
   if (values.length !== 3 || !validTimestamp(values[1]) ||
       !validRuntimeRecordId(values[2]) || !validCheckpointPayload(values[0])) return false;
@@ -710,8 +720,7 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
       validateBindings: values => values.length === 3 && values[0] === 'notification_draft_pacing' &&
         values[1] === 'singleton' && validTimestamp(values[2]) },
     { id: 'heartbeat-operation-mode-versioned-update-write', sql: HEARTBEAT_OPERATION_MODE_VERSIONED_UPDATE_SQL,
-      validateBindings: values => values.length === 3 && validCheckpointPayload(values[0]) &&
-        validTimestamp(values[1]) && Number.isSafeInteger(values[2]) && values[2] >= 0 },
+      validateBindings: validOperationModeVersionedUpdateBindings },
     { id: 'heartbeat-notification-comment-page-state-delete-write', sql: HEARTBEAT_NOTIFICATION_COMMENT_PAGE_STATE_DELETE_SQL,
       validateBindings: values => values.length === 2 && values[0] === 'notification_comment_page_cursor' &&
         validRuntimeRecordId(values[1]) },
@@ -3142,8 +3151,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           state.resource !== 'Cloudflare D1 daily row-read allowance') {
         throw new TypeError('a confirmed D1 OFFLINE state is required');
       }
-      if (!Number.isInteger(expectedVersion) || expectedVersion < 0) {
-        throw new TypeError('expectedVersion must be a non-negative integer');
+      if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 0 ||
+          expectedVersion >= Number.MAX_SAFE_INTEGER) {
+        throw new TypeError('expectedVersion must be a non-negative safe integer below MAX_SAFE_INTEGER');
       }
       // The normal saver reads before and after its CAS update. That is unsafe
       // after D1 has confirmed its daily row-read limit. Use one indexed,
@@ -3171,8 +3181,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (!state || typeof state !== 'object' || typeof state.mode !== 'string') {
         throw new TypeError('valid operation mode state is required');
       }
-      if (!Number.isInteger(expectedVersion) || expectedVersion < 0) {
-        throw new TypeError('expectedVersion must be a non-negative integer');
+      if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 0 ||
+          expectedVersion >= Number.MAX_SAFE_INTEGER) {
+        throw new TypeError('expectedVersion must be a non-negative safe integer below MAX_SAFE_INTEGER');
       }
       const current = await get('operation_mode', 'singleton');
       const currentVersion = current?.version ?? 0;
