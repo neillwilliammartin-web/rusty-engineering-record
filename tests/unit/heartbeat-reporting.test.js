@@ -43,8 +43,9 @@ test('report gives a plain-English result with counts, pending work, allowance a
   });
   assert.equal(report.counts.workerRuns, 1);
   assert.equal(report.counts.publicActionsVisible, 1);
-  assert.equal(report.counts.publicActionsConfirmed, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 0);
   assert.equal(report.counts.postsVisible, 1);
+  assert.equal(report.counts.postsVisibleButUnverified, 1);
   assert.equal(report.counts.postsConfirmed, 0);
   assert.equal(report.counts.researchProfilesCompleted, 1);
   assert.equal(report.counts.initialCommentsFirstPassAccepted, null);
@@ -1110,7 +1111,7 @@ test('public action events with the same stable action ID are counted once', () 
   assert.equal(report.counts.commentActionsVisible, 1);
   assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.counts.commentsConfirmed, 0);
-  assert.equal(report.heldItems, 1);
+  assert.equal(report.counts.heldItems, 1);
   assert.equal(report.heldPublicActions.length, 1);
   assert.equal(report.outcome, 'FAIL');
   assert.equal(report.visibleButUnverifiedActions.length, 1);
@@ -1385,6 +1386,7 @@ test('an exact rendered comment card counts as published while an API-only post 
       actionId: 'page-only-comment', actionKind: 'ordinary-comment', attempted: true,
       publicReadbackStatus: 'visible', publicReadbackVisible: true,
       publicVerificationStatus: 'verified', renderedVerificationStatus: 'verified',
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
       remoteId: 'page-only-comment-id',
       renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'page-only-comment-id', found: true, verified: true }
     }
@@ -1409,13 +1411,13 @@ test('an exact rendered comment card counts as published while an API-only post 
   assert.equal(report.counts.publicActionsConfirmed, 1,
     'only the exact rendered public comment card proves publication');
   assert.equal(report.counts.commentsConfirmed, 1);
-  assert.equal(report.counts.commentsVerified, 0);
+  assert.equal(report.counts.commentsVerified, 1);
   assert.equal(report.counts.postsVerified, 0);
   assert.equal(report.counts.postsVisible, 0,
     'API-only profile data does not prove that the post is publicly visible');
   assert.equal(report.counts.postsVisibleButUnverified, 0);
-  assert.equal(report.counts.commentActionsNotVerified, 1,
-    'publication is confirmed while the separate badge-verification metric remains unverified');
+  assert.equal(report.counts.commentActionsNotVerified, 0,
+    'the exact rendered comment card carries the green Verified badge');
   assert.equal(report.outcome, 'FAIL');
 });
 
@@ -1600,7 +1602,7 @@ test('a publicly visible comment without a green badge stays quarantined and fai
       }
     })]
   });
-  assert.equal(report.outcome, 'PASS');
+  assert.equal(report.outcome, 'FAIL');
   assert.equal(report.counts.commentsVisible, 1);
   assert.equal(report.counts.commentsConfirmed, 0);
   assert.equal(report.counts.commentsVerified, 0);
@@ -2016,6 +2018,7 @@ test('notification replies require the green badge before they are confirmed', (
   assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 1);
   assert.equal(report.scheduledWakes[0].publicActionsHeld, 2,
     'the visible badge-pending reply and the unlisted reply both remain held');
+  assert.equal(report.heldPublicActions.length, 2);
 });
 
 
@@ -2208,11 +2211,13 @@ test('Workflow public action history drives exact report counts and corrects a s
 
   assert.equal(report.counts.publicActionsAttempted, 1);
   assert.equal(report.counts.publicActionsVisible, 2);
-  assert.equal(report.counts.publicActionsConfirmed, 2,
-    'both exact publicly visible actions count as published, even without badge proof');
+  assert.equal(report.counts.publicActionsConfirmed, 0,
+    'public visibility without the green badge is not confirmed');
   assert.equal(report.counts.commentActionsAttempted, 1);
   assert.equal(report.counts.commentsVisible, 2);
   assert.equal(report.counts.commentsVerified, 0);
+  assert.equal(report.counts.commentsConfirmed, 0);
+  assert.equal(report.counts.commentActionsNotVerified, 2);
   assert.equal(report.workflowSummary.publicActionJobId, 'thread-real-public-write',
     'the report points to the last action actually attempted, not a later held job');
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 1);
@@ -2272,7 +2277,7 @@ test('readback-only recovery is visible evidence, not a new public action attemp
   assert.equal(wake.publicActionsPendingVerification, 1);
   assert.equal(wake.publicActionsReadbackOnly, 1);
   const formatted = formatHeartbeatReport(report);
-  assert.match(formatted, /0 attempted, 1 publicly visible, 1 publicly confirmed, 0 held, 1 held pending green Verified badge, 1 readback-only recovery/u);
+  assert.match(formatted, /0 attempted, 1 publicly visible, 0 publicly confirmed, 0 held, 1 held pending green Verified badge, 1 readback-only recovery/u);
 });
 
 
@@ -2789,8 +2794,8 @@ test('report exposes notification warning text and exact deferred worker reasons
     at: '2026-12-20T15:45:52.000Z',
     description: 'Notification check warning: A reply draft was rejected (notification-reply-incomplete-or-too-long) and recorded.'
   }]);
-  assert.deepEqual(report.heldPublicActions, [],
-    'visible actions must not be described as invisible or awaiting public readback');
+  assert.equal(report.heldPublicActions.length, 1,
+    'a visible post without the green badge remains quarantined and held');
   assert.deepEqual(report.visibleButUnverifiedActions, [{
     at: '2026-12-20T14:46:08.000Z',
     description: 'Public post action scheduled-post:2026-12-20:interesting-discovery is publicly visible; green-badge metadata is not confirmed.',
@@ -2806,7 +2811,7 @@ test('report exposes notification warning text and exact deferred worker reasons
   assert.match(formatted, /NOTIFICATION CHECK WARNINGS[\s\S]*notification-reply-incomplete-or-too-long/u);
   const heldSection = formatted.split('PUBLIC ACTIONS HELD FOR VERIFICATION')[1]
     ?.split('PUBLIC ACTIONS VISIBLE — VERIFIED BADGE REQUIRED')[0] ?? '';
-  assert.doesNotMatch(heldSection, /visible-unverified/u);
+  assert.match(heldSection, /visible-unverified/u);
 });
 
 test('notification route diagnostics show platform hints, saved backlog and cursor state', () => {
