@@ -45,3 +45,16 @@ Additional source-path audit:
 - `reserveUsage()` consumes the durable daily counter before its Neuron aggregate or reservation insert. The counter is monotonic and caps all usage reservation rows at 1,000/day, including released rows and calls that later settle at zero Neurons.
 
 **Revised conclusion:** the candidate has a hard maximum of 1,000 AI invocations per UTC day, because AI invocations are a subset of the 1,000 total daily usage-reservation attempts. This is deliberately a shared reservation ceiling, not a separate AI-only allowance. Existing tests cover denial after the 1,000th reservation, over-cap initial history, denied inference before provider call, and conservative settlement of lost responses. The remaining D1 aggregate-reader overflow concern is separate and remains open.
+
+## Dedicated AI-only ceiling supersedes the shared 1,000 reservation cap — 2026-12-30T12:07:09Z UTC
+
+The earlier conclusion that the 1,000/day shared usage-reservation ceiling was the only hard AI cap is superseded by the dedicated counter now implemented in `src/persistence/d1-heartbeat-repository.js`.
+
+- `AI_DAILY_INVOCATION_LIMIT` is 179, equal to the sum of all configured `AI_DAILY_WORKLOAD.calls`; a regression test enforces that equality.
+- Every `reserveUsage()` call for an `ai*` bucket atomically increments the dedicated per-UTC-day counter in the same D1 batch as the shared usage-reservation counter, before the caller can reach the provider.
+- A missing counter is seeded from at most 180 existing same-day AI-prefixed usage reservations. If 180 are already present, the new invocation is denied; history is not reset by deployment.
+- The counter is monotonic. Settlement at zero, positive settlement, release, timeout or provider failure cannot refund an invocation.
+- The concurrency regression launches 200 simultaneous AI reservations: exactly 179 are admitted, 21 are denied, and another attempt remains denied after all 179 admitted reservations settle to zero.
+- The general 1,000/day usage-reservation cap remains a separate, broader ceiling for all reservation buckets.
+
+Exact-head source CI [#52746112731](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52746112731) passed 2,688/2,688 tests, including the AI ceiling and workload-alignment regressions. No live D1 operation or deployment was performed.
