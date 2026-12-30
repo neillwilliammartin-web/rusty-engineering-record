@@ -2,7 +2,7 @@
 
 **Recorded:** 2026-12-30T05:36:08Z UTC  
 **Candidate:** PR #1611  
-**Correction:** the natural Worker schedule remains :15/:45 UTC. The separate account-wide poller remains :10/:40 UTC. An earlier partial edit to :10/:40 was reverted and reconciled.  
+**Original finding (superseded by the final reconciliation below):** the natural Worker schedule was :15/:45 UTC while the account-wide poller was :10/:40 UTC. The final approved candidate schedule is now :10/:40 UTC for the Worker, Workflow, poller, watchdog and release checks.  
 **Status:** source edits committed to the draft candidate; exact-head CI and full repository-wide schedule audit still pending. This is not deployment approval.
 
 ## Pre-change evidence reviewed
@@ -41,3 +41,9 @@ Updated all four live Cron assertions, both release quiet-window calculations, a
 ### Exact-head release-fixture correction — 2026-12-30T12:10:06Z UTC
 
 The first full source-CI run after changing the guarded release workflow failed in its YAML/release-policy validation because the staging test and separate manual emergency rollback workflow still asserted the historical `15,45` Cron. The test log identified the stale assertion explicitly. Updated both `tests/release-workflow-staging.test.mjs` and `.github/workflows/rusty-manual-emergency-rollback.yml` to require `10,40 * * * *`. The production release workflow's four schedule assertions and both quiet-window calculations were already aligned. No live Cron change or Cloudflare action was performed; exact-head CI must pass after these corrections.
+
+## Final cross-component schedule audit — 2026-12-30T12:15:57Z UTC
+
+The follow-on source review found additional stale :15/:45 assumptions in the independent Cron watchdog, social-pulse monitoring, heartbeat engine's profile/continuation selection, and their tests/benchmark fixtures. Updated those components to :10/:40 and recorded the corrections in the candidate history. The old opening status line is explicitly marked superseded; the chronology of the original discovery and failed intermediate checks is retained below for auditability.
+
+The current candidate head still requires exact-SHA source CI, fast feedback, writing regression, watchdog and offline CPU profile. This remains a code/config-only change. Production Cron remains unchanged until a separately authorised guarded release.
