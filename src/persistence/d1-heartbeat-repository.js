@@ -44,6 +44,22 @@ const NOTIFICATION_CHECKPOINT_SQL = `INSERT INTO rusty_runtime_records
       VALUES (?, 'singleton', NULL, NULL, NULL, NULL, NULL, 'active', NULL, NULL, NULL, NULL, NULL, NULL, ?, ?, ?)
       ON CONFLICT(record_type,record_id) DO UPDATE SET
         state='active', updated_at=excluded.updated_at, payload_json=excluded.payload_json`;
+const NOTIFICATION_EXPIRY_JOB_SQL = `UPDATE rusty_runtime_records
+      SET idempotency_key=?,parent_id=NULL,secondary_key=NULL,tertiary_key=NULL,attempt_number=NULL,
+          state=?,priority=?,scheduled_at=?,next_attempt_at=NULL,day_utc=NULL,bucket=NULL,amount=NULL,
+          updated_at=?,payload_json=?
+      WHERE record_type='job' AND record_id=? AND state=?
+        AND json_extract(payload_json,'$.reason') IS ?`;
+const NOTIFICATION_EXPIRY_RECORD_SQL = `UPDATE rusty_runtime_records
+      SET idempotency_key=NULL,parent_id=NULL,secondary_key=NULL,tertiary_key=NULL,attempt_number=NULL,
+          state='expired',priority=NULL,scheduled_at=NULL,next_attempt_at=NULL,day_utc=NULL,bucket=NULL,
+          amount=NULL,updated_at=?,payload_json=?
+      WHERE record_type='notification' AND record_id=? AND state='pending'
+        AND json_extract(payload_json,'$.acknowledgedAt') IS NULL
+        AND json_extract(payload_json,'$.expiredAt') IS NULL
+        AND json_extract(payload_json,'$.retiredAt') IS NULL`;
+const nullableString = value => value === null || typeof value === 'string';
+const nullableNumber = value => value === null || (typeof value === 'number' && Number.isFinite(value));
 const validCheckpointPayload = value => {
   if (typeof value !== 'string') return false;
   try {
@@ -73,7 +89,15 @@ export function createD1HeartbeatReservationQueryCatalogue() {
         validTimestamp(values[1]) && values[1] === values[2] && validCheckpointPayload(values[3]) },
     { id: 'heartbeat-notification-scan-checkpoint', sql: NOTIFICATION_CHECKPOINT_SQL,
       validateBindings: values => values.length === 4 && values[0] === 'notification_scan_cursor' &&
-        validTimestamp(values[1]) && values[1] === values[2] && validCheckpointPayload(values[3]) }
+        validTimestamp(values[1]) && values[1] === values[2] && validCheckpointPayload(values[3]) },
+    { id: 'heartbeat-notification-expiry-job', sql: NOTIFICATION_EXPIRY_JOB_SQL,
+      validateBindings: values => values.length === 9 && nullableString(values[0]) && values[1] === 'failed' &&
+        nullableNumber(values[2]) && nullableString(values[3]) && validTimestamp(values[4]) &&
+        validCheckpointPayload(values[5]) && typeof values[6] === 'string' && values[6].length > 0 &&
+        ['queued', 'deferred', 'held'].includes(values[7]) && nullableString(values[8]) },
+    { id: 'heartbeat-notification-expiry-record', sql: NOTIFICATION_EXPIRY_RECORD_SQL,
+      validateBindings: values => values.length === 3 && validTimestamp(values[0]) &&
+        validCheckpointPayload(values[1]) && typeof values[2] === 'string' && values[2].length > 0 }
   ]);
 }
 
@@ -2031,7 +2055,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         throw new TypeError('notification expiry entries must be an array of at most 500 items');
       }
       if (!entries.length) return [];
-      if (typeof db.batch !== 'function') throw new Error('notification-expiry-batch-unavailable');
+      if (typeof db.batchAdmitted !== 'function') throw new Error('notification-expiry-batch-unavailable');
 
       const outcomes = [];
       // Keep each atomic D1 batch comfortably below the statement ceiling while
@@ -2058,13 +2082,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
               throw new TypeError('notification expiry reply-job transition is invalid');
             }
             jobResultIndex = statements.length;
-            statements.push(db.prepare(`UPDATE rusty_runtime_records
-              SET idempotency_key=?,parent_id=NULL,secondary_key=NULL,tertiary_key=NULL,attempt_number=NULL,
-                  state=?,priority=?,scheduled_at=?,next_attempt_at=NULL,day_utc=NULL,bucket=NULL,amount=NULL,
-                  updated_at=?,payload_json=?
-              WHERE record_type='job' AND record_id=? AND state=?
-                AND json_extract(payload_json,'$.reason') IS ?`)
-              .bind(
+            statements.push({
+              queryId: 'heartbeat-notification-expiry-job',
+              values: [
                 jobUpdate.idempotencyKey ?? null,
                 jobUpdate.state,
                 jobUpdate.priority ?? null,
@@ -2074,7 +2094,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
                 jobUpdate.id,
                 expectedJob.state,
                 expectedJob.reason ?? null
-              ));
+              ]
+            });
           }
 
           const { linkedReplyJob: _linkedReplyJob, ...persistedNotification } = notification;
@@ -2085,19 +2106,14 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             expiryReason
           };
           const notificationResultIndex = statements.length;
-          statements.push(db.prepare(`UPDATE rusty_runtime_records
-            SET idempotency_key=NULL,parent_id=NULL,secondary_key=NULL,tertiary_key=NULL,attempt_number=NULL,
-                state='expired',priority=NULL,scheduled_at=NULL,next_attempt_at=NULL,day_utc=NULL,bucket=NULL,
-                amount=NULL,updated_at=?,payload_json=?
-            WHERE record_type='notification' AND record_id=? AND state='pending'
-              AND json_extract(payload_json,'$.acknowledgedAt') IS NULL
-              AND json_extract(payload_json,'$.expiredAt') IS NULL
-              AND json_extract(payload_json,'$.retiredAt') IS NULL`)
-            .bind(timestamp, JSON.stringify(updatedNotification), id));
+          statements.push({
+            queryId: 'heartbeat-notification-expiry-record',
+            values: [timestamp, JSON.stringify(updatedNotification), id]
+          });
           slots.push({ notificationId: id, replyJobId: jobUpdate?.id ?? null, jobResultIndex, notificationResultIndex });
         }
 
-        const batchResults = await db.batch(statements);
+        const batchResults = await db.batchAdmitted(statements);
         if (!Array.isArray(batchResults) || batchResults.length !== statements.length) {
           throw new Error('notification-expiry-batch-result-invalid');
         }
