@@ -1541,6 +1541,31 @@ test('stale lease cannot release while a held job still owns a pending community
 });
 
 // The counter is monotonic: released/failed rows still consume the per-day candidate ceiling.
+test('daily usage aggregates stop at the 1,001-row sentinel before executing unbounded ledger SQL', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  const insert = f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,'aiVerificationChecks','[]',1,NULL,?,'2026-12-07','released',?,?,NULL)`);
+  for (let index = 0; index < 1001; index += 1) {
+    insert.run(`legacy-overflow-usage-${index}`, `legacy-overflow-job-${index}`, at, at);
+  }
+  let unboundedAggregateQueries = 0;
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    if (sql.includes('FROM rusty_usage_reservations') &&
+        !sql.includes('INDEXED BY idx_rusty_usage_day_status')) {
+      unboundedAggregateQueries += 1;
+    }
+    return originalPrepare(sql);
+  };
+  await assert.rejects(f.repository.getBudgetSnapshots(at), /daily-usage-reservation-history-overflow/);
+  await assert.rejects(f.repository.getBudgetSnapshot('aiNeurons', at), /daily-usage-reservation-history-overflow/);
+  await assert.rejects(f.repository.getAiUsageReport(at), /daily-usage-reservation-history-overflow/);
+  await assert.rejects(f.repository.getSharedCommentReplyBudgetSnapshot(at), /daily-usage-reservation-history-overflow/);
+  assert.equal(unboundedAggregateQueries, 0, 'the sentinel must reject before any full-day aggregate executes');
+});
+
 test('daily usage reservation counter caps all rows including released history', async () => {
   const f = fixture();
   const at = '2026-12-07T12:00:00.000Z';
