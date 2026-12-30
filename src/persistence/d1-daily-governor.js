@@ -357,7 +357,7 @@ export function createD1DailyGovernor(db) {
   async function settleHeartbeat({ reservation, usageSnapshot, settledAt = new Date().toISOString() } = {}) {
     if (!reservation || reservation.version !== VERSION ||
         typeof reservation.heartbeatId !== 'string' ||
-        !/^\\d{4}-\\d{2}-\\d{2}$/u.test(reservation.dayUtc) ||
+        !/^\d{4}-\d{2}-\d{2}$/u.test(reservation.dayUtc) ||
         !safeCount(reservation.reservedRowsRead) || !safeCount(reservation.reservedRowsWritten)) {
       throw new D1DailyGovernorError('d1-governor-reservation-invalid', 'The D1 settlement reservation is invalid.');
     }
