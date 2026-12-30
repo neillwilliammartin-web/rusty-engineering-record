@@ -4970,3 +4970,39 @@ test('operation-mode versioned updates validate payload, timestamp and version b
   assert.equal(providerPrepareCalls, 1,
     'the valid compare-and-set update should prepare exactly once');
 });
+
+
+test('operation-mode compare-and-set write rejects invalid bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const payload = JSON.stringify({ mode: 'offline', version: 2 });
+  const at = '2026-12-30T19:00:00.000Z';
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-operation-mode-versioned-update-write', '[]', at, 1),
+    () => metered.prepareAdmitted('heartbeat-operation-mode-versioned-update-write', payload, 'not-a-time', 1),
+    () => metered.prepareAdmitted('heartbeat-operation-mode-versioned-update-write', payload, at, -1),
+    () => metered.prepareAdmitted('heartbeat-operation-mode-versioned-update-write', payload, at, 1.5)
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid operation-mode payload, timestamp and version must be rejected before provider prepare');
+
+  await metered.prepareAdmitted(
+    'heartbeat-operation-mode-versioned-update-write', payload, at, 1
+  ).run();
+  assert.equal(providerPrepareCalls, 1,
+    'the valid compare-and-set write should prepare exactly once');
+});
