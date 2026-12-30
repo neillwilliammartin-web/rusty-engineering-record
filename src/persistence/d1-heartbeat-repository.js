@@ -130,6 +130,21 @@ const HEARTBEAT_RECENT_PUBLIC_COMMENTS_READ_SQL = `WITH recent_intents AS (
           )
         ORDER BY intent.created_at DESC,intent.record_id DESC
         LIMIT ?`;
+const HEARTBEAT_PUBLIC_ACTION_SUBMISSION_START_SQL = `UPDATE rusty_runtime_records
+             SET state=?,updated_at=?,payload_json=?
+             WHERE record_type=? AND record_id=? AND state=?
+               AND EXISTS (
+                 SELECT 1 FROM rusty_runtime_records AS owner
+                 WHERE owner.record_type='job' AND owner.record_id=? AND owner.state='running'
+               )
+               AND NOT EXISTS (
+                 SELECT 1 FROM rusty_runtime_records AS outcome
+                 WHERE outcome.record_type='action_outcome' AND outcome.record_id=?
+               )
+               AND (? IS NULL OR EXISTS (
+                 SELECT 1 FROM rusty_usage_reservations AS reservation
+                 WHERE reservation.id=? AND reservation.job_id=? AND reservation.bucket=? AND reservation.status='pending'
+               ))`;
 const HEARTBEAT_LEASE_ACQUIRE_SQL = `UPDATE rusty_runtime_records SET payload_json=?,updated_at=?
           WHERE record_type='heartbeat_state' AND record_id='singleton'
           AND json_extract(payload_json,'$.activeRun') IS NULL`;
@@ -433,6 +448,23 @@ const RUNTIME_RECORD_TYPES = new Set([
   'heartbeat_report', 'ai_quota_lock', 'operation_mode'
 ]);
 const validRuntimeRecordId = value => typeof value === 'string' && value.length > 0 && value.length <= 512 && !/[\u0000-\u001f]/u.test(value);
+const validPublicActionSubmissionStartBindings = values => {
+  if (values.length !== 12 || values[0] !== 'started' ||
+      !validTimestamp(values[1]) || !validCheckpointPayload(values[2]) ||
+      values[3] !== 'action_submission' || !validRuntimeRecordId(values[4]) ||
+      values[5] !== 'prepared' || !validRuntimeRecordId(values[6]) ||
+      values[7] !== values[4] ||
+      !(values[8] === null || validRuntimeRecordId(values[8])) ||
+      values[9] !== values[8] || values[10] !== values[6] ||
+      !(values[11] === null || ['ordinaryComments', 'notificationReplies'].includes(values[11])) ||
+      ((values[8] === null) !== (values[11] === null))) return false;
+  try {
+    const submission = JSON.parse(values[2]);
+    return submission.state === 'started' && submission.actionId === values[4] &&
+      submission.jobId === values[6] && submission.startedAt === values[1] &&
+      (submission.usageReservationId ?? null) === values[8];
+  } catch { return false; }
+};
 const validHeartbeatLeaseAcquireBindings = values => {
   if (values.length !== 2 || !validTimestamp(values[1]) || !validCheckpointPayload(values[0])) return false;
   try {
@@ -489,6 +521,8 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
         values[4] === values[0] && values[5] === values[0] && values[6] === values[0] },
     { id: 'heartbeat-ai-invocation-increment', sql: AI_INVOCATION_DAILY_INCREMENT_SQL,
       validateBindings: values => values.length === 2 && validTimestamp(values[0]) && validUtcDay(values[1]) },
+    { id: 'heartbeat-public-action-submission-start-write', sql: HEARTBEAT_PUBLIC_ACTION_SUBMISSION_START_SQL,
+      validateBindings: validPublicActionSubmissionStartBindings },
     { id: 'heartbeat-lease-acquire-write', sql: HEARTBEAT_LEASE_ACQUIRE_SQL,
       validateBindings: validHeartbeatLeaseAcquireBindings },
     { id: 'heartbeat-lease-complete-write', sql: HEARTBEAT_LEASE_COMPLETE_SQL,
@@ -1777,22 +1811,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           // owning job, terminal outcome and reservation in the same SQL UPDATE
           // so a concurrent recovery/settlement cannot slip between preflight
           // reads and the external POST authorisation.
-          const result = await run(
-            `UPDATE rusty_runtime_records
-             SET state=?,updated_at=?,payload_json=?
-             WHERE record_type=? AND record_id=? AND state=?
-               AND EXISTS (
-                 SELECT 1 FROM rusty_runtime_records AS owner
-                 WHERE owner.record_type='job' AND owner.record_id=? AND owner.state='running'
-               )
-               AND NOT EXISTS (
-                 SELECT 1 FROM rusty_runtime_records AS outcome
-                 WHERE outcome.record_type='action_outcome' AND outcome.record_id=?
-               )
-               AND (? IS NULL OR EXISTS (
-                 SELECT 1 FROM rusty_usage_reservations AS reservation
-                 WHERE reservation.id=? AND reservation.job_id=? AND reservation.bucket=? AND reservation.status='pending'
-               ))`,
+          const result = await runAdmitted(
+            'heartbeat-public-action-submission-start-write',
             'started', at, JSON.stringify(started), 'action_submission', id, 'prepared',
             job.id, id, reservationId, reservationId, job.id, expectedBucket
           );
