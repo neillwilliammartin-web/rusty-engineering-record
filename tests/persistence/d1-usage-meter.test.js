@@ -312,3 +312,31 @@ test('settlement budget bypass permits only the reserved accounting step and doe
   assert.equal(stepMeter.snapshot().rowsRead, 1);
   assert.equal(budget.snapshot().rowsRead, 0);
 });
+
+
+test('D1 heartbeat budget includes the already-consumed Cron preflight allowance', async () => {
+  const { D1UsageBudgetExceededError, createD1UsageMeter, createMeteredD1Database } = await import('../../src/persistence/d1-usage-meter.js');
+  const budget = createD1UsageMeter({ limits: { rowsRead: 100, rowsWritten: 5 } });
+  budget.addSnapshot({
+    version: 1, rowsRead: 100, rowsWritten: 0, queryCount: 2,
+    unknownMetadataCount: 0, status: 'complete'
+  });
+  const stepMeter = createD1UsageMeter({ budgetMeter: budget });
+  let executed = 0;
+  const db = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async all() {
+          executed += 1;
+          return { results: [], meta: { rows_read: 1, rows_written: 0 } };
+        }
+      };
+    }
+  };
+  await assert.rejects(
+    () => createMeteredD1Database(db, stepMeter).prepare('SELECT 1').all(),
+    D1UsageBudgetExceededError
+  );
+  assert.equal(executed, 0);
+});

@@ -91,3 +91,16 @@ This is early evidence only, not a full-day performance guarantee. The daily gov
 - No known public-comment history query shape was observed among the 23 statement shapes in the post-release window. Its result-preserving requirement remains unchanged: the newest 10 *qualifying* verified comments must be found, so LIMIT-before-outcome filtering is not safe.
 
 No new index or D1 migration is justified by this early sample. Revisit only if the governor or subsequent full-day Insights evidence identifies a sustained material cost.
+
+
+## 2026-12-30T02:00Z UTC — final governor guardrails
+
+The candidate now enforces both the daily account-wide working ceiling and a per-heartbeat reservation:
+
+- Daily working ceilings remain 3,750,000 rows read and 75,000 rows written, leaving 25% of the Cloudflare Free daily D1 allowance unused.
+- Each natural :15/:45 heartbeat receives at most 200,000 rows read and 4,000 rows written. A minimum reservation of 200/10 is required: 100/5 is set aside for settlement, with at least 100/5 available for work.
+- The Worker-local meter is seeded with the measured Cron preflight usage and checks the shared heartbeat reservation before each subsequent D1 query. Once the work portion is consumed, further D1 queries in that heartbeat are stopped. A query already in progress can still exceed its reservation; the account-wide 25% reserve and next-heartbeat fail-closed check remain the protection against that single-query overshoot.
+- The durable settlement step bypasses the work meter only for its fixed, separately reserved accounting overhead. It still records its own D1 usage in the heartbeat report.
+- The daily preflight read reserve is 200 rows, enough for bounded operation-mode and governor reads on held heartbeats. Poller and settlement overhead remain separately budgeted.
+
+These controls do not increase Cloudflare usage for engineering, CI, or release preparation. The only external reconciliation is the scheduled :00/:30 account-wide usage poller; it makes no extra request from a natural Worker heartbeat.
