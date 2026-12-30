@@ -30,7 +30,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
   const first = (sql, ...values) => db.prepare(sql).bind(...values).first();
   async function assertDiscussionCheckpointCandidateWindow(prefix, upperBound) {
     const candidates = await all(`SELECT id FROM rusty_research_records
-      WHERE kind = 'discussion-discovery-source' AND id >= ? AND id < ?
+      WHERE id >= ? AND id < ?
       LIMIT ${MAX_DISCUSSION_CHECKPOINT_CANDIDATES + 1}`, prefix, upperBound);
     if (candidates.length > MAX_DISCUSSION_CHECKPOINT_CANDIDATES) {
       throw new RangeError('discussion-discovery-checkpoint-overflow');
@@ -592,8 +592,8 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         'INSERT INTO rusty_research_schedules (name, next_at) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET next_at=excluded.next_at'
       ).bind('discussions', value);
       const cleanupSourceStatement = db.prepare(
-        "DELETE FROM rusty_research_records WHERE kind = ? AND id >= ? AND id < ?"
-      ).bind('discussion-discovery-source', sourcePrefix, sourceUpperBound);
+        "DELETE FROM rusty_research_records WHERE id >= ? AND id < ?"
+      ).bind(sourcePrefix, sourceUpperBound);
       const cleanupPlanStatement = db.prepare(
         "DELETE FROM rusty_research_records WHERE kind = ? AND id = ?"
       ).bind('discussion-discovery-plan', planId);
@@ -613,7 +613,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       await assertDiscussionCheckpointCandidateWindow(prefix, upperBound);
       const sourceResult = await run(
         "DELETE FROM rusty_research_records WHERE kind = ? AND id >= ? AND id < ?",
-        'discussion-discovery-source', prefix, upperBound
+        prefix, upperBound
       );
       const planResult = await run(
         "DELETE FROM rusty_research_records WHERE kind = ? AND id = ?",
