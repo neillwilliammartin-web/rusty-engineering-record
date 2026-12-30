@@ -202,3 +202,20 @@ The settlement input date validation uses a doubly escaped digit pattern in a re
 Keep the new module isolated and draft-only. Fix the deterministic date-validation defect and run the complete offline test suite on the exact resulting head. Do not connect it to the Worker/Workflow, add the 15-minute poller, make Cloudflare calls, run D1 writes, migrate schema, deploy, or trigger live work until the reporting-tail and pre-execution maximum-cost proofs are closed.
 
 No production resource, schema, Worker, Workflow, schedule, secret or public Moltbook state was changed for this review.
+
+
+## 2026-12-30T01:46:00Z UTC — candidate maximum-reservation constants reviewed
+
+The settlement date-validation defect was corrected in commit `0a490cee152fd029ec4b01312eb289d3d01e01bc`; the source now uses a normal four-digit-year regex. This is a candidate-source correction only and still requires exact-head CI.
+
+A subsequent candidate change replaces equal-per-slot reservation with a fixed `maxHeartbeatRowsRead=1,750,000` and `maxHeartbeatRowsWritten=20,000`, and declares `maxSingleStepRowsRead=2,400,000`, `maxSingleStepRowsWritten=30,000`, plus finalization reserves.
+
+**Review finding:** these constants do not yet establish pre-execution safety:
+- The 1.75m heartbeat read ceiling is derived from a historical observed 1.61m half-hour window plus margin, not a maximum proven from current source/query structure.
+- The declared 2.4m single-step ceiling is greater than the 1.75m whole-heartbeat reservation. Unless the step budget is strictly subdivided and the heartbeat cap is raised or the single-step cap reduced, one permitted step could exceed the whole-heartbeat reservation.
+- The inspected module still exports only `reserveHeartbeat` and `settleHeartbeat`; it has no step-admission method that checks a maximum before the step callback executes. Declaring a constant does not enforce it.
+- The provider reporting-tail gap remains unchanged: 25-minute freshness is not a maximum ingestion delay, and no complete account-consumer maximum rate is established.
+
+**Decision:** retain these values as provisional test parameters only. Do not present them as proven maximum-cost guarantees or wire them into production until every step has a source-derived bound, the per-step and per-heartbeat budgets are mathematically consistent, and the reporting-tail proof is closed.
+
+**Safety:** no production calls, writes, migrations, deployments, Workflow triggers, synthetic heartbeats or public Moltbook actions.
