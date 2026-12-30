@@ -281,3 +281,45 @@ test('D1 governor CAS reservations do not double-spend when two natural slots ra
   assert.equal(duplicate.reservation.reservedRowsRead, second.reservation.reservedRowsRead);
   assert.equal(db.get('d1_daily_governor', '2026-12-30').reservations.length, 2);
 });
+
+
+test('D1 governor keeps an unknown settlement fail-closed for later natural slots', async () => {
+  const db = createMockD1();
+  db.seed('d1_account_usage_snapshot', 'latest', snapshot({
+    retrievedAt: '2026-12-30T00:40:00.000Z',
+    queryWindow: {
+      from: '2026-12-30T00:00:00.000Z',
+      to: '2026-12-30T00:40:00.000Z'
+    },
+    pollerCallsToday: 2
+  }));
+  const governor = createD1DailyGovernor(db);
+  const reservation = (await governor.reserveHeartbeat({
+    heartbeatId: 'rusty-online-20261230001500',
+    scheduledAt: '2026-12-30T00:15:00.000Z',
+    now: '2026-12-30T00:45:00.000Z'
+  })).reservation;
+
+  const settled = await governor.settleHeartbeat({
+    reservation,
+    usageSnapshot: {
+      status: 'unknown',
+      rowsRead: 0,
+      rowsWritten: 0,
+      queryCount: 1,
+      unknownMetadataCount: 1
+    },
+    settledAt: '2026-12-30T00:46:00.000Z'
+  });
+  assert.equal(settled.status, 'unknown');
+  assert.equal(db.get('d1_daily_governor', '2026-12-30').unknown, true);
+
+  await assert.rejects(
+    () => governor.reserveHeartbeat({
+      heartbeatId: 'rusty-online-20261230004500',
+      scheduledAt: '2026-12-30T00:45:00.000Z',
+      now: '2026-12-30T00:46:00.000Z'
+    }),
+    error => error.code === 'd1-governor-state-unknown'
+  );
+});
