@@ -109,3 +109,28 @@ No production, Cloudflare/D1/KV, Worker/Workflow or public Moltbook operation oc
 ### Task 4 closure boundary
 
 The offline query-plan and scan-bound review is complete for the reviewed runtime/research paths, including the 10,000-row community-budget fixture and the exact public-action submission scan probe. Five residual scans remain deliberately unbounded by row count: newest-10 visible-comment qualification, dynamic 72-hour candidate selection, broad held-job recovery, pending public-action submission selection, and pending usage-reservation recovery lookup. Existing differential and write/storage evidence does not justify early caps or new indexes. The repository has no authoritative production D1 query-level usage frames for these paths, and no live Cloudflare telemetry was accessed; no production root cause is claimed.
+
+## 2026-12-30T01:20:00Z UTC — authorised read-only account evidence addendum
+
+This addendum supersedes earlier statements in this incident record that no current Cloudflare usage or Worker metadata had been queried. The user has now explicitly authorised read-only account-wide inventory and usage investigation, with the constraint that Rusty's Cloudflare Free resources must not be exhausted.
+
+### Confirmed account-wide evidence
+
+- The account's D1 inventory contains 10 databases, the full Free-plan database-count allowance. The complete names, IDs, sizes and Worker bindings are recorded in `docs/evidence/2026-12-30-d1-account-wide-inventory-and-query-review.md`.
+- All 30 account Worker scripts were inventoried. Pages project inventory is empty. The live Rusty Worker is scheduled at :15/:45 UTC. A separate Barry test Worker is scheduled at :00/:30; it was not changed or invoked.
+- Full-day database-level D1 Insights for 2026-12-29 reports 6,389,923 rows read, 1,917 written and 1,959 queries, all attributed to `rusty-balls-v1-live`. The read figure is above the published Free allowance of 5,000,000 rows/day and is consistent with the recorded daily-read-exhaustion incident. The exact point at which the limit was reached remains unestablished.
+- The 2026-12-30 00:00–01:20 UTC database-level Insights window reports 94,667 rows read, 1,161 written and 1,011 queries. Only the live Rusty database appears in the complete 10-database result; other databases have no reported usage in that window.
+- Cloudflare documents database-level Insights as billing-aligned. Query-level Insights are estimates from sampled per-statement data and must not be added to account-wide database totals. The 12,018,040 figure for the old action-owner query is a sampled diagnostic estimate, not a second billing total.
+- The old broad action-owner recovery query is absent from the 30 December top-query sample after the deployed bounded owner-first query change. This is promising but only partial-day evidence.
+
+### Governor implications
+
+- Keep the normal working ceilings at 3,750,000 rows read and 75,000 rows written per UTC day, leaving 1,250,000 reads and 25,000 writes of headroom within the Free account allowance.
+- The runtime meter still measures only the live Worker-bound database. Other Rusty test/retired database bindings and other account consumers are not all metered by that runtime. The account-wide reserve must therefore count all databases and treat absent Insights rows as zero only for the exact queried window; it must not assume those databases will remain idle.
+- Insights data appears a few minutes after a batch, but Cloudflare documents no maximum reporting delay. The governor must not release fresh capacity from an incomplete or stale usage snapshot.
+- The account-wide reserve evaluator now requires all five inventoried Rusty databases to remain present and sums usage from every account database. This is an offline code change in draft PR #1611; it has not been merged or deployed.
+- Phase 2 still needs a durable atomic reservation ledger, concurrency coordination, idempotent replay, interrupted-step recovery, cross-midnight charging, and a proven bound for any one-step/one-query overrun. The governor is not deployed.
+
+### Operations performed in this addendum
+
+Only read-only Cloudflare control-plane inventory, Worker settings/Cron/subdomain metadata, Pages project listing, and D1 Insights requests were made. No D1 SQL or migration was executed; no Worker, Workflow, secret, schedule or production setting was changed; no synthetic heartbeat, manual Workflow trigger or public Moltbook action occurred. These read-only API requests do not consume D1 rows-read or rows-written allowances.
