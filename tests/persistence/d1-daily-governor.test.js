@@ -234,7 +234,7 @@ test('D1 governor releases cross-midnight carryover when settlement completed be
 });
 
 
-test('D1 governor CAS reservations do not double-spend when two natural slots race', async () => {
+test('D1 governor CAS reservations serialize two worst-case natural slots without double-spending', async () => {
   const db = createMockD1();
   db.seed('d1_account_usage_snapshot', 'latest', snapshot({
     retrievedAt: '2026-12-30T00:40:00.000Z',
@@ -251,54 +251,38 @@ test('D1 governor CAS reservations do not double-spend when two natural slots ra
     pollerCallsToday: 2
   }));
   const governor = createD1DailyGovernor(db);
-  const [first, second] = await Promise.all([
-    governor.reserveHeartbeat({
+  const requests = [
+    {
       heartbeatId: 'rusty-online-20261230001500',
       scheduledAt: '2026-12-30T00:15:00.000Z',
       now: '2026-12-30T00:45:00.000Z'
-    }),
-    governor.reserveHeartbeat({
+    },
+    {
       heartbeatId: 'rusty-online-20261230004500',
       scheduledAt: '2026-12-30T00:45:00.000Z',
       now: '2026-12-30T00:45:00.000Z'
-    })
-  ]);
-  assert.equal(first.status, 'reserved');
-  assert.equal(second.status, 'reserved');
+    }
+  ];
+  const outcomes = await Promise.allSettled(requests.map(request => governor.reserveHeartbeat(request)));
+  const admitted = outcomes.filter(outcome => outcome.status === 'fulfilled');
+  const denied = outcomes.filter(outcome => outcome.status === 'rejected');
+  assert.equal(admitted.length, 1);
+  assert.equal(denied.length, 1);
+  assert.equal(denied[0].reason.code, 'daily-working-budget-exhausted');
 
   const state = db.get('d1_daily_governor', '2026-12-30');
-  assert.equal(state.reservations.length, 2);
-  const reservedRead = state.reservations.reduce((sum, item) => sum + item.reservedRowsRead, 0);
-  const reservedWrite = state.reservations.reduce((sum, item) => sum + item.reservedRowsWritten, 0);
-  assert.ok(reservedRead <= 3_750_000);
-  assert.ok(reservedWrite <= 75_000);
+  assert.equal(state.reservations.length, 1);
+  assert.equal(state.reservations[0].reservedRowsRead, D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatRowsRead);
+  assert.equal(state.reservations[0].reservedRowsWritten, D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatRowsWritten);
 
-  db.seed('d1_account_usage_snapshot', 'latest', snapshot({
-    retrievedAt: '2026-12-30T01:10:00.000Z',
-    queryWindow: {
-      from: '2026-12-30T00:00:00.000Z',
-      to: '2026-12-30T01:10:00.000Z'
-    },
-    pollerCallsToday: 5
-  }));
-  await assert.rejects(
-    () => governor.reserveHeartbeat({
-      heartbeatId: 'rusty-online-20261230011500',
-      scheduledAt: '2026-12-30T01:15:00.000Z',
-      now: '2026-12-30T01:16:00.000Z'
-    }),
-    error => error.code === 'daily-working-budget-exhausted'
-  );
-
+  const request = requests.find(item => item.heartbeatId === state.reservations[0].heartbeatId);
   const duplicate = await governor.reserveHeartbeat({
-    heartbeatId: 'rusty-online-20261230004500',
-    scheduledAt: '2026-12-30T00:45:00.000Z',
+    ...request,
     now: '2026-12-30T01:16:00.000Z'
   });
-  assert.equal(duplicate.reservation.reservedRowsRead, second.reservation.reservedRowsRead);
-  assert.equal(db.get('d1_daily_governor', '2026-12-30').reservations.length, 2);
+  assert.equal(duplicate.reservation.reservedRowsRead, state.reservations[0].reservedRowsRead);
+  assert.equal(db.get('d1_daily_governor', '2026-12-30').reservations.length, 1);
 });
-
 
 test('D1 governor keeps an unknown settlement fail-closed for later natural slots', async () => {
   const db = createMockD1();
