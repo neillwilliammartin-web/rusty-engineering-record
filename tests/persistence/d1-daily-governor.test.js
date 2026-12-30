@@ -362,7 +362,7 @@ test('D1 governor allows a bounded initialization step while preserving the acco
     },
     usageSnapshot: {
       status: 'complete',
-      rowsRead: 51_400,
+      rowsRead: 1_400,
       rowsWritten: 500,
       unknownMetadataCount: 0
     },
