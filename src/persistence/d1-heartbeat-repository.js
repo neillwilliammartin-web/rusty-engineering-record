@@ -127,6 +127,17 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     const changes = results?.[1]?.meta?.changes ?? results?.[1]?.changes ?? 0;
     return changes === 1;
   }
+  let verifiedUsageReservationDay = null;
+  async function assertDailyUsageReservationWindow(dayUtc) {
+    if (verifiedUsageReservationDay === dayUtc) return;
+    const candidates = await all(`SELECT id FROM rusty_usage_reservations
+      INDEXED BY idx_rusty_usage_day_status WHERE day_utc=?
+      LIMIT ${maxDailyUsageReservationAttempts + 1}`, dayUtc);
+    if (candidates.length > maxDailyUsageReservationAttempts) {
+      throw new Error('daily-usage-reservation-history-overflow');
+    }
+    verifiedUsageReservationDay = dayUtc;
+  }
   const now = () => iso(clock(), 'clock()');
   // Heartbeat events are append-only while this repository instance owns the
   // active lease. Cache a bounded readback so each continuation step does not
@@ -2175,6 +2186,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if(!Object.hasOwn(limits,bucket)) throw new TypeError(`unknown resource bucket: ${bucket}`);
       if(!Number.isFinite(estimate)||estimate<=0) throw new TypeError('estimate must be positive');
       const owner=text(jobId,'jobId'), timestamp=iso(at??now(),'now'), day=timestamp.slice(0,10);
+      await assertDailyUsageReservationWindow(day);
       const chain=[]; for(let current=bucket;current!==null;current=limits[current].parent) chain.push(current);
       // All daily JSON-ledger aggregates expand at most three chain entries
       // per reservation. Refuse a deeper future hierarchy rather than silently
@@ -2308,6 +2320,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async getBudgetSnapshots(at) {
       const timestamp = iso(at ?? now(), 'now');
       const day = timestamp.slice(0, 10);
+      await assertDailyUsageReservationWindow(day);
       const legacyCommunityRows = limits.aiCommunityWriting
         ? `UNION ALL
           SELECT 'aiCommunityWriting' AS bucket,status,
@@ -2376,6 +2389,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const bucket=text(bucketName,'bucket');
       if(!Object.hasOwn(limits,bucket)) throw new TypeError(`unknown resource bucket: ${bucket}`);
       const timestamp=iso(at??now(),'now'),day=timestamp.slice(0,10),limit=limits[bucket];
+      await assertDailyUsageReservationWindow(day);
       const legacyCommunityRows = bucket === 'aiCommunityWriting'
         ? `UNION ALL
           SELECT status,SUM(CASE WHEN status='settled' THEN actual
@@ -2413,6 +2427,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
 
     async getAiUsageReport(at) {
       const timestamp=iso(at??now(),'now'), day=timestamp.slice(0,10);
+      await assertDailyUsageReservationWindow(day);
       // Aggregate reservations in D1 before returning them to the Worker. The
       // previous implementation materialised every reservation and performed
       // all per-row accounting in JavaScript on each heartbeat.
@@ -2697,6 +2712,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async getSharedCommentReplyBudgetSnapshot(at) {
       const timestamp = iso(at ?? now(), 'now');
       const day = timestamp.slice(0, 10);
+      await assertDailyUsageReservationWindow(day);
       // Read both durable ledgers in one D1 statement. Separate snapshots can
       // straddle a reservation settlement and produce contradictory 35/55
       // versus 50/50 reports for the same heartbeat.
