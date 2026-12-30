@@ -125,7 +125,7 @@ test('queries exactly one heartbeat event with a one-second window and verified 
   assert.equal(filters[0].value, RUSTY_OBSERVABILITY_SERVICE);
   assert.equal(filters[1].value, RUSTY_WORKER_SCRIPT_NAME);
   assert.equal(filters[2].value, 'scheduled');
-  assert.equal(filters[3].value, '15,45 * * * *');
+  assert.equal(filters[3].value, '10,40 * * * *');
   assert.equal(filters[4].value, Math.floor(SCHEDULED_MS / 1000));
   assert.equal(filters[5].value, RUSTY_HEARTBEAT_EVENT);
   assert.equal(filters[6].value, HEARTBEAT_ID);
