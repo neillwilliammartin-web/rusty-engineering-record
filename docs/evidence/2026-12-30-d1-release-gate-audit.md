@@ -97,7 +97,7 @@ The current branch contains the missing daily usage-ledger overflow guard. The h
 - The poller now ignores undocumented `result_info.completeness_watermark` metadata and always records an unverified snapshot, because the published endpoint contract has no such field and no maximum reporting delay.
 - The durable 1,000/day usage reservation ceiling and MAX+1 read-side ledger guards are present with offline regression coverage.
 - The SQL pre-execution allowlist/cost guard is still absent. The D1 meter continues to record actual row counts after D1 operations complete.
-- The active-only community index is a separate migration prerequisite and has not been applied as part of this Worker candidate.
+- The community snapshot query now constrains day, bucket and active status in separate bucket branches. A new offline EXPLAIN regression verifies the already-applied composite index is sufficient even after dropping optional migration 0013; the partial index is not a Worker-release prerequisite.
 - PR #1611 remains draft. Exact-head workflow runs/statuses have not yet appeared for the latest commit; no passing CI is claimed.
 
 ## Community reservation shared-ledger guard — 2026-12-30T05:43:47Z UTC
@@ -124,3 +124,9 @@ Updated the three first-completion timestamps to :15/:45 while preserving their 
 The full offline profile run `52689558259` found that `tests/worker/runtime-factory.test.js` had a second SQLite-backed D1 fake without `batch()`. The new daily counter correctly rejected AI/public reservation paths before provider invocation, causing 31 dependent runtime-factory tests to fail from that fixture gap. The production D1 batch requirement is intentional; no sequential non-atomic fallback was added.
 
 Added the same transaction-backed fake `batch(statements)` implementation to the runtime-factory test database. It executes the batch in a SQLite transaction and rolls back on error. Test-only commit: `ac279382e62ad875ce182f78b7cbb2e625b89c2b`. Exact-head source CI and offline profile must be rerun; the prior profile is a failure, not acceptance evidence.
+
+## Community index fallback proof — 2026-12-30T05:52:53Z UTC
+
+The active community snapshot was rewritten as two bucket-specific branches, each constraining `day_utc`, `bucket` and active `status` on the existing composite index. The 10,000 released-row fixture verifies the active scan is bounded. The plan test now runs EXPLAIN with the optional migration-0013 partial index present, then drops that index and proves the reservation INSERT and both snapshot branches still use the already-applied `idx_rusty_community_budget_day_bucket_status` index. Migration 0013 is therefore optional, not required by this Worker path.
+
+Test-only commit: `03d309399f17b9e9637cdb85126dfcc5b744f56b`. Exact-head CI/profile remains pending.
