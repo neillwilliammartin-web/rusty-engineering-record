@@ -37,6 +37,7 @@ function sqliteD1() {
       ON rusty_community_action_reservations(day_utc,bucket,status)
       WHERE status IN ('settled','pending','uncertain');
   `);
+  let batchTail = Promise.resolve();
   return {
     database,
     prepare(sql) {
@@ -51,17 +52,22 @@ function sqliteD1() {
         }
       };
     },
-    async batch(statements) {
-      database.exec('BEGIN');
-      try {
-        const results = [];
-        for (const statement of statements) results.push(await statement.run());
-        database.exec('COMMIT');
-        return results;
-      } catch (error) {
-        database.exec('ROLLBACK');
-        throw error;
-      }
+    batch(statements) {
+      const execute = async () => {
+        database.exec('BEGIN');
+        try {
+          const results = [];
+          for (const statement of statements) results.push(await statement.run());
+          database.exec('COMMIT');
+          return results;
+        } catch (error) {
+          database.exec('ROLLBACK');
+          throw error;
+        }
+      };
+      const pending = batchTail.then(execute, execute);
+      batchTail = pending.catch(() => {});
+      return pending;
     }
   };
 }
@@ -1844,7 +1850,7 @@ test('community budget snapshots use the active-only index and ignore released h
   const originalPrepare = f.db.prepare.bind(f.db);
   f.db.prepare = sql => {
     const statement = originalPrepare(sql);
-    if (sql.includes('FROM rusty_community_action_reservations WHERE day_utc = ?')) snapshotSql = sql;
+    if (sql.includes('FROM rusty_community_action_reservations') && sql.includes('day_utc=?') && sql.includes('GROUP BY bucket')) snapshotSql = sql;
     return statement;
   };
   const snapshot = await f.repository.getCommunityActionBudgetSnapshot('2026-12-07T12:03:00.000Z');
@@ -3526,7 +3532,7 @@ test('daily budget snapshot uses the day-scoped usage-reservation index', async 
     (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
     VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
   for (let index = 0; index < 3000; index += 1) {
-    const dayUtc = index < 1500 ? '2026-12-07' : '2026-12-06';
+    const dayUtc = index < 1000 ? '2026-12-07' : '2026-12-06';
     const createdAt = new Date(Date.parse(dayUtc + 'T12:00:00.000Z') + index * 10).toISOString();
     insert.run(`usage-fixture-${index}`, 'aiNeurons', JSON.stringify(['aiNeurons']),
       1, 1, `ai-writing:fixture-${index}`, dayUtc, 'settled', createdAt, createdAt, 'measured');
@@ -3536,8 +3542,8 @@ test('daily budget snapshot uses the day-scoped usage-reservation index', async 
   const query = statements.find(item => item.sql.includes('json_each(chain_json)') &&
     item.sql.includes('FROM rusty_usage_reservations'));
   assert.ok(query, 'daily budget snapshot should issue one aggregated day-scoped query');
-  assert.equal(snapshots.aiNeurons.used, 1500);
-  assert.equal(snapshots.aiNeurons.publiclyVisible, 1500);
+  assert.equal(snapshots.aiNeurons.used, 1000);
+  assert.equal(snapshots.aiNeurons.publiclyVisible, 1000);
   const plan = explainPlan(f.database, query);
   assert.match(plan, /idx_rusty_usage_day_(?:status|bucket_status)/u);
   assert.doesNotMatch(plan, /SCAN rusty_usage_reservations(?! USING INDEX)/u);
