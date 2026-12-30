@@ -674,9 +674,12 @@ test('research schedule update admission rejects unsafe bindings before provider
   assert.equal(providerPrepareCalls, 0,
     'invalid schedule update bindings must be rejected before provider prepare');
 
-  await metered.prepareAdmitted(
-    'research-schedule-by-name-update', 'discussions', '2026-12-31T00:00:00.000Z'
-  ).run();
-  assert.equal(providerPrepareCalls, 1);
+  const repository = createD1ResearchRepository(metered);
+  assert.equal(
+    await repository.setSchedule('discussions', '2026-12-31T00:00:00.000Z'),
+    '2026-12-31T00:00:00.000Z'
+  );
+  assert.equal(providerPrepareCalls, 1,
+    'repository schedule updates must use the admitted provider statement');
   assert.equal(runCalls, 1);
 });
