@@ -66,19 +66,25 @@ The 48 natural :15/:45 UTC slots remain the scheduling cadence, not 48 separate 
 
 After settlement, replace the maximum reservation with actual measured usage plus fixed governor overhead. Normal post-release heartbeats have so far used about 43k–51k reads, so unused reservation should be released promptly and the natural slots can continue. A/B share the same ledger and account-wide ceiling; profile split is a pacing target only, not separate quotas.
 
-## Critical unresolved issue: account-wide reconciliation
+## Account-wide reconciliation and governor implementation status
 
-The runtime only meters the production Worker-bound D1 database. The account audit now identifies all 10 D1 databases and their bindings across 30 Workers, but it does not provide an in-Worker authoritative counter for every possible D1 API caller. Pages projects are absent. The Barry scheduled Worker and AI Commercial Factory bindings are real account consumers; their activity must be counted in account-wide usage without modifying their workloads.
+The account audit identified 10 D1 databases and their bindings across 30 Worker scripts. The production Worker-bound database is metered locally; account-wide database Insights remains the billing-aligned source for actual usage across every database. Databases with no usage in the window are omitted from Insights, which is acceptable because they contribute zero to the observed window. No other database is queried or modified by the poller.
 
-The database-level Insights endpoint currently returns all databases with reported activity (limit 1,000, greater than the 10 databases in the account) and omits databases with no usage in the window. Cloudflare describes its reporting delay as a few minutes after a batch, with no documented maximum. Database-level Insights is the correct billing-aligned account-wide usage source; query-level Insights is only sampled diagnostic data and must not be used as the daily balance. The remaining uncertainty is the unreported tail of recently completed batches, not a conflict between these two metrics.
+The account-wide poller is implemented and merged to the repository's default branch in PR #1615. It runs every 15 minutes at :05, :20, :35 and :50 UTC, reads the exact UTC-day window from database-level D1 Insights, and stores one snapshot in Rusty's existing production `rusty_runtime_records` table. It does not add a Cloudflare API call to a natural heartbeat. Its own D1 operations are capped at 100 rows read and 5 rows written per run (at most 9,600 reads and 480 writes per day). The first scheduled production run and the D1 API token's write permission remain release gates.
 
-Options to investigate before implementation:
+Cloudflare describes Insights reporting as arriving a few minutes after a batch, but publishes no maximum delay. The unreported tail therefore remains a residual uncertainty. The candidate mitigates it by requiring a fresh snapshot (maximum age 25 minutes), rejecting regressions or incomplete windows, preserving a 1.25m-read / 25k-write daily working reserve, and retaining an additional 500k-read / 10k-write provider guard. These are substantial safety buffers, not a mathematical guarantee that an unbounded reporting delay can never exceed them. If the snapshot is stale, missing, regressed or malformed, Rusty holds before normal work.
 
-1. **Meter every Rusty D1 access path that can be invoked in production.** The production Worker is metered. Test/retired bindings are not scheduled and must not be treated as active live consumers without evidence, but direct authenticated invocation cannot be excluded solely from Cron metadata.
-2. **Use account-wide database Insights as reconciliation, not a per-heartbeat dependency.** Establish its exact billing semantics, reporting delay and safe staleness policy. Do not add a per-heartbeat Cloudflare API call. Any once-daily or existing-process reconciliation must be proven to fit the no-extra-resource/no-extra-heartbeat constraints.
-3. **Keep a bounded safety headroom and fail closed when the starting balance is stale or ambiguous.** The 3.75m/75k working ceilings preserve 1.25m reads/25k writes within the account allowance. Do not treat an absent database result as proof that it will remain idle, and do not issue capacity from a partial or unreconciled snapshot.
+The consolidated Phase 2 candidate is in PR #1611 and is not yet deployed:
 
-The 29 December database-level result above 5 million and four 30-minute windows above 1.5 million confirm the need for pre-execution enforcement, not only post-hoc settlement. The deployed query fix is encouraging, but the current source still needs a conservative maximum-cost bound for each D1 operation/heartbeat. The remaining unresolved governor design issues are how to enforce that bound, protect against the unbounded reporting tail, and account for concurrent/failed Workflow steps and the governor's own D1 cost. No additional non-Rusty quota allocation is invented; actual activity from every database counts.
+- **Preflight reservation:** atomically reserve 2m reads / 20k writes for one in-flight natural heartbeat, keyed by heartbeat ID and UTC slot. This prevents two worst-case reservations being admitted against the same remaining balance.
+- **Per-heartbeat execution guard:** maximum 2.4m reads / 30k writes, with initialization/recovery bounded at 1.8m / 20k, ordinary work units at 250k / 5k, finalization/reporting at 99.9k / 4,995, and settlement at 100 / 5. Work steps preserve the finalization reserve. Unknown step names or incomplete usage fail closed before a new callback.
+- **Workflow metering:** each durable step's measured usage is stored in its Workflow envelope and aggregated before the next new step. The governor does not write a D1 ledger row after every step, avoiding extra D1 writes.
+- **Settlement:** settle actual usage after finalization and in the caught-failure path. Replay is idempotent; cross-midnight :45 carryover is reconciled. If settlement cannot be confirmed, keep the reservation protected.
+- **Daily stop:** deny new reservations when the account-wide estimate plus the new reservation exceeds the 3.75m / 75k working ceilings.
+
+A Workflow that terminates abruptly before its catch/finalization path may leave a pending reservation. That blocks later work rather than releasing capacity on an assumption. This is a known fail-closed availability limitation; do not clear such a reservation without reliable evidence that the Workflow did not execute. Per-step D1 ledger writes or a separately verified recovery mechanism may be considered later, but must not be added if they materially increase D1 usage.
+
+The 29 December account-wide Insights result above 5 million rows read and the earlier large recovery-query windows demonstrate why pre-execution enforcement is needed, not just post-hoc settlement. The deployed recovery-query change is encouraging, but the 2.4m heartbeat ceiling remains provisional until supported by current SQL/query-plan evidence and the first post-release natural-heartbeat measurements. Query-level Insights remains sampled diagnostic data; it is not the daily balance.
 
 ## UTC rollover and interrupted steps
 
@@ -96,16 +102,16 @@ The 29 December database-level result above 5 million and four 30-minute windows
 - Preserve the 50 SQL-query/invocation ceiling and below-11-ms Cron CPU requirement. If the ledger cannot fit without displacing protected public/community work or increasing unbounded reads, do not ship it.
 - Do not use live D1 to benchmark or tune the governor.
 
-## Acceptance gates before a separate implementation PR
+## Acceptance gates before production release
 
-- Complete source/config inventory of every account D1 database and every possible consumer, using only already-authorised GitHub evidence.
-- Evidence-backed account-wide usage boundary for both database IDs; otherwise document fail-closed behavior as the only active mode.
-- Offline tests for concurrent A/B reservations, duplicate heartbeat/step IDs, exact replay, partial failure, unknown metadata, database-level attribution, UTC rollover and cross-midnight interruption.
-- Exact proof that ledger reads/writes are included in the account allowance and that no extra per-heartbeat Cloudflare request is introduced.
-- Representative SQLite plan/VM benchmarks for dense and sparse reservations, plus the 48-slot day simulation.
-- Full offline suite, strict CPU and release proof on exact source SHA.
-- Separate PR and release approval. PR #1587 remains Phase 1/query-cost groundwork only.
+- The first scheduled account-wide poller run on `main` completes successfully and confirms the separate analytics-read and D1-write credentials.
+- Exact release-head source CI, writing regression, offline CPU profile and fast PR feedback all pass.
+- Offline tests cover account-wide aggregation, stale/regressed snapshots, missing metadata, concurrent reservations, duplicate IDs, step bounds, failure settlement and cross-midnight replay.
+- The 2.4m heartbeat execution ceiling is reviewed against current SQL/query plans and the post-release recovery-query fix; do not infer safety from sampled query data alone.
+- Confirm no new D1 database, schema migration, extra per-heartbeat Cloudflare API call or public Moltbook test action.
+- Deploy only through the existing guarded release workflow, then validate natural heartbeats and green Moltbook Verified badges. Deployment success alone is not operational PASS.
 
 ## Decision
 
-**Do not implement or deploy the Phase 2 governor yet.** Phase 1 metering and the bounded recovery-query change are deployed. The account inventory is now complete for the 10 D1 databases, 30 Worker scripts and Pages projects. Database-level Insights provides the billing-aligned total; query-level insights are sampled diagnostics only. The 29 December account total exceeded the Free daily read allowance. Continue offline reservation design and protection against the unbounded reporting tail. No production D1 schema or Worker change is authorised by this design checkpoint.
+**The Phase 2 governor is implemented as a consolidated release candidate but is not yet deployed.** The poller prerequisite is merged to the default branch; its first scheduled production run is still to be verified. PR #1611 contains the preflight reservation, pre-execution guard, Workflow settlement, tests and production enablement flag. No production D1 schema migration is required. Keep the current Worker unchanged until the poller run and exact candidate checks pass. After deployment, operational PASS still requires natural heartbeat evidence and the green Moltbook Verified badge.
+
