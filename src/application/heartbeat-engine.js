@@ -548,8 +548,8 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
 
   const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind);
   const verificationConfirmed = readback?.verificationStatus === 'verified';
-  // Exact rendered presence in the public profile posts tab establishes
-  // publication. Green-badge verification is separate metadata.
+  // Exact rendered presence establishes public visibility. A post/comment is
+  // confirmed only when the rendered green Verified badge is also proven.
   const postListingConfirmed = intent.kind !== 'post' || (
     readback?.profileListed === true && readback?.renderedListed === true &&
     ['anonymous-rendered-public-profile-posts-tab-and-api',
