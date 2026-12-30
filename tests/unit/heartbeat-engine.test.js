@@ -4220,7 +4220,7 @@ test('a new scheduled wake on an active heartbeat checks inbox and runs the othe
     wakeSlot: now,
     workProfile: 'b',
     researchProfilesCompleted: ['a'],
-    notificationSyncSummary: { available: true, wakeSlot: '2026-12-11T03:45:00.000Z' },
+    notificationSyncSummary: { available: true, wakeSlot: '2026-12-11T03:15:00.000Z' },
     jobs: [],
     heartbeatState: h.heartbeatState
   }, h.ports);
