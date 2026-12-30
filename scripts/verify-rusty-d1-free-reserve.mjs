@@ -2581,12 +2581,12 @@ export async function runCloudflareFreeReserveCheck({
         throw error;
       }
 
-      // Cloudflare's aggregate Workflow inventory and detailed instance list
-      // are separate GET snapshots. A natural heartbeat can complete between
-      // them, making running=1 disagree with a detailed status=complete row.
-      // Re-read the pair only for this exact race; all other failures remain
-      // immediately fail-closed. No Workflow or Worker mutation is performed.
-      console.error('[rusty-release] aggregate Workflow inventory and detailed natural-instance snapshots disagreed; performing bounded read-only reconciliation attempt ' + (attempt + 1) + '/' + MAX_WORKFLOW_SNAPSHOT_RECONCILIATION_ATTEMPTS + '.');
+      // Cloudflare's aggregate inventory, status-filtered active-instance lists and
+      // current-day detailed instance list are separate GET snapshots. A natural
+      // heartbeat can complete between them, or the aggregate can lag the exact
+      // status-filtered result. Re-read all three only for this exact mismatch;
+      // every other failure remains immediately fail-closed. No mutation is performed.
+      console.error('[rusty-release] Workflow aggregate/status-filtered/current-day snapshots disagreed; performing bounded read-only reconciliation attempt ' + (attempt + 1) + '/' + MAX_WORKFLOW_SNAPSHOT_RECONCILIATION_ATTEMPTS + '.');
       await sleep(WORKFLOW_SNAPSHOT_RECONCILIATION_DELAY_MS);
       currentWorkflowResponse = await requestCloudflareJson(fetchImpl,
         CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) + '/workflows?per_page=100',
