@@ -28,9 +28,19 @@ test('community reservation window catalogue rejects invalid bindings before pro
     () => metered.prepareAdmitted('daily-usage-reservation-window-read', '2026-12-30', 'unexpected'),
     /bindings-not-admitted/
   );
+  assert.throws(
+    () => metered.prepareAdmitted('community-budget-snapshot-read', '2026-12-30', '2026-12-29'),
+    /bindings-not-admitted/
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('community-reconciliation-read', JSON.stringify(['ok', 7])),
+    /bindings-not-admitted/
+  );
   assert.equal(providerPrepareCalls, 0, 'invalid query bindings must be denied before provider prepare');
   metered.prepareAdmitted('community-reservation-window-read', '2026-12-30', 'ordinary_comment', 51);
-  assert.equal(providerPrepareCalls, 1, 'valid query bindings should prepare the exact catalogue statement');
+  metered.prepareAdmitted('community-budget-snapshot-read', '2026-12-30', '2026-12-30');
+  metered.prepareAdmitted('community-reconciliation-read', JSON.stringify(['key-1']));
+  assert.equal(providerPrepareCalls, 3, 'valid bindings should prepare exact catalogue statements');
 });
 
 function sqliteD1WithMigrations() {
