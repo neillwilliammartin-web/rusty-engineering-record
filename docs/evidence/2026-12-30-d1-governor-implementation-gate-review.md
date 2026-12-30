@@ -66,3 +66,10 @@ The account inventory identifies 10 databases and 30 Worker scripts. The live Wo
 - The prototype in PR #1612 was closed unmerged to avoid a second competing candidate.
 - Production Worker and D1 schema remain unchanged.
 - The D1 governor is still outstanding and must not be described as deployed or complete.
+
+## Audit update — 2026-12-30T01:27:13Z
+
+- **Observation:** full source CI on exact candidate commit `ab100a30f99cf3d6e6b0a9b7b5d054e7db902bd0` completed with 2,625 passing tests and one failing test.
+- **Failure:** `tests/unit/d1-free-reserve.test.js` intended to prove that an absent required Rusty database is rejected, but its fixture reduced the reported account database count along with the returned rows. The evaluator correctly stopped earlier at the incomplete-inventory guard, so the test did not reach the intended required-ID guard.
+- **Decision:** correct only the test fixture by preserving the complete six-row account inventory and replacing the omitted Rusty database with a different database ID. Do not weaken or reorder production validation.
+- **Safety:** no production calls, D1 writes, schema changes, Worker changes, Workflow triggers, synthetic heartbeats, or Moltbook actions.
