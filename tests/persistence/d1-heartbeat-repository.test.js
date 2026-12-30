@@ -2291,6 +2291,44 @@ test('joined conversation research-record writes validate bindings before provid
 });
 
 
+test('generic runtime-record insert and replace writes validate all bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare(sql) {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const payload = JSON.stringify({ id: 'job-1', state: 'queued' });
+  const insertValues = [
+    'job','job-1','key-job-1',null,null,null,0,'queued',2,null,null,null,null,null,
+    '2026-12-30T18:00:00.000Z','2026-12-30T18:00:00.000Z',payload
+  ];
+  const replaceValues = [
+    'key-job-1',null,null,null,0,'queued',2,null,null,null,null,null,
+    '2026-12-30T18:00:00.000Z',payload,'job','job-1'
+  ];
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-runtime-record-insert-write', ...insertValues.slice(0, 16)),
+    () => metered.prepareAdmitted('heartbeat-runtime-record-insert-write', ...insertValues.map((value,index) => index === 1 ? 'bad\\u0000id' : value)),
+    () => metered.prepareAdmitted('heartbeat-runtime-record-insert-write', ...insertValues.map((value,index) => index === 14 ? 'not-a-time' : value)),
+    () => metered.prepareAdmitted('heartbeat-runtime-record-insert-write', ...insertValues.map((value,index) => index === 16 ? '{bad-json' : value)),
+    () => metered.prepareAdmitted('heartbeat-runtime-record-replace-write', ...replaceValues.map((value,index) => index === 15 ? 'unknown-type' : value))
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0, 'invalid runtime-record writes must be rejected before provider prepare');
+  await metered.prepareAdmitted('heartbeat-runtime-record-insert-write', ...insertValues).run();
+  await metered.prepareAdmitted('heartbeat-runtime-record-replace-write', ...replaceValues).run();
+  assert.equal(providerPrepareCalls, 2, 'each valid fixed write shape should prepare exactly once');
+});
+
 test('runtime record point lookups validate bindings before provider prepare', async () => {
   const { repository, db } = fixture();
   const originalPrepare = db.prepare.bind(db);
