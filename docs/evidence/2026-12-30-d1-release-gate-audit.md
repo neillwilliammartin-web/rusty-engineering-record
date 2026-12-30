@@ -440,3 +440,9 @@ Removed the redundant proposed migration 0013 and its migration test from suppor
 The new deployed-index-only job selector correctly failed closed when its total job-history window exceeded 2,000, but the existing mixed-state regression deliberately contains 2,500 completed historical jobs plus active work. A 2,000-row cap therefore rejected a valid retained-history scenario before the query-plan test could exercise its intended due-job ordering.
 
 Raised the finite job-history ceiling to 5,000 and updated the overflow regression to insert 5,001 rows. Both the precheck and CTE still use the already-deployed `idx_rusty_runtime_jobs_priority_due` index and a literal MAX+1 sentinel; any history above 5,000 still fails closed before filtering or selecting due work. This adds a bounded 5,001-row upper ceiling per scan, not an unbounded fallback. No migration or production change was performed.
+
+## Job-history bound adjusted to 5,000 — 2026-12-30T12:22:51Z UTC
+
+The conservative total-job-history sentinel and CTE bound are now **5,000 rows plus one overflow sentinel**, using migration 0007's priority/due index. The regression inserts 5,001 queued jobs and proves both `listOpenJobs()` and `listDueJobs()` reject before filtering. This avoids a new job-index migration. The production presence of the migration 0007 index remains unverified until a read-only production EXPLAIN is authorised; if absent, the forced-index preflight fails closed rather than scanning without a bound.
+
+Migration 0012 is the only new migration in the candidate. It adds the missing research kind+lane composite and learning-history ordering index; the duplicate migration PR remains closed. Exact-head CI is still required after the latest 5,000-row bound and test changes.
