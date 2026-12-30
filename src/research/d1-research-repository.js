@@ -1,6 +1,11 @@
 import { MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS } from '../domain/research-work-unit-limits.js';
 import { createD1QueryCatalogue } from '../persistence/d1-usage-meter.js';
-import { INITIAL_DISCUSSION_PROMPT_VERSION, isLegacyMisclassifiedPipelineCandidate } from './discussion-candidate-policy.js';
+import {
+  INITIAL_DISCUSSION_PROMPT_VERSION,
+  isDiscussionCandidateExpired,
+  isLegacyMisclassifiedPipelineCandidate,
+  isTerminallySkippedDiscussionCandidate
+} from './discussion-candidate-policy.js';
 import { rankDiscussionCandidates } from './research-work-unit-selector.js';
 
 const MAX_DISCUSSION_CHECKPOINT_CANDIDATES = 2000;
@@ -1666,6 +1671,9 @@ export function createD1ResearchRepository(db, {
         return (result?.meta?.changes ?? result?.changes ?? 0) === 1;
       };
       const futureEligibilityAt = (record, evaluationNowMs) => {
+        if (record.status === 'join-queued' ||
+            isTerminallySkippedDiscussionCandidate(record) ||
+            isDiscussionCandidateExpired(record, evaluationNowMs, maxAgeHours)) return null;
         const candidates = [];
         if (record.status === 'ai-skipped' && record.skipUntil &&
             !isLegacyMisclassifiedPipelineCandidate(record)) {
