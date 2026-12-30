@@ -342,3 +342,100 @@ test('D1 discussion candidate selector rejects an unbounded candidate-window lim
     /between 1 and 2000/u
   );
 });
+
+
+test('discussion checkpoint cleanup uses a bounded primary-key prefix range', async () => {
+  const db = createD1();
+  const at = '2026-12-30T05:00:00.000Z';
+  const insert = db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`);
+  for (const id of [
+    'discussion-source:hb-range:thread-1',
+    'discussion-source:hb-range:thread-2',
+    'discussion-source:hb-rangeX:thread-3',
+    'discussion-source-plan:hb-range'
+  ]) {
+    const kind = id.includes('source-plan') ? 'discussion-discovery-plan' : 'discussion-discovery-source';
+    insert.bind(id, kind, 'owner_other', 'hb-range', at, at, JSON.stringify({ id, kind })).run();
+  }
+
+  const captured = captureQueries(db);
+  const repository = createD1ResearchRepository(db);
+  const deleted = await repository.deleteDiscussionDiscoveryCheckpoints('hb-range');
+  assert.equal(deleted, 3);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM rusty_research_records WHERE id='discussion-source:hb-rangeX:thread-3'").get().count, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM rusty_research_records WHERE id='discussion-source:hb-range:thread-1' OR id='discussion-source:hb-range:thread-2' OR id='discussion-source-plan:hb-range'").get().count, 0);
+
+  const candidateQuery = captured.queries.find(query => query.sql.includes('LIMIT 2001'));
+  assert.ok(candidateQuery);
+  assert.match(candidateQuery.sql, /id >= \? AND id < \?/u);
+  assert.doesNotMatch(candidateQuery.sql, /substr\(id/u);
+  const plan = await captured.explain(candidateQuery);
+  assert.match(plan, /SEARCH rusty_research_records USING (?:PRIMARY KEY|INDEX)/u);
+  assert.match(plan, /id>\? AND id<\?/u);
+});
+
+test('discussion checkpoint cleanup fails closed at the 2,001-row sentinel', async () => {
+  const db = createD1();
+  const at = '2026-12-30T05:00:00.000Z';
+  const insert = db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`);
+  for (let index = 0; index < 2001; index += 1) {
+    const id = `discussion-source:hb-overflow:thread-${index}`;
+    insert.bind(id, 'discussion-discovery-source', 'owner_other', 'hb-overflow', at, at,
+      JSON.stringify({ id })).run();
+  }
+  insert.bind('discussion-source-plan:hb-overflow', 'discussion-discovery-plan', 'owner_other',
+    'hb-overflow', at, at, JSON.stringify({ id: 'discussion-source-plan:hb-overflow' })).run();
+
+  const repository = createD1ResearchRepository(db);
+  await assert.rejects(
+    repository.deleteDiscussionDiscoveryCheckpoints('hb-overflow'),
+    /discussion-discovery-checkpoint-overflow/u
+  );
+  await assert.rejects(
+    repository.completeDiscussionDiscovery({
+      heartbeatId: 'hb-overflow',
+      workProfile: 'a',
+      createdAt: at,
+      nextScanAt: '2026-12-30T06:00:00.000Z',
+      discussionCandidatesSaved: 2001,
+      sourceDiagnostics: []
+    }),
+    /discussion-discovery-checkpoint-overflow/u
+  );
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM rusty_research_records WHERE kind='discussion-discovery-source' AND id >= 'discussion-source:hb-overflow:' AND id < 'discussion-source:hb-overflow:' || char(65535)").get().count, 2001);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM rusty_research_records WHERE id='discussion-discovery-finalized:hb-overflow'").get().count, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM rusty_research_schedules WHERE name='discussions'").get().count, 0);
+});
+
+test('discussion discovery finalization atomically cleans bounded source and plan records', async () => {
+  const db = createD1();
+  const at = '2026-12-30T05:00:00.000Z';
+  const insert = db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`);
+  for (const id of [
+    'discussion-source:hb-finalize:thread-1',
+    'discussion-source:hb-finalize:thread-2',
+    'discussion-source-plan:hb-finalize'
+  ]) {
+    const kind = id.includes('source-plan') ? 'discussion-discovery-plan' : 'discussion-discovery-source';
+    insert.bind(id, kind, 'owner_other', 'hb-finalize', at, at, JSON.stringify({ id, kind })).run();
+  }
+  const repository = createD1ResearchRepository(db, { clock: () => at });
+  const record = await repository.completeDiscussionDiscovery({
+    heartbeatId: 'hb-finalize',
+    workProfile: 'a',
+    createdAt: at,
+    nextScanAt: '2026-12-30T06:00:00.000Z',
+    discussionCandidatesSaved: 2,
+    sourceDiagnostics: []
+  });
+  assert.equal(record.id, 'discussion-discovery-finalized:hb-finalize');
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM rusty_research_records WHERE id='discussion-discovery-finalized:hb-finalize'").get().count, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM rusty_research_records WHERE id='discussion-source:hb-finalize:thread-1' OR id='discussion-source:hb-finalize:thread-2' OR id='discussion-source-plan:hb-finalize'").get().count, 0);
+  assert.equal(db.prepare("SELECT next_at FROM rusty_research_schedules WHERE name='discussions'").get().next_at, '2026-12-30T06:00:00.000Z');
+});
