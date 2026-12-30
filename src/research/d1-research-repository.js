@@ -79,21 +79,21 @@ const DISCUSSION_CHECKPOINT_WINDOW_SQL = `SELECT id FROM rusty_research_records
 const RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITH_CANDIDATES_SQL = `WITH joined_discussion_window AS (
            SELECT id, created_at, subject_id
            FROM rusty_research_records
-           WHERE kind = 'joined-discussion' AND created_at >= ?
+           WHERE kind = 'joined-discussion'
            ORDER BY created_at DESC, id DESC
            LIMIT ?
          ),
          joined_conversation_window AS (
            SELECT id, created_at, subject_id, payload_json
            FROM rusty_research_records
-           WHERE kind = 'joined-conversation' AND created_at >= ?
+           WHERE kind = 'joined-conversation'
            ORDER BY created_at DESC, id DESC
            LIMIT ?
          ),
          muted_discussion_window AS (
            SELECT id, created_at, subject_id
            FROM rusty_research_records
-           WHERE kind = 'muted-discussion' AND created_at >= ?
+           WHERE kind = 'muted-discussion'
            ORDER BY created_at DESC, id DESC
            LIMIT ?
          ),
@@ -157,21 +157,21 @@ const RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITH_CANDIDATES_SQL = `WITH joined_d
 const RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITHOUT_CANDIDATES_SQL = `WITH joined_discussion_window AS (
            SELECT id, created_at, subject_id
            FROM rusty_research_records
-           WHERE kind = 'joined-discussion' AND created_at >= ?
+           WHERE kind = 'joined-discussion'
            ORDER BY created_at DESC, id DESC
            LIMIT ?
          ),
          joined_conversation_window AS (
            SELECT id, created_at, subject_id, payload_json
            FROM rusty_research_records
-           WHERE kind = 'joined-conversation' AND created_at >= ?
+           WHERE kind = 'joined-conversation'
            ORDER BY created_at DESC, id DESC
            LIMIT ?
          ),
          muted_discussion_window AS (
            SELECT id, created_at, subject_id
            FROM rusty_research_records
-           WHERE kind = 'muted-discussion' AND created_at >= ?
+           WHERE kind = 'muted-discussion'
            ORDER BY created_at DESC, id DESC
            LIMIT ?
          ),
@@ -718,19 +718,15 @@ export function createD1ResearchQueryCatalogueEntries() {
   }, {
     id: 'research-discussion-discovery-context-with-candidates-read',
     sql: RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITH_CANDIDATES_SQL,
-    validateBindings: values => values.length === 8 &&
-      validResearchTimestamp(values[0]) && validResearchTimestamp(values[2]) &&
-      validResearchTimestamp(values[4]) && validResearchTimestamp(values[6]) &&
-      [values[1], values[3], values[5], values[7]].every(value =>
+    validateBindings: values => values.length === 5 &&
+      validResearchTimestamp(values[3]) &&
+      [values[0], values[1], values[2], values[4]].every(value =>
         Number.isInteger(value) && value >= 1 && value <= 2001)
   }, {
     id: 'research-discussion-discovery-context-without-candidates-read',
     sql: RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITHOUT_CANDIDATES_SQL,
-    validateBindings: values => values.length === 6 &&
-      validResearchTimestamp(values[0]) && validResearchTimestamp(values[2]) &&
-      validResearchTimestamp(values[4]) &&
-      [values[1], values[3], values[5]].every(value =>
-        Number.isInteger(value) && value >= 1 && value <= 2001)
+    validateBindings: values => values.length === 3 &&
+      values.every(value => Number.isInteger(value) && value >= 1 && value <= 2001)
   }, {
     id: 'research-due-joined-conversations-read',
     sql: RESEARCH_DUE_JOINED_CONVERSATIONS_SQL,
@@ -900,11 +896,14 @@ export function createD1ResearchRepository(db, {
       // mistaken for complete history when it is used to block duplicate or muted threads.
       if (!validResearchTimestamp(since)) throw new TypeError('discussion discovery history since must be a valid UTC timestamp');
       const windowLimit = bounded + 1;
+      // Joined and muted records are durable blockers: their original created_at
+      // does not change when a conversation becomes active again. Only unjoined
+      // candidate records are bounded by the 72-hour freshness window.
       const rowResult = await (includeCandidates
         ? prepareAdmitted('research-discussion-discovery-context-with-candidates-read',
-          since, windowLimit, since, windowLimit, since, windowLimit, since, windowLimit)
+          windowLimit, windowLimit, windowLimit, since, windowLimit)
         : prepareAdmitted('research-discussion-discovery-context-without-candidates-read',
-          since, windowLimit, since, windowLimit, since, windowLimit)).all();
+          windowLimit, windowLimit, windowLimit)).all();
       if (!Array.isArray(rowResult?.results)) throw new Error('d1-bounded-first-result-unavailable');
       const row = rowResult.results[0] ?? null;
       const parseArray = (value, field) => {

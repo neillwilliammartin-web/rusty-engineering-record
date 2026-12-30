@@ -696,8 +696,8 @@ test('research selection query catalogue rejects malformed bindings before provi
   });
   const timestamp = '2026-12-30T18:00:00.000Z';
   const rejected = [
-    ['research-discussion-discovery-context-with-candidates-read', timestamp, 2002, timestamp, 10, timestamp, 10, timestamp, 10],
-    ['research-discussion-discovery-context-without-candidates-read', timestamp, 10, timestamp, 10, timestamp, 2002],
+    ['research-discussion-discovery-context-with-candidates-read', 2002, 10, 10, timestamp, 10],
+    ['research-discussion-discovery-context-without-candidates-read', 10, 10, 2002],
     ['research-due-joined-conversations-read', 2000, 3, 4, timestamp, 10],
     ['research-next-joined-conversation-work-unit-read', 3, 3, timestamp, '{bad-json'],
     ['research-next-discussion-candidate-work-unit-read',

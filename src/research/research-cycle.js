@@ -1697,9 +1697,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               (!Number.isFinite(oldestReturnedAt) || oldestReturnedAt >= Date.parse(discussionHistorySince))
           };
         };
-        const joinedWindow = filterRecentHistory(await repository.listResearchRecords({ kind: 'joined-discussion', limit: 2000 }));
-        const conversationWindow = filterRecentHistory(await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 }));
-        const mutedWindow = filterRecentHistory(await repository.listResearchRecords({ kind: 'muted-discussion', limit: 2000 }));
+        const allHistory = items => ({ records: items, overflow: items.length >= 2000 });
+        const joinedWindow = allHistory(await repository.listResearchRecords({ kind: 'joined-discussion', limit: 2000 }));
+        const conversationWindow = allHistory(await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 }));
+        const mutedWindow = allHistory(await repository.listResearchRecords({ kind: 'muted-discussion', limit: 2000 }));
         const candidateWindow = candidateWorkUnit
           ? { records: selectedCandidateRecord ? [selectedCandidateRecord] : [], overflow: false }
           : filterRecentHistory(await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 2000 }));

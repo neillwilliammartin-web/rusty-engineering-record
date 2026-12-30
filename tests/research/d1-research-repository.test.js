@@ -214,12 +214,51 @@ test('discussion discovery history excludes expired records before applying the 
   const repository = createD1ResearchRepository(db);
   const since = new Date(nowMs - 72 * 60 * 60 * 1000).toISOString();
   const context = await repository.listDiscussionDiscoveryContext({ limit: 2000, since });
+  assert.equal(context.historyComplete, false,
+    'old joined and muted records remain lifetime blockers even when their candidates are stale');
+  assert.deepEqual(context.historyOverflowKinds, [
+    'joined-discussion', 'joined-conversation', 'muted-discussion'
+  ]);
+  assert.equal(context.joinedDiscussionIds.length, 2000);
+  assert.equal(context.conversations.length, 2000);
+  assert.equal(context.mutedDiscussionIds.length, 2000);
+  assert.equal(context.candidates.length, 1,
+    'expired discussion candidates are excluded by the 72-hour eligibility window');
+  assert.equal(context.candidates[0].subjectId, 'discussion-candidate:recent');
+});
+
+test('discussion discovery retains old joined and muted blockers while excluding stale candidates', async () => {
+  const db = createD1();
+  const insert = db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`);
+  const oldAt = '2026-12-20T00:00:00.000Z';
+  const recentAt = '2026-12-29T19:00:00.000Z';
+  for (const [kind, id, payload] of [
+    ['joined-discussion', 'joined-discussion:old-thread', { subjectId: 'old-thread' }],
+    ['joined-conversation', 'conversation:old-thread', {
+      subjectId: 'old-thread', threadId: 'old-thread', status: 'active',
+      joinedAt: oldAt, createdAt: oldAt, lastActivityAt: recentAt, nextCheckAt: recentAt
+    }],
+    ['muted-discussion', 'muted-discussion:old-muted', { subjectId: 'old-muted' }]
+  ]) {
+    await insert.bind(id, kind, 'moltbook', payload.subjectId, oldAt, recentAt, JSON.stringify(payload)).run();
+  }
+  await insert.bind('discussion-candidate:old-thread', 'discussion-candidate', 'moltbook',
+    'old-thread', recentAt, recentAt, JSON.stringify({
+      subjectId: 'old-thread', status: 'discovered', createdAt: recentAt,
+      firstDiscoveredAt: recentAt, sourceCreatedAt: oldAt
+    })).run();
+  const repository = createD1ResearchRepository(db);
+  const context = await repository.listDiscussionDiscoveryContext({
+    limit: 2000, since: '2026-12-26T00:00:00.000Z'
+  });
   assert.equal(context.historyComplete, true);
   assert.deepEqual(context.historyOverflowKinds, []);
-  assert.deepEqual(context.joinedDiscussionIds, ['joined-discussion:recent']);
+  assert.deepEqual(context.joinedDiscussionIds, ['old-thread']);
   assert.equal(context.conversations.length, 1);
-  assert.deepEqual(context.mutedDiscussionIds, ['muted-discussion:recent']);
-  assert.equal(context.candidates.length, 1);
+  assert.equal(context.conversations[0].threadId, 'old-thread');
+  assert.deepEqual(context.mutedDiscussionIds, ['old-muted']);
 });
 
 test('research discovery and due-work history windows use the kind/created composite index', async () => {
