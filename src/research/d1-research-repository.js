@@ -15,7 +15,7 @@ export function createD1ResearchQueryCatalogueEntries() {
     sql: RESEARCH_RECORD_BY_ID_SQL,
     validateBindings: values => values.length === 1 &&
       typeof values[0] === 'string' && values[0].length > 0 &&
-      values[0].length <= 160 && !/[\\u0000-\\u001f]/u.test(values[0])
+      values[0].length <= 160 && !/[\u0000-\u001f]/u.test(values[0])
   }, {
     id: 'research-discussion-checkpoint-window',
     sql: DISCUSSION_CHECKPOINT_WINDOW_SQL,
