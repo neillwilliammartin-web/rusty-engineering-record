@@ -213,7 +213,7 @@ test('the first deployed version contains the class but remains on the existing 
   assert.match(stageVerification, /RUSTY_WORKFLOW_REQUIRED/);
   assert.match(stageVerification, /\.text == "false"/);
   assert.match(stageVerification, /select\(\.type == "workflow" and \.name == "RUSTY_RESEARCH_WORKFLOW"\)\] \| length == 0/);
-  assert.ok(stageVerification.includes('10,40 * * * *'));
+  assert.ok(stageVerification.includes('15,45 * * * *'));
 });
 
 test('Workflow API registration updates the existing resource only after the staged class is live', () => {
