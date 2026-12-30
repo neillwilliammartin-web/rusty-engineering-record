@@ -139,3 +139,22 @@ A fresh source review of the candidate repositories confirms the query-level pre
 The first-pass call-site inventory also confirms that several statements cannot be certified by their returned-row LIMIT alone: dynamic `rows()` ordering in the heartbeat repository; research and learning history ordering; multi-CTE candidate windows with joins and JSON predicates; and research cleanup using `substr(id,...)` with an `OR` branch. A complete transitive inventory and per-query schema/index/cardinality proof have not yet been completed. No query has been experimentally run against production to measure an overrun.
 
 **Decision:** PR #1611 remains open/draft and must not be merged or deployed. The remaining release blockers are (1) defensible pre-execution maximum-cost enforcement for every live SQL operation, and (2) a genuinely complete account-wide usage proof or a separately authorized hard bound for every account D1 consumer. The merged poller correction prevents an echoed query window from being misrepresented as provider completeness; it does not itself create a completeness watermark.
+
+
+## 2026-12-30T04:56:12Z UTC — exact-head CI complete; schema-history cross-check
+
+The exact current PR #1611 head `f3f56c5b081d8a7600cfb707ae0332030832f0ba` has now completed all four required checks successfully:
+- Rusty source CI `52682469338` — success, including the full offline test suite, exact-commit acceptance proof, reproducible production build and isolated build dry-runs.
+- First-pass writing regression `52682469463` — success.
+- Offline CPU profile `52682469324` — success.
+- Fast PR feedback `52682469272` — success.
+
+These are offline checks. They do not exercise production D1 or establish a per-query maximum cost.
+
+Cross-checking the production-release branch's checked-in migrations against PR #1616 found that migrations 0001–0009 are present in the branch, but migration 0010 is not. PR #1616 was merged to `main` at `43050f803f7639f5cb6d918b2866274b2ad2ecdb`; it added `migrations/0010_d1_recovery_path_indexes.sql` and a live-schema/query-plan evidence document. The separate production migration was reported applied and verified in the existing audit history. Its absence from the production-release branch's migration directory means the source migration history is not self-contained, but the live schema is not to be altered or migration 0010 folded into the Worker release workflow (which explicitly rejects migration changes). Keep this as a schema provenance/reproducibility note and ensure future schema checks compare against the verified live index inventory.
+
+The PR #1616 evidence supports five specific hot-path plan conclusions, including the new held-job and pending-submission partial indexes. It does not establish maximum examined-row bounds for every SQL call site in the heartbeat and research repositories. Generic research/learning history listings, candidate CTEs, JSON-filtered joins, and prefix cleanup still need exact query-plan and cardinality proof. The runtime meter still sees row metadata only after D1 has executed the statement.
+
+A fresh Actions lookup for scheduled runs associated with poller merge commit `6901107ea04de741e75127130563d303c07b9ae2` returned no natural scheduled run. No manual dispatch was made.
+
+**Decision unchanged:** all candidate CI is green, but PR #1611 remains draft/open and must not be merged or deployed. Query-level pre-execution enforcement and account-wide completeness remain unsatisfied. No live D1 call, production deployment, synthetic heartbeat, or public Moltbook action was performed during this checkpoint.
