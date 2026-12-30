@@ -1,6 +1,6 @@
 # Rusty public activity watchdog
 
-> **Implementation checkpoint — 30 December 2026, 01:02 UTC.** The scheduled monitor runs at :00/:30 UTC. The current live version uses a ten-thread cap; this branch proposes fifteen paced reads with a rate-limit low-water stop. A successful workflow can still produce a **partial** observation.
+> **Implementation checkpoint — 30 December 2026, 01:02 UTC.** The scheduled monitor runs at :00/:30 UTC. The implementation documented here uses fifteen paced reads with a rate-limit low-water stop; the latest recorded run before this update used the previous ten-thread cap. A successful workflow can still produce a **partial** observation.
 
 
 ## Purpose
@@ -57,7 +57,7 @@ A missing post or comment in the endpoint's recent window is not proof it was de
 
 - The live schedule remains :00/:30 UTC on the default `main` branch. The latest scheduled API observer before this candidate was run [#52647400414](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52647400414), completed at approximately 00:37 UTC.
 - That run used the live ten-thread cap and returned **PARTIAL**: 22 exact-thread verified, 109 profile-only verified, 20 thread-window mismatches, 135 pending, 6 not verified and 0 unknown. Profile-only and mismatch rows are not exact-thread proof.
-- This branch proposes increasing the cap to 15, spacing exact-thread requests by 1.5 seconds, stopping at five remaining requests or HTTP 429, and prioritising higher-yield threads only within the oldest-readback fairness order. It also fixes the requested-count metric so it counts actual GETs rather than selected threads.
-- The change adds no new schedule, no additional base endpoint requests, no Firecrawl credits, no credentials, no retries and no public writes. It takes effect only after this branch is merged to `main`; until then the live observer remains at ten exact-thread reads.
+- The implementation now allows 15 exact-thread reads, spaces them by 1.5 seconds, stops at five remaining requests or HTTP 429, and prioritises higher-yield threads only within the oldest-readback fairness order. The requested-count metric counts actual GETs rather than selected threads.
+- No new schedule, base endpoint request, Firecrawl credit, credential, retry or public write is added. The next scheduled run after merge to `main` uses the new bound; the 00:37 run above used the previous ten-thread cap.
 - The separate rendered-view observer remains separate; this API observer does not claim rendered badge evidence.
 - A successful GitHub workflow means the observer completed; it does not mean all public activity was verified. If delayed, rate-limited, malformed or incomplete, report stale/partial/unknown using actual timestamps. Never infer a Rusty failure from an observer gap.
