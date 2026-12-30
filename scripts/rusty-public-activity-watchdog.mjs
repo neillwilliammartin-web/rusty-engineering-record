@@ -260,7 +260,15 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
         signal: AbortSignal.timeout(timeoutMs), redirect: 'follow'
       });
       const rateLimit = endpointEvidence(response, started, url).rateLimit;
-      const remaining = Number(rateLimit.remaining);
+      const remaining = rateLimit.remaining == null || rateLimit.remaining === '' ? null : Number(rateLimit.remaining);
+      const stopAtLowWater = () => {
+        if (Number.isFinite(remaining) && remaining <= MIN_THREAD_READBACK_REMAINING) {
+          rateLimited = true;
+          errors.push({ ...WATCHDOG_ERRORS.RATE_LIMITED,
+            detail: 'The public thread-readback budget fell to ' + remaining +
+              ' remaining requests; the watchdog stopped before exhaustion and will wait for the next scheduled check.' });
+        }
+      };
       if (response.status === 429) {
         rateLimited = true;
         for (const item of enriched.filter(comment => comment.metadata?.postId === postId)) item.threadReadbackStatus = 'rate_limited';
@@ -272,6 +280,7 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
         errors.push({ ...WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE, detail: 'Moltbook returned HTTP ' + response.status + ' for public thread ' + postId + '.' });
         for (const item of enriched.filter(comment => comment.metadata?.postId === postId)) item.threadReadbackStatus = 'unavailable';
         threadReadbacks.push({ postId, url, status: 'unavailable', httpStatus: response.status, responseMs: Date.now() - started, checkedAt: observedAt, rateLimit });
+        stopAtLowWater();
         continue;
       }
       let payload;
@@ -280,6 +289,7 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
         errors.push({ ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'The public thread response was not valid JSON for post ' + postId + '.' });
         for (const item of enriched.filter(comment => comment.metadata?.postId === postId)) item.threadReadbackStatus = 'unavailable';
         threadReadbacks.push({ postId, url, status: 'invalid_json', httpStatus: response.status, responseMs: Date.now() - started, checkedAt: observedAt, rateLimit });
+        stopAtLowWater();
         continue;
       }
       const rows = rowsFromThread(payload);
@@ -287,6 +297,7 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
         errors.push({ ...WATCHDOG_ERRORS.UNEXPECTED_SCHEMA, detail: 'The public thread response did not contain a comments list for post ' + postId + '.' });
         for (const item of enriched.filter(comment => comment.metadata?.postId === postId)) item.threadReadbackStatus = 'unavailable';
         threadReadbacks.push({ postId, url, status: 'unexpected_schema', httpStatus: response.status, responseMs: Date.now() - started, checkedAt: observedAt, rateLimit });
+        stopAtLowWater();
         continue;
       }
       const matchedIds = [];
@@ -317,12 +328,7 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
         detail: missing.length + ' comment(s) were in the public agent-comments list but not in the current public thread window for post ' + postId + '. Keep the badge unconfirmed; this is a thread-window mismatch, not proof the comment was deleted.' });
       threadReadbacks.push({ postId, url, status: 'checked', httpStatus: response.status, responseMs: Date.now() - started,
         checkedAt: observedAt, matchedCommentIds: matchedIds, rateLimit });
-      if (Number.isFinite(remaining) && remaining <= MIN_THREAD_READBACK_REMAINING) {
-        rateLimited = true;
-        errors.push({ ...WATCHDOG_ERRORS.RATE_LIMITED,
-          detail: 'The public thread-readback budget fell to ' + remaining +
-            ' remaining requests; the watchdog stopped before exhaustion and will wait for the next scheduled check.' });
-      }
+      stopAtLowWater();
     } catch (error) {
       const timeout = error?.name === 'TimeoutError' || error?.name === 'AbortError';
       errors.push({ ...WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE,
@@ -603,6 +609,7 @@ export function formatSummary(report) {
   if (report.threadReadbacks?.length) {
     lines.push('## Exact public thread readbacks');
     for (const item of report.threadReadbacks) lines.push('- Post ' + item.postId + ': **' + item.status + '**; HTTP ' + (item.httpStatus ?? 'unknown') +
+      '; rate-limit remaining: ' + (item.rateLimit?.remaining ?? 'not exposed') +
       '; matched comments: ' + (item.matchedCommentIds?.join(', ') || 'none') + '.');
     lines.push('');
   }
