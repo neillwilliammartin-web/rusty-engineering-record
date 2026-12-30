@@ -378,3 +378,12 @@ Fix the lexical-scope regression by declaring a nullable reservation variable in
 The CPU profile's ten failing scheduled-handler cases are a candidate regression and must be rerun. Source CI and fast feedback were cancelled before completion; the writing regression passed. The exact code commit and test result must be rechecked after correction.
 
 No Cloudflare calls, D1 reads/writes, production migration, Worker setting change, deployment, GitHub Actions manual dispatch, synthetic heartbeat or public Moltbook action was performed.
+
+
+## 2026-12-30T02:16:00Z UTC — scheduled-handler scope correction confirmed
+
+After the prior failure triage, candidate commit `887a6e3db864bcb4af3c77784fa7631e4b9b28b3` moved `let early = null` into the enclosing scheduled-handler scope. This addresses the `ReferenceError: early is not defined` found in the offline CPU profile logs.
+
+The correction is source-only and candidate-only. The fresh first-pass writing, fast PR feedback, full source CI and offline CPU profile runs associated with code commit `887a6e3db864bcb4af3c77784fa7631e4b9b28b3` were queued/pending at the time of this entry. Do not call the regression fixed in tested terms until the scheduled-handler tests and complete checks pass.
+
+The reservation is still not acquired by the production preflight and is not carried in the Workflow payload by the currently inspected payload builder. The account snapshot producer and reporting-tail bound remain unproven. No deployment or live resource use is authorised by this candidate-only correction.
