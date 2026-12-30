@@ -94,3 +94,15 @@ The existing active-status/day/bucket composite index and atomic daily caps prov
 ## Reservation-admission aggregate guard — 2026-12-30T12:40:34Z UTC
 
 The earlier MAX+1 snapshot check did not by itself protect the ordinary-comment admission INSERT's aggregate subqueries on the first legacy read or every bucket. Added `assertCommunityReservationWindow(dayUtc,bucket)` before any new community reservation: it uses the existing composite index, reads at most `dailyLimit + 1` active rows (4 follows / 51 comments), and fails closed on overflow. The successful check is cached only within the repository instance; subsequent inserts remain protected by the atomic conditional daily-limit predicate, so concurrent writers cannot grow the active set beyond 3/50. For ordinary comments, `assertDailyUsageReservationWindow` also proves at most 1,000 usage rows before the `json_each(chain_json)` aggregate; each chain is independently limited to three entries. Added regression coverage for legacy overflow before admission, including proof that the aggregate INSERT is not reached. No live D1 operation or migration occurred.
+
+## JSON expansion bound added — 2026-12-30T12:45:12Z UTC
+
+A deeper check found that the 1,001-row sentinel bounded the number of daily usage reservation records, but the guard selected only each row ID. Because the shared budget SQL expands `chain_json` with SQLite `json_each`, a legacy or malformed row with an arbitrarily long JSON array could still multiply candidate work beyond the assumed three entries per reservation.
+
+Candidate-only fix:
+- Both the heartbeat repository and community-action budget repository now fetch `id, chain_json` in the existing indexed MAX+1 daily window.
+- Before caching the verified day or allowing any same-day JSON aggregate, each row must contain a valid JSON array of no more than three non-empty string entries.
+- Malformed JSON fails with `usage-reservation-chain-invalid`; invalid shape or depth greater than three fails with `usage-reservation-chain-depth-exceeded`.
+- Added regressions in both repositories proving a four-entry legacy chain is rejected before the shared aggregate runs. The existing 1,001-row overflow sentinel remains in place.
+
+This bounds JSON expansion to at most 3,000 elements per day after the 1,000-row sentinel, assuming the existing index and monotonic daily counter invariants hold. It does not solve the separate universal pre-execution SQL cost guard: non-ledger SQL paths and query scan costs still require a complete audit and enforcement policy. Await exact-head CI. No live D1 or Cloudflare calls, migrations, deployment, heartbeat, or public action were performed.
