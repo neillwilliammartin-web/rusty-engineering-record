@@ -66,6 +66,9 @@ const HEARTBEAT_RUNTIME_RECORD_BY_TYPE_IDEMPOTENCY_READ_SQL = `SELECT payload_js
 const HEARTBEAT_RUNTIME_RECORDS_BY_TYPE_LIST_SQL = `SELECT payload_json FROM rusty_runtime_records
       INDEXED BY idx_rusty_runtime_type_created_id WHERE record_type=?
       ORDER BY created_at DESC,record_id DESC LIMIT ?`;
+const HEARTBEAT_JOB_CANDIDATE_WINDOW_SQL = `SELECT record_id FROM rusty_runtime_records
+      INDEXED BY idx_rusty_runtime_jobs_priority_due
+      WHERE record_type='job' LIMIT ?`;
 const HEARTBEAT_RESEARCH_RECORD_SAVE_SQL = `INSERT INTO rusty_research_records
       (id, kind, lane, subject_id, created_at, updated_at, payload_json)
       VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -125,6 +128,8 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
     { id: 'heartbeat-runtime-records-by-type-list', sql: HEARTBEAT_RUNTIME_RECORDS_BY_TYPE_LIST_SQL,
       validateBindings: values => values.length === 2 && RUNTIME_RECORD_LIST_TYPES.has(values[0]) &&
         Number.isSafeInteger(values[1]) && values[1] >= 1 && values[1] <= 2000 },
+    { id: 'heartbeat-job-candidate-window-read', sql: HEARTBEAT_JOB_CANDIDATE_WINDOW_SQL,
+      validateBindings: values => values.length === 1 && values[0] === 5001 },
     { id: 'heartbeat-runtime-record-by-type-id-read', sql: HEARTBEAT_RUNTIME_RECORD_BY_TYPE_ID_READ_SQL,
       validateBindings: values => values.length === 2 && RUNTIME_RECORD_TYPES.has(values[0]) && validRuntimeRecordId(values[1]) },
     { id: 'heartbeat-research-record-save', sql: HEARTBEAT_RESEARCH_RECORD_SAVE_SQL,
@@ -259,9 +264,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     // This is deliberately stricter than counting only eligible states: it
     // avoids relying on an unapplied candidate-only partial index or scanning
     // arbitrarily many completed/non-candidate jobs before finding 5,001 hits.
-    const candidates = await all(`SELECT record_id FROM rusty_runtime_records
-      INDEXED BY idx_rusty_runtime_jobs_priority_due
-      WHERE record_type='job' LIMIT ?`, maxJobCandidates + 1);
+    const candidates = await allAdmitted('heartbeat-job-candidate-window-read', maxJobCandidates + 1);
     if (candidates.length > maxJobCandidates) {
       throw new Error('job-candidate-history-overflow');
     }
