@@ -67,7 +67,7 @@ export function createD1CommunityActionBudgetRepository(db) {
   async function assertDailyUsageReservationWindow(dayUtc) {
     if (verifiedUsageReservationDay === dayUtc) return;
     const candidates = await db.prepare(
-      `SELECT id,chain_json FROM rusty_usage_reservations
+      `SELECT id,substr(chain_json,1,513) AS chain_json_prefix FROM rusty_usage_reservations
        INDEXED BY idx_rusty_usage_day_status WHERE day_utc = ?
        LIMIT ${maxDailyUsageReservationAttempts + 1}`
     ).bind(dayUtc).all();
@@ -76,11 +76,14 @@ export function createD1CommunityActionBudgetRepository(db) {
       throw new Error('daily-usage-reservation-history-overflow');
     }
     for (const candidate of rows) {
+      if (typeof candidate.chain_json_prefix !== 'string' || candidate.chain_json_prefix.length > 512) {
+        throw new Error('usage-reservation-chain-size-exceeded');
+      }
       let chain;
-      try { chain = JSON.parse(candidate.chain_json); } catch {
+      try { chain = JSON.parse(candidate.chain_json_prefix); } catch {
         throw new Error('usage-reservation-chain-invalid');
       }
-      if (!Array.isArray(chain) || chain.length > 3 ||
+      if (!Array.isArray(chain) || chain.length > maxUsageReservationChainDepth ||
           chain.some(item => typeof item !== 'string' || !item)) {
         throw new Error('usage-reservation-chain-depth-exceeded');
       }
