@@ -189,20 +189,19 @@ test('scheduled D1 reconciliation has the non-secret account ID configured direc
 });
 
 
-test('D1 reconciler marks a snapshot complete only when Insights supplies a watermark covering the requested window', async () => {
-  const watermark = '2026-12-30T01:00:00.000Z';
-  const { calls, fetchImpl } = fakeCloudflareFetch({ completenessWatermark: watermark });
+test('D1 reconciler ignores an undocumented completeness watermark and remains fail-closed', async () => {
+  const undocumentedWatermark = '2026-12-30T01:00:00.000Z';
+  const { calls, fetchImpl } = fakeCloudflareFetch({ completenessWatermark: undocumentedWatermark });
   const result = await reconcileD1AccountUsage({
     CLOUDFLARE_ACCOUNT_ID: 'account-test',
     CLOUDFLARE_API_TOKEN: 'd1-write-token',
     CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN: 'analytics-read-token'
   }, new Date('2026-12-30T01:00:00.000Z'), fetchImpl);
-  const snapshot = JSON.parse(calls[2].options.body).params[4];
-  const saved = JSON.parse(snapshot);
-  assert.equal(saved.status, 'complete');
-  assert.equal(saved.completenessStatus, 'verified');
-  assert.equal(saved.completenessWatermark, watermark);
-  assert.equal(result.snapshotStatus, 'complete');
+  const saved = JSON.parse(JSON.parse(calls[2].options.body).params[4]);
+  assert.equal(saved.status, 'unverified');
+  assert.equal(saved.completenessStatus, 'unverified');
+  assert.equal(saved.completenessWatermark, null);
+  assert.equal(result.snapshotStatus, 'unverified');
 });
 
 test('an echoed query window without a provider watermark remains unverified', async () => {
