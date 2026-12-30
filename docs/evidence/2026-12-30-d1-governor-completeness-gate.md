@@ -24,3 +24,14 @@ No provider completeness proof and no independent account-wide work bound have b
 2. every account D1 consumer is brought under a shared hard work budget with explicit authorization to change those workloads.
 
 Until one condition is met, PR #1611 remains blocked and no Worker deployment is permitted.
+
+
+## 2026-12-30T04:35:00Z UTC — governor must reject legacy complete snapshots without a watermark
+
+An exact-head review of PR #1611 found that the candidate poller and reserve verifier require a provider completeness watermark, but `validateD1AccountUsageSnapshot()` in the Worker governor did not. It checked only `status === 'complete'`, snapshot age, UTC window shape and reconciled counters. A fresh snapshot written by the earlier poller version could therefore still be accepted despite having no completeness watermark.
+
+**Candidate-only correction:** the Worker governor must independently require `completenessStatus === 'verified'`, a parseable `completenessWatermark` at or after `queryWindow.to`, and a watermark no more than 60 seconds in the future relative to validation time. Add regressions for a legacy complete snapshot without watermark, an explicitly unverified snapshot, and a watermark earlier than the query-window end. Do not accept a compatibility fallback for older snapshots.
+
+The poller, Worker governor and release reserve verifier must all agree on the same completeness proof. If Cloudflare does not provide the watermark, the poller snapshot remains unverified and Rusty must fail closed. This does not resolve the separate account-wide consumer-control gap; the candidate remains blocked from merge/deployment until both conditions are addressed.
+
+No production Worker/D1 operation, Cloudflare API call, scheduled workflow dispatch, heartbeat, deployment or public Moltbook action was performed for this correction.
