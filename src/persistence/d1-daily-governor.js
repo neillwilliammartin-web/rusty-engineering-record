@@ -7,6 +7,12 @@ export const D1_DAILY_GOVERNOR_LIMITS = Object.freeze({
   workingRowsRead: 3_750_000,
   workingRowsWritten: 75_000,
   naturalSlotsPerDay: 48,
+  maxHeartbeatRowsRead: 1_750_000,
+  maxHeartbeatRowsWritten: 20_000,
+  maxSingleStepRowsRead: 2_400_000,
+  maxSingleStepRowsWritten: 30_000,
+  finalizationReserveRowsRead: 100_000,
+  finalizationReserveRowsWritten: 5_000,
   snapshotMaxAgeMs: 25 * 60_000,
   pollerRowsReadReserve: 100,
   pollerRowsWrittenReserve: 5,
@@ -186,10 +192,13 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
   const remainingRead = D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - estimatedRead;
   const remainingWrite = D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten - estimatedWrite;
   const remainingSlots = D1_DAILY_GOVERNOR_LIMITS.naturalSlotsPerDay - slotIndex;
-  const reservedRowsRead = Math.floor(remainingRead / remainingSlots);
-  const reservedRowsWritten = Math.floor(remainingWrite / remainingSlots);
-  if (remainingRead <= 0 || remainingWrite <= 0 ||
-      reservedRowsRead < 1 || reservedRowsWritten < 1) {
+  // Reserve a conservative maximum heartbeat allowance, not an average slot
+  // share. A single historical recovery window consumed over 1.6m rows read.
+  // Releasing unused reservation at settlement lets normal low-cost heartbeats
+  // continue while preventing overlapping worst-case runs from double-spending.
+  const reservedRowsRead = D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatRowsRead;
+  const reservedRowsWritten = D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatRowsWritten;
+  if (remainingRead < reservedRowsRead || remainingWrite < reservedRowsWritten) {
     return Object.freeze({
       allowed: false,
       reason: 'daily-working-budget-exhausted',
