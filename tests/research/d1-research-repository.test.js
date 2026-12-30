@@ -604,6 +604,127 @@ test('high-volume discussion candidate selection uses the indexed freshness rang
 
 
 
+test('Profile B candidate cursor pages past 24 ineligible records without increasing the query cap', async () => {
+  const db = createD1();
+  const now = '2026-12-29T22:00:00.000Z';
+  const insert = db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`);
+  for (let index = 0; index < 25; index += 1) {
+    const createdAt = new Date(Date.parse(now) - index * 1000).toISOString();
+    const id = 'discussion-candidate:page-' + index;
+    const payload = {
+      id, status: index === 24 ? 'discovered' : 'join-queued',
+      score: index === 24 ? 1 : 100 - index, submolt: index === 24 ? 'science' : 'technology',
+      sourceCreatedAt: createdAt, firstDiscoveredAt: createdAt, createdAt,
+      draftQaAttemptCount: 0, draftAttemptCount: 0, terminalSkip: false,
+      skipUntil: null, nextAttemptAt: null, lastDraftAttemptAt: null
+    };
+    await insert.bind(id, 'discussion-candidate', 'moltbook', id, createdAt, createdAt,
+      JSON.stringify(payload)).run();
+  }
+  const captured = captureQueries(db);
+  const repository = createD1ResearchRepository(db);
+  const result = await repository.scanNextDiscussionCandidateWorkUnit({
+    now, maxAgeHours: 72, limit: 24, completedWorkUnitKeys: [], recentCommunityHistory: []
+  });
+  assert.equal(result.status, 'selected');
+  assert.equal(result.candidate.id, 'discussion-candidate:page-24');
+  const pages = captured.queries.filter(query =>
+    query.sql.includes('json_each(?)') && query.sql.includes("kind = 'discussion-candidate'") &&
+    query.sql.includes('ORDER BY created_at DESC, id DESC'));
+  assert.equal(pages.length, 2, 'the scan checks one full ineligible page then the next page');
+  assert.ok(pages.every(query => query.values[9] === 24),
+    'every source page remains capped at 24 rows');
+  assert.match(await captured.explain(pages[0]), /idx_rusty_research_kind_created_id/u);
+});
+
+test('Profile B candidate cursor yields after four 24-row pages and resumes from its saved keyset', async () => {
+  const db = createD1();
+  const now = '2026-12-29T22:00:00.000Z';
+  const insert = db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`);
+  for (let index = 0; index < 100; index += 1) {
+    const createdAt = new Date(Date.parse(now) - index * 1000).toISOString();
+    const id = 'discussion-candidate:blocked-' + index;
+    const payload = {
+      id, status: 'join-queued', score: 1, submolt: 'technology',
+      sourceCreatedAt: createdAt, firstDiscoveredAt: createdAt, createdAt,
+      draftQaAttemptCount: 0, draftAttemptCount: 0, terminalSkip: false,
+      skipUntil: null, nextAttemptAt: null, lastDraftAttemptAt: null
+    };
+    await insert.bind(id, 'discussion-candidate', 'moltbook', id, createdAt, createdAt,
+      JSON.stringify(payload)).run();
+  }
+  const captured = captureQueries(db);
+  const repository = createD1ResearchRepository(db);
+  const first = await repository.scanNextDiscussionCandidateWorkUnit({ now, limit: 24 });
+  assert.deepEqual(first, { status: 'pending', candidate: null });
+  const firstPages = captured.queries.filter(query => query.sql.includes('json_each(?)') &&
+    query.sql.includes("kind = 'discussion-candidate'") && query.sql.includes('LIMIT ?'));
+  assert.equal(firstPages.length, 4);
+  assert.ok(firstPages.every(query => query.values[9] === 24));
+  const second = await repository.scanNextDiscussionCandidateWorkUnit({ now, limit: 24 });
+  assert.deepEqual(second, { status: 'complete', candidate: null });
+  const allPages = captured.queries.filter(query => query.sql.includes('json_each(?)') &&
+    query.sql.includes("kind = 'discussion-candidate'") && query.sql.includes('LIMIT ?'));
+  assert.equal(allPages.length, 5, 'the second invocation resumes after the 96 already-scanned records');
+});
+
+test('completed candidate cursor restarts when a future retry becomes eligible', async () => {
+  const db = createD1();
+  const now = '2026-12-29T22:00:00.000Z';
+  const createdAt = '2026-12-29T20:00:00.000Z';
+  const id = 'discussion-candidate:retry';
+  const payload = {
+    id, status: 'discovered', score: 5, submolt: 'science',
+    sourceCreatedAt: createdAt, firstDiscoveredAt: createdAt, createdAt,
+    draftQaAttemptCount: 0, draftAttemptCount: 0, terminalSkip: false,
+    skipUntil: null, nextAttemptAt: '2026-12-29T22:05:00.000Z', lastDraftAttemptAt: null
+  };
+  await db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`).bind(
+      id, 'discussion-candidate', 'moltbook', id, createdAt, createdAt, JSON.stringify(payload)
+    ).run();
+  const repository = createD1ResearchRepository(db);
+  const beforeDue = await repository.scanNextDiscussionCandidateWorkUnit({ now, limit: 24 });
+  assert.deepEqual(beforeDue, { status: 'complete', candidate: null });
+  const afterDue = await repository.scanNextDiscussionCandidateWorkUnit({
+    now: '2026-12-29T22:06:00.000Z', limit: 24
+  });
+  assert.equal(afterDue.status, 'selected');
+  assert.equal(afterDue.candidate.id, id);
+});
+
+test('candidate cursor restarts after a tracked candidate record is edited', async () => {
+  const db = createD1();
+  const now = '2026-12-29T22:00:00.000Z';
+  const createdAt = '2026-12-29T20:00:00.000Z';
+  const id = 'discussion-candidate:mutation';
+  const payload = {
+    id, status: 'join-queued', score: 5, submolt: 'science',
+    sourceCreatedAt: createdAt, firstDiscoveredAt: createdAt, createdAt,
+    draftQaAttemptCount: 0, draftAttemptCount: 0, terminalSkip: false,
+    skipUntil: null, nextAttemptAt: null, lastDraftAttemptAt: null
+  };
+  await db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`).bind(
+      id, 'discussion-candidate', 'moltbook', id, createdAt, createdAt, JSON.stringify(payload)
+    ).run();
+  const repository = createD1ResearchRepository(db);
+  const first = await repository.scanNextDiscussionCandidateWorkUnit({ now, limit: 24 });
+  assert.deepEqual(first, { status: 'complete', candidate: null });
+  const updated = { ...payload, status: 'discovered' };
+  await db.prepare('UPDATE rusty_research_records SET updated_at = ?, payload_json = ? WHERE id = ?')
+    .bind(now, JSON.stringify(updated), id).run();
+  const second = await repository.scanNextDiscussionCandidateWorkUnit({ now, limit: 24 });
+  assert.equal(second.status, 'selected');
+  assert.equal(second.candidate.id, id);
+});
+
 test('Profile B completed candidate IDs are excluded before the 24-row source window is applied', async () => {
   const db = createD1();
   const now = '2026-12-29T22:00:00.000Z';

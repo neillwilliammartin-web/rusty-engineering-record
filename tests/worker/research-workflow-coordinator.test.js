@@ -309,6 +309,34 @@ test('Profile B gives fresh discussion candidates first access to protected read
   });
 });
 
+test('Profile B candidate cursor pending yields before conversations and RSS', async () => {
+  const calls = [];
+  const repository = {
+    async scanNextDiscussionCandidateWorkUnit(input) {
+      calls.push({ type: 'candidate', input });
+      return { status: 'pending', candidate: null };
+    },
+    async scanJoinedConversationWorkUnit() {
+      calls.push({ type: 'conversation' });
+      return { status: 'complete', conversation: null };
+    },
+    async getSchedule(key) {
+      calls.push({ type: 'schedule', key });
+      return key === 'discussions' ? '2026-12-29T21:00:00.000Z' : null;
+    },
+    async listRecentPublicComments() { return []; },
+    async listResearchRecords() { return []; }
+  };
+  const fake = fakeRuntime({ repository });
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope({ workProfile: 'b' }), env: {}, now, runtimeFactory: fake.factory
+  });
+  assert.equal(outcome.status, 'complete');
+  assert.equal(calls.filter(call => call.type === 'candidate').length, 1);
+  assert.equal(calls.some(call => call.type === 'conversation'), false);
+  assert.equal(calls.some(call => call.type === 'schedule' && call.key === 'feeds:b'), false);
+});
+
 test('coordinator yields while a resumable conversation scan is pending and does not fall through to RSS', async () => {
   const calls = [];
   const repository = {

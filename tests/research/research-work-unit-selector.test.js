@@ -161,6 +161,16 @@ test('does not reselect completed candidates and falls back to a due discovery u
   });
 });
 
+test('a pending Profile B candidate scan blocks conversations and lower-priority RSS', () => {
+  assert.equal(selectNextResearchWorkUnit({
+    now, heartbeatId, workProfile: 'b',
+    candidateScanPending: true,
+    conversations: [{ id: 'conversation:due', kind: 'conversation', status: 'active' }],
+    candidates: [], freshThreadReadsRemaining: 3,
+    rssFeedDue: true, rssFeedIds: ['openai-news']
+  }), null);
+});
+
 test('a pending resumable conversation scan prevents lower-priority RSS selection', () => {
   assert.equal(selectNextResearchWorkUnit({
     now, heartbeatId, workProfile: 'all',
