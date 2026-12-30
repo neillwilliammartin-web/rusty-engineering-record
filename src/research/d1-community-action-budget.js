@@ -36,6 +36,38 @@ const COMMUNITY_BUDGET_SNAPSHOT_SQL = `WITH follow_candidates AS (
            COALESCE(SUM(CASE WHEN status='pending' THEN amount ELSE 0 END),0) AS pending,
            COALESCE(SUM(CASE WHEN status='uncertain' THEN amount ELSE 0 END),0) AS uncertain
          FROM active_reservations GROUP BY bucket`;
+const COMMUNITY_MARK_UNCERTAIN_SQL = `UPDATE rusty_community_action_reservations SET status = 'uncertain', updated_at = ?
+         WHERE idempotency_key = ? AND status = 'pending'`;
+const COMMUNITY_RECONCILIATION_UPDATE_SQL = `UPDATE rusty_community_action_reservations
+         SET status = CASE
+           WHEN idempotency_key IN (SELECT value FROM json_each(?)) THEN 'uncertain'
+           WHEN idempotency_key IN (SELECT value FROM json_each(?)) THEN 'settled'
+           ELSE status END,
+           updated_at = ?,
+           settled_at = CASE
+             WHEN idempotency_key IN (SELECT value FROM json_each(?)) THEN ?
+             ELSE settled_at END
+         WHERE
+           (idempotency_key IN (SELECT value FROM json_each(?)) AND status = 'pending')
+           OR
+           (idempotency_key IN (SELECT value FROM json_each(?)) AND status IN ('pending', 'uncertain'))`;
+const COMMUNITY_SETTLE_SQL = `UPDATE rusty_community_action_reservations
+         SET status = 'settled', updated_at = ?, settled_at = ?
+         WHERE idempotency_key = ? AND status IN ('pending', 'uncertain')`;
+const COMMUNITY_RELEASE_SQL = `UPDATE rusty_community_action_reservations SET status = 'released', updated_at = ?
+         WHERE idempotency_key = ? AND status IN ('pending', 'uncertain')`;
+const validTimestamp = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) &&
+  new Date(Date.parse(value)).toISOString() === value;
+const validKeyArrayJson = value => {
+  if (typeof value !== 'string') return false;
+  try {
+    const keys = JSON.parse(value);
+    return Array.isArray(keys) && keys.length <= 1_000 &&
+      keys.every(key => typeof key === 'string' && key.length > 0) &&
+      new Set(keys).size === keys.length;
+  } catch { return false; }
+};
+
 const validUtcDay = value => typeof value === 'string' &&
   /^\d{4}-\d{2}-\d{2}$/u.test(value) &&
   Number.isFinite(Date.parse(`${value}T00:00:00.000Z`)) &&
@@ -72,6 +104,33 @@ export function createD1CommunityActionBudgetQueryCatalogueEntries() {
       id: 'daily-usage-reservation-window-read',
       sql: DAILY_USAGE_RESERVATION_WINDOW_SQL,
       validateBindings: values => values.length === 1 && validUtcDay(values[0])
+    },
+    {
+      id: 'community-mark-uncertain',
+      sql: COMMUNITY_MARK_UNCERTAIN_SQL,
+      validateBindings: values => values.length === 2 && validTimestamp(values[0]) &&
+        typeof values[1] === 'string' && values[1].length > 0
+    },
+    {
+      id: 'community-reconciliation-update',
+      sql: COMMUNITY_RECONCILIATION_UPDATE_SQL,
+      validateBindings: values => values.length === 7 &&
+        validKeyArrayJson(values[0]) && validKeyArrayJson(values[1]) &&
+        validTimestamp(values[2]) && validKeyArrayJson(values[3]) &&
+        validTimestamp(values[4]) && validKeyArrayJson(values[5]) &&
+        validKeyArrayJson(values[6])
+    },
+    {
+      id: 'community-settle',
+      sql: COMMUNITY_SETTLE_SQL,
+      validateBindings: values => values.length === 3 && validTimestamp(values[0]) &&
+        values[0] === values[1] && typeof values[2] === 'string' && values[2].length > 0
+    },
+    {
+      id: 'community-release',
+      sql: COMMUNITY_RELEASE_SQL,
+      validateBindings: values => values.length === 2 && validTimestamp(values[0]) &&
+        typeof values[1] === 'string' && values[1].length > 0
     }
   ];
 }
@@ -302,10 +361,7 @@ export function createD1CommunityActionBudgetRepository(db) {
       const key = String(idempotencyKey ?? '').trim();
       if (!key) throw new TypeError('idempotencyKey is required');
       const timestamp = new Date(Date.parse(now)).toISOString();
-      const result = await run(
-        `UPDATE rusty_community_action_reservations SET status = 'uncertain', updated_at = ?
-         WHERE idempotency_key = ? AND status = 'pending'`, timestamp, key
-      );
+      const result = await prepareAdmitted('community-mark-uncertain', timestamp, key).run();
       const record = await getByKey(key);
       if (!record) throw new Error('community action reservation not found');
       if (record.status === 'uncertain') return record;
@@ -332,22 +388,10 @@ export function createD1CommunityActionBudgetRepository(db) {
       const timestamp = new Date(milliseconds).toISOString();
       const uncertainJson = JSON.stringify(uncertain);
       const settledJson = JSON.stringify(settled);
-      await run(
-        `UPDATE rusty_community_action_reservations
-         SET status = CASE
-           WHEN idempotency_key IN (SELECT value FROM json_each(?)) THEN 'uncertain'
-           WHEN idempotency_key IN (SELECT value FROM json_each(?)) THEN 'settled'
-           ELSE status END,
-           updated_at = ?,
-           settled_at = CASE
-             WHEN idempotency_key IN (SELECT value FROM json_each(?)) THEN ?
-             ELSE settled_at END
-         WHERE
-           (idempotency_key IN (SELECT value FROM json_each(?)) AND status = 'pending')
-           OR
-           (idempotency_key IN (SELECT value FROM json_each(?)) AND status IN ('pending', 'uncertain'))`,
+      await prepareAdmitted(
+        'community-reconciliation-update',
         uncertainJson, settledJson, timestamp, settledJson, timestamp, uncertainJson, settledJson
-      );
+      ).run();
       const result = await prepareAdmitted(
         'community-reconciliation-read', JSON.stringify(allKeys)
       ).all();
@@ -375,11 +419,7 @@ export function createD1CommunityActionBudgetRepository(db) {
       const key = String(idempotencyKey ?? '').trim();
       if (!key) throw new TypeError('idempotencyKey is required');
       const timestamp = new Date(Date.parse(now)).toISOString();
-      await run(
-        `UPDATE rusty_community_action_reservations
-         SET status = 'settled', updated_at = ?, settled_at = ?
-         WHERE idempotency_key = ? AND status IN ('pending', 'uncertain')`, timestamp, timestamp, key
-      );
+      await prepareAdmitted('community-settle', timestamp, timestamp, key).run();
       const record = await getByKey(key);
       if (!record) throw new Error('community action reservation not found');
       if (record.status !== 'settled') throw new Error('community action reservation is not open');
@@ -391,10 +431,7 @@ export function createD1CommunityActionBudgetRepository(db) {
       const key = String(idempotencyKey ?? '').trim();
       if (!key) throw new TypeError('idempotencyKey is required');
       const timestamp = new Date(Date.parse(now)).toISOString();
-      await run(
-        `UPDATE rusty_community_action_reservations SET status = 'released', updated_at = ?
-         WHERE idempotency_key = ? AND status IN ('pending', 'uncertain')`, timestamp, key
-      );
+      await prepareAdmitted('community-release', timestamp, key).run();
       const record = await getByKey(key);
       if (!record) throw new Error('community action reservation not found');
       if (record.status !== 'released') throw new Error('community action reservation is not open');
