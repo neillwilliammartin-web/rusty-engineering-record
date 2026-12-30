@@ -4709,7 +4709,7 @@ test('pending usage reservation lookup validates job and bucket bindings before 
   };
 
   await assert.rejects(
-    repository.getPendingUsageReservationForJob('bad\\u0000job', 'ordinaryComments'),
+    repository.getPendingUsageReservationForJob('bad\u0000job', 'ordinaryComments'),
     /d1-query-bindings-not-admitted:heartbeat-pending-usage-reservation-for-job-read/u
   );
   await assert.rejects(
