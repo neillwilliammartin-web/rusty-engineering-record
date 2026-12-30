@@ -24,7 +24,7 @@ function job(id, kind, priority, now, scheduledAt = null) {
 }
 
 test('ordinary comments and notification replies cannot bypass the crypto payment guard', async () => {
-  const now = '2026-12-22T00:40:00.000Z';
+  const now = '2026-12-22T00:45:00.000Z';
   for (const kind of ['ordinary-comment', 'notification-reply']) {
     const h = createHarness({ now });
     const candidate = createJob({
@@ -113,11 +113,11 @@ test('stale unsubmitted discussion jobs are retired before the public-action sel
 
 
 test('explicit work profile fails closed when it conflicts with the natural wake slot', async () => {
-  const h = createHarness({ now: '2026-12-22T00:40:00.000Z' });
+  const h = createHarness({ now: '2026-12-22T00:45:00.000Z' });
   await assert.rejects(() => engine.runHeartbeat({
     runId: 'profile-mismatch',
     logicalHeartbeatId: 'profile-mismatch',
-    scheduledSlot: '2026-12-22T00:40:00.000Z',
+    scheduledSlot: '2026-12-22T00:45:00.000Z',
     workProfile: 'a',
     leaseMs: 60_000,
     jobs: [],
@@ -125,8 +125,8 @@ test('explicit work profile fails closed when it conflicts with the natural wake
   }, h.ports), /does not match its natural UTC schedule slot/);
 });
 
-test('natural :40 Profile B can publish comments and replies but not original posts', async () => {
-  const now = '2026-12-22T00:40:00.000Z';
+test('natural :45 Profile B can publish comments and replies but not original posts', async () => {
+  const now = '2026-12-22T00:45:00.000Z';
   for (const kind of ['ordinary-comment', 'notification-reply']) {
     const h = createHarness({ now });
     const candidate = job('profile-b-new-' + kind, kind, 2, now, now);
@@ -164,8 +164,8 @@ test('natural :40 Profile B can publish comments and replies but not original po
 });
 
 test('Profile B preserves GET-only recovery for an existing uncertain public comment', async () => {
-  const firstAt = '2026-12-22T00:10:00.000Z';
-  const secondAt = '2026-12-22T00:40:00.000Z';
+  const firstAt = '2026-12-22T00:15:00.000Z';
+  const secondAt = '2026-12-22T00:45:00.000Z';
   const h = createHarness({ now: firstAt });
   const candidate = job('profile-b-existing-uncertain-comment', 'ordinary-comment', 2, firstAt, firstAt);
   const first = await engine.runHeartbeat({
@@ -629,10 +629,10 @@ test('disabled public action readback is a no-network terminal observation', asy
 test('shared public action selector preserves notification fairness and cross-lane priority', () => {
   const now = Date.parse('2026-12-22T00:30:00.000Z');
   const freshNotification = job(
-    'fresh-notification', 'notification-reply', 3, '2026-12-22T00:10:00.000Z'
+    'fresh-notification', 'notification-reply', 3, '2026-12-22T00:15:00.000Z'
   );
   const thread = job(
-    'joined-thread', 'thread-participation', 2, '2026-12-22T00:10:00.000Z'
+    'joined-thread', 'thread-participation', 2, '2026-12-22T00:15:00.000Z'
   );
   const ordinary = job(
     'ordinary-comment', 'ordinary-comment', 2, '2026-12-22T00:05:00.000Z'
@@ -6029,7 +6029,7 @@ test('public action usage settlement preserves visible, not-visible and uncertai
 
 
 test('readback recovery reuses the saved submission receipt and settles its original usage reservation', async () => {
-  const now = '2026-12-22T00:40:00.000Z';
+  const now = '2026-12-22T00:45:00.000Z';
   const h = createHarness({ now });
   const candidate = job('marker-recovery-job', 'notification-reply', 3, now);
   const intent = {
@@ -6119,7 +6119,7 @@ test('readback recovery reuses the saved submission receipt and settles its orig
 
 
 test('definitive not-sent public submission recovery finalises locally without another GET or POST', async () => {
-  const now = '2026-12-22T00:40:00.000Z';
+  const now = '2026-12-22T00:45:00.000Z';
   const actionJob = createJob({
     id: 'not-sent-marker-recovery',
     idempotencyKey: 'moltbook:not-sent-marker-recovery',
