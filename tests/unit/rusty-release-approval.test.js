@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { verifyRustyReleaseApproval } from '../../scripts/verify-rusty-release-approval.mjs';
+import '../migrations/d1-pending-submission-index.test.js';
 
 const releaseSha = 'a'.repeat(40);
 const headSha = 'b'.repeat(40);
