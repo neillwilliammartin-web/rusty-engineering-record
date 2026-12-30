@@ -305,6 +305,17 @@ const HEARTBEAT_REPORT_UPSERT_RETURNING_SQL = `INSERT INTO rusty_runtime_records
           updated_at=excluded.updated_at,
           payload_json=excluded.payload_json
         RETURNING payload_json`;
+const HEARTBEAT_EVENTS_BULK_INSERT_SQL = `INSERT INTO rusty_runtime_records
+        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
+        SELECT 'heartbeat_event',
+          json_extract(value,'$.id'),
+          json_extract(value,'$.heartbeatId'),
+          json_extract(value,'$.at'),
+          json_extract(value,'$.at'),
+          json_extract(value,'$.payloadJson')
+        FROM json_each(?)
+        WHERE 1=1
+        ON CONFLICT(record_type,record_id) DO NOTHING`;
 const HEARTBEAT_RUNTIME_RECORD_INSERT_SQL = `INSERT INTO rusty_runtime_records
        (record_type,record_id,idempotency_key,parent_id,secondary_key,tertiary_key,attempt_number,
         state,priority,scheduled_at,next_attempt_at,day_utc,bucket,amount,created_at,updated_at,payload_json)
@@ -742,6 +753,22 @@ const validHeartbeatReportWriteBindings = values => {
       payload.startedAt === values[2] && payload.updatedAt === values[3];
   } catch { return false; }
 };
+const validHeartbeatEventBulkInsertBindings = values => {
+  if (values.length !== 1 || typeof values[0] !== 'string' || values[0].length > 1_100_000) return false;
+  try {
+    const events = JSON.parse(values[0]);
+    if (!Array.isArray(events) || events.length < 1 || events.length > 18) return false;
+    return events.every(event => {
+      if (!event || typeof event !== 'object' || Array.isArray(event) ||
+          !validRuntimeRecordId(event.id) || !validRuntimeRecordId(event.heartbeatId) ||
+          !validTimestamp(event.at) || typeof event.payloadJson !== 'string' ||
+          !validCheckpointPayload(event.payloadJson)) return false;
+      const payload = JSON.parse(event.payloadJson);
+      return payload.id === event.id && payload.heartbeatId === event.heartbeatId &&
+        payload.at === event.at && typeof payload.type === 'string' && payload.type.trim().length > 0;
+    });
+  } catch { return false; }
+};
 const validUtcDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(value) && Number.isFinite(Date.parse(`${value}T00:00:00.000Z`)) && new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value;
 const validTimestamp = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
 const RUNTIME_RECORD_TYPES = new Set([
@@ -1154,6 +1181,8 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
       validateBindings: validHeartbeatEventWriteBindings },
     { id: 'heartbeat-report-upsert-returning', sql: HEARTBEAT_REPORT_UPSERT_RETURNING_SQL,
       validateBindings: validHeartbeatReportWriteBindings },
+    { id: 'heartbeat-events-bulk-insert', sql: HEARTBEAT_EVENTS_BULK_INSERT_SQL,
+      validateBindings: validHeartbeatEventBulkInsertBindings },
     { id: 'heartbeat-runtime-record-by-type-id-read', sql: HEARTBEAT_RUNTIME_RECORD_BY_TYPE_ID_READ_SQL,
       validateBindings: values => values.length === 2 && RUNTIME_RECORD_TYPES.has(values[0]) && validRuntimeRecordId(values[1]) },
     { id: 'heartbeat-runtime-record-insert', sql: HEARTBEAT_RUNTIME_RECORD_INSERT_SQL,
@@ -3194,20 +3223,18 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (!values.length) return [];
       const uniqueIds = new Set(values.map((event) => event.id));
       if (uniqueIds.size !== values.length) throw new Error('duplicate heartbeat event IDs in batch');
-      // D1 permits at most 100 bound parameters per statement. Each event
-      // contributes five binds, so keep inserts to 18 events (90 binds) and
-      // keep the read-back lookup below 100 IDs as well. ON CONFLICT makes a
+      // Keep insert chunks at 18 events to bound the JSON payload and
+      // preserve the existing readback chunk size. ON CONFLICT makes a
       // partially completed multi-statement retry idempotent.
-      const tuple = "('heartbeat_event',?,?,?,?,?)";
       for (let offset = 0; offset < values.length; offset += 18) {
         const chunk = values.slice(offset, offset + 18);
-        const sql = `INSERT INTO rusty_runtime_records
-          (record_type,record_id,parent_id,created_at,updated_at,payload_json)
-          VALUES ${chunk.map(() => tuple).join(',')}
-          ON CONFLICT(record_type,record_id) DO NOTHING`;
-        await run(sql, ...chunk.flatMap((event) => [
-          event.id, event.heartbeatId, event.at, event.at, JSON.stringify(event)
-        ]));
+        const payload = JSON.stringify(chunk.map(event => ({
+          id: event.id,
+          heartbeatId: event.heartbeatId,
+          at: event.at,
+          payloadJson: JSON.stringify(event)
+        })));
+        await runAdmitted('heartbeat-events-bulk-insert', payload);
       }
       const savedRows = [];
       for (let offset = 0; offset < values.length; offset += 90) {
