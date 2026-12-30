@@ -71,3 +71,8 @@ The Worker snapshot query now splits follow and ordinary-comment buckets into se
 The offline plan fixture also mirrors optional migration 0013, then drops that partial index and re-runs EXPLAIN for both the reservation INSERT and snapshot SELECT. New assertions require both paths to use the existing composite index and both snapshot branches to seek on all three keys. This directly verifies migration 0013 is not a prerequisite for this Worker query. The partial index may remain a separate optional optimisation, but it is not required for correctness or the bounded active-row scan.
 
 Test-only commit: `03d309399f17b9e9637cdb85126dfcc5b744f56b`. Exact-head source CI and offline CPU validation are required before treating the finding as closed.
+
+
+## Final correction — 2026-12-30T05:55:12Z UTC
+
+This supersedes the earlier statements in this document that required an active-only partial index or treated migration 0013 as a release prerequisite. The Worker now splits follow and ordinary-comment snapshots into separate branches with exact `day_utc`, `bucket` and active `status` predicates. Offline EXPLAIN confirms the already-applied `idx_rusty_community_budget_day_bucket_status` is used for both branches and the ordinary-comment reservation INSERT, including after the optional partial index is dropped. A 10,000-released-row fixture confirms released history is not scanned. Migration 0013 has been removed from draft PR #1633; that PR now contains only the separate research/learning ordering migration 0012. No community migration is required for this Worker candidate.
