@@ -264,3 +264,17 @@ The cap is deliberately conservative: it counts AI reservations before provider 
 ### CI finding and correction — 2026-12-30T12:01:20Z UTC
 
 The full offline suite on the first counter-seed optimisation commit ran 2,623 tests: 2,622 passed and the runtime-factory test file failed to parse because the shared AI invocation constant import had been duplicated during sequential edits. The repository persistence tests, including the 200-way concurrent AI ceiling test, completed successfully in that run. Removed the duplicate import in commit `959e09c9a3a8`; rerun the full suite and exact-head release checks before accepting the counter change.
+
+## Exact-head AI cap and schedule CI pass — 2026-12-30T12:03:09Z UTC
+
+**Exact validated PR #1611 head:** `399e94137b9d747592297189a62051fbd21dad91`.
+
+All four GitHub checks completed successfully on this exact SHA:
+- Source CI [#52745760487](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52745760487): 192 targeted tests passed; 11 release-approval validator tests passed; full offline suite **2,688 passed, 0 failed**; production build dry-run, byte-for-byte reproducibility, exact prebuilt dry-run, isolated build and isolated runtime dry-runs passed.
+- Offline CPU profile [#52745760456](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52745760456): passed; 46 CPU profiles summarised. This remains local Node/fake-D1 evidence only.
+- Fast PR feedback [#52745760465](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52745760465): passed.
+- First-pass writing regression [#52745760482](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52745760482): passed.
+
+The daily AI invocation test confirms the configured workload sums to 179, and the 200-concurrent-reservation test permits exactly 179. The independent 1,000/day reservation-history tests also pass after separating their non-AI fixture bucket. The natural Worker schedule is :10/:40 and the PR description now distinguishes the separate poller's same nominal slots without assuming same-slot completion.
+
+**This does not clear the remaining release blockers:** universal D1 pre-execution SQL cost/identity guard; bounded query-plan proof for the remaining compound job selectors; provider-backed account-wide D1 completeness (poller snapshots remain unverified with null watermark); and separate migration 0012 production table-size/index-build review and live authorization. PR #1611 remains draft and unmerged. No live Cloudflare API call, migration, Worker deployment, manual heartbeat, synthetic test or public Moltbook action was performed.
