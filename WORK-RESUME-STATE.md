@@ -2950,3 +2950,10 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - The research cycle now saves discovered candidate records but defers any new thread read/draft when the required history is incomplete. A selected candidate is persisted as `read-deferred` with reason `discussion-history-window-overflow`; no public submission occurs. Existing due-conversation work remains on its separate bounded path.
 - Added high-volume repository assertions and a Workflow work-unit regression proving no thread read, draft or job creation occurs with incomplete history. This is a fail-safe guard until the durable keyset cursor work is implemented; it is not a substitute for cursor paging.
 - No migration or production operation is included. Exact-head CI is pending.
+
+
+## 2026-12-30T22:32:11.819Z UTC — discovery-history sentinel test correction
+
+- Exact-head CI for `bebf09c3ed8d158794cfec441e250356b0012224` passed the new research-cycle safety regression and high-volume discovery repository test. The two failures were in the older fake-D1 catalogue tests, which still expected the previous 2,000 binding and rejected the new valid 2,001 sentinel value.
+- Updated the without-candidates binding expectation to 2,001 and changed malformed-binding cases to reject 2,002. Source SQL and runtime logic are unchanged in this test-only correction.
+- Re-run exact-head CI before accepting the guard.

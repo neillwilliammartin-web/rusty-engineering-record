@@ -24,3 +24,10 @@ The candidate window is filtered by status after its 2,000-row source window, so
 High-volume repository test now checks the sentinel and overflow flags. Research-cycle regression verifies no fresh thread read, draft or job is created with incomplete history. Exact-head CI pending.
 
 No production D1 query/migration, Cloudflare API call, Worker deployment, Workflow dispatch, synthetic heartbeat, challenge replay or public Moltbook action was performed. Barry Onions was not touched.
+
+
+## First validation result and correction — 2026-12-30T22:32:11.819Z UTC
+
+- Full source CI initially reported 2,785/2,787 passing. The new high-volume repository sentinel test and new research-cycle deferral regression passed.
+- Two older fake-D1 tests still expected 2,000 as the discovery-context query binding and treated 2,001 as invalid. The new contract deliberately admits 2,001 (2,000 data rows plus one overflow sentinel) and rejects 2,002.
+- Updated only those stale test expectations. Re-run full exact-head CI before acceptance.
