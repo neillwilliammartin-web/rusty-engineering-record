@@ -9,6 +9,8 @@ const RESEARCH_SCHEDULE_BY_NAME_SQL =
   'SELECT next_at FROM rusty_research_schedules WHERE name = ? LIMIT 1';
 const RESEARCH_LEARNING_RECORDS_READ_SQL =
   'SELECT payload_json FROM rusty_learning_records ORDER BY observed_at DESC, id DESC LIMIT ?';
+const RESEARCH_LEARNING_RECORD_SAVE_SQL =
+  'INSERT INTO rusty_learning_records (id, post_id, observed_at, score, payload_json) VALUES (?, ?, ?, ?, ?)';
 const RESEARCH_SCHEDULE_UPDATE_SQL =
   'INSERT INTO rusty_research_schedules (name, next_at) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET next_at=excluded.next_at';
 const RESEARCH_FINALIZATION_RECORD_SQL =
@@ -52,6 +54,24 @@ export function createD1ResearchQueryCatalogueEntries() {
     sql: RESEARCH_LEARNING_RECORDS_READ_SQL,
     validateBindings: values => values.length === 1 && Number.isInteger(values[0]) &&
       values[0] >= 0 && values[0] <= 2000
+  }, {
+    id: 'research-learning-record-save',
+    sql: RESEARCH_LEARNING_RECORD_SAVE_SQL,
+    validateBindings: values => {
+      if (values.length !== 5 ||
+          typeof values[0] !== 'string' || values[0].length === 0 || values[0].length > 160 ||
+          /[\\u0000-\\u001f]/u.test(values[0]) ||
+          typeof values[1] !== 'string' || values[1].length === 0 || values[1].length > 160 ||
+          /[\\u0000-\\u001f]/u.test(values[1]) ||
+          typeof values[2] !== 'string' || values[2].length === 0 ||
+          values[2].length > 40 || !Number.isFinite(Date.parse(values[2])) ||
+          !Number.isFinite(values[3]) || typeof values[4] !== 'string') return false;
+      try {
+        const payload = JSON.parse(values[4]);
+        return payload && payload.id === values[0] && payload.postId === values[1] &&
+          payload.observedAt === values[2] && payload.score === values[3];
+      } catch { return false; }
+    }
   }, {
     id: 'research-schedule-by-name-update',
     sql: RESEARCH_SCHEDULE_UPDATE_SQL,
@@ -945,7 +965,7 @@ export function createD1ResearchRepository(db, {
     },
     async saveLearningRecord(record) {
       if (!record?.id || !record?.postId || !record?.observedAt || !Number.isFinite(record.score)) throw new TypeError('learning record id, postId, observedAt and score are required');
-      await run('INSERT INTO rusty_learning_records (id, post_id, observed_at, score, payload_json) VALUES (?, ?, ?, ?, ?)', record.id, record.postId, record.observedAt, record.score, JSON.stringify(record));
+      await prepareAdmitted('research-learning-record-save', record.id, record.postId, record.observedAt, record.score, JSON.stringify(record)).run();
       return record;
     },
     async listLearningRecords({ limit = 500 } = {}) {
