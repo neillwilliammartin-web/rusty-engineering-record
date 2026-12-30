@@ -1588,7 +1588,7 @@ test('stale recovery bounds readbacks and reconciles many community reservations
           return statement.run();
         }
       };
-    }
+    },
     async batch(statements) { return baseDb.batch(statements); }
   };
   const readbacks = [];
@@ -1690,7 +1690,7 @@ test('mixed-resource recovery resumes after a crash between AI settlement and co
           return statement.run();
         }
       };
-    }
+    },
     async batch(statements) { return baseDb.batch(statements); }
   };
   const communityActions = {
@@ -1771,7 +1771,7 @@ test('mixed-resource recovery resumes after a crash after both reservations sett
           return statement.run();
         }
       };
-    }
+    },
     async batch(statements) { return baseDb.batch(statements); }
   };
   const communityActions = {
@@ -1896,7 +1896,7 @@ test('stale recovery resumes after a crash halfway through settling multiple AI 
           return statement.run();
         }
       };
-    }
+    },
     async batch(statements) { return baseDb.batch(statements); }
   };
   const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
@@ -3438,7 +3438,7 @@ test('stale recovery releases the lease on retry after the job is already held',
           return statement.run();
         }
       };
-    }
+    },
     async batch(statements) { return baseDb.batch(statements); }
   };
   const platform = createFakePlatform();
@@ -3521,7 +3521,7 @@ test('lost completion acknowledgement after atomic lease release does not repeat
           return result;
         }
       };
-    }
+    },
     async batch(statements) { return baseDb.batch(statements); }
   };
   const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
