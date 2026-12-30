@@ -465,6 +465,10 @@ test('D1 governor refreshes the account snapshot before a step and rejects a low
     now: '2026-12-30T01:15:00.000Z'
   })).reservation;
 
+  assert.equal(reservation.snapshotAccountWideRowsRead, 40000);
+  assert.equal(reservation.snapshotAccountWideRowsWritten, 500);
+  assert.equal(reservation.snapshotWindowTo, '2026-12-30T01:00:00.000Z');
+
   db.seed('d1_account_usage_snapshot', 'latest', snapshot({
     retrievedAt: '2026-12-30T01:15:00.000Z',
     queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T01:15:00.000Z' },
