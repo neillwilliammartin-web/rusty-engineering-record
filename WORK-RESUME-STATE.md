@@ -1,3 +1,32 @@
+## 2026-12-30T13:10:16.381Z UTC — PR #1611 exact-head CI complete; D1 admission guard still open
+
+**Recorded at:** 2026-12-30T13:10:16.381Z UTC  
+**Repository:** `neillwilliammartin-web/rusty-engineering-record`  
+**Candidate branch:** `fix/rusty-d1-governor-20261230`  
+**PR:** [#1611](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1611) — OPEN / DRAFT / UNMERGED / NOT DEPLOYED  
+**Code/test SHA:** `6cbeed60319a6761e1d28a5635615c2056a81afc`  
+**Latest documentation-only candidate SHA:** `f55191d45f37e2fd7cf199d8a6d9a169d5691c57`
+
+### Confirmed progress
+- Exact-head Source CI run [#52755820452](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52755820452) completed successfully at **2026-12-30T13:09:09Z**. Logs report targeted regression group 192/192, release-validator fixtures 11/11, and full offline suite **2,699/2,699**.
+- Exact-commit offline proof, production build dry-run, repeat-build reproducibility, deployable archive verification, exact prebuilt candidate artifact/manifest, isolated build and isolated D1/KV runtime dry-run all completed successfully.
+- First-pass writing regression, independent Cron wake watchdog, offline CPU profile and fast PR feedback completed successfully on code/test SHA `6cbeed...`. Offline CPU profiling is diagnostic only, not production CPU proof.
+- The bounded research kind+lane query correction is in `src/research/d1-research-repository.js`: materialised 2,001-row candidate window and fail-closed overflow. Its fake-D1 adapter was corrected and exact-head tests are covered by the successful source CI.
+- The D1 metering boundary was rechecked. The raw `env.DB` passed by `runtime-factory.js` is immediately wrapped inside `createD1HeartbeatRuntime`; the standard scheduled path shares the same meter across preflight and repository access. This corrects the earlier suspected repository-meter bypass.
+- Confirmed limitation: metering is post-execution accounting. Underlying `prepare`, `all`, `run`, `first`, `batch` and `exec` operations can execute before any universal SQL cost/admission decision. The universal pre-execution SQL guard remains a hard release blocker. Evidence: `docs/evidence/2026-12-30-d1-metering-boundary-recheck.md` on PR branch.
+
+### Release gates still open
+1. Universal D1 SQL pre-execution admission guard, including deny-before-call tests for unbounded/unknown SQL.
+2. Separately authorised read-only production D1 job-history count to prove the candidate's 5,000-row fail-closed reader will not hold production.
+3. Account-wide Cloudflare Insights completeness: no provider completeness watermark/guarantee has been established; unverified snapshots must continue to fail closed.
+4. Required natural production Cron and direct Workflow-step CPU evidence; offline profiling cannot satisfy it.
+5. Research/learning production index migration remains unapplied and is not part of PR #1611; assess production size/build cost and obtain separate fresh approval before any migration.
+
+### Safety and next step
+No live Cloudflare API call, production D1 query/write/migration, Worker/Workflow/Cron mutation, deployment, manual/synthetic heartbeat, challenge replay or public Moltbook action occurred. Keep PR #1611 draft and unmerged. Continue with offline source-level inventory of every D1 SQL entry point and design a pre-execution policy that can prove boundedness without changing SQL result semantics; add direct deny-before-underlying-call tests. Do not merge/deploy until all hard gates are evidenced. Preserve £0 / Cloudflare Free / Gemma 4 26B and do not touch Barry Onions.
+
+---
+
 ## 2026-12-29T22:01:37.366Z UTC — current Rusty work checkpoint: D1 metering candidate + full-day comment acceptance gap
 
 - **Candidate:** PR #1587 (https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1587), branch fix/rusty-d1-daily-pacing-20261229, exact current head e7b1c2fd15d8e71e8a857f5850f728ce04a9b60a, base a0251e4b5fd3f81ce61e9dc6f7b58449afa17258. PR is open, draft, mergeable, unmerged and undeployed. Its code head is 342c8b0c401acf0fa691cdae645ba9cc9bfd1629; later commits are documentation-only. The code-head Source CI reported 2,602 passed, zero failed; fast feedback, offline verification, offline CPU profile and first-pass writing also passed. Task 4 offline query-cost/scan-bound evidence is still outstanding; do not merge or deploy on metering alone.
