@@ -50,3 +50,8 @@ Worker-candidate changes:
 Schema change is in separate draft PR #1633, migration 0013. It is not applied to production. The separate shared AI/comment usage aggregation over `rusty_usage_reservations` + `json_each(chain_json)` remains unbounded and is still a release blocker.
 
 No live D1 query, migration, Cloudflare action, Worker deployment, synthetic heartbeat, Workflow trigger or Moltbook action was performed.
+
+
+## Follow-up: shared usage ledger now has a separate hard ceiling — 2026-12-30T05:36Z UTC
+
+The previously open `rusty_usage_reservations` + `json_each(chain_json)` bound is addressed by the separate candidate-only daily counter recorded in `docs/evidence/2026-12-30-usage-reservation-daily-hard-cap.md`: at most 1,000 reservation rows per UTC day and at most three chain entries per row. The active community index migration remains a separate prerequisite. CI on the final Worker candidate is still required.
