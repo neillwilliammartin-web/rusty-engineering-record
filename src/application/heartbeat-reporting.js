@@ -1935,7 +1935,7 @@ export function formatHeartbeatReport(report) {
   const visibleButUnverifiedActions = Array.isArray(report.visibleButUnverifiedActions) ? report.visibleButUnverifiedActions : [];
   lines.push('', 'PUBLIC ACTIONS VISIBLE — VERIFIED BADGE REQUIRED');
   lines.push(...(visibleButUnverifiedActions.length
-    ? visibleButUnverifiedActions.map(item => `- ${item.description}${item.actionKind ? ` [${item.actionKind}${item.actionId ? ' ' + item.actionId : ''}]` : ''}; public publication: confirmed; green-badge metadata: ${item.publicVerificationStatus ?? 'unknown'}.`)
+    ? visibleButUnverifiedActions.map(item => `- ${item.description}${item.actionKind ? ` [${item.actionKind}${item.actionId ? ' ' + item.actionId : ''}]` : ''}; public visibility: confirmed; green Verified badge: ${item.publicVerificationStatus ?? 'unknown'}; action remains quarantined.`)
     : ['- No publicly visible actions with separate badge metadata recorded.']));
   lines.push('', 'MOLTBOOK CHALLENGE OUTCOME');
   lines.push(`- One-use answers rejected by Moltbook: ${report.counts?.verificationChallengeFailures ?? 0}.`);
