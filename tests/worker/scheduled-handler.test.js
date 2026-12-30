@@ -6,6 +6,7 @@ function tick(scheduledTime = Date.parse('2026-12-09T09:15:00.000Z')) {
   return { cron: '15,45 * * * *', scheduledTime };
 }
 
+// The Worker runs at :15/:45; the account-wide usage poller remains a separate :10/:40 schedule.
 test('workflow-required Cron wake creates one deterministic durable instance without constructing the legacy runtime', async () => {
   const created = [];
   let runtimeCreated = false;
