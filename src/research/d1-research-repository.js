@@ -13,6 +13,9 @@ const RESEARCH_TASK_CLAIM_SQL =
   "UPDATE rusty_research_records SET updated_at = ?, payload_json = ? WHERE id = ? AND updated_at = ? AND kind = ? AND (json_extract(payload_json, '$.status') = 'queued' OR (json_extract(payload_json, '$.status') = 'in_progress' AND json_extract(payload_json, '$.claimExpiresAt') <= ?))";
 const RESEARCH_TASK_UPDATE_CLAIMED_SQL =
   "UPDATE rusty_research_records SET updated_at = ?, payload_json = ? WHERE id = ? AND kind = ? AND json_extract(payload_json, '$.status') = 'in_progress' AND json_extract(payload_json, '$.claimToken') = ? AND json_extract(payload_json, '$.claimExpiresAt') > ?";
+
+const RESEARCH_DEFERRED_RETRY_CLAIM_SQL =
+  "UPDATE rusty_research_records SET updated_at = ?, payload_json = ? WHERE id = ? AND json_extract(payload_json, '$.status') = 'deferred' AND COALESCE(json_extract(payload_json, '$.requestHeartbeatId'), '') <> ?";
 const RESEARCH_SCHEDULE_BY_NAME_SQL =
   'SELECT next_at FROM rusty_research_schedules WHERE name = ? LIMIT 1';
 const RESEARCH_LEARNING_RECORDS_READ_SQL =
@@ -162,6 +165,26 @@ export function createD1ResearchQueryCatalogueEntries() {
           payload.claimedAt === values[5] &&
           typeof payload.claimToken === 'string' && payload.claimToken.length > 0 &&
           validResearchTimestamp(payload.claimExpiresAt);
+      } catch { return false; }
+    }
+  }, {
+    id: 'research-deferred-retry-claim',
+    sql: RESEARCH_DEFERRED_RETRY_CLAIM_SQL,
+    validateBindings: values => {
+      if (values.length !== 4 ||
+          !validResearchTimestamp(values[0]) ||
+          typeof values[1] !== 'string' ||
+          typeof values[2] !== 'string' || values[2].length === 0 ||
+          values[2].length > 160 || /[\u0000-\u001f]/u.test(values[2]) ||
+          typeof values[3] !== 'string' || values[3].trim().length === 0 ||
+          values[3].length > 160) return false;
+      try {
+        const payload = JSON.parse(values[1]);
+        return payload && !Array.isArray(payload) &&
+          payload.id === values[2] && typeof payload.kind === 'string' &&
+          payload.kind.length > 0 && payload.status === 'deferred' &&
+          payload.updatedAt === values[0] &&
+          payload.requestHeartbeatId === values[3];
       } catch { return false; }
     }
   }, {
@@ -943,10 +966,10 @@ export function createD1ResearchRepository(db, {
       }
       const updatedAt = clock();
       const saved = { ...record, updatedAt };
-      const result = await run(
-        "UPDATE rusty_research_records SET updated_at = ?, payload_json = ? WHERE id = ? AND json_extract(payload_json, '$.status') = 'deferred' AND COALESCE(json_extract(payload_json, '$.requestHeartbeatId'), '') <> ?",
+      const result = await prepareAdmitted(
+        'research-deferred-retry-claim',
         updatedAt, JSON.stringify(saved), record.id, record.requestHeartbeatId
-      );
+      ).run();
       const claimed = (result?.meta?.changes ?? result?.changes ?? 0) === 1;
       const current = claimed ? saved : await readResearchRecordById(record.id);
       const resolved = claimed ? saved : decode(current);
