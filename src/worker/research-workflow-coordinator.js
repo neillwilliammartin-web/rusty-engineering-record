@@ -205,35 +205,43 @@ async function loadResearchSelectionContext({ repository, envelope, now, maxAgeH
   // conversation lookup. Joined conversations also require a fresh thread
   // read, so never schedule them after that lane is exhausted.
   let conversations = [];
-  if (envelope.workProfile !== 'a' && freshThreadReadsRemaining > 0 &&
-      !(envelope.workProfile === 'b' && discoveryDue)) {
-    if (typeof repository.getNextJoinedConversationWorkUnit === 'function') {
-      const conversation = await repository.getNextJoinedConversationWorkUnit({
-        now,
-        maxFollowUps: 3,
-        completedWorkUnitKeys: envelope.completedWorkUnitKeys
+  let conversationScanPending = false;
+  // Profile B must use its protected fresh-thread allowance for new candidates
+  // before paying for a potentially multi-page joined-conversation scan.
+  const deferConversationScanForCandidates = envelope.workProfile === 'b' &&
+    freshThreadReadsRemaining > 0 && !discoveryDue;
+  const loadConversationSelection = async () => {
+    if (typeof repository.scanJoinedConversationWorkUnit === 'function') {
+      const scan = await repository.scanJoinedConversationWorkUnit({
+        now, maxFollowUps: 3, completedWorkUnitKeys: envelope.completedWorkUnitKeys
       });
-      if (conversation) conversations = [conversation];
+      if (scan?.status === 'pending' || scan?.status === 'busy') conversationScanPending = true;
+      if (scan?.conversation) conversations = [scan.conversation];
+      return;
+    }
+    if (typeof repository.getNextJoinedConversationWorkUnit === 'function') {
+      const selected = await repository.getNextJoinedConversationWorkUnit({
+        now, maxFollowUps: 3, completedWorkUnitKeys: envelope.completedWorkUnitKeys
+      });
+      if (selected) conversations = [selected];
     } else if (typeof repository.listDueJoinedConversations === 'function') {
       conversations = await repository.listDueJoinedConversations({
-        now,
-        limit: 100,
-        maxFollowUps: 3
+        now, limit: 100, maxFollowUps: 3
       });
     } else {
       conversations = await repository.listResearchRecords({
-        kind: 'joined-conversation',
-        limit: 2000
+        kind: 'joined-conversation', limit: 2000
       });
     }
+  };
+  if (envelope.workProfile !== 'a' && freshThreadReadsRemaining > 0 &&
+      !deferConversationScanForCandidates &&
+      !(envelope.workProfile === 'b' && discoveryDue)) {
+    await loadConversationSelection();
   }
-  const conversation = selectNextResearchWorkUnit({
-    now,
-    heartbeatId: envelope.heartbeatId,
-    workProfile: envelope.workProfile,
-    conversations,
-    candidates: [],
-    completedWorkUnitKeys: envelope.completedWorkUnitKeys
+  let conversation = selectNextResearchWorkUnit({
+    now, heartbeatId: envelope.heartbeatId, workProfile: envelope.workProfile,
+    conversations, candidates: [], completedWorkUnitKeys: envelope.completedWorkUnitKeys
   });
   let discoveryScanId = envelope.heartbeatId;
   let discoverySources = [];
@@ -329,12 +337,20 @@ async function loadResearchSelectionContext({ repository, envelope, now, maxAgeH
     }
   }
 
+  if (deferConversationScanForCandidates && candidates.length === 0) {
+    await loadConversationSelection();
+    conversation = selectNextResearchWorkUnit({
+      now, heartbeatId: envelope.heartbeatId, workProfile: envelope.workProfile,
+      conversations, candidates: [], completedWorkUnitKeys: envelope.completedWorkUnitKeys
+    });
+  }
+
   // RSS is the lowest-priority research lane. Do not load its cursor or feed
   // schedule while a conversation, saved discussion candidate, or protected
   // discussion-discovery scan is still due.
   let rssFeedDue = false;
   let nextRssFeedId = null;
-  if (!conversation && candidates.length === 0 && !discoveryDue && rssFeedIds.length > 0) {
+  if (!conversation && candidates.length === 0 && !conversationScanPending && !discoveryDue && rssFeedIds.length > 0) {
     const nextFeedScan = await repository.getSchedule(feedScheduleKey);
     const feedCursorId = 'feed-scan-cursor:' + envelope.workProfile;
     const feedCursor = typeof repository.getResearchRecord === 'function'
@@ -358,7 +374,8 @@ async function loadResearchSelectionContext({ repository, envelope, now, maxAgeH
     rssFeedDue,
     nextRssFeedId,
     recentCommunityHistory,
-    freshThreadReadsRemaining
+    freshThreadReadsRemaining,
+    conversationScanPending
   };
 }
 
@@ -377,6 +394,7 @@ function selectResearchUnit({ envelope, now, context }) {
     nextRssFeedId: context.nextRssFeedId ?? null,
     recentCommunityHistory: context.recentCommunityHistory ?? [],
     freshThreadReadsRemaining: context.freshThreadReadsRemaining ?? 3,
+    conversationScanPending: context.conversationScanPending === true,
     completedWorkUnitKeys: envelope.completedWorkUnitKeys
   });
 }

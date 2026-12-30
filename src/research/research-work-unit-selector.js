@@ -95,6 +95,7 @@ export function selectNextResearchWorkUnit({
   discoveryScanId = heartbeatId,
   recentCommunityHistory = [],
   freshThreadReadsRemaining = 3,
+  conversationScanPending = false,
   maxCandidateAgeHours = DISCUSSION_MAX_AGE_HOURS,
   rssFeedIds = [],
   rssFeedDue = false,
@@ -112,7 +113,7 @@ export function selectNextResearchWorkUnit({
   }
   if (!Array.isArray(conversations) || !Array.isArray(candidates) ||
       !Array.isArray(discoverySources) || !Array.isArray(completedWorkUnitKeys) ||
-      !Array.isArray(recentCommunityHistory) || !Number.isInteger(freshThreadReadsRemaining) ||
+      !Array.isArray(recentCommunityHistory) || typeof conversationScanPending !== 'boolean' || !Number.isInteger(freshThreadReadsRemaining) ||
       freshThreadReadsRemaining < 0 || freshThreadReadsRemaining > 3) {
     throw new TypeError('research work-unit inventory and completed keys must be arrays');
   }
@@ -172,6 +173,9 @@ export function selectNextResearchWorkUnit({
     heartbeatId, discoveryDue, discoverySources, discoveryScanId, completed
   });
   if (discoveryUnit) return discoveryUnit;
+  // A resumable conversation scan outranks RSS. Yield this heartbeat and
+  // resume the durable cursor on the next natural Workflow run.
+  if (conversationScanPending) return null;
 
   if (rssFeedDue === true && Array.isArray(rssFeedIds) && rssFeedIds.length > 0) {
     const validFeedIds = rssFeedIds.filter(id =>
