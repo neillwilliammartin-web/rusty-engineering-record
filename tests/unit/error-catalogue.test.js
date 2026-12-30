@@ -75,6 +75,7 @@ test('D1 governor safety holds map to the canonical resource warning', () => {
     'daily-working-budget-exhausted',
     'account-snapshot-regressed',
     'd1-governor-state-unknown',
+    'd1-governor-heartbeat-in-flight',
     'd1-governor-reservation-missing',
     'd1-governor-step-read-budget-exhausted',
     'd1-governor-step-write-budget-exhausted',
