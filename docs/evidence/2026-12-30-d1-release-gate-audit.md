@@ -512,3 +512,14 @@ The first CI run after adding the community pre-admission sentinel found three s
 ### Exact-head community aggregate test failures — diagnosis before correction — 2026-12-30T12:42:03Z UTC
 
 Source CI at parent `b72138ea05ee` ran 2,688 tests and found three regressions from the new community candidate preflight. Two query-plan tests still bound six day parameters and expected six status-index seeks from the previous six-branch UNION; the replacement CTE has two day parameters and the planner correctly reports two composite-index seeks (one per bounded bucket CTE). The shared-meter test also expected two queries, but the new preflight sentinel adds a third zero-row read; the measured row totals remain unchanged. No source/runtime defect was identified by these assertions. Correct the test bind arity, expected seek count and query count; then rerun exact-head source CI, fast feedback and offline profile.
+
+### Exact-head source-suite repair: bounded community snapshot fixtures — 2026-12-30T12:42:24Z UTC
+
+The exact-head source CI run `52751862475` completed with 2,688 passing tests and three failures, all in community-budget tests. The implementation now deliberately uses two bounded candidate CTEs (follow LIMIT 4, ordinary comments LIMIT 51) and a two-parameter day/bucket seek plan; older tests still expected the retired six-branch query shape and six bind values. The shared meter test also still expected two queries although the reservation path now correctly performs three (indexed overflow sentinel, conditional reservation, and budget snapshot).
+
+Candidate-only test corrections:
+- Updated the D1 heartbeat repository plan test to bind the two actual day parameters, assert exactly two indexed day/bucket seeks, verify both MAX+1 CTE limits, and reject an unindexed full-table scan.
+- Updated the community repository plan test's conditional aggregate expectation from six old branch seeks to the two current indexed day/bucket branches, while preserving its overflow-sentinel and query-plan assertions.
+- Updated the meter expectation to three operations, reflecting the additional pre-admission indexed MAX+1 guard.
+
+The same run passed the independent Cron watchdog, offline CPU profile, and first-pass writing regression. The source CI test failures were fixture drift, not a production runtime failure. Await exact-head source CI after these corrections. No live Cloudflare request, production D1 operation, Worker deployment, migration, heartbeat, or Moltbook public action was performed.
