@@ -84,3 +84,74 @@ The first two substantive post-release windows on 2026-12-30 recorded 43,319 and
 
 
 The four windows total 6,211,187 rows read, approximately 97.2% of the 6,389,923 full-day total. The sampled query-insights result restricted to 01:30–03:30 UTC shows the old broad `action_owners` CTE ran 32 times with an estimated 12,018,040 rows read. The sampled query figure is not billable usage, but it aligns in time and query fingerprint with the database-level spike. The deployed source now uses the bounded owner-first recovery query, and that old fingerprint is absent from the post-release sample.
+
+
+## 2026-12-30T01:31:00Z UTC — provider limits and pre-execution enforcement review
+
+### Exact candidate validation
+
+The consolidated PR head `2ad43786899354bc2cf45aa9e31b80df7fe6c99a` passed all four GitHub Actions checks:
+
+- Rusty source CI — run `52655080131`: success.
+- Rusty fast PR feedback — run `52655080170`: success.
+- First-pass writing regression — run `52655080233`: success.
+- Offline CPU profile — run `52655080483`: success.
+
+This head includes the corrected inventory fixture and the evidence addenda. These are repository/offline checks only; they do not validate a live heartbeat or a deployed governor.
+
+### Provider capability check
+
+Reviewed Cloudflare's current D1 pricing and limits documentation on 2026-12-30:
+
+- D1 `meta.rows_read` reports rows read/scanned by the completed query. A query can return few rows while scanning many rows, especially when filtering on unindexed fields.
+- The documented query constraints include a 30-second maximum SQL duration and a 50 MB maximum query result. The Free-plan per-invocation query-count limit is a separate control; it does not cap rows scanned by an individual SQL statement.
+- The documented table row count is unlimited (subject to storage limits). The reviewed documentation does not specify a per-query maximum rows-read budget or a mechanism to interrupt a query after it crosses a caller-selected rows-read threshold.
+- D1 exposes actual `rows_read` metadata after execution. The existing Rusty meter therefore observes cost after the statement has run, not before or during it.
+
+Sources:
+- https://developers.cloudflare.com/d1/platform/pricing/ — row-read definition, metadata and index effect.
+- https://developers.cloudflare.com/d1/platform/limits/ — SQL duration, result size, query-count and table-size limits.
+
+### Decision: no provider-enforced per-query read budget is available in the documented interface
+
+Do not implement a fictional D1 per-statement row-read cap. A query timeout, Worker CPU limit, result LIMIT, or per-invocation query-count limit is not equivalent to a rows-read ceiling.
+
+The only defensible pre-execution protection currently available to Rusty is to admit only operations whose *maximum possible scan work* is bounded by source/query structure and a tested maximum input set. Where that cannot be proved, the operation must be deferred or disabled before it executes. A small result LIMIT alone is not evidence of a small scan.
+
+### Consequences for the five residual scans
+
+1. **Visible-comment history:** can be redesigned as a bounded keyset walk. Each page must select at most a fixed number of comment-intent keys in creation order, then resolve outcomes for only those keys. The walk stops after ten qualifying visible comments or a fixed page/row budget; if the budget is exhausted, it persists the cursor and defers history completion. A single SQL statement must not join/filter an unbounded intent range before LIMIT.
+2. **72-hour discussion candidates:** current global dynamic ranking and community-history reordering prevent a safe early LIMIT. A bounded page walk cannot claim to return the global best candidate until the whole eligible range is considered. This needs either a persisted/indexed eligibility-and-rank projection with explicit update semantics, or a consciously changed bounded-selection policy with differential tests and an owner-approved product decision. Until then, do not call this scan bounded.
+3. **Held-job recovery:** split into fixed-size keyset pages by state/priority/age, with a hard per-heartbeat page and row budget. Any remaining backlog must stay recoverable for later heartbeats. Prove ordering, ownership and no starvation under adversarial backlog before wiring it.
+4. **Pending public-action submissions:** use bounded pages over a stable indexed key and persist a cursor. Never truncate away a started or uncertain public submission; the public-action safety/reconciliation lane must remain independently protected and fail closed if its full state cannot be resolved.
+5. **Pending usage-reservation recovery:** add no index or cap yet. First design an idempotent exact-key recovery record keyed by reservation ID, so normal recovery is point lookup rather than a cross-day job/bucket scan. Any schema or index change needs its own migration review and write/storage-cost evidence.
+
+The page sizes, maximum pages per heartbeat, and worst-case joined-row cost are not selected yet. They must be derived from exact SQL and local EXPLAIN/differential tests, then summed across *all* D1 statements in a heartbeat. They must also include the reservation ledger's own reads/writes. No numeric per-query maximum is asserted by this note.
+
+### Reporting-tail and governor implications
+
+The Insights reporting tail remains unbounded by published provider documentation. Therefore a recent snapshot cannot safely be treated as a complete real-time balance. Static per-heartbeat operation bounds can cap the maximum possible unreported tail only if all D1 work in the account is either instrumented or conservatively bounded. Direct authenticated API use and other account Workers remain outside Rusty's Worker meter; account-wide Insights reconciliation is still required.
+
+A safe design must combine:
+- an account-wide reconciled starting total;
+- a conservative bound for all Rusty work since the last confirmed complete window;
+- atomic reservation before each scheduled heartbeat/Workflow segment;
+- strict per-segment query/page budgets;
+- durable idempotent settlement and replay handling;
+- UTC rollover/carryover recovery; and
+- fail-closed behaviour whenever any component is unknown.
+
+If a complete bound cannot be established, the governor must withhold new D1 work rather than promise that the Free allowance is protected. It must not retry public Moltbook actions as a response to a resource hold.
+
+### Next implementation order
+
+1. Build an offline query-cost inventory from the exact production SQL callsites, listing for each statement its index range, maximum input rows, joins per input, page limit, and worst-case rows-read proxy.
+2. Prototype the bounded keyset walkers for visible-comment history, held-job recovery and pending public-action submission markers in isolated offline tests. Preserve public-action identity and uncertainty semantics.
+3. Redesign dynamic candidate selection separately; do not smuggle a semantic change into a performance patch.
+4. Replace pending usage-reservation range recovery with a stable reservation-ID point lookup only after the existing ledger model is specified.
+5. Derive per-heartbeat aggregate read/write budgets and prove the worst-case sum is below the working ceiling with enough room for reporting tail and governor overhead.
+6. Only then consider wiring reservations into the scheduled handler and durable Workflow. No production schema migration, live poller, Worker deployment or manual Workflow run is part of this phase.
+
+### Safety
+
+No Cloudflare API, D1 query, D1 write, production migration, Worker setting change, deployment, synthetic heartbeat, manual Workflow trigger, or public Moltbook action was performed for this review.
