@@ -3560,7 +3560,10 @@ test('a transient submitted-post count read failure is marked unavailable, never
         if (sql.includes('COUNT(*) AS submitted_count')) throw new Error('temporary D1 read failure');
         return statement.first();
       },
-      async all() { return statement.all(); },
+      async all() {
+        if (sql.includes('COUNT(*) AS submitted_count')) throw new Error('temporary D1 read failure');
+        return statement.all();
+      },
       async run() { return statement.run(); }
     };
   };
@@ -3576,7 +3579,10 @@ test('a transient submitted-post count read failure is marked unavailable, never
         if (sql.includes('COUNT(*) AS submitted_count')) throw new Error('temporary D1 read failure');
         return statement.first();
       },
-      async all() { return statement.all(); },
+      async all() {
+        if (sql.includes('COUNT(*) AS submitted_count')) throw new Error('temporary D1 read failure');
+        return statement.all();
+      },
       async run() { return statement.run(); }
     };
   };
