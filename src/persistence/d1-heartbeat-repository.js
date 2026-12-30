@@ -60,6 +60,9 @@ const NOTIFICATION_EXPIRY_RECORD_SQL = `UPDATE rusty_runtime_records
         AND json_extract(payload_json,'$.retiredAt') IS NULL`;
 
 const HEARTBEAT_RUNTIME_RECORD_BY_TYPE_ID_READ_SQL = 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1';
+const HEARTBEAT_RUNTIME_RECORD_BY_TYPE_IDEMPOTENCY_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
+      INDEXED BY idx_rusty_runtime_idempotency WHERE record_type=? AND idempotency_key=?
+      AND idempotency_key IS NOT NULL LIMIT 1`;
 const HEARTBEAT_RUNTIME_RECORDS_BY_TYPE_LIST_SQL = `SELECT payload_json FROM rusty_runtime_records
       INDEXED BY idx_rusty_runtime_type_created_id WHERE record_type=?
       ORDER BY created_at DESC,record_id DESC LIMIT ?`;
@@ -87,6 +90,7 @@ const RUNTIME_RECORD_TYPES = new Set([
 ]);
 const validRuntimeRecordId = value => typeof value === 'string' && value.length > 0 && value.length <= 512 && !/[\u0000-\u001f]/u.test(value);
 const RUNTIME_RECORD_LIST_TYPES = new Set(['idea_use', 'post_draft', 'heartbeat_report']);
+const RUNTIME_RECORD_IDEMPOTENCY_TYPES = new Set(['job', 'action_intent']);
 
 export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
   return createD1QueryCatalogue([
@@ -116,6 +120,8 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
     { id: 'heartbeat-notification-expiry-record', sql: NOTIFICATION_EXPIRY_RECORD_SQL,
       validateBindings: values => values.length === 3 && validTimestamp(values[0]) &&
         validCheckpointPayload(values[1]) && typeof values[2] === 'string' && values[2].length > 0 },
+    { id: 'heartbeat-runtime-record-by-type-idempotency-read', sql: HEARTBEAT_RUNTIME_RECORD_BY_TYPE_IDEMPOTENCY_READ_SQL,
+      validateBindings: values => values.length === 2 && RUNTIME_RECORD_IDEMPOTENCY_TYPES.has(values[0]) && validRuntimeRecordId(values[1]) },
     { id: 'heartbeat-runtime-records-by-type-list', sql: HEARTBEAT_RUNTIME_RECORDS_BY_TYPE_LIST_SQL,
       validateBindings: values => values.length === 2 && RUNTIME_RECORD_LIST_TYPES.has(values[0]) &&
         Number.isSafeInteger(values[1]) && values[1] >= 1 && values[1] <= 2000 },
@@ -427,7 +433,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (!same(byId, job)) throw new Error('job ID conflict');
       return clone(byId);
     }
-    const duplicate = await firstBounded('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND idempotency_key=? LIMIT 1', 'job', key);
+    const duplicate = await firstAdmitted('heartbeat-runtime-record-by-type-idempotency-read', 'job', key);
     if (duplicate) {
       const existing = parse(duplicate);
       if (!same({ ...existing, id: null }, { ...job, id: null })) throw new Error('job idempotency conflict');
@@ -452,7 +458,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (existing.jobId===owner && existing.attemptNumber===attemptNumber && same(existing.intent,intent)) return clone(existing);
       throw new Error('public action intent ID conflict');
     }
-    const duplicate=await firstBounded('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND idempotency_key=? LIMIT 1','action_intent',key);
+    const duplicate=await firstAdmitted('heartbeat-runtime-record-by-type-idempotency-read', 'action_intent', key);
     if (duplicate) {
       const previous=parse(duplicate);
       if (previous.jobId===owner && previous.attemptNumber===attemptNumber && same(previous.intent,intent)) return clone(previous);
