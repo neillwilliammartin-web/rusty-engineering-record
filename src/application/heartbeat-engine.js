@@ -3915,7 +3915,7 @@ export async function runHeartbeat(input, ports) {
   await completePublicSubmissionMarker(ports.storage, intent, resolution, readback.readbackAt);
 
   const stepStatus = state === 'completed' ||
-    (state === 'held' && resolution.state === 'uncertain')
+    (state === 'held' && resolution.state === 'uncertain' && publicReadback !== 'visible-unverified')
     ? 'processed' : state;
   return finish(input, ports, now, stepStatus, {
     job: updated,
