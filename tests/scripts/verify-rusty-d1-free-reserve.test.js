@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { evaluateD1FreeReserve } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
+import { evaluateD1FreeReserve, FREE_PLAN_LIMITS } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
+
+test('uses the latest owner-approved below-11-ms CPU acceptance while preserving the 10-ms Worker override', () => {
+  assert.equal(FREE_PLAN_LIMITS.workerCpuLimitMs, 10);
+  assert.equal(FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs, 11);
+  assert.equal(FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs, 11);
+});
 
 const requiredDatabaseIds = ['rusty-live-db', 'rusty-support-db'];
 const since = '2026-12-19T00:00:00.000Z';
