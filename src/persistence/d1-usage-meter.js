@@ -94,7 +94,35 @@ export function createD1UsageMeter() {
   return Object.freeze({ recordResult, recordUnknown, addSnapshot, snapshot, reset });
 }
 
-export function createMeteredD1Database(db, meter) {
+export function createD1QueryCatalogue(entries) {
+  if (!Array.isArray(entries) || entries.length === 0) {
+    throw new TypeError('D1 query catalogue entries are required');
+  }
+  const byId = new Map();
+  for (const entry of entries) {
+    if (!entry || typeof entry.id !== 'string' || !entry.id.trim() ||
+        typeof entry.sql !== 'string' || !entry.sql.trim() ||
+        typeof entry.validateBindings !== 'function' || byId.has(entry.id)) {
+      throw new TypeError('D1 query catalogue entry is invalid or duplicated');
+    }
+    byId.set(entry.id, Object.freeze({
+      sql: entry.sql,
+      validateBindings: entry.validateBindings
+    }));
+  }
+  return Object.freeze({
+    admit(id, values) {
+      const entry = byId.get(id);
+      if (!entry) throw new Error('d1-query-not-admitted:' + String(id));
+      if (!Array.isArray(values) || entry.validateBindings(values) !== true) {
+        throw new Error('d1-query-bindings-not-admitted:' + id);
+      }
+      return entry.sql;
+    }
+  });
+}
+
+export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {}) {
   if (!db || typeof db.prepare !== 'function') {
     throw new TypeError('D1 database binding is required');
   }
@@ -105,7 +133,7 @@ export function createMeteredD1Database(db, meter) {
 
   const rawStatements = new WeakMap();
 
-  function wrapStatement(initialStatement) {
+  function wrapStatement(initialStatement, { alreadyBound = false } = {}) {
     let statement = initialStatement;
     const wrapped = {
       bind(...values) {
