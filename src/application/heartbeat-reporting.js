@@ -1862,7 +1862,7 @@ export function formatHeartbeatReport(report) {
       );
       const workflowActivity = wake.workflowRuns > 0
         ? `; ${wake.workflowSteps ?? 'not recorded'} Workflow step(s)` : '';
-      lines.push(`- ${wake.wakeSlot}: ${wake.workerSteps ?? 0} worker step(s)${workflowActivity}; ${profiles.length ? profiles.join(', ') : 'no research profile recorded'}; ${wake.notificationChecks ?? 'not recorded'} inbox check(s), ${wake.notificationsSeen ?? 'not recorded'} notifications seen, ${wake.notificationCommentWorkUnitsProcessed ?? 'not recorded'} comment work unit(s), ${wake.notificationPostContinuations ?? 'not recorded'} post queue continuation(s); ${wake.publicActionsAttempted ?? 0} attempted, ${wake.publicActionsVisible ?? 0} publicly visible, ${wake.publicActionsConfirmed ?? 0} publicly confirmed, ${wake.publicActionsHeld ?? 0} held, ${wake.publicActionsPendingVerification ?? 0} badge metadata pending, ${wake.publicActionsReadbackOnly ?? 0} readback-only recovery.`);
+      lines.push(`- ${wake.wakeSlot}: ${wake.workerSteps ?? 0} worker step(s)${workflowActivity}; ${profiles.length ? profiles.join(', ') : 'no research profile recorded'}; ${wake.notificationChecks ?? 'not recorded'} inbox check(s), ${wake.notificationsSeen ?? 'not recorded'} notifications seen, ${wake.notificationCommentWorkUnitsProcessed ?? 'not recorded'} comment work unit(s), ${wake.notificationPostContinuations ?? 'not recorded'} post queue continuation(s); ${wake.publicActionsAttempted ?? 0} attempted, ${wake.publicActionsVisible ?? 0} publicly visible, ${wake.publicActionsConfirmed ?? 0} publicly confirmed, ${wake.publicActionsHeld ?? 0} held, ${wake.publicActionsPendingVerification ?? 0} held pending green Verified badge, ${wake.publicActionsReadbackOnly ?? 0} readback-only recovery.`);
       for (const budget of wake.internalActionBudgets ?? []) {
         const shared = budget.sharedBudget;
         if (shared) {
@@ -1931,7 +1931,7 @@ export function formatHeartbeatReport(report) {
     ? heldPublicActions.map(item => `- ${item.description}${item.actionKind ? ` [${item.actionKind}${item.actionId ? ' ' + item.actionId : ''}]` : ''}${item.publicReadbackStatus ? `; public readback: ${item.publicReadbackStatus}` : ''}${item.publicVerificationStatus ? `; verification: ${item.publicVerificationStatus}` : ''}.`)
     : ['- No public actions are currently held in this heartbeat.']));
   const visibleButUnverifiedActions = Array.isArray(report.visibleButUnverifiedActions) ? report.visibleButUnverifiedActions : [];
-  lines.push('', 'PUBLIC ACTIONS VISIBLE — BADGE STATUS SEPARATE');
+  lines.push('', 'PUBLIC ACTIONS VISIBLE — VERIFIED BADGE REQUIRED');
   lines.push(...(visibleButUnverifiedActions.length
     ? visibleButUnverifiedActions.map(item => `- ${item.description}${item.actionKind ? ` [${item.actionKind}${item.actionId ? ' ' + item.actionId : ''}]` : ''}; public publication: confirmed; green-badge metadata: ${item.publicVerificationStatus ?? 'unknown'}.`)
     : ['- No publicly visible actions with separate badge metadata recorded.']));
@@ -2102,7 +2102,7 @@ export function formatHeartbeatReport(report) {
     lines.push('- Notification categories: ' + Object.entries(notificationCategories).map(([category, count]) => `${category} ${count}`).join(', '));
   }
   lines.push(`- Notification reply drafts accepted: ${report.counts?.notificationReplyDraftsAccepted ?? 'NOT AVAILABLE'}; reply jobs persisted: ${report.counts?.notificationReplyJobsPersisted ?? 'NOT AVAILABLE'}`);
-  lines.push(`- Notification replies publicly visible (including unverified): ${report.counts?.notificationsReplied ?? 0}; Verified: ${report.counts?.notificationRepliesVerified ?? 0}`);
+  lines.push(`- Notification replies publicly visible (including quarantined): ${report.counts?.notificationsReplied ?? 0}; Verified: ${report.counts?.notificationRepliesVerified ?? 0}`);
   lines.push(`- Notifications acknowledged after a reply: ${report.counts?.notificationsAcknowledged ?? 'NOT AVAILABLE'}`);
   lines.push(`- Notifications safely retired without a reply: ${report.counts?.notificationsRetired ?? 'NOT AVAILABLE'}`);
   const retiredCategories = report.counts?.notificationsRetiredByCategory ?? {};
