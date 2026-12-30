@@ -1,5 +1,7 @@
 import { MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS } from '../domain/research-work-unit-limits.js';
 import { INITIAL_DISCUSSION_PROMPT_VERSION } from './discussion-candidate-policy.js';
+
+const MAX_DISCUSSION_CHECKPOINT_CANDIDATES = 2000;
 function assertDatabase(db) {
   if (!db || typeof db.prepare !== 'function') throw new TypeError('Cloudflare D1 binding is required');
 }
@@ -26,6 +28,14 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
     return result.results ?? [];
   };
   const first = (sql, ...values) => db.prepare(sql).bind(...values).first();
+  async function assertDiscussionCheckpointCandidateWindow(prefix, upperBound) {
+    const candidates = await all(`SELECT id FROM rusty_research_records
+      WHERE kind = 'discussion-discovery-source' AND id >= ? AND id < ?
+      LIMIT ${MAX_DISCUSSION_CHECKPOINT_CANDIDATES + 1}`, prefix, upperBound);
+    if (candidates.length > MAX_DISCUSSION_CHECKPOINT_CANDIDATES) {
+      throw new RangeError('discussion-discovery-checkpoint-overflow');
+    }
+  }
   const recordCache = new Map();
   const invalidateRecordCache = () => recordCache.clear();
   const updateRecordCache = (record) => {
@@ -550,7 +560,12 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       if (typeof db.batch !== 'function') {
         throw new TypeError('D1 atomic batch support is required to complete discussion discovery');
       }
-      const id = 'discussion-discovery-finalized:' + heartbeatId.trim();
+      const normalizedHeartbeatId = heartbeatId.trim();
+      const sourcePrefix = 'discussion-source:' + normalizedHeartbeatId + ':';
+      const sourceUpperBound = sourcePrefix + '\uffff';
+      const planId = 'discussion-source-plan:' + normalizedHeartbeatId;
+      await assertDiscussionCheckpointCandidateWindow(sourcePrefix, sourceUpperBound);
+      const id = 'discussion-discovery-finalized:' + normalizedHeartbeatId;
       if (id.length > 160) throw new RangeError('discussion discovery finalization ID exceeds the D1 record ID limit');
       const value = new Date(nextScanAt).toISOString();
       const updatedAt = clock();
@@ -558,10 +573,10 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         id,
         kind: 'discussion-discovery-finalized',
         lane: 'owner_other',
-        subjectId: heartbeatId.trim(),
+        subjectId: normalizedHeartbeatId,
         createdAt: new Date(createdAt).toISOString(),
         updatedAt,
-        heartbeatId: heartbeatId.trim(),
+        heartbeatId: normalizedHeartbeatId,
         workProfile,
         discussionCandidatesSaved,
         sourceDiagnostics,
@@ -576,12 +591,13 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       const scheduleStatement = db.prepare(
         'INSERT INTO rusty_research_schedules (name, next_at) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET next_at=excluded.next_at'
       ).bind('discussions', value);
-      const sourcePrefix = 'discussion-source:' + heartbeatId.trim() + ':';
-      const planId = 'discussion-source-plan:' + heartbeatId.trim();
-      const cleanupStatement = db.prepare(
-        "DELETE FROM rusty_research_records WHERE (kind = 'discussion-discovery-source' AND substr(id, 1, ?) = ?) OR (kind = 'discussion-discovery-plan' AND id = ?)"
-      ).bind(sourcePrefix.length, sourcePrefix, planId);
-      await db.batch([recordStatement, scheduleStatement, cleanupStatement]);
+      const cleanupSourceStatement = db.prepare(
+        "DELETE FROM rusty_research_records WHERE kind = ? AND id >= ? AND id < ?"
+      ).bind('discussion-discovery-source', sourcePrefix, sourceUpperBound);
+      const cleanupPlanStatement = db.prepare(
+        "DELETE FROM rusty_research_records WHERE kind = ? AND id = ?"
+      ).bind('discussion-discovery-plan', planId);
+      await db.batch([recordStatement, scheduleStatement, cleanupSourceStatement, cleanupPlanStatement]);
       invalidateRecordCache();
       updateRecordCache(record);
       return record;
@@ -592,13 +608,20 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         throw new TypeError('valid discussion discovery heartbeat ID is required');
       }
       const prefix = 'discussion-source:' + heartbeatId.trim() + ':';
+      const upperBound = prefix + '\uffff';
       const planId = 'discussion-source-plan:' + heartbeatId.trim();
-      const result = await run(
-        "DELETE FROM rusty_research_records WHERE (kind = 'discussion-discovery-source' AND substr(id, 1, ?) = ?) OR (kind = 'discussion-discovery-plan' AND id = ?)",
-        prefix.length, prefix, planId
+      await assertDiscussionCheckpointCandidateWindow(prefix, upperBound);
+      const sourceResult = await run(
+        "DELETE FROM rusty_research_records WHERE kind = ? AND id >= ? AND id < ?",
+        'discussion-discovery-source', prefix, upperBound
+      );
+      const planResult = await run(
+        "DELETE FROM rusty_research_records WHERE kind = ? AND id = ?",
+        'discussion-discovery-plan', planId
       );
       invalidateRecordCache();
-      return result?.meta?.changes ?? result?.changes ?? 0;
+      return (sourceResult?.meta?.changes ?? sourceResult?.changes ?? 0) +
+        (planResult?.meta?.changes ?? planResult?.changes ?? 0);
     },
     async getResearchRecord(id) {
       if (typeof id !== 'string' || !id.trim() || id.length > 160 || /[\u0000-\u001f]/u.test(id)) {
