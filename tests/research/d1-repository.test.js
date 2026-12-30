@@ -55,6 +55,52 @@ function fakeD1() {
             return { success: true, meta: { changes } };
           },
           async all() {
+            if (sql.includes("kind = 'joined-conversation'") && sql.includes('LIMIT 1') && sql.includes('follow_up_count < ?')) {
+              const completedKeys = JSON.parse(values.at(-1) ?? '[]');
+              const excluded = new Set(completedKeys.filter(key => typeof key === 'string' && key.startsWith('conversation:')).map(key => key.slice('conversation:'.length)));
+              const record = [...records.values()]
+                .filter(item => item.kind === 'joined-conversation' && !excluded.has(item.id))
+                .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))[0];
+              if (!record) return { results: [] };
+              const payload = JSON.parse(record.payload_json);
+              return { results: [{
+                id: record.id, status: payload.status ?? 'active',
+                follow_up_count: payload.followUpCount ?? 0,
+                next_check_at: payload.nextCheckAt ?? null,
+                last_checked_at: payload.lastCheckedAt ?? null,
+                joined_at: payload.joinedAt ?? null,
+                created_at: payload.createdAt ?? record.created_at
+              }] };
+            }
+            if (sql.includes("kind = 'discussion-candidate'") && sql.includes('LIMIT 1') && sql.includes('lastDraftReason')) {
+              const completedKeys = JSON.parse(values[4] ?? '[]');
+              const excluded = new Set(completedKeys.filter(key => typeof key === 'string' && key.startsWith('discussion-candidate:')).map(key => key.slice('discussion-candidate:'.length)));
+              const record = [...records.values()]
+                .filter(item => item.kind === 'discussion-candidate' && !excluded.has(item.id))
+                .sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id))[0];
+              if (!record) return { results: [] };
+              const payload = JSON.parse(record.payload_json);
+              return { results: [{
+                id: record.id, score: payload.score ?? null,
+                first_discovered_at: payload.firstDiscoveredAt ?? null,
+                created_at: record.created_at, status: payload.status ?? null,
+                last_draft_reason: payload.lastDraftReason ?? null,
+                draft_qa_attempt_count: payload.draftQaAttemptCount ?? null,
+                draft_attempt_count: payload.draftAttemptCount ?? null,
+                draft_prompt_version: payload.draftPromptVersion ?? null,
+                terminal_skip: payload.terminalSkip === true ? 1 : 0,
+                skip_until: payload.skipUntil ?? null,
+                next_attempt_at: payload.nextAttemptAt ?? null,
+                last_draft_attempt_at: payload.lastDraftAttemptAt ?? null
+              }] };
+            }
+            if (sql.includes('rusty_research_records') && sql.includes('WHERE id = ?')) {
+              const record = records.get(values[0]);
+              return { results: record ? [{ payload_json: record.payload_json }] : [] };
+            }
+            if (sql.includes('rusty_research_schedules') && sql.includes('WHERE name = ?')) {
+              return { results: schedules.has(values[0]) ? [{ next_at: schedules.get(values[0]) }] : [] };
+            }
             if (sql.includes('candidate_window AS MATERIALIZED')) {
               const [kindValue, laneValue, fetchLimit] = values;
               const candidates = [...records.values()]
