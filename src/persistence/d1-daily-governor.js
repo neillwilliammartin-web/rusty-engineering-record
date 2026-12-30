@@ -38,6 +38,64 @@ const SNAPSHOT_ID = 'latest';
 const VERSION = 1;
 const MAX_CAS_ATTEMPTS = 3;
 
+function isUtcDay(value) {
+  return typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/u.test(value) &&
+    Number.isFinite(Date.parse(value + 'T00:00:00.000Z')) &&
+    new Date(value + 'T00:00:00.000Z').toISOString().slice(0, 10) === value;
+}
+
+function isIsoTimestamp(value) {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString() === value;
+}
+
+function isGovernorPayload(value, dayUtc) {
+  if (typeof value !== 'string') return false;
+  try {
+    const parsed = JSON.parse(value);
+    return !!parsed && typeof parsed === 'object' && !Array.isArray(parsed) &&
+      parsed.dayUtc === dayUtc;
+  } catch {
+    return false;
+  }
+}
+
+export function createD1DailyGovernorQueryCatalogueEntries() {
+  return [
+    {
+      id: 'daily-governor-read-records',
+      sql: 'SELECT record_type,record_id,payload_json FROM rusty_runtime_records WHERE (record_type=? AND record_id=?) OR (record_type=? AND record_id=?) OR (record_type=? AND record_id=?)',
+      validateBindings: values => values.length === 6 &&
+        values[0] === SNAPSHOT_TYPE && values[1] === SNAPSHOT_ID &&
+        values[2] === RECORD_TYPE && isUtcDay(values[3]) &&
+        values[4] === RECORD_TYPE &&
+        (isUtcDay(values[5]) || values[5] === '__no_next_day__')
+    },
+    {
+      id: 'daily-governor-read-latest-snapshot',
+      sql: 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1',
+      validateBindings: values => values.length === 2 &&
+        values[0] === SNAPSHOT_TYPE && values[1] === SNAPSHOT_ID
+    },
+    {
+      id: 'daily-governor-insert-state',
+      sql: 'INSERT INTO rusty_runtime_records (record_type,record_id,created_at,updated_at,payload_json) VALUES (?,?,?,?,?) ON CONFLICT(record_type,record_id) DO NOTHING',
+      validateBindings: values => values.length === 5 &&
+        values[0] === RECORD_TYPE && isUtcDay(values[1]) &&
+        isIsoTimestamp(values[2]) && isIsoTimestamp(values[3]) &&
+        isGovernorPayload(values[4], values[1])
+    },
+    {
+      id: 'daily-governor-update-state-cas',
+      sql: 'UPDATE rusty_runtime_records SET updated_at=?,payload_json=? WHERE record_type=? AND record_id=? AND payload_json=?',
+      validateBindings: values => values.length === 5 &&
+        isIsoTimestamp(values[0]) && values[2] === RECORD_TYPE &&
+        isUtcDay(values[3]) && isGovernorPayload(values[1], values[3]) &&
+        isGovernorPayload(values[4], values[3])
+    }
+  ];
+}
+
 export class D1DailyGovernorError extends Error {
   constructor(code, message) {
     super(message);
@@ -442,10 +500,8 @@ export function createD1DailyGovernor(db) {
   if (!db || typeof db.prepare !== 'function') throw new TypeError('D1 database binding is required');
 
   async function readRecords(dayUtc, nextDayUtc = null) {
-    const result = await db.prepare(
-      'SELECT record_type,record_id,payload_json FROM rusty_runtime_records WHERE ' +
-      '(record_type=? AND record_id=?) OR (record_type=? AND record_id=?) OR (record_type=? AND record_id=?)'
-    ).bind(
+    const result = await prepareAdmitted(
+      'daily-governor-read-records',
       SNAPSHOT_TYPE, SNAPSHOT_ID,
       RECORD_TYPE, dayUtc,
       RECORD_TYPE, nextDayUtc ?? '__no_next_day__'
@@ -468,9 +524,9 @@ export function createD1DailyGovernor(db) {
     }
     let result;
     try {
-      result = await db.prepare(
-        'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1'
-      ).bind(SNAPSHOT_TYPE, SNAPSHOT_ID).all();
+      result = await prepareAdmitted(
+        'daily-governor-read-latest-snapshot', SNAPSHOT_TYPE, SNAPSHOT_ID
+      ).all();
     } catch {
       throw new D1DailyGovernorError('d1-account-usage-snapshot-unavailable', 'The latest account-wide D1 usage snapshot could not be read safely.');
     }
@@ -494,16 +550,16 @@ export function createD1DailyGovernor(db) {
     state.updatedAt = iso(now, 'governor update time');
     const payload = JSON.stringify(state);
     if (previousRaw === null) {
-      const result = await db.prepare(
-        'INSERT INTO rusty_runtime_records (record_type,record_id,created_at,updated_at,payload_json) ' +
-        'VALUES (?,?,?,?,?) ON CONFLICT(record_type,record_id) DO NOTHING'
-      ).bind(RECORD_TYPE, dayUtc, state.createdAt, state.updatedAt, payload).run();
+      const result = await prepareAdmitted(
+        'daily-governor-insert-state',
+        RECORD_TYPE, dayUtc, state.createdAt, state.updatedAt, payload
+      ).run();
       return resultChanges(result) === 1;
     }
-    const result = await db.prepare(
-      'UPDATE rusty_runtime_records SET updated_at=?,payload_json=? ' +
-      'WHERE record_type=? AND record_id=? AND payload_json=?'
-    ).bind(state.updatedAt, payload, RECORD_TYPE, dayUtc, previousRaw).run();
+    const result = await prepareAdmitted(
+      'daily-governor-update-state-cas',
+      state.updatedAt, payload, RECORD_TYPE, dayUtc, previousRaw
+    ).run();
     return resultChanges(result) === 1;
   }
 
