@@ -137,7 +137,7 @@ const HEARTBEAT_OPEN_JOBS_READ_SQL = `WITH candidate_jobs AS (
           AND intent.parent_id=job.record_id
       ) THEN 1
       WHEN json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery' THEN 1
-      WHEN json_extract(job.payload_json,'$.reason') IN (?,?,?,?,?) THEN 1
+      WHEN json_extract(job.payload_json,'$.reason') IN (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) THEN 1
       ELSE 0
     END ASC,
     COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`;
@@ -853,8 +853,11 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
       validateBindings: values => values.length === 2 && values[0] === 'notification_comment_page_cursor' &&
         validRuntimeRecordIdArrayJson(values[1], 90) },
     { id: 'heartbeat-open-jobs-read', sql: HEARTBEAT_OPEN_JOBS_READ_SQL,
-      validateBindings: values => values.length === 1 &&
-        Number.isSafeInteger(values[0]) && values[0] >= 1 && values[0] <= 2000 },
+      validateBindings: values => values.length === RECOVERABLE_HELD_JOB_REASONS.length + 1 &&
+        RECOVERABLE_HELD_JOB_REASONS.every((reason, index) => values[index] === reason) &&
+        Number.isSafeInteger(values[RECOVERABLE_HELD_JOB_REASONS.length]) &&
+        values[RECOVERABLE_HELD_JOB_REASONS.length] >= 1 &&
+        values[RECOVERABLE_HELD_JOB_REASONS.length] <= 2000 },
     { id: 'heartbeat-pending-usage-reservation-for-job-read', sql: HEARTBEAT_PENDING_USAGE_RESERVATION_FOR_JOB_READ_SQL,
       validateBindings: values => values.length === 2 && validRuntimeRecordId(values[0]) &&
         typeof values[1] === 'string' && /^[a-z][A-Za-z0-9]{0,63}$/u.test(values[1]) },
@@ -1388,7 +1391,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async listOpenJobs(limit=500) {
       const bounded = positive(limit, 'limit', 2000);
       await assertBoundedJobCandidateSet();
-      const result = await allAdmitted('heartbeat-open-jobs-read', bounded);
+      const result = await allAdmitted(
+        'heartbeat-open-jobs-read', ...RECOVERABLE_HELD_JOB_REASONS, bounded
+      );
       return result.map(parse);
     },
     async listOutstandingJobs(limit=500) {
