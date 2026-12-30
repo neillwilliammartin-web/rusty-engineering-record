@@ -315,6 +315,21 @@ test('final Workflow-enabled promotion follows resource readback and a just-in-t
 });
 
 
+test('both release idle guards target Worker :15/:45 heartbeats, not the D1 :10/:40 poller', () => {
+  const guardNames = [
+    'Confirm heartbeat is idle before activating the legacy-safe staging Worker',
+    'Confirm heartbeat is idle before activating the Workflow-enabled candidate'
+  ];
+  for (const name of guardNames) {
+    const start = stepIndex(name);
+    const next = releaseWorkflow.indexOf('      - name:', start + 20);
+    const block = releaseWorkflow.slice(start, next < 0 ? releaseWorkflow.length : next);
+    assert.match(block, /minute_of_hour < 15 \\* 60[\\s\\S]*?next_slot=\\$\\(\\(hour_start \\+ 15 \\* 60\\)\\)/);
+    assert.match(block, /minute_of_hour < 45 \\* 60[\\s\\S]*?next_slot=\\$\\(\\(hour_start \\+ 45 \\* 60\\)\\)/);
+    assert.doesNotMatch(block, /next_slot=\\$\\(\\(hour_start \\+ (?:10|40) \\* 60\\)\\)/);
+  }
+});
+
 test('release uses a short just-in-time heartbeat-idle guard instead of a ten-minute quiet window', () => {
   for (const name of [
     'Confirm heartbeat is idle before activating the legacy-safe staging Worker',
