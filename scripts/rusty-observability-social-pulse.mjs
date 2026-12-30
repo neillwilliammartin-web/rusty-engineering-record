@@ -355,9 +355,10 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
   const summaryGapMs = latestHeartbeatSummary && previousHeartbeatSummary
     ? dateOrder(latestHeartbeatSummary.observedAt) - dateOrder(previousHeartbeatSummary.observedAt)
     : Number.POSITIVE_INFINITY;
-  const pendingNotificationsLoadedDelta = summaryCoverageStatus === 'bounded-query-complete' &&
-    summaryFieldsComplete(latestHeartbeatSummary) && summaryFieldsComplete(previousHeartbeatSummary) &&
-    summaryGapMs > 0 && summaryGapMs <= 45 * 60 * 1_000
+  const pendingNotificationsLoadedDelta = summaryFieldsComplete(latestHeartbeatSummary) &&
+    summaryFieldsComplete(previousHeartbeatSummary) &&
+    !queryTruncated && !historyLimitReached && !historyGap && !normalizationIncomplete &&
+    truncatedHeartbeats === 0 && summaryGapMs > 0 && summaryGapMs <= 45 * 60 * 1_000
     ? latestHeartbeatSummary.pendingNotificationsLoaded - previousHeartbeatSummary.pendingNotificationsLoaded
     : null;
 
