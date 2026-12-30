@@ -1636,8 +1636,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     if (typeof db.prepareAdmitted === 'function') {
       statement = db.prepareAdmitted('heartbeat-research-record-save', ...values);
     } else {
-      localQueryCatalogue.admit('heartbeat-research-record-save', values);
-      statement = db.prepare(HEARTBEAT_RESEARCH_RECORD_SAVE_SQL).bind(...values);
+      const admittedSql = localQueryCatalogue.admit('heartbeat-research-record-save', values);
+      statement = db.prepare(admittedSql).bind(...values);
     }
     const result = await statement.run();
     const changes = result?.meta?.changes ?? result?.changes ?? 0;
