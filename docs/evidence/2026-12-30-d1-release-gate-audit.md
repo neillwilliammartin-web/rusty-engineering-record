@@ -85,3 +85,17 @@ The candidate offline CPU/profile run `52688680809` reached the full fake-D1 reg
 Added a transaction-backed `batch(statements)` implementation to the SQLite runtime fixture. It executes the supplied prepared statements within one SQLite transaction and rolls back on error, matching the atomicity required by the production D1 batch path. Test-only commit: `2b04aa0cbd81c23918ba228700506e147ebef2bc`.
 
 The failed CPU run uploaded its offline profile artifact but is not a passing acceptance result. The fixture correction must be rerun on the exact latest candidate SHA; no non-atomic production fallback was added.
+
+
+## Read-side aggregate guard verification — 2026-12-30T05:43:29Z
+
+The current branch contains the missing daily usage-ledger overflow guard. The helper `assertDailyUsageReservationWindow()` forces the day/status index, reads at most 1,001 candidate IDs, and fails before any full-day JSON/SUM aggregate if the sentinel is present. It is called before reservation admission and before all four usage aggregate readers: `getBudgetSnapshots`, `getBudgetSnapshot`, `getAiUsageReport` and `getSharedCommentReplyBudgetSnapshot`. The 1,001-row regression confirms those readers do not execute their unbounded aggregate SQL when legacy history exceeds the ceiling. This resolves the read-side usage-ledger overflow issue for the covered paths; it does not resolve the community active-status index migration prerequisite.
+
+## Current exact candidate state — 2026-12-30T05:43:29Z
+
+- Natural Worker/Workflow/governor/repository schedule is :15/:45. The independent account-wide Insights poller remains :10/:40.
+- The poller now ignores undocumented `result_info.completeness_watermark` metadata and always records an unverified snapshot, because the published endpoint contract has no such field and no maximum reporting delay.
+- The durable 1,000/day usage reservation ceiling and MAX+1 read-side ledger guards are present with offline regression coverage.
+- The SQL pre-execution allowlist/cost guard is still absent. The D1 meter continues to record actual row counts after D1 operations complete.
+- The active-only community index is a separate migration prerequisite and has not been applied as part of this Worker candidate.
+- PR #1611 remains draft. Exact-head workflow runs/statuses have not yet appeared for the latest commit; no passing CI is claimed.
