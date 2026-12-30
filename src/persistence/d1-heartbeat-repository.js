@@ -149,14 +149,28 @@ const HEARTBEAT_PENDING_PUBLIC_ACTION_SUBMISSIONS_READ_SQL = `WITH pending_candi
         ORDER BY COALESCE(CAST(json_extract(job.payload_json,'$.priority') AS INTEGER), 999) ASC,
           submission.created_at ASC,submission.record_id ASC
         LIMIT ?`;
-const HEARTBEAT_PUBLIC_ACTION_STATES_FOR_JOBS_READ_SQL = `SELECT intent.parent_id AS job_id,
+const HEARTBEAT_PUBLIC_ACTION_STATES_FOR_JOBS_READ_SQL = `WITH requested_jobs AS (
+            SELECT value AS job_id FROM json_each(?)
+          ),
+          latest_intents AS (
+            SELECT requested_jobs.job_id,
+              (SELECT candidate.record_id
+               FROM rusty_runtime_records AS candidate
+                 INDEXED BY idx_rusty_runtime_action_parent_created
+               WHERE candidate.record_type='action_intent'
+                 AND candidate.parent_id=requested_jobs.job_id
+               ORDER BY candidate.created_at DESC,candidate.record_id DESC LIMIT 1
+              ) AS intent_id
+            FROM requested_jobs
+          )
+          SELECT latest_intents.job_id AS job_id,
             intent.payload_json AS intent_payload_json,
             outcome.payload_json AS outcome_payload_json
-          FROM rusty_runtime_records AS intent
+          FROM latest_intents
+          JOIN rusty_runtime_records AS intent
+            ON intent.record_type='action_intent' AND intent.record_id=latest_intents.intent_id
           LEFT JOIN rusty_runtime_records AS outcome
             ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
-          WHERE intent.record_type='action_intent'
-            AND intent.parent_id IN (SELECT value FROM json_each(?))
           ORDER BY intent.created_at DESC,intent.record_id DESC`;
 const HEARTBEAT_JOB_CANDIDATE_WINDOW_SQL = `SELECT record_id FROM rusty_runtime_records
       INDEXED BY idx_rusty_runtime_jobs_priority_due
