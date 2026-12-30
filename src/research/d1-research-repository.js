@@ -124,23 +124,23 @@ export function createD1ResearchQueryCatalogueEntries() {
     sql: RESEARCH_RECORDS_BY_KIND_READ_SQL,
     validateBindings: values => values.length === 2 &&
       typeof values[0] === 'string' && values[0].length > 0 &&
-      values[0].length <= 80 && !/[\\u0000-\\u001f]/u.test(values[0]) &&
+      values[0].length <= 80 && !/[\u0000-\u001f]/u.test(values[0]) &&
       Number.isInteger(values[1]) && values[1] >= 1 && values[1] <= 2000
   }, {
     id: 'research-records-by-lane-read',
     sql: RESEARCH_RECORDS_BY_LANE_READ_SQL,
     validateBindings: values => values.length === 2 &&
       typeof values[0] === 'string' && values[0].length > 0 &&
-      values[0].length <= 80 && !/[\\u0000-\\u001f]/u.test(values[0]) &&
+      values[0].length <= 80 && !/[\u0000-\u001f]/u.test(values[0]) &&
       Number.isInteger(values[1]) && values[1] >= 1 && values[1] <= 2000
   }, {
     id: 'research-records-by-kind-lane-read',
     sql: RESEARCH_RECORDS_BY_KIND_LANE_READ_SQL,
     validateBindings: values => values.length === 3 &&
       typeof values[0] === 'string' && values[0].length > 0 &&
-      values[0].length <= 80 && !/[\\u0000-\\u001f]/u.test(values[0]) &&
+      values[0].length <= 80 && !/[\u0000-\u001f]/u.test(values[0]) &&
       typeof values[1] === 'string' && values[1].length > 0 &&
-      values[1].length <= 80 && !/[\\u0000-\\u001f]/u.test(values[1]) &&
+      values[1].length <= 80 && !/[\u0000-\u001f]/u.test(values[1]) &&
       Number.isInteger(values[2]) && values[2] >= 1 && values[2] <= 2000
   }, {
     id: 'research-record-by-id-read',
