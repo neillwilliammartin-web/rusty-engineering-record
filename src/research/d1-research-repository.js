@@ -27,7 +27,7 @@ export function createD1ResearchQueryCatalogueEntries() {
     sql: RESEARCH_SCHEDULE_UPDATE_SQL,
     validateBindings: values => values.length === 2 &&
       typeof values[0] === 'string' && values[0].length > 0 &&
-      values[0].length <= 80 && !/[\\u0000-\\u001f]/u.test(values[0]) &&
+      values[0].length <= 80 && !/[\u0000-\u001f]/u.test(values[0]) &&
       validResearchTimestamp(values[1])
   }, {
     id: 'research-record-by-id-read',
