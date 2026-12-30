@@ -231,9 +231,10 @@ test('durable D1 step guard runs before the business callback and can defer it s
   let guardCalls = 0;
   let businessCallbackCalled = false;
   const wrapped = createD1MeteredWorkflowStep(step, stepMeter, heartbeatMeter, {
-    beforeStep: ({ stepName }) => {
+    beforeStep: ({ stepName, stepMeter }) => {
       guardCalls += 1;
       assert.equal(stepName, 'guarded-step');
+      stepMeter.recordResult(providerResult(1, 0));
       throw guardError;
     }
   });
@@ -245,7 +246,8 @@ test('durable D1 step guard runs before the business callback and can defer it s
 
   assert.equal(guardCalls, 1);
   assert.equal(businessCallbackCalled, false);
-  assert.equal(heartbeatMeter.snapshot().queryCount, 0);
+  assert.equal(heartbeatMeter.snapshot().rowsRead, 1);
+  assert.equal(heartbeatMeter.snapshot().queryCount, 1);
   assert.equal(heartbeatMeter.snapshot().status, 'complete');
 });
 
@@ -254,7 +256,7 @@ test('durable D1 step guard is not called for a stored Workflow replay', async (
   const firstHeartbeat = createD1UsageMeter();
   const first = storedStep();
   const firstWrapped = createD1MeteredWorkflowStep(first, firstMeter, firstHeartbeat, {
-    beforeStep: () => {}
+    beforeStep: ({ stepMeter }) => stepMeter.recordResult(providerResult(1, 0))
   });
   await firstWrapped.do('guard-replay', { retries: 0 }, async () => {
     firstMeter.recordResult(providerResult(12, 1));
@@ -270,5 +272,5 @@ test('durable D1 step guard is not called for a stored Workflow replay', async (
   });
   assert.equal(await replayWrapped.do('guard-replay', { retries: 0 }, async () => 'wrong'), 'persisted');
   assert.equal(replayGuardCalls, 0);
-  assert.equal(replayHeartbeat.snapshot().rowsRead, 12);
+  assert.equal(replayHeartbeat.snapshot().rowsRead, 13);
 });
