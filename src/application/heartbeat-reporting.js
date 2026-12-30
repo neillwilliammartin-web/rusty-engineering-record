@@ -1731,8 +1731,7 @@ export function buildHeartbeatReport({
     .filter(event => isPublicActionEvent(event) && (
       (['public-action-held', 'public-action-readback-updated'].includes(event.type) &&
         !isPubliclyVisibleAction(event)) ||
-      (isPubliclyVisibleAction(event) && requiresPublicVerification(event) &&
-        !verificationConfirmed(event))
+      (requiresPublicVerification(event) && !verificationConfirmed(event))
     ))
     .map(event => [publicActionKey(event) ?? 'event:' + String(event.id), event])).values()]
     .map(event => ({
