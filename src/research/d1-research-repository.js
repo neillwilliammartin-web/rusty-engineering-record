@@ -7,6 +7,8 @@ const RESEARCH_RECORD_BY_ID_SQL =
   'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1';
 const RESEARCH_RECORD_CREATE_IF_ABSENT_SQL =
   'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING';
+const RESEARCH_VOTE_DECISION_CLAIM_SQL =
+  'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING';
 const RESEARCH_SCHEDULE_BY_NAME_SQL =
   'SELECT next_at FROM rusty_research_schedules WHERE name = ? LIMIT 1';
 const RESEARCH_LEARNING_RECORDS_READ_SQL =
@@ -112,6 +114,29 @@ export function createD1ResearchQueryCatalogueEntries() {
         const subjectMatches = Object.hasOwn(payload, 'subjectId')
           ? payload.subjectId === values[3] : values[3] === null;
         return laneMatches && subjectMatches;
+      } catch { return false; }
+    }
+  }, {
+    id: 'research-vote-decision-claim',
+    sql: RESEARCH_VOTE_DECISION_CLAIM_SQL,
+    validateBindings: values => {
+      if (values.length !== 7 ||
+          typeof values[0] !== 'string' || values[0].length === 0 ||
+          values[0].length > 160 || /[\\u0000-\\u001f]/u.test(values[0]) ||
+          values[1] !== 'vote-decision' || values[2] !== 'moltbook' ||
+          typeof values[3] !== 'string' || values[3].length === 0 ||
+          values[3].length > 160 || /[\\u0000-\\u001f]/u.test(values[3]) ||
+          !validResearchTimestamp(values[4]) || !validResearchTimestamp(values[5]) ||
+          typeof values[6] !== 'string') return false;
+      try {
+        const payload = JSON.parse(values[6]);
+        return payload && !Array.isArray(payload) &&
+          payload.id === values[0] && payload.kind === values[1] &&
+          payload.lane === values[2] && payload.subjectId === values[3] &&
+          payload.createdAt === values[4] && payload.updatedAt === values[5] &&
+          payload.status === 'pending' &&
+          ['up', 'down'].includes(payload.direction) &&
+          ['post', 'comment'].includes(payload.targetType);
       } catch { return false; }
     }
   }, {
@@ -900,11 +925,11 @@ export function createD1ResearchRepository(db, {
       }
       const updatedAt = clock();
       const saved = { ...record, status: 'pending', updatedAt };
-      const result = await run(
-        'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
+      const result = await prepareAdmitted(
+        'research-vote-decision-claim',
         record.id, 'vote-decision', 'moltbook', record.subjectId, record.createdAt,
         updatedAt, JSON.stringify(saved)
-      );
+      ).run();
       const claimed = (result?.meta?.changes ?? result?.changes ?? 0) === 1;
       if (claimed) updateRecordCache(saved);
       return claimed;
