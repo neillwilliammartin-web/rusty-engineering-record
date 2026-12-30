@@ -49,7 +49,7 @@ test('normal timetable starts on :15 and :45 slots and persists a logical heartb
   assert.equal(result.operationMode, 'online');
   assert.equal(result.heartbeatReport.outcome, 'PASS');
   assert.match(result.heartbeatReport.text, /Result: PASS/);
-  assert.equal(result.result.received.logicalHeartbeatId, 'rusty-online-20261207154500000');
+  assert.equal(result.result.received.logicalHeartbeatId, 'rusty-online-20261207151500000');
   const next = await runScheduledHeartbeatStep({
     repository: store,
     at: '2026-12-07T15:45:00.000Z',
@@ -104,7 +104,7 @@ test('online heartbeat spans Worker runs and waits for the next official slot af
     })
   });
   assert.equal(first.operationMode, 'online');
-  assert.equal(first.result.received.logicalHeartbeatId, 'rusty-online-20261207154500000');
+  assert.equal(first.result.received.logicalHeartbeatId, 'rusty-online-20261207151500000');
 
   const second = await runScheduledHeartbeatStep({
     repository: store, at: '2026-12-07T15:11:00.000Z', runId: 'worker-2',
@@ -128,7 +128,7 @@ test('online heartbeat spans Worker runs and waits for the next official slot af
 
 test('a :45 normal slot closes the prior heartbeat and starts its own bounded profile run', async () => {
   const oldHeartbeat = {
-    id: 'rusty-online-20261207154500000',
+    id: 'rusty-online-20261207151500000',
     scheduledSlot: '2026-12-07T15:15:00.000Z',
     startedAt: '2026-12-07T15:15:00.000Z',
     mode: 'online'
@@ -172,7 +172,7 @@ test('a :45 normal slot closes the prior heartbeat and starts its own bounded pr
   assert.equal(seen.workProfile, 'b');
   assert.equal(seen.requireCommentPerHeartbeat, undefined);
   assert.equal(seen.commentConfirmedThisWake, undefined);
-  assert.equal(seen.logicalHeartbeatId, 'rusty-online-20261207154500000');
+  assert.equal(seen.logicalHeartbeatId, 'rusty-online-20261207151500000');
   assert.deepEqual(store.state.pendingNormalSlots, []);
   const closedReport = store.reports.find(report => report.heartbeatId === oldHeartbeat.id);
   assert.equal(closedReport.status, 'completed-with-holds');
@@ -190,7 +190,7 @@ test('a :45 normal slot closes the prior heartbeat and starts its own bounded pr
 
 test('slot-boundary report closure remains compatible with repositories without event history', async () => {
   const oldHeartbeat = {
-    id: 'rusty-online-20261207154500000',
+    id: 'rusty-online-20261207151500000',
     scheduledSlot: '2026-12-07T15:15:00.000Z',
     startedAt: '2026-12-07T15:15:00.000Z',
     mode: 'online'
@@ -536,7 +536,7 @@ test('a stale online heartbeat closes at its 30-minute deadline and starts the c
   });
   assert.equal(result.action, 'start-normal-heartbeat');
   assert.equal(result.logicalHeartbeatClosed, true);
-  assert.equal(result.logicalHeartbeatId, 'rusty-online-20261209014500000');
+  assert.equal(result.logicalHeartbeatId, 'rusty-online-20261209011500000');
   assert.equal(store.state.activeLogicalHeartbeat.mode, 'online');
   assert.equal(store.state.lastLogicalHeartbeat.id, oldHeartbeat.id);
   assert.equal(store.state.lastLogicalHeartbeat.status, 'completed-with-holds');
