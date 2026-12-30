@@ -253,7 +253,7 @@ export function d1StepClassForName(stepName) {
   }
   if (typeof stepName !== 'string') return null;
   const parts = stepName.split(':');
-  if (parts.length !== 4) return null;
+  if (parts.length < 4) return null;
   let phase;
   try {
     phase = decodeURIComponent(parts[2]);
