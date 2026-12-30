@@ -372,7 +372,7 @@ test('discussion checkpoint cleanup uses a bounded primary-key prefix range', as
   assert.match(candidateQuery.sql, /id >= \? AND id < \?/u);
   assert.doesNotMatch(candidateQuery.sql, /substr\(id/u);
   const plan = await captured.explain(candidateQuery);
-  assert.match(plan, /SEARCH rusty_research_records USING (?:PRIMARY KEY|INDEX)/u);
+  assert.match(plan, /SEARCH rusty_research_records USING (?:PRIMARY KEY|(?:COVERING )?INDEX)/u);
   assert.match(plan, /id>\? AND id<\?/u);
 });
 
