@@ -3406,6 +3406,10 @@ test('stale recovery batches action-intent lookups for more than 100 running job
   assert.equal(inspection.status, 'stale');
   assert.equal(inspection.runningJobs.length, count);
   assert.equal(inspection.actions.length, count);
+  assert.deepEqual(
+    inspection.actions.map(action => action.actionId),
+    Array.from({ length: count }, (_, index) => `large-running-action-${index}`).sort()
+  );
   assert.equal(inspection.unresolvedActions.length, count);
   assert.equal(inspection.safeToReleaseLease, false,
     'unresolved public intents must remain protected after batched lookup');
