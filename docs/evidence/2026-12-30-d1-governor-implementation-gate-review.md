@@ -414,3 +414,10 @@ The two cancelled workflows were interrupted by later candidate commits while th
 The natural launch still lacks account-wide snapshot reconciliation and reservation acquisition. The 15-minute reconciliation workflow is candidate-only and unverified for credentials, permissions and actual D1 costs. The reporting-tail bound, per-step maximum-cost proof and cross-midnight settlement recovery also remain open. PR #1611 stays draft-only and unmerged.
 
 No live Cloudflare/D1 request, snapshot write, migration, Worker configuration change, deployment, manual GitHub Actions dispatch, synthetic heartbeat or public Moltbook action was performed.
+
+
+## 2026-12-30T02:20:00Z UTC — add direct regression coverage for reservation payload handoff
+
+The launch code already accepts and serializes an optional preflight reservation, but the existing scheduled-handler test only asserts the D1 usage meter payload. Add a regression assertion that a reservation returned by the preflight is passed unchanged into the durable Workflow payload. This tests the existing plumbing without inventing or acquiring a live reservation.
+
+The test uses a deterministic in-memory reservation for the fixed test slot. It does not exercise Cloudflare, the production account snapshot, or the real governor acquisition path. This is test coverage only; the default production preflight still does not create the reservation.
