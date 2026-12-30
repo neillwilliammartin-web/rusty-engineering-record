@@ -462,7 +462,7 @@ jobs:
           jq -e '
             .success == true and
             (.result.schedules | length) == 1 and
-            .result.schedules[0].cron == "15,45 * * * *"
+            .result.schedules[0].cron == "10,40 * * * *"
           ' <<< "$schedules" >/dev/null
           echo "Confirmed the existing natural Cron schedule is unchanged before staging."
 
@@ -559,10 +559,10 @@ jobs:
             minute=$((10#$(date -u +%M)))
             second=$((10#$(date -u +%S)))
             minute_of_hour=$((minute * 60 + second))
-            if (( minute_of_hour < 15 * 60 )); then
-              next_slot=$((hour_start + 15 * 60))
-            elif (( minute_of_hour < 45 * 60 )); then
-              next_slot=$((hour_start + 45 * 60))
+            if (( minute_of_hour < 10 * 60 )); then
+              next_slot=$((hour_start + 10 * 60))
+            elif (( minute_of_hour < 40 * 60 )); then
+              next_slot=$((hour_start + 40 * 60))
             else
               next_slot=$((hour_start + 75 * 60))
             fi
@@ -688,7 +688,7 @@ jobs:
           jq -e '
             .success == true and
             (.result.schedules | length) == 1 and
-            .result.schedules[0].cron == "15,45 * * * *"
+            .result.schedules[0].cron == "10,40 * * * *"
           ' <<< "$schedules" >/dev/null
           echo "Verified the exact staging version is live at 100 percent, uses the existing natural Cron and legacy handler, and has no Workflow binding."
 
@@ -830,7 +830,7 @@ jobs:
           jq -e '
             .success == true and
             (.result.schedules | length) == 1 and
-            .result.schedules[0].cron == "15,45 * * * *"
+            .result.schedules[0].cron == "10,40 * * * *"
           ' <<< "$schedules" >/dev/null
           echo "Verified the exact Workflow resource against the deployed class; the legacy-safe staging Worker remains live at 100 percent and Cron is unchanged."
 
@@ -879,10 +879,10 @@ jobs:
             minute=$((10#$(date -u +%M)))
             second=$((10#$(date -u +%S)))
             minute_of_hour=$((minute * 60 + second))
-            if (( minute_of_hour < 15 * 60 )); then
-              next_slot=$((hour_start + 15 * 60))
-            elif (( minute_of_hour < 45 * 60 )); then
-              next_slot=$((hour_start + 45 * 60))
+            if (( minute_of_hour < 10 * 60 )); then
+              next_slot=$((hour_start + 10 * 60))
+            elif (( minute_of_hour < 40 * 60 )); then
+              next_slot=$((hour_start + 40 * 60))
             else
               next_slot=$((hour_start + 75 * 60))
             fi
@@ -1038,7 +1038,7 @@ jobs:
           jq -e '
             .success == true and
             (.result.schedules | length) == 1 and
-            .result.schedules[0].cron == "15,45 * * * *"
+            .result.schedules[0].cron == "10,40 * * * *"
           ' <<< "$schedules" >/dev/null
           echo "Verified the exact candidate version receives 100 percent traffic and the unchanged production Cron schedule."
 
