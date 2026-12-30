@@ -3,6 +3,60 @@ import { createPublicActionSubmissionReceipt } from '../domain/public-action-sub
 import { REPOSITORY_METHODS, assertRepositoryContract } from '../ports/repository.js';
 import { isD1DailyResourceLimitError } from './d1-resource-errors.js';
 import { AI_DAILY_INVOCATION_LIMIT } from '../domain/ai-invocation-limits.js';
+import { createD1QueryCatalogue } from './d1-usage-meter.js';
+
+const USAGE_RESERVATION_DAILY_INITIALISE_SQL = `INSERT OR IGNORE INTO rusty_runtime_records
+      (record_type,record_id,created_at,updated_at,amount,payload_json)
+      VALUES ('usage_reservation_daily_count',?,?,?,
+        CASE WHEN NOT EXISTS (
+          SELECT 1 FROM rusty_runtime_records
+          WHERE record_type='usage_reservation_daily_count' AND record_id=?
+        ) THEN (
+          SELECT COUNT(*) FROM (
+            SELECT id FROM rusty_usage_reservations INDEXED BY idx_rusty_usage_day_status
+            WHERE day_utc=? LIMIT 1001
+          )
+        ) ELSE 0 END,
+        json_object('dayUtc',?))`;
+const USAGE_RESERVATION_DAILY_INCREMENT_SQL = `UPDATE rusty_runtime_records
+      SET amount=amount+1,updated_at=?
+      WHERE record_type='usage_reservation_daily_count' AND record_id=?
+        AND amount>=0 AND amount=CAST(amount AS INTEGER) AND amount<1000`;
+const AI_INVOCATION_DAILY_INITIALISE_SQL = `INSERT OR IGNORE INTO rusty_runtime_records
+        (record_type,record_id,day_utc,bucket,created_at,updated_at,amount,payload_json)
+        VALUES ('ai_invocation_daily_count',? ,?,'all',?,?,CASE WHEN NOT EXISTS (
+          SELECT 1 FROM rusty_runtime_records
+          WHERE record_type='ai_invocation_daily_count' AND record_id=?
+        ) THEN (
+          SELECT COUNT(*) FROM (
+            SELECT id FROM rusty_usage_reservations INDEXED BY idx_rusty_usage_day_bucket_status
+            WHERE day_utc=? AND bucket >= 'ai' AND bucket < 'aj'
+            LIMIT ${AI_DAILY_INVOCATION_LIMIT + 1}
+          )
+        ) ELSE 0 END,json_object('dayUtc',?))`;
+const AI_INVOCATION_DAILY_INCREMENT_SQL = `UPDATE rusty_runtime_records
+        SET amount=amount+1,updated_at=?
+        WHERE record_type='ai_invocation_daily_count' AND record_id=?
+          AND amount>=0 AND amount=CAST(amount AS INTEGER) AND amount<${AI_DAILY_INVOCATION_LIMIT}`;
+const validUtcDay = value => typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/u.test(value);
+const validTimestamp = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
+
+export function createD1HeartbeatReservationQueryCatalogue() {
+  return createD1QueryCatalogue([
+    { id: 'heartbeat-usage-reservation-initialise', sql: USAGE_RESERVATION_DAILY_INITIALISE_SQL,
+      validateBindings: values => values.length === 6 && validUtcDay(values[0]) &&
+        validTimestamp(values[1]) && values[1] === values[2] &&
+        values[3] === values[0] && values[4] === values[0] && values[5] === values[0] },
+    { id: 'heartbeat-usage-reservation-increment', sql: USAGE_RESERVATION_DAILY_INCREMENT_SQL,
+      validateBindings: values => values.length === 2 && validTimestamp(values[0]) && validUtcDay(values[1]) },
+    { id: 'heartbeat-ai-invocation-initialise', sql: AI_INVOCATION_DAILY_INITIALISE_SQL,
+      validateBindings: values => values.length === 7 && validUtcDay(values[0]) &&
+        values[1] === values[0] && validTimestamp(values[2]) && values[2] === values[3] &&
+        values[4] === values[0] && values[5] === values[0] && values[6] === values[0] },
+    { id: 'heartbeat-ai-invocation-increment', sql: AI_INVOCATION_DAILY_INCREMENT_SQL,
+      validateBindings: values => values.length === 2 && validTimestamp(values[0]) && validUtcDay(values[1]) }
+  ]);
+}
 
 export const RECOVERABLE_HELD_JOB_KINDS = Object.freeze([
   'follow-agent', 'thread-participation', 'post', 'ordinary-comment', 'notification-reply'
@@ -136,47 +190,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   const maxUsageReservationChainDepth = 3;
   async function reserveDailyUsageReservationSlot(dayUtc, timestamp, isAiInvocation = false) {
     if (typeof db.batch !== 'function') throw new TypeError('D1 batch is required for the usage reservation counters');
-    const initialise = db.prepare(`INSERT OR IGNORE INTO rusty_runtime_records
-      (record_type,record_id,created_at,updated_at,amount,payload_json)
-      VALUES ('usage_reservation_daily_count',?,?,?,
-        CASE WHEN NOT EXISTS (
-          SELECT 1 FROM rusty_runtime_records
-          WHERE record_type='usage_reservation_daily_count' AND record_id=?
-        ) THEN (
-          SELECT COUNT(*) FROM (
-            SELECT id FROM rusty_usage_reservations INDEXED BY idx_rusty_usage_day_status
-            WHERE day_utc=? LIMIT ${maxDailyUsageReservationAttempts + 1}
-          )
-        ) ELSE 0 END,
-        json_object('dayUtc',?))`).bind(dayUtc,timestamp,timestamp,dayUtc,dayUtc,dayUtc);
-    const increment = db.prepare(`UPDATE rusty_runtime_records
-      SET amount=amount+1,updated_at=?
-      WHERE record_type='usage_reservation_daily_count' AND record_id=?
-        AND amount>=0 AND amount=CAST(amount AS INTEGER) AND amount<${maxDailyUsageReservationAttempts}`)
-      .bind(timestamp,dayUtc);
-    const statements = [initialise, increment];
+    const specifications = [
+      { queryId: 'heartbeat-usage-reservation-initialise',
+        values: [dayUtc,timestamp,timestamp,dayUtc,dayUtc,dayUtc] },
+      { queryId: 'heartbeat-usage-reservation-increment', values: [timestamp,dayUtc] }
+    ];
     if (isAiInvocation) {
-      const initialiseAi = db.prepare(`INSERT OR IGNORE INTO rusty_runtime_records
-        (record_type,record_id,day_utc,bucket,created_at,updated_at,amount,payload_json)
-        VALUES ('ai_invocation_daily_count',? ,?,'all',?,?,CASE WHEN NOT EXISTS (
-          SELECT 1 FROM rusty_runtime_records
-          WHERE record_type='ai_invocation_daily_count' AND record_id=?
-        ) THEN (
-          SELECT COUNT(*) FROM (
-            SELECT id FROM rusty_usage_reservations INDEXED BY idx_rusty_usage_day_bucket_status
-            WHERE day_utc=? AND bucket >= 'ai' AND bucket < 'aj'
-            LIMIT ${maxDailyAiInvocations + 1}
-          )
-        ) ELSE 0 END,json_object('dayUtc',?))`)
-        .bind(dayUtc,dayUtc,timestamp,timestamp,dayUtc,dayUtc,dayUtc);
-      const incrementAi = db.prepare(`UPDATE rusty_runtime_records
-        SET amount=amount+1,updated_at=?
-        WHERE record_type='ai_invocation_daily_count' AND record_id=?
-          AND amount>=0 AND amount=CAST(amount AS INTEGER) AND amount<${maxDailyAiInvocations}`)
-        .bind(timestamp,dayUtc);
-      statements.push(initialiseAi,incrementAi);
+      specifications.push(
+        { queryId: 'heartbeat-ai-invocation-initialise',
+          values: [dayUtc,dayUtc,timestamp,timestamp,dayUtc,dayUtc,dayUtc] },
+        { queryId: 'heartbeat-ai-invocation-increment', values: [timestamp,dayUtc] }
+      );
     }
-    const results = await db.batch(statements);
+    const results = await db.batchAdmitted(specifications);
     const usageChanges = results?.[1]?.meta?.changes ?? results?.[1]?.changes ?? 0;
     const aiChanges = isAiInvocation
       ? (results?.[3]?.meta?.changes ?? results?.[3]?.changes ?? 0) : 1;
