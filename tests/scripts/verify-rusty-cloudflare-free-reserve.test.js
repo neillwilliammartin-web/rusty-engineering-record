@@ -918,8 +918,8 @@ test('accepts account-wide AI, Worker request, Cron CPU and Workflow usage with 
   assert.deepEqual(result.workerInvocationCpuEventTypes, ['cron']);
   assert.equal(result.workerInvocationCpuP95Ms, 1);
   assert.equal(result.workerInvocationCpuP999MaxMs, 1);
-  assert.equal(result.freeCronCpuLimitMs, 11);
-  assert.equal(result.protectedCronCpuP95TargetMs, 11);
+  assert.equal(result.freeCronCpuLimitMs, 10);
+  assert.equal(result.protectedCronCpuP95TargetMs, 10);
   assert.equal(result.accountWideWorkflowInstancesToday, 0);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 0);
   assert.equal(result.remainingHeartbeatsToday, 43);
