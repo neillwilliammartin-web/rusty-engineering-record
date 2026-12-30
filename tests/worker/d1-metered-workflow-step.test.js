@@ -162,26 +162,62 @@ test('durable D1 step wrapper supports both Cloudflare step.do call signatures',
   ]);
 });
 
-
-test('durable D1 step wrapper forwards RPC methods without calling bind', async () => {
-  const sleeps = [];
-  const rpcMethod = implementation => new Proxy(implementation, {
+test('durable D1 step wrapper calls Cloudflare RPC methods without Function.bind', async () => {
+  const calls = [];
+  const rpcDo = new Proxy(async function (...args) {
+    calls.push(args.slice(0, -1));
+    const callback = args.at(-1);
+    return callback();
+  }, {
     get(target, property, receiver) {
       if (property === 'bind') {
-        throw new Error('RPC receiver does not implement the method "bind".');
+        throw new TypeError('The RPC receiver does not implement the method "bind".');
       }
       return Reflect.get(target, property, receiver);
     }
   });
-  const rpcDo = rpcMethod(async (...args) => args.at(-1)());
-  const rpcSleep = rpcMethod(async (...args) => { sleeps.push(args); });
-  const step = { do: rpcDo, sleep: rpcSleep };
+  const step = { do: rpcDo };
   const stepMeter = createD1UsageMeter();
   const heartbeatMeter = createD1UsageMeter();
   const wrapped = createD1MeteredWorkflowStep(step, stepMeter, heartbeatMeter);
 
-  assert.equal(await wrapped.do('rpc-safe-step', async () => 'completed'), 'completed');
-  await wrapped.sleep('minimum-gap', '21 seconds');
+  const result = await wrapped.do('rpc-step', { retries: 0 }, async () => {
+    stepMeter.recordResult(providerResult(7, 1));
+    return { rpc: true };
+  });
 
-  assert.deepEqual(sleeps, [['minimum-gap', '21 seconds']]);
+  assert.deepEqual(result, { rpc: true });
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0], ['rpc-step', { retries: 0 }]);
+  assert.deepEqual(heartbeatMeter.snapshot(), {
+    version: 1,
+    rowsRead: 7,
+    rowsWritten: 1,
+    queryCount: 1,
+    unknownMetadataCount: 0,
+    status: 'complete'
+  });
+});
+
+test('durable D1 step wrapper forwards other RPC receiver methods without binding', async () => {
+  const calls = [];
+  const rpcMethod = new Proxy(async function (...args) {
+    calls.push(args);
+    return 'forwarded';
+  }, {
+    get(target, property, receiver) {
+      if (property === 'bind') {
+        throw new TypeError('The RPC receiver does not implement the method "bind".');
+      }
+      return Reflect.get(target, property, receiver);
+    }
+  });
+  const step = {
+    async do(_name, callback) { return callback(); },
+    sleep: rpcMethod
+  };
+  const wrapped = createD1MeteredWorkflowStep(step, createD1UsageMeter(), createD1UsageMeter());
+
+  assert.equal(await wrapped.sleep('pause', 'duration'), 'forwarded');
+  assert.deepEqual(calls, [['pause', 'duration']]);
 });
