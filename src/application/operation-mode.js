@@ -106,7 +106,7 @@ export function normalizeOperationModeState(state, at = new Date().toISOString()
   if (mode === 'online') {
     // Legacy non-read allowance locks also wrote a whole-Worker restart time.
     // Once normalized ONLINE, discard that stale gate so the next natural slot
-    // and safe non-AI work are not delayed until the following 00:15.
+    // and safe non-AI work are not delayed until the following 00:10.
     if (legacyNonReadAllowanceLock) next.firstOfficialHeartbeatAt = null;
     next.offUntil = null;
     next.stopReason = null;
