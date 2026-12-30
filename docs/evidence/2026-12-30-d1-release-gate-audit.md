@@ -390,3 +390,13 @@ The candidate now carries migrations 0012 and 0013 plus their SQLite EXPLAIN tes
 ### Heartbeat-engine slot fixture corrections — 2026-12-30T12:17:17Z UTC
 
 The offline CPU profile exercises the full heartbeat-engine test file, which exposed seven stale slot fixtures that still used :15/:45 and therefore mapped to the wrong profile or were no longer natural slots. Updated the affected scheduled-slot timestamps to :10/:40, adjusted the paired finish time, and renamed the Profile B test to :40. These are fixture-only changes; the production slot mapping remains :10 → Profile A and :40 → Profile B.
+
+### Heartbeat-engine fixture corrections — 2026-12-30T12:17:47Z UTC
+
+The offline CPU-profile suite exposed five heartbeat-engine fixture assumptions affected by the schedule shift:
+- The lease-expiry test's fixed clock had moved from :45 to :40, making its lease unexpired; moved the clock to :50 so the test still exercises an expired lease.
+- Two expected next-comment times were incorrectly shifted to :10/:40. These belong to the independent shared-comment pacing grid, not the natural heartbeat schedule, so restored their original :15/:45 values.
+- The due-post test's last public write was now in the future relative to its shifted :10 test clock; moved that write earlier to keep the intended "recent but not future" condition.
+- The research-finish test's simulated public work had become 5m40s long after shifting its start, exceeding its 60-second lease; moved the finish to 40 seconds after start so the test continues to validate live finish-time propagation inside a valid lease.
+
+No production pacing behaviour was changed. The independent shared-comment pacing grid remains distinct from the natural :10/:40 heartbeat schedule. Rerun the isolated heartbeat suite and full offline CPU profile on the new head.
