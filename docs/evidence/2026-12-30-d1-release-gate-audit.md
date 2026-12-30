@@ -472,3 +472,7 @@ The independent profile run found one more schedule path: `src/application/opera
 ### Uncertain-reply fixture correction — 2026-12-30T12:26:45Z UTC
 
 The first full offline profile after the operation-mode fix passed the watchdog and other heartbeat fixtures but found one remaining test using a direct runtime clock at :45, now an invalid natural wake. Shifted the test start to :40 and extended its post-early-check advance so the later GET-only reconciliation occurs after the independent shared-comment retry time. The test still asserts one public submission and a later readback only. No production code changed.
+
+### Uncertain-reply recovery timing fixture — 2026-12-30T12:27:40Z UTC
+
+The offline profile's final failing test still expected an uncertain community reply to become due at 00:15 after a :40 attempt. Updated its expected retry to 00:10 and advanced the restarted runtime to 00:11, after the actual next natural slot. The early check at 23:50 remains before that retry. The test continues to assert one public submission only and GET-only recovery after restart.
