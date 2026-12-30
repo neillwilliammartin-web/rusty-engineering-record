@@ -101,7 +101,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   const first = (sql, ...values) => db.prepare(sql).bind(...values).first();
   const all = async (sql, ...values) => (await db.prepare(sql).bind(...values).all()).results ?? [];
   const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
-  const maxJobCandidates = 2000;
+  const maxJobCandidates = 5000;
   const jobCandidatePredicate = `record_type='job' AND (
     state IN ('queued','deferred','running','held')
     OR (state='completed' AND json_extract(payload_json,'$.kind')='thread-participation')
