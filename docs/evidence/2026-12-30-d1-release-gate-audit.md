@@ -112,3 +112,9 @@ Candidate-only correction:
 - Source commit: `6b0a41e866c3ffbe12e64975639f3fb50c93a0d2`; test commit: `f637516b608002a63fa130abef08aa4535f13310`.
 
 This closes the previously identified ordinary-comment shared-usage overflow path at source level, pending exact-head CI. It does not implement the separate universal per-SQL pre-execution cost guard and does not solve Cloudflare Insights completeness.
+
+## Natural-slot continuation fixture correction — 2026-12-30T05:47:28Z UTC
+
+The offline CPU/profile regression reached the Workflow continuation tests after the :15/:45 source alignment. Three Profile A/B continuation fixtures still had first-completion timestamps at the old :10/:40 slot start, earlier than their updated :15/:45 scheduledAt values. They consequently ended after one preparation pass instead of exercising the intended three-pass continuation.
+
+Updated the three first-completion timestamps to :15/:45 while preserving their relative offsets. Test-only commit: `d1840cd39c49fb1f0b7058b1ca8ac02eecfc2322`. The failed run's earlier passing tests do not substitute for rerunning the exact latest head.
