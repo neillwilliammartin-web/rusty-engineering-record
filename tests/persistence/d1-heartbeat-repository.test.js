@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
-import { createD1HeartbeatRepository, createD1HeartbeatReservationQueryCatalogue, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_REASONS, READBACK_RECOVERY_HELD_JOB_REASONS } from '../../src/persistence/d1-heartbeat-repository.js';
+import { createD1HeartbeatRepository, createD1HeartbeatReservationQueryCatalogue, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_KINDS, RECOVERABLE_HELD_JOB_REASONS, READBACK_RECOVERY_HELD_JOB_REASONS } from '../../src/persistence/d1-heartbeat-repository.js';
 import { createD1UsageMeter, createMeteredD1Database } from '../../src/persistence/d1-usage-meter.js';
 import { createLimitTable } from '../../src/domain/limits.js';
 import { createJob } from '../../src/domain/jobs.js';
@@ -2450,6 +2450,35 @@ test('recoverable held-job read requires its exact approved binding set before p
     'a malformed held-job binding set must be denied before provider prepare');
 });
 
+test('recoverable held-job catalogue prepares only its exact approved query and bindings', () => {
+  let providerPrepareCalls = 0;
+  let preparedSql = null;
+  const provider = {
+    prepare(sql) {
+      providerPrepareCalls += 1;
+      preparedSql = sql;
+      const statement = {
+        bind() { return statement; },
+        async all() { return { results: [] }; }
+      };
+      return statement;
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const timestamp = '2026-12-30T18:00:00.000Z';
+  const statement = metered.prepareAdmitted(
+    'heartbeat-recoverable-held-jobs-read',
+    ...RECOVERABLE_HELD_JOB_KINDS,
+    ...RECOVERABLE_HELD_JOB_REASONS,
+    timestamp, timestamp, 2000
+  );
+  assert.ok(statement);
+  assert.equal(providerPrepareCalls, 1);
+  assert.match(preparedSql, /idx_rusty_runtime_held_jobs_due/u);
+  assert.match(preparedSql, /LIMIT 2000/u);
+});
 test('runtime record type lists use one admitted indexed query with a bounded limit', async () => {
   const { repository, db } = fixture();
   const originalPrepare = db.prepare.bind(db);
