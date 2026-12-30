@@ -22,7 +22,6 @@ function sqliteD1() {
     'migrations/0007_daily_read_efficiency.sql',
     'migrations/0008_remaining_heartbeat_read_paths.sql',
     'migrations/0009_error_classification_public_readback_fix.sql',
-    'migrations/0012_research_list_order_indexes.sql',
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   // Mirror the separately reviewed production migration 0010 without adding
   // that migration to the Worker release candidate.
