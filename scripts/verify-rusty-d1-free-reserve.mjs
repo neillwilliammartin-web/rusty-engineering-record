@@ -1262,7 +1262,8 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, analyticsHeaders,
   sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)),
   maxTargetedAttempts = 3,
   targetedRetryDelayMs = 20_000,
-  adaptiveRecoveryBudget = { remaining: MAX_ADAPTIVE_CRON_RECOVERIES_PER_RELEASE }
+  adaptiveRecoveryBudget = { remaining: MAX_ADAPTIVE_CRON_RECOVERIES_PER_RELEASE },
+  enforceCpuAcceptance = true
 } = {}) {
   const errors = response?.errors;
   requireCondition(errors == null || (Array.isArray(errors) && errors.length === 0),
@@ -1358,7 +1359,8 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, analyticsHeaders,
         'Adaptive Cron recovery budget exhausted; only one exact-minute adaptive lookup is permitted per release.');
         adaptiveRecoveryBudget.remaining -= 1;
         recovered = await recoverScheduledCpuSlotFromAdaptiveCron(
-          fetchImpl, url, analyticsHeaders, restHeaders, accountId, scheduledAt
+          fetchImpl, url, analyticsHeaders, restHeaders, accountId, scheduledAt,
+          { enforceCpuAcceptance }
         );
         break;
       }
@@ -1395,7 +1397,9 @@ function expectedRustyHeartbeatId(scheduledAt) {
   return 'rusty-online-' + compact;
 }
 
-async function recoverScheduledCpuSlotFromAdaptiveCron(fetchImpl, url, analyticsHeaders, restHeaders, accountId, scheduledAt) {
+async function recoverScheduledCpuSlotFromAdaptiveCron(fetchImpl, url, analyticsHeaders, restHeaders, accountId, scheduledAt, {
+  enforceCpuAcceptance = true
+} = {}) {
   const expectedSlot = Math.floor(scheduledAt / 60_000);
   const heartbeatId = expectedRustyHeartbeatId(scheduledAt);
   const workflowInstanceUrl = CLOUDFLARE_API_BASE + '/accounts/' +
@@ -1483,9 +1487,11 @@ async function recoverScheduledCpuSlotFromAdaptiveCron(fetchImpl, url, analytics
   const cpuP999Us = safeAnalyticsInteger(cronGroup?.quantiles?.cpuTimeP999, 'adaptive Cron CPU p99.9');
   requireCondition(requests === 1 && errors === 0,
     'Adaptive Cron group for ' + heartbeatId + ' must contain exactly one request and zero errors.');
-  requireCondition(cpuP95Us === cpuP999Us && cpuP95Us < 10_000,
+  requireCondition(cpuP95Us === cpuP999Us && (!enforceCpuAcceptance || cpuP95Us < 10_000),
     'Adaptive Cron group for ' + heartbeatId +
-    ' must have matching p95/p99.9 CPU below 10 ms.');
+    (enforceCpuAcceptance
+      ? ' must have matching p95/p99.9 CPU below 10 ms.'
+      : ' must have matching p95/p99.9 CPU values; strict CPU acceptance is deferred until post-deployment evidence.'));
   console.error('[rusty-release] exact Workflow + adaptive Cron evidence recovered ' + heartbeatId +
     ': 1 request, 0 errors, CPU ' + cpuP95Us + 'µs (' +
     (cpuP95Us / 1_000).toFixed(3) + ' ms), event timestamp ' +
@@ -2458,7 +2464,7 @@ export async function runCloudflareFreeReserveCheck({
       window,
       index + 1,
       response,
-      { sleep, adaptiveRecoveryBudget }
+      { sleep, adaptiveRecoveryBudget, enforceCpuAcceptance }
     ));
   }
   const graphqlResponse = mergeScheduledCpuAnalytics(
