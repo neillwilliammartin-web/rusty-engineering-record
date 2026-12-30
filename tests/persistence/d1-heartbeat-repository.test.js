@@ -952,6 +952,34 @@ test('job idempotency prevents a second conflicting job', async () => {
   await assert.rejects(repository.saveJob({ ...original, id: 'job-two', reason: 'different' }), /idempotency conflict/);
 });
 
+test('public action intent history fails closed when the bounded parent window overflows', async () => {
+  const { db, repository } = fixture();
+  const owner = job('overflow-post-job', 'post', 1);
+  await repository.saveJob(owner);
+  const insert = db.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,parent_id,attempt_number,created_at,updated_at,payload_json)
+    VALUES ('action_intent',?,?,?,?,?,?)`);
+  for (let index = 0; index < 1001; index += 1) {
+    const id = `overflow-intent-${index}`;
+    insert.run(id, owner.id, 1, '2026-12-07T12:00:00.000Z', '2026-12-07T12:00:00.000Z',
+      JSON.stringify({ jobId: owner.id, attemptNumber: 1, intent: { id } }));
+  }
+  const attempted = {
+    id: 'overflow-new-intent',
+    idempotencyKey: 'overflow-new-intent-key',
+    actionType: 'post',
+    content: 'must not be saved when prior history is incomplete'
+  };
+  await assert.rejects(
+    repository.savePublicActionIntent(attempted, owner.id, 1000),
+    /public-action-intent-history-overflow/
+  );
+  const count = db.database.prepare(
+    "SELECT COUNT(*) AS count FROM rusty_runtime_records WHERE record_type='action_intent' AND parent_id=?"
+  ).get(owner.id).count;
+  assert.equal(Number(count), 1001, 'overflow must not write or discard any action history');
+});
+
 test('public action intents require a saved job and retry only after verified absence', async () => {
   const { repository } = fixture();
   const owner = job('post-job', 'post', 1);
