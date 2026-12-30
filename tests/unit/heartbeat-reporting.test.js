@@ -1750,7 +1750,7 @@ test('unknown genuine errors are labelled unknown instead of being given a guess
   });
   assert.equal(report.errorDetails[0].errorCode, 'RST-UNK-001');
   assert.equal(report.errorDetails[0].errorCategory, 'unknown');
-  assert.match(report.errorDetails[0].errorDescription, /do not know why yet/);
+  assert.equal(report.errorDetails[0].errorDescription, 'Something went wrong, but the cause is not known yet.');
   assert.match(report.errorDetails[0].nextStep, /cause needs checking/);
 });
 
@@ -1842,7 +1842,7 @@ test('warning-level public profile resource exhaustion is reported as a warning,
 
 
 test('stable D1 row-write error codes keep their simple description in reports', () => {
-  const description = "Rusty has used all of today's free database saves. He will come back after midnight.";
+  const description = "Rusty has used all of today's free database saves. This wake has stopped; Rusty remains online.";
   const event = createHeartbeatEvent({
     id: 'd1-row-write-limit',
     heartbeatId: 'hb-d1-row-write-limit',
