@@ -47,3 +47,8 @@ This bounds the number of candidate rows and owner lookups; the exact live query
 - Exact-head CI is not yet verified for this new commit.
 - This does not prove live D1 query plans or account-level row-read ceilings. It does not resolve the SQL pre-execution guard, community aggregate boundedness/indexing, AI invocation ceiling, or provider completeness/account-wide consumer-control gates.
 - No live Cloudflare/D1 call, migration, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed.
+
+
+## Additional offline plan regression — 2026-12-30T05:30:56Z UTC
+
+Added an in-memory SQLite EXPLAIN regression for both stale-recovery candidate CTEs. It asserts that the usage reservation window uses `idx_rusty_usage_pending_created` and the community reservation window uses `idx_rusty_community_pending_created`. This proves the intended indexes are selected by the repository's local migration-aligned fixture; it is not a production D1 EXPLAIN. Test commit: `e9588637b7fdf41a7608fc077c38cf315b1e4e4e`. Exact-head CI is pending.
