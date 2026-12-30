@@ -639,6 +639,11 @@ const validHeartbeatEventWriteBindings = values => {
     return payload.id === values[0] && payload.heartbeatId === values[1] && payload.at === values[2];
   } catch { return false; }
 };
+const validHeartbeatEventBatchWriteBindings = (values, eventCount) =>
+  values.length === eventCount * 5 &&
+  Array.from({ length: eventCount }, (_, index) =>
+    validHeartbeatEventWriteBindings(values.slice(index * 5, index * 5 + 5))
+  ).every(Boolean);
 const validHeartbeatReportWriteBindings = values => {
   if (values.length !== 5 || !validRuntimeRecordId(values[0]) ||
       values[1] !== values[0] || !validTimestamp(values[2]) ||
@@ -938,6 +943,18 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
         typeof values[2] === 'string' && values[2].length > 0 &&
         nullableString(values[3]) && validTimestamp(values[4]) &&
         validTimestamp(values[5]) && validCheckpointPayload(values[6]) },
+    ...Array.from({ length: 18 }, (_, index) => {
+      const eventCount = index + 1;
+      const tuple = "('heartbeat_event',?,?,?,?,?)";
+      return {
+        id: 'heartbeat-event-batch-insert-' + eventCount,
+        sql: `INSERT INTO rusty_runtime_records
+          (record_type,record_id,parent_id,created_at,updated_at,payload_json)
+          VALUES ${Array.from({ length: eventCount }, () => tuple).join(',')}
+          ON CONFLICT(record_type,record_id) DO NOTHING`,
+        validateBindings: values => validHeartbeatEventBatchWriteBindings(values, eventCount)
+      };
+    }),
     ...extraEntries
   ]);
 }
