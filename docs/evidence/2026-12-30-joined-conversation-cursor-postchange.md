@@ -21,3 +21,8 @@ Migration 0010 is not applied to production. The code detects a missing cursor s
 ## Validation status
 
 The prior exact-head source run at `337eaa772299f40861f7852fb347951560b0643f` passed all workflows. The additional due-time regression and current exact-head CI for `d673fd08e8756d593c7781c65de1ed1b6b8f0324` are still pending at the time of this note. Offline tests only; no production D1 or Moltbook activity.
+
+
+## Exact-head validation — 2026-12-30T23:31:46.311Z UTC
+
+At candidate head `cd4c8428d1b424cfaed23368fb93970490248c74`, all six workflows passed. Full offline suite: 2,798/2,798; targeted research/coordinator regressions: 196/196. The due-time, unrelated-history, mutation-restart and claim-fencing cursor tests all passed. Production build dry-run and reproducibility checks passed. This is offline candidate validation only; migration 0010 remains unapplied in production, and no production CPU or public-action acceptance is claimed.

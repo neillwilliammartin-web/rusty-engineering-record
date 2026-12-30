@@ -3023,3 +3023,13 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - The test helper now uses SQLite `total_changes()` deltas so trigger side-effect writes are included in offline write counts. The trigger regression verifies insert/update/kind-change/delete behaviour and the additional write count.
 - Production compatibility: if migration 0010 is not present, the repository caches that schema absence per isolate and falls back to the old bounded selector. Therefore the paging improvement is **not active in production until migration 0010 is separately authorised and applied, followed by a Worker deployment/restart**. No production migration or deployment was performed.
 - Exact PR head at this checkpoint: `d673fd08e8756d593c7781c65de1ed1b6b8f0324`. PR #1611 remains draft/open/unmerged. The due-time regression and complete exact-head CI are pending. No Cloudflare production calls, D1 writes/migrations, Workflow dispatches, synthetic heartbeats, public Moltbook actions or Barry Onions operations occurred.
+
+
+## 2026-12-30T23:31:46.311Z UTC — joined-conversation cursor exact-head validation complete
+
+- Exact current candidate head: `cd4c8428d1b424cfaed23368fb93970490248c74`; PR #1611 remains draft/open/unmerged and undeployed.
+- All six exact-head workflows passed: source CI, fast PR feedback, offline verification regression, independent Cron wake watchdog, first-pass writing regression and candidate offline CPU profile.
+- Full offline suite: **2,798 passed, 0 failed**. Targeted research/coordinator regressions: **196 passed, 0 failed**. Dry-run production build, byte-for-byte reproducibility, deployable asset hash, isolated build and exact-candidate upload stages all passed.
+- Cursor regressions passed: scan across 2,000-row page to the global oldest due record; ignore unrelated candidate-generation mutations; restart after a joined-conversation mutation; restart when a future scheduled follow-up becomes due; respect an unexpired competing claim and take over an expired lease; pending scan prevents RSS fallback; Profile B candidate lane runs first.
+- PR #1611 body updated to replace stale candidate status, record the 2,798-test exact-head result, explain migration 0010's production activation boundary, and identify Profile B's 24-record candidate window as the next throughput task.
+- Migration 0010 remains candidate-only and unapplied. The new paging path is not active in production until separately authorised D1 migration plus Worker deployment/restart. No production D1, Cloudflare, Workflow, CPU or Moltbook action was performed.
