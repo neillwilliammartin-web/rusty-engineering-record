@@ -481,3 +481,27 @@ test('ordinary-comment admission rejects oversized legacy chain payloads before 
     'oversized legacy chain payloads must fail before shared JSON aggregation'
   );
 });
+
+ 
+test('concurrent ordinary-comment reservations share one community and usage history preflight', async () => {
+  const db = sqliteD1WithMigrations();
+  let communityPreflights = 0;
+  let usagePreflights = 0;
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = sql => {
+    if (sql.includes('SELECT idempotency_key FROM rusty_community_action_reservations')) communityPreflights += 1;
+    if (sql.includes('SELECT id,substr(chain_json,1,513) AS chain_json_prefix')) usagePreflights += 1;
+    return originalPrepare(sql);
+  };
+  const repository = createD1CommunityActionBudgetRepository(db);
+  const results = await Promise.all(Array.from({ length: 50 }, (_, index) =>
+    repository.reserveCommunityAction({
+      idempotencyKey: `parallel-comment-${index}`,
+      actionType: 'thread-participation',
+      now
+    })
+  ));
+  assert.equal(results.filter(result => result.ok).length, 50);
+  assert.equal(communityPreflights, 1);
+  assert.equal(usagePreflights, 1);
+});
