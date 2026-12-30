@@ -273,40 +273,33 @@ export function createD1CommunityActionBudgetRepository(db) {
       if (!Number.isFinite(milliseconds)) throw new TypeError('now must be a valid timestamp');
       const dayUtc = new Date(milliseconds).toISOString().slice(0, 10);
       const rows = await db.prepare(
-        `SELECT bucket,
-          COALESCE(SUM(CASE WHEN status = 'settled' THEN amount ELSE 0 END), 0) AS used,
-          COALESCE(SUM(CASE WHEN status = 'pending' THEN amount ELSE 0 END), 0) AS pending,
-          COALESCE(SUM(CASE WHEN status = 'uncertain' THEN amount ELSE 0 END), 0) AS uncertain
-         FROM (
+        `WITH follow_candidates AS (
            SELECT 'follow' AS bucket,amount,status
            FROM rusty_community_action_reservations
-           WHERE day_utc=? AND bucket='follow' AND status='settled'
-           UNION ALL
-           SELECT 'follow' AS bucket,amount,status
-           FROM rusty_community_action_reservations
-           WHERE day_utc=? AND bucket='follow' AND status='pending'
-           UNION ALL
-           SELECT 'follow' AS bucket,amount,status
-           FROM rusty_community_action_reservations
-           WHERE day_utc=? AND bucket='follow' AND status='uncertain'
-           UNION ALL
+           WHERE day_utc=? AND bucket='follow' AND status IN ('settled','pending','uncertain')
+           LIMIT 4
+         ), comment_candidates AS (
            SELECT 'ordinary_comment' AS bucket,amount,status
            FROM rusty_community_action_reservations
-           WHERE day_utc=? AND bucket='ordinary_comment' AND status='settled'
+           WHERE day_utc=? AND bucket='ordinary_comment' AND status IN ('settled','pending','uncertain')
+           LIMIT 51
+         ), active_reservations AS (
+           SELECT * FROM follow_candidates
            UNION ALL
-           SELECT 'ordinary_comment' AS bucket,amount,status
-           FROM rusty_community_action_reservations
-           WHERE day_utc=? AND bucket='ordinary_comment' AND status='pending'
-           UNION ALL
-           SELECT 'ordinary_comment' AS bucket,amount,status
-           FROM rusty_community_action_reservations
-           WHERE day_utc=? AND bucket='ordinary_comment' AND status='uncertain'
-         ) AS active_reservations
-         GROUP BY bucket`
-      ).bind(dayUtc,dayUtc,dayUtc,dayUtc,dayUtc,dayUtc).all();
+           SELECT * FROM comment_candidates
+         )
+         SELECT bucket,COUNT(*) AS candidate_count,
+           COALESCE(SUM(CASE WHEN status='settled' THEN amount ELSE 0 END),0) AS used,
+           COALESCE(SUM(CASE WHEN status='pending' THEN amount ELSE 0 END),0) AS pending,
+           COALESCE(SUM(CASE WHEN status='uncertain' THEN amount ELSE 0 END),0) AS uncertain
+         FROM active_reservations GROUP BY bucket`
+      ).bind(dayUtc,dayUtc).all();
       const buckets = {};
       for (const bucket of Object.keys(COMMUNITY_ACTION_LIMITS)) {
         const row = (rows.results ?? []).find(item => item.bucket === bucket) ?? {};
+        if (Number(row.candidate_count ?? 0) > COMMUNITY_ACTION_LIMITS[bucket]) {
+          throw new Error(`community-action-${bucket}-history-overflow`);
+        }
         const used = Number(row.used ?? 0);
         const pending = Number(row.pending ?? 0);
         const uncertain = Number(row.uncertain ?? 0);
