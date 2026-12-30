@@ -4464,3 +4464,45 @@ test('post-slot and pending-notification reads reject invalid day and limits bef
   assert.equal(providerPrepareCalls, 3,
     'each valid bounded read shape should prepare exactly once');
 });
+
+
+test('notification ID and heartbeat-event reads reject invalid bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-notifications-by-ids-read', JSON.stringify(['bad\\u0000id'])),
+    () => metered.prepareAdmitted('heartbeat-notification-comment-page-states-by-ids-read',
+      'wrong_record_type', JSON.stringify(['post-1'])),
+    () => metered.prepareAdmitted('heartbeat-notification-comment-page-states-by-ids-read',
+      'notification_comment_page_cursor', JSON.stringify(Array.from({ length: 91 }, (_, index) => `post-${index}`))),
+    () => metered.prepareAdmitted('heartbeat-events-by-parent-read', 'heartbeat-1', 0),
+    () => metered.prepareAdmitted('heartbeat-events-by-parent-read', 'heartbeat-1', 2001)
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid IDs, record types and event limits must be rejected before provider prepare');
+
+  await metered.prepareAdmitted(
+    'heartbeat-notifications-by-ids-read', JSON.stringify(['notification-1'])
+  ).all();
+  await metered.prepareAdmitted(
+    'heartbeat-notification-comment-page-states-by-ids-read',
+    'notification_comment_page_cursor', JSON.stringify(['post-1'])
+  ).all();
+  await metered.prepareAdmitted('heartbeat-events-by-parent-read', 'heartbeat-1', 500).all();
+  assert.equal(providerPrepareCalls, 3,
+    'each valid fixed read shape should prepare exactly once');
+});
