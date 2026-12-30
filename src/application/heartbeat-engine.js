@@ -558,17 +558,16 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
   const commentListingConfirmed = !commentAction || readback?.threadListed === true ||
     (readback?.profileListed === true && readback?.parentRelationConfirmed === true);
   // A rendered public comment card with the exact returned comment ID proves
-  // visibility even when the green Verified badge is absent. Keep this separate
-  // from renderedBadgeConfirmed below, which is challenge metadata only.
+  // visibility even when the green Verified badge is absent. Badge verification
+  // is a separate requirement for confirming the public action.
   const exactRenderedCommentVisible = commentAction &&
     readback?.renderedBadgeEvidence?.found === true &&
     typeof readback?.remoteId === 'string' &&
     /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId) &&
     readback.renderedBadgeEvidence.commentId === readback.remoteId;
   const renderedBadgeConfirmed = readback?.renderedVerificationStatus === 'verified' &&
-    ((readback?.renderedBadgeEvidence?.found === true && readback?.renderedBadgeEvidence?.verified === true) ||
-      (intent.kind === 'post' && readback?.profileListed === true &&
-        readback?.renderedListed === true && postListingConfirmed));
+    readback?.renderedBadgeEvidence?.found === true &&
+    readback?.renderedBadgeEvidence?.verified === true;
   const commentBadgeMatches = !commentAction ||
     (typeof readback?.remoteId === 'string' &&
       readback.renderedBadgeEvidence?.commentId === readback.remoteId);
@@ -580,9 +579,10 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
     : commentAction
       ? commentListingConfirmed || exactRenderedCommentVisible
       : readback?.visible === true;
+  const requiresGreenBadge = intent.kind === 'post' || commentAction;
   const publicReadback = definitiveNoPublicResult ? 'not-visible'
     : readback?.available === true && readback?.visible === true && publicVisibilityConfirmed
-      ? 'visible'
+      ? (requiresGreenBadge && !verified ? 'visible-unverified' : 'visible')
       : readback?.available === false ||
           (readback?.available === true && readback?.visible === true && !publicVisibilityConfirmed)
         ? 'unavailable' : 'not-visible';
@@ -708,19 +708,20 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
       ? 'public-action-not-sent-requires-new-intent'
       : resolution.reason;
     updated = transitionJob(running, 'held', { reason });
+  } else if (outcomeSaved && publicReadback === 'visible-unverified') {
+    // The public write is known to have landed, but without the rendered green
+    // badge it is quarantined permanently and must never be resubmitted.
+    updated = transitionJob(running, 'held', { reason: resolution.reason });
   } else if (outcomeSaved && hasMoreChecks) {
-    // Readback is observation, never a gate on the next public contribution.
-    // Whether the original POST was accepted or timed out, keep its idempotency
-    // reservation and schedule GET-only reconciliation; never resubmit it here.
+    // An unavailable readback may be checked again by GET only; it must never
+    // cause the public action to be submitted again from this recovery path.
     updated = recreateJob(running, {
       state: 'deferred',
       reason: submissionWasVerified
         ? 'submission-accepted-verification-passed-readback-pending'
-        : publicReadback === 'visible-unverified'
-          ? 'public-comment-visible-verification-pending'
-          : publicReadback === 'not-visible'
-            ? 'public-readback-not-confirmed'
-            : 'public-readback-unavailable',
+        : publicReadback === 'not-visible'
+          ? 'public-readback-not-confirmed'
+          : 'public-readback-unavailable',
       nextAttemptAt,
       payload: { ...(running.payload ?? {}), publicReadbackAttemptCount: attemptCount }
     });
@@ -1630,8 +1631,9 @@ export async function readPublicActionWorkUnit({
       : (commentAction || intent.kind === 'post') && result?.verificationStatus === 'verified'
         ? 'unverified'
         : typeof result?.verificationStatus === 'string' ? result.verificationStatus : 'unknown';
+    const requiresGreenBadge = intent.kind === 'post' || commentAction;
     publicReadback = result?.available === true && result?.visible === true && publicVisibilityConfirmed
-      ? 'visible'
+      ? (requiresGreenBadge && !verifiedPublicResult ? 'visible-unverified' : 'visible')
       : result?.available === false ||
           (result?.available === true && result?.visible === true && !publicVisibilityConfirmed)
         ? 'unavailable' : 'not-visible';
@@ -3470,15 +3472,28 @@ export async function runHeartbeat(input, ports) {
   if (previousOutcome?.resolution?.state === 'visible' && supportedPublicKind &&
       !previousOutcomeIsPubliclyVisible) {
     // A legacy terminal state without exact public listing evidence is still
-    // rechecked GET-only. A missing green badge alone is not a publication failure.
+    // rechecked GET-only and cannot be trusted as a successful public action.
     previousOutcome = {
       ...previousOutcome,
       publicReadback: 'unavailable',
       resolution: { state: 'uncertain', retryable: false, reason: 'public-visibility-proof-incomplete' }
     };
+  } else if (previousOutcome?.resolution?.state === 'visible' && supportedPublicKind &&
+      previousOutcomeIsPubliclyVisible && !previousOutcomeIsVerified) {
+    // Exact visibility without the rendered green Verified badge is quarantined.
+    // It is never promoted to a completed action or silently accepted as PASS.
+    previousOutcome = {
+      ...previousOutcome,
+      publicReadback: 'visible-unverified',
+      resolution: {
+        state: 'uncertain',
+        retryable: false,
+        reason: 'public-readback-confirmed-verification-pending'
+      }
+    };
   }
 
-  if (previousOutcome?.resolution?.state === 'visible' && previousOutcomeIsPubliclyVisible) {
+  if (previousOutcome?.resolution?.state === 'visible' && previousOutcomeIsPubliclyVisible && previousOutcomeIsVerified) {
     const writingQualityExampleSaved = previousOutcomeIsVerified
       ? await persistVerifiedWritingExample(
           ports, job, intent, previousOutcome.publicReadback,
