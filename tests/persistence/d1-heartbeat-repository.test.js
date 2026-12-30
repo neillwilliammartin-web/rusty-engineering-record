@@ -2232,6 +2232,26 @@ test('joined conversation research-record writes validate bindings before provid
 });
 
 
+test('runtime record point lookups validate bindings before provider prepare', async () => {
+  const { repository, db } = fixture();
+  const originalPrepare = db.prepare.bind(db);
+  let providerPrepareCalls = 0;
+  db.prepare = sql => {
+    providerPrepareCalls += 1;
+    return originalPrepare(sql);
+  };
+
+  await assert.rejects(
+    repository.getJob('bad\u0000job'),
+    /d1-query-bindings-not-admitted:heartbeat-runtime-record-by-type-id-read/u
+  );
+  assert.equal(providerPrepareCalls, 0, 'invalid runtime record IDs must be rejected before provider prepare');
+
+  assert.equal(await repository.getJob('missing-job'), null);
+  assert.equal(providerPrepareCalls, 1, 'a valid point lookup prepares exactly once');
+});
+
+
 test('public action history returns only permitted public actions with transport and verified readback evidence', async () => {
   const { repository } = fixture();
   const postJob = job('history-post-job', 'post', 1);
