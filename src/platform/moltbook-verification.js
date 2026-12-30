@@ -3214,7 +3214,7 @@ function findStructuredSolverPayload(value, depth = 0) {
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL, fallbackModel = FALLBACK_CHALLENGE_SOLVER_MODEL, providerModel = null, fallbackAttempted = false, firstPassOnly = false } = {}) {
+export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL, fallbackModel = FALLBACK_CHALLENGE_SOLVER_MODEL, providerModel = null, fallbackAttempted = false, firstPassOnly = false, allowProviderFallback = true } = {}) {
   return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
     const independent = pass % 2 === 1
       ? 'Independent parse A: find each full source number phrase and operation cue; prove two distinct operands.'
@@ -3300,15 +3300,13 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       response_format: { type: 'json_object' },
       chat_template_kwargs: { enable_thinking: false }
     });
-    // Use both free providers for the two independent first-pass parses.
-    // A correction pass switches to the other provider for that same parse,
-    // so a valid-but-wrong-shaped first interpretation gets a genuinely
-    // independent model rather than the same model repeating itself.
+    // Gemma and GLM provide the two independent first-pass parses.
+    // A bounded correction re-reads the same parse with targeted feedback
+    // using its originally assigned provider. Switching providers can make
+    // both final interpretations come from the same model (A: Gemma -> GLM
+    // while B is already GLM), defeating the independent cross-check.
     const parseB = pass % 2 === 0;
-    const correctionPass = repairAttempt > 0 || pass >= 3;
-    let activeModel = providerModel || (correctionPass
-      ? (parseB ? model : fallbackModel)
-      : (parseB ? fallbackModel : model));
+    let activeModel = providerModel || (parseB ? fallbackModel : model);
     const alternateModel = activeModel === model ? fallbackModel : model;
     let usedFallback = fallbackAttempted;
     let r;
@@ -3316,10 +3314,11 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       r = await ai.run(activeModel, solverInput(activeModel));
     } catch (error) {
       const failureCode = String(error?.code ?? error?.message ?? '');
-      // Provider/network failures may use one separately-accounted fallback.
-      // Never spend a second reservation when the actual problem is our own
-      // daily budget or quota lock.
-      if (firstPassOnly || usedFallback || /budget|quota|reservation/iu.test(failureCode)) throw error;
+      // An alternate-provider fallback is available only when explicitly
+      // enabled. Production disables this nested path so the handler owns the
+      // bounded retry budget. Never retry a daily budget or quota lock.
+      if (firstPassOnly || !allowProviderFallback || usedFallback ||
+          /budget|quota|reservation/iu.test(failureCode)) throw error;
       activeModel = alternateModel;
       usedFallback = true;
       r = await ai.run(activeModel, solverInput(activeModel));
@@ -3380,13 +3379,15 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const finishReason = safeText(r?.finish_reason ?? r?.choices?.[0]?.finish_reason ?? r?.stop_reason, 40);
     const parsedIncomplete = !parsed || !Number.isFinite(parsed.confidence) ||
       !hasUsableOperator || !hasUsableConfidence || !hasGroundedEvidence;
-    if (!firstPassOnly && !usedFallback &&
+    if (!firstPassOnly && allowProviderFallback && !usedFallback &&
         (modelReturnedError || parsedIncomplete || ['length', 'max_tokens', 'max_output_tokens'].includes(finishReason))) {
-      // Truncated JSON, malformed operands, missing confidence or ungrounded
-      // evidence get one independent, separately-accounted fallback parse.
-      // Well-formed but semantically ambiguous challenges remain fail-closed.
+      // When enabled, malformed or incomplete output gets one alternate-
+      // provider fallback. Production leaves this off and uses the handler's
+      // single bounded correction path instead. Semantically ambiguous
+      // challenges remain fail-closed.
       const fallbackSolver = createWorkersAiChallengeSolver(ai, {
-        model, fallbackModel, providerModel: alternateModel, fallbackAttempted: true, firstPassOnly
+        model, fallbackModel, providerModel: alternateModel, fallbackAttempted: true,
+        firstPassOnly, allowProviderFallback
       });
       return fallbackSolver(challengeText, { pass, previousFailures, repairAttempt });
     }
@@ -3762,6 +3763,7 @@ export function createMoltbookVerificationHandler({
       }
     }));
     attempts.push(settled[0].attempt, settled[1].attempt);
+    const retriedSolverIndices = new Set();
     if (!firstPassOnly) {
       // Retry one transient solver error only when the other independent
       // first-pass parse already produced a locally valid solution. If both
@@ -3776,6 +3778,7 @@ export function createMoltbookVerificationHandler({
         ? [0, 1].filter(index => settled[index].status === 'rejected')
         : [];
       for (const index of retryableSolverIndices) {
+        retriedSolverIndices.add(index);
         if (expiry <= clock() + 5_000) continue;
         const retryPass = index === 0 ? 5 : 6;
         try {
@@ -3889,7 +3892,9 @@ export function createMoltbookVerificationHandler({
       // failures are not retried here, and this loop cannot repeat.
       for (const index of [0, 1]) {
         const current = index === 0 ? first : second;
-        if (repeatedGroundedUnitConflict || repeatedGroundedOperationFailure || current || settled[index].status !== 'fulfilled' || expiry <= clock() + 5000) continue;
+        if (repeatedGroundedUnitConflict || repeatedGroundedOperationFailure || current ||
+            retriedSolverIndices.has(index) || settled[index].status !== 'fulfilled' ||
+            expiry <= clock() + 5000) continue;
         const failedAttempt = settled[index].attempt;
         const repairPass = index === 0 ? 3 : 4;
         const repairLearning = [{

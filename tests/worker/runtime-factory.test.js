@@ -73,6 +73,14 @@ function env(overrides = {}) {
   };
 }
 
+test('production challenge correction is separate from first-pass public writing and research', () => {
+  const runtime = createRustyWorkerRuntime(env(), { enforceEditorialScore: false });
+  assert.equal(runtime.ports.firstPassOnly, true,
+    'production public writing, research and notification paths remain first-pass-only');
+  assert.equal(runtime.ports.challengeFirstPassOnly, false,
+    'Challenge Check may use its own bounded internal correction before one public verification submission');
+});
+
 test('public-action availability does not make a comment mandatory for heartbeat completion', () => {
   const live = createTestRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }));
   assert.equal(live.ports.platform.submit instanceof Function, true);

@@ -403,7 +403,77 @@ test('one transient solver-provider failure gets one bounded internal retry befo
   assert.deepEqual(saved.at(-1).verifiedInterpretation.solverPasses, [1, 6]);
 });
 
-test('production first-pass-only mode never retries a failed challenge parse or submits a one-use answer', async () => {
+test('production challenge mode retries one failed provider on that same provider before its single submission', async () => {
+  const calls = [];
+  let verificationPosts = 0;
+  const solver = createWorkersAiChallengeSolver({
+    async run(model) {
+      calls.push(model);
+      if (model === FALLBACK_CHALLENGE_SOLVER_MODEL && calls.filter(value =>
+        value === FALLBACK_CHALLENGE_SOLVER_MODEL).length === 1) {
+        throw new Error('temporary independent reader failure');
+      }
+      return { response: JSON.stringify(s) };
+    }
+  }, {
+    model: DEFAULT_CHALLENGE_SOLVER_MODEL,
+    fallbackModel: FALLBACK_CHALLENGE_SOLVER_MODEL,
+    firstPassOnly: false,
+    allowProviderFallback: false
+  });
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'challenge-correction-test',
+    firstPassOnly: false,
+    clock: () => Date.parse('2026-12-08T01:00:00.000Z'),
+    solveChallenge: solver,
+    fetchImpl: async (_url, options) => {
+      verificationPosts += 1;
+      assert.equal(JSON.parse(options.body).answer, '15.00');
+      return response({ success: true, content_type: 'comment', content_id: 'single-submit' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: c } },
+    { actionId: 'challenge-correction-same-provider', kind: 'ordinary-comment' });
+
+  assert.equal(result.status, 'verified');
+  assert.deepEqual(calls, [
+    DEFAULT_CHALLENGE_SOLVER_MODEL,
+    FALLBACK_CHALLENGE_SOLVER_MODEL,
+    FALLBACK_CHALLENGE_SOLVER_MODEL
+  ], 'the second parse keeps GLM on its one bounded retry, preserving Gemma/GLM independence');
+  assert.equal(result.verificationAttemptCount, 3);
+  assert.equal(verificationPosts, 1, 'only one public verification answer is submitted');
+});
+
+test('a failed provider retry cannot trigger a second correction for the same independent parse', async () => {
+  const passes = [];
+  let verificationPosts = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    firstPassOnly: false,
+    clock: () => Date.parse('2026-12-08T01:00:00.000Z'),
+    solveChallenge: async (_text, { pass }) => {
+      passes.push(pass);
+      if (pass === 2) throw new Error('temporary GLM failure');
+      if (pass === 6) return null;
+      return s;
+    },
+    fetchImpl: async () => {
+      verificationPosts += 1;
+      return response({ success: true });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: c } });
+
+  assert.equal(result.status, 'quarantined');
+  assert.deepEqual(passes, [1, 2, 6]);
+  assert.equal(result.verificationAttemptCount, 3,
+    'a parse gets either one provider retry or one correction, never both');
+  assert.equal(verificationPosts, 0,
+    'an incomplete independent parse prevents the one-use public answer');
+});
+
+test('explicit challenge first-pass-only override never retries a failed parse or submits a one-use answer', async () => {
   const modelCalls = [];
   let verificationPosts = 0;
   const solver = createWorkersAiChallengeSolver({
@@ -1442,7 +1512,7 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   assert.equal(prompt.includes('99.00'), false);
 });
 
-test('verification parses use distinct A/B providers and switch provider for correction passes', async () => {
+test('verification parses keep distinct A/B providers during bounded correction passes', async () => {
   const calls = [];
   const solver = createWorkersAiChallengeSolver({
     async run(model, request) {
@@ -1453,6 +1523,7 @@ test('verification parses use distinct A/B providers and switch provider for cor
   await solver(c.challenge_text, { pass: 1 });
   await solver(c.challenge_text, { pass: 2 });
   await solver(c.challenge_text, { pass: 3, repairAttempt: 1 });
+  await solver(c.challenge_text, { pass: 4, repairAttempt: 1 });
   await solver(c.challenge_text, { pass: 5 });
   assert.match(calls[0].prompt, /Independent parse A:/u);
   assert.doesNotMatch(calls[0].prompt, /Independent parse B:/u);
@@ -1467,10 +1538,30 @@ test('verification parses use distinct A/B providers and switch provider for cor
     'Gemma 4 26B is the first challenge-reading model');
   assert.equal(calls[1].model, '@cf/zai-org/glm-4.7-flash',
     'the independent second parse uses the other free provider');
-  assert.equal(calls[2].model, '@cf/zai-org/glm-4.7-flash',
-    'a corrected first parse switches away from its failed primary provider');
+  assert.equal(calls[2].model, '@cf/google/gemma-4-26b-a4b-it',
+    'a corrected first parse keeps Gemma as its independent provider');
   assert.equal(calls[3].model, '@cf/zai-org/glm-4.7-flash',
-    'a retry of the first parse also switches away from its failed primary provider');
+    'a corrected second parse keeps GLM as its independent provider');
+  assert.equal(calls[4].model, '@cf/google/gemma-4-26b-a4b-it',
+    'a retry of the first parse keeps its original provider');
+});
+
+test('production challenge solver can disable nested provider fallback so the handler owns the bounded retry budget', async () => {
+  const calls = [];
+  const solver = createWorkersAiChallengeSolver({
+    async run(model) {
+      calls.push(model);
+      throw new Error('temporary Workers AI provider failure');
+    }
+  }, {
+    model: '@cf/google/gemma-4-26b-a4b-it',
+    fallbackModel: '@cf/zai-org/glm-4.7-flash',
+    allowProviderFallback: false
+  });
+  await assert.rejects(() => solver(c.challenge_text, { pass: 1 }),
+    /temporary Workers AI provider failure/u);
+  assert.deepEqual(calls, ['@cf/google/gemma-4-26b-a4b-it'],
+    'the handler, not a nested solver fallback, owns the single bounded retry');
 });
 
 test('challenge solver verifies only an explicitly repeated identical force source and records its 99 percent SLO', async () => {

@@ -201,7 +201,8 @@ const AI_FREE_DAILY_LIMIT = 10_000;
 const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 
 // Gemma 4 26B is Rusty's default writing brain and first Challenge Check solver.
-// GLM provides the independent second parse and bounded alternate-provider fallback.
+// GLM provides the independent second parse. Challenge Check allows one bounded
+// internal correction/retry per parse before its single public verification submission.
 // GPT-OSS is not selected for live writing or Challenge Check work; historical usage
 // remains accounted by the durable ledger.
 export const AI_MODEL_ASSIGNMENTS = Object.freeze({
@@ -242,9 +243,10 @@ export const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 10, maxInputChars: 2_500, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 15, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 15, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
-  // Budget fifteen daily challenges: two independent parses plus one bounded fallback allowance for each parse.
+  // Budget fifteen daily challenges: two independent parses plus one bounded correction/retry allowance for each parse.
   { bucket: 'aiVerificationChecks', modelLane: 'verificationReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
   { bucket: 'aiVerificationChecks', modelLane: 'verificationSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
+  // These two lanes reserve one bounded correction/retry for each independent parse.
   { bucket: 'aiVerificationChecks', modelLane: 'verificationFallbackReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
   { bucket: 'aiVerificationChecks', modelLane: 'verificationFallbackSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
   // One daily Rusty self-improvement debate (scout, independent skeptic, synthesis)
@@ -376,6 +378,7 @@ export function createRustyWorkerRuntime(env, {
   draftNotificationReply = null,
   enforceEditorialScore = true,
   firstPassOnly = true,
+  challengeFirstPassOnly = false,
   researchCycle = runAutonomousResearchCycle,
   platformOverride = null,
   communityActionsOverride = null,
@@ -618,8 +621,11 @@ export function createRustyWorkerRuntime(env, {
     liveStartedAt: env.RUSTY_LIVE_STARTED_AT ?? null,
   });
   runtime.ports.firstPassOnly = firstPassOnly;
-
-
+  // Challenge parsing has its own bounded internal correction path. Keep the
+  // global firstPassOnly setting intact for public writing, research and
+  // notification drafts; a challenge correction is still before the one
+  // permitted Moltbook verification submission.
+  runtime.ports.challengeFirstPassOnly = challengeFirstPassOnly;
 
   const accountedChallengeAi = env.AI ? createAccountedAiRunner({
     ai: env.AI, repository: runtime.repository, clock, purpose: 'verification',
@@ -629,13 +635,16 @@ export function createRustyWorkerRuntime(env, {
   const challengeSolver = createWorkersAiChallengeSolver(accountedChallengeAi, {
     model: AI_MODEL_ASSIGNMENTS.verificationSolver,
     fallbackModel: AI_MODEL_ASSIGNMENTS.verificationReader,
-    firstPassOnly
+    firstPassOnly: challengeFirstPassOnly,
+    // The handler owns the one bounded retry/correction budget. Do not also
+    // perform an uncoordinated provider fallback inside each parse.
+    allowProviderFallback: false
   });
   verificationHandler = createMoltbookVerificationHandler({
     apiKey,
     fetchImpl: publicActionFetch,
     solveChallenge: challengeSolver,
-    firstPassOnly,
+    firstPassOnly: challengeFirstPassOnly,
     clock: () => Date.parse(clock.now()),
     loadLearning: async () => {
       if (typeof researchRepository?.listResearchRecords !== 'function') return [];
