@@ -364,3 +364,11 @@ The offline CPU-profile workflow exposed stale :15/:45 assumptions in the schedu
 ### Watchdog regression correction — 2026-12-30T12:15:30Z UTC
 
 The first watchdog run after the :10/:40 alignment passed 64 tests and failed 2 stale expectations: the GraphQL query assertion still expected `15,45`, and a pending-slot age fixture remained 84 minutes although the shifted :40 slot was 89 minutes old at the fixture's fixed check time. Updated those assertions to :10/:40 and 89 minutes. No production code or resources changed in this correction. Exact-head watchdog and full CI reruns remain required.
+
+### Cron watchdog regression correction — 2026-12-30T12:15:52Z UTC
+
+The independent offline Cron watchdog caught two stale test expectations after the approved :10/:40 schedule change:
+- The query assertion still expected `15,45 * * * *`; updated it to `10,40 * * * *`.
+- The pending-telemetry age fixture expected 84 minutes, which was based on the retired :45 slot. The same fixed timestamp is 89 minutes after the :40 slot, so both the direct assertion and report fixture now expect 89.
+
+The production watchdog query already used :10/:40; these were stale test expectations only. No live watchdog query or Cloudflare operation was run. Re-run exact-head CI and offline CPU profile.
