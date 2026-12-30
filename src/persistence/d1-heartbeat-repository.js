@@ -78,6 +78,17 @@ const HEARTBEAT_NOTIFICATIONS_BY_IDS_READ_SQL = `SELECT payload_json FROM rusty_
 const HEARTBEAT_NOTIFICATION_COMMENT_PAGE_STATES_BY_IDS_READ_SQL = `SELECT record_id,payload_json FROM rusty_runtime_records
         WHERE record_type=? AND record_id IN (SELECT value FROM json_each(?))`;
 const HEARTBEAT_PENDING_NOTIFICATION_COMMENT_PAGE_STATES_READ_SQL = `SELECT record_id,payload_json FROM rusty_runtime_records WHERE record_type=? AND json_extract(payload_json,'$.retry')=1 ORDER BY updated_at ASC,record_id ASC LIMIT ?`;
+const HEARTBEAT_PENDING_USAGE_RESERVATION_FOR_JOB_READ_SQL = `WITH open_candidates AS (
+           SELECT id,bucket,estimate,actual,job_id,day_utc,status,created_at,updated_at
+           FROM rusty_usage_reservations
+           WHERE status IN ('pending','unknown')
+           ORDER BY created_at DESC,id DESC
+           LIMIT 2000
+         )
+         SELECT id,bucket,estimate,actual,job_id,day_utc,status,created_at,updated_at
+         FROM open_candidates
+         WHERE job_id=? AND bucket=?
+         ORDER BY created_at DESC,id DESC LIMIT 2`;
 const HEARTBEAT_EVENTS_BY_PARENT_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
         WHERE record_type='heartbeat_event' AND parent_id=?
         ORDER BY created_at ASC,record_id ASC LIMIT ?`;
@@ -495,6 +506,9 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
     { id: 'heartbeat-notification-comment-page-states-by-ids-read', sql: HEARTBEAT_NOTIFICATION_COMMENT_PAGE_STATES_BY_IDS_READ_SQL,
       validateBindings: values => values.length === 2 && values[0] === 'notification_comment_page_cursor' &&
         validRuntimeRecordIdArrayJson(values[1], 90) },
+    { id: 'heartbeat-pending-usage-reservation-for-job-read', sql: HEARTBEAT_PENDING_USAGE_RESERVATION_FOR_JOB_READ_SQL,
+      validateBindings: values => values.length === 2 && validRuntimeRecordId(values[0]) &&
+        typeof values[1] === 'string' && /^[a-z][A-Za-z0-9]{0,63}$/u.test(values[1]) },
     { id: 'heartbeat-pending-notification-comment-page-states-read', sql: HEARTBEAT_PENDING_NOTIFICATION_COMMENT_PAGE_STATES_READ_SQL,
       validateBindings: values => values.length === 2 && values[0] === 'notification_comment_page_cursor' &&
         Number.isSafeInteger(values[1]) && values[1] >= 1 && values[1] <= 500 },
@@ -2658,18 +2672,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const bucket = text(bucketName, 'bucket');
       // A public action can outlive its UTC day. Search all days and fail closed
       // if more than one outstanding reservation could belong to this intent.
-      const matches = await all(
-        `WITH open_candidates AS (
-           SELECT id,bucket,estimate,actual,job_id,day_utc,status,created_at,updated_at
-           FROM rusty_usage_reservations
-           WHERE status IN ('pending','unknown')
-           ORDER BY created_at DESC,id DESC
-           LIMIT 2000
-         )
-         SELECT id,bucket,estimate,actual,job_id,day_utc,status,created_at,updated_at
-         FROM open_candidates
-         WHERE job_id=? AND bucket=?
-         ORDER BY created_at DESC,id DESC LIMIT 2`, owner, bucket
+      const matches = await allAdmitted(
+        'heartbeat-pending-usage-reservation-for-job-read', owner, bucket
       );
       if (matches.length > 1) return { status: 'ambiguous', reservation: null };
       if (!matches.length) return { status: 'not-found', reservation: null };
