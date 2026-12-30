@@ -51,3 +51,9 @@ The current candidate head still requires exact-SHA source CI, fast feedback, wr
 ### Runtime profile regression correction — 2026-12-30T12:21:26Z UTC
 
 The offline CPU-profile suite exposed two remaining persistence/runtime fixtures still using :15/:45 as natural Worker slots. The alternating research-profile test expected Profile A at :15, and the first-pass metrics persistence test scheduled at :15. Updated those natural-slot fixtures to :10/:40. Notification-inbox Cron fixtures were aligned at the same time. Other :15/:45 timestamps that are event times, not natural schedule slots, were deliberately left unchanged. This is test-only; no live schedule or public activity was touched.
+
+### Operation-mode timetable correction — 2026-12-30T12:25:26Z UTC
+
+The next offline profile run exposed a remaining core scheduler mismatch: `src/application/operation-mode.js` still accepted every quarter-hour and generated the first post-midnight wake at :15, while the Worker, Workflow, governor and profile-pacing layers had moved to :10/:40. This caused otherwise valid :10 scheduled wakes to return `wait-for-normal-slot`.
+
+Corrected the operation-mode scheduler to accept only :10 and :40, calculate the next 30-minute slot, and resume after daily resource lock at 00:10. Updated operation-mode regression fixtures accordingly. This is a candidate-only source/test change; production Cron and live state remain unchanged. Exact-head CI must pass after the fix.
