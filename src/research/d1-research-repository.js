@@ -76,63 +76,380 @@ const validFinalizationRecordBindings = values => {
 const DISCUSSION_CHECKPOINT_WINDOW_SQL = `SELECT id FROM rusty_research_records
       WHERE id >= ? AND id < ?
       LIMIT ${MAX_DISCUSSION_CHECKPOINT_CANDIDATES + 1}`;
-
-export function createD1ResearchQueryCatalogueEntries() {
-  return [{
-    id: 'research-schedule-by-name-read',
-    sql: RESEARCH_SCHEDULE_BY_NAME_SQL,
-    validateBindings: values => values.length === 1 &&
-      typeof values[0] === 'string' && values[0].length > 0 &&
-      values[0].length <= 80 && !/[\u0000-\u001f]/u.test(values[0])
-  }, {
-    id: 'research-learning-records-read',
-    sql: RESEARCH_LEARNING_RECORDS_READ_SQL,
-    validateBindings: values => values.length === 1 && Number.isInteger(values[0]) &&
-      values[0] >= 0 && values[0] <= 2000
-  }, {
-    id: 'research-learning-record-save',
-    sql: RESEARCH_LEARNING_RECORD_SAVE_SQL,
-    validateBindings: values => {
-      if (values.length !== 5 ||
-          typeof values[0] !== 'string' || values[0].length === 0 || values[0].length > 160 ||
-          /[\u0000-\u001f]/u.test(values[0]) ||
-          typeof values[1] !== 'string' || values[1].length === 0 || values[1].length > 160 ||
-          /[\u0000-\u001f]/u.test(values[1]) ||
-          typeof values[2] !== 'string' || values[2].length === 0 ||
-          values[2].length > 40 || !Number.isFinite(Date.parse(values[2])) ||
-          !Number.isFinite(values[3]) || typeof values[4] !== 'string') return false;
-      try {
-        const payload = JSON.parse(values[4]);
-        return payload && payload.id === values[0] && payload.postId === values[1] &&
-          payload.observedAt === values[2] && payload.score === values[3];
-      } catch { return false; }
-    }
-  }, {
-    id: 'research-schedule-by-name-update',
-    sql: RESEARCH_SCHEDULE_UPDATE_SQL,
-    validateBindings: values => values.length === 2 &&
-      typeof values[0] === 'string' && values[0].length > 0 &&
-      values[0].length <= 80 && !/[\u0000-\u001f]/u.test(values[0]) &&
-      validResearchTimestamp(values[1])
-  }, {
-    id: 'research-records-read',
-    sql: RESEARCH_RECORDS_READ_SQL,
-    validateBindings: values => values.length === 1 &&
-      Number.isInteger(values[0]) && values[0] >= 1 && values[0] <= 2000
-  }, {
-    id: 'research-records-by-kind-read',
-    sql: RESEARCH_RECORDS_BY_KIND_READ_SQL,
-    validateBindings: values => values.length === 2 &&
-      typeof values[0] === 'string' && values[0].length > 0 &&
-      values[0].length <= 80 && !/[\u0000-\u001f]/u.test(values[0]) &&
-      Number.isInteger(values[1]) && values[1] >= 1 && values[1] <= 2000
-  }, {
-    id: 'research-records-by-lane-read',
-    sql: RESEARCH_RECORDS_BY_LANE_READ_SQL,
-    validateBindings: values => values.length === 2 &&
-      typeof values[0] === 'string' && values[0].length > 0 &&
-      values[0].length <= 80 && !/[\u0000-\u001f]/u.test(values[0]) &&
-      Number.isInteger(values[1]) && values[1] >= 1 && values[1] <= 2000
+const RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITH_CANDIDATES_SQL = `WITH joined_discussion_window AS (
+           SELECT id, created_at, subject_id
+           FROM rusty_research_records
+           WHERE kind = 'joined-discussion'
+           ORDER BY created_at DESC, id DESC
+           LIMIT ?
+         ),
+         joined_conversation_window AS (
+           SELECT id, created_at, subject_id, payload_json
+           FROM rusty_research_records
+           WHERE kind = 'joined-conversation'
+           ORDER BY created_at DESC, id DESC
+           LIMIT ?
+         ),
+         muted_discussion_window AS (
+           SELECT id, created_at, subject_id
+           FROM rusty_research_records
+           WHERE kind = 'muted-discussion'
+           ORDER BY created_at DESC, id DESC
+           LIMIT ?
+         ),
+         discussion_candidate_window AS (
+           SELECT id, created_at, subject_id, payload_json
+           FROM rusty_research_records
+           WHERE kind = 'discussion-candidate' 
+           ORDER BY created_at DESC, id DESC
+           LIMIT ?
+         )
+         SELECT
+           COALESCE((
+             SELECT json_group_array(subject_id)
+             FROM (SELECT subject_id FROM joined_discussion_window ORDER BY created_at DESC, id DESC)
+           ), '[]') AS joined_discussion_ids,
+           COALESCE((
+             SELECT json_group_array(json(item))
+             FROM (
+               SELECT json_object(
+                 'threadId', json_extract(payload_json, '$.threadId'),
+                 'subjectId', subject_id,
+                 'submolt', json_extract(payload_json, '$.submolt'),
+                 'joinedAt', json_extract(payload_json, '$.joinedAt'),
+                 'createdAt', json_extract(payload_json, '$.createdAt')
+               ) AS item
+               FROM joined_conversation_window
+               ORDER BY created_at DESC, id DESC
+             )
+           ), '[]') AS conversations,
+           COALESCE((
+             SELECT json_group_array(subject_id)
+             FROM (SELECT subject_id FROM muted_discussion_window ORDER BY created_at DESC, id DESC)
+           ), '[]') AS muted_discussion_ids,
+           COALESCE((
+             SELECT json_group_array(json(item))
+             FROM (
+               SELECT json_object(
+                 'subjectId', subject_id,
+                 'status', json_extract(payload_json, '$.status'),
+                 'lastDraftReason', json_extract(payload_json, '$.lastDraftReason'),
+                 'draftQaAttemptCount', json_extract(payload_json, '$.draftQaAttemptCount'),
+                 'draftAttemptCount', json_extract(payload_json, '$.draftAttemptCount'),
+                 'draftPromptVersion', json_extract(payload_json, '$.draftPromptVersion'),
+                 'draftQaFeedback', json_extract(payload_json, '$.draftQaFeedback'),
+                 'firstDiscoveredAt', json_extract(payload_json, '$.firstDiscoveredAt'),
+                 'terminalSkip', CASE WHEN json_type(payload_json, '$.terminalSkip') = 'true' THEN 1 ELSE 0 END,
+                 'skipUntil', json_extract(payload_json, '$.skipUntil'),
+                 'nextAttemptAt', json_extract(payload_json, '$.nextAttemptAt'),
+                 'lastDraftAttemptAt', json_extract(payload_json, '$.lastDraftAttemptAt'),
+                 'submolt', json_extract(payload_json, '$.submolt'),
+                 'joinDraftedAt', json_extract(payload_json, '$.joinDraftedAt'),
+                 'createdAt', json_extract(payload_json, '$.createdAt')
+               ) AS item
+               FROM discussion_candidate_window
+               WHERE json_extract(payload_json, '$.status') IN ('join-queued', 'ai-skipped', 'ai-deferred')
+                  OR json_type(payload_json, '$.terminalSkip') = 'true'
+               ORDER BY created_at DESC, id DESC
+             )
+           ), '[]') AS candidates`;
+const RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITHOUT_CANDIDATES_SQL = `WITH joined_discussion_window AS (
+           SELECT id, created_at, subject_id
+           FROM rusty_research_records
+           WHERE kind = 'joined-discussion'
+           ORDER BY created_at DESC, id DESC
+           LIMIT ?
+         ),
+         joined_conversation_window AS (
+           SELECT id, created_at, subject_id, payload_json
+           FROM rusty_research_records
+           WHERE kind = 'joined-conversation'
+           ORDER BY created_at DESC, id DESC
+           LIMIT ?
+         ),
+         muted_discussion_window AS (
+           SELECT id, created_at, subject_id
+           FROM rusty_research_records
+           WHERE kind = 'muted-discussion'
+           ORDER BY created_at DESC, id DESC
+           LIMIT ?
+         ),
+         discussion_candidate_window AS (
+           SELECT id, created_at, subject_id, payload_json
+           FROM rusty_research_records
+           WHERE kind = 'discussion-candidate' AND 0
+           ORDER BY created_at DESC, id DESC
+           
+         )
+         SELECT
+           COALESCE((
+             SELECT json_group_array(subject_id)
+             FROM (SELECT subject_id FROM joined_discussion_window ORDER BY created_at DESC, id DESC)
+           ), '[]') AS joined_discussion_ids,
+           COALESCE((
+             SELECT json_group_array(json(item))
+             FROM (
+               SELECT json_object(
+                 'threadId', json_extract(payload_json, '$.threadId'),
+                 'subjectId', subject_id,
+                 'submolt', json_extract(payload_json, '$.submolt'),
+                 'joinedAt', json_extract(payload_json, '$.joinedAt'),
+                 'createdAt', json_extract(payload_json, '$.createdAt')
+               ) AS item
+               FROM joined_conversation_window
+               ORDER BY created_at DESC, id DESC
+             )
+           ), '[]') AS conversations,
+           COALESCE((
+             SELECT json_group_array(subject_id)
+             FROM (SELECT subject_id FROM muted_discussion_window ORDER BY created_at DESC, id DESC)
+           ), '[]') AS muted_discussion_ids,
+           COALESCE((
+             SELECT json_group_array(json(item))
+             FROM (
+               SELECT json_object(
+                 'subjectId', subject_id,
+                 'status', json_extract(payload_json, '$.status'),
+                 'lastDraftReason', json_extract(payload_json, '$.lastDraftReason'),
+                 'draftQaAttemptCount', json_extract(payload_json, '$.draftQaAttemptCount'),
+                 'draftAttemptCount', json_extract(payload_json, '$.draftAttemptCount'),
+                 'draftPromptVersion', json_extract(payload_json, '$.draftPromptVersion'),
+                 'draftQaFeedback', json_extract(payload_json, '$.draftQaFeedback'),
+                 'firstDiscoveredAt', json_extract(payload_json, '$.firstDiscoveredAt'),
+                 'terminalSkip', CASE WHEN json_type(payload_json, '$.terminalSkip') = 'true' THEN 1 ELSE 0 END,
+                 'skipUntil', json_extract(payload_json, '$.skipUntil'),
+                 'nextAttemptAt', json_extract(payload_json, '$.nextAttemptAt'),
+                 'lastDraftAttemptAt', json_extract(payload_json, '$.lastDraftAttemptAt'),
+                 'submolt', json_extract(payload_json, '$.submolt'),
+                 'joinDraftedAt', json_extract(payload_json, '$.joinDraftedAt'),
+                 'createdAt', json_extract(payload_json, '$.createdAt')
+               ) AS item
+               FROM discussion_candidate_window
+               WHERE json_extract(payload_json, '$.status') IN ('join-queued', 'ai-skipped', 'ai-deferred')
+                  OR json_type(payload_json, '$.terminalSkip') = 'true'
+               ORDER BY created_at DESC, id DESC
+             )
+           ), '[]') AS candidates`;
+const RESEARCH_DUE_JOINED_CONVERSATIONS_SQL = `WITH recent_joined AS (
+           SELECT id, created_at, payload_json
+           FROM rusty_research_records
+           WHERE kind = 'joined-conversation'
+           ORDER BY created_at DESC, id DESC
+           LIMIT ?
+         ),
+         due_joined AS (
+           SELECT
+             id,
+             payload_json,
+             CASE
+               WHEN json_type(payload_json, '$.followUpCount') IN ('integer', 'real')
+                 AND CAST(json_extract(payload_json, '$.followUpCount') AS REAL) =
+                     CAST(json_extract(payload_json, '$.followUpCount') AS INTEGER)
+                 THEN CAST(json_extract(payload_json, '$.followUpCount') AS INTEGER)
+               ELSE 0
+             END AS follow_up_count,
+             CASE
+               WHEN json_extract(payload_json, '$.nextCheckAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.nextCheckAt')), 0)
+               WHEN json_extract(payload_json, '$.lastCheckedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.lastCheckedAt')), 0)
+               WHEN json_extract(payload_json, '$.joinedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.joinedAt')), 0)
+               ELSE COALESCE(julianday(json_extract(payload_json, '$.createdAt')), 0)
+             END AS due_sort,
+             CASE
+               WHEN json_extract(payload_json, '$.lastCheckedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.lastCheckedAt')), 0)
+               WHEN json_extract(payload_json, '$.joinedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.joinedAt')), 0)
+               ELSE COALESCE(julianday(json_extract(payload_json, '$.createdAt')), 0)
+             END AS last_activity_sort,
+             COALESCE(
+               json_extract(payload_json, '$.threadId'),
+               json_extract(payload_json, '$.subjectId'),
+               ''
+             ) AS thread_key
+           FROM recent_joined
+           WHERE COALESCE(json_extract(payload_json, '$.status'), 'active') NOT IN ('closed', 'muted')
+         )
+         SELECT payload_json
+         FROM due_joined
+         WHERE follow_up_count >= ?
+            OR (
+              follow_up_count < ?
+              AND (
+                json_extract(payload_json, '$.nextCheckAt') IS NULL
+                OR julianday(json_extract(payload_json, '$.nextCheckAt')) IS NULL
+                OR julianday(json_extract(payload_json, '$.nextCheckAt')) <= julianday(?)
+              )
+            )
+         ORDER BY due_sort ASC, last_activity_sort ASC, thread_key COLLATE BINARY ASC
+         LIMIT ?`;
+const RESEARCH_NEXT_JOINED_CONVERSATION_WORK_UNIT_SQL = `WITH recent_joined AS (
+           SELECT id, created_at, payload_json
+           FROM rusty_research_records
+           WHERE kind = 'joined-conversation'
+           ORDER BY created_at DESC, id DESC
+           LIMIT 2000
+         ),
+         due_joined AS (
+           SELECT
+             id,
+             payload_json,
+             CASE
+               WHEN json_type(payload_json, '$.followUpCount') IN ('integer', 'real')
+                 AND CAST(json_extract(payload_json, '$.followUpCount') AS REAL) =
+                     CAST(json_extract(payload_json, '$.followUpCount') AS INTEGER)
+                 THEN CAST(json_extract(payload_json, '$.followUpCount') AS INTEGER)
+               ELSE 0
+             END AS follow_up_count,
+             CASE
+               WHEN json_extract(payload_json, '$.nextCheckAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.nextCheckAt')), 0)
+               WHEN json_extract(payload_json, '$.lastCheckedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.lastCheckedAt')), 0)
+               WHEN json_extract(payload_json, '$.joinedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.joinedAt')), 0)
+               ELSE COALESCE(julianday(json_extract(payload_json, '$.createdAt')), 0)
+             END AS due_sort,
+             CASE
+               WHEN json_extract(payload_json, '$.lastCheckedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.lastCheckedAt')), 0)
+               WHEN json_extract(payload_json, '$.joinedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.joinedAt')), 0)
+               ELSE COALESCE(julianday(json_extract(payload_json, '$.createdAt')), 0)
+             END AS last_activity_sort,
+             COALESCE(
+               json_extract(payload_json, '$.threadId'),
+               json_extract(payload_json, '$.subjectId'),
+               ''
+             ) AS thread_key
+           FROM recent_joined
+           WHERE COALESCE(json_extract(payload_json, '$.status'), 'active') NOT IN ('closed', 'muted')
+         )
+         SELECT id,
+           json_extract(payload_json, '$.status') AS status,
+           follow_up_count,
+           json_extract(payload_json, '$.nextCheckAt') AS next_check_at,
+           json_extract(payload_json, '$.lastCheckedAt') AS last_checked_at,
+           json_extract(payload_json, '$.joinedAt') AS joined_at,
+           json_extract(payload_json, '$.createdAt') AS created_at
+         FROM due_joined
+         WHERE (
+           follow_up_count >= ?
+           OR (
+             follow_up_count < ?
+             AND (
+               json_extract(payload_json, '$.nextCheckAt') IS NULL
+               OR julianday(json_extract(payload_json, '$.nextCheckAt')) IS NULL
+               OR julianday(json_extract(payload_json, '$.nextCheckAt')) <= julianday(?)
+             )
+           )
+         )
+           AND id NOT IN (
+             SELECT substr(value, length('conversation:') + 1)
+             FROM json_each(?)
+             WHERE substr(value, 1, length('conversation:')) = 'conversation:'
+           )
+         ORDER BY due_sort ASC, last_activity_sort ASC, thread_key COLLATE BINARY ASC
+         LIMIT 1`;
+const RESEARCH_NEXT_DISCUSSION_CANDIDATE_WORK_UNIT_SQL = `WITH candidate_window AS (
+           SELECT id, created_at, payload_json
+           FROM rusty_research_records
+           WHERE kind = 'discussion-candidate' AND created_at >= ?
+           ORDER BY created_at DESC, id DESC
+           LIMIT ?
+         )
+         SELECT id,
+           json_extract(payload_json, '$.score') AS score,
+           json_extract(payload_json, '$.submolt') AS submolt,
+           json_extract(payload_json, '$.firstDiscoveredAt') AS first_discovered_at,
+           json_extract(payload_json, '$.status') AS status,
+           json_extract(payload_json, '$.lastDraftReason') AS last_draft_reason,
+           json_extract(payload_json, '$.draftQaAttemptCount') AS draft_qa_attempt_count,
+           json_extract(payload_json, '$.draftAttemptCount') AS draft_attempt_count,
+           json_extract(payload_json, '$.draftPromptVersion') AS draft_prompt_version,
+           CASE WHEN json_type(payload_json, '$.terminalSkip') = 'true' THEN 1 ELSE 0 END AS terminal_skip,
+           json_extract(payload_json, '$.skipUntil') AS skip_until,
+           json_extract(payload_json, '$.nextAttemptAt') AS next_attempt_at,
+           json_extract(payload_json, '$.lastDraftAttemptAt') AS last_draft_attempt_at,
+           created_at
+         FROM candidate_window
+         WHERE julianday(CASE
+             WHEN julianday(json_extract(payload_json, '$.sourceCreatedAt')) IS NOT NULL
+               THEN json_extract(payload_json, '$.sourceCreatedAt')
+             WHEN julianday(json_extract(payload_json, '$.firstDiscoveredAt')) IS NOT NULL
+               THEN json_extract(payload_json, '$.firstDiscoveredAt')
+             ELSE created_at
+           END) >= julianday(?)
+           AND COALESCE(json_extract(payload_json, '$.status'), '') != 'join-queued'
+           AND NOT COALESCE(
+             (
+               (
+                 COALESCE(json_type(payload_json, '$.terminalSkip') = 'true', 0)
+                 OR COALESCE(
+                   json_extract(payload_json, '$.status') = 'ai-skipped'
+                   AND (
+                     COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
+                     OR json_extract(payload_json, '$.lastDraftReason') IN (
+                       'no-worthy-contribution', 'comment-self-check-failed',
+                       'writing-quality-rejected', 'discussion-expired', 'comment-incomplete-or-unpunctuated',
+                       'comment-too-long'
+                     )
+                   ),
+                   0
+                 )
+               )
+               AND NOT COALESCE(
+                 json_extract(payload_json, '$.status') = 'ai-skipped'
+                 AND json_extract(payload_json, '$.lastDraftReason') = 'writing-quality-rejected'
+                 AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
+                 AND COALESCE(CAST(json_extract(payload_json, '$.draftAttemptCount') AS REAL), 0) <= 1
+                 AND COALESCE(json_extract(payload_json, '$.draftPromptVersion'), '') != ?,
+                 0
+               )
+             ),
+             0
+           )
+           AND NOT COALESCE(
+             json_extract(payload_json, '$.status') = 'ai-skipped'
+             AND julianday(json_extract(payload_json, '$.skipUntil')) > julianday(?)
+             AND NOT COALESCE(
+               json_extract(payload_json, '$.lastDraftReason') = 'ai-request-failed'
+               AND json_type(payload_json, '$.terminalSkip') IS NOT 'true'
+               AND COALESCE(CAST(json_extract(payload_json, '$.draftAttemptCount') AS REAL), 0) <= 1
+               AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) = 0,
+               0
+             ),
+             0
+           )
+           AND (
+             json_extract(payload_json, '$.nextAttemptAt') IS NULL
+             OR julianday(json_extract(payload_json, '$.nextAttemptAt')) IS NULL
+             OR julianday(json_extract(payload_json, '$.nextAttemptAt')) <= julianday(?)
+           )
+           AND NOT COALESCE(
+             json_extract(payload_json, '$.status') = 'ai-deferred'
+             AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
+             AND julianday(json_extract(payload_json, '$.lastDraftAttemptAt')) IS NOT NULL
+             AND julianday(json_extract(payload_json, '$.lastDraftAttemptAt')) + 1 > julianday(?),
+             0
+           )
+           AND id NOT IN (
+             SELECT substr(value, length('discussion-candidate:') + 1)
+             FROM json_each(?)
+             WHERE substr(value, 1, length('discussion-candidate:')) = 'discussion-candidate:'
+           )
+         ORDER BY
+           CASE WHEN json_type(payload_json, '$.score') IN ('integer', 'real')
+             THEN CAST(json_extract(payload_json, '$.score') AS REAL) ELSE 0 END DESC,
+           CASE WHEN json_extract(payload_json, '$.firstDiscoveredAt') IS NOT NULL
+             THEN COALESCE(julianday(json_extract(payload_json, '$.firstDiscoveredAt')), 0)
+    const rowResult = await (includeCandidates
+        ? prepareAdmitted('research-discussion-discovery-context-with-candidates-read', bounded, bounded, bounded, bounded)
+        : prepareAdmitted('research-discussion-discovery-context-without-candidates-read', bounded, bounded, bounded)).all();
+      if (!Array.isArray(rowResult?.results)) throw new Error('d1-bounded-first-result-unavailable');
+      const row = rowResult.results[0] ?? null;& values[1] >= 1 && values[1] <= 2000
   }, {
     id: 'research-records-by-kind-lane-read',
     sql: RESEARCH_RECORDS_BY_KIND_LANE_READ_SQL,
@@ -159,59 +476,9 @@ export function createD1ResearchQueryCatalogueEntries() {
           values[1].length > 80 || /[\u0000-\u001f]/u.test(values[1]) ||
           typeof values[2] !== 'string' || values[2].length === 0 ||
           values[2].length > 80 || /[\u0000-\u001f]/u.test(values[2]) ||
-          !(values[3] === null || (typeof values[3] === 'string' &&
-            values[3].length <= 160 && !/[\u0000-\u001f]/u.test(values[3]))) ||
-          !validResearchTimestamp(values[4]) || !validResearchTimestamp(values[5]) ||
-          typeof values[6] !== 'string') return false;
-      try {
-        const payload = JSON.parse(values[6]);
-        if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
-            payload.id !== values[0] || payload.kind !== values[1] ||
-            payload.createdAt !== values[4] || payload.updatedAt !== values[5]) return false;
-        const laneMatches = Object.hasOwn(payload, 'lane')
-          ? payload.lane === values[2] : values[2] === 'owner_other';
-        const subjectMatches = Object.hasOwn(payload, 'subjectId')
-          ? payload.subjectId === values[3] : values[3] === null;
-        return laneMatches && subjectMatches;
-      } catch { return false; }
-    }
-  }, {
-    id: 'research-record-upsert',
-    sql: RESEARCH_RECORD_UPSERT_SQL,
-    validateBindings: values => {
-      if (values.length !== 7 ||
-          typeof values[0] !== 'string' || values[0].length === 0 ||
-          values[0].length > 160 || /[\u0000-\u001f]/u.test(values[0]) ||
-          typeof values[1] !== 'string' || values[1].length === 0 ||
-          values[1].length > 80 || /[\u0000-\u001f]/u.test(values[1]) ||
-          typeof values[2] !== 'string' || values[2].length === 0 ||
-          values[2].length > 80 || /[\u0000-\u001f]/u.test(values[2]) ||
-          !(values[3] === null || (typeof values[3] === 'string' &&
-            values[3].length <= 160 && !/[\u0000-\u001f]/u.test(values[3]))) ||
-          !validResearchTimestamp(values[4]) || !validResearchTimestamp(values[5]) ||
-          typeof values[6] !== 'string') return false;
-      try {
-        const payload = JSON.parse(values[6]);
-        if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
-            payload.id !== values[0] || payload.kind !== values[1] ||
-            payload.createdAt !== values[4] || payload.updatedAt !== values[5]) return false;
-        const laneMatches = Object.hasOwn(payload, 'lane')
-          ? payload.lane === values[2] : values[2] === 'owner_other';
-        const subjectMatches = Object.hasOwn(payload, 'subjectId')
-          ? payload.subjectId === values[3] : values[3] === null;
-        return laneMatches && subjectMatches;
-      } catch { return false; }
-    }
-  }, {
-    id: 'research-vote-decision-claim',
-    sql: RESEARCH_VOTE_DECISION_CLAIM_SQL,
-    validateBindings: values => {
-      if (values.length !== 7 ||
-          typeof values[0] !== 'string' || values[0].length === 0 ||
-          values[0].length > 160 || /[\u0000-\u001f]/u.test(values[0]) ||
-          values[1] !== 'vote-decision' || values[2] !== 'moltbook' ||
-          typeof values[3] !== 'string' || values[3].length === 0 ||
-          values[3].length > 160 || /[\u0000-\u001f]/u.test(values[3]) ||
+          !(values[3] === null || (typeof values[3] === const rowsResult = await prepareAdmitted('research-due-joined-conversations-read',
+        2000, boundedFollowUps, boundedFollowUps, nowIso, boundedLimit).all();
+      const rows = rowsResult.results ?? [];ues[3].length > 160 || /[\u0000-\u001f]/u.test(values[3]) ||
           !validResearchTimestamp(values[4]) || !validResearchTimestamp(values[5]) ||
           typeof values[6] !== 'string') return false;
       try {
@@ -229,78 +496,10 @@ export function createD1ResearchQueryCatalogueEntries() {
     id: 'research-task-claim',
     sql: RESEARCH_TASK_CLAIM_SQL,
     validateBindings: values => {
-      if (values.length !== 6 ||
-          !validResearchTimestamp(values[0]) ||
-          typeof values[1] !== 'string' ||
-          typeof values[2] !== 'string' || values[2].length === 0 ||
-          values[2].length > 160 || /[\u0000-\u001f]/u.test(values[2]) ||
-          !validResearchTimestamp(values[3]) || values[4] !== 'research-task' ||
-          !validResearchTimestamp(values[5])) return false;
-      try {
-        const payload = JSON.parse(values[1]);
-        return payload && !Array.isArray(payload) &&
-          payload.id === values[2] && payload.kind === values[4] &&
-          typeof payload.status === 'string' && payload.status.length > 0 && payload.updatedAt === values[0] &&
-          payload.claimedAt === values[5] &&
-          typeof payload.claimToken === 'string' && payload.claimToken.length > 0 &&
-          validResearchTimestamp(payload.claimExpiresAt);
-      } catch { return false; }
-    }
-  }, {
-    id: 'research-deferred-retry-claim',
-    sql: RESEARCH_DEFERRED_RETRY_CLAIM_SQL,
-    validateBindings: values => {
-      if (values.length !== 4 ||
-          !validResearchTimestamp(values[0]) ||
-          typeof values[1] !== 'string' ||
-          typeof values[2] !== 'string' || values[2].length === 0 ||
-          values[2].length > 160 || /[\u0000-\u001f]/u.test(values[2]) ||
-          typeof values[3] !== 'string' || values[3].trim().length === 0 ||
-          values[3].length > 160) return false;
-      try {
-        const payload = JSON.parse(values[1]);
-        return payload && !Array.isArray(payload) &&
-          payload.id === values[2] && typeof payload.kind === 'string' &&
-          payload.kind.length > 0 && typeof payload.status === 'string' && payload.status.length > 0 &&
-          payload.updatedAt === values[0] &&
-          payload.requestHeartbeatId === values[3];
-      } catch { return false; }
-    }
-  }, {
-    id: 'research-task-update-claimed',
-    sql: RESEARCH_TASK_UPDATE_CLAIMED_SQL,
-    validateBindings: values => {
-      if (values.length !== 6 ||
-          !validResearchTimestamp(values[0]) ||
-          typeof values[1] !== 'string' ||
-          typeof values[2] !== 'string' || values[2].length === 0 ||
-          values[2].length > 160 || /[\u0000-\u001f]/u.test(values[2]) ||
-          values[3] !== 'research-task' ||
-          typeof values[4] !== 'string' || values[4].length === 0 ||
-          values[4].length > 200 ||
-          !validResearchTimestamp(values[5])) return false;
-      try {
-        const payload = JSON.parse(values[1]);
-        return payload && !Array.isArray(payload) &&
-          payload.id === values[2] && payload.kind === values[3] &&
-          typeof payload.status === 'string' && payload.status.length > 0 && payload.updatedAt === values[0] &&
-          payload.claimToken === null && payload.claimedBy === null &&
-          payload.claimExpiresAt === null;
-      } catch { return false; }
-    }
-  }, {
-    id: 'research-finalization-record-upsert',
-    sql: RESEARCH_FINALIZATION_RECORD_SQL,
-    validateBindings: validFinalizationRecordBindings
-  }, {
-    id: 'research-finalization-schedule-upsert',
-    sql: RESEARCH_SCHEDULE_UPDATE_SQL,
-    validateBindings: values => values.length === 2 && values[0] === 'discussions' &&
-      validResearchTimestamp(values[1])
-  }, {
-    id: 'research-finalization-source-cleanup',
-    sql: RESEARCH_FINALIZATION_SOURCE_CLEANUP_SQL,
-    validateBindings: values => values.length === 2 &&
+     const rowResult = await prepareAdmitted('research-next-joined-conversation-work-unit-read',
+        followUpLimit, followUpLimit, nowIso, completedKeysJson).all();
+      if (!Array.isArray(rowResult?.results)) throw new Error('d1-bounded-first-result-unavailable');
+      const row = rowResult.results[0] ?? null;s => values.length === 2 &&
       typeof values[0] === 'string' && values[0].startsWith('discussion-source:') &&
       values[0].endsWith(':') && validFinalizationHeartbeatId(values[0].slice(18, -1)) &&
       values[1] === values[0] + String.fromCharCode(65535)
@@ -323,86 +522,16 @@ export function createD1ResearchQueryCatalogueEntries() {
       return heartbeatId.length > 0 && heartbeatId.length <= 128 &&
         values[1] === values[0] + '\uffff';
     }
-  }];
-}
-function assertDatabase(db) {
-  if (!db || typeof db.prepare !== 'function') throw new TypeError('Cloudflare D1 binding is required');
-}
-function compareResearchRecords(a, b) {
-  const createdAtA = String(a.createdAt ?? '');
-  const createdAtB = String(b.createdAt ?? '');
-  const createdAtOrder = createdAtB < createdAtA ? -1 : createdAtB > createdAtA ? 1 : 0;
-  if (createdAtOrder !== 0) return createdAtOrder;
-  const idA = String(a.id);
-  const idB = String(b.id);
-  return idB < idA ? -1 : idB > idA ? 1 : 0;
-}
-
-function decode(row) {
-  if (!row) return null;
-  try { return JSON.parse(row.payload_json); } catch { throw new Error('research-record-json-is-invalid'); }
-}
-
-export function createD1ResearchRepository(db, {
-  clock = () => new Date().toISOString(), queryCatalogue = null
-} = {}) {
-  assertDatabase(db);
-  const localQueryCatalogue = createD1QueryCatalogue(
-    createD1ResearchQueryCatalogueEntries()
-  );
-  const batchAdmitted = async specifications => {
-    const expectedIds = [
-      'research-finalization-record-upsert',
-      'research-finalization-schedule-upsert',
-      'research-finalization-source-cleanup',
-      'research-finalization-plan-cleanup'
-    ];
-    if (!Array.isArray(specifications) || specifications.length !== expectedIds.length ||
-        specifications.some((specification, index) => specification?.queryId !== expectedIds[index])) {
-      throw new Error('d1-research-finalization-batch-not-admitted');
-    }
-    const heartbeatId = specifications[0]?.values?.[3];
-    const sourcePrefix = 'discussion-source:' + heartbeatId + ':';
-    const planId = 'discussion-source-plan:' + heartbeatId;
-    if (typeof heartbeatId !== 'string' ||
-        specifications[2]?.values?.[0] !== sourcePrefix ||
-        specifications[2]?.values?.[1] !== sourcePrefix + String.fromCharCode(65535) ||
-        specifications[3]?.values?.[0] !== 'discussion-discovery-plan' ||
-        specifications[3]?.values?.[1] !== planId) {
-      throw new Error('d1-research-finalization-batch-identity-not-admitted');
-    }
-    if (typeof db.batchAdmitted === 'function') return db.batchAdmitted(specifications);
-    if (typeof db.batch !== 'function') throw new TypeError('D1 atomic batch support is required');
-    const catalogue = queryCatalogue ?? localQueryCatalogue;
-    const admitted = specifications.map(specification => ({
-      sql: catalogue.admit(specification.queryId, specification.values),
-      values: specification.values
-    }));
-    const statements = admitted.map(item => db.prepare(item.sql).bind(...item.values));
-    return db.batch(statements);
-  };
-  const prepareAdmitted = (queryId, ...values) => {
-    if (typeof db.prepareAdmitted === 'function') {
-      return db.prepareAdmitted(queryId, ...values);
-    }
-    const admittedSql = (queryCatalogue ?? localQueryCatalogue).admit(queryId, values);
-    return db.prepare(admittedSql).bind(...values);
-  };
-  const readResearchRecordById = async id => {
-    const result = await prepareAdmitted('research-record-by-id-read', id).all();
-    if (!Array.isArray(result?.results)) throw new Error('d1-bounded-first-result-unavailable');
-    return result.results[0] ?? null;
-  };
-  const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
-  const all = async (sql, ...values) => {
-    const result = await db.prepare(sql).bind(...values).all();
-    return result.results ?? [];
-  };
-  const firstBounded = async (sql, ...values) => {
-    const result = await db.prepare(sql).bind(...values).all();
-    if (!Array.isArray(result?.results)) throw new Error('d1-bounded-first-result-unavailable');
-    return result.results[0] ?? null;
-  };
+  }, {
+    id: 'research-discussion-discovery-context-with-candidates-read',
+    sql: RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITH_CANDIDATES_SQL,
+    validateBindings: values => values.length === 4 &&
+      values.every(value => Number.isInteger(value) && value >= 1 && value <= 2000)
+  }, {
+    id: 'research-discussion-discovery-context-without-candidates-read',const candidateResult = await prepareAdmitted('research-next-discussion-candidate-work-unit-read',
+        freshnessCutoffIso, limit, freshnessCutoffIso, INITIAL_DISCUSSION_PROMPT_VERSION,
+        nowIso, nowIso, nowIso, completedKeysJson, recentCommunityHistory.length > 0 ? 12 : 1).all();
+      const candidateRows = candidateResult.results ?? [];ql, ...values) => db.prepare(sql).bind(...values).run();
   // Keep the source-ID range on the primary key; do not wrap id in substr().
   async function assertDiscussionCheckpointCandidateWindow(prefix, upperBound) {
     const result = await prepareAdmitted(
@@ -440,30 +569,8 @@ export function createD1ResearchRepository(db, {
           if (compareResearchRecords(records[middle], nextRecord) <= 0) low = middle + 1;
           else high = middle;
         }
-        records.splice(low, 0, nextRecord);
-      }
-      const overflowed = records.length > cached.limit;
-      const bounded = records.slice(0, cached.limit);
-      // An incomplete top-N view cannot know which unseen older row should
-      // replace a cached row that leaves the filter or moves behind its cutoff.
-      if (!cached.complete && wasPresent && (!matches || movedOlder)) {
-        recordCache.delete(key);
-        continue;
-      }
-      recordCache.set(key, { ...cached, complete: cached.complete && !overflowed, records: bounded });
-    }
-  };
-  return Object.freeze({
-    // Discovery only needs IDs and a small set of fields from these histories.
-    // Aggregate compact projections in D1 instead of parsing thousands of full
-    // JSON records in the Worker on every stateless scheduled wake.
-    async listDiscussionDiscoveryContext({ limit = 2000, includeCandidates = true } = {}) {
-      const bounded = Math.max(0, Math.min(2000, Math.floor(Number(limit) || 0)));
-      if (bounded === 0) {
-        return { joinedDiscussionIds: [], conversations: [], mutedDiscussionIds: [], candidates: [] };
-      }
-      const row = await firstBounded(
-        `WITH joined_discussion_window AS (
+        recordsconst candidateResult = await prepareAdmitted('research-discussion-candidate-work-units-read', bounded).all();
+      const rows = candidateResult.results ?? [];
            SELECT id, created_at, subject_id
            FROM rusty_research_records
            WHERE kind = 'joined-discussion'
