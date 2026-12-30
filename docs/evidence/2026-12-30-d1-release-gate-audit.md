@@ -539,3 +539,9 @@ These are local Node measurements with deterministic stubs. They do not measure 
 ### Legacy usage-chain validation moved ahead of reservation aggregates — 2026-12-30T12:47:34Z UTC
 
 The shared daily usage-ledger aggregates also run inside `reserveUsage()`, not only in reporting/snapshot methods. Added `assertDailyUsageReservationWindow(day)` before the usage counter and reservation INSERT, so a legacy oversized/deep chain is rejected before any `json_each(chain_json)` expansion or reservation write. The MAX+1 preflight now reads at most 1,001 rows and returns only a 513-character prefix per chain; payloads above 512 characters fail closed, malformed JSON fails closed, and chains above three entries fail closed. Added regressions for a four-entry legacy chain on the reservation path and a 600-character chain payload. No production D1 call or migration occurred. Exact-head CI is required.
+
+## Final owner-approved schedule resolution — 2026-12-30T18:03:31.690Z UTC
+
+The historical :10/:40 Worker change recorded earlier in this file is superseded. Keep the natural Worker, durable Workflow, operation-mode scheduler, D1 governor, persisted slot normalisation, profile pacing, watchdog and guarded release policy on :15/:45 UTC. Keep the separate account-wide Insights poller on :10/:40 UTC. This preserves the five-minute poller lead and does not change production Cron.
+
+Candidate-only implementation and scope are recorded in `docs/evidence/2026-12-30-natural-worker-schedule-restoration-postchange.md`. The candidate remains draft/undeployed; exact-head validation and all existing D1 release gates remain required.
