@@ -273,10 +273,10 @@ test('high-volume discussion candidate selection uses the indexed freshness rang
       id, status: 'ready', score: 10000 + index, submolt: 'general',
       sourceCreatedAt: '2026-12-20T00:00:00.000Z',
       firstDiscoveredAt: '2026-12-20T00:00:00.000Z',
-      createdAt: freshCreatedAt, terminalSkip: false, draftQaAttemptCount: 0,
+      createdAt, terminalSkip: false, draftQaAttemptCount: 0,
       draftAttemptCount: 0, nextAttemptAt: null, skipUntil: null
     };
-    await insert.bind(id, 'discussion-candidate', 'moltbook', id, freshCreatedAt, freshCreatedAt,
+    await insert.bind(id, 'discussion-candidate', 'moltbook', id, createdAt, createdAt,
       JSON.stringify(payload)).run();
   }
   for (let index = 0; index < 1000; index += 1) {
@@ -285,10 +285,10 @@ test('high-volume discussion candidate selection uses the indexed freshness rang
       id, status: 'ready', score: index, submolt: 'general',
       sourceCreatedAt: '2026-12-29T20:00:00.000Z',
       firstDiscoveredAt: '2026-12-29T20:00:00.000Z',
-      createdAt, terminalSkip: false, draftQaAttemptCount: 0,
+      createdAt: freshCreatedAt, terminalSkip: false, draftQaAttemptCount: 0,
       draftAttemptCount: 0, nextAttemptAt: null, skipUntil: null
     };
-    await insert.bind(id, 'discussion-candidate', 'moltbook', id, createdAt, createdAt,
+    await insert.bind(id, 'discussion-candidate', 'moltbook', id, freshCreatedAt, freshCreatedAt,
       JSON.stringify(payload)).run();
   }
   for (let index = 0; index < 1000; index += 1) {
