@@ -1680,7 +1680,8 @@ test('a failed challenge fails the heartbeat even when another comment is public
   });
   assert.equal(report.outcome, 'FAIL');
   assert.equal(report.counts.commentsVisible, 1);
-  assert.equal(report.counts.commentsConfirmed, 1);
+  assert.equal(report.counts.commentsConfirmed, 0);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
 });
 
 
