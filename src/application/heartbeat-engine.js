@@ -580,9 +580,10 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
     : commentAction
       ? commentListingConfirmed || exactRenderedCommentVisible
       : readback?.visible === true;
+  const requiresGreenBadge = intent.kind === 'post' || commentAction;
   const publicReadback = definitiveNoPublicResult ? 'not-visible'
     : readback?.available === true && readback?.visible === true && publicVisibilityConfirmed
-      ? 'visible'
+      ? (requiresGreenBadge && !verified ? 'visible-unverified' : 'visible')
       : readback?.available === false ||
           (readback?.available === true && readback?.visible === true && !publicVisibilityConfirmed)
         ? 'unavailable' : 'not-visible';
