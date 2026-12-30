@@ -263,8 +263,10 @@ export function evaluateD1StepBudget({
       rowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsWritten
     },
     finalization: {
-      rowsRead: D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead,
-      rowsWritten: D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten
+      rowsRead: D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead -
+        D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve,
+      rowsWritten: D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten -
+        D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve
     },
     settlement: {
       rowsRead: D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve,
@@ -276,8 +278,14 @@ export function evaluateD1StepBudget({
 
   const currentWorkRead = Math.max(0, usageSnapshot.rowsRead - preflightUsage.rowsRead);
   const currentWorkWrite = Math.max(0, usageSnapshot.rowsWritten - preflightUsage.rowsWritten);
-  const projectedRowsRead = reservation.estimatedRowsRead + currentWorkRead + bound.rowsRead;
-  const projectedRowsWritten = reservation.estimatedRowsWritten + currentWorkWrite + bound.rowsWritten;
+  const finalizationTailRead = ['initialization', 'work-unit'].includes(stepClass)
+    ? D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead : 0;
+  const finalizationTailWrite = ['initialization', 'work-unit'].includes(stepClass)
+    ? D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten : 0;
+  const projectedRowsRead = reservation.estimatedRowsRead + currentWorkRead +
+    bound.rowsRead + finalizationTailRead;
+  const projectedRowsWritten = reservation.estimatedRowsWritten + currentWorkWrite +
+    bound.rowsWritten + finalizationTailWrite;
   const safeRowsRead = D1_DAILY_GOVERNOR_LIMITS.providerRowsRead -
     D1_DAILY_GOVERNOR_LIMITS.providerGuardRowsReadReserve;
   const safeRowsWritten = D1_DAILY_GOVERNOR_LIMITS.providerRowsWritten -
