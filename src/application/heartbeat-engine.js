@@ -708,7 +708,7 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
       ? 'public-action-not-sent-requires-new-intent'
       : resolution.reason;
     updated = transitionJob(running, 'held', { reason });
-  } else if (outcomeSaved && publicReadback === 'visible-unverified') {
+  } else if (publicReadback === 'visible-unverified') {
     // The public write is known to have landed, but without the rendered green
     // badge it is quarantined permanently and must never be resubmitted.
     updated = transitionJob(running, 'held', { reason: resolution.reason });
