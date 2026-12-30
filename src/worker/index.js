@@ -151,6 +151,12 @@ export async function readOperationModePreflight({ env, now = Date.now(), schedu
       };
     }
     if (env?.RUSTY_D1_DAILY_GOVERNOR_REQUIRED !== 'true') return null;
+    if (env?.RUSTY_WORKFLOW_REQUIRED === 'true' &&
+        (!env?.RUSTY_RESEARCH_WORKFLOW ||
+         typeof env.RUSTY_RESEARCH_WORKFLOW.create !== 'function' ||
+         typeof env.RUSTY_RESEARCH_WORKFLOW.get !== 'function')) {
+      return unavailablePreflight('workflow-binding-unavailable');
+    }
     const scheduledMs = typeof scheduledTime === 'number' ? scheduledTime : Date.parse(scheduledTime ?? '');
     if (!Number.isFinite(scheduledMs)) {
       throw new D1DailyGovernorError('d1-governor-slot-invalid', 'The natural heartbeat time is missing from D1 preflight.');
