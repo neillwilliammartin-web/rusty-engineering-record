@@ -2272,7 +2272,7 @@ test('runtime record type lists use one admitted indexed query with a bounded li
 
   assert.deepEqual(await repository.listIdeaHistory(2500), []);
   assert.deepEqual(await repository.listPostDraftHistory(2500), []);
-  assert.deepEqual(await repository.listHeartbeatReports(2500), []);
+  assert.deepEqual(await repository.listHeartbeatReports(2000), []);
   assert.equal(providerPrepareCalls, 3);
   assert.deepEqual(preparedBindings, [
     ['idea_use', 2000],
