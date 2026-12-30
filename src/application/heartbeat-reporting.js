@@ -1747,7 +1747,7 @@ export function buildHeartbeatReport({
     .map(event => ({
       at: event.at,
       description: cleanLine(event.description) ??
-        'A public action is visible on Moltbook; green-badge metadata is separate.',
+        'A public action is visible but lacks the required green Verified badge; the action remains quarantined.',
       actionKind: cleanLine(event.details?.actionKind),
       actionId: cleanLine(event.details?.actionId),
       publicReadbackStatus: cleanLine(event.details?.publicReadbackStatus),
