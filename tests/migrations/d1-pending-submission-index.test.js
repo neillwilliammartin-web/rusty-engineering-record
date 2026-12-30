@@ -50,3 +50,10 @@ test('migration 0011 makes pending public-action candidates use an ordered parti
   assert.ok(plan.some(row => String(row.detail).includes('idx_rusty_runtime_pending_action_submissions')));
   db.close();
 });
+
+test('guarded D1 migration workflow uses live GitHub context and secret expressions', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/apply-reviewed-rusty-d1-0011.yml', import.meta.url), 'utf8');
+  assert.doesNotMatch(workflow, /\\\\\$\\{\\{/u);
+  assert.match(workflow, /ref:\\s*\\$\\{\\{\\s*github\\.sha\\s*\\}\\}/u);
+  assert.match(workflow, /CLOUDFLARE_API_TOKEN:\\s*\\$\\{\\{\\s*secrets\\.CLOUDFLARE_API_TOKEN\\s*\\}\\}/u);
+});
