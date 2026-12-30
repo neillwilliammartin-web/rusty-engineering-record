@@ -1,3 +1,14 @@
+## 2026-12-30T13:42:49.935Z UTC — daily reservation batch catalogue slice implemented
+
+- Added four fixed SQL catalogue entries for daily usage and AI invocation counter initialisation/increment.
+- Wired the trusted catalogue inside standard heartbeat runtime construction; daily reservation now uses atomic `batchAdmitted()`, preserving two-statement/four-statement order, bindings and result interpretation.
+- Tightened UTC-day binding validation after review.
+- Updated SQLite repository test fixture to use the same metered admitted-batch wrapper.
+- Pre-change review: `docs/evidence/2026-12-30-d1-daily-reservation-batch-prechange.md`.
+- Post-change evidence: `docs/evidence/2026-12-30-d1-daily-reservation-batch-postchange.md` (commit `621ce71253b26d685f1d548a338e2426f0644393`).
+- Exact-head CI is not visible yet (workflow-run lookup empty); this slice is not test-verified. No production action.
+- Next: wait for exact-head CI; inspect results/failures. Then migrate another small group of heartbeat repository queries, preserving helper SQL/bind semantics. Do not enable default-deny until every runtime D1 callsite has been migrated and audited.
+
 ## 2026-12-30T13:40:58.645Z UTC — heartbeat repository catalogue boundary rechecked
 
 - Exact-head workflows: first-pass writing passed; source CI, fast feedback and offline CPU profile in progress; Cron watchdog pending/in progress. New catalogue code is not yet CI-verified.
