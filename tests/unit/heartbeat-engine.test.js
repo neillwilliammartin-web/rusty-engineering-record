@@ -4173,7 +4173,7 @@ test('a public action finishing beyond the logical heartbeat deadline skips furt
 
 test('research uses live finish time when a scheduled task becomes due during public work', async () => {
   const start = '2026-12-11T23:15:47.000Z';
-  const finished = '2026-12-11T23:11:27.000Z';
+  const finished = '2026-12-11T23:16:27.000Z';
   const h = createHarness({ now: start, visibleIds: ['research-due-after-submit'] });
   const submit = h.ports.platform.submit.bind(h.ports.platform);
   h.ports.platform.submit = async action => {
@@ -4201,7 +4201,7 @@ test('research uses live finish time when a scheduled task becomes due during pu
 });
 
 test('a new scheduled wake on an active heartbeat checks inbox and runs the other research profile once', async () => {
-  const now = '2026-12-11T03:15:00.000Z';
+  const now = '2026-12-11T03:45:00.000Z';
   const h = createHarness({ now });
   let inboxReads = 0;
   const profiles = [];
@@ -4220,7 +4220,7 @@ test('a new scheduled wake on an active heartbeat checks inbox and runs the othe
     wakeSlot: now,
     workProfile: 'b',
     researchProfilesCompleted: ['a'],
-    notificationSyncSummary: { available: true, wakeSlot: '2026-12-11T03:15:00.000Z' },
+    notificationSyncSummary: { available: true, wakeSlot: '2026-12-11T03:45:00.000Z' },
     jobs: [],
     heartbeatState: h.heartbeatState
   }, h.ports);
