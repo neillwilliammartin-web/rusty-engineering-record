@@ -1858,7 +1858,7 @@ test('community budget snapshots use the existing day/bucket/status index and ig
     '2026-12-07','2026-12-07','2026-12-07','2026-12-07','2026-12-07','2026-12-07'
   );
   const exactStatusSeeks = plan.filter(row =>
-    /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \\(day_utc=\\? AND bucket=\\? AND status=\\?\\)/u.test(row.detail)
+    /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \(day_utc=\? AND bucket=\? AND status=\?\)/u.test(row.detail)
   );
   assert.equal(exactStatusSeeks.length, 6, plan.map(row => row.detail).join('\\n'));
 });
@@ -1881,7 +1881,7 @@ test('shared comment snapshot uses the existing day/bucket/status index', async 
     '2026-12-07','2026-12-07','2026-12-07','2026-12-07'
   );
   const exactStatusSeeks = plan.filter(row =>
-    /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \\(day_utc=\\? AND bucket=\\? AND status=\\?\\)/u.test(row.detail)
+    /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \(day_utc=\? AND bucket=\? AND status=\?\)/u.test(row.detail)
   );
   assert.equal(exactStatusSeeks.length, 3, plan.map(row => row.detail).join('\\n'));
 });
