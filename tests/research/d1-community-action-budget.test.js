@@ -36,6 +36,25 @@ test('community reservation window catalogue rejects invalid bindings before pro
     () => metered.prepareAdmitted('community-reconciliation-read', JSON.stringify(['ok', 7])),
     /bindings-not-admitted/
   );
+  assert.throws(
+    () => metered.prepareAdmitted('community-mark-uncertain', 'not-a-time', 'key-1'),
+    /bindings-not-admitted/
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('community-reconciliation-update',
+      JSON.stringify(['ok']), JSON.stringify([]), 'not-a-time',
+      JSON.stringify([]), 'not-a-time', JSON.stringify(['ok']), JSON.stringify([])),
+    /bindings-not-admitted/
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('community-settle', '2026-12-30T00:00:00.000Z',
+      '2026-12-30T00:00:01.000Z', 'key-1'),
+    /bindings-not-admitted/
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('community-release', 'not-a-time', 'key-1'),
+    /bindings-not-admitted/
+  );
   assert.equal(providerPrepareCalls, 0, 'invalid query bindings must be denied before provider prepare');
   metered.prepareAdmitted('community-reservation-window-read', '2026-12-30', 'ordinary_comment', 51);
   metered.prepareAdmitted('community-budget-snapshot-read', '2026-12-30', '2026-12-30');
