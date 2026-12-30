@@ -248,3 +248,15 @@ The first CI pass exposed test coupling: two existing generic daily-reservation 
 ### Counter seed-read optimisation — 2026-12-30T11:59:48Z UTC
 
 Review found that the first draft's `INSERT OR IGNORE` counter initialisers still evaluated their bounded historical-count subqueries on every reservation attempt, even after the counter row existed. Added an explicit primary-key `NOT EXISTS` check around each seed query, so the 1,001-row generic usage scan and 180-row AI scan happen only once per UTC day. The per-invocation path thereafter performs only the atomic counter update. Regression tests are being rerun on the new exact head.
+
+## Durable AI invocation ceiling implementation — 2026-12-30T12:01:28Z UTC
+
+Implemented the independent daily AI invocation ceiling in `src/persistence/d1-heartbeat-repository.js`, using shared constant `AI_DAILY_INVOCATION_LIMIT=179` in `src/domain/ai-invocation-limits.js`. The value is tied by a regression test to the sum of every configured `AI_DAILY_WORKLOAD.calls` lane.
+
+- Every `reserveUsage` call for an `ai*` bucket atomically increments the separate UTC-day AI counter in the same D1 batch as the general daily reservation counter, before returning to the provider-call path.
+- The AI counter seeds from a bounded 180-row sentinel of historical same-day AI reservations and fails closed at 179. Settlement, release and zero-neuron settlement never decrement it.
+- Offline regression: 200 concurrent AI reservation attempts produce exactly 179 allowed and 21 denied; zero-settling every allowed reservation does not permit another invocation.
+- General daily reservation counter tests use a separate non-AI test bucket, keeping its 1,000/day history ceiling independent of the AI invocation ceiling.
+- First validation attempt exposed a duplicate import and earlier fixture coupling; both were corrected. Exact-head source CI and offline CPU profile were re-triggered for candidate SHA `959e09c9a3a8b3b103ee8b8226912bf697a1533f`; results pending at this audit timestamp.
+
+The cap is deliberately conservative: it counts AI reservations before provider invocation, so an invocation that is later rejected by a neuron budget may still consume one daily invocation slot. No provider call, live D1 operation or production change was performed.
