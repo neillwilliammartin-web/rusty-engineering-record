@@ -3032,7 +3032,7 @@ test('after its reserved notification reply, the same heartbeat can serve discus
 });
 
 test('a recent community comment never delays a due original post', async () => {
-  const now = '2026-12-09T09:15:00.000Z';
+  const now = '2026-12-09T09:10:00.000Z';
   const h = createHarness({ now, visibleIds: ['post-due-after-community-comment'] });
   h.heartbeatState.lastPublicWriteAt = '2026-12-09T09:06:00.000Z';
   h.heartbeatState.lastPostAttemptAt = null;
