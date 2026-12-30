@@ -2796,8 +2796,8 @@ test('report exposes notification warning text and exact deferred worker reasons
     at: '2026-12-20T15:45:52.000Z',
     description: 'Notification check warning: A reply draft was rejected (notification-reply-incomplete-or-too-long) and recorded.'
   }]);
-  assert.equal(report.heldPublicActions.length, 1,
-    'a visible post without the green badge remains quarantined and held');
+  assert.equal(report.heldPublicActions.length, 0,
+    'a visible post without the green badge appears in the separate quarantine section');
   assert.deepEqual(report.visibleButUnverifiedActions, [{
     at: '2026-12-20T14:46:08.000Z',
     description: 'Public post action scheduled-post:2026-12-20:interesting-discovery is publicly visible; green-badge metadata is not confirmed.',
@@ -2813,7 +2813,7 @@ test('report exposes notification warning text and exact deferred worker reasons
   assert.match(formatted, /NOTIFICATION CHECK WARNINGS[\s\S]*notification-reply-incomplete-or-too-long/u);
   const heldSection = formatted.split('PUBLIC ACTIONS HELD FOR VERIFICATION')[1]
     ?.split('PUBLIC ACTIONS VISIBLE — VERIFIED BADGE REQUIRED')[0] ?? '';
-  assert.match(heldSection, /visible-unverified/u);
+  assert.doesNotMatch(heldSection, /visible-unverified/u);
 });
 
 test('notification route diagnostics show platform hints, saved backlog and cursor state', () => {
