@@ -161,3 +161,31 @@ test('durable D1 step wrapper supports both Cloudflare step.do call signatures',
     { name: 'three-args', options }
   ]);
 });
+
+
+test('durable D1 step wrapper forwards RPC methods without calling bind', async () => {
+  const sleeps = [];
+  const rpcSleep = new Proxy(async (...args) => { sleeps.push(args); }, {
+    get(target, property, receiver) {
+      if (property === 'bind') {
+        throw new Error('RPC receiver does not implement the method "bind".');
+      }
+      return Reflect.get(target, property, receiver);
+    }
+  });
+  const step = {
+    async do(...args) {
+      const callback = args.at(-1);
+      return callback();
+    },
+    sleep: rpcSleep
+  };
+  const stepMeter = createD1UsageMeter();
+  const heartbeatMeter = createD1UsageMeter();
+  const wrapped = createD1MeteredWorkflowStep(step, stepMeter, heartbeatMeter);
+
+  assert.equal(await wrapped.do('rpc-safe-step', async () => 'completed'), 'completed');
+  await wrapped.sleep('minimum-gap', '21 seconds');
+
+  assert.deepEqual(sleeps, [['minimum-gap', '21 seconds']]);
+});
