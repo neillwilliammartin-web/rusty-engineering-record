@@ -51,3 +51,8 @@ The preceding source-recheck note was based on a stale file response and incorre
 This guard is present in current source and test blobs `9e6c3a3494b46862a6e1b8fa772e8dad56a9f980` and `eb3edf6700200de5f67c46aa3cbbc130599b288a`. The prior note is retained as an audit trail of the stale-read mistake, not as a current blocker.
 
 The separate community active-status index/migration prerequisite and universal D1 pre-execution SQL cost guard remain unresolved. No source change was needed for this correction.
+
+
+## Community-admission overflow regression — 2026-12-30T05:44:52Z UTC
+
+The separate `createD1CommunityActionBudgetRepository()` path also performs the shared comment `json_each(chain_json)` admission aggregate. It now runs the same indexed 1,001-row usage-history sentinel before that SQL. Added a regression that seeds 1,001 released usage rows, attempts an ordinary community comment reservation, expects the overflow error and confirms no community reservation is inserted. Test commit: `412882ef7f512933fb1f994838451b3966bb564e`. Exact-head CI remains required.
