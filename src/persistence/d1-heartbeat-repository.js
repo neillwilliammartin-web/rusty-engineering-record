@@ -1263,7 +1263,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             ? clone(latestOutcome.publicReadbackEvidence) : null,
           outcomeRecorded:!!outcome
         };
-      });
+      }).sort((left, right) =>
+        left.intentCreatedAt.localeCompare(right.intentCreatedAt) ||
+        left.actionId.localeCompare(right.actionId)
+      );
       const unresolvedActions=actions.filter((item)=>{
         const resolutionState=item.resolution?.state;
         if(['visible','not-visible'].includes(resolutionState)) return false;
