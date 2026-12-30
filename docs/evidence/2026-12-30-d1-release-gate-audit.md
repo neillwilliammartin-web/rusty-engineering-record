@@ -434,3 +434,9 @@ The latest job-list implementation uses the already-deployed `idx_rusty_runtime_
 Removed the redundant proposed migration 0013 and its migration test from supporting PR #1633. The D1 fixtures no longer create that unapplied index. PR #1633 now contains only migration 0012 for research/learning ordering.
 
 **Remaining production check:** the current live D1 job-row count has not been read because no fresh live Cloudflare authorisation was given. Before deployment, a separately authorised read-only count must confirm at most 2,000 job rows; otherwise the new readers will correctly fail closed until history is safely compacted or the cap is redesigned. No live D1 call was made.
+
+### Job-history bound raised to cover observed fixture and retained history — 2026-12-30T12:22:15Z UTC
+
+The new deployed-index-only job selector correctly failed closed when its total job-history window exceeded 2,000, but the existing mixed-state regression deliberately contains 2,500 completed historical jobs plus active work. A 2,000-row cap therefore rejected a valid retained-history scenario before the query-plan test could exercise its intended due-job ordering.
+
+Raised the finite job-history ceiling to 5,000 and updated the overflow regression to insert 5,001 rows. Both the precheck and CTE still use the already-deployed `idx_rusty_runtime_jobs_priority_due` index and a literal MAX+1 sentinel; any history above 5,000 still fails closed before filtering or selecting due work. This adds a bounded 5,001-row upper ceiling per scan, not an unbounded fallback. No migration or production change was performed.
