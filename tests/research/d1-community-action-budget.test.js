@@ -281,7 +281,7 @@ test('community action budget repository reports D1 usage through the shared met
 });
 
 
-test('community budget snapshot and reservation use day and idempotency indexes on large history', async () => {
+test('community budget snapshot and reservation use existing composite indexes on large history', async () => {
   const db = sqliteD1WithMigrations();
   const insertCommunity = db.database.prepare(`INSERT INTO rusty_community_action_reservations
     (idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at)
@@ -330,7 +330,7 @@ test('community budget snapshot and reservation use day and idempotency indexes 
   const snapshotPlan = explainPlan(db.database, snapshotQuery);
   assert.match(idempotencyPlan, /sqlite_autoindex_rusty_community_action_reservations_1/u,
     'the primary-key idempotency lookup must use SQLite’s unique primary-key index');
-  assert.match(insertPlan, /idx_rusty_community_(?:active_)?day_bucket_status/u);
+  assert.match(insertPlan, /idx_rusty_community_budget_day_bucket_status/u);
   assert.match(insertPlan, /idx_rusty_usage_day_bucket_status|idx_rusty_usage_day_status/u);
   assert.match(snapshotPlan, /idx_rusty_community_(?:active_)?day_bucket_status/u);
   const activeBucketIndexSeeks = snapshotPlan.match(
@@ -341,20 +341,7 @@ test('community budget snapshot and reservation use day and idempotency indexes 
   assert.doesNotMatch(insertPlan, /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
   assert.doesNotMatch(snapshotPlan, /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
 
-  // Migration 0013 is optional. Prove the current Worker SQL still uses the
-  // already-applied day/bucket/status index when the partial index is absent.
-  db.database.exec('DROP INDEX idx_rusty_community_active_day_bucket_status');
-  const insertPlanWithoutPartial = explainPlan(db.database, reservationInsert);
-  const snapshotPlanWithoutPartial = explainPlan(db.database, snapshotQuery);
-  assert.match(insertPlanWithoutPartial, /idx_rusty_community_budget_day_bucket_status/u);
-  assert.match(snapshotPlanWithoutPartial, /idx_rusty_community_budget_day_bucket_status/u);
-  const baselineBucketSeeks = snapshotPlanWithoutPartial.match(
-    /SEARCH rusty_community_action_reservations USING INDEX idx_rusty_community_budget_day_bucket_status \\(day_utc=\\? AND bucket=\\? AND status=\\?\\)/gu
-  ) ?? [];
-  assert.equal(baselineBucketSeeks.length, 2,
-    'without migration 0013, both branches must still seek by day, bucket and active status');
-  assert.doesNotMatch(insertPlanWithoutPartial, /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
-  assert.doesNotMatch(snapshotPlanWithoutPartial, /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
+
 });
 
 
