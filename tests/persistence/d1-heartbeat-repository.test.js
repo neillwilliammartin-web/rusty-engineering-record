@@ -2393,6 +2393,44 @@ test('job candidate sentinel is admitted before provider prepare with its fixed 
   assert.deepEqual(prepared[0].values, [5001]);
 });
 
+test('stale recovery query catalogue rejects malformed owner arrays before provider prepare', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not run for invalid stale-recovery bindings');
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const timestamp = '2026-12-30T18:00:00.000Z';
+  const tooManyIds = JSON.stringify(Array.from({ length: 2001 }, (_, index) => 'job-' + index));
+  const rejected = [
+    () => metered.prepareAdmitted('heartbeat-stale-running-jobs-read', 'unexpected'),
+    () => metered.prepareAdmitted('heartbeat-stale-usage-reservation-candidates-read', 'unexpected'),
+    () => metered.prepareAdmitted('heartbeat-stale-community-reservation-candidates-read', 'unexpected'),
+    () => metered.prepareAdmitted(
+      'heartbeat-stale-action-intent-owners-read', '{bad-json', timestamp, '[]', '[]', timestamp
+    ),
+    () => metered.prepareAdmitted(
+      'heartbeat-stale-action-intent-owners-read', tooManyIds, timestamp, '[]', '[]', timestamp
+    ),
+    () => metered.prepareAdmitted(
+      'heartbeat-stale-action-intent-owners-read',
+      JSON.stringify(['bad\\u0000id']), timestamp, '[]', '[]', timestamp
+    ),
+    () => metered.prepareAdmitted(
+      'heartbeat-stale-action-intent-owners-read', '[]', 'not-a-timestamp', '[]', '[]', timestamp
+    )
+  ];
+  for (const attempt of rejected) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'all invalid stale-recovery query shapes must be denied before provider prepare');
+});
+
 test('runtime record type lists use one admitted indexed query with a bounded limit', async () => {
   const { repository, db } = fixture();
   const originalPrepare = db.prepare.bind(db);
