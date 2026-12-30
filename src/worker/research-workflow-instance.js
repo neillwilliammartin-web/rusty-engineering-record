@@ -7,9 +7,8 @@ import {
   safeErrorSourceFrameFromError
 } from '../application/heartbeat-reporting.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
-import { createD1UsageMeter } from '../persistence/d1-usage-meter.js';
+import { createD1UsageMeter, createMeteredD1Database } from '../persistence/d1-usage-meter.js';
 import { createD1DailyGovernor, d1GovernorSlotIndex } from '../persistence/d1-daily-governor.js';
-import { createMeteredD1Database } from '../persistence/d1-usage-meter.js';
 import { createD1MeteredWorkflowStep } from './d1-metered-workflow-step.js';
 import { mergeWorkflowPublicActionHeartbeatState } from '../domain/workflow-heartbeat-state.js';
 import {

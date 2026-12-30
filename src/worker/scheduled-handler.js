@@ -854,7 +854,7 @@ export function createScheduledHandler({
         ran: false, action: 'wait-for-d1-governor', operationMode: 'online',
         heartbeatStatus: 'held', status: 'held', publicWrites: 0,
         reason: 'd1-governor-reservation-not-confirmed',
-        errorCode: 'RST-RES-005',
+        errorCode: 'RST-RES-006',
         errorDescription: 'Rusty is protecting the daily free database allowance because a safe reservation could not be confirmed. He will try again at the next heartbeat.',
         errorCategory: 'resource', severity: 'warning', retryable: true,
         preflight: true, d1Usage: preflightD1UsageMeter.snapshot(),

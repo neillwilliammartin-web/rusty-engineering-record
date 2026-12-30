@@ -171,7 +171,7 @@ export async function readOperationModePreflight({ env, now = Date.now(), schedu
           status: 'held',
           publicWrites: 0,
           reason,
-          errorCode: 'RST-RES-005',
+          errorCode: 'RST-RES-006',
           errorDescription: 'Rusty is protecting the daily free database allowance because the account-wide usage check is missing, stale or over its working limit. He will try again at the next heartbeat.',
           errorCategory: 'resource',
           severity: 'warning',

@@ -33,6 +33,7 @@ export const ERROR_CODE_CATALOGUE = Object.freeze({
   // owner-facing descriptions here as well as the source-code aliases above.
   'RST-RES-001': { errorCode: 'RST-RES-001', errorDescription: "Rusty has used all of today's free database reads. He will come back after midnight.", errorCategory: 'resource', severity: 'warning', retryable: false, nextStep: 'Rusty will wait until the daily allowance resets.' },
   'RST-RES-004': { errorCode: 'RST-RES-004', errorDescription: "Rusty has used all of today's free database saves. This wake has stopped; Rusty remains online.", errorCategory: 'resource', severity: 'warning', retryable: false, nextStep: 'Rusty will wait until the daily allowance resets.' },
+  'RST-RES-006': { errorCode: 'RST-RES-006', errorDescription: "Rusty has paused this heartbeat to protect the daily free database allowance. He will check again at the next heartbeat.", errorCategory: 'resource', severity: 'warning', retryable: true, nextStep: 'Rusty will check the account-wide allowance again at his next heartbeat.' },
   'RST-RUN-004': { errorCode: 'RST-RUN-004', errorDescription: 'Rusty could not finish this research task.', errorCategory: 'runtime', severity: 'error', retryable: false },
   'RST-RUN-005': { errorCode: 'RST-RUN-005', errorDescription: 'Rusty could not check whether it was safe to start this work.', errorCategory: 'runtime', severity: 'warning', retryable: true },
   'RST-PUB-002': { errorCode: 'RST-PUB-002', errorDescription: 'Rusty could not check his public profile.', errorCategory: 'public-readback', severity: 'warning', retryable: true },
@@ -57,7 +58,7 @@ const CANONICAL_ERROR_CODES = new Set([
   ...Object.values(ERROR_CODE_CATALOGUE).map((entry) => entry.errorCode),
   // Stable classifications emitted directly by the resource/preflight/reporting
   // boundaries rather than mapped from a raw provider source code.
-  'RST-RES-001', 'RST-RES-004', 'RST-RUN-004', 'RST-RUN-005',
+  'RST-RES-001', 'RST-RES-004', 'RST-RES-006', 'RST-RUN-004', 'RST-RUN-005',
   'RST-PUB-002', 'RST-PLAT-001', 'RST-UNK-001',
   // Safe, stable upstream HTTP codes retained for owner diagnostics.
   'FORBIDDEN'

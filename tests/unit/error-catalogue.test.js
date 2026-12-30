@@ -53,6 +53,7 @@ test('canonical direct resource and unknown codes retain their own owner-facing 
   const cases = [
     ['RST-RES-001', 'resource'],
     ['RST-RES-004', 'resource'],
+    ['RST-RES-006', 'resource'],
     ['RST-RUN-004', 'runtime'],
     ['RST-RUN-005', 'runtime'],
     ['RST-PUB-002', 'public-readback'],
