@@ -752,7 +752,7 @@ test('safe-work-pending keeps the logical heartbeat open so another bounded step
   });
 
   assert.equal(result.ran, true);
-  assert.equal(store.state.activeLogicalHeartbeat.id, 'rusty-online-20261209174500000');
+  assert.equal(store.state.activeLogicalHeartbeat.id, 'rusty-online-20261209171500000');
   assert.equal(store.state.lastLogicalHeartbeat, null);
   assert.deepEqual(store.state.activeLogicalHeartbeat.completedResearchProfiles, ['a']);
 });
@@ -855,7 +855,7 @@ test('A and B research profiles run in separate logical heartbeats on :15 and :4
 
 
 test('held notification completion preserves the profile outcome and refreshes its stored report', async () => {
-  const heartbeatId = 'rusty-online-20261211044500000';
+  const heartbeatId = 'rusty-online-20261211041500000';
   const store = repository(createOperationModeState(), [{
     heartbeatId, startedAt: '2026-12-11T04:15:00.000Z',
     updatedAt: '2026-12-11T04:15:10.000Z',
@@ -880,7 +880,7 @@ test('held notification completion preserves the profile outcome and refreshes i
     })
   });
   assert.equal(result.ran, true);
-  assert.equal(store.state.activeLogicalHeartbeat.id, 'rusty-online-20261211044500000',
+  assert.equal(store.state.activeLogicalHeartbeat.id, 'rusty-online-20261211041500000',
     'a held notification must not close the logical heartbeat before the next profile wake');
   assert.deepEqual(store.state.activeLogicalHeartbeat.completedResearchProfiles, ['a']);
   assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].status, 'completed-with-warnings');
