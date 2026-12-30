@@ -43,6 +43,26 @@ export function createD1CommunityActionBudgetRepository(db) {
   const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
   const maxDailyUsageReservationAttempts = 1000;
   let verifiedUsageReservationDay = null;
+  const verifiedCommunityReservationWindows = new Set();
+  async function assertCommunityReservationWindow(dayUtc, bucket) {
+    const key = `${dayUtc}:${bucket}`;
+    if (verifiedCommunityReservationWindows.has(key)) return;
+    const dailyLimit = COMMUNITY_ACTION_LIMITS[bucket];
+    const candidates = await db.prepare(
+      `SELECT idempotency_key FROM rusty_community_action_reservations
+       INDEXED BY idx_rusty_community_budget_day_bucket_status
+       WHERE day_utc = ? AND bucket = ?
+         AND status IN ('settled','pending','uncertain')
+       LIMIT ?`
+    ).bind(dayUtc, bucket, dailyLimit + 1).all();
+    if ((candidates.results ?? []).length > dailyLimit) {
+      throw new Error(`community-action-${bucket}-history-overflow`);
+    }
+    // The conditional INSERT below enforces the same daily limit atomically.
+    // Once a day's current active set is proven within bounds, later writers
+    // using that INSERT cannot grow it beyond the limit.
+    verifiedCommunityReservationWindows.add(key);
+  }
   async function assertDailyUsageReservationWindow(dayUtc) {
     if (verifiedUsageReservationDay === dayUtc) return;
     const candidates = await db.prepare(
@@ -75,6 +95,7 @@ export function createD1CommunityActionBudgetRepository(db) {
       // The shared comment admission SQL expands every same-day usage chain.
       // Check the indexed MAX+1 window first; the monotonic reservation counter
       // prevents this day from growing beyond 1,000 after a successful check.
+      await assertCommunityReservationWindow(request.dayUtc, request.bucket);
       if (request.bucket === 'ordinary_comment') {
         await assertDailyUsageReservationWindow(request.dayUtc);
       }
