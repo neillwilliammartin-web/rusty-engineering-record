@@ -22,3 +22,12 @@
 - Existing high-volume query-plan test still verifies the composite index, and the Profile B limit assertion remains 24.
 - All six workflows passed at `dc9c0f5683092227643312c36ab5cb9527f45017`. Full offline suite: 2,799 passed, zero failed. Targeted research/coordinator regressions: 196 passed, zero failed.
 - No production D1 reads/writes/migrations, Worker deployment, Workflow dispatch or public Moltbook actions were performed.
+
+
+## Resumable Profile B candidate scan — 2026-12-30T23:59:04.687Z UTC
+
+- Completed-key exclusion before the 24-row source limit remains in the one-shot fallback query.
+- Added a dedicated Profile B cursor for the cases where other ineligible records fill a 24-row page. It reads raw source pages of at most 24 using the existing kind/created index, applies the shared candidate eligibility and community-ranking policy, and advances only when the current page has no eligible candidate.
+- A single invocation scans at most four pages (96 returned source rows). It yields and resumes on the next natural Workflow wake if older pages remain. Completed keys, recent community history, freshness and prompt version are part of the scan definition. Candidate generation changes invalidate the scan; future retry times reopen a completed scan.
+- Pending candidate scans outrank due conversations and RSS for Profile B, while leaving the three external fresh-thread-read cap and seven protected discovery requests unchanged.
+- Exact-head validation at `bf0a69da0499ca3d0c952e7e7900c9760bf39c50`: all six workflows passed; full suite 2,807/2,807. No production migration/deployment or public action.

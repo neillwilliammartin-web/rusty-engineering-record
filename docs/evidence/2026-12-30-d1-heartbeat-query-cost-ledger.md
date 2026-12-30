@@ -65,3 +65,10 @@ The heartbeat repository contains 57 SQL catalogue statements. The initial inven
 - Provider-reported window counters: **3,652,747 rows read**, **21,437 rows written**, one database with usage, 20 poller calls today, `snapshotRegression=false`. The production `main` snapshot is still `unverified` and has no completeness watermark.
 - Applying the candidate conservative estimator (30-minute tail; maximum of fixed historical and current-day-average rates; 2× multiplier) yields a read tail allowance of **616,164** and write tail allowance of **942**, for estimated totals **4,268,911 reads** and **22,379 writes**.
 - Estimated reads exceed the 3.75m working ceiling by **518,911** but remain below the 5m hard ceiling. Estimated writes remain below the 75k working ceiling. Keep new D1 spending closed. This projection is not provider-verified and does not block a code-only release with no production D1 usage.
+
+
+## Profile B candidate cursor — 2026-12-30T23:59:04.687Z UTC
+
+- Profile B now has a separate resumable candidate scan. Each source query remains capped at 24 and keyset-paged on the existing kind/created index. A single invocation scans at most four pages (96 returned rows) before yielding; up to 50 completed candidate IDs may be stepped past in the same scan. Plan conservatively for 146 candidate index entries examined, plus cursor/generation metadata reads and writes. This is not a measured provider billing figure.
+- Candidate scans use the existing candidate-history generation trigger. The scan definition also fences recent community history, completed candidate keys, freshness and prompt version. A pending scan holds the Profile B research lane before conversation/RSS; it does not consume an external Moltbook thread read.
+- The 24-row per-query limit remains unchanged. Candidate migration 0010 is still unapplied in production.

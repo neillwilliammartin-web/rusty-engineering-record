@@ -33,3 +33,10 @@ At candidate head `cd4c8428d1b424cfaed23368fb93970490248c74`, all six workflows 
 At candidate head `dc9c0f5683092227643312c36ab5cb9527f45017`, completed discussion-candidate work-unit IDs are excluded inside the CTE before its unchanged 24-row limit. Regression inserts 24 completed candidates followed by one older eligible candidate and confirms the eligible candidate is selected. The completed-key array is capped at 50; conservative D1 planning allows for up to 50 additional indexed entries examined. Other ineligible rows can still occupy the window and require a separate resumable candidate scan.
 
 All six exact-head workflows passed; full offline suite 2,799/2,799, targeted research/coordinator tests 196/196. No production D1 operation or public Moltbook action was performed.
+
+
+## Profile B candidate cursor extension — 2026-12-30T23:59:04.687Z UTC
+
+Migration 0010's cursor table is now used by two separate algorithms: joined-conversation paging (2,000 rows/page) and Profile B discussion-candidate paging (24 rows/page). Both use mutation generations and fenced claims; the candidate cursor also tracks completed candidate keys, recent community history, freshness/prompt definition and future retry eligibility. Candidate scan pending yields before conversations/RSS. The migration remains unapplied in production.
+
+Exact candidate head `bf0a69da0499ca3d0c952e7e7900c9760bf39c50`: six workflows passed; full offline suite 2,807 passed, zero failed.

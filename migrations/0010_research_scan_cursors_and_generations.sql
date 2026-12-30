@@ -1,4 +1,4 @@
--- Durable, bounded paging for joined-conversation selection.
+-- Durable, bounded paging for joined-conversation and Profile B discussion-candidate selection.
 -- Mutation generations cover every insert/update/delete to blocker/history records,
 -- including writes made outside the research repository.
 CREATE TABLE IF NOT EXISTS rusty_research_scan_cursors (
