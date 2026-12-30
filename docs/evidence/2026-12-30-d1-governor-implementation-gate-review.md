@@ -532,3 +532,8 @@ The production plan check reported zero rows read/written and now verifies both 
 The live-release workflow explicitly fails if the exact PR merge adds, removes or changes any file under `migrations/`. The candidate had temporarily copied the already-applied 0010 migration into its branch solely to let the runtime-factory fixture apply the production indexes. That would have blocked the controlled Worker release even though no migration would run.
 
 The candidate fixture now creates the post-0011 recovery indexes inline after historical migrations 0001–0009. The real schema remains separately managed by guarded migration PRs #1616 and #1626. This preserves the release workflow's no-D1-migration gate.
+
+
+## 2026-12-30T04:24:00Z UTC — remove the final 0010 migration reference from test fixtures
+
+The Worker candidate's PR file list contains no `migrations/**` changes. Removed the remaining reference to migration 0010 from the D1 heartbeat-runtime test fixture; the exact 0010 index definitions are already created inline in that fixture. This ensures the Worker release's migration-diff gate remains clean while tests still model the production schema.
