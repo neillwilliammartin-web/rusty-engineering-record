@@ -119,6 +119,8 @@ const HEARTBEAT_RECENT_PUBLIC_COMMENTS_READ_SQL = `WITH recent_intents AS (
           )
         ORDER BY intent.created_at DESC,intent.record_id DESC
         LIMIT ?`;
+const HEARTBEAT_NOTIFICATION_DRAFT_PACING_RELEASE_SQL = "DELETE FROM rusty_runtime_records WHERE record_type=? AND record_id=? AND json_extract(payload_json, '$.lastDraftAt')=?";
+const HEARTBEAT_NOTIFICATION_COMMENT_PAGE_STATE_DELETE_SQL = "DELETE FROM rusty_runtime_records WHERE record_type=? AND record_id=?";
 const HEARTBEAT_RUNTIME_RECORD_INSERT_SQL = `INSERT INTO rusty_runtime_records
        (record_type,record_id,idempotency_key,parent_id,secondary_key,tertiary_key,attempt_number,
         state,priority,scheduled_at,next_attempt_at,day_utc,bucket,amount,created_at,updated_at,payload_json)
@@ -505,6 +507,12 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
     { id: 'heartbeat-recent-public-comments-read', sql: HEARTBEAT_RECENT_PUBLIC_COMMENTS_READ_SQL,
       validateBindings: values => values.length === 1 && Number.isSafeInteger(values[0]) &&
         values[0] >= 1 && values[0] <= 50 },
+    { id: 'heartbeat-notification-draft-pacing-release-write', sql: HEARTBEAT_NOTIFICATION_DRAFT_PACING_RELEASE_SQL,
+      validateBindings: values => values.length === 3 && values[0] === 'notification_draft_pacing' &&
+        values[1] === 'singleton' && validTimestamp(values[2]) },
+    { id: 'heartbeat-notification-comment-page-state-delete-write', sql: HEARTBEAT_NOTIFICATION_COMMENT_PAGE_STATE_DELETE_SQL,
+      validateBindings: values => values.length === 2 && values[0] === 'notification_comment_page_cursor' &&
+        validRuntimeRecordId(values[1]) },
     { id: 'heartbeat-runtime-record-by-type-id-read', sql: HEARTBEAT_RUNTIME_RECORD_BY_TYPE_ID_READ_SQL,
       validateBindings: values => values.length === 2 && RUNTIME_RECORD_TYPES.has(values[0]) && validRuntimeRecordId(values[1]) },
     { id: 'heartbeat-runtime-record-insert', sql: HEARTBEAT_RUNTIME_RECORD_INSERT_SQL,
@@ -2099,8 +2107,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       );
       // Compare-and-delete makes rollback safe under overlapping heartbeats:
       // a newer reservation cannot be removed by an older failed attempt.
-      const result = await run(
-        "DELETE FROM rusty_runtime_records WHERE record_type=? AND record_id=? AND json_extract(payload_json, '$.lastDraftAt')=?",
+      const result = await runAdmitted(
+        'heartbeat-notification-draft-pacing-release-write',
         'notification_draft_pacing', 'singleton', lastDraftAt
       );
       return (result.meta?.changes ?? result.changes ?? 0) === 1;
@@ -2147,7 +2155,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async setNotificationCommentPageState(postId, state) {
       const id = text(postId, 'postId');
       if (state === null) {
-        await run("DELETE FROM rusty_runtime_records WHERE record_type=? AND record_id=?", 'notification_comment_page_cursor', id);
+        await runAdmitted(
+          'heartbeat-notification-comment-page-state-delete-write',
+          'notification_comment_page_cursor', id
+        );
         return true;
       }
       if (!state || typeof state !== 'object' || Array.isArray(state)) {
