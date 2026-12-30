@@ -683,3 +683,102 @@ test('research schedule update admission rejects unsafe bindings before provider
     'repository schedule updates must use the admitted provider statement');
   assert.equal(runCalls, 1);
 });
+
+
+test('research finalisation batch rejects a malformed member before any provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  let providerBatchCalls = 0;
+  const db = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return { bind() { return { async run() { return {}; } }; } };
+    },
+    async batch() { providerBatchCalls += 1; return []; }
+  };
+  const metered = createMeteredD1Database(
+    db, createD1UsageMeter(),
+    { queryCatalogue: createD1QueryCatalogue(createD1ResearchQueryCatalogueEntries()) }
+  );
+  const at = '2026-12-30T05:00:00.000Z';
+  const heartbeatId = 'hb-admit';
+  const record = {
+    id: 'discussion-discovery-finalized:' + heartbeatId,
+    kind: 'discussion-discovery-finalized',
+    lane: 'owner_other',
+    subjectId: heartbeatId,
+    createdAt: at,
+    updatedAt: at,
+    heartbeatId,
+    workProfile: 'a',
+    discussionCandidatesSaved: 1,
+    sourceDiagnostics: [],
+    subrequestBudgetSnapshot: null
+  };
+  const specifications = [
+    {
+      queryId: 'research-finalization-record-upsert',
+      values: [record.id, record.kind, record.lane, record.subjectId, at, at, JSON.stringify(record)]
+    },
+    { queryId: 'research-finalization-schedule-upsert', values: ['discussions', '2026-12-30T06:00:00.000Z'] },
+    {
+      queryId: 'research-finalization-source-cleanup',
+      values: ['discussion-source:hb-admit:', 'discussion-source:hb-admit:\\uffff']
+    },
+    {
+      queryId: 'research-finalization-plan-cleanup',
+      values: ['discussion-discovery-plan', 'discussion-discovery-plan:hb-admit']
+    }
+  ];
+
+  const invalid = specifications.map(item => ({ ...item, values: [...item.values] }));
+  invalid[3].values[1] = 'discussion-discovery-plan:other-heartbeat';
+  await assert.rejects(metered.batchAdmitted(invalid), /bindings-not-admitted/u);
+  assert.equal(providerPrepareCalls, 0,
+    'one invalid batch member must reject the whole batch before provider prepare');
+  assert.equal(providerBatchCalls, 0);
+});
+
+test('discussion finalisation repository uses the four admitted batch statements in fixed order', async () => {
+  const preparedSql = [];
+  let providerBatchCalls = 0;
+  const db = {
+    prepare(sql) {
+      preparedSql.push(sql);
+      return {
+        bind() {
+          return {
+            async all() { return { results: [] }; },
+            async run() { return { meta: { changes: 1 } }; }
+          };
+        }
+      };
+    },
+    async batch(statements) {
+      providerBatchCalls += 1;
+      return statements.map(() => ({ meta: { changes: 1 } }));
+    }
+  };
+  const metered = createMeteredD1Database(
+    db, createD1UsageMeter(),
+    { queryCatalogue: createD1QueryCatalogue(createD1ResearchQueryCatalogueEntries()) }
+  );
+  const repository = createD1ResearchRepository(metered, {
+    clock: () => '2026-12-30T05:00:00.000Z'
+  });
+  const record = await repository.completeDiscussionDiscovery({
+    heartbeatId: 'hb-admit',
+    workProfile: 'a',
+    createdAt: '2026-12-30T05:00:00.000Z',
+    nextScanAt: '2026-12-30T06:00:00.000Z',
+    discussionCandidatesSaved: 1,
+    sourceDiagnostics: []
+  });
+  assert.equal(record.id, 'discussion-discovery-finalized:hb-admit');
+  assert.equal(providerBatchCalls, 1);
+  assert.equal(preparedSql.length, 5,
+    'one bounded checkpoint read plus four admitted batch statements are expected');
+  assert.match(preparedSql[1], /^INSERT INTO rusty_research_records/u);
+  assert.match(preparedSql[2], /^INSERT INTO rusty_research_schedules/u);
+  assert.equal(preparedSql[3], 'DELETE FROM rusty_research_records WHERE id >= ? AND id < ?');
+  assert.equal(preparedSql[4], 'DELETE FROM rusty_research_records WHERE kind = ? AND id = ?');
+});
