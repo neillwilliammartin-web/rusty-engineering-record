@@ -118,3 +118,9 @@ This closes the previously identified ordinary-comment shared-usage overflow pat
 The offline CPU/profile regression reached the Workflow continuation tests after the :15/:45 source alignment. Three Profile A/B continuation fixtures still had first-completion timestamps at the old :10/:40 slot start, earlier than their updated :15/:45 scheduledAt values. They consequently ended after one preparation pass instead of exercising the intended three-pass continuation.
 
 Updated the three first-completion timestamps to :15/:45 while preserving their relative offsets. Test-only commit: `d1840cd39c49fb1f0b7058b1ca8ac02eecfc2322`. The failed run's earlier passing tests do not substitute for rerunning the exact latest head.
+
+## Runtime-factory D1 fixture correction — 2026-12-30T05:49:38Z UTC
+
+The full offline profile run `52689558259` found that `tests/worker/runtime-factory.test.js` had a second SQLite-backed D1 fake without `batch()`. The new daily counter correctly rejected AI/public reservation paths before provider invocation, causing 31 dependent runtime-factory tests to fail from that fixture gap. The production D1 batch requirement is intentional; no sequential non-atomic fallback was added.
+
+Added the same transaction-backed fake `batch(statements)` implementation to the runtime-factory test database. It executes the batch in a SQLite transaction and rolls back on error. Test-only commit: `ac279382e62ad875ce182f78b7cbb2e625b89c2b`. Exact-head source CI and offline profile must be rerun; the prior profile is a failure, not acceptance evidence.
