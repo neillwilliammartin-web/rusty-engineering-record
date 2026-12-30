@@ -2508,6 +2508,43 @@ test('heartbeat job-list reads reject malformed bindings before provider prepare
     'all invalid job-list query shapes must be denied before provider prepare');
 });
 
+test('daily usage-reservation window admission rejects malformed UTC days before provider prepare', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not run for an invalid usage-window day');
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  for (const day of ['2026-02-30', '2026-12-30T00:00:00.000Z', '2026-12-30\\u0000']) {
+    assert.throws(
+      () => metered.prepareAdmitted('heartbeat-daily-usage-reservation-window-read', day),
+      /d1-query-bindings-not-admitted:heartbeat-daily-usage-reservation-window-read/u
+    );
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid usage-window dates must be denied before provider prepare');
+});
+
+test('daily usage-reservation window admission accepts one canonical UTC day', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      const statement = { bind() { return statement; }, async all() { return { results: [] }; } };
+      return statement;
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  assert.ok(metered.prepareAdmitted('heartbeat-daily-usage-reservation-window-read', '2026-12-30'));
+  assert.equal(providerPrepareCalls, 1);
+});
+
 test('heartbeat job-list catalogue accepts bounded valid bindings', () => {
   let providerPrepareCalls = 0;
   const provider = {
