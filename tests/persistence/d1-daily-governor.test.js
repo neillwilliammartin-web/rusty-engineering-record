@@ -6,6 +6,7 @@ import {
   createD1DailyGovernor,
   d1GovernorSlotIndex,
   d1StepClassForName,
+  evaluateD1StepBudget,
   validateD1AccountUsageSnapshot
 } from '../../src/persistence/d1-daily-governor.js';
 
@@ -172,7 +173,7 @@ test('D1 governor repairs next-day carryover after current-day settlement succee
   db.seed('d1_account_usage_snapshot', 'latest', lateDaySnapshot());
   const governor = createD1DailyGovernor(db);
   const reservation = (await governor.reserveHeartbeat({
-    heartbeatId: 'rusty-online-20261230234500',
+    heartbeatId: 'rusty-online-20261230234500000',
     scheduledAt: '2026-12-30T23:45:00.000Z',
     now: '2026-12-30T23:46:00.000Z'
   })).reservation;
@@ -211,7 +212,7 @@ test('D1 governor releases cross-midnight carryover when settlement completed be
   db.seed('d1_account_usage_snapshot', 'latest', lateDaySnapshot());
   const governor = createD1DailyGovernor(db);
   const reservation = (await governor.reserveHeartbeat({
-    heartbeatId: 'rusty-online-20261230234500',
+    heartbeatId: 'rusty-online-20261230234500000',
     scheduledAt: '2026-12-30T23:45:00.000Z',
     now: '2026-12-30T23:46:00.000Z'
   })).reservation;
@@ -254,12 +255,12 @@ test('D1 governor CAS reservations serialize two worst-case natural slots withou
   const governor = createD1DailyGovernor(db);
   const requests = [
     {
-      heartbeatId: 'rusty-online-20261230001500',
+      heartbeatId: 'rusty-online-20261230001500000',
       scheduledAt: '2026-12-30T00:15:00.000Z',
       now: '2026-12-30T00:45:00.000Z'
     },
     {
-      heartbeatId: 'rusty-online-20261230004500',
+      heartbeatId: 'rusty-online-20261230004500000',
       scheduledAt: '2026-12-30T00:45:00.000Z',
       now: '2026-12-30T00:45:00.000Z'
     }
@@ -297,7 +298,7 @@ test('D1 governor keeps an unknown settlement fail-closed for later natural slot
   }));
   const governor = createD1DailyGovernor(db);
   const reservation = (await governor.reserveHeartbeat({
-    heartbeatId: 'rusty-online-20261230001500',
+    heartbeatId: 'rusty-online-20261230001500000',
     scheduledAt: '2026-12-30T00:15:00.000Z',
     now: '2026-12-30T00:45:00.000Z'
   })).reservation;
@@ -318,7 +319,7 @@ test('D1 governor keeps an unknown settlement fail-closed for later natural slot
 
   await assert.rejects(
     () => governor.reserveHeartbeat({
-      heartbeatId: 'rusty-online-20261230004500',
+      heartbeatId: 'rusty-online-20261230004500000',
       scheduledAt: '2026-12-30T00:45:00.000Z',
       now: '2026-12-30T00:46:00.000Z'
     }),
@@ -409,9 +410,9 @@ test('D1 governor fails closed for unknown step classes or incomplete usage meta
 
 test('D1 governor classifies known durable Workflow step names and rejects unknown names', () => {
   assert.equal(d1StepClassForName('rusty-heartbeat-initialize-v1'), 'initialization');
-  assert.equal(d1StepClassForName('rusty-online-20261230011500:03:research-discovery:discussion-discovery:1a2b3c4d'), 'work-unit');
-  assert.equal(d1StepClassForName('rusty-online-20261230011500:49:report:no-unit'), 'finalization');
-  assert.equal(d1StepClassForName('rusty-research:rusty-online-20261230011500:failure-report'), 'finalization');
+  assert.equal(d1StepClassForName('rusty-online-20261230011500000:03:research-discovery:discussion-discovery:1a2b3c4d'), 'work-unit');
+  assert.equal(d1StepClassForName('rusty-online-20261230011500000:49:report:no-unit'), 'finalization');
+  assert.equal(d1StepClassForName('rusty-research:rusty-online-20261230011500000:failure-report'), 'finalization');
   assert.equal(d1StepClassForName('rusty-d1-governor-settle-v1'), 'settlement');
   assert.equal(d1StepClassForName('unreviewed-step-name'), null);
 });
