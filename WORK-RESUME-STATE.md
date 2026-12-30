@@ -1,3 +1,11 @@
+## 2026-12-30T13:33:13.249Z UTC — unsupported D1 execution surfaces denied before provider
+
+- Narrow source fix on PR #1611: `raw()`, `exec()` and `withSession()` now fail closed before provider invocation, because the 91-module source inventory found no application caller for these surfaces and they had no admission policy.
+- Regression test uses provider call counters and proves all three provider methods remain untouched; the D1 usage meter remains unchanged because no D1 work was executed.
+- Source commit `d433722560c1844d0436e67621b72800107246b6`; test commit `259eba9a9d2fd83883bd486ff39a8b55daec48f3`; post-change audit `docs/evidence/2026-12-30-d1-unsupported-provider-surface-deny-result.md` at `8879e169642598510243020f198eaaf0af169772`.
+- Exact source/test files re-read at head `259eba9a9d2fd83883bd486ff39a8b55daec48f3`. Fresh exact-head CI remains required; do not claim this patch validated until CI passes.
+- This is only a partial hardening. Universal pre-execution admission for prepare/all/run/native-first/batch remains unresolved and is still a release blocker. No production action occurred.
+
 ## 2026-12-30T13:32:21.731Z UTC — D1 query catalogue design gate documented
 
 - Extended the offline D1 execution inventory across all 91 JavaScript source modules. Standard production D1 execution is concentrated in the heartbeat repository, daily governor, community-action budget repository, research repository and Worker preflight; the generic meter is the only provider-call wrapper.
