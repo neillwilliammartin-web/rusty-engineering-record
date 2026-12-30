@@ -448,7 +448,7 @@ test('research cache stays warm across atomic task claims and updates', async ()
   assert.equal(historyReads(), 1, 'claiming a cached task should update the local view, not rescan D1');
 
   const updated = await repo.updateClaimedResearchRecord('task-one', 'claim-one', {
-    ...claimed, status: 'completed', completedAt: '2026-12-15T18:01:00.000Z'
+    ...claimed, status: 'completed', claimToken: null, claimedBy: null, claimExpiresAt: null, completedAt: '2026-12-15T18:01:00.000Z'
   });
   assert.equal(updated.status, 'completed');
   assert.deepEqual((await repo.listResearchRecords({ kind: 'research-task', limit: 10 })).map(item => item.status), ['completed']);
