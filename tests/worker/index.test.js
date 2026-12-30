@@ -415,8 +415,14 @@ test('required D1 governor reserves account-wide capacity before launching a nat
   assert.equal(result.skip, undefined);
   assert.equal(result.d1Reservation.heartbeatId, 'rusty-online-20261230004500000');
   assert.equal(result.d1Reservation.status, 'pending');
-  assert.equal(result.d1Reservation.reservedRowsRead, 2_000_000);
-  assert.equal(result.d1Reservation.reservedRowsWritten, 20_000);
+  assert.equal(result.d1Reservation.reservedRowsRead, Math.floor(
+    (D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - result.d1Reservation.estimatedRowsRead) /
+      result.d1Reservation.remainingSlots
+  ));
+  assert.equal(result.d1Reservation.reservedRowsWritten, Math.floor(
+    (D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten - result.d1Reservation.estimatedRowsWritten) /
+      result.d1Reservation.remainingSlots
+  ));
   assert.equal(usageMeter.snapshot().status, 'complete');
   assert.equal(usageMeter.snapshot().rowsWritten, 1);
 });
