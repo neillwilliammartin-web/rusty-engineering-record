@@ -55,3 +55,11 @@ No live D1 query, migration, Cloudflare action, Worker deployment, synthetic hea
 ## Follow-up: shared usage ledger now has a separate hard ceiling — 2026-12-30T05:36Z UTC
 
 The previously open `rusty_usage_reservations` + `json_each(chain_json)` bound is addressed by the separate candidate-only daily counter recorded in `docs/evidence/2026-12-30-usage-reservation-daily-hard-cap.md`: at most 1,000 reservation rows per UTC day and at most three chain entries per row. The active community index migration remains a separate prerequisite. CI on the final Worker candidate is still required.
+
+## Follow-up: shared usage sentinel added to community writer — 2026-12-30T05:43:47Z UTC
+
+A later source review found the heartbeat repository's daily usage sentinel did not protect the separate community reservation writer. Added `assertDailyUsageReservationWindow()` in `src/research/d1-community-action-budget.js`, using the day-leading usage index and `LIMIT 1001` before ordinary-comment admission can expand `chain_json`. The successful check is cached per repository/day; the shared monotonic 1,000-row counter prevents additional writes from exceeding that ceiling.
+
+Added an SQLite test with 1,001 released usage rows. It verifies the sentinel throws before the community INSERT and before any shared JSON aggregate can run. Commits: `6b0a41e866c3ffbe12e64975639f3fb50c93a0d2` and `f637516b608002a63fa130abef08aa4535f13310`.
+
+The active-only community index migration remains a separate prerequisite for its query-plan optimisation; the current active-row amount bound is still 3 follows + 50 comments. The universal SQL pre-execution cost guard remains a separate release blocker. Exact-head tests are pending.
