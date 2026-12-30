@@ -1596,6 +1596,34 @@ test('daily usage reservation counter caps released history and zero-neuron sett
   assert.equal(Number(counter), 1000);
 });
 
+test('daily AI invocation counter is monotonic, concurrency-safe and independent of zero settlements', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  const attempts = await Promise.all(Array.from({ length: 200 }, (_, index) =>
+    f.repository.reserveUsage('aiVerificationChecks', 1, `ai-call-${index}`, at)
+  ));
+  const allowed = attempts.filter(result => result.ok === true);
+  const denied = attempts.filter(result => result.ok !== true);
+  assert.equal(allowed.length, 179);
+  assert.equal(denied.length, 21);
+  assert.ok(denied.every(result => result.reason === 'daily-ai-invocation-limit'));
+  for (const result of allowed) {
+    const settled = await f.repository.settleUsage(result.reservation.id, 0, { usageSource: 'measured' });
+    assert.equal(settled.actual, 0);
+    assert.equal(settled.status, 'settled');
+  }
+  const further = await f.repository.reserveUsage('aiVerificationChecks', 1, 'ai-call-after-zero-settlements', at);
+  assert.deepEqual(further, { ok: false, reason: 'daily-ai-invocation-limit' });
+  const counter = f.database.prepare(
+    "SELECT amount FROM rusty_runtime_records WHERE record_type='ai_invocation_daily_count' AND record_id='2026-12-07'"
+  ).get().amount;
+  const rows = f.database.prepare(
+    "SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE day_utc='2026-12-07' AND bucket >= 'ai' AND bucket < 'aj'"
+  ).get().count;
+  assert.equal(Number(counter), 179);
+  assert.equal(Number(rows), 179);
+});
+
 test('daily usage reservation counter initialises above the cap and fails closed', async () => {
   const f = fixture();
   const at = '2026-12-07T12:00:00.000Z';
