@@ -29,11 +29,19 @@ function createD1() {
     'migrations/0006_error_event_classifications.sql',
     'migrations/0007_daily_read_efficiency.sql',
     'migrations/0008_remaining_heartbeat_read_paths.sql',
-    'migrations/0009_error_classification_public_readback_fix.sql',
-    'migrations/0010_d1_recovery_path_indexes.sql'
+    'migrations/0009_error_classification_public_readback_fix.sql'
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
-  // Keep the local fixture aligned with the production hot-path index even
-  // when an isolated test checkout omits or reorders historical migrations.
+  // Production recovery indexes are managed by the separate reviewed D1
+  // migrations. Mirror the post-0011 schema in this in-memory fixture without
+  // adding migration files to the Worker release PR.
+  database.exec(`
+    CREATE INDEX IF NOT EXISTS idx_rusty_runtime_held_jobs_due
+      ON rusty_runtime_records(record_type, state, priority ASC, COALESCE(scheduled_at, created_at) ASC, record_id ASC)
+      WHERE record_type = 'job' AND state = 'held';
+    CREATE INDEX IF NOT EXISTS idx_rusty_runtime_pending_action_submissions
+      ON rusty_runtime_records(record_type, created_at ASC, record_id ASC)
+      WHERE record_type = 'action_submission' AND state IN ('prepared', 'started', 'receipt-saved');
+  `);
   database.exec(`
     CREATE INDEX IF NOT EXISTS idx_rusty_runtime_type_created_id
       ON rusty_runtime_records(record_type, created_at DESC, record_id DESC);

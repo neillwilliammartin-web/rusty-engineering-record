@@ -525,3 +525,10 @@ The latest offline CPU profile run `52676804607` failed one fake-D1 regression b
 The production EXPLAIN plan initially chose the broad type/created index for the pending-submission CTE, despite the exact pending query having previously used the dedicated partial index. The held-job CTE already selected its partial index. Both CTEs now explicitly use their reviewed production partial indexes. The offline SQLite fixture mirrors the exact 0010 index definitions as test setup only; no migration file is included in the Worker release candidate.
 
 The production plan check reported zero rows read/written and now verifies both held and pending candidate windows can use the intended partial indexes. The public-history and usage-reservation CTEs continue to use their existing type/created and pending-reservation indexes respectively.
+
+
+## 2026-12-30T04:22:00Z UTC — keep production migrations outside the Worker release PR
+
+The live-release workflow explicitly fails if the exact PR merge adds, removes or changes any file under `migrations/`. The candidate had temporarily copied the already-applied 0010 migration into its branch solely to let the runtime-factory fixture apply the production indexes. That would have blocked the controlled Worker release even though no migration would run.
+
+The candidate fixture now creates the post-0011 recovery indexes inline after historical migrations 0001–0009. The real schema remains separately managed by guarded migration PRs #1616 and #1626. This preserves the release workflow's no-D1-migration gate.
