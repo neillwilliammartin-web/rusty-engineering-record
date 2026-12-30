@@ -31,6 +31,10 @@ function createD1() {
     'migrations/0008_remaining_heartbeat_read_paths.sql',
     'migrations/0009_error_classification_public_readback_fix.sql'
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
+  // Keep the local fixture aligned with the production hot-path index even
+  // when an isolated test checkout omits or reorders historical migrations.
+  database.exec(`CREATE INDEX IF NOT EXISTS idx_rusty_runtime_type_created_id
+    ON rusty_runtime_records(record_type, created_at DESC, record_id DESC)`);
   return {
     prepare(sql) {
       let values = [];
