@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   calculateD1DailyReservation,
   createInitialD1DailyGovernorState,
+  createD1DailyGovernor,
   d1GovernorSlotIndex,
   validateD1AccountUsageSnapshot
 } from '../../src/persistence/d1-daily-governor.js';
@@ -69,4 +70,165 @@ test('D1 governor fails closed when daily account-wide working allowance is spen
   }), { slotIndex: 47, now: '2026-12-30T01:00:00.000Z' });
   assert.equal(decision.allowed, false);
   assert.equal(decision.reason, 'daily-working-budget-exhausted');
+});
+
+
+function createMockD1() {
+  const records = new Map();
+  let failNextUpdateId = null;
+  const key = (type, id) => type + ':' + id;
+  return {
+    seed(recordType, recordId, payload) {
+      records.set(key(recordType, recordId), {
+        record_type: recordType,
+        record_id: recordId,
+        payload_json: JSON.stringify(payload),
+        created_at: payload.createdAt ?? '2026-12-30T00:00:00.000Z',
+        updated_at: payload.updatedAt ?? '2026-12-30T00:00:00.000Z'
+      });
+    },
+    get(recordType, recordId) {
+      const row = records.get(key(recordType, recordId));
+      return row ? JSON.parse(row.payload_json) : null;
+    },
+    failNextUpdate(recordId) {
+      failNextUpdateId = recordId;
+    },
+    prepare(sql) {
+      let values = [];
+      return {
+        bind(...args) {
+          values = args;
+          return this;
+        },
+        async all() {
+          if (!sql.startsWith('SELECT')) throw new Error('Unexpected mock D1 all() SQL');
+          const ids = [
+            key(values[0], values[1]),
+            key(values[2], values[3]),
+            key(values[4], values[5])
+          ];
+          return { results: ids.map(id => records.get(id)).filter(Boolean) };
+        },
+        async run() {
+          if (sql.startsWith('INSERT')) {
+            const recordKey = key(values[0], values[1]);
+            if (records.has(recordKey)) return { meta: { changes: 0 } };
+            records.set(recordKey, {
+              record_type: values[0],
+              record_id: values[1],
+              created_at: values[2],
+              updated_at: values[3],
+              payload_json: values[4]
+            });
+            return { meta: { changes: 1 } };
+          }
+          if (sql.startsWith('UPDATE')) {
+            const recordType = values[2];
+            const recordId = values[3];
+            const recordKey = key(recordType, recordId);
+            if (failNextUpdateId === recordId) {
+              failNextUpdateId = null;
+              return { meta: { changes: 0 } };
+            }
+            const existing = records.get(recordKey);
+            if (!existing || existing.payload_json !== values[4]) {
+              return { meta: { changes: 0 } };
+            }
+            records.set(recordKey, {
+              ...existing,
+              updated_at: values[0],
+              payload_json: values[1]
+            });
+            return { meta: { changes: 1 } };
+          }
+          throw new Error('Unexpected mock D1 run() SQL');
+        }
+      };
+    }
+  };
+}
+
+function lateDaySnapshot() {
+  return snapshot({
+    retrievedAt: '2026-12-30T23:40:00.000Z',
+    queryWindow: {
+      from: '2026-12-30T00:00:00.000Z',
+      to: '2026-12-30T23:40:00.000Z'
+    },
+    accountWideRowsRead: 1000,
+    accountWideRowsWritten: 50,
+    primaryRowsRead: 900,
+    primaryRowsWritten: 40,
+    otherDbRowsRead: 100,
+    otherDbRowsWritten: 10,
+    pollerCallsToday: 95
+  });
+}
+
+test('D1 governor repairs next-day carryover after current-day settlement succeeds but next-day CAS conflicts', async () => {
+  const db = createMockD1();
+  db.seed('d1_account_usage_snapshot', 'latest', lateDaySnapshot());
+  const governor = createD1DailyGovernor(db);
+  const reservation = (await governor.reserveHeartbeat({
+    heartbeatId: 'rusty-online-20261230234500',
+    scheduledAt: '2026-12-30T23:45:00.000Z',
+    now: '2026-12-30T23:46:00.000Z'
+  })).reservation;
+
+  db.failNextUpdate('2026-12-31');
+  const usage = {
+    status: 'complete',
+    rowsRead: 1000,
+    rowsWritten: 10,
+    queryCount: 10,
+    unknownMetadataCount: 0
+  };
+  const settled = await governor.settleHeartbeat({
+    reservation,
+    usageSnapshot: usage,
+    settledAt: '2026-12-31T00:05:00.000Z'
+  });
+  assert.equal(settled.status, 'settled');
+
+  const nextDay = db.get('d1_daily_governor', '2026-12-31');
+  const carryover = nextDay.carryoverReservations.find(item => item.heartbeatId === reservation.heartbeatId);
+  assert.equal(carryover.status, 'settled');
+  assert.equal(carryover.actualRowsRead, 1100);
+  assert.equal(nextDay.primaryRowsRead, 1100);
+
+  await governor.settleHeartbeat({
+    reservation,
+    usageSnapshot: usage,
+    settledAt: '2026-12-31T00:06:00.000Z'
+  });
+  assert.equal(db.get('d1_daily_governor', '2026-12-31').primaryRowsRead, 1100);
+});
+
+test('D1 governor releases cross-midnight carryover when settlement completed before midnight', async () => {
+  const db = createMockD1();
+  db.seed('d1_account_usage_snapshot', 'latest', lateDaySnapshot());
+  const governor = createD1DailyGovernor(db);
+  const reservation = (await governor.reserveHeartbeat({
+    heartbeatId: 'rusty-online-20261230234500',
+    scheduledAt: '2026-12-30T23:45:00.000Z',
+    now: '2026-12-30T23:46:00.000Z'
+  })).reservation;
+
+  await governor.settleHeartbeat({
+    reservation,
+    usageSnapshot: {
+      status: 'complete',
+      rowsRead: 1000,
+      rowsWritten: 10,
+      queryCount: 10,
+      unknownMetadataCount: 0
+    },
+    settledAt: '2026-12-30T23:55:00.000Z'
+  });
+  const nextDay = db.get('d1_daily_governor', '2026-12-31');
+  const carryover = nextDay.carryoverReservations.find(item => item.heartbeatId === reservation.heartbeatId);
+  assert.equal(carryover.status, 'released');
+  assert.equal(carryover.actualRowsRead, 0);
+  assert.equal(nextDay.primaryRowsRead, 0);
 });
