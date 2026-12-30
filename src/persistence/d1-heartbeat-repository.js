@@ -98,7 +98,11 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   if (!limits || typeof limits !== 'object' || !Object.keys(limits).length) throw new TypeError('validated resource limits are required');
   if (typeof clock !== 'function') throw new TypeError('clock function is required');
 
-  const first = (sql, ...values) => db.prepare(sql).bind(...values).first();
+  const firstBounded = async (sql, ...values) => {
+    const result = await db.prepare(sql).bind(...values).all();
+    if (!Array.isArray(result?.results)) throw new Error('d1-bounded-first-result-unavailable');
+    return result.results[0] ?? null;
+  };
   const all = async (sql, ...values) => (await db.prepare(sql).bind(...values).all()).results ?? [];
   const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
   const maxJobCandidates = 5000;
@@ -271,7 +275,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   }
 
   async function get(type, id) {
-    return parse(await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?', type, id));
+    return parse(await firstBounded('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1', type, id));
   }
   async function rows(type, order = 'created_at DESC, record_id DESC', limit = 500) {
     const bounded = Math.max(0, Math.min(2000, Math.floor(limit)));
@@ -313,7 +317,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (!same(byId, job)) throw new Error('job ID conflict');
       return clone(byId);
     }
-    const duplicate = await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND idempotency_key=?', 'job', key);
+    const duplicate = await firstBounded('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND idempotency_key=? LIMIT 1', 'job', key);
     if (duplicate) {
       const existing = parse(duplicate);
       if (!same({ ...existing, id: null }, { ...job, id: null })) throw new Error('job idempotency conflict');
@@ -338,7 +342,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (existing.jobId===owner && existing.attemptNumber===attemptNumber && same(existing.intent,intent)) return clone(existing);
       throw new Error('public action intent ID conflict');
     }
-    const duplicate=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND idempotency_key=?','action_intent',key);
+    const duplicate=await firstBounded('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND idempotency_key=? LIMIT 1','action_intent',key);
     if (duplicate) {
       const previous=parse(duplicate);
       if (previous.jobId===owner && previous.attemptNumber===attemptNumber && same(previous.intent,intent)) return clone(previous);
@@ -383,8 +387,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
 
   async function getResearchRecord(id) {
     const recordId = text(id, 'researchRecordId');
-    const row = await db.prepare('SELECT payload_json FROM rusty_research_records WHERE id = ?')
-      .bind(recordId).first();
+    const row = await firstBounded('SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1', recordId);
     return clone(parse(row));
   }
 
@@ -607,7 +610,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       let cachedNextCount = null;
       let cachedNextStatus = 'unavailable';
       try {
-        const row = await first(
+        const row = await firstBounded(
           "SELECT COUNT(*) AS submitted_count, " +
             "COALESCE(SUM(CASE WHEN " +
               "COALESCE(json_type(submission.payload_json,'$.startedAt'),'missing') <> 'text' " +
@@ -1153,8 +1156,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         return { status: 'reservation-mismatch', submission: null };
       }
       if (reservationId) {
-        const reservation = await first(
-          'SELECT id,bucket,job_id,status FROM rusty_usage_reservations WHERE id=?', reservationId
+        const reservation = await firstBounded(
+          'SELECT id,bucket,job_id,status FROM rusty_usage_reservations WHERE id=? LIMIT 1', reservationId
         );
         if (!reservation || reservation.job_id !== job.id || reservation.bucket !== expectedBucket ||
             reservation.status !== 'pending') {
@@ -1232,8 +1235,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             return { status: 'reservation-mismatch', submission: clone(existing) };
           }
           if (reservationId) {
-            const reservation = await first(
-              'SELECT id FROM rusty_usage_reservations WHERE id=? AND job_id=? AND bucket=? AND status=?',
+            const reservation = await firstBounded(
+              'SELECT id FROM rusty_usage_reservations WHERE id=? AND job_id=? AND bucket=? AND status=? LIMIT 1',
               reservationId, job.id, expectedBucket, 'pending'
             );
             if (!reservation) return { status: 'reservation-not-pending', submission: clone(existing) };
@@ -1412,7 +1415,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const afterNextDay = new Date(dayMs + 172_800_000).toISOString().slice(0, 10);
       const dayStart = day + 'T00:00:00.000Z';
       const afterNextDayStart = afterNextDay + 'T00:00:00.000Z';
-      const row = await first(
+      const row = await firstBounded(
         "SELECT COUNT(*) AS submitted_count, " +
           "COALESCE(SUM(CASE WHEN " +
             "COALESCE(json_type(submission.payload_json,'$.startedAt'),'missing') <> 'text' " +
@@ -2149,9 +2152,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const value={...clone(ideaUse),id,cardId,postSlotKey:slot,theme,selectedAt,status:'reserved'};
       const existing=await get('idea_use',id);
       if (existing) { if(same(existing,value)) return clone(existing); throw new Error('idea use ID conflict'); }
-      const byCard=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','idea_use',cardId);
+      const byCard=await firstBounded('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','idea_use',cardId);
       if(byCard) throw new Error('idea card already used');
-      const bySlot=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND tertiary_key=? LIMIT 1','idea_use',slot);
+      const bySlot=await firstBounded('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND tertiary_key=? LIMIT 1','idea_use',slot);
       if(bySlot) throw new Error('post slot already has an idea');
       await insert('idea_use',id,value,{secondaryKey:cardId,tertiaryKey:slot,createdAt:selectedAt});
       const saved=await get('idea_use',id);
@@ -2172,7 +2175,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         if(!Number.isFinite(metrics[key]) || metrics[key]<0) throw new RangeError('performance metrics must be non-negative numbers');
         clean[key]=metrics[key];
       }
-      const useRow=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','idea_use',cardId);
+      const useRow=await firstBounded('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','idea_use',cardId);
       if(!useRow) throw new Error('idea use not found');
       const use=parse(useRow);
       const existing=await get('idea_performance',postId);
@@ -2200,7 +2203,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       for(const field of ['openingKey','structureKey','mechanismKey','premiseKey']) text(draft?.[field],`draft.${field}`);
       if(draft.status!=='ready') throw new TypeError('only a ready draft can be saved');
       if(draft.claimType!=='satire_or_opinion') throw new TypeError('draft claim type must be satire or opinion');
-      const bySlot=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','post_draft',slot);
+      const bySlot=await firstBounded('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','post_draft',slot);
       if(bySlot) {
         const existing=parse(bySlot);
         if(existing.cardId===cardId && existing.text===body) return clone(existing);
@@ -2215,7 +2218,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async getPostDraftBySlot(postSlotKey) {
       const slot=text(postSlotKey,'postSlotKey');
-      const row=await first('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','post_draft',slot);
+      const row=await firstBounded('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','post_draft',slot);
       return clone(parse(row));
     },
     async listPostDraftHistory(limit=100) { return rows('post_draft','created_at DESC,record_id DESC',positive(limit,'limit',5000)); },
@@ -2352,7 +2355,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const id=text(reservationId,'reservationId');
       if(!Number.isFinite(actual)||actual<0) throw new TypeError('actual usage must be non-negative');
       if(usageSource!==null&&!['measured','estimated'].includes(usageSource)) throw new TypeError('usageSource must be measured or estimated');
-      const row=await first('SELECT * FROM rusty_usage_reservations WHERE id=?',id);
+      const row=await firstBounded('SELECT * FROM rusty_usage_reservations WHERE id=? LIMIT 1',id);
       if(!row) throw new Error('reservation not open');
       if(row.status==='settled') {
         if(Number(row.actual)!==actual) throw new Error('reservation already settled with different actual');
@@ -2397,7 +2400,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async markUsageUncertain(reservationId) {
       const id=text(reservationId,'reservationId');
-      const row=await first('SELECT * FROM rusty_usage_reservations WHERE id=?',id);
+      const row=await firstBounded('SELECT * FROM rusty_usage_reservations WHERE id=?',id);
       if(!row) throw new Error('reservation not found');
       // Settled usage is terminal. A later unavailable public readback must
       // not downgrade an earlier measured charge or fail the recovery Workflow.
@@ -2628,7 +2631,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const at = iso(event.at, 'event.at');
       if (typeof event.type !== 'string' || !event.type.trim()) throw new TypeError('event.type is required');
       const value = { ...clone(event), id, heartbeatId, at };
-      const inserted = parse(await first(`INSERT INTO rusty_runtime_records
+      const inserted = parse(await firstBounded(`INSERT INTO rusty_runtime_records
         (record_type,record_id,parent_id,created_at,updated_at,payload_json)
         VALUES ('heartbeat_event',?,?,?,?,?)
         ON CONFLICT(record_type,record_id) DO NOTHING
@@ -2678,7 +2681,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const updatedAt = iso(report.updatedAt, 'report.updatedAt');
       const startedAt = iso(report.startedAt, 'report.startedAt');
       const value = clone(report);
-      const saved = parse(await first(`INSERT INTO rusty_runtime_records
+      const saved = parse(await firstBounded(`INSERT INTO rusty_runtime_records
         (record_type,record_id,parent_id,created_at,updated_at,payload_json)
         VALUES ('heartbeat_report',?,?,?,?,?)
         ON CONFLICT(record_type,record_id) DO UPDATE SET
@@ -2812,7 +2815,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // Read both durable ledgers in one D1 statement. Separate snapshots can
       // straddle a reservation settlement and produce contradictory 35/55
       // versus 50/50 reports for the same heartbeat.
-      const row = await first(`WITH comment_rows AS (
+      const row = await firstBounded(`WITH comment_rows AS (
         SELECT 'shared' AS ledger,
           COALESCE((SELECT CASE WHEN json_extract(intent.payload_json, '$.intent.workProfile') IN ('a','b')
             THEN json_extract(intent.payload_json, '$.intent.workProfile') ELSE 'unknown' END
