@@ -544,3 +544,15 @@ The Worker candidate's PR file list contains no `migrations/**` changes. Removed
 Production migration 0011 completed successfully in guarded workflow run [52677997669](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52677997669). Read-only verification confirms the pending public-action index is ordered by `record_type, created_at, record_id` and the exact bounded recovery query uses it. The CTE no longer sorts the full pending history; only the final priority ordering remains after the 2,000-row candidate window.
 
 The Worker release candidate contains no `migrations/**` changes. Its in-memory test fixtures mirror the post-0011 production index definitions inline so the controlled Worker release continues to satisfy the no-migration guard. The production schema remains managed separately on `main`.
+
+
+## 2026-12-30T04:26:30Z UTC — all five D1 recovery/history scan risks checked against production plans
+
+Read-only D1 Studio EXPLAIN checks now cover the remaining recovery/history paths:
+- Held-job recovery uses `idx_rusty_runtime_held_jobs_due` and materializes no more than 2,000 candidates before JSON filtering and recovery logic.
+- Pending public-action submissions use the replacement 0011 partial index `idx_rusty_runtime_pending_action_submissions` in creation-time order, then exact primary-key lookups for intent, job and outcome. The only remaining sort is the final priority ordering over the bounded 2,000-candidate window.
+- Pending/unknown usage reservations use `idx_rusty_usage_pending_created` in descending creation-time order and stop at the 2,000-candidate window.
+- Public-action history uses `idx_rusty_runtime_type_created_id` to materialize at most 2,000 recent intent rows before JSON qualification and exact outcome lookup.
+- Discussion-candidate selection uses the indexed 72-hour created-time range. Source limits are one completed discovery cycle per natural heartbeat and at most 10 saved ranked candidates per cycle, giving a 1,440-row ceiling across 72 hours.
+
+All four EXPLAIN query-plan checks reported zero D1 rows read and zero written. The separate 72-hour population count earlier read 339 rows for 338 candidates. These source-derived and database-plan bounds bring the five previously identified scan-cost risks under explicit limits; they do not remove the separate Cloudflare Insights reporting-delay uncertainty.
