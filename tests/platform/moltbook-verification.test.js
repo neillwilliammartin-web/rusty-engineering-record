@@ -403,6 +403,48 @@ test('one transient solver-provider failure gets one bounded internal retry befo
   assert.deepEqual(saved.at(-1).verifiedInterpretation.solverPasses, [1, 6]);
 });
 
+test('production challenge mode retries one failed provider on that same provider before its single submission', async () => {
+  const calls = [];
+  let verificationPosts = 0;
+  const solver = createWorkersAiChallengeSolver({
+    async run(model) {
+      calls.push(model);
+      if (model === FALLBACK_CHALLENGE_SOLVER_MODEL && calls.filter(value =>
+        value === FALLBACK_CHALLENGE_SOLVER_MODEL).length === 1) {
+        throw new Error('temporary independent reader failure');
+      }
+      return { response: JSON.stringify(s) };
+    }
+  }, {
+    model: DEFAULT_CHALLENGE_SOLVER_MODEL,
+    fallbackModel: FALLBACK_CHALLENGE_SOLVER_MODEL,
+    firstPassOnly: false,
+    allowProviderFallback: false
+  });
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'challenge-correction-test',
+    firstPassOnly: false,
+    clock: () => Date.parse('2026-12-08T01:00:00.000Z'),
+    solveChallenge: solver,
+    fetchImpl: async (_url, options) => {
+      verificationPosts += 1;
+      assert.equal(JSON.parse(options.body).answer, '42.00');
+      return response({ success: true, content_type: 'comment', content_id: 'single-submit' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: c } },
+    { actionId: 'challenge-correction-same-provider', kind: 'ordinary-comment' });
+
+  assert.equal(result.status, 'verified');
+  assert.deepEqual(calls, [
+    DEFAULT_CHALLENGE_SOLVER_MODEL,
+    FALLBACK_CHALLENGE_SOLVER_MODEL,
+    FALLBACK_CHALLENGE_SOLVER_MODEL
+  ], 'the second parse keeps GLM on its one bounded retry, preserving Gemma/GLM independence');
+  assert.equal(result.verificationAttemptCount, 3);
+  assert.equal(verificationPosts, 1, 'only one public verification answer is submitted');
+});
+
 test('production first-pass-only mode never retries a failed challenge parse or submits a one-use answer', async () => {
   const modelCalls = [];
   let verificationPosts = 0;
