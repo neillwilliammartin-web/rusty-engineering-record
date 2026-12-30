@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  D1_DAILY_GOVERNOR_LIMITS,
   calculateD1DailyReservation,
   createInitialD1DailyGovernorState,
   createD1DailyGovernor,
