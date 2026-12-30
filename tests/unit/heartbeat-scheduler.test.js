@@ -66,12 +66,12 @@ test('recently delayed Cron wake honours its scheduled slot but stale wakes are 
   let received;
   const delayed = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-11T03:16:30.000Z',
+    at: '2026-12-11T03:11:30.000Z',
     wakeAt: '2026-12-11T03:10:00.000Z',
     runId: 'delayed-wake',
     runStep: async input => {
       received = input;
-      return { heartbeatReport: { status: 'completed', finishedAt: '2026-12-11T03:16:35.000Z' } };
+      return { heartbeatReport: { status: 'completed', finishedAt: '2026-12-11T03:11:35.000Z' } };
     }
   });
   assert.equal(delayed.action, 'start-normal-heartbeat');
@@ -94,23 +94,23 @@ test('recently delayed Cron wake honours its scheduled slot but stale wakes are 
 });
 
 test('online heartbeat spans Worker runs and waits for the next official slot after completion', async () => {
-  const state = startOnlineMode(createOperationModeState(), '2026-12-07T15:00:00.000Z');
+  const state = startOnlineMode(createOperationModeState(), '2026-12-07T15:10:00.000Z');
   const store = repository(state);
   const first = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T15:00:00.000Z', runId: 'worker-1',
+    repository: store, at: '2026-12-07T15:10:00.000Z', runId: 'worker-1',
     runStep: async input => ({
       received: input,
-      heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-07T15:00:05.000Z' }
+      heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-07T15:10:05.000Z' }
     })
   });
   assert.equal(first.operationMode, 'online');
-  assert.equal(first.result.received.logicalHeartbeatId, 'rusty-online-20261207150000000');
+  assert.equal(first.result.received.logicalHeartbeatId, 'rusty-online-20261207151000000');
 
   const second = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T15:01:00.000Z', runId: 'worker-2',
+    repository: store, at: '2026-12-07T15:11:00.000Z', runId: 'worker-2',
     runStep: async input => ({
       received: input,
-      heartbeatReport: { status: 'completed', finishedAt: '2026-12-07T15:01:05.000Z' }
+      heartbeatReport: { status: 'completed', finishedAt: '2026-12-07T15:11:05.000Z' }
     })
   });
   assert.equal(second.action, 'continue-logical-heartbeat');
@@ -228,9 +228,9 @@ test('slot-boundary report closure remains compatible with repositories without 
 });
 
 test('an online Moltbook error is recorded and the heartbeat resumes without going offline', async () => {
-  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:10:00.000Z'));
   const first = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T16:00:00.000Z',
+    repository: store, at: '2026-12-07T16:10:00.000Z',
     runStep: async () => { throw new Error('Profile check failed.'); }
   });
   assert.equal(first.action, 'step-error-kept-online');
@@ -256,7 +256,7 @@ test('an online Moltbook error is recorded and the heartbeat resumes without goi
 });
 
 test('captures a safe application frame beyond shallow async stack wrappers', async () => {
-  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:10:00.000Z'));
   const error = new Error('private provider failure text');
   error.stack = [
     'Error: private provider failure text',
@@ -267,7 +267,7 @@ test('captures a safe application frame beyond shallow async stack wrappers', as
   ].join('\n');
   const result = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-07T16:00:00.000Z',
+    at: '2026-12-07T16:10:00.000Z',
     runStep: async () => { throw error; }
   });
   assert.equal(result.sourceErrorFrame, 'heartbeat-engine.mjs:123:45');
@@ -275,7 +275,7 @@ test('captures a safe application frame beyond shallow async stack wrappers', as
   assert.doesNotMatch(result.sourceErrorFrame, /private provider failure text/u);
 });
 test('captures a safe application frame from a nested cause beyond deep async wrappers', async () => {
-  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:10:00.000Z'));
   const cause = new Error('private nested provider failure');
   cause.stack = [
     'Error: private nested provider failure',
@@ -292,7 +292,7 @@ test('captures a safe application frame from a nested cause beyond deep async wr
 
   const result = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-07T16:00:00.000Z',
+    at: '2026-12-07T16:10:00.000Z',
     runStep: async () => { throw error; }
   });
   assert.equal(result.sourceErrorFrame, 'moltbook-verification.js:222:33');
@@ -301,13 +301,13 @@ test('captures a safe application frame from a nested cause beyond deep async wr
 });
 
 test('an uncertain public action is held while Rusty remains online for the next slot', async () => {
-  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:10:00.000Z'));
   const first = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T16:00:00.000Z', runId: 'worker-uncertain-action',
+    repository: store, at: '2026-12-07T16:10:00.000Z', runId: 'worker-uncertain-action',
     runStep: async () => ({
       transportOutcome: 'timeout',
       resolution: { state: 'uncertain', retryable: false, reason: 'public-result-not-confirmed' },
-      heartbeatReport: { status: 'held', outcome: 'PASS', finishedAt: '2026-12-07T16:00:20.000Z', statusText: 'One notification reply is held for public verification.' }
+      heartbeatReport: { status: 'held', outcome: 'PASS', finishedAt: '2026-12-07T16:10:20.000Z', statusText: 'One notification reply is held for public verification.' }
     })
   });
   assert.equal(first.operationMode, 'online');
@@ -326,14 +326,14 @@ test('an uncertain public action is held while Rusty remains online for the next
 });
 
 test('a definitive Moltbook rejection holds that action but leaves Rusty online', async () => {
-  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:10:00.000Z'));
   const first = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T16:00:00.000Z', runId: 'worker-definitive-rejection',
+    repository: store, at: '2026-12-07T16:10:00.000Z', runId: 'worker-definitive-rejection',
     runStep: async () => ({
       transportOutcome: 'rejected',
       resolution: { state: 'not-visible', retryable: false, reason: 'platform-rejected' },
       profileCheck: { available: true },
-      heartbeatReport: { status: 'held', outcome: 'FAIL', finishedAt: '2026-12-07T16:00:20.000Z', statusText: 'Moltbook rejected one post; this action is held.' }
+      heartbeatReport: { status: 'held', outcome: 'FAIL', finishedAt: '2026-12-07T16:10:20.000Z', statusText: 'Moltbook rejected one post; this action is held.' }
     })
   });
   assert.equal(first.operationMode, 'online');
@@ -1068,14 +1068,14 @@ test('generic D1 error 7500 is recorded as a database fault and does not take Ru
 });
 
 test('unexpected nested errors are classified safely without persisting exception secrets', async () => {
-  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:10:00.000Z'));
   const nested = Object.assign(new Error('Bearer live-secret-token'), {
     code: 'Bearer live-secret-token',
     cause: Object.assign(new Error('socket reset'), { code: 'ECONNRESET' })
   });
   const result = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-07T16:00:00.000Z',
+    at: '2026-12-07T16:10:00.000Z',
     runStep: async () => { throw nested; }
   });
   assert.equal(result.action, 'step-error-kept-online');
