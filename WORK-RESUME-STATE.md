@@ -1,3 +1,17 @@
+## 2026-12-30T13:11:22.170Z UTC — PR #1611 schedule change conflicts with canonical production Cron
+
+**Recorded at:** 2026-12-30T13:11:22.170Z UTC  
+**PR #1611 branch head:** `faf82310ad1e577d498792faacbe735dd4efbc2f`  
+**Evidence:** `docs/evidence/2026-12-30-natural-cron-schedule-conflict.md` (PR branch; read-back pending).
+
+- Candidate `wrangler.production-live.jsonc` and `src/worker/scheduled-handler.js` use `10,40 * * * *`.
+- The production release branch and canonical `main` Wrangler config both use `15,45 * * * *`; `main/AGENTS.md` also says the production Cron is :15/:45 and ordinary work must not change it.
+- PR #1611 additionally changes the controlled release verifier, manual emergency rollback checks, source-CI assertions and release summaries to accept :10/:40. This is not an unchanged-schedule promotion against the current release base.
+- Project history contains a conflicting indication that :10/:40 was intended to supersede :15/:45. Do not resolve this by assumption. Keep PR #1611 draft/unmerged and do not promote until the owner-approved intended schedule is reconciled in canonical decision/handover docs and the release base. No live Cloudflare schedule read or mutation was performed.
+- If :15/:45 is confirmed, restore all candidate schedule references consistently. If :10/:40 is confirmed, make it an explicit, separately validated schedule-change decision on canonical main and the production release base, with independent live Cron readback before release.
+
+---
+
 ## 2026-12-30T13:10:55.623Z UTC — D1 SQL execution paths inventoried; no raw binding bypass found in reviewed standard paths
 
 **Recorded at:** 2026-12-30T13:10:55.623Z UTC  
