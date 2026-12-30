@@ -153,6 +153,10 @@ const HEARTBEAT_LEASE_COMPLETE_SQL = `UPDATE rusty_runtime_records SET payload_j
         AND json_extract(payload_json,'$.activeRun.runId')=?`;
 const HEARTBEAT_NOTIFICATION_DRAFT_PACING_RELEASE_SQL = "DELETE FROM rusty_runtime_records WHERE record_type=? AND record_id=? AND json_extract(payload_json, '$.lastDraftAt')=?";
 const HEARTBEAT_NOTIFICATION_COMMENT_PAGE_STATE_DELETE_SQL = "DELETE FROM rusty_runtime_records WHERE record_type=? AND record_id=?";
+const HEARTBEAT_OPERATION_MODE_VERSIONED_UPDATE_SQL = `UPDATE rusty_runtime_records
+        SET payload_json=?,updated_at=?
+        WHERE record_type='operation_mode' AND record_id='singleton'
+          AND json_extract(payload_json,'$.version')=?`;
 const HEARTBEAT_LINK_NOTIFICATION_REPLY_JOB_SQL = `UPDATE rusty_runtime_records SET payload_json=?,state='pending',updated_at=?
         WHERE record_type='notification' AND record_id=?
           AND json_extract(payload_json,'$.acknowledgedAt') IS NULL
@@ -638,6 +642,9 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
     { id: 'heartbeat-notification-draft-pacing-release-write', sql: HEARTBEAT_NOTIFICATION_DRAFT_PACING_RELEASE_SQL,
       validateBindings: values => values.length === 3 && values[0] === 'notification_draft_pacing' &&
         values[1] === 'singleton' && validTimestamp(values[2]) },
+    { id: 'heartbeat-operation-mode-versioned-update-write', sql: HEARTBEAT_OPERATION_MODE_VERSIONED_UPDATE_SQL,
+      validateBindings: values => values.length === 3 && validCheckpointPayload(values[0]) &&
+        validTimestamp(values[1]) && Number.isSafeInteger(values[2]) && values[2] >= 0 },
     { id: 'heartbeat-notification-comment-page-state-delete-write', sql: HEARTBEAT_NOTIFICATION_COMMENT_PAGE_STATE_DELETE_SQL,
       validateBindings: values => values.length === 2 && values[0] === 'notification_comment_page_cursor' &&
         validRuntimeRecordId(values[1]) },
@@ -3138,11 +3145,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // version-checked UPDATE and trust only its affected-row count.
       const updated = { ...clone(state), version: expectedVersion + 1 };
       const at = now();
-      const result = await run(`UPDATE rusty_runtime_records
-        SET payload_json=?,updated_at=?
-        WHERE record_type='operation_mode' AND record_id='singleton'
-          AND json_extract(payload_json,'$.version')=?`,
-      JSON.stringify(updated), at, expectedVersion);
+      const result = await runAdmitted(
+        'heartbeat-operation-mode-versioned-update-write',
+        JSON.stringify(updated), at, expectedVersion
+      );
       const changes = result.meta?.changes ?? result.changes ?? 0;
       if (changes === 1) return { saved: true, state: clone(updated), readbackPerformed: false };
       // The row may not exist yet when version zero is the default state. An
@@ -3174,11 +3180,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         });
         if (changes !== 1) throw new Error('operation mode create not confirmed');
       } else {
-        const result = await run(`UPDATE rusty_runtime_records
-          SET payload_json=?,updated_at=?
-          WHERE record_type='operation_mode' AND record_id='singleton'
-          AND json_extract(payload_json,'$.version')=?`,
-        JSON.stringify(updated), at, expectedVersion);
+        const result = await runAdmitted(
+          'heartbeat-operation-mode-versioned-update-write',
+          JSON.stringify(updated), at, expectedVersion
+        );
         const changes = result.meta?.changes ?? result.changes ?? 0;
         if (changes !== 1) throw new Error('operation mode update not confirmed');
       }
