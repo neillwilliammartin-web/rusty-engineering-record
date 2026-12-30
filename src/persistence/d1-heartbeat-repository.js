@@ -51,11 +51,11 @@ function naturalHeartbeatSlotAt(value) {
   const date = new Date(Date.parse(value));
   if (!Number.isFinite(date.getTime())) throw new TypeError('heartbeat slot time must be valid');
   const minute = date.getUTCMinutes();
-  if (minute >= 45) date.setUTCMinutes(45, 0, 0);
-  else if (minute >= 15) date.setUTCMinutes(15, 0, 0);
+  if (minute >= 40) date.setUTCMinutes(40, 0, 0);
+  else if (minute >= 10) date.setUTCMinutes(10, 0, 0);
   else {
     date.setUTCHours(date.getUTCHours() - 1);
-    date.setUTCMinutes(45, 0, 0);
+    date.setUTCMinutes(40, 0, 0);
   }
   return date.toISOString();
 }
