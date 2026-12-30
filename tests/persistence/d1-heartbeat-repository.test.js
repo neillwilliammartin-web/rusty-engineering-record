@@ -2468,7 +2468,7 @@ test('stale-run recovery read queries reject malformed bindings before provider 
     () => metered.prepareAdmitted('heartbeat-stale-community-reservation-candidates-read', 1),
     () => metered.prepareAdmitted(
       'heartbeat-stale-action-intent-owners-read',
-      JSON.stringify(['job-1', 'bad\\u0000id']), timestamp, '[]', '[]', timestamp
+      JSON.stringify(['job-1', 'bad\u0000id']), timestamp, '[]', '[]', timestamp
     ),
     () => metered.prepareAdmitted(
       'heartbeat-stale-action-intent-owners-read',
