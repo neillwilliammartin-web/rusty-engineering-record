@@ -71,3 +71,42 @@ The offline CPU profile for candidate commit `bed57588b0373191033b23d4a860fa7264
 The high-volume candidate test also now places fresh records after stale records in the indexed creation order, proving that the bounded 2,000-row source window retains fresh eligible candidates while excluding stale source-time candidates. Profile B uses the existing 24-row fallback ceiling.
 
 No production D1 write, migration, Worker setting change, deployment, synthetic heartbeat, manual Workflow trigger or public Moltbook action was performed.
+
+
+## 2026-12-30T05:01:19.233Z UTC — expanded source-level SQL inventory (offline)
+
+Reviewed the exact PR #1611 candidate source at head `1ee9c5e587b361977ff931d1103b2ed28dfdc324`. This is a source-only review; no production D1 query, EXPLAIN, migration, Worker call or Cloudflare API request was made.
+
+### Confirmed operations that still lack a defensible pre-execution ceiling
+
+| Source location / operation | Current narrowing | Remaining cost question |
+|---|---|---|
+| `src/persistence/d1-heartbeat-repository.js:227` — previous action intents for one parent | Equality on `record_type` and `parent_id`, ordered by attempt number | No per-parent attempt ceiling. The parent index narrows the lookup but does not cap how many attempts can exist. |
+| `...:484-518` — post-submission/day aggregate | Day/state predicates and a join to the matching intent | Must prove the day/state index bounds every row entering the aggregate and that the intent join is one exact-key lookup per candidate. |
+| `...:589-626` — pending usage and community reservations during stale-run recovery | Status/time predicates, owner joins and ordering | No result limit. The OR conditions and owner join need a proven index range and maximum candidate count; community owner extraction uses string functions. |
+| `...:635 onward` — action-owner recovery CTE | Some owner branches are capped at 2,000; owner-first parent index is forced | The cap applies to selected owner branches, not automatically to every supplied owner or every intent per owner. The final CTE/join cardinality must be bounded. |
+| `...:1378-1405` — action states for up to 500 job IDs | Input IDs are chunked to 90 and indexed by parent | Each parent can still have an unbounded number of intent attempts; the SQL result has no per-parent or total row cap. |
+| `...:1411-1450` and `1481-1510` — public action history/comments | Newest 2,000 intents selected before JSON filtering and outcome joins | Candidate scan is capped, but the exact ordering index and at-most-one outcome lookup per intent must be verified against the live schema. |
+| `...:1696` — pending notification comment cursors | Result LIMIT and type predicate | `json_extract(payload_json,'$.retry')` is residual filtering; the number of type rows examined before filling the limit is not bounded by the returned-row cap. |
+| `...:2206 onward` — pending usage reservation for a job | Newest 2,000 open reservations then exact job/bucket filter and LIMIT 2 | A 2,000-row source cap bounds this query's candidate count, but it can miss older matching reservations and therefore needs a correctness review as well as an index proof. |
+
+Research repository source review at `src/research/d1-research-repository.js` confirms:
+- `listResearchRecords` builds optional kind/lane predicates and applies LIMIT after ordering; the known `kind='rss-item', lane='rusty_self'` caller can scan many same-kind rows from other lanes because the checked-in kind index does not include lane.
+- `listLearningRecords` orders by `observed_at DESC,id DESC`; the checked-in index does not include the ID tie-breaker.
+- `completeDiscussionDiscovery` and `deleteDiscussionDiscoveryCheckpoints` both delete source checkpoints using `substr(id,1,?)=?` with an OR exact-ID branch. No bounded prefix scan is proven by the current source.
+- The candidate-window CTEs cap selected rows before JSON eligibility/ranking, but each CTE's source range and subsequent joins still need explicit plan/cardinality proof.
+
+### Metering limitation confirmed
+
+`src/worker/d1-metered-workflow-step.js` invokes `beforeStep` before the business callback and preserves D1 metadata for replay, but the wrapper itself does not inspect SQL text or deny an individual D1 statement before execution. The D1 `rows_read` / `rows_written` metadata is available only after the D1 operation returns. Therefore step reservations and aggregate checks remain admission controls and post-operation accounting, not per-query hard caps.
+
+### Required next implementation gate
+
+1. Trace all runtime D1 call paths, including repositories created by the Worker runtime factory, governor bookkeeping, and any direct `db.prepare` calls outside the two reviewed repositories.
+2. Assign every reachable statement a stable fingerprint and operation class; identify all parameter-dependent SQL shapes.
+3. For each read, prove an upper bound on index entries/candidates examined, joins performed and rows returned using the exact production schema/index definitions. For each write, prove the maximum rows changed.
+4. Add an enforced pre-execution allowlist or redesign each unbounded query into a bounded indexed operation. Unknown fingerprints and parameters outside proven bounds must be refused before `.all()`, `.first()`, `.run()`, `.batch()` or `.exec()` reaches D1.
+5. Keep returned D1 metadata as secondary reconciliation. Add fake-D1 tests asserting the underlying D1 method is never called for unknown or over-budget statements, plus boundary tests for every allowed fingerprint.
+6. Review any required index changes as separate guarded migrations, not inside the Worker release PR. Do not use live EXPLAIN or production D1 experiments without fresh explicit authorization.
+
+**Decision:** PR #1611 remains draft/open and unreleased. Passing general CI does not satisfy this query-level safety gate. No production or public activity was performed.
