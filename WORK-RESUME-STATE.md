@@ -1,3 +1,24 @@
+## 2026-12-30T13:12:23.131Z UTC — D1 first() wrapper regression identified
+
+**Recorded:** 2026-12-30T13:12:23.131Z UTC  
+**PR #1611:** OPEN / DRAFT / UNMERGED / NOT DEPLOYED  
+**Current PR head:** `80f4c1261e02957984575994d89461bdd5f78011`  
+**Last passing code/test head:** `6cbeed60319a6761e1d28a5635615c2056a81afc` (2,699/2,699 source CI; no source fix for this new finding yet).
+
+### New confirmed finding
+- `src/persistence/d1-usage-meter.js` metered statement `first(columnName)` invokes the underlying statement's `all()` and takes the first row. It never invokes provider `first()`.
+- This can fetch/materialise every matching row where SQL itself does not constrain results to one, defeating the caller's one-row request and increasing D1 work/memory. The current test in `tests/persistence/d1-usage-meter.test.js` explicitly expects 3 `all()` calls and zero provider `first()` calls, so it codifies the substitution instead of detecting it.
+- Audit evidence added to PR branch: `docs/evidence/2026-12-30-d1-first-method-regression.md`.
+- This was identified after the successful source CI on code head `6cbeed...`; that CI does not prove this behaviour safe and does not cover a correction.
+
+### Next safe engineering step
+Inventory every production call site routed through the repository `first` helpers and classify whether its SQL provably returns at most one row (unique key, aggregate, or INSERT RETURNING) versus potentially many. Then choose a safe correction: preserve native provider `first()` and represent missing row metadata as unknown, or convert only individually reviewed queries to explicit bounded SQL and `all()`. Do not blindly append `LIMIT 1`; preserve exact ordering, null/column and RETURNING semantics. Add fake-provider tests asserting native `first()` is used for unbounded cases and that unknown metadata is never fabricated. Re-run exact-head CI after source changes.
+
+### Existing hard release gates remain
+Universal D1 pre-execution admission; verified 5,000-row job-history reader compatibility; account-wide Insights completeness; natural production Cron/Workflow CPU evidence; separately authorised research index migration. No live Cloudflare calls, production D1 operations, deployments, manual/synthetic heartbeats, challenge replay or public Moltbook actions. Keep PR #1611 draft/unmerged. Preserve £0, Cloudflare Free, Gemma 4 26B; do not touch Barry Onions.
+
+---
+
 ## 2026-12-30T13:11:22.170Z UTC — PR #1611 schedule change conflicts with canonical production Cron
 
 **Recorded at:** 2026-12-30T13:11:22.170Z UTC  
