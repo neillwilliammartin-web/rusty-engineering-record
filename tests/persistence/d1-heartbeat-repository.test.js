@@ -1570,7 +1570,7 @@ test('daily usage aggregates stop at the 1,001-row sentinel before executing unb
   assert.equal(unboundedAggregateQueries, 0, 'the sentinel must reject before any full-day aggregate executes');
 });
 
-test('daily usage reservation counter caps all rows including released history', async () => {
+test('daily usage reservation counter caps released history and zero-neuron settlements', async () => {
   const f = fixture();
   const at = '2026-12-07T12:00:00.000Z';
   const insert = f.database.prepare(`INSERT INTO rusty_usage_reservations
@@ -1581,6 +1581,9 @@ test('daily usage reservation counter caps all rows including released history',
   }
   const allowed = await f.repository.reserveUsage('aiVerificationChecks', 1, 'last-allowed-usage', at);
   assert.equal(allowed.ok, true);
+  const zeroSettlement = await f.repository.settleUsage(allowed.reservation.id, 0, { usageSource: 'measured' });
+  assert.equal(zeroSettlement.actual, 0);
+  assert.equal(zeroSettlement.status, 'settled');
   const denied = await f.repository.reserveUsage('aiVerificationChecks', 1, 'over-limit-usage', at);
   assert.deepEqual(denied, { ok: false, reason: 'daily-usage-reservation-attempt-limit' });
   const total = f.database.prepare(
