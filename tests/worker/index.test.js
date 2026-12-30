@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import worker, { createWorker, createReleaseRuntime, readOperationModePreflight } from '../../src/worker/index.js';
 import { OFFICIAL_CRON } from '../../src/worker/scheduled-handler.js';
 import { createD1UsageMeter } from '../../src/persistence/d1-usage-meter.js';
+import { D1_DAILY_GOVERNOR_LIMITS } from '../../src/persistence/d1-daily-governor.js';
 
 function d1Row(payload) {
   const calls = [];
