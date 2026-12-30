@@ -478,10 +478,10 @@ test('D1 governor refreshes the account snapshot before a step and rejects a low
   assert.equal(latest.accountWideRowsRead, 45000);
 
   db.seed('d1_account_usage_snapshot', 'latest', snapshot({
-    retrievedAt: '2026-12-30T01:10:00.000Z',
-    queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T01:10:00.000Z' },
-    accountWideRowsRead: 44000,
-    accountWideRowsWritten: 510
+    retrievedAt: '2026-12-30T00:55:00.000Z',
+    queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T00:55:00.000Z' },
+    accountWideRowsRead: 39000,
+    accountWideRowsWritten: 460
   }));
   await assert.rejects(
     () => governor.readLatestSnapshot({ reservation, now: '2026-12-30T01:20:00.000Z' }),
