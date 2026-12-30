@@ -5,12 +5,20 @@ import { INITIAL_DISCUSSION_PROMPT_VERSION } from './discussion-candidate-policy
 const MAX_DISCUSSION_CHECKPOINT_CANDIDATES = 2000;
 const RESEARCH_RECORD_BY_ID_SQL =
   'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1';
+const RESEARCH_SCHEDULE_BY_NAME_SQL =
+  'SELECT next_at FROM rusty_research_schedules WHERE name = ? LIMIT 1';
 const DISCUSSION_CHECKPOINT_WINDOW_SQL = `SELECT id FROM rusty_research_records
       WHERE id >= ? AND id < ?
       LIMIT ${MAX_DISCUSSION_CHECKPOINT_CANDIDATES + 1}`;
 
 export function createD1ResearchQueryCatalogueEntries() {
   return [{
+    id: 'research-schedule-by-name-read',
+    sql: RESEARCH_SCHEDULE_BY_NAME_SQL,
+    validateBindings: values => values.length === 1 &&
+      typeof values[0] === 'string' && values[0].length > 0 &&
+      values[0].length <= 80 && !/[\\u0000-\\u001f]/u.test(values[0])
+  }, {
     id: 'research-record-by-id-read',
     sql: RESEARCH_RECORD_BY_ID_SQL,
     validateBindings: values => values.length === 1 &&
@@ -852,7 +860,9 @@ export function createD1ResearchRepository(db, {
       return value;
     },
     async getSchedule(name) {
-      const row = await firstBounded('SELECT next_at FROM rusty_research_schedules WHERE name = ? LIMIT 1', name);
+      const result = await prepareAdmitted('research-schedule-by-name-read', name).all();
+      if (!Array.isArray(result?.results)) throw new Error('d1-bounded-first-result-unavailable');
+      const row = result.results[0] ?? null;
       return row?.next_at ?? null;
     },
   });
