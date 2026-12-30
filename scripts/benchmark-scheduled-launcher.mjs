@@ -16,7 +16,7 @@ function fakeD1() {
     get reads() { return reads; },
     DB: {
       prepare(sql) {
-        if (sql !== 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1 LIMIT 1') {
+        if (sql !== 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1') {
           throw new Error('unexpected D1 statement in offline benchmark');
         }
         return {
