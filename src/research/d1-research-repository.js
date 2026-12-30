@@ -15,9 +15,9 @@ export function createD1ResearchQueryCatalogueEntries() {
       if (values.length !== 2 || typeof values[0] !== 'string' ||
           typeof values[1] !== 'string' || values[0].length < 20 ||
           values[0].length > 160 || !values[0].startsWith('discussion-source:') ||
-          /[\u0000-\u001f]/u.test(values[0])) return false;
+          !values[0].endsWith(':') || /[\u0000-\u001f]/u.test(values[0])) return false;
       const heartbeatId = values[0].slice('discussion-source:'.length, -1);
-      return heartbeatId.length > 0 && !heartbeatId.includes(':') &&
+      return heartbeatId.length > 0 && heartbeatId.length <= 128 &&
         values[1] === values[0] + '\uffff';
     }
   }];
