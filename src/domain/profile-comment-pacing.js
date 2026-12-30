@@ -1,6 +1,6 @@
 import { COMMENT_POLICY } from './comment-policy.js';
 
-const WAKE_MINUTE = Object.freeze({ a: 15, b: 45 });
+const WAKE_MINUTE = Object.freeze({ a: 10, b: 40 });
 
 function parseNow(now) {
   const timestamp = Date.parse(now);
@@ -39,8 +39,8 @@ export function pacedCommentAllowance(now) {
   const profileAllowance = COMMENT_POLICY.PER_PROFILE_PER_DAY;
   const allowanceAtWakeCount = count =>
     Math.floor((Math.min(24, count) * profileAllowance) / 24 + 0.5);
-  const profileAWakes = date.getUTCHours() + (date.getUTCMinutes() >= 15 ? 1 : 0);
-  const profileBWakes = date.getUTCHours() + (date.getUTCMinutes() >= 45 ? 1 : 0);
+  const profileAWakes = date.getUTCHours() + (date.getUTCMinutes() >= 10 ? 1 : 0);
+  const profileBWakes = date.getUTCHours() + (date.getUTCMinutes() >= 40 ? 1 : 0);
   return Math.min(COMMENT_POLICY.PER_DAY,
     Math.max(1, allowanceAtWakeCount(profileAWakes) + allowanceAtWakeCount(profileBWakes)));
 }
@@ -48,9 +48,9 @@ export function pacedCommentAllowance(now) {
 function nextOfficialCronWake(now) {
   const date = parseNow(now);
   const minute = date.getUTCMinutes();
-  if (minute < 15) date.setUTCMinutes(15, 0, 0);
-  else if (minute < 45) date.setUTCMinutes(45, 0, 0);
-  else date.setUTCHours(date.getUTCHours() + 1, 15, 0, 0);
+  if (minute < 10) date.setUTCMinutes(10, 0, 0);
+  else if (minute < 40) date.setUTCMinutes(40, 0, 0);
+  else date.setUTCHours(date.getUTCHours() + 1, 10, 0, 0);
   return date.toISOString();
 }
 
