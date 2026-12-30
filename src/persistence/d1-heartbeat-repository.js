@@ -2209,13 +2209,20 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             WHERE day_utc=? AND json_each.value='commentReplyAttempts'
           ),0)
           + COALESCE((
-            SELECT SUM(amount) FROM rusty_community_action_reservations
-            WHERE day_utc=? AND bucket='ordinary_comment'
-              AND status IN ('pending','uncertain','settled')
+            SELECT SUM(amount) FROM (
+              SELECT amount FROM rusty_community_action_reservations
+              WHERE day_utc=? AND bucket='ordinary_comment' AND status='pending'
+              UNION ALL
+              SELECT amount FROM rusty_community_action_reservations
+              WHERE day_utc=? AND bucket='ordinary_comment' AND status='uncertain'
+              UNION ALL
+              SELECT amount FROM rusty_community_action_reservations
+              WHERE day_utc=? AND bucket='ordinary_comment' AND status='settled'
+            )
           ),0) + ? <= ?`
         : '';
       const sharedCommentArgs = usesCommentReplyBudget
-        ? [day, day, estimate, limits.commentReplyAttempts.workingLimit]
+        ? [day, day, day, day, estimate, limits.commentReplyAttempts.workingLimit]
         : [];
       const legacyCommunityUsageSql = limits.aiCommunityWriting
         ? `UNION ALL
@@ -2743,7 +2750,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           CASE WHEN c.status='settled' THEN c.amount ELSE 0 END AS used,
           CASE WHEN c.status='pending' THEN c.amount ELSE 0 END AS pending,
           CASE WHEN c.status='uncertain' THEN c.amount ELSE 0 END AS uncertain
-        FROM rusty_community_action_reservations AS c WHERE c.day_utc=? AND c.bucket='ordinary_comment' AND c.status IN ('settled','pending','uncertain')
+        FROM (
+          SELECT idempotency_key,day_utc,bucket,status,amount
+          FROM rusty_community_action_reservations
+          WHERE day_utc=? AND bucket='ordinary_comment' AND status='settled'
+          UNION ALL
+          SELECT idempotency_key,day_utc,bucket,status,amount
+          FROM rusty_community_action_reservations
+          WHERE day_utc=? AND bucket='ordinary_comment' AND status='pending'
+          UNION ALL
+          SELECT idempotency_key,day_utc,bucket,status,amount
+          FROM rusty_community_action_reservations
+          WHERE day_utc=? AND bucket='ordinary_comment' AND status='uncertain'
+        ) AS c
       )
       SELECT
         COALESCE(SUM(CASE WHEN ledger='shared' THEN committed ELSE 0 END),0) AS shared_committed,
@@ -2757,7 +2776,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         COALESCE(SUM(CASE WHEN profile IN ('a','unknown') THEN committed ELSE 0 END),0) AS profile_a_committed,
         COALESCE(SUM(CASE WHEN profile IN ('b','unknown') THEN committed ELSE 0 END),0) AS profile_b_committed,
         COALESCE(SUM(CASE WHEN profile='unknown' THEN committed ELSE 0 END),0) AS profile_unknown_committed
-      FROM comment_rows`,day,day);
+      FROM comment_rows`,day,day,day,day);
       const sharedCommitted = Number(row?.shared_committed ?? 0);
       const joinedCommitted = Number(row?.joined_committed ?? 0);
       const limit = Number(limits.commentReplyAttempts?.workingLimit ?? 50);
