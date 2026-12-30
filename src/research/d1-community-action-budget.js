@@ -15,7 +15,7 @@ const DAILY_USAGE_RESERVATION_WINDOW_SQL = `SELECT id,substr(chain_json,1,513) A
          INDEXED BY idx_rusty_usage_day_status WHERE day_utc = ?
          LIMIT 1001`;
 const validUtcDay = value => typeof value === 'string' &&
-  /^\\d{4}-\\d{2}-\\d{2}$/u.test(value) &&
+  /^\d{4}-\d{2}-\d{2}$/u.test(value) &&
   Number.isFinite(Date.parse(`${value}T00:00:00.000Z`)) &&
   new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value;
 
