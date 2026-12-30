@@ -57,3 +57,9 @@ The offline CPU-profile suite exposed two remaining persistence/runtime fixtures
 The next offline profile run exposed a remaining core scheduler mismatch: `src/application/operation-mode.js` still accepted every quarter-hour and generated the first post-midnight wake at :15, while the Worker, Workflow, governor and profile-pacing layers had moved to :10/:40. This caused otherwise valid :10 scheduled wakes to return `wait-for-normal-slot`.
 
 Corrected the operation-mode scheduler to accept only :10 and :40, calculate the next 30-minute slot, and resume after daily resource lock at 00:10. Updated operation-mode regression fixtures accordingly. This is a candidate-only source/test change; production Cron and live state remain unchanged. Exact-head CI must pass after the fix.
+
+## Final owner-approved resolution — 2026-12-30T18:03:31.690Z UTC
+
+**This section supersedes the earlier “final approved candidate schedule” statements above.** The natural Worker and durable Workflow remain at :15/:45 UTC, Profile A at :15 and Profile B at :45. The separate account-wide D1 Insights poller remains at :10/:40 UTC. The poller is not the Worker watchdog and does not define heartbeat identity.
+
+The candidate-only restoration is detailed in `docs/evidence/2026-12-30-natural-worker-schedule-restoration-postchange.md`. All runtime schedule gates and production/staging config now agree on :15/:45; the poller cadence is unchanged. No live Cloudflare or production action occurred. Exact-head validation is still required.
