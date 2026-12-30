@@ -2344,6 +2344,22 @@ test('runtime record type lists use one admitted indexed query with a bounded li
 });
 
 
+test('heartbeat repository research record reads use the shared admitted query', async () => {
+  const { repository, db } = fixture();
+  const queries = captureQueries(db);
+
+  await assert.rejects(
+    repository.getResearchRecord('bad\u0000record'),
+    /d1-query-bindings-not-admitted:research-record-by-id-read/u
+  );
+  assert.equal(queries.length, 0, 'invalid research record IDs must be rejected before provider prepare');
+
+  assert.equal(await repository.getResearchRecord('missing-research-record'), null);
+  assert.equal(queries.length, 1);
+  assert.equal(queries[0].sql, 'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1');
+});
+
+
 test('public action history returns only permitted public actions with transport and verified readback evidence', async () => {
   const { repository } = fixture();
   const postJob = job('history-post-job', 'post', 1);
