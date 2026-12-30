@@ -14,6 +14,10 @@ function sqliteD1WithMigrations() {
   ]) {
     database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   }
+  // Mirror separate migration 0013 in this offline plan fixture only.
+  database.exec(`CREATE INDEX IF NOT EXISTS idx_rusty_community_active_day_bucket_status
+    ON rusty_community_action_reservations(day_utc,bucket,status)
+    WHERE status IN ('settled','pending','uncertain')`);
   const queries = [];
   return {
     database,
@@ -330,11 +334,11 @@ test('community budget snapshot and reservation use day and idempotency indexes 
   const snapshotPlan = explainPlan(db.database, snapshotQuery);
   assert.match(idempotencyPlan, /sqlite_autoindex_rusty_community_action_reservations_1/u,
     'the primary-key idempotency lookup must use SQLite’s unique primary-key index');
-  assert.match(insertPlan, /idx_rusty_community_budget_day_bucket_status/u);
+  assert.match(insertPlan, /idx_rusty_community_active_day_bucket_status/u);
   assert.match(insertPlan, /idx_rusty_usage_day_bucket_status|idx_rusty_usage_day_status/u);
-  assert.match(snapshotPlan, /idx_rusty_community_budget_day_bucket_status/u);
+  assert.match(snapshotPlan, /idx_rusty_community_active_day_bucket_status/u);
   const activeBucketIndexSeeks = snapshotPlan.match(
-    /SEARCH rusty_community_action_reservations USING INDEX idx_rusty_community_budget_day_bucket_status \\(day_utc=\\? AND bucket=\\? AND status=\\?\\)/gu
+    /SEARCH rusty_community_action_reservations USING INDEX idx_rusty_community_active_day_bucket_status \\(day_utc=\\? AND bucket=\\? AND status=\\?\\)/gu
   ) ?? [];
   assert.equal(activeBucketIndexSeeks.length, 2,
     'both bucket branches must constrain day, bucket and active status so released history is not scanned');
