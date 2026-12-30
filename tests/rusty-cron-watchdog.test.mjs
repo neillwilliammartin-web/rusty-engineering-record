@@ -75,7 +75,7 @@ test('query uses the dedicated exact scheduled-invocation dataset and narrow fil
   const query = buildScheduledInvocationsQuery(ACCOUNT_ID, '2026-12-17T21:43:00Z', '2026-12-17T23:30:00Z').query;
   assert.match(query, /workersInvocationsScheduled/u);
   assert.match(query, /scriptName: "rusty-moltbook-live"/u);
-  assert.match(query, /cron: "10,40 \* \* \* \*"/u);
+  assert.match(query, /cron: "15,45 \* \* \* \*"/u);
   assert.match(query, /environmentName: "production"/u);
   assert.match(query, /scheduledDatetime_geq/u);
   assert.doesNotMatch(query, /telemetry\/query|workersInvocationsAdaptive/u);
