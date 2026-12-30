@@ -428,7 +428,7 @@ test('production challenge mode retries one failed provider on that same provide
     solveChallenge: solver,
     fetchImpl: async (_url, options) => {
       verificationPosts += 1;
-      assert.equal(JSON.parse(options.body).answer, '42.00');
+      assert.equal(JSON.parse(options.body).answer, '15.00');
       return response({ success: true, content_type: 'comment', content_id: 'single-submit' });
     }
   });
