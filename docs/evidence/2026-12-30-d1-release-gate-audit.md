@@ -260,3 +260,7 @@ Implemented the independent daily AI invocation ceiling in `src/persistence/d1-h
 - First validation attempt exposed a duplicate import and earlier fixture coupling; both were corrected. Exact-head source CI and offline CPU profile were re-triggered for candidate SHA `959e09c9a3a8b3b103ee8b8226912bf697a1533f`; results pending at this audit timestamp.
 
 The cap is deliberately conservative: it counts AI reservations before provider invocation, so an invocation that is later rejected by a neuron budget may still consume one daily invocation slot. No provider call, live D1 operation or production change was performed.
+
+### CI finding and correction — 2026-12-30T12:01:20Z UTC
+
+The full offline suite on the first counter-seed optimisation commit ran 2,623 tests: 2,622 passed and the runtime-factory test file failed to parse because the shared AI invocation constant import had been duplicated during sequential edits. The repository persistence tests, including the 200-way concurrent AI ceiling test, completed successfully in that run. Removed the duplicate import in commit `959e09c9a3a8`; rerun the full suite and exact-head release checks before accepting the counter change.
