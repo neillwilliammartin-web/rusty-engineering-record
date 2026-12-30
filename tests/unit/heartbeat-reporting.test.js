@@ -2628,6 +2628,7 @@ test('only documented aliases share codes and safe source-code lookup accepts al
   const expectedAliases = [
     ['RST-CFG-003', ['public-profile-identity-metadata-mismatch', 'rendered-profile-identity-mismatch']],
     ['RST-RES-005', ['ai-daily-neuron-quota-exhausted', 'ai-post-daily-neuron-quota-exhausted']],
+    ['RST-RES-006', ['RST-RES-006', 'account-snapshot-regressed', 'd1-account-usage-snapshot-invalid', 'd1-account-usage-snapshot-stale', 'd1-account-usage-snapshot-unavailable', 'd1-governor-concurrent-update', 'd1-governor-day-invalid', 'd1-governor-heartbeat-read-budget-exhausted', 'd1-governor-heartbeat-write-budget-exhausted', 'd1-governor-record-invalid', 'd1-governor-reservation-invalid', 'd1-governor-reservation-missing', 'd1-governor-reservation-state-invalid', 'd1-governor-reservation-unknown', 'd1-governor-settlement-conflict', 'd1-governor-settlement-unavailable', 'd1-governor-settlement-unknown', 'd1-governor-slot-invalid', 'd1-governor-state-unknown', 'd1-governor-step-class-unknown', 'd1-governor-step-read-budget-exhausted', 'd1-governor-step-write-budget-exhausted', 'd1-governor-time-invalid', 'd1-governor-usage-unknown', 'daily-working-budget-exhausted', 'governor-state-unknown', 'heartbeat-id-mismatch', 'natural-slot-invalid']],
     ['RST-WRITE-001', ['ai-post-ai-writing-pipeline-error', 'ai-writing-pipeline-error']]
   ].sort((a, b) => a[0].localeCompare(b[0]));
   assert.deepEqual(duplicates, expectedAliases);
