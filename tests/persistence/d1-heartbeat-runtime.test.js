@@ -4361,3 +4361,25 @@ test('resource snapshot reader retains per-bucket compatibility only when combin
     assert.equal(snapshot[bucket].status, 'available');
   }
 });
+
+
+test('resource snapshot reader propagates exhausted D1 allowance without fallback reads', async () => {
+  const exhausted = Object.assign(
+    new Error("Your account has exceeded D1's free tier daily row read limit."),
+    { code: 7500 }
+  );
+  const bucketReads = [];
+  const repository = {
+    async getBudgetSnapshots() { throw exhausted; },
+    async getBudgetSnapshot(bucket) {
+      bucketReads.push(bucket);
+      return { status: 'available', used: 0, remaining: 10 };
+    }
+  };
+
+  await assert.rejects(
+    readHeartbeatResourceSnapshot(repository, limits(), '2026-12-30T05:15:00.000Z'),
+    error => error === exhausted
+  );
+  assert.deepEqual(bucketReads, []);
+});
