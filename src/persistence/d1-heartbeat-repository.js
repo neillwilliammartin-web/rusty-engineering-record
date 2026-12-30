@@ -183,11 +183,21 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   let verifiedUsageReservationDay = null;
   async function assertDailyUsageReservationWindow(dayUtc) {
     if (verifiedUsageReservationDay === dayUtc) return;
-    const candidates = await all(`SELECT id FROM rusty_usage_reservations
+    const candidates = await all(`SELECT id,chain_json FROM rusty_usage_reservations
       INDEXED BY idx_rusty_usage_day_status WHERE day_utc=?
       LIMIT ${maxDailyUsageReservationAttempts + 1}`, dayUtc);
     if (candidates.length > maxDailyUsageReservationAttempts) {
       throw new Error('daily-usage-reservation-history-overflow');
+    }
+    for (const candidate of candidates) {
+      let chain;
+      try { chain = JSON.parse(candidate.chain_json); } catch {
+        throw new Error('usage-reservation-chain-invalid');
+      }
+      if (!Array.isArray(chain) || chain.length > maxUsageReservationChainDepth ||
+          chain.some(item => typeof item !== 'string' || !item)) {
+        throw new Error('usage-reservation-chain-depth-exceeded');
+      }
     }
     verifiedUsageReservationDay = dayUtc;
   }
