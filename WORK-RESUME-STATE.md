@@ -1,3 +1,11 @@
+## 2026-12-30T13:44:06.349Z UTC — reservation batch CI fixture correction
+
+- Source CI on exact head `4c085d1febdd55ebdf9e20bcaf5790e7e7e7b37c` failed: 2,703 passed, one failed. The direct-DB setup in the combined comment budget snapshot test had not attached `batchAdmitted`.
+- Fixed that test setup to attach the same metered wrapper and trusted reservation catalogue used by the common fixture; commit `be751926068ff11d721277de5cf31df317282b6c`.
+- Evidence: `docs/evidence/2026-12-30-d1-reservation-batch-ci-fixture-fix.md` (commit `88c28ee6e36e149798c34df0c7039236122d8c89`).
+- Exact-head CI for the fix commit is not yet visible. Do not claim passing.
+- Next: confirm exact-head Source CI; if green, continue inventory/migration of the remaining heartbeat SQL templates and additional batch. Keep universal default-deny blocked until all runtime D1 callsites are migrated and audited.
+
 ## 2026-12-30T13:42:49.935Z UTC — daily reservation batch catalogue slice implemented
 
 - Added four fixed SQL catalogue entries for daily usage and AI invocation counter initialisation/increment.
