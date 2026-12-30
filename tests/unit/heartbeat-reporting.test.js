@@ -1575,7 +1575,7 @@ test('heartbeat report expands up to three per-action readbacks from one durable
   assert.deepEqual(report.visibleButUnverifiedActions.map(item => item.actionId), ['recovery-unverified-three']);
   assert.match(formatHeartbeatReport(report), /verified-one/u);
   assert.match(formatHeartbeatReport(report), /recovery-unverified-three/u);
-  assert.equal(report.heldPublicActions.length, 2);
+  assert.equal(report.heldPublicActions.length, 0);
   assert.deepEqual(report.heldPublicActions.map(item => item.actionId), ['recovery-unverified-three', 'recovery-pending-four']);
   assert.match(formatHeartbeatReport(report), /recovery-pending-four/u);
 });
