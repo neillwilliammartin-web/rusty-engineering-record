@@ -2018,8 +2018,8 @@ test('notification replies require the green badge before they are confirmed', (
     'both the visible badge-pending reply and the unlisted reply lack complete badge proof; only exact public listing counts as publication');
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 3);
   assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 1);
-  assert.equal(report.scheduledWakes[0].publicActionsHeld, 1,
-    'only the reply without exact public listing evidence remains a readback hold');
+  assert.equal(report.scheduledWakes[0].publicActionsHeld, 2,
+    'both the badge-pending reply and the reply without exact listing remain held');
   assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 1);
   assert.equal(report.heldPublicActions.length, 0);
 });
