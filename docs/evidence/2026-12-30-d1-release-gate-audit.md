@@ -468,3 +468,7 @@ The next offline run exposed the final set of stale runtime/profile fixtures in 
 ## Operation-mode scheduler and D1 runtime fixture correction — 2026-12-30T12:25:14Z UTC
 
 The independent profile run found one more schedule path: `src/application/operation-mode.js` was still deciding whether a wake was a natural slot using the old minutes. It now accepts only :10/:40. Its D1 runtime regression fixtures were corrected so scheduled steps start at natural slots; the stale-recovery test now advances from :10 to :40 rather than relying on a 15-minute interval. The previously failing five D1 runtime cases were traced to this mismatch and corrected. Latest exact-head CI has been restarted; results are pending.
+
+### Uncertain-reply fixture correction — 2026-12-30T12:26:45Z UTC
+
+The first full offline profile after the operation-mode fix passed the watchdog and other heartbeat fixtures but found one remaining test using a direct runtime clock at :45, now an invalid natural wake. Shifted the test start to :40 and extended its post-early-check advance so the later GET-only reconciliation occurs after the independent shared-comment retry time. The test still asserts one public submission and a later readback only. No production code changed.
