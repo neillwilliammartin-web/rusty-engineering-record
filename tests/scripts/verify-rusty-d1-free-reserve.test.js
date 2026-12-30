@@ -116,13 +116,13 @@ test('refuses unsuccessful usage data, a mismatched time window or an incomplete
   assert.throws(() => evaluate({
     usage: {
       ...usage(),
-      result_info: { query_window: { from: '2026-12-18T00:00:00.000Z', to: until }, count: 2 }
+      result_info: { query_window: { from: '2026-12-18T00:00:00.000Z', to: until }, completeness_watermark: until, count: 2 }
     }
   }), /does not match today’s allowance check/);
   assert.throws(() => evaluate({
     usage: {
       ...usage(),
-      result_info: { query_window: { from: since, to: until }, count: 3 }
+      result_info: { query_window: { from: since, to: until }, completeness_watermark: until, count: 3 }
     }
   }), /incomplete D1 usage result count/);
 });
