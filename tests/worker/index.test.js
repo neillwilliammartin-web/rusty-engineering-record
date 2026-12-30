@@ -82,6 +82,47 @@ test('legacy live-test flag cannot create an observation mode', async () => {
   assert.deepEqual(calls, []);
 });
 
+
+function d1GovernorPreflightDb({ snapshotPayload = null } = {}) {
+  const calls = [];
+  const operationMode = { mode: 'online', version: 1 };
+  const snapshotRow = snapshotPayload ? {
+    record_type: 'd1_account_usage_snapshot',
+    record_id: 'latest',
+    payload_json: JSON.stringify(snapshotPayload)
+  } : null;
+  return {
+    calls,
+    DB: {
+      prepare(sql) {
+        return {
+          bind(...values) {
+            calls.push({ sql, values });
+            return {
+              async all() {
+                if (values[0] === 'd1_account_usage_snapshot') {
+                  return { results: snapshotRow ? [snapshotRow] : [], meta: { rows_read: 1, rows_written: 0 } };
+                }
+                return {
+                  results: [{
+                    record_type: 'operation_mode',
+                    record_id: 'current',
+                    payload_json: JSON.stringify(operationMode)
+                  }],
+                  meta: { rows_read: 1, rows_written: 0 }
+                };
+              },
+              async run() {
+                return { meta: { rows_read: 0, rows_written: 1, changes: 1 } };
+              }
+            };
+          }
+        };
+      }
+    }
+  };
+}
+
 test('legacy Workers AI allowance locks do not skip the whole Worker preflight', async () => {
   const env = d1Row({
     mode: 'offline',
@@ -338,4 +379,56 @@ test('operation-mode preflight records its D1 read in the shared usage meter', a
     unknownMetadataCount: 0,
     status: 'complete'
   });
+});
+
+
+test('required D1 governor reserves account-wide capacity before launching a natural Workflow', async () => {
+  const env = d1GovernorPreflightDb({
+    snapshotPayload: {
+      version: 1,
+      dayUtc: '2026-12-30',
+      retrievedAt: '2026-12-30T00:40:00.000Z',
+      queryWindow: {
+        from: '2026-12-30T00:00:00.000Z',
+        to: '2026-12-30T00:40:00.000Z'
+      },
+      databaseCountWithUsage: 2,
+      accountWideRowsRead: 1000,
+      accountWideRowsWritten: 100,
+      primaryRowsRead: 900,
+      primaryRowsWritten: 90,
+      otherDbRowsRead: 100,
+      otherDbRowsWritten: 10,
+      pollerCallsToday: 2,
+      snapshotRegression: false
+    }
+  });
+  const usageMeter = createD1UsageMeter();
+  const result = await readOperationModePreflight({
+    env: { ...env, RUSTY_D1_DAILY_GOVERNOR_REQUIRED: 'true' },
+    now: Date.parse('2026-12-30T00:45:00.000Z'),
+    scheduledTime: Date.parse('2026-12-30T00:45:00.000Z'),
+    d1UsageMeter: usageMeter
+  });
+
+  assert.equal(result.skip, undefined);
+  assert.equal(result.d1Reservation.heartbeatId, 'rusty-online-20261230004500');
+  assert.equal(result.d1Reservation.status, 'pending');
+  assert.equal(result.d1Reservation.reservedRowsRead, 2_000_000);
+  assert.equal(result.d1Reservation.reservedRowsWritten, 20_000);
+  assert.equal(usageMeter.snapshot().status, 'complete');
+  assert.equal(usageMeter.snapshot().rowsWritten, 1);
+});
+
+test('required D1 governor holds preflight when the account-wide snapshot is missing', async () => {
+  const env = d1GovernorPreflightDb();
+  const result = await readOperationModePreflight({
+    env: { ...env, RUSTY_D1_DAILY_GOVERNOR_REQUIRED: 'true' },
+    now: Date.parse('2026-12-30T00:45:00.000Z'),
+    scheduledTime: Date.parse('2026-12-30T00:45:00.000Z')
+  });
+  assert.equal(result.skip, true);
+  assert.equal(result.result.heartbeatStatus, 'd1-budget-deferred');
+  assert.equal(result.result.errorCode, 'RST-D1-GOV-001');
+  assert.equal(result.result.reason, 'd1-account-usage-snapshot-missing');
 });
