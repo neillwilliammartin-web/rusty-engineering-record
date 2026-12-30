@@ -464,3 +464,7 @@ The offline integration profile showed that the lower-level operation-mode sched
 ### Remaining runtime and Profile B fixture alignment — 2026-12-30T12:25:41Z UTC
 
 The next offline run exposed the final set of stale runtime/profile fixtures in the D1 integration suite and companion tests. Aligned the stale queued-action recovery, persisted-controller report, individual-post readback, shared-AI hold and verification-hold runtime timestamps to :10/:40; corrected the expected Cron in deployment-config tests; moved Profile B community-action fixtures to :40; and moved the late-post retry fixture from :15:30 to :10:30 with the next :40 retry. These are test-only changes and do not alter the public-write or retry safety rules.
+
+## Operation-mode scheduler and D1 runtime fixture correction — 2026-12-30T12:25:14Z UTC
+
+The independent profile run found one more schedule path: `src/application/operation-mode.js` was still deciding whether a wake was a natural slot using the old minutes. It now accepts only :10/:40. Its D1 runtime regression fixtures were corrected so scheduled steps start at natural slots; the stale-recovery test now advances from :10 to :40 rather than relying on a 15-minute interval. The previously failing five D1 runtime cases were traced to this mismatch and corrected. Latest exact-head CI has been restarted; results are pending.
