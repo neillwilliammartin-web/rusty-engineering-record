@@ -440,7 +440,9 @@ test('community budget snapshot and reservation use existing composite indexes o
   assert.equal(snapshot.buckets.ordinary_comment.committed, 11);
 
   const idempotencyLookup = db.queries.find(query =>
-    query.sql.includes('FROM rusty_community_action_reservations WHERE idempotency_key = ?'));
+    /^SELECT \\* FROM rusty_community_action_reservations\\s+WHERE idempotency_key = \\? LIMIT 1$/u.test(
+      query.sql.trim().replace(/\\s+/gu, ' ')
+    ));
   const reservationInsert = db.queries.find(query =>
     query.sql.startsWith('INSERT INTO rusty_community_action_reservations'));
   const snapshotQuery = db.queries.find(query => query.sql.includes('GROUP BY bucket'));
