@@ -1579,6 +1579,16 @@ test('daily usage aggregates stop at the 1,001-row sentinel before executing unb
   assert.equal(unboundedAggregateQueries, 0, 'the sentinel must reject before any full-day aggregate executes');
 });
 
+test('daily usage aggregates reject oversized JSON chains before expanding the ledger', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,'aiVerificationChecks',?,1,NULL,?,'2026-12-07','released',?,?,NULL)`)
+    .run('legacy-oversized-chain', JSON.stringify(['a','b','c','d']), 'legacy-job', at, at);
+  await assert.rejects(f.repository.getBudgetSnapshots(at), /usage-reservation-chain-depth-exceeded/);
+});
+
 test('open and due job selectors fail closed before filtering an oversized candidate set', async () => {
   const f = fixture();
   const at = '2026-12-07T12:00:00.000Z';
