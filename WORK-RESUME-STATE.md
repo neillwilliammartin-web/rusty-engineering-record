@@ -1,3 +1,11 @@
+## 2026-12-30T13:27:12.124Z UTC — duplicate benchmark SQL suffix repaired at exact head
+
+- Re-fetched the exact branch after the benchmark fixture update and found the SQL expectation had become `LIMIT 1 LIMIT 1` due a concurrent edit. Do not use that intermediate state.
+- Corrected the exact file to one `LIMIT 1` at commit `1e322842dc9481210a0d6c3fa059107307124b9e`.
+- Appended the race/correction evidence to `docs/evidence/2026-12-30-d1-bounded-preflight-benchmark-fixture.md` at `380ed2d13a8076302a92d7faaa5fd4f6319747ed`.
+- Next: re-fetch current PR head and verify the exact benchmark SQL is singular; use only workflows triggered for that exact head. Earlier CPU-profile run `52759330920` passed the 80 scheduled-launcher tests but failed the benchmark fixture phase-count check, so it is not a pass.
+- No production code/resource action. PR remains draft/open/unmerged/undeployed.
+
 ## 2026-12-30T13:26:07.335Z UTC — offline D1 benchmark fixture corrected
 
 - Exact-head CPU profile run `52759330920` passed all 80 scheduled-launcher tests but failed the offline benchmark's final phase-count guard. Its fake D1 still expected operation-mode SQL without `LIMIT 1`; the bounded preflight query was therefore not counted by the fixture.
