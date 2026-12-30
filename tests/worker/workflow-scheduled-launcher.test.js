@@ -116,14 +116,14 @@ test('Worker and Workflow entrypoints do not statically import PostHog telemetry
 });
 
 
-function governorTestDatabase({ includeSnapshot = true } = {}) {
+function governorTestDatabase({ includeSnapshot = true, dayUtc, retrievedAt } = {}) {
   const records = new Map();
   const snapshot = {
     version: 1,
     status: 'complete',
-    dayUtc: '2026-12-23',
-    retrievedAt: '2026-12-23T09:10:00.000Z',
-    queryWindow: { from: '2026-12-23T00:00:00.000Z', to: '2026-12-23T09:10:00.000Z' },
+    dayUtc,
+    retrievedAt,
+    queryWindow: { from: dayUtc + 'T00:00:00.000Z', to: retrievedAt },
     accountWideRowsRead: 1000,
     accountWideRowsWritten: 100,
     primaryRowsRead: 900,
@@ -182,9 +182,21 @@ function governorTestDatabase({ includeSnapshot = true } = {}) {
   };
 }
 
+function naturalSlotForTest() {
+  const now = Date.now();
+  const nowDate = new Date(now);
+  const slotMinute = nowDate.getUTCMinutes() >= 45 ? 45 : 15;
+  const scheduledDate = new Date(nowDate);
+  scheduledDate.setUTCMinutes(slotMinute, 0, 0);
+  const dayUtc = scheduledDate.toISOString().slice(0, 10);
+  const retrievedAt = new Date(Math.max(now, Date.parse(dayUtc + 'T00:00:00.000Z') + 1000)).toISOString();
+  return { scheduledDate, scheduledTime: scheduledDate.getTime(), scheduledAt: scheduledDate.toISOString(), dayUtc, retrievedAt, slotMinute };
+}
+
 test('account-wide D1 preflight reserves the natural heartbeat and carries the reservation into Workflow creation', async () => {
   const created = [];
-  const database = governorTestDatabase();
+  const slot = naturalSlotForTest();
+  const database = governorTestDatabase({ dayUtc: slot.dayUtc, retrievedAt: slot.retrievedAt });
   const app = createWorker({ logger: { info() {} } });
   const env = {
     RUSTY_WORKFLOW_REQUIRED: 'true',
@@ -195,16 +207,15 @@ test('account-wide D1 preflight reserves the natural heartbeat and carries the r
       async get() { throw new Error('unexpected Workflow lookup'); }
     }
   };
-  const result = await app.scheduled({
-    cron: OFFICIAL_CRON,
-    scheduledTime: Date.parse('2026-12-23T09:15:46.000Z')
-  }, env);
+  const result = await app.scheduled({ cron: OFFICIAL_CRON, scheduledTime: slot.scheduledTime }, env);
 
   assert.equal(result.action, 'workflow-started');
   assert.equal(created.length, 1);
-  assert.equal(created[0].id, 'rusty-online-20261223091500000');
+  const expectedId = 'rusty-online-' + slot.scheduledAt.replace(/[-:.TZ]/gu, '');
+  assert.equal(created[0].id, expectedId);
   assert.equal(created[0].params.d1GovernorReservation.heartbeatId, created[0].id);
-  assert.equal(created[0].params.d1GovernorReservation.slotIndex, 18);
+  assert.equal(created[0].params.d1GovernorReservation.slotIndex,
+    slot.scheduledDate.getUTCHours() * 2 + (slot.slotMinute === 45 ? 1 : 0));
   assert.ok(created[0].params.d1GovernorReservation.reservedRowsRead >= 100);
   assert.equal(created[0].params.preflightD1Usage.status, 'complete');
   assert.equal(created[0].params.preflightD1Usage.queryCount, 3);
@@ -212,20 +223,18 @@ test('account-wide D1 preflight reserves the natural heartbeat and carries the r
 
 test('account-wide D1 preflight holds before Workflow creation when the account snapshot is missing', async () => {
   const created = [];
+  const slot = naturalSlotForTest();
   const app = createWorker({ logger: { info() {} } });
   const env = {
     RUSTY_WORKFLOW_REQUIRED: 'true',
     RUSTY_D1_GOVERNOR_ENABLED: 'true',
-    DB: governorTestDatabase({ includeSnapshot: false }),
+    DB: governorTestDatabase({ includeSnapshot: false, dayUtc: slot.dayUtc, retrievedAt: slot.retrievedAt }),
     RUSTY_RESEARCH_WORKFLOW: {
       async create({ id }) { created.push(id); return { id }; },
       async get() { throw new Error('unexpected Workflow lookup'); }
     }
   };
-  const result = await app.scheduled({
-    cron: OFFICIAL_CRON,
-    scheduledTime: Date.parse('2026-12-23T09:15:46.000Z')
-  }, env);
+  const result = await app.scheduled({ cron: OFFICIAL_CRON, scheduledTime: slot.scheduledTime }, env);
 
   assert.equal(result.action, 'wait-for-d1-governor');
   assert.equal(result.heartbeatStatus, 'held');
