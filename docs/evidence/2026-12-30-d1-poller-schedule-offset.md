@@ -8,9 +8,14 @@ The D1 governor intentionally rejects a snapshot older than 25 minutes. With a :
 
 The cron is therefore offset to :10/:40:
 - The poller remains at 48 runs per UTC day; daily poller reservations are unchanged.
-- With the observed 18-minute delay, each heartbeat can use the previous poller result at about 17 minutes old.
+- If successive poller runs experience similar 18-minute delays, each heartbeat can use the previous poller result at about 17 minutes old. Scheduler delays can vary, so this is not a timing guarantee: the existing 25-minute freshness check remains authoritative and fails closed if a snapshot is too old.
 - With no delay, each poller is 5 minutes before the next heartbeat.
 - No additional per-heartbeat Cloudflare request is introduced.
 - No Worker, D1 schema, database data, or Moltbook activity is changed by this schedule-only correction.
 
 The next naturally scheduled poller run must still succeed and write a complete account-wide snapshot before the Worker governor is released.
+
+
+## 2026-12-30T04:08:00Z UTC — timing guarantee clarification
+
+The :10/:40 offset is a best-effort alignment improvement based on the observed 18-minute run delay, not a hard scheduler SLA. If consecutive run delays differ, a previous snapshot can still exceed 25 minutes at a heartbeat. The Worker must continue to fail closed on stale snapshots; do not widen the 25-minute age limit merely to avoid a hold.
