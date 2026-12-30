@@ -2316,7 +2316,7 @@ test('generic runtime-record insert and replace writes validate all bindings bef
   ];
   const invalidAttempts = [
     () => metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues.slice(0, 16)),
-    () => metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues.map((value,index) => index === 1 ? 'bad\\u0000id' : value)),
+    () => metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues.map((value,index) => index === 1 ? 'bad\u0000id' : value)),
     () => metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues.map((value,index) => index === 14 ? 'not-a-time' : value)),
     () => metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues.map((value,index) => index === 16 ? '{bad-json' : value)),
     () => metered.prepareAdmitted('heartbeat-runtime-record-replace', ...replaceValues.map((value,index) => index === 14 ? 'unknown-type' : value))
