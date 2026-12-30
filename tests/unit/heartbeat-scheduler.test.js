@@ -119,7 +119,7 @@ test('online heartbeat spans Worker runs and waits for the next official slot af
   assert.equal(store.state.activeLogicalHeartbeat, null);
 
   const wait = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T15:05:00.000Z',
+    repository: store, at: '2026-12-07T15:20:00.000Z',
     runStep: async () => { throw new Error('must not run'); }
   });
   assert.equal(wait.action, 'wait-for-normal-slot');
@@ -228,9 +228,9 @@ test('slot-boundary report closure remains compatible with repositories without 
 });
 
 test('an online Moltbook error is recorded and the heartbeat resumes without going offline', async () => {
-  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:10:00.000Z'));
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:11:00.000Z'));
   const first = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T16:10:00.000Z',
+    repository: store, at: '2026-12-07T16:11:00.000Z',
     runStep: async () => { throw new Error('Profile check failed.'); }
   });
   assert.equal(first.action, 'step-error-kept-online');
@@ -245,10 +245,10 @@ test('an online Moltbook error is recorded and the heartbeat resumes without goi
   assert.match(store.events.at(-1).details.sourceErrorFrame, /heartbeat-scheduler\.test\.js:\d+:\d+$/u);
 
   const resumed = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T16:10:00.000Z', runId: 'worker-after-fix',
+    repository: store, at: '2026-12-07T16:11:00.000Z', runId: 'worker-after-fix',
     runStep: async input => ({
       received: input,
-      heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-07T16:10:10.000Z' }
+      heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-07T16:11:10.000Z' }
     })
   });
   assert.equal(resumed.operationMode, 'online');
@@ -318,8 +318,8 @@ test('an uncertain public action is held while Rusty remains online for the next
   assert.equal(store.state.lastLogicalHeartbeat, null);
 
   const next = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T16:10:00.000Z', runId: 'worker-after-uncertain-action',
-    runStep: async input => ({ received: input, heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-07T16:10:10.000Z' } })
+    repository: store, at: '2026-12-07T16:11:00.000Z', runId: 'worker-after-uncertain-action',
+    runStep: async input => ({ received: input, heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-07T16:11:10.000Z' } })
   });
   assert.equal(next.operationMode, 'online');
   assert.equal(next.logicalHeartbeatId, first.logicalHeartbeatId);
