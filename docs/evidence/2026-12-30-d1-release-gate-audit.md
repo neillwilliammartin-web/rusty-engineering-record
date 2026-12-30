@@ -529,3 +529,9 @@ The same run passed the independent Cron watchdog, offline CPU profile, and firs
 Added an indexed MAX+1 check before the community reservation conditional aggregate: four follow candidates and 51 ordinary-comment candidates are read at most; the repository fails closed above the enforced 3/50 daily caps. The snapshot reader uses the same two bounded bucket windows. The 1,001-row usage sentinel and three-entry chain bound remain in place before shared JSON expansion.
 
 The first CI pass caught test harness drift from the new precheck: the metered fake D1 had not reported metadata for the additional indexed lookup, and a SQLite query-plan fixture still supplied six bind values to the new two-parameter snapshot CTE. The planner and bind fixtures were already corrected in the branch; added the missing fake-D1 meter response so the extra bounded precheck is counted as a measured query with zero rows read. No production operation was performed.
+
+### Offline launch benchmark and profile evidence — 2026-12-30T12:45:11Z UTC
+
+On current source-equivalent head `53e6a15554f87f9db69ba72634144f9adf7b7db6`, first-pass writing regression and independent Cron watchdog passed (runs #52752417816 and #52752417894). Offline launch benchmark #52752417861 completed 2,000 iterations per scenario: production-default fake-D1 path wall p95 0.0134 ms, wall max 0.3131 ms, mean Node process CPU 9.78 µs/call, and p95 batch-average process CPU 32.75 µs/call (100 batches × 20 calls). It also generated 46 isolated CPU profiles.
+
+These are local Node measurements with deterministic stubs. They do not measure Cloudflare Worker CPU, direct Workflow-step CPU p95 or natural production Cron CPU. Production CPU acceptance remains an open gate. Exact-head source CI #52752417913 and fast feedback #52752418040 were pending at this record time.
