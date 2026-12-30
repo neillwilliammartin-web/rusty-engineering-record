@@ -247,7 +247,7 @@ test('summary makes CPU rollover visible without turning a successful wake into 
     checks: [{
       slot: '2026-12-17T23:15:00.000Z',
       status: 'success',
-      actualDatetime: '2026-12-17T23:10:46.000Z',
+      actualDatetime: '2026-12-17T23:15:46.000Z',
       invocationStatus: 'success',
       cpuTimeMs: 437.664,
       freePlanCpuLimitMs: 10
