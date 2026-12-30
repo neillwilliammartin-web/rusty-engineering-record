@@ -42,3 +42,8 @@ At most 1,000 usage reservation rows per UTC day × at most 3 chain entries = 3,
 ## Additional test-fixture correction — 2026-12-30T05:44:27Z UTC
 
 The offline CPU profile exposed six fault-injection D1 wrappers in `tests/persistence/d1-heartbeat-runtime.test.js` that wrapped `createD1()` but did not forward its new atomic `batch()` method. Added `batch(statements) { return baseDb.batch(statements); }` to all six wrappers so they preserve transaction semantics while retaining their injected read/write failures. Test-only commit: `5d0140de5a6006d6ea7559ab5ebce66bc2d79dfc`. The earlier CPU run remains failed; exact-head rerun is required. No production fallback or non-atomic path was added.
+
+
+## Batch-wrapper syntax correction — 2026-12-30T05:46:14Z UTC
+
+The next offline CPU run caught a JavaScript syntax error in the six forwarding wrappers: the new `async batch()` method lacked the comma after the preceding `prepare()` method. Added the separators and verified all six wrapper occurrences have valid object-method separation. Test-only correction commit: `85f5aa665e1ca874bd325f0e0a3b71345ff079ea`. The prior CPU run remains failed; exact-head rerun is required.
