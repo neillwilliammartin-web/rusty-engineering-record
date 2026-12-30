@@ -26,3 +26,12 @@ Forward `batch(statements)` from each wrapper to `baseDb.batch(statements)`. Thi
 ## Safety
 
 This is an offline test-fixture correction only. No production Worker, D1, Cloudflare API, Moltbook state, or public activity was touched.
+
+
+## Candidate fixture correction — 2026-12-30T05:45:27Z
+
+- Added transactional `batch(statements)` forwarding to all six test-local wrappers around `createD1()`.
+- Each wrapper delegates to the base fake's transaction implementation, which retains BEGIN/COMMIT/ROLLBACK and invokes the wrapped statement `run()` methods. The simulated crash hooks therefore remain active and rollback semantics remain testable.
+- Commit: `57f37a2c84da3bd74435a1db733d89594f07fe63`.
+- New exact-head CI has not yet appeared in the GitHub run listing. The failed profile is not claimed fixed until the full fake-D1 regression passes on the new head.
+- No production change or live action.
