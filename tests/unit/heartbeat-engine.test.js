@@ -1251,8 +1251,6 @@ test('legacy exact rendered comment card without green badge stays quarantined',
   assert.notEqual(result.resolution.state, 'visible');
   assert.equal(h.events.includes('submit'), false,
     'legacy recovery must never repeat the public submission');
-  assert.equal(h.events.includes('submit'), false,
-    'legacy recovery must never repeat the public submission');
   assert.equal(h.platform.writes.length, 0);
 });
 
@@ -3087,7 +3085,7 @@ test('a public post visible without a green badge stays quarantined and is never
   assert.equal(result.publicReadback, 'visible-unverified');
   assert.equal(result.publicReadbackEvidence.visible, true);
   assert.equal(result.publicReadbackEvidence.verificationStatus, 'pending');
-  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible');
+  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible-unverified');
   assert.equal(h.heartbeatState.postCountByUtcDate?.['2026-12-09'] ?? 0, 1,
     'the daily safety cap still counts the public submission attempt');
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.visible, true);
