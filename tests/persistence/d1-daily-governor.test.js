@@ -56,7 +56,7 @@ test('D1 governor budgets all databases, local primary usage, poller overhead an
     slotIndex: 2, now: '2026-12-30T01:00:00.000Z'
   });
   assert.equal(decision.allowed, true);
-  assert.equal(decision.reservation.reservedRowsRead, Math.floor((3750000 - 100000 - 1000 - 400 - 100) / 46));
+  assert.equal(decision.reservation.reservedRowsRead, Math.floor((3750000 - 100000 - 1000 - 400 - 200) / 46));
   assert.equal(decision.reservation.reservedRowsWritten, Math.floor((75000 - 1000 - 20 - 50) / 46));
 });
 
@@ -272,4 +272,22 @@ test('D1 governor fails closed when a saved ledger is malformed', () => {
   });
   assert.equal(decision.allowed, false);
   assert.equal(decision.reason, 'governor-state-invalid');
+});
+
+test('D1 governor caps one heartbeat reservation so a late slot cannot take the whole day budget', () => {
+  const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T23:45:00.000Z');
+  const decision = calculateD1DailyReservation(state, snapshot({
+    retrievedAt: '2026-12-30T23:45:00.000Z',
+    queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T23:45:00.000Z' },
+    accountWideRowsRead: 1000,
+    accountWideRowsWritten: 100,
+    primaryRowsRead: 900,
+    primaryRowsWritten: 90,
+    otherDbRowsRead: 100,
+    otherDbRowsWritten: 10,
+    pollerCallsToday: 48
+  }), { slotIndex: 47, now: '2026-12-30T23:45:00.000Z' });
+  assert.equal(decision.allowed, true);
+  assert.equal(decision.reservation.reservedRowsRead, 200_000);
+  assert.equal(decision.reservation.reservedRowsWritten, 4_000);
 });

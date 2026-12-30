@@ -12,7 +12,11 @@ export const D1_DAILY_GOVERNOR_LIMITS = Object.freeze({
   pollerRowsWrittenReserve: 5,
   settlementRowsReadReserve: 100,
   settlementRowsWrittenReserve: 5,
-  preflightRowsReadReserve: 100
+  preflightRowsReadReserve: 200,
+  minimumWorkRowsRead: 100,
+  minimumWorkRowsWritten: 5,
+  maxRowsReadPerHeartbeat: 200_000,
+  maxRowsWrittenPerHeartbeat: 4_000
 });
 
 const RECORD_TYPE = 'd1_daily_governor';
@@ -227,11 +231,17 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
   const remainingRead = D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - estimatedRead;
   const remainingWrite = D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten - estimatedWrite;
   const remainingSlots = D1_DAILY_GOVERNOR_LIMITS.naturalSlotsPerDay - slotIndex;
-  const reservedRowsRead = Math.floor(remainingRead / remainingSlots);
-  const reservedRowsWritten = Math.floor(remainingWrite / remainingSlots);
+  const reservedRowsRead = Math.min(
+    Math.floor(remainingRead / remainingSlots),
+    D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat
+  );
+  const reservedRowsWritten = Math.min(
+    Math.floor(remainingWrite / remainingSlots),
+    D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat
+  );
   if (remainingRead <= 0 || remainingWrite <= 0 ||
-      reservedRowsRead < D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve ||
-      reservedRowsWritten < D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve) {
+      reservedRowsRead < D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve + D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsRead ||
+      reservedRowsWritten < D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve + D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsWritten) {
     return Object.freeze({
       allowed: false,
       reason: 'daily-working-budget-exhausted',
