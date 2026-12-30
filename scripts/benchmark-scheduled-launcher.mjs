@@ -4,6 +4,8 @@ import { OFFICIAL_CRON } from '../src/worker/scheduled-handler.js';
 
 const ITERATIONS = 2_000;
 const WARMUP = 250;
+const CPU_BATCHES = 100;
+const CPU_BATCH_SIZE = ITERATIONS / CPU_BATCHES;
 const scheduledTime = Date.parse('2026-12-23T09:15:46.000Z');
 const controller = { cron: OFFICIAL_CRON, scheduledTime };
 const onlineState = { payload_json: JSON.stringify({ mode: 'online', version: 7 }) };
@@ -61,23 +63,35 @@ function percentile(values, fraction) {
 
 async function measure(name, operation) {
   for (let index = 0; index < WARMUP; index += 1) await operation(index);
-  const cpuStart = process.cpuUsage();
-  const samples = [];
-  for (let index = 0; index < ITERATIONS; index += 1) {
-    const start = performance.now();
-    await operation(index);
-    samples.push(performance.now() - start);
+  const totalCpuStart = process.cpuUsage();
+  const wallSamples = [];
+  const cpuBatchSamples = [];
+  for (let batch = 0; batch < CPU_BATCHES; batch += 1) {
+    const cpuStart = process.cpuUsage();
+    for (let offset = 0; offset < CPU_BATCH_SIZE; offset += 1) {
+      const index = batch * CPU_BATCH_SIZE + offset;
+      const start = performance.now();
+      await operation(index);
+      wallSamples.push(performance.now() - start);
+    }
+    const cpu = process.cpuUsage(cpuStart);
+    cpuBatchSamples.push((cpu.user + cpu.system) / CPU_BATCH_SIZE);
   }
-  const cpu = process.cpuUsage(cpuStart);
-  const processCpuUs = cpu.user + cpu.system;
+  const totalCpu = process.cpuUsage(totalCpuStart);
+  const totalProcessCpuUs = totalCpu.user + totalCpu.system;
   return {
     name,
     iterations: ITERATIONS,
-    wallMedianMs: Number(percentile(samples, 0.5).toFixed(4)),
-    wallP95Ms: Number(percentile(samples, 0.95).toFixed(4)),
-    wallMaxMs: Number(Math.max(...samples).toFixed(4)),
-    processCpuMs: Number((processCpuUs / 1_000).toFixed(3)),
-    averageProcessCpuUsPerCall: Number((processCpuUs / ITERATIONS).toFixed(2))
+    cpuBatches: CPU_BATCHES,
+    cpuBatchSize: CPU_BATCH_SIZE,
+    wallMedianMs: Number(percentile(wallSamples, 0.5).toFixed(4)),
+    wallP95Ms: Number(percentile(wallSamples, 0.95).toFixed(4)),
+    wallMaxMs: Number(Math.max(...wallSamples).toFixed(4)),
+    processCpuMs: Number((totalProcessCpuUs / 1_000).toFixed(3)),
+    averageProcessCpuUsPerCall: Number((totalProcessCpuUs / ITERATIONS).toFixed(2)),
+    medianBatchAverageProcessCpuUsPerCall: Number(percentile(cpuBatchSamples, 0.5).toFixed(2)),
+    p95BatchAverageProcessCpuUsPerCall: Number(percentile(cpuBatchSamples, 0.95).toFixed(2)),
+    maxBatchAverageProcessCpuUsPerCall: Number(Math.max(...cpuBatchSamples).toFixed(2))
   };
 }
 
@@ -128,5 +142,5 @@ process.stdout.write(JSON.stringify({
   warmupIterations: WARMUP,
   measuredIterations: ITERATIONS,
   results: [preflightOnly, launchWithoutPreflight, productionDefaultPath],
-  note: 'Wall-time samples include Node async scheduling and deterministic stubs. Process CPU is local Node CPU, not Cloudflare Worker CPU. Use only to compare local phase cost; never treat these values as production CPU evidence.'
+  note: 'CPU p95 is the p95 of 100 batch-average process-CPU samples (20 calls per batch) to limit per-sample timer overhead. Wall-time p95 is per invocation. All values are local Node measurements with deterministic stubs, not Cloudflare Worker CPU evidence.'
 }, null, 2) + '\n');
