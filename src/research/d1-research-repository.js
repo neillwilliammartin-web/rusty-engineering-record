@@ -7,6 +7,8 @@ const RESEARCH_RECORD_BY_ID_SQL =
   'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1';
 const RESEARCH_SCHEDULE_BY_NAME_SQL =
   'SELECT next_at FROM rusty_research_schedules WHERE name = ? LIMIT 1';
+const RESEARCH_LEARNING_RECORDS_READ_SQL =
+  'SELECT payload_json FROM rusty_learning_records ORDER BY observed_at DESC, id DESC LIMIT ?';
 const RESEARCH_SCHEDULE_UPDATE_SQL =
   'INSERT INTO rusty_research_schedules (name, next_at) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET next_at=excluded.next_at';
 const RESEARCH_FINALIZATION_RECORD_SQL =
@@ -45,6 +47,11 @@ export function createD1ResearchQueryCatalogueEntries() {
     validateBindings: values => values.length === 1 &&
       typeof values[0] === 'string' && values[0].length > 0 &&
       values[0].length <= 80 && !/[\u0000-\u001f]/u.test(values[0])
+  }, {
+    id: 'research-learning-records-read',
+    sql: RESEARCH_LEARNING_RECORDS_READ_SQL,
+    validateBindings: values => values.length === 1 && Number.isInteger(values[0]) &&
+      values[0] >= 0 && values[0] <= 2000
   }, {
     id: 'research-schedule-by-name-update',
     sql: RESEARCH_SCHEDULE_UPDATE_SQL,
@@ -943,7 +950,9 @@ export function createD1ResearchRepository(db, {
     },
     async listLearningRecords({ limit = 500 } = {}) {
       const bounded = Math.max(0, Math.min(2000, Math.floor(limit)));
-      const rows = await all('SELECT payload_json FROM rusty_learning_records ORDER BY observed_at DESC, id DESC LIMIT ?', bounded);
+      const result = await prepareAdmitted('research-learning-records-read', bounded).all();
+      if (!Array.isArray(result?.results)) throw new Error('d1-bounded-first-result-unavailable');
+      const rows = result.results;
       return rows.map(decode);
     },
     async setSchedule(name, nextAt) {
