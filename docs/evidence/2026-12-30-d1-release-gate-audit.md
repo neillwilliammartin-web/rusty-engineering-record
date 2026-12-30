@@ -480,3 +480,7 @@ The offline profile's final failing test still expected an uncertain community r
 ### First-official-slot test baseline refinement — 2026-12-30T12:30:07Z UTC
 
 The runtime integration profile still returned `wait-for-normal-slot` in three first-slot tests even after setting `liveStartedAt` one second before the scheduled slot. Widened each fixture's pre-launch baseline to ten minutes before the first :10/:40 slot (03:00 for 03:10, 03:30 for 03:40, and 12:00 for 12:10). This makes the intended condition unambiguous: the Worker was already live before the slot, rather than being enabled at the slot boundary. No production scheduler logic was changed.
+
+### Supporting migration PR status corrected — 2026-12-30T12:32:55Z UTC
+
+Supporting PR #1633 was closed without merge at 2026-12-30T12:24:59Z. Migration 0012 therefore remains unapplied and is not part of PR #1611; PR #1611 contains no migration files. Corrected the candidate PR description so it no longer describes migration 0012 as included in the Worker candidate. No migration was applied and no production D1 call was made.
