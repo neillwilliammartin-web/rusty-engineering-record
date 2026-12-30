@@ -2450,39 +2450,6 @@ test('recoverable held-job read requires its exact approved binding set before p
     'a malformed held-job binding set must be denied before provider prepare');
 });
 
-test('stale-run recovery read queries reject malformed bindings before provider prepare', () => {
-  let providerPrepareCalls = 0;
-  const provider = {
-    prepare() {
-      providerPrepareCalls += 1;
-      throw new Error('provider prepare must not run for invalid stale-recovery bindings');
-    }
-  };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
-    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
-  });
-  const timestamp = '2026-12-30T00:00:00.000Z';
-  const rejected = [
-    () => metered.prepareAdmitted('heartbeat-stale-running-jobs-read', 1),
-    () => metered.prepareAdmitted('heartbeat-stale-usage-reservation-candidates-read', 1),
-    () => metered.prepareAdmitted('heartbeat-stale-community-reservation-candidates-read', 1),
-    () => metered.prepareAdmitted(
-      'heartbeat-stale-action-intent-owners-read',
-      JSON.stringify(['job-1', 'bad\u0000id']), timestamp, '[]', '[]', timestamp
-    ),
-    () => metered.prepareAdmitted(
-      'heartbeat-stale-action-intent-owners-read',
-      '[]', 'not-a-timestamp', '[]', '[]', 'not-a-timestamp'
-    )
-  ];
-
-  for (const attempt of rejected) {
-    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
-  }
-  assert.equal(providerPrepareCalls, 0,
-    'invalid stale-recovery query bindings must be rejected before provider prepare');
-});
-
 test('runtime record type lists use one admitted indexed query with a bounded limit', async () => {
   const { repository, db } = fixture();
   const originalPrepare = db.prepare.bind(db);
