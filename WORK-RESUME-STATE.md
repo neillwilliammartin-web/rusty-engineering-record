@@ -1,3 +1,11 @@
+## 2026-12-30T13:26:07.335Z UTC — offline D1 benchmark fixture corrected
+
+- Exact-head CPU profile run `52759330920` passed all 80 scheduled-launcher tests but failed the offline benchmark's final phase-count guard. Its fake D1 still expected operation-mode SQL without `LIMIT 1`; the bounded preflight query was therefore not counted by the fixture.
+- Corrected `scripts/benchmark-scheduled-launcher.mjs` to accept the exact bounded SQL. Commit `54106873f7b6c64eb75f3511cbc18746358f95bb`.
+- Added `docs/evidence/2026-12-30-d1-bounded-preflight-benchmark-fixture.md` at `fb495b6d48c825f7d7500faa2121dde928f546d0`.
+- No production source change or live resource action. The next exact-head CPU-profile run must pass before offline benchmark evidence can be accepted. Earlier CI runs may be cancelled by this correction; use only the latest exact-head results.
+- Remaining release gates are unchanged: universal D1 pre-execution SQL admission, authorised read-only production job-history count, verified account-wide Insights completeness, natural production CPU evidence, and separate authorised research-index migration assessment.
+
 ## 2026-12-30T13:24:53.865Z UTC — native D1 first semantics CI fixture corrected
 
 - Rechecked current PR #1611 source head `46725ae9100d72f6e7c60f243e1bddb882ff7e88`: generic metered `.first()` delegates to provider-native `.first(columnName)` and records unknown metadata; internal production repositories use `firstBounded` over metered `.all()` for reviewed one-row query shapes; Worker operation-mode preflight now uses explicit `LIMIT 1`.
