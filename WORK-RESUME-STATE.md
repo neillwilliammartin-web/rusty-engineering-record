@@ -1,3 +1,15 @@
+## 2026-12-30T13:28:52.996Z UTC — exact-head CI green after D1 first semantics and benchmark fixture fixes
+
+- Exact validated head: `23e7b6e6680bf451e2758678b39cc4af7ddcb33c`.
+- Source CI `52759688605`: PASS; full offline suite 2,700/2,700, targeted regressions and release validator passed; production build dry-run, reproducibility, deployable archive, exact prebuilt upload dry-run, isolated build and isolated D1/KV runtime build passed.
+- Fast PR feedback `52759688510`: PASS.
+- Independent Cron wake watchdog `52759688543`: PASS.
+- First-pass writing regression `52759688529`: PASS.
+- Offline CPU profile `52759688554`: PASS. Fake-D1 Node process CPU p95 batch averages: preflight-only 19.90 µs/call; launch without preflight 12.00 µs/call; production-default fake-D1 path 21.95 µs/call. These are diagnostic offline Node values, not Cloudflare Worker CPU evidence.
+- Exact-head validation evidence appended to `docs/evidence/2026-12-30-d1-bounded-preflight-benchmark-fixture.md` at commit `7da8f0e20fa8ae87cb5975ccf229f7e20e5562cd`.
+- All five workflows are green for the validated source head. Documentation-only follow-up requires fresh exact-head workflows before any release decision.
+- Hard blockers unchanged: universal SQL pre-execution admission; authorised read-only production job-history count; verified account-wide Insights completeness; natural production CPU under 10 ms; separate research-index migration assessment/approval. PR #1611 remains draft, open, unmerged and undeployed. No production actions.
+
 ## 2026-12-30T13:27:12.124Z UTC — duplicate benchmark SQL suffix repaired at exact head
 
 - Re-fetched the exact branch after the benchmark fixture update and found the SQL expectation had become `LIMIT 1 LIMIT 1` due a concurrent edit. Do not use that intermediate state.
