@@ -3059,7 +3059,7 @@ test('reconciles a natural Workflow completion between aggregate inventory and d
     workflowActivatedOn: '2026-12-20T02:30:00.000Z',
     sleep: async milliseconds => persistentDelays.push(milliseconds)
   });
-  assert.equal(reconciled.workflowActiveCountReconciliation.source, 'complete-status-filtered-instance-lists');
+  assert.equal(reconciled.workflowActiveCountReconciliation.source, 'complete-status-filtered-instance-lists-after-current-day-refresh');
   assert.deepEqual(reconciled.workflowActiveCountReconciliation.aggregateReportedCounts, {
     queued: 0, running: 1, waiting: 0
   });
