@@ -528,6 +528,56 @@ const HEARTBEAT_USAGE_RESERVATION_FOR_ACTION_SQL = 'SELECT id,bucket,job_id,stat
 const HEARTBEAT_PENDING_USAGE_RESERVATION_FOR_ACTION_SQL = 'SELECT id FROM rusty_usage_reservations WHERE id=? AND job_id=? AND bucket=? AND status=? LIMIT 1';
 const HEARTBEAT_USAGE_RESERVATION_SETTLE_SQL = "UPDATE rusty_usage_reservations SET status='settled',actual=?,usage_source=?,updated_at=? WHERE id=? AND status IN ('pending','unknown')";
 const HEARTBEAT_USAGE_RESERVATION_MARK_UNKNOWN_SQL = "UPDATE rusty_usage_reservations SET status='unknown',updated_at=? WHERE id=? AND status='pending'";
+const USAGE_RESERVATION_LEGACY_COMMUNITY_SQL = `UNION ALL
+          SELECT 'aiCommunityWriting' AS bucket,
+            CASE WHEN status='settled' THEN actual
+              WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END AS amount
+          FROM rusty_usage_reservations r
+          WHERE day_utc=? AND bucket IN (
+            'aiCommunityComments','aiCommunityCommentRepairs',
+            'aiConversationReturns','aiInitialDiscussionComments'
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM json_each(r.chain_json) WHERE value='aiCommunityWriting'
+          )`;
+const USAGE_RESERVATION_SHARED_COMMENT_GUARD_SQL = `AND COALESCE((
+            SELECT SUM(CASE WHEN status='settled' THEN actual
+              WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END)
+            FROM rusty_usage_reservations,json_each(chain_json)
+            WHERE day_utc=? AND json_each.value='commentReplyAttempts'
+          ),0)
+          + COALESCE((
+            SELECT SUM(amount) FROM (
+              SELECT amount FROM rusty_community_action_reservations
+              WHERE day_utc=? AND bucket='ordinary_comment' AND status='pending'
+              UNION ALL
+              SELECT amount FROM rusty_community_action_reservations
+              WHERE day_utc=? AND bucket='ordinary_comment' AND status='uncertain'
+              UNION ALL
+              SELECT amount FROM rusty_community_action_reservations
+              WHERE day_utc=? AND bucket='ordinary_comment' AND status='settled'
+            )
+          ),0) + ? <= ?`;
+const createUsageReservationInsertSql = (chainDepth, includeLegacyCommunity, includeSharedCommentGuard) => {
+  const union = Array.from({ length: chainDepth }, () => 'SELECT ? AS bucket, ? AS limit_value').join(' UNION ALL ');
+  return `INSERT INTO rusty_usage_reservations
+        (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at)
+        SELECT ?,?,?,?,NULL,?,?, 'pending',?,?
+        WHERE NOT EXISTS (
+          SELECT 1 FROM (${union}) cap
+          LEFT JOIN (
+            SELECT bucket,SUM(amount) AS committed FROM (
+              SELECT json_each.value AS bucket,
+                CASE WHEN status='settled' THEN actual
+                  WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END AS amount
+              FROM rusty_usage_reservations,json_each(chain_json) WHERE day_utc=?
+              ${includeLegacyCommunity ? USAGE_RESERVATION_LEGACY_COMMUNITY_SQL : ''}
+            ) GROUP BY bucket
+          ) used ON used.bucket=cap.bucket
+          WHERE cap.limit_value IS NOT NULL AND COALESCE(used.committed,0)+? > cap.limit_value
+        )
+        ${includeSharedCommentGuard ? USAGE_RESERVATION_SHARED_COMMENT_GUARD_SQL : ''}`;
+};
 const HEARTBEAT_BUDGET_SNAPSHOTS_READ_SQL = `SELECT bucket,status,SUM(amount) AS amount,
         SUM(publicly_visible) AS publiclyVisible,SUM(unverified) AS unverified FROM (
         SELECT json_each.value AS bucket,status,
@@ -644,6 +694,44 @@ const validHeartbeatEventBatchWriteBindings = (values, eventCount) =>
   Array.from({ length: eventCount }, (_, index) =>
     validHeartbeatEventWriteBindings(values.slice(index * 5, index * 5 + 5))
   ).every(Boolean);
+const validUsageReservationInsertBindings = (values, chainDepth, includeLegacyCommunity, includeSharedCommentGuard) => {
+  const expectedLength = 10 + chainDepth * 2 + (includeLegacyCommunity ? 1 : 0) +
+    (includeSharedCommentGuard ? 6 : 0);
+  if (values.length !== expectedLength || !validRuntimeRecordId(values[0]) ||
+      typeof values[1] !== 'string' || !/^[a-z][A-Za-z0-9]{0,63}$/u.test(values[1]) ||
+      !validCheckpointPayload(values[2]) || typeof values[3] !== 'number' ||
+      !Number.isFinite(values[3]) || values[3] <= 0 || !validRuntimeRecordId(values[4]) ||
+      !validUtcDay(values[5]) || !validTimestamp(values[6]) || values[6] !== values[7] ||
+      values[6].slice(0, 10) !== values[5]) return false;
+  let chain;
+  try { chain = JSON.parse(values[2]); } catch { return false; }
+  if (!Array.isArray(chain) || chain.length !== chainDepth ||
+      chain[0] !== values[1] || new Set(chain).size !== chain.length ||
+      !chain.every(item => typeof item === 'string' && /^[a-z][A-Za-z0-9]{0,63}$/u.test(item)) ||
+      chain.includes('commentReplyAttempts') !== includeSharedCommentGuard) return false;
+  for (let index = 0; index < chainDepth; index += 1) {
+    const bucketIndex = 8 + index * 2;
+    const limit = values[bucketIndex + 1];
+    if (values[bucketIndex] !== chain[index] ||
+        !(limit === null || typeof limit === 'number' && Number.isFinite(limit) && limit >= 0)) return false;
+  }
+  const afterCaps = 8 + chainDepth * 2;
+  if (values[afterCaps] !== values[5]) return false;
+  let next = afterCaps + 1;
+  if (includeLegacyCommunity) {
+    if (values[next] !== values[5]) return false;
+    next += 1;
+  }
+  if (values[next] !== values[3]) return false;
+  next += 1;
+  if (includeSharedCommentGuard) {
+    if (![0,1,2,3].every(index => values[next + index] === values[5]) ||
+        values[next + 4] !== values[3] ||
+        !(values[next + 5] === null || typeof values[next + 5] === 'number' &&
+          Number.isFinite(values[next + 5]) && values[next + 5] >= 0)) return false;
+  }
+  return true;
+};
 const validHeartbeatReportWriteBindings = values => {
   if (values.length !== 5 || !validRuntimeRecordId(values[0]) ||
       values[1] !== values[0] || !validTimestamp(values[2]) ||
@@ -1111,6 +1199,19 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
         validateBindings: values => validHeartbeatEventBatchWriteBindings(values, eventCount)
       };
     }),
+    ...Array.from({ length: 3 }, (_, index) => {
+      const chainDepth = index + 1;
+      return [false, true].flatMap(includeLegacyCommunity =>
+        [false, true].map(includeSharedCommentGuard => ({
+          id: 'heartbeat-usage-reservation-insert-' + chainDepth + '-' +
+            Number(includeLegacyCommunity) + '-' + Number(includeSharedCommentGuard),
+          sql: createUsageReservationInsertSql(chainDepth, includeLegacyCommunity, includeSharedCommentGuard),
+          validateBindings: values => validUsageReservationInsertBindings(
+            values, chainDepth, includeLegacyCommunity, includeSharedCommentGuard
+          )
+        }))
+      );
+    }).flat(),
     ...extraEntries
   ]);
 }
@@ -2919,65 +3020,17 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       await assertDailyUsageReservationWindow(day);
       const id=`usage-${crypto.randomUUID()}`;
       const caps=chain.map((name)=>({name,limit:limits[name].workingLimit}));
-      const union=caps.map(()=> 'SELECT ? AS bucket, ? AS limit_value').join(' UNION ALL ');
       const capArgs=caps.flatMap((item)=>[item.name,item.limit]);
       const usesCommentReplyBudget = chain.includes('commentReplyAttempts');
-      const sharedCommentGuard = usesCommentReplyBudget
-        ? `AND COALESCE((
-            SELECT SUM(CASE WHEN status='settled' THEN actual
-              WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END)
-            FROM rusty_usage_reservations,json_each(chain_json)
-            WHERE day_utc=? AND json_each.value='commentReplyAttempts'
-          ),0)
-          + COALESCE((
-            SELECT SUM(amount) FROM (
-              SELECT amount FROM rusty_community_action_reservations
-              WHERE day_utc=? AND bucket='ordinary_comment' AND status='pending'
-              UNION ALL
-              SELECT amount FROM rusty_community_action_reservations
-              WHERE day_utc=? AND bucket='ordinary_comment' AND status='uncertain'
-              UNION ALL
-              SELECT amount FROM rusty_community_action_reservations
-              WHERE day_utc=? AND bucket='ordinary_comment' AND status='settled'
-            )
-          ),0) + ? <= ?`
-        : '';
+      const includeLegacyCommunity = Boolean(limits.aiCommunityWriting);
+      const queryId = 'heartbeat-usage-reservation-insert-' + chain.length + '-' +
+        Number(includeLegacyCommunity) + '-' + Number(usesCommentReplyBudget);
+      const legacyCommunityArgs = includeLegacyCommunity ? [day] : [];
       const sharedCommentArgs = usesCommentReplyBudget
         ? [day, day, day, day, estimate, limits.commentReplyAttempts.workingLimit]
         : [];
-      const legacyCommunityUsageSql = limits.aiCommunityWriting
-        ? `UNION ALL
-          SELECT 'aiCommunityWriting' AS bucket,
-            CASE WHEN status='settled' THEN actual
-              WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END AS amount
-          FROM rusty_usage_reservations r
-          WHERE day_utc=? AND bucket IN (
-            'aiCommunityComments','aiCommunityCommentRepairs',
-            'aiConversationReturns','aiInitialDiscussionComments'
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM json_each(r.chain_json) WHERE value='aiCommunityWriting'
-          )`
-        : '';
-      const sql=`INSERT INTO rusty_usage_reservations
-        (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at)
-        SELECT ?,?,?,?,NULL,?,?, 'pending',?,?
-        WHERE NOT EXISTS (
-          SELECT 1 FROM (${union}) cap
-          LEFT JOIN (
-            SELECT bucket,SUM(amount) AS committed FROM (
-              SELECT json_each.value AS bucket,
-                CASE WHEN status='settled' THEN actual
-                  WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END AS amount
-              FROM rusty_usage_reservations,json_each(chain_json) WHERE day_utc=?
-              ${legacyCommunityUsageSql}
-            ) GROUP BY bucket
-          ) used ON used.bucket=cap.bucket
-          WHERE cap.limit_value IS NOT NULL AND COALESCE(used.committed,0)+? > cap.limit_value
-        )
-        ${sharedCommentGuard}`;
-      const legacyCommunityArgs = limits.aiCommunityWriting ? [day] : [];
-      const result=await run(sql,id,bucket,JSON.stringify(chain),estimate,owner,day,timestamp,timestamp,...capArgs,day,...legacyCommunityArgs,estimate,...sharedCommentArgs);
+      const result=await runAdmitted(queryId,id,bucket,JSON.stringify(chain),estimate,owner,day,
+        timestamp,timestamp,...capArgs,day,...legacyCommunityArgs,estimate,...sharedCommentArgs);
       if(!(result.meta?.changes??result.changes??0)) return {ok:false,reason:'exhausted'};
       return {ok:true,reservation:{id,bucket,chain,estimate,jobId:owner,dayUtc:day,status:'pending'}};
     },
