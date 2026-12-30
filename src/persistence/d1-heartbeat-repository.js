@@ -76,7 +76,7 @@ const validCheckpointPayload = value => {
 const validUtcDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(value) && Number.isFinite(Date.parse(`${value}T00:00:00.000Z`)) && new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value;
 const validTimestamp = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
 
-export function createD1HeartbeatReservationQueryCatalogue() {
+export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
   return createD1QueryCatalogue([
     { id: 'heartbeat-usage-reservation-initialise', sql: USAGE_RESERVATION_DAILY_INITIALISE_SQL,
       validateBindings: values => values.length === 6 && validUtcDay(values[0]) &&
@@ -110,7 +110,8 @@ export function createD1HeartbeatReservationQueryCatalogue() {
         typeof values[1] === 'string' && values[1].length > 0 &&
         typeof values[2] === 'string' && values[2].length > 0 &&
         nullableString(values[3]) && validTimestamp(values[4]) &&
-        validTimestamp(values[5]) && validCheckpointPayload(values[6]) }
+        validTimestamp(values[5]) && validCheckpointPayload(values[6]) },
+    ...extraEntries
   ]);
 }
 
