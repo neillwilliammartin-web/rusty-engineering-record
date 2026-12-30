@@ -665,7 +665,7 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
     if (isD1DailyResourceLimitError(error)) throw error;
     outcomeSaved = false;
   }
-  const recoveredUsageActual = ['visible', 'visible-unverified'].includes(publicReadback) ? 1
+  const recoveredUsageActual = publicReadback === 'visible' ? 1
     : resolution.state === 'not-visible' ? 0 : null;
   if (outcomeSaved && typeof usageReservationId === 'string' &&
       ['ordinary-comment', 'notification-reply'].includes(job.kind)) {
@@ -1803,7 +1803,16 @@ export async function settlePublicActionUsageWorkUnit({
   if (typeof reservation.id !== 'string' || !reservation.id.trim()) {
     throw new TypeError('public action usage settlement requires a saved reservation ID');
   }
-  if (publicReadback === 'visible' || publicReadback === 'visible-unverified') {
+  if (publicReadback === 'visible-unverified') {
+    if (typeof storage?.markUsageUncertain === 'function') {
+      await storage.markUsageUncertain(reservation.id);
+    } else {
+      if (!ledger) throw new TypeError('unverified public action usage requires durable storage or a ledger');
+      holdUnknownUsage(ledger, reservation.id);
+    }
+    return Object.freeze({ settled: true, status: 'held-unverified', reservationId: reservation.id });
+  }
+  if (publicReadback === 'visible') {
     if (typeof storage?.settleUsage === 'function') {
       await storage.settleUsage(reservation.id, 1, { usageSource: 'measured' });
     } else {
@@ -3864,7 +3873,8 @@ export async function runHeartbeat(input, ports) {
   }
   }
 
-  const attempted = !['not-sent', 'disabled'].includes(transportOutcome) || resolution.state === 'visible';
+  const attempted = !['not-sent', 'disabled'].includes(transportOutcome) ||
+    ['visible', 'visible-unverified'].includes(publicReadback);
   if (attempted) recordCommentActionAttempt(input.heartbeatState, logicalHeartbeatId, job.kind, now);
   await settlePublicActionUsageWorkUnit({
     storage: ports.storage,
@@ -3893,9 +3903,12 @@ export async function runHeartbeat(input, ports) {
     // The durable submission marker is terminal for this intent. A safe retry
     // needs a fresh intent/idempotency key; never defer and replay this marker.
     state = 'held';
+  } else if (publicReadback === 'visible-unverified') {
+    // Visibility without the exact rendered green Verified badge is held
+    // immediately and is never scheduled for another readback or POST.
+    state = 'held';
   } else if (resolution.state === 'uncertain') {
-    // A readback outage or ambiguous transport must never hold up fresh comments.
-    // Defer this one idempotent action to GET-only reconciliation; never resend it.
+    // An unavailable readback may be checked by GET only; never resubmit it.
     state = 'deferred';
     nextAttemptAt = new Date(nowMs + PUBLIC_READBACK_RECOVERY_INTERVAL_MS).toISOString();
   }
