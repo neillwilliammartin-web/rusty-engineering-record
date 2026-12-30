@@ -387,3 +387,30 @@ After the prior failure triage, candidate commit `887a6e3db864bcb4af3c77784fa763
 The correction is source-only and candidate-only. The fresh first-pass writing, fast PR feedback, full source CI and offline CPU profile runs associated with code commit `887a6e3db864bcb4af3c77784fa7631e4b9b28b3` were queued/pending at the time of this entry. Do not call the regression fixed in tested terms until the scheduled-handler tests and complete checks pass.
 
 The reservation is still not acquired by the production preflight and is not carried in the Workflow payload by the currently inspected payload builder. The account snapshot producer and reporting-tail bound remain unproven. No deployment or live resource use is authorised by this candidate-only correction.
+
+
+## 2026-12-30T02:18:00Z UTC — payload plumbing rechecked; offline CPU profile passes
+
+### Correction to the 02:14 entry
+
+A fresh inspection of the candidate source at `887a6e3db864bcb4af3c77784fa7631e4b9b28b3` confirms that:
+- `createScheduledWorkflowPayload` accepts an optional `preflightD1Reservation` and serializes it when supplied;
+- `startScheduledWorkflow` accepts and forwards that property; and
+- the scheduled handler reads `early?.d1Reservation` for the Workflow launch.
+
+The earlier statement that the payload builder did not accept/serialize the property was incorrect. The actual remaining gap is upstream: the production-default `readOperationModePreflight` does not call `reserveHeartbeat` and does not return a `d1Reservation`. Therefore the payload plumbing is present, but no real reservation is acquired or passed on the natural production launch path.
+
+### Current check results for code commit `887a6e3db864bcb4af3c77784fa7631e4b9b28b3`
+
+- First-pass writing regression — success.
+- Offline CPU profile — success, run `52656742014`. The earlier `early is not defined` regression no longer appears in the passing run.
+- Rusty source CI — cancelled before completion.
+- Rusty fast PR feedback — cancelled before completion.
+
+The two cancelled workflows were interrupted by later candidate commits while the branch was being updated. The full source CI must still complete successfully on a stable source head. The CPU profile's benchmark-comparison steps were skipped where no benchmark scope matched; the workflow's offline profile job itself completed successfully.
+
+### Release gate remains closed
+
+The natural launch still lacks account-wide snapshot reconciliation and reservation acquisition. The 15-minute reconciliation workflow is candidate-only and unverified for credentials, permissions and actual D1 costs. The reporting-tail bound, per-step maximum-cost proof and cross-midnight settlement recovery also remain open. PR #1611 stays draft-only and unmerged.
+
+No live Cloudflare/D1 request, snapshot write, migration, Worker configuration change, deployment, manual GitHub Actions dispatch, synthetic heartbeat or public Moltbook action was performed.
