@@ -63,3 +63,11 @@ A later source review found the heartbeat repository's daily usage sentinel did 
 Added an SQLite test with 1,001 released usage rows. It verifies the sentinel throws before the community INSERT and before any shared JSON aggregate can run. Commits: `6b0a41e866c3ffbe12e64975639f3fb50c93a0d2` and `f637516b608002a63fa130abef08aa4535f13310`.
 
 The active-only community index migration remains a separate prerequisite for its query-plan optimisation; the current active-row amount bound is still 3 follows + 50 comments. The universal SQL pre-execution cost guard remains a separate release blocker. Exact-head tests are pending.
+
+## Follow-up: existing composite index is sufficient without migration 0013 — 2026-12-30T05:52:53Z UTC
+
+The Worker snapshot query now splits follow and ordinary-comment buckets into separate branches and constrains `day_utc`, `bucket` and active `status` together. This lets the already-applied `idx_rusty_community_budget_day_bucket_status` seek directly to active rows; the 10,000 released-row fixture verifies released history is not scanned.
+
+The offline plan fixture also mirrors optional migration 0013, then drops that partial index and re-runs EXPLAIN for both the reservation INSERT and snapshot SELECT. New assertions require both paths to use the existing composite index and both snapshot branches to seek on all three keys. This directly verifies migration 0013 is not a prerequisite for this Worker query. The partial index may remain a separate optional optimisation, but it is not required for correctness or the bounded active-row scan.
+
+Test-only commit: `03d309399f17b9e9637cdb85126dfcc5b744f56b`. Exact-head source CI and offline CPU validation are required before treating the finding as closed.
