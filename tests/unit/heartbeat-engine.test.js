@@ -125,7 +125,7 @@ test('explicit work profile fails closed when it conflicts with the natural wake
   }, h.ports), /does not match its natural UTC schedule slot/);
 });
 
-test('legacy :45 Profile B can publish comments and replies but not original posts', async () => {
+test('natural :40 Profile B can publish comments and replies but not original posts', async () => {
   const now = '2026-12-22T00:40:00.000Z';
   for (const kind of ['ordinary-comment', 'notification-reply']) {
     const h = createHarness({ now });
