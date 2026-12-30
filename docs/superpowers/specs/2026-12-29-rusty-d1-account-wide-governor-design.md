@@ -17,7 +17,7 @@ The existing release verifier has a separate operational working ceiling of 3,75
 - Phase 1 metering is implemented in PR #1587 and measures Worker-bound D1 statements, including reads/writes and unknown metadata. Durable Workflow step results carry versioned summaries; replay reuses the stored summary and aggregates once.
 - A read-only account audit on 2026-12-30 inventoried all 10 account D1 databases and all 30 Worker scripts. The complete binding/schedule inventory is recorded in [2026-12-30 D1 account-wide inventory and query review](../evidence/2026-12-30-d1-account-wide-inventory-and-query-review.md). The account has no Pages projects.
 - The live runtime meter sees only rusty-balls-v1-live (7d3e71bd-77c5-4840-9e72-f38686a900b6). Other Rusty bindings exist on non-scheduled isolated/candidate/retired Workers. Barry Onions has a scheduled D1-bound workload Worker; AI Commercial Factory has D1-bound Workers. They were only inventoried, not modified or queried. Their actual usage must be included in account-wide reconciliation.
-- The 2026-12-30 00:00–01:20 UTC database-level Insights snapshot reported 94,667 rows read, 1,161 written and 1,011 queries, all attributed to rusty-balls-v1-live; no other database appeared in the full 10-database result.
+- The 2026-12-30 00:00–01:30 UTC database-level Insights snapshot reported 94,667 rows read, 1,161 written and 1,011 queries, all attributed to rusty-balls-v1-live; no other database appeared in the full 10-database result. The 01:00–01:30 window alone reported 51,347 reads, 583 writes and 521 queries, with no additional D1 activity after the 01:15 heartbeat completed.
 - The 2026-12-29 full-day database-level Insights result reported 6,389,923 rows read, 1,917 written and 1,959 queries, above the published Free daily read allowance and consistent with the recorded D1 daily-read-exhaustion incident.
 - Cloudflare documents database-level Insights as using the same data as D1 billing, while query-level Insights are estimates from sampled per-statement data. The 12,018,040 rows-read figure for the old recovery query is a sampled query-performance estimate, not an alternative account-wide billing total. Do not add query-level estimates to database-level totals.
 - The older 12-million-estimated-row action-owner recovery query is absent from the 30 December top-query sample after the deployed owner-first/bounded query change. This is encouraging partial-day evidence, not a full-day performance proof.
@@ -50,22 +50,21 @@ The ledger must not become a second source of truth for public actions. It only 
 
 ### B. Reserve, execute, settle
 
-1. Before a durable work unit performs D1 operations, atomically reserve a conservative upper bound for its read/write work.
-2. Execute the existing unit through the Phase 1 meter.
-3. Persist the measured summary in the existing durable Workflow result envelope.
-4. Settle the reservation against the measured result. Return unused reservation only when complete metadata proves the unused amount.
-5. If the step fails, loses its envelope or reports incomplete metadata, retain the conservative reservation and mark it unknown.
-6. On replay, use the stored envelope and reservation identity. Do not rerun the D1 callback or create a second reservation.
+1. Before creating a durable Workflow instance, the existing scheduled-handler preflight atomically reserves a conservative maximum heartbeat allowance using the natural heartbeat ID and UTC day. No Workflow starts without a confirmed reservation.
+2. The provisional maximum reservation is 2,000,000 rows read and 20,000 rows written. Two such reservations cannot be admitted concurrently against the 3,750,000 / 75,000 working ceilings, so overlapping A/B or duplicate starts cannot double-spend the same remaining allowance.
+3. Before each durable Workflow step callback, a step-cost guard checks the account-wide estimate plus current heartbeat meter against the provider limit, preserving at least 500,000 reads and 10,000 writes below the Free hard limit. Initialization/recovery, ordinary work units, finalization/reporting and governor settlement have separate maximum-cost classes. Unknown step classes or unknown meter metadata fail closed before the callback.
+4. Execute the existing unit through the Phase 1 meter. Persist the measured summary in the existing durable Workflow result envelope.
+5. After each durable step returns, reconcile its measured usage against the heartbeat reservation. A failed ledger update retains the full reservation and blocks later steps; it must not throw after a public action has already succeeded.
+6. Settle the reservation after finalization. Return unused reservation only when complete metadata proves the unused amount. On failure or incomplete metadata, retain a conservative unknown reservation.
+7. On replay, use the stored envelope and reservation identity. Do not rerun the D1 callback or create a second reservation.
 
-Where exact upper bounds cannot be estimated, the step must either receive a pre-approved bounded maximum or be deferred. An unknown debit cannot be treated as a small average.
+The provisional maximum single-step exposure is 2,400,000 rows read and 30,000 rows written for initialization/recovery; ordinary work-unit steps are provisionally bounded at 250,000 reads and 5,000 writes; finalization/reporting has a separate 100,000-read / 5,000-write reserve. These bounds must be validated against the current SQL and query plans before the guard is enabled. An unknown debit cannot be treated as a small average.
 
-### C. Allocate across 48 natural slots
+### C. Pace across 48 natural slots
 
-At each natural slot, calculate remaining_read = 5,000,000 - measured_read - reserved_read - unknown_read_debit; remaining_write = 100,000 - measured_write - reserved_write - unknown_write_debit; and remaining_slots = 48 - elapsed_or_reserved_slots.
+The 48 natural :15/:45 UTC slots remain the scheduling cadence, not 48 separate quotas. At each preflight, calculate the account-wide estimate from billing-aligned Insights, Worker-local measured usage, pending reservations, other-database usage and governor overhead. Admit a heartbeat only when a full 2,000,000-read / 20,000-write maximum reservation fits inside the remaining working ceiling. This is intentionally conservative and prevents a worst-case heartbeat from being admitted on a small residual balance.
 
-The per-slot envelope is bounded by remaining allowance divided across remaining slots, but may be smaller where measured demand or known work indicates it. Never borrow future slots without recording the debt and recomputing the remaining schedule. Do not add an arbitrary emergency pool.
-
-A/B reservations share the same ledger and account-wide ceiling. Profile split is a pacing target only, not separate quotas.
+After settlement, replace the maximum reservation with actual measured usage plus fixed governor overhead. Normal post-release heartbeats have so far used about 43k–51k reads, so unused reservation should be released promptly and the natural slots can continue. A/B share the same ledger and account-wide ceiling; profile split is a pacing target only, not separate quotas.
 
 ## Critical unresolved issue: account-wide reconciliation
 
