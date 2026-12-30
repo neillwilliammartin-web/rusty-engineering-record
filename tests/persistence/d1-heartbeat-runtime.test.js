@@ -637,7 +637,7 @@ test('scheduled steps recover stale queued public actions before acquiring a new
   await runtime.repository.reserveCommunityAction({
     idempotencyKey: communityKey, actionType: 'thread-participation', now: clock.now()
   });
-  clock.advanceBy(10 * 60_000);
+  clock.advanceBy(15 * 60_000);
 
   const result = await runtime.runScheduledStep({
     runId: 'new-scheduled-step',
