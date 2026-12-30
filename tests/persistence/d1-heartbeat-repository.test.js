@@ -1442,6 +1442,32 @@ test('heartbeat lease is durable, prevents overlap and requires inspection after
   assert.equal((await f.repository.acquireHeartbeatLease('run-4', '2026-12-07T12:00:21.000Z', 60000)).acquired, true);
 });
 
+test('stale-run inspection fails closed when pending usage reservation candidates overflow', async () => {
+  const f = fixture();
+  await f.repository.acquireHeartbeatLease('reservation-overflow-run', '2026-12-07T12:00:00.000Z', 1000);
+  const insert = f.db.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?, 'ordinaryComments', '["commentReplyAttempts"]', 1, NULL, ?, '2026-12-07',
+      'pending', '2026-12-07T12:00:00.000Z', '2026-12-07T12:00:00.000Z', NULL)`);
+  for (let index = 0; index < 2001; index += 1) {
+    insert.run(`overflow-usage-${index}`, `overflow-job-${index}`);
+  }
+
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+  assert.equal(inspection.status, 'overflow');
+  assert.equal(inspection.overflowSource, 'usage-reservations');
+  assert.equal(inspection.safeToReleaseLease, false);
+  assert.deepEqual(inspection.pendingReservations, []);
+  const release = await f.repository.releaseStaleLeaseAfterInspection(
+    'reservation-overflow-run',
+    '2026-12-07T12:02:00.000Z'
+  );
+  assert.equal(release.released, false);
+  assert.equal(f.db.database.prepare(
+    "SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE status='pending'"
+  ).get().count, 2001);
+});
+
 test('stale-run recovery joins community reservations to their owning job without loading every job', async () => {
   const f = fixture();
   const owner = createJob({
