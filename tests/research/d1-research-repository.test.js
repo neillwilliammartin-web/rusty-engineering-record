@@ -44,7 +44,7 @@ test('D1 next-conversation selector returns capped records for closure regardles
       return {
         bind(...values) {
           queryCalls.push({ sql, values });
-          return { async first() { return selectedRow; } };
+          return { async all() { return { results: [selectedRow] }; } };
         }
       };
     }
