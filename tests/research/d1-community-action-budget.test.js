@@ -289,16 +289,17 @@ test('community budget snapshot and reservation use day and idempotency indexes 
   const insertUsage = db.database.prepare(`INSERT INTO rusty_usage_reservations
     (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
     VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
-  for (let index = 0; index < 10000; index += 1) {
-    const day = index < 20 ? now.slice(0, 10) : `2026-11-${String(1 + (index % 28)).padStart(2, '0')}`;
+  for (let index = 0; index < 10020; index += 1) {
+    const day = now.slice(0, 10);
     const bucket = index % 2 === 0 ? 'ordinary_comment' : 'follow';
     const actionType = bucket === 'follow' ? 'follow-agent' : 'thread-participation';
-    const status = ['pending', 'uncertain', 'settled'][index % 3];
+    const status = index < 10000 ? 'released' : ['pending', 'uncertain', 'settled'][index % 3];
     const key = `history-${index}`;
     insertCommunity.run(key, day, bucket, actionType, status, now, now);
+    const usageDay = index < 20 ? day : `2026-11-${String(1 + (index % 28)).padStart(2, '0')}`;
     insertUsage.run(
       `usage-${index}`, 'ai', JSON.stringify(['commentReplyAttempts']), 1, null,
-      `job-${index}`, day, status === 'settled' ? 'settled' : 'pending', now, now, 'estimated'
+      `job-${index}`, usageDay, status === 'settled' ? 'settled' : 'pending', now, now, 'estimated'
     );
   }
 
