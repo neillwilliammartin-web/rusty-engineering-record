@@ -4018,8 +4018,12 @@ test('Workflow governor metered wrapper rejects altered SQL before provider prep
     () => db.prepare(alteredSql).bind('d1_account_usage_snapshot', 'latest'),
     /d1-sql-not-admitted/u
   );
+  assert.throws(
+    () => db.prepare(exactSql).bind('wrong_record_type', 'latest'),
+    /d1-sql-bindings-not-admitted/u
+  );
   assert.equal(providerPrepareCalls, 0,
-    'altered Workflow governor SQL must be rejected before provider prepare');
+    'altered SQL and invalid exact-SQL bindings must be rejected before provider prepare');
 
   db.prepare(exactSql).bind('d1_account_usage_snapshot', 'latest');
   assert.equal(providerPrepareCalls, 1,
