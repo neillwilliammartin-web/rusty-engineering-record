@@ -356,3 +356,7 @@ Added migration 0013, `idx_rusty_runtime_job_candidates_order`, a partial ordere
 The first CI attempt caught two stale Workflow-launcher test IDs and the release workflow's hard-coded old Cron expectation. Updated those tests, both Wrangler stage/live configs, the release workflow validator and its release workflow test. Latest candidate head at the time of this record is `281c989aa4587ea4d0c071f89745f25d5904fc23`; its CI is pending. No test failure is being concealed or counted as passing.
 
 Migration files 0012/0013 are source artifacts only. They have not been applied to production. No live D1 migration, Worker deployment, manual poller dispatch, synthetic heartbeat, challenge replay or public Moltbook action was performed.
+
+### Watchdog schedule alignment — 2026-12-30T12:14:30Z UTC
+
+The offline CPU-profile workflow exposed stale :15/:45 assumptions in the scheduled-invocation watchdog. Its source constant and watchdog test fixtures still expected `15,45 * * * *`, even though the Worker, Workflow, Wrangler configs and release preflight had moved to :10/:40. Updated `scripts/rusty-cron-watchdog.mjs` and `tests/rusty-cron-watchdog.test.mjs` to :10/:40, including expected slot timestamps and query assertions. This corrects the monitor to the declared natural schedule; it does not change production resources. Re-run watchdog tests, offline CPU profile and exact-head CI.
