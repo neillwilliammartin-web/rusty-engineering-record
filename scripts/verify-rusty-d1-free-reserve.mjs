@@ -2408,6 +2408,12 @@ export function evaluateCloudflareFreeReserve({
     projectedWorkflowStepsToday,
     projectedWorkflowStepHeadroom: FREE_PLAN_LIMITS.workflowStepsWorkingLimit - projectedWorkflowStepsToday,
     ...workflow,
+    workflowAggregateActiveInstanceCount: workflow.expectedWorkflowActiveInstanceCount,
+    expectedWorkflowActiveInstanceCount: expectedActiveInstances?.length ??
+      workflow.expectedWorkflowActiveInstanceCount,
+    workflowStatusFilteredActiveInstanceCount: expectedActiveInstances?.length ?? null,
+    workflowActiveInstanceReconciliation: expectedActiveInstances
+      ? 'status-filtered-exact-match' : 'aggregate-count-only',
     ...workerUsage
   };
 }
