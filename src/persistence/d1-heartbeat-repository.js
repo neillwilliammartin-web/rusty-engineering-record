@@ -130,6 +130,12 @@ const HEARTBEAT_RECENT_PUBLIC_COMMENTS_READ_SQL = `WITH recent_intents AS (
           )
         ORDER BY intent.created_at DESC,intent.record_id DESC
         LIMIT ?`;
+const HEARTBEAT_LEASE_ACQUIRE_SQL = `UPDATE rusty_runtime_records SET payload_json=?,updated_at=?
+          WHERE record_type='heartbeat_state' AND record_id='singleton'
+          AND json_extract(payload_json,'$.activeRun') IS NULL`;
+const HEARTBEAT_LEASE_COMPLETE_SQL = `UPDATE rusty_runtime_records SET payload_json=?,updated_at=?
+        WHERE record_type='heartbeat_state' AND record_id='singleton'
+        AND json_extract(payload_json,'$.activeRun.runId')=?`;
 const HEARTBEAT_NOTIFICATION_DRAFT_PACING_RELEASE_SQL = "DELETE FROM rusty_runtime_records WHERE record_type=? AND record_id=? AND json_extract(payload_json, '$.lastDraftAt')=?";
 const HEARTBEAT_NOTIFICATION_COMMENT_PAGE_STATE_DELETE_SQL = "DELETE FROM rusty_runtime_records WHERE record_type=? AND record_id=?";
 const HEARTBEAT_LINK_NOTIFICATION_REPLY_JOB_SQL = `UPDATE rusty_runtime_records SET payload_json=?,state='pending',updated_at=?
@@ -426,6 +432,27 @@ const RUNTIME_RECORD_TYPES = new Set([
   'heartbeat_report', 'ai_quota_lock', 'operation_mode'
 ]);
 const validRuntimeRecordId = value => typeof value === 'string' && value.length > 0 && value.length <= 512 && !/[\u0000-\u001f]/u.test(value);
+const validHeartbeatLeaseAcquireBindings = values => {
+  if (values.length !== 2 || !validTimestamp(values[1]) || !validCheckpointPayload(values[0])) return false;
+  try {
+    const state = JSON.parse(values[0]);
+    return validRuntimeRecordId(state.activeRun?.runId) &&
+      validTimestamp(state.activeRun?.startedAt) &&
+      validTimestamp(state.activeRun?.leaseExpiresAt) &&
+      state.activeRun.startedAt === values[1] &&
+      state.recoveryAlarm === state.activeRun.leaseExpiresAt;
+  } catch { return false; }
+};
+const validHeartbeatLeaseCompleteBindings = values => {
+  if (values.length !== 3 || !validTimestamp(values[1]) ||
+      !validRuntimeRecordId(values[2]) || !validCheckpointPayload(values[0])) return false;
+  try {
+    const state = JSON.parse(values[0]);
+    return state.activeRun === null && state.lastRun?.runId === values[2] &&
+      state.lastRun?.finishedAt === values[1] &&
+      ['completed', 'failed', 'partial'].includes(state.lastRun?.status);
+  } catch { return false; }
+};
 const validSubmittedPostAttemptCountBindings = values => {
   if (values.length !== 6 || !validUtcDay(values[0])) return false;
   const dayStartMs = Date.parse(values[0] + 'T00:00:00.000Z');
@@ -461,6 +488,10 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
         values[4] === values[0] && values[5] === values[0] && values[6] === values[0] },
     { id: 'heartbeat-ai-invocation-increment', sql: AI_INVOCATION_DAILY_INCREMENT_SQL,
       validateBindings: values => values.length === 2 && validTimestamp(values[0]) && validUtcDay(values[1]) },
+    { id: 'heartbeat-lease-acquire-write', sql: HEARTBEAT_LEASE_ACQUIRE_SQL,
+      validateBindings: validHeartbeatLeaseAcquireBindings },
+    { id: 'heartbeat-lease-complete-write', sql: HEARTBEAT_LEASE_COMPLETE_SQL,
+      validateBindings: validHeartbeatLeaseCompleteBindings },
     { id: 'heartbeat-notification-page-checkpoint', sql: NOTIFICATION_CHECKPOINT_SQL,
       validateBindings: values => values.length === 4 && values[0] === 'notification_page_cursor' &&
         validTimestamp(values[1]) && values[1] === values[2] && validCheckpointPayload(values[3]) },
@@ -2589,9 +2620,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const expiry=new Date(Date.parse(timestamp)+leaseMs).toISOString();
       const updated={...state,activeRun:{runId:id,startedAt:timestamp,leaseExpiresAt:expiry},recoveryAlarm:expiry};
       if(await get('heartbeat_state','singleton')) {
-        const result=await run(`UPDATE rusty_runtime_records SET payload_json=?,updated_at=?
-          WHERE record_type='heartbeat_state' AND record_id='singleton'
-          AND json_extract(payload_json,'$.activeRun') IS NULL`,JSON.stringify(updated),timestamp);
+        const result=await runAdmitted('heartbeat-lease-acquire-write', JSON.stringify(updated), timestamp);
         const changed=result.meta?.changes??result.changes??0;
         if(!changed) {
           const current=await get('heartbeat_state','singleton');
@@ -2617,9 +2646,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           statePatch.notificationReplyDailyLimitHold === null) {
         delete updated.notificationReplyDailyLimitHold;
       }
-      const result=await run(`UPDATE rusty_runtime_records SET payload_json=?,updated_at=?
-        WHERE record_type='heartbeat_state' AND record_id='singleton'
-        AND json_extract(payload_json,'$.activeRun.runId')=?`,JSON.stringify(updated),timestamp,id);
+      const result=await runAdmitted('heartbeat-lease-complete-write', JSON.stringify(updated), timestamp, id);
       if(!(result.meta?.changes??result.changes??0)) throw new Error('heartbeat-lease-owner-changed');
       return clone(updated.lastRun);
     },
