@@ -58,6 +58,12 @@ const NOTIFICATION_EXPIRY_RECORD_SQL = `UPDATE rusty_runtime_records
         AND json_extract(payload_json,'$.acknowledgedAt') IS NULL
         AND json_extract(payload_json,'$.expiredAt') IS NULL
         AND json_extract(payload_json,'$.retiredAt') IS NULL`;
+
+const HEARTBEAT_RESEARCH_RECORD_SAVE_SQL = `INSERT INTO rusty_research_records
+      (id, kind, lane, subject_id, created_at, updated_at, payload_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, lane=excluded.lane,
+      subject_id=excluded.subject_id, updated_at=excluded.updated_at, payload_json=excluded.payload_json`;
 const nullableString = value => value === null || typeof value === 'string';
 const nullableNumber = value => value === null || (typeof value === 'number' && Number.isFinite(value));
 const validCheckpointPayload = value => {
@@ -97,7 +103,14 @@ export function createD1HeartbeatReservationQueryCatalogue() {
         ['queued', 'deferred', 'held'].includes(values[7]) && nullableString(values[8]) },
     { id: 'heartbeat-notification-expiry-record', sql: NOTIFICATION_EXPIRY_RECORD_SQL,
       validateBindings: values => values.length === 3 && validTimestamp(values[0]) &&
-        validCheckpointPayload(values[1]) && typeof values[2] === 'string' && values[2].length > 0 }
+        validCheckpointPayload(values[1]) && typeof values[2] === 'string' && values[2].length > 0 },
+    { id: 'heartbeat-research-record-save', sql: HEARTBEAT_RESEARCH_RECORD_SAVE_SQL,
+      validateBindings: values => values.length === 7 &&
+        typeof values[0] === 'string' && values[0].length > 0 &&
+        typeof values[1] === 'string' && values[1].length > 0 &&
+        typeof values[2] === 'string' && values[2].length > 0 &&
+        nullableString(values[3]) && validTimestamp(values[4]) &&
+        validTimestamp(values[5]) && validCheckpointPayload(values[6]) }
   ]);
 }
 
@@ -202,6 +215,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   };
   const all = async (sql, ...values) => (await db.prepare(sql).bind(...values).all()).results ?? [];
   const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
+  const localQueryCatalogue = createD1HeartbeatReservationQueryCatalogue();
   const maxJobCandidates = 5000;
   const jobCandidatePredicate = `record_type='job' AND (
     state IN ('queued','deferred','running','held')
@@ -463,13 +477,16 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   async function saveResearchRecord(record) {
     if (!record?.id || !record?.kind || !record?.createdAt) throw new TypeError('research record id, kind and createdAt are required');
     const updatedAt = now();
-    const result = await db.prepare(`INSERT INTO rusty_research_records
-      (id, kind, lane, subject_id, created_at, updated_at, payload_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, lane=excluded.lane,
-      subject_id=excluded.subject_id, updated_at=excluded.updated_at, payload_json=excluded.payload_json`)
-      .bind(record.id, record.kind, record.lane ?? 'moltbook', record.subjectId ?? null,
-        iso(record.createdAt, 'record.createdAt'), updatedAt, JSON.stringify({ ...record, updatedAt })).run();
+    const values = [record.id, record.kind, record.lane ?? 'moltbook', record.subjectId ?? null,
+      iso(record.createdAt, 'record.createdAt'), updatedAt, JSON.stringify({ ...record, updatedAt })];
+    let statement;
+    if (typeof db.prepareAdmitted === 'function') {
+      statement = db.prepareAdmitted('heartbeat-research-record-save', ...values);
+    } else {
+      localQueryCatalogue.admit('heartbeat-research-record-save', values);
+      statement = db.prepare(HEARTBEAT_RESEARCH_RECORD_SAVE_SQL).bind(...values);
+    }
+    const result = await statement.run();
     const changes = result?.meta?.changes ?? result?.changes ?? 0;
     if (changes < 1) throw new Error('research-record-save-not-confirmed');
     return { ...record, updatedAt };
