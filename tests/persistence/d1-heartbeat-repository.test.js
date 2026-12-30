@@ -2311,6 +2311,38 @@ test('runtime record point lookups validate bindings before provider prepare', a
 });
 
 
+test('usage reservation key reads reject unsafe IDs and action bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not run for invalid reservation bindings');
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+
+  const rejected = [
+    () => metered.prepareAdmitted('heartbeat-usage-reservation-by-id-read', 'bad\\u0000id'),
+    () => metered.prepareAdmitted('heartbeat-usage-reservation-for-action-read', ''),
+    () => metered.prepareAdmitted(
+      'heartbeat-pending-usage-reservation-for-action-read',
+      'reservation-1', 'job-1', 'joinedDiscussionComments', 'pending'
+    ),
+    () => metered.prepareAdmitted(
+      'heartbeat-pending-usage-reservation-for-action-read',
+      'reservation-1', 'job-1', 'ordinaryComments', 'settled'
+    )
+  ];
+
+  for (const attempt of rejected) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid reservation IDs, buckets and states must be rejected before provider prepare');
+});
+
 test('job candidate sentinel is admitted before provider prepare with its fixed MAX+1 bound', async () => {
   let providerPrepareCalls = 0;
   const provider = {
