@@ -201,7 +201,8 @@ const AI_FREE_DAILY_LIMIT = 10_000;
 const AI_BUDGET_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 
 // Gemma 4 26B is Rusty's default writing brain and first Challenge Check solver.
-// GLM provides the independent second parse and bounded alternate-provider fallback.
+// GLM provides the independent second parse. Challenge Check allows one bounded
+// internal correction/retry per parse before its single public verification submission.
 // GPT-OSS is not selected for live writing or Challenge Check work; historical usage
 // remains accounted by the durable ledger.
 export const AI_MODEL_ASSIGNMENTS = Object.freeze({
@@ -242,7 +243,7 @@ export const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 10, maxInputChars: 2_500, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 15, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 15, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
-  // Budget fifteen daily challenges: two independent parses plus one bounded fallback allowance for each parse.
+  // Budget fifteen daily challenges: two independent parses plus one bounded correction/retry allowance for each parse.
   { bucket: 'aiVerificationChecks', modelLane: 'verificationReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
   { bucket: 'aiVerificationChecks', modelLane: 'verificationSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
   // These two lanes reserve one bounded correction/retry for each independent parse.
