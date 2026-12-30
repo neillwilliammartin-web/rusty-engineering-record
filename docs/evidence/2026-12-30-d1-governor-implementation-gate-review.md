@@ -359,3 +359,22 @@ Do not merge/activate this scheduled poller until the three required secrets and
 The 15-minute poller is a separate account-level workload (96 runs/day), not a per-heartbeat request. Its API and D1 costs must be included in the account-wide daily budget. A recent poll timestamp still does not prove that Cloudflare Insights has finished reporting all usage for that window.
 
 No Cloudflare API/D1 request, snapshot write, production migration, Worker setting change, deployment, GitHub Actions manual dispatch, synthetic heartbeat or public Moltbook action was performed.
+
+
+## 2026-12-30T02:14:00Z UTC — scheduled-handler regression exposed by offline CPU profile
+
+Reviewed the failed offline CPU profile logs for source commit `03307d28c7c3f68573a8d2eb7c96b9320b8cb536`. Ten scheduled-handler tests failed with `ReferenceError: early is not defined` at `src/worker/scheduled-handler.js:854`.
+
+### Cause
+
+The candidate declares `let early` inside the `if (preflight)` block, then reads `early?.d1Reservation` outside that block when starting the Workflow. The variable is out of scope. This breaks Workflow-required scheduled launches regardless of whether a preflight function exists. The production default path is affected too.
+
+The launch code also passes a `preflightD1Reservation` property to `startScheduledWorkflow`, but the currently inspected function/payload builder does not yet accept and serialize that property. Even after fixing scope, no reservation is acquired by the current preflight, so this is not a functioning governor integration.
+
+### Decision and correction
+
+Fix the lexical-scope regression by declaring a nullable reservation variable in the enclosing scheduled-handler scope and assigning it only from a successful preflight result. Keep it null when no preflight reservation exists. Do not fabricate a reservation or weaken fail-closed checks. This narrow fix restores the scheduled path's ability to reach its existing Workflow launch code but does not close the missing reservation acquisition/snapshot producer gate.
+
+The CPU profile's ten failing scheduled-handler cases are a candidate regression and must be rerun. Source CI and fast feedback were cancelled before completion; the writing regression passed. The exact code commit and test result must be rechecked after correction.
+
+No Cloudflare calls, D1 reads/writes, production migration, Worker setting change, deployment, GitHub Actions manual dispatch, synthetic heartbeat or public Moltbook action was performed.
