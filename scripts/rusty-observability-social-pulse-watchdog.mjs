@@ -160,6 +160,30 @@ export function formatSocialPulseSummary(result) {
     ''
   ];
 
+  const latest = aggregate.latestHeartbeatSummary;
+  lines.push('LATEST HEARTBEAT NOTIFICATION SUMMARY');
+  if (latest) {
+    const display = value => Number.isSafeInteger(value) && value >= 0
+      ? String(value) : 'NOT SUPPLIED';
+    lines.push('- Heartbeat: ' + (latest.heartbeatId ?? 'not supplied') +
+      ' at ' + (latest.observedAt ?? 'time not supplied'));
+    lines.push('- Inbox status: ' + (latest.status ?? 'not supplied'));
+    lines.push('- Identified new follower notifications: ' + display(latest.newFollowerNotifications));
+    lines.push('- Pending notifications loaded: ' + display(latest.pendingNotificationsLoaded));
+    lines.push('- Change since previous complete heartbeat: ' +
+      (aggregate.pendingNotificationsLoadedDelta === null
+        ? 'NOT AVAILABLE — two consecutive complete observations were not available'
+        : String(aggregate.pendingNotificationsLoadedDelta)));
+    lines.push('- Unclassified notifications held: ' + display(latest.unclassifiedNotificationsHeld));
+    lines.push('- Unclassified notification types: ' +
+      (Array.isArray(latest.unclassifiedNotificationTypes)
+        ? (latest.unclassifiedNotificationTypes.join(', ') || 'none reported')
+        : 'NOT SUPPLIED'));
+  } else {
+    lines.push('- No saved per-heartbeat notification summary was available.');
+  }
+  lines.push('- Summary coverage: ' + aggregate.summaryCoverageStatus.toUpperCase(), '');
+
   lines.push('REPEAT CONTACTS');
   if (aggregate.repeatActors.length) {
     for (const actor of aggregate.repeatActors.slice(0, 10)) {
