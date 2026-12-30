@@ -64,6 +64,12 @@ const HEARTBEAT_RUNTIME_RECORD_BY_TYPE_ID_READ_SQL = 'SELECT payload_json FROM r
 const HEARTBEAT_RUNTIME_RECORD_BY_TYPE_IDEMPOTENCY_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
       INDEXED BY idx_rusty_runtime_idempotency WHERE record_type=? AND idempotency_key=?
       AND idempotency_key IS NOT NULL LIMIT 1`;
+const HEARTBEAT_RUNTIME_RECORD_BY_TYPE_SECONDARY_KEY_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
+      INDEXED BY idx_rusty_runtime_secondary WHERE record_type=? AND secondary_key=?
+      AND secondary_key IS NOT NULL LIMIT 1`;
+const HEARTBEAT_RUNTIME_RECORD_BY_TYPE_TERTIARY_KEY_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
+      INDEXED BY idx_rusty_runtime_tertiary WHERE record_type=? AND tertiary_key=?
+      AND tertiary_key IS NOT NULL LIMIT 1`;
 const HEARTBEAT_RUNTIME_RECORDS_BY_TYPE_LIST_SQL = `SELECT payload_json FROM rusty_runtime_records
       INDEXED BY idx_rusty_runtime_type_created_id WHERE record_type=?
       ORDER BY created_at DESC,record_id DESC LIMIT ?`;
@@ -101,6 +107,8 @@ const RUNTIME_RECORD_TYPES = new Set([
 const validRuntimeRecordId = value => typeof value === 'string' && value.length > 0 && value.length <= 512 && !/[\u0000-\u001f]/u.test(value);
 const RUNTIME_RECORD_LIST_TYPES = new Set(['idea_use', 'post_draft', 'heartbeat_report']);
 const RUNTIME_RECORD_IDEMPOTENCY_TYPES = new Set(['job', 'action_intent']);
+const RUNTIME_RECORD_SECONDARY_KEY_TYPES = new Set(['idea_use', 'post_draft']);
+const RUNTIME_RECORD_TERTIARY_KEY_TYPES = new Set(['idea_use']);
 
 export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
   return createD1QueryCatalogue([
@@ -130,6 +138,10 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
     { id: 'heartbeat-notification-expiry-record', sql: NOTIFICATION_EXPIRY_RECORD_SQL,
       validateBindings: values => values.length === 3 && validTimestamp(values[0]) &&
         validCheckpointPayload(values[1]) && typeof values[2] === 'string' && values[2].length > 0 },
+    { id: 'heartbeat-runtime-record-by-type-secondary-key-read', sql: HEARTBEAT_RUNTIME_RECORD_BY_TYPE_SECONDARY_KEY_READ_SQL,
+      validateBindings: values => values.length === 2 && RUNTIME_RECORD_SECONDARY_KEY_TYPES.has(values[0]) && validRuntimeRecordId(values[1]) },
+    { id: 'heartbeat-runtime-record-by-type-tertiary-key-read', sql: HEARTBEAT_RUNTIME_RECORD_BY_TYPE_TERTIARY_KEY_READ_SQL,
+      validateBindings: values => values.length === 2 && RUNTIME_RECORD_TERTIARY_KEY_TYPES.has(values[0]) && validRuntimeRecordId(values[1]) },
     { id: 'heartbeat-runtime-record-by-type-idempotency-read', sql: HEARTBEAT_RUNTIME_RECORD_BY_TYPE_IDEMPOTENCY_READ_SQL,
       validateBindings: values => values.length === 2 && RUNTIME_RECORD_IDEMPOTENCY_TYPES.has(values[0]) && validRuntimeRecordId(values[1]) },
     { id: 'heartbeat-runtime-records-by-type-list', sql: HEARTBEAT_RUNTIME_RECORDS_BY_TYPE_LIST_SQL,
@@ -2274,9 +2286,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const value={...clone(ideaUse),id,cardId,postSlotKey:slot,theme,selectedAt,status:'reserved'};
       const existing=await get('idea_use',id);
       if (existing) { if(same(existing,value)) return clone(existing); throw new Error('idea use ID conflict'); }
-      const byCard=await firstBounded('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','idea_use',cardId);
+      const byCard=await firstAdmitted('heartbeat-runtime-record-by-type-secondary-key-read', 'idea_use', cardId);
       if(byCard) throw new Error('idea card already used');
-      const bySlot=await firstBounded('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND tertiary_key=? LIMIT 1','idea_use',slot);
+      const bySlot=await firstAdmitted('heartbeat-runtime-record-by-type-tertiary-key-read', 'idea_use', slot);
       if(bySlot) throw new Error('post slot already has an idea');
       await insert('idea_use',id,value,{secondaryKey:cardId,tertiaryKey:slot,createdAt:selectedAt});
       const saved=await get('idea_use',id);
@@ -2297,7 +2309,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         if(!Number.isFinite(metrics[key]) || metrics[key]<0) throw new RangeError('performance metrics must be non-negative numbers');
         clean[key]=metrics[key];
       }
-      const useRow=await firstBounded('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','idea_use',cardId);
+      const useRow=await firstAdmitted('heartbeat-runtime-record-by-type-secondary-key-read', 'idea_use', cardId);
       if(!useRow) throw new Error('idea use not found');
       const use=parse(useRow);
       const existing=await get('idea_performance',postId);
@@ -2325,7 +2337,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       for(const field of ['openingKey','structureKey','mechanismKey','premiseKey']) text(draft?.[field],`draft.${field}`);
       if(draft.status!=='ready') throw new TypeError('only a ready draft can be saved');
       if(draft.claimType!=='satire_or_opinion') throw new TypeError('draft claim type must be satire or opinion');
-      const bySlot=await firstBounded('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','post_draft',slot);
+      const bySlot=await firstAdmitted('heartbeat-runtime-record-by-type-secondary-key-read', 'post_draft', slot);
       if(bySlot) {
         const existing=parse(bySlot);
         if(existing.cardId===cardId && existing.text===body) return clone(existing);
@@ -2340,7 +2352,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async getPostDraftBySlot(postSlotKey) {
       const slot=text(postSlotKey,'postSlotKey');
-      const row=await firstBounded('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','post_draft',slot);
+      const row=await firstAdmitted('heartbeat-runtime-record-by-type-secondary-key-read', 'post_draft', slot);
       return clone(parse(row));
     },
     async listPostDraftHistory(limit=100) { return rows('post_draft',positive(limit,'limit',5000)); },
