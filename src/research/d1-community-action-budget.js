@@ -44,51 +44,77 @@ export function createD1CommunityActionBudgetRepository(db) {
   const maxDailyUsageReservationAttempts = 1000;
   const maxUsageReservationChainDepth = 3;
   let verifiedUsageReservationDay = null;
+  let usageReservationWindowPromiseDay = null;
+  let usageReservationWindowPromise = null;
   const verifiedCommunityReservationWindows = new Set();
+  const communityReservationWindowPromises = new Map();
   async function assertCommunityReservationWindow(dayUtc, bucket) {
     const key = `${dayUtc}:${bucket}`;
     if (verifiedCommunityReservationWindows.has(key)) return;
-    const dailyLimit = COMMUNITY_ACTION_LIMITS[bucket];
-    const candidates = await db.prepare(
-      `SELECT idempotency_key FROM rusty_community_action_reservations
-       INDEXED BY idx_rusty_community_budget_day_bucket_status
-       WHERE day_utc = ? AND bucket = ?
-         AND status IN ('settled','pending','uncertain')
-       LIMIT ?`
-    ).bind(dayUtc, bucket, dailyLimit + 1).all();
-    if ((candidates.results ?? []).length > dailyLimit) {
-      throw new Error(`community-action-${bucket}-history-overflow`);
+    if (communityReservationWindowPromises.has(key)) return communityReservationWindowPromises.get(key);
+    const validation = (async () => {
+      const dailyLimit = COMMUNITY_ACTION_LIMITS[bucket];
+      const candidates = await db.prepare(
+        `SELECT idempotency_key FROM rusty_community_action_reservations
+         INDEXED BY idx_rusty_community_budget_day_bucket_status
+         WHERE day_utc = ? AND bucket = ?
+           AND status IN ('settled','pending','uncertain')
+         LIMIT ?`
+      ).bind(dayUtc, bucket, dailyLimit + 1).all();
+      if ((candidates.results ?? []).length > dailyLimit) {
+        throw new Error(`community-action-${bucket}-history-overflow`);
+      }
+    })();
+    communityReservationWindowPromises.set(key, validation);
+    try {
+      await validation;
+      verifiedCommunityReservationWindows.add(key);
+    } finally {
+      if (communityReservationWindowPromises.get(key) === validation) {
+        communityReservationWindowPromises.delete(key);
+      }
     }
-    // The conditional INSERT below enforces the same daily limit atomically.
-    // Once a day's current active set is proven within bounds, later writers
-    // using that INSERT cannot grow it beyond the limit.
-    verifiedCommunityReservationWindows.add(key);
   }
   async function assertDailyUsageReservationWindow(dayUtc) {
     if (verifiedUsageReservationDay === dayUtc) return;
-    const candidates = await db.prepare(
-      `SELECT id,substr(chain_json,1,513) AS chain_json_prefix FROM rusty_usage_reservations
-       INDEXED BY idx_rusty_usage_day_status WHERE day_utc = ?
-       LIMIT ${maxDailyUsageReservationAttempts + 1}`
-    ).bind(dayUtc).all();
-    const rows = candidates.results ?? [];
-    if (rows.length > maxDailyUsageReservationAttempts) {
-      throw new Error('daily-usage-reservation-history-overflow');
+    if (usageReservationWindowPromise && usageReservationWindowPromiseDay === dayUtc) {
+      return usageReservationWindowPromise;
     }
-    for (const candidate of rows) {
-      if (typeof candidate.chain_json_prefix !== 'string' || candidate.chain_json_prefix.length > 512) {
-        throw new Error('usage-reservation-chain-size-exceeded');
+    const validation = (async () => {
+      const candidates = await db.prepare(
+        `SELECT id,substr(chain_json,1,513) AS chain_json_prefix FROM rusty_usage_reservations
+         INDEXED BY idx_rusty_usage_day_status WHERE day_utc = ?
+         LIMIT ${maxDailyUsageReservationAttempts + 1}`
+      ).bind(dayUtc).all();
+      const rows = candidates.results ?? [];
+      if (rows.length > maxDailyUsageReservationAttempts) {
+        throw new Error('daily-usage-reservation-history-overflow');
       }
-      let chain;
-      try { chain = JSON.parse(candidate.chain_json_prefix); } catch {
-        throw new Error('usage-reservation-chain-invalid');
+      for (const candidate of rows) {
+        if (typeof candidate.chain_json_prefix !== 'string' || candidate.chain_json_prefix.length > 512) {
+          throw new Error('usage-reservation-chain-size-exceeded');
+        }
+        let chain;
+        try { chain = JSON.parse(candidate.chain_json_prefix); } catch {
+          throw new Error('usage-reservation-chain-invalid');
+        }
+        if (!Array.isArray(chain) || chain.length > maxUsageReservationChainDepth ||
+            chain.some(item => typeof item !== 'string' || !item)) {
+          throw new Error('usage-reservation-chain-depth-exceeded');
+        }
       }
-      if (!Array.isArray(chain) || chain.length > maxUsageReservationChainDepth ||
-          chain.some(item => typeof item !== 'string' || !item)) {
-        throw new Error('usage-reservation-chain-depth-exceeded');
+    })();
+    usageReservationWindowPromiseDay = dayUtc;
+    usageReservationWindowPromise = validation;
+    try {
+      await validation;
+      verifiedUsageReservationDay = dayUtc;
+    } finally {
+      if (usageReservationWindowPromise === validation) {
+        usageReservationWindowPromiseDay = null;
+        usageReservationWindowPromise = null;
       }
     }
-    verifiedUsageReservationDay = dayUtc;
   }
 
   async function getByKey(key) {
