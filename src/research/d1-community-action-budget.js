@@ -41,6 +41,20 @@ export function createD1CommunityActionBudgetRepository(db) {
   assertDatabase(db);
   const first = (sql, ...values) => db.prepare(sql).bind(...values).first();
   const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
+  const maxDailyUsageReservationAttempts = 1000;
+  let verifiedUsageReservationDay = null;
+  async function assertDailyUsageReservationWindow(dayUtc) {
+    if (verifiedUsageReservationDay === dayUtc) return;
+    const candidates = await db.prepare(
+      `SELECT id FROM rusty_usage_reservations
+       INDEXED BY idx_rusty_usage_day_status WHERE day_utc = ?
+       LIMIT ${maxDailyUsageReservationAttempts + 1}`
+    ).bind(dayUtc).all();
+    if ((candidates.results ?? []).length > maxDailyUsageReservationAttempts) {
+      throw new Error('daily-usage-reservation-history-overflow');
+    }
+    verifiedUsageReservationDay = dayUtc;
+  }
 
   async function getByKey(key) {
     return decode(await first('SELECT * FROM rusty_community_action_reservations WHERE idempotency_key = ?', key));
@@ -57,6 +71,12 @@ export function createD1CommunityActionBudgetRepository(db) {
         }
         if (existing.status === 'released') throw new Error('released reservation requires a new attempt idempotency key');
         return { ok: true, reservation: existing, reused: true };
+      }
+      // The shared comment admission SQL expands every same-day usage chain.
+      // Check the indexed MAX+1 window first; the monotonic reservation counter
+      // prevents this day from growing beyond 1,000 after a successful check.
+      if (request.bucket === 'ordinary_comment') {
+        await assertDailyUsageReservationWindow(request.dayUtc);
       }
 
       const inserted = await first(
