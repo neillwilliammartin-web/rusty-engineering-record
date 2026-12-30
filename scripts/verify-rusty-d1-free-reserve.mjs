@@ -1138,6 +1138,41 @@ function safeAnalyticsInteger(value, field) {
   return value;
 }
 
+async function fetchCompleteActiveWorkflowInstances(fetchImpl, accountId, headers) {
+  const statuses = ['queued', 'running', 'waiting'];
+  const instances = [];
+  for (const status of statuses) {
+    const response = await requestCloudflareJson(fetchImpl,
+      CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
+        '/workflows/' + encodeURIComponent(EXPECTED_WORKFLOW_NAME) +
+        '/instances?per_page=100&status=' + encodeURIComponent(status),
+      { method: 'GET', headers },
+      'status-filtered active Workflow instances (' + status + ')');
+    const rows = response?.result;
+    const count = Number.isSafeInteger(response?.result_info?.count) &&
+      response.result_info.count >= 0 ? response.result_info.count : null;
+    const total = Number.isSafeInteger(response?.result_info?.total_count) &&
+      response.result_info.total_count >= 0 ? response.result_info.total_count : null;
+    requireCondition(response?.success === true && Array.isArray(rows) &&
+      count === rows.length && total === rows.length && !response.result_info.cursor,
+    'Cloudflare returned an incomplete or paginated status-filtered active Workflow list (' + status + ').');
+    requireCondition(rows.every(instance =>
+      typeof instance?.id === 'string' &&
+      /^rusty-online-[0-9]{17}$/u.test(instance.id) &&
+      instance.status === status
+    ), 'Cloudflare returned an invalid status-filtered active Workflow instance (' + status + ').');
+    instances.push(...rows);
+  }
+  const ids = instances.map(instance => instance.id);
+  requireCondition(new Set(ids).size === ids.length,
+    'Cloudflare returned duplicate active Workflow IDs across status-filtered lists.');
+  return {
+    success: true,
+    result: instances,
+    result_info: { count: instances.length, total_count: instances.length, per_page: 100 }
+  };
+}
+
 async function fetchCompleteCurrentErroredWorkflowInstances(fetchImpl, accountId, headers, expectedCount, sleep) {
   let lastDiagnostics = null;
   for (let attempt = 1; attempt <= MAX_ERRORED_WORKFLOW_LIST_ATTEMPTS; attempt += 1) {
