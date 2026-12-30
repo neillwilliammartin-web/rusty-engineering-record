@@ -114,3 +114,121 @@ test('Worker and Workflow entrypoints do not statically import PostHog telemetry
   assert.equal(workerSource.includes("import('./posthog-telemetry.js')"), true);
   assert.equal(workflowSource.includes("import('./posthog-telemetry.js')"), true);
 });
+
+
+function governorTestDatabase({ includeSnapshot = true } = {}) {
+  const records = new Map();
+  const snapshot = {
+    version: 1,
+    status: 'complete',
+    dayUtc: '2026-12-23',
+    retrievedAt: '2026-12-23T09:10:00.000Z',
+    queryWindow: { from: '2026-12-23T00:00:00.000Z', to: '2026-12-23T09:10:00.000Z' },
+    accountWideRowsRead: 1000,
+    accountWideRowsWritten: 100,
+    primaryRowsRead: 900,
+    primaryRowsWritten: 90,
+    otherDbRowsRead: 100,
+    otherDbRowsWritten: 10,
+    databaseCountWithUsage: 2,
+    pollerCallsToday: 1,
+    snapshotRegression: false
+  };
+  if (includeSnapshot) {
+    records.set('d1_account_usage_snapshot:latest', {
+      record_type: 'd1_account_usage_snapshot',
+      record_id: 'latest',
+      payload_json: JSON.stringify(snapshot)
+    });
+  }
+  return {
+    records,
+    prepare(sql) {
+      let params = [];
+      return {
+        bind(...values) { params = values; return this; },
+        async all() {
+          if (sql.startsWith('SELECT payload_json FROM rusty_runtime_records')) {
+            return {
+              results: [{ payload_json: JSON.stringify({ mode: 'online', version: 1 }) }],
+              meta: { rows_read: 1, rows_written: 0 }
+            };
+          }
+          if (sql.startsWith('SELECT record_type,record_id,payload_json')) {
+            const results = [];
+            for (let i = 0; i < params.length; i += 2) {
+              const row = records.get(params[i] + ':' + params[i + 1]);
+              if (row) results.push({ ...row });
+            }
+            return { results, meta: { rows_read: results.length, rows_written: 0 } };
+          }
+          throw new Error('Unexpected D1 governor test read: ' + sql);
+        },
+        async run() {
+          if (sql.startsWith('INSERT INTO rusty_runtime_records')) {
+            const [type, id, createdAt, updatedAt, payload] = params;
+            const key = type + ':' + id;
+            if (records.has(key)) return { meta: { changes: 0, rows_read: 0, rows_written: 0 } };
+            records.set(key, {
+              record_type: type, record_id: id, created_at: createdAt,
+              updated_at: updatedAt, payload_json: payload
+            });
+            return { meta: { changes: 1, rows_read: 0, rows_written: 1 } };
+          }
+          throw new Error('Unexpected D1 governor test write: ' + sql);
+        }
+      };
+    }
+  };
+}
+
+test('account-wide D1 preflight reserves the natural heartbeat and carries the reservation into Workflow creation', async () => {
+  const created = [];
+  const database = governorTestDatabase();
+  const app = createWorker({ logger: { info() {} } });
+  const env = {
+    RUSTY_WORKFLOW_REQUIRED: 'true',
+    RUSTY_D1_GOVERNOR_ENABLED: 'true',
+    DB: database,
+    RUSTY_RESEARCH_WORKFLOW: {
+      async create({ id, params }) { created.push({ id, params }); return { id }; },
+      async get() { throw new Error('unexpected Workflow lookup'); }
+    }
+  };
+  const result = await app.scheduled({
+    cron: OFFICIAL_CRON,
+    scheduledTime: Date.parse('2026-12-23T09:15:46.000Z')
+  }, env);
+
+  assert.equal(result.action, 'workflow-started');
+  assert.equal(created.length, 1);
+  assert.equal(created[0].id, 'rusty-online-20261223091500000');
+  assert.equal(created[0].params.d1GovernorReservation.heartbeatId, created[0].id);
+  assert.equal(created[0].params.d1GovernorReservation.slotIndex, 18);
+  assert.ok(created[0].params.d1GovernorReservation.reservedRowsRead >= 100);
+  assert.equal(created[0].params.preflightD1Usage.status, 'complete');
+  assert.equal(created[0].params.preflightD1Usage.queryCount, 3);
+});
+
+test('account-wide D1 preflight holds before Workflow creation when the account snapshot is missing', async () => {
+  const created = [];
+  const app = createWorker({ logger: { info() {} } });
+  const env = {
+    RUSTY_WORKFLOW_REQUIRED: 'true',
+    RUSTY_D1_GOVERNOR_ENABLED: 'true',
+    DB: governorTestDatabase({ includeSnapshot: false }),
+    RUSTY_RESEARCH_WORKFLOW: {
+      async create({ id }) { created.push(id); return { id }; },
+      async get() { throw new Error('unexpected Workflow lookup'); }
+    }
+  };
+  const result = await app.scheduled({
+    cron: OFFICIAL_CRON,
+    scheduledTime: Date.parse('2026-12-23T09:15:46.000Z')
+  }, env);
+
+  assert.equal(result.action, 'wait-for-d1-governor');
+  assert.equal(result.heartbeatStatus, 'held');
+  assert.equal(result.errorCode, 'RST-RES-006');
+  assert.equal(created.length, 0);
+});
