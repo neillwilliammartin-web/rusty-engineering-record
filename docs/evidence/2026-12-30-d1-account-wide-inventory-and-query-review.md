@@ -43,9 +43,9 @@ The database-level Insights result for the full UTC day reports:
 
 The database-level rows-read total is above the published Free daily read allowance. Treat this as a serious usage discrepancy; do not assume the account was protected merely because the Worker continued running.
 
-The query-level Insights endpoint separately reports its top query fingerprint at **12,018,040 rows read across 32 executions**, with 1,343.74 ms average duration and 9,424 rows returned. That query-level number is greater than the database-level daily total, so the two endpoints do not reconcile numerically in this result. Do not add query-level rows to the database total or claim they are the same accounting measure. This mismatch requires a documented provider-side metric interpretation before it can be used as a hard ledger input.
+The query-level Insights endpoint separately reports its top query fingerprint at **12,018,040 estimated rows read across 32 executions**, with 1,343.74 ms average duration and 9,424 rows returned. Cloudflare documents that query-level insights are estimated from sampled per-statement data, while database-level Insights is computed from the same data as D1 billing. These are different measures: do not add query-level estimates to the database-level daily total or use them as the account balance. The 6,389,923 database-level rows-read figure is the authoritative usage figure for this window.
 
-The top query fingerprint is the older broad `action_owners` recovery CTE. It is not present in the 30 December top-query result, which is consistent with the bounded owner-first recovery query in the deployed source. This is encouraging post-release evidence, but a partial-day sample is not proof of a full-day reduction.
+The top sampled query fingerprint is the older broad `action_owners` recovery CTE. It is not present in the 30 December top-query sample, which is consistent with the bounded owner-first recovery query in the deployed source. This is encouraging post-release evidence, but a partial-day sample is not proof of a full-day reduction.
 
 ### 2026-12-30 00:00–01:20 UTC
 
