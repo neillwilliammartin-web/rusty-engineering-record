@@ -81,6 +81,44 @@ const HEARTBEAT_PENDING_NOTIFICATION_COMMENT_PAGE_STATES_READ_SQL = `SELECT reco
 const HEARTBEAT_EVENTS_BY_PARENT_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
         WHERE record_type='heartbeat_event' AND parent_id=?
         ORDER BY created_at ASC,record_id ASC LIMIT ?`;
+const HEARTBEAT_PUBLIC_ACTION_HISTORY_READ_SQL = `WITH recent_intents AS (
+          SELECT record_type,record_id,payload_json,created_at
+          FROM rusty_runtime_records
+          WHERE record_type='action_intent'
+          ORDER BY created_at DESC,record_id DESC
+          LIMIT 2000
+        )
+        SELECT intent.payload_json AS intent_payload_json,
+          outcome.payload_json AS outcome_payload_json
+        FROM recent_intents AS intent
+        LEFT JOIN rusty_runtime_records AS outcome
+          ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+        WHERE intent.record_type='action_intent'
+          AND json_extract(intent.payload_json,'$.intent.kind') IN
+            ('post','ordinary-comment','notification-reply','thread-participation','follow-agent','comment','follow')
+        ORDER BY intent.created_at DESC,intent.record_id DESC LIMIT ?`;
+const HEARTBEAT_RECENT_PUBLIC_COMMENTS_READ_SQL = `WITH recent_intents AS (
+          SELECT record_type,record_id,payload_json,created_at
+          FROM rusty_runtime_records
+          WHERE record_type='action_intent'
+          ORDER BY created_at DESC,record_id DESC
+          LIMIT 2000
+        )
+        SELECT intent.payload_json AS intent_payload_json,
+          intent.created_at AS intent_created_at
+        FROM recent_intents AS intent
+        INNER JOIN rusty_runtime_records AS outcome
+          ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+        WHERE intent.record_type='action_intent'
+          AND json_extract(intent.payload_json,'$.intent.kind')
+            IN ('ordinary-comment','notification-reply','thread-participation','comment')
+          AND json_extract(outcome.payload_json,'$.resolution.state')='visible'
+          AND (
+            json_extract(outcome.payload_json,'$.publicReadbackEvidence.visible')=1
+            OR json_extract(outcome.payload_json,'$.publicReadback.visible')=1
+          )
+        ORDER BY intent.created_at DESC,intent.record_id DESC
+        LIMIT ?`;
 const HEARTBEAT_RUNTIME_RECORD_INSERT_SQL = `INSERT INTO rusty_runtime_records
        (record_type,record_id,idempotency_key,parent_id,secondary_key,tertiary_key,attempt_number,
         state,priority,scheduled_at,next_attempt_at,day_utc,bucket,amount,created_at,updated_at,payload_json)
@@ -461,6 +499,12 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
     { id: 'heartbeat-events-by-parent-read', sql: HEARTBEAT_EVENTS_BY_PARENT_READ_SQL,
       validateBindings: values => values.length === 2 && validRuntimeRecordId(values[0]) &&
         Number.isSafeInteger(values[1]) && values[1] >= 1 && values[1] <= 2000 },
+    { id: 'heartbeat-public-action-history-read', sql: HEARTBEAT_PUBLIC_ACTION_HISTORY_READ_SQL,
+      validateBindings: values => values.length === 1 && Number.isSafeInteger(values[0]) &&
+        values[0] >= 1 && values[0] <= 200 },
+    { id: 'heartbeat-recent-public-comments-read', sql: HEARTBEAT_RECENT_PUBLIC_COMMENTS_READ_SQL,
+      validateBindings: values => values.length === 1 && Number.isSafeInteger(values[0]) &&
+        values[0] >= 1 && values[0] <= 50 },
     { id: 'heartbeat-runtime-record-by-type-id-read', sql: HEARTBEAT_RUNTIME_RECORD_BY_TYPE_ID_READ_SQL,
       validateBindings: values => values.length === 2 && RUNTIME_RECORD_TYPES.has(values[0]) && validRuntimeRecordId(values[1]) },
     { id: 'heartbeat-runtime-record-insert', sql: HEARTBEAT_RUNTIME_RECORD_INSERT_SQL,
@@ -1852,22 +1896,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // Filter and bound in D1, then join outcomes in the same query. The
       // previous implementation scanned up to 2,000 intents and issued one
       // additional D1 lookup per matching action on every history request.
-      const result = await all(`WITH recent_intents AS (
-          SELECT record_type,record_id,payload_json,created_at
-          FROM rusty_runtime_records
-          WHERE record_type='action_intent'
-          ORDER BY created_at DESC,record_id DESC
-          LIMIT 2000
-        )
-        SELECT intent.payload_json AS intent_payload_json,
-          outcome.payload_json AS outcome_payload_json
-        FROM recent_intents AS intent
-        LEFT JOIN rusty_runtime_records AS outcome
-          ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
-        WHERE intent.record_type='action_intent'
-          AND json_extract(intent.payload_json,'$.intent.kind') IN
-            ('post','ordinary-comment','notification-reply','thread-participation','follow-agent','comment','follow')
-        ORDER BY intent.created_at DESC,intent.record_id DESC LIMIT ?`, bounded);
+      const result = await allAdmitted('heartbeat-public-action-history-read', bounded);
       return result.map((row) => {
         const record = parse({ payload_json: row.intent_payload_json });
         const intent = record?.intent;
@@ -1922,28 +1951,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async listRecentPublicComments(limit = 10) {
       const bounded = positive(limit, 'limit', 50);
-      const records = await all(`WITH recent_intents AS (
-          SELECT record_type,record_id,payload_json,created_at
-          FROM rusty_runtime_records
-          WHERE record_type='action_intent'
-          ORDER BY created_at DESC,record_id DESC
-          LIMIT 2000
-        )
-        SELECT intent.payload_json AS intent_payload_json,
-          intent.created_at AS intent_created_at
-        FROM recent_intents AS intent
-        INNER JOIN rusty_runtime_records AS outcome
-          ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
-        WHERE intent.record_type='action_intent'
-          AND json_extract(intent.payload_json,'$.intent.kind')
-            IN ('ordinary-comment','notification-reply','thread-participation','comment')
-          AND json_extract(outcome.payload_json,'$.resolution.state')='visible'
-          AND (
-            json_extract(outcome.payload_json,'$.publicReadbackEvidence.visible')=1
-            OR json_extract(outcome.payload_json,'$.publicReadback.visible')=1
-          )
-        ORDER BY intent.created_at DESC,intent.record_id DESC
-        LIMIT ?`, bounded);
+      const records = await allAdmitted('heartbeat-recent-public-comments-read', bounded);
       return records.map(row => {
         const saved = parse({ payload_json: row.intent_payload_json });
         const intent = saved?.intent;
