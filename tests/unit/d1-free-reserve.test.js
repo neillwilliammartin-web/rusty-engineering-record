@@ -55,9 +55,17 @@ test('all returned usage rows are counted, including deleted or no-longer-listed
   assert.deepEqual(result.accountWideTotals, { rows_read: 50, rows_written: 4 });
 });
 
-test('a required Rusty database absent from the account database list fails closed', () => {
+test('a required Rusty database absent from the complete account database list fails closed', () => {
+  const completeButMissingRustyDatabase = {
+    ...databaseList,
+    result: [
+      { uuid: 'replacement-db', name: 'replacement', file_size: 100 },
+      ...databaseList.result.slice(1)
+    ]
+  };
+  assert.equal(completeButMissingRustyDatabase.result.length, databaseList.result_info.total_count);
   assert.throws(() => evaluateD1FreeReserve({
-    databaseList: { ...databaseList, result: databaseList.result.slice(1), result_info: { total_count: databaseList.result.length - 1 } },
+    databaseList: completeButMissingRustyDatabase,
     usage: usage([]), since, until
   }), /does not contain required Rusty database/);
 });
