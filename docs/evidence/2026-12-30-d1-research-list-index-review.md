@@ -55,3 +55,13 @@ Reviewed every `listResearchRecords` call in `src/research/research-cycle.js` on
 - Learning history uses the new `idx_rusty_learning_observed_id(observed_at DESC,id DESC)`.
 
 A proposed duplicate global index was removed before merge. Migration 0012 now contains only the missing kind+lane composite and the learning-order replacement. The migration remains separate, unmerged/unapplied, and still requires production size/cost review plus fresh explicit authorization before any live application.
+
+## Migration query-plan regression — 2026-12-30T12:03:49Z UTC
+
+Added `tests/migrations/d1-research-list-order-indexes.test.js` on the migration PR branch. It builds isolated in-memory SQLite tables with the pre-existing index set, loads 10,000 research and 10,000 learning rows, applies migration 0012, then asserts:
+
+- the exact `kind + lane` ordered research query uses `idx_rusty_research_kind_lane_created_id` without a temporary sort;
+- the learning history query ordered by `observed_at DESC, id DESC` uses `idx_rusty_learning_observed_id` without a temporary sort;
+- the superseded single-column learning index is dropped.
+
+This is a plan regression test, not a production-data size/cost assessment. PR #1633 remains draft and migration 0012 remains unapplied. CI for the new test must pass before the migration is considered validated.
