@@ -30,3 +30,10 @@ This is an explicit bounded preflight read, not a claim that the provider's live
 - Source commit: `efb19fbee534e999f93ddcc537b7736e362be66d`; regression commit: `0e13ee4b11a695aea156a5dd4151ed639975ad18`.
 - Exact-head CI and query-plan results remain pending. The preflight does not prove production EXPLAIN; the deployment gate must also ensure no old in-flight Workflow can bypass the new counter while the per-instance validation cache is in use.
 - No live D1 call, migration, Worker deployment or public action was performed.
+
+
+## Source recheck before implementation — 2026-12-30T05:43:10Z
+
+Reviewed current PR #1611 head `85e67bfe10d412978521e578afeac16fd595f0b5`, `src/persistence/d1-heartbeat-repository.js`, the usage hard-cap test and this plan. The hard 1,000/day reservation counter is called before new reservation admission, but the read-side methods `getBudgetSnapshots`, `getBudgetSnapshot`, `getAiUsageReport` and `getSharedCommentReplyBudgetSnapshot` still execute day-wide aggregation SQL without first checking the 1,001-row overflow sentinel. The existence of the counter alone does not prove these independent read paths safe for legacy or bypass-written over-cap history.
+
+The community-side active-status aggregate is separate: its maximum active amount is 53 under the atomic domain caps, but the active-only production index remains a separate migration prerequisite. No production D1 query or migration was run.
