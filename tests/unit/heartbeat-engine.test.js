@@ -431,7 +431,7 @@ test('Workflow readback does not promote a page-only green badge without exact t
     transportOutcome: 'accepted',
     nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
-  assert.equal(observed.publicReadback, 'visible');
+  assert.equal(observed.publicReadback, 'visible-unverified');
   assert.equal(observed.publicReadbackEvidence.renderedVerificationStatus, 'verified',
     'the rendered badge fact remains recorded');
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, true);
@@ -930,7 +930,7 @@ test('readback recovery keeps an exact visible comment card quarantined without 
   assert.equal(submissions, 1, 'a visible comment must never be resubmitted because its badge is absent');
   const recoveredBudget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', h.clock.now());
   assert.equal(recoveredBudget.used, 1);
-  assert.equal(recoveredBudget.uncertain, 1);
+  assert.equal(recoveredBudget.uncertain, 0, 'known public visibility settles the reservation as used, not unknown');
 });
 
 test('publicly visible posts and comments without a green badge remain quarantined', () => {
@@ -1278,6 +1278,22 @@ test('legacy publicly listed comment without green badge stays quarantined', asy
     resolution: { state: 'visible', retryable: false, reason: 'legacy-api-visible' }
   });
 
+  let readbackCalls = 0;
+  h.ports.platform.readPublic = async () => {
+    readbackCalls += 1;
+    return {
+      available: true, visible: true, verified: false,
+      remoteId: 'legacy-api-only-comment',
+      verificationStatus: 'unknown',
+      threadListed: true,
+      readbackSource: 'anonymous-public-thread-comments',
+      renderedVerificationStatus: 'unknown',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', found: false, verified: false
+      },
+      evidence: 'public comment is visible but the green badge is not present'
+    };
+  };
   const result = await engine.runHeartbeat({
     runId: 'recheck-legacy-api-only-comment',
     leaseMs: 60_000,
@@ -1285,8 +1301,10 @@ test('legacy publicly listed comment without green badge stays quarantined', asy
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.notEqual(result.job.state, 'completed');
-  assert.notEqual(result.publicReadback, 'visible');
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(readbackCalls, 1, 'legacy API-only evidence is rechecked GET-only');
   assert.equal(h.events.includes('submit'), false,
     'legacy recovery must never repeat the public submission');
   assert.equal(h.events.includes('submit'), false,
