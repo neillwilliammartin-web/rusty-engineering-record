@@ -41,13 +41,13 @@ test('the scheduled entrypoint passes the actual environment to one runtime step
     },
     logger: { info() {} }
   });
-  const result = await app.scheduled({ cron: OFFICIAL_CRON, scheduledTime: Date.parse('2026-12-15T15:15:00.000Z') }, environment);
+  const result = await app.scheduled({ cron: OFFICIAL_CRON, scheduledTime: Date.parse('2026-12-15T15:10:00.000Z') }, environment);
   assert.equal(result.action, 'wait-for-normal-slot');
   assert.equal(calls[0], 'runtime-created');
   assert.equal(calls[1].stepIndex, 0);
 });
 
-test('the scheduled :45 wake selects Profile B before research budgets are created', async () => {
+test('the scheduled :40 wake selects Profile B before research budgets are created', async () => {
   const environment = { DB: { binding: 'test' } };
   let selectedProfile = null;
   const app = createWorker({
@@ -61,7 +61,7 @@ test('the scheduled :45 wake selects Profile B before research budgets are creat
   });
   await app.scheduled({
     cron: OFFICIAL_CRON,
-    scheduledTime: Date.parse('2026-12-15T15:45:00.000Z')
+    scheduledTime: Date.parse('2026-12-15T15:40:00.000Z')
   }, environment);
   assert.equal(selectedProfile, 'b');
 });
@@ -349,7 +349,7 @@ test('legacy scheduled path lazily sends exactly one best-effort PostHog summary
     const pending = [];
     await app.scheduled({
       cron: OFFICIAL_CRON,
-      scheduledTime: Date.parse('2026-12-23T17:15:00.000Z')
+      scheduledTime: Date.parse('2026-12-23T17:10:00.000Z')
     }, { POSTHOG_PROJECT_API_KEY: 'test-project-token' }, {
       waitUntil(promise) { pending.push(promise); }
     });
@@ -410,13 +410,13 @@ test('required D1 governor reserves account-wide capacity before launching a nat
   const usageMeter = createD1UsageMeter();
   const result = await readOperationModePreflight({
     env: { ...env, RUSTY_D1_DAILY_GOVERNOR_REQUIRED: 'true' },
-    now: Date.parse('2026-12-30T00:45:00.000Z'),
-    scheduledTime: Date.parse('2026-12-30T00:45:00.000Z'),
+    now: Date.parse('2026-12-30T00:40:00.000Z'),
+    scheduledTime: Date.parse('2026-12-30T00:40:00.000Z'),
     d1UsageMeter: usageMeter
   });
 
   assert.equal(result.skip, undefined);
-  assert.equal(result.d1Reservation.heartbeatId, 'rusty-online-20261230004500000');
+  assert.equal(result.d1Reservation.heartbeatId, 'rusty-online-20261230004000000');
   assert.equal(result.d1Reservation.status, 'pending');
   assert.equal(result.d1Reservation.reservedRowsRead, Math.floor(
     (D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - result.d1Reservation.estimatedRowsRead) /
@@ -436,8 +436,8 @@ test('required D1 governor holds preflight when the account-wide snapshot is mis
   const env = d1GovernorPreflightDb();
   const result = await readOperationModePreflight({
     env: { ...env, RUSTY_D1_DAILY_GOVERNOR_REQUIRED: 'true' },
-    now: Date.parse('2026-12-30T00:45:00.000Z'),
-    scheduledTime: Date.parse('2026-12-30T00:45:00.000Z')
+    now: Date.parse('2026-12-30T00:40:00.000Z'),
+    scheduledTime: Date.parse('2026-12-30T00:40:00.000Z')
   });
   assert.equal(result.skip, true);
   assert.equal(result.result.heartbeatStatus, 'd1-budget-deferred');
@@ -476,8 +476,8 @@ test('D1 governor does not reserve capacity when the required Workflow binding i
       RUSTY_WORKFLOW_REQUIRED: 'true',
       RUSTY_D1_DAILY_GOVERNOR_REQUIRED: 'true'
     },
-    now: Date.parse('2026-12-30T00:45:00.000Z'),
-    scheduledTime: Date.parse('2026-12-30T00:45:00.000Z')
+    now: Date.parse('2026-12-30T00:40:00.000Z'),
+    scheduledTime: Date.parse('2026-12-30T00:40:00.000Z')
   });
   assert.equal(result.skip, true);
   assert.equal(result.result.reason, 'workflow-binding-unavailable');
