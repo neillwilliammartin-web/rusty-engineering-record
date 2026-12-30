@@ -2256,9 +2256,6 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if(!Object.hasOwn(limits,bucket)) throw new TypeError(`unknown resource bucket: ${bucket}`);
       if(!Number.isFinite(estimate)||estimate<=0) throw new TypeError('estimate must be positive');
       const owner=text(jobId,'jobId'), timestamp=iso(at??now(),'now'), day=timestamp.slice(0,10);
-      // The reservation INSERT expands all existing same-day chains. Validate the
-      // bounded legacy window before any JSON aggregate, not only before reports.
-      await assertDailyUsageReservationWindow(day);
       const chain=[]; for(let current=bucket;current!==null;current=limits[current].parent) chain.push(current);
       // All daily JSON-ledger aggregates expand at most three chain entries
       // per reservation. Refuse a deeper future hierarchy rather than silently
@@ -2267,6 +2264,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const reservationSlots = await reserveDailyUsageReservationSlot(day,timestamp,bucket.startsWith('ai'));
       if (!reservationSlots.aiAllowed) return {ok:false,reason:'daily-ai-invocation-limit'};
       if (!reservationSlots.usageAllowed) return {ok:false,reason:'daily-usage-reservation-attempt-limit'};
+      // Validate legacy chains after the monotonic counter has seeded/refused
+      // over-cap history, but before the reservation INSERT expands JSON.
+      await assertDailyUsageReservationWindow(day);
       const id=`usage-${crypto.randomUUID()}`;
       const caps=chain.map((name)=>({name,limit:limits[name].workingLimit}));
       const union=caps.map(()=> 'SELECT ? AS bucket, ? AS limit_value').join(' UNION ALL ');
