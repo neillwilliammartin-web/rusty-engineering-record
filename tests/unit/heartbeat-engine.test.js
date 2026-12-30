@@ -2517,7 +2517,7 @@ test('heartbeat research phase refuses to run after its lease expires', async ()
     heartbeatState: {
       activeRun: {
         runId: 'expired-research-phase',
-        leaseExpiresAt: '2026-12-11T03:44:59.999Z'
+        leaseExpiresAt: '2026-12-11T03:39:59.999Z'
       }
     }
   };
