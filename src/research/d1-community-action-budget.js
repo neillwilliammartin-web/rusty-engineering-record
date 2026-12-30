@@ -66,12 +66,23 @@ export function createD1CommunityActionBudgetRepository(db) {
   async function assertDailyUsageReservationWindow(dayUtc) {
     if (verifiedUsageReservationDay === dayUtc) return;
     const candidates = await db.prepare(
-      `SELECT id FROM rusty_usage_reservations
+      `SELECT id,chain_json FROM rusty_usage_reservations
        INDEXED BY idx_rusty_usage_day_status WHERE day_utc = ?
        LIMIT ${maxDailyUsageReservationAttempts + 1}`
     ).bind(dayUtc).all();
-    if ((candidates.results ?? []).length > maxDailyUsageReservationAttempts) {
+    const rows = candidates.results ?? [];
+    if (rows.length > maxDailyUsageReservationAttempts) {
       throw new Error('daily-usage-reservation-history-overflow');
+    }
+    for (const candidate of rows) {
+      let chain;
+      try { chain = JSON.parse(candidate.chain_json); } catch {
+        throw new Error('usage-reservation-chain-invalid');
+      }
+      if (!Array.isArray(chain) || chain.length > 3 ||
+          chain.some(item => typeof item !== 'string' || !item)) {
+        throw new Error('usage-reservation-chain-depth-exceeded');
+      }
     }
     verifiedUsageReservationDay = dayUtc;
   }
