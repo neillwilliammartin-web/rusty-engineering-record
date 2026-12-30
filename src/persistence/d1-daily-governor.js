@@ -164,7 +164,10 @@ function validateD1GovernorState(state, dayUtc = state?.dayUtc) {
       if (!item || typeof item.heartbeatId !== 'string' || !item.heartbeatId ||
           seen.has(item.heartbeatId) ||
           !['pending', 'settled', 'released', 'unknown'].includes(item.status) ||
-          !safeCount(item.reservedRowsRead) || !safeCount(item.reservedRowsWritten)) {
+          !safeCount(item.reservedRowsRead) || item.reservedRowsRead < D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve + D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsRead ||
+          item.reservedRowsRead > D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat ||
+          !safeCount(item.reservedRowsWritten) || item.reservedRowsWritten < D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve + D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsWritten ||
+          item.reservedRowsWritten > D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat) {
         throw new D1DailyGovernorError('d1-governor-state-invalid', 'A saved D1 reservation is incomplete or inconsistent.');
       }
       seen.add(item.heartbeatId);
@@ -410,7 +413,12 @@ export function createD1DailyGovernor(db) {
     if (!reservation || reservation.version !== VERSION ||
         typeof reservation.heartbeatId !== 'string' ||
         !/^\d{4}-\d{2}-\d{2}$/u.test(reservation.dayUtc) ||
-        !safeCount(reservation.reservedRowsRead) || !safeCount(reservation.reservedRowsWritten)) {
+        !safeCount(reservation.reservedRowsRead) ||
+        reservation.reservedRowsRead < D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve + D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsRead ||
+        reservation.reservedRowsRead > D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat ||
+        !safeCount(reservation.reservedRowsWritten) ||
+        reservation.reservedRowsWritten < D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve + D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsWritten ||
+        reservation.reservedRowsWritten > D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat) {
       throw new D1DailyGovernorError('d1-governor-reservation-invalid', 'The D1 settlement reservation is invalid.');
     }
     const at = iso(settledAt, 'D1 settlement time');
