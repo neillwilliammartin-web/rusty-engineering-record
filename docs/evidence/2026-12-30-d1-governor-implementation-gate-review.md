@@ -250,3 +250,51 @@ Reviewed candidate head `b30773c22ef03606da9f097d54047d454729a01f` and compared 
 Keep PR #1611 draft-only and unmerged. Next implementation work must connect admission at the actual scheduled Workflow creation boundary and to every durable Workflow step that can issue D1 work; preserve replay and public-action one-shot semantics; settle step usage idempotently; and prove all step maxima and finalization reserves fit within the heartbeat and daily budgets. The account-wide reporting-tail gap remains a separate hard blocker: do not claim a mathematical hard-limit guarantee until it is bounded or a fail-closed policy can safely cover it.
 
 No production D1 calls or writes, migration, Cloudflare configuration changes, deployment, manual Workflow trigger, synthetic heartbeat, or public Moltbook action was performed during this review.
+
+
+## 2026-12-30T02:02:00Z UTC — research-instance guard reviewed against real scheduled launch path
+
+Reviewed exact candidate head `dc73d22b30bff2dc1e467cfa22ec7e8d3000e121`, including `src/worker/research-workflow-instance.js`, `src/worker/scheduled-handler.js`, `src/worker/index.js`, `src/worker/research-workflow-entrypoint.js`, `src/worker/d1-metered-workflow-step.js`, and `src/persistence/d1-daily-governor.js`.
+
+### Progress in commit `dc73d22b`
+
+The research Workflow instance now:
+- validates an optional preflight reservation in the Workflow payload;
+- checks a classified step budget before a newly executed durable step callback;
+- wraps durable steps to carry D1 usage across replay; and
+- attempts idempotent settlement on success and failure.
+
+This is candidate-only implementation progress. The guard is only active when a reservation is actually supplied. If no reservation is supplied, the instance creates no `beforeStep` guard and settlement is a no-op. The environment flag `RUSTY_D1_DAILY_GOVERNOR_REQUIRED` can reject a missing reservation, but this code does not itself turn that flag on.
+
+### Live-path integration remains absent
+
+The exact scheduled launch path still does the following:
+1. `src/worker/index.js` constructs `createScheduledHandler` with `readOperationModePreflight`.
+2. `readOperationModePreflight` reads the existing operation-mode record and meters that preflight query.
+3. `src/worker/scheduled-handler.js` passes only `preflightD1Usage` into `createScheduledWorkflowPayload`.
+4. The Workflow payload does not include `preflightD1Reservation`.
+5. No call to `createD1DailyGovernor(...).reserveHeartbeat(...)` exists in the scheduled preflight/launch path inspected here.
+
+The research instance therefore receives no reservation from the natural scheduled launch. Unless an external environment flag is enabled, it proceeds with the optional guard disabled and reports governor status as not required. If the flag is enabled, the scheduled launch is rejected for missing reservation. Neither state is an operational governor.
+
+The governor also requires an account-wide snapshot record (`d1_account_usage_snapshot/latest`) before reservation can succeed. The reviewed scheduled path does not create or refresh that snapshot. The poller/snapshot producer and its credentials, permissions, scheduling and D1 cost remain unverified and are not enabled.
+
+### Decision
+
+Keep PR #1611 draft-only and do not merge or deploy this change. Do not set `RUSTY_D1_DAILY_GOVERNOR_REQUIRED` or wire the guard as if it were active.
+
+Before further integration, provide a verified, resource-safe snapshot production/reconciliation design, then connect reservation acquisition to the natural scheduled preflight before Workflow creation. The reservation must be included in the payload, and missing/stale/unknown snapshot state must stop new D1 work before the Workflow starts. Preserve duplicate-slot idempotency and ensure reservation settlement/recovery is independently idempotent. Only after that should the per-step guard be tested against every actual durable step class and a proven maximum-cost budget.
+
+### Exact-head checks observed
+
+At the time of this review, the four checks for `dc73d22b30bff2dc1e467cfa22ec7e8d3000e121` were:
+- First-pass writing regression — success.
+- Rusty source CI — in progress.
+- Rusty fast PR feedback — in progress.
+- Offline CPU profile — in progress.
+
+Recheck the exact final head after any further commit. A later audit-only commit will legitimately invalidate these checks and require a fresh run.
+
+### Safety
+
+No Cloudflare API or D1 calls, D1 writes, production migrations, Worker setting changes, deployment, manual Workflow trigger, synthetic heartbeat, or public Moltbook action was performed for this review.
