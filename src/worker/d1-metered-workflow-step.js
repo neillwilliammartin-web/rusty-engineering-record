@@ -96,7 +96,7 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter) {
       if (property === 'do') return meteredDo;
       const value = Reflect.get(target, property, target);
       return typeof value === 'function'
-        ? (...args) => Reflect.apply(value, target, args)
+        ? (...args) => target[property](...args)
         : value;
     }
   });
