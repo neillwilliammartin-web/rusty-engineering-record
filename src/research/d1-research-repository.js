@@ -76,397 +76,6 @@ const validFinalizationRecordBindings = values => {
 const DISCUSSION_CHECKPOINT_WINDOW_SQL = `SELECT id FROM rusty_research_records
       WHERE id >= ? AND id < ?
       LIMIT ${MAX_DISCUSSION_CHECKPOINT_CANDIDATES + 1}`;
-const RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITH_CANDIDATES_SQL = `WITH joined_discussion_window AS (
-           SELECT id, created_at, subject_id
-           FROM rusty_research_records
-           WHERE kind = 'joined-discussion'
-           ORDER BY created_at DESC, id DESC
-           LIMIT ?
-         ),
-         joined_conversation_window AS (
-           SELECT id, created_at, subject_id, payload_json
-           FROM rusty_research_records
-           WHERE kind = 'joined-conversation'
-           ORDER BY created_at DESC, id DESC
-           LIMIT ?
-         ),
-         muted_discussion_window AS (
-           SELECT id, created_at, subject_id
-           FROM rusty_research_records
-           WHERE kind = 'muted-discussion'
-           ORDER BY created_at DESC, id DESC
-           LIMIT ?
-         ),
-         discussion_candidate_window AS (
-           SELECT id, created_at, subject_id, payload_json
-           FROM rusty_research_records
-           WHERE kind = 'discussion-candidate' 
-           ORDER BY created_at DESC, id DESC
-           LIMIT ?
-         )
-         SELECT
-           COALESCE((
-             SELECT json_group_array(subject_id)
-             FROM (SELECT subject_id FROM joined_discussion_window ORDER BY created_at DESC, id DESC)
-           ), '[]') AS joined_discussion_ids,
-           COALESCE((
-             SELECT json_group_array(json(item))
-             FROM (
-               SELECT json_object(
-                 'threadId', json_extract(payload_json, '$.threadId'),
-                 'subjectId', subject_id,
-                 'submolt', json_extract(payload_json, '$.submolt'),
-                 'joinedAt', json_extract(payload_json, '$.joinedAt'),
-                 'createdAt', json_extract(payload_json, '$.createdAt')
-               ) AS item
-               FROM joined_conversation_window
-               ORDER BY created_at DESC, id DESC
-             )
-           ), '[]') AS conversations,
-           COALESCE((
-             SELECT json_group_array(subject_id)
-             FROM (SELECT subject_id FROM muted_discussion_window ORDER BY created_at DESC, id DESC)
-           ), '[]') AS muted_discussion_ids,
-           COALESCE((
-             SELECT json_group_array(json(item))
-             FROM (
-               SELECT json_object(
-                 'subjectId', subject_id,
-                 'status', json_extract(payload_json, '$.status'),
-                 'lastDraftReason', json_extract(payload_json, '$.lastDraftReason'),
-                 'draftQaAttemptCount', json_extract(payload_json, '$.draftQaAttemptCount'),
-                 'draftAttemptCount', json_extract(payload_json, '$.draftAttemptCount'),
-                 'draftPromptVersion', json_extract(payload_json, '$.draftPromptVersion'),
-                 'draftQaFeedback', json_extract(payload_json, '$.draftQaFeedback'),
-                 'firstDiscoveredAt', json_extract(payload_json, '$.firstDiscoveredAt'),
-                 'terminalSkip', CASE WHEN json_type(payload_json, '$.terminalSkip') = 'true' THEN 1 ELSE 0 END,
-                 'skipUntil', json_extract(payload_json, '$.skipUntil'),
-                 'nextAttemptAt', json_extract(payload_json, '$.nextAttemptAt'),
-                 'lastDraftAttemptAt', json_extract(payload_json, '$.lastDraftAttemptAt'),
-                 'submolt', json_extract(payload_json, '$.submolt'),
-                 'joinDraftedAt', json_extract(payload_json, '$.joinDraftedAt'),
-                 'createdAt', json_extract(payload_json, '$.createdAt')
-               ) AS item
-               FROM discussion_candidate_window
-               WHERE json_extract(payload_json, '$.status') IN ('join-queued', 'ai-skipped', 'ai-deferred')
-                  OR json_type(payload_json, '$.terminalSkip') = 'true'
-               ORDER BY created_at DESC, id DESC
-             )
-           ), '[]') AS candidates`;
-const RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITHOUT_CANDIDATES_SQL = `WITH joined_discussion_window AS (
-           SELECT id, created_at, subject_id
-           FROM rusty_research_records
-           WHERE kind = 'joined-discussion'
-           ORDER BY created_at DESC, id DESC
-           LIMIT ?
-         ),
-         joined_conversation_window AS (
-           SELECT id, created_at, subject_id, payload_json
-           FROM rusty_research_records
-           WHERE kind = 'joined-conversation'
-           ORDER BY created_at DESC, id DESC
-           LIMIT ?
-         ),
-         muted_discussion_window AS (
-           SELECT id, created_at, subject_id
-           FROM rusty_research_records
-           WHERE kind = 'muted-discussion'
-           ORDER BY created_at DESC, id DESC
-           LIMIT ?
-         ),
-         discussion_candidate_window AS (
-           SELECT id, created_at, subject_id, payload_json
-           FROM rusty_research_records
-           WHERE kind = 'discussion-candidate' AND 0
-           ORDER BY created_at DESC, id DESC
-           
-         )
-         SELECT
-           COALESCE((
-             SELECT json_group_array(subject_id)
-             FROM (SELECT subject_id FROM joined_discussion_window ORDER BY created_at DESC, id DESC)
-           ), '[]') AS joined_discussion_ids,
-           COALESCE((
-             SELECT json_group_array(json(item))
-             FROM (
-               SELECT json_object(
-                 'threadId', json_extract(payload_json, '$.threadId'),
-                 'subjectId', subject_id,
-                 'submolt', json_extract(payload_json, '$.submolt'),
-                 'joinedAt', json_extract(payload_json, '$.joinedAt'),
-                 'createdAt', json_extract(payload_json, '$.createdAt')
-               ) AS item
-               FROM joined_conversation_window
-               ORDER BY created_at DESC, id DESC
-             )
-           ), '[]') AS conversations,
-           COALESCE((
-             SELECT json_group_array(subject_id)
-             FROM (SELECT subject_id FROM muted_discussion_window ORDER BY created_at DESC, id DESC)
-           ), '[]') AS muted_discussion_ids,
-           COALESCE((
-             SELECT json_group_array(json(item))
-             FROM (
-               SELECT json_object(
-                 'subjectId', subject_id,
-                 'status', json_extract(payload_json, '$.status'),
-                 'lastDraftReason', json_extract(payload_json, '$.lastDraftReason'),
-                 'draftQaAttemptCount', json_extract(payload_json, '$.draftQaAttemptCount'),
-                 'draftAttemptCount', json_extract(payload_json, '$.draftAttemptCount'),
-                 'draftPromptVersion', json_extract(payload_json, '$.draftPromptVersion'),
-                 'draftQaFeedback', json_extract(payload_json, '$.draftQaFeedback'),
-                 'firstDiscoveredAt', json_extract(payload_json, '$.firstDiscoveredAt'),
-                 'terminalSkip', CASE WHEN json_type(payload_json, '$.terminalSkip') = 'true' THEN 1 ELSE 0 END,
-                 'skipUntil', json_extract(payload_json, '$.skipUntil'),
-                 'nextAttemptAt', json_extract(payload_json, '$.nextAttemptAt'),
-                 'lastDraftAttemptAt', json_extract(payload_json, '$.lastDraftAttemptAt'),
-                 'submolt', json_extract(payload_json, '$.submolt'),
-                 'joinDraftedAt', json_extract(payload_json, '$.joinDraftedAt'),
-                 'createdAt', json_extract(payload_json, '$.createdAt')
-               ) AS item
-               FROM discussion_candidate_window
-               WHERE json_extract(payload_json, '$.status') IN ('join-queued', 'ai-skipped', 'ai-deferred')
-                  OR json_type(payload_json, '$.terminalSkip') = 'true'
-               ORDER BY created_at DESC, id DESC
-             )
-           ), '[]') AS candidates`;
-const RESEARCH_DUE_JOINED_CONVERSATIONS_SQL = `WITH recent_joined AS (
-           SELECT id, created_at, payload_json
-           FROM rusty_research_records
-           WHERE kind = 'joined-conversation'
-           ORDER BY created_at DESC, id DESC
-           LIMIT ?
-         ),
-         due_joined AS (
-           SELECT
-             id,
-             payload_json,
-             CASE
-               WHEN json_type(payload_json, '$.followUpCount') IN ('integer', 'real')
-                 AND CAST(json_extract(payload_json, '$.followUpCount') AS REAL) =
-                     CAST(json_extract(payload_json, '$.followUpCount') AS INTEGER)
-                 THEN CAST(json_extract(payload_json, '$.followUpCount') AS INTEGER)
-               ELSE 0
-             END AS follow_up_count,
-             CASE
-               WHEN json_extract(payload_json, '$.nextCheckAt') IS NOT NULL
-                 THEN COALESCE(julianday(json_extract(payload_json, '$.nextCheckAt')), 0)
-               WHEN json_extract(payload_json, '$.lastCheckedAt') IS NOT NULL
-                 THEN COALESCE(julianday(json_extract(payload_json, '$.lastCheckedAt')), 0)
-               WHEN json_extract(payload_json, '$.joinedAt') IS NOT NULL
-                 THEN COALESCE(julianday(json_extract(payload_json, '$.joinedAt')), 0)
-               ELSE COALESCE(julianday(json_extract(payload_json, '$.createdAt')), 0)
-             END AS due_sort,
-             CASE
-               WHEN json_extract(payload_json, '$.lastCheckedAt') IS NOT NULL
-                 THEN COALESCE(julianday(json_extract(payload_json, '$.lastCheckedAt')), 0)
-               WHEN json_extract(payload_json, '$.joinedAt') IS NOT NULL
-                 THEN COALESCE(julianday(json_extract(payload_json, '$.joinedAt')), 0)
-               ELSE COALESCE(julianday(json_extract(payload_json, '$.createdAt')), 0)
-             END AS last_activity_sort,
-             COALESCE(
-               json_extract(payload_json, '$.threadId'),
-               json_extract(payload_json, '$.subjectId'),
-               ''
-             ) AS thread_key
-           FROM recent_joined
-           WHERE COALESCE(json_extract(payload_json, '$.status'), 'active') NOT IN ('closed', 'muted')
-         )
-         SELECT payload_json
-         FROM due_joined
-         WHERE follow_up_count >= ?
-            OR (
-              follow_up_count < ?
-              AND (
-                json_extract(payload_json, '$.nextCheckAt') IS NULL
-                OR julianday(json_extract(payload_json, '$.nextCheckAt')) IS NULL
-                OR julianday(json_extract(payload_json, '$.nextCheckAt')) <= julianday(?)
-              )
-            )
-         ORDER BY due_sort ASC, last_activity_sort ASC, thread_key COLLATE BINARY ASC
-         LIMIT ?`;
-const RESEARCH_NEXT_JOINED_CONVERSATION_WORK_UNIT_SQL = `WITH recent_joined AS (
-           SELECT id, created_at, payload_json
-           FROM rusty_research_records
-           WHERE kind = 'joined-conversation'
-           ORDER BY created_at DESC, id DESC
-           LIMIT 2000
-         ),
-         due_joined AS (
-           SELECT
-             id,
-             payload_json,
-             CASE
-               WHEN json_type(payload_json, '$.followUpCount') IN ('integer', 'real')
-                 AND CAST(json_extract(payload_json, '$.followUpCount') AS REAL) =
-                     CAST(json_extract(payload_json, '$.followUpCount') AS INTEGER)
-                 THEN CAST(json_extract(payload_json, '$.followUpCount') AS INTEGER)
-               ELSE 0
-             END AS follow_up_count,
-             CASE
-               WHEN json_extract(payload_json, '$.nextCheckAt') IS NOT NULL
-                 THEN COALESCE(julianday(json_extract(payload_json, '$.nextCheckAt')), 0)
-               WHEN json_extract(payload_json, '$.lastCheckedAt') IS NOT NULL
-                 THEN COALESCE(julianday(json_extract(payload_json, '$.lastCheckedAt')), 0)
-               WHEN json_extract(payload_json, '$.joinedAt') IS NOT NULL
-                 THEN COALESCE(julianday(json_extract(payload_json, '$.joinedAt')), 0)
-               ELSE COALESCE(julianday(json_extract(payload_json, '$.createdAt')), 0)
-             END AS due_sort,
-             CASE
-               WHEN json_extract(payload_json, '$.lastCheckedAt') IS NOT NULL
-                 THEN COALESCE(julianday(json_extract(payload_json, '$.lastCheckedAt')), 0)
-               WHEN json_extract(payload_json, '$.joinedAt') IS NOT NULL
-                 THEN COALESCE(julianday(json_extract(payload_json, '$.joinedAt')), 0)
-               ELSE COALESCE(julianday(json_extract(payload_json, '$.createdAt')), 0)
-             END AS last_activity_sort,
-             COALESCE(
-               json_extract(payload_json, '$.threadId'),
-               json_extract(payload_json, '$.subjectId'),
-               ''
-             ) AS thread_key
-           FROM recent_joined
-           WHERE COALESCE(json_extract(payload_json, '$.status'), 'active') NOT IN ('closed', 'muted')
-         )
-         SELECT id,
-           json_extract(payload_json, '$.status') AS status,
-           follow_up_count,
-           json_extract(payload_json, '$.nextCheckAt') AS next_check_at,
-           json_extract(payload_json, '$.lastCheckedAt') AS last_checked_at,
-           json_extract(payload_json, '$.joinedAt') AS joined_at,
-           json_extract(payload_json, '$.createdAt') AS created_at
-         FROM due_joined
-         WHERE (
-           follow_up_count >= ?
-           OR (
-             follow_up_count < ?
-             AND (
-               json_extract(payload_json, '$.nextCheckAt') IS NULL
-               OR julianday(json_extract(payload_json, '$.nextCheckAt')) IS NULL
-               OR julianday(json_extract(payload_json, '$.nextCheckAt')) <= julianday(?)
-             )
-           )
-         )
-           AND id NOT IN (
-             SELECT substr(value, length('conversation:') + 1)
-             FROM json_each(?)
-             WHERE substr(value, 1, length('conversation:')) = 'conversation:'
-           )
-         ORDER BY due_sort ASC, last_activity_sort ASC, thread_key COLLATE BINARY ASC
-         LIMIT 1`;
-const RESEARCH_NEXT_DISCUSSION_CANDIDATE_WORK_UNIT_SQL = `WITH candidate_window AS (
-           SELECT id, created_at, payload_json
-           FROM rusty_research_records
-           WHERE kind = 'discussion-candidate' AND created_at >= ?
-           ORDER BY created_at DESC, id DESC
-           LIMIT ?
-         )
-         SELECT id,
-           json_extract(payload_json, '$.score') AS score,
-           json_extract(payload_json, '$.submolt') AS submolt,
-           json_extract(payload_json, '$.firstDiscoveredAt') AS first_discovered_at,
-           json_extract(payload_json, '$.status') AS status,
-           json_extract(payload_json, '$.lastDraftReason') AS last_draft_reason,
-           json_extract(payload_json, '$.draftQaAttemptCount') AS draft_qa_attempt_count,
-           json_extract(payload_json, '$.draftAttemptCount') AS draft_attempt_count,
-           json_extract(payload_json, '$.draftPromptVersion') AS draft_prompt_version,
-           CASE WHEN json_type(payload_json, '$.terminalSkip') = 'true' THEN 1 ELSE 0 END AS terminal_skip,
-           json_extract(payload_json, '$.skipUntil') AS skip_until,
-           json_extract(payload_json, '$.nextAttemptAt') AS next_attempt_at,
-           json_extract(payload_json, '$.lastDraftAttemptAt') AS last_draft_attempt_at,
-           created_at
-         FROM candidate_window
-         WHERE julianday(CASE
-             WHEN julianday(json_extract(payload_json, '$.sourceCreatedAt')) IS NOT NULL
-               THEN json_extract(payload_json, '$.sourceCreatedAt')
-             WHEN julianday(json_extract(payload_json, '$.firstDiscoveredAt')) IS NOT NULL
-               THEN json_extract(payload_json, '$.firstDiscoveredAt')
-             ELSE created_at
-           END) >= julianday(?)
-           AND COALESCE(json_extract(payload_json, '$.status'), '') != 'join-queued'
-           AND NOT COALESCE(
-             (
-               (
-                 COALESCE(json_type(payload_json, '$.terminalSkip') = 'true', 0)
-                 OR COALESCE(
-                   json_extract(payload_json, '$.status') = 'ai-skipped'
-                   AND (
-                     COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
-                     OR json_extract(payload_json, '$.lastDraftReason') IN (
-                       'no-worthy-contribution', 'comment-self-check-failed',
-                       'writing-quality-rejected', 'discussion-expired', 'comment-incomplete-or-unpunctuated',
-                       'comment-too-long'
-                     )
-                   ),
-                   0
-                 )
-               )
-               AND NOT COALESCE(
-                 json_extract(payload_json, '$.status') = 'ai-skipped'
-                 AND json_extract(payload_json, '$.lastDraftReason') = 'writing-quality-rejected'
-                 AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
-                 AND COALESCE(CAST(json_extract(payload_json, '$.draftAttemptCount') AS REAL), 0) <= 1
-                 AND COALESCE(json_extract(payload_json, '$.draftPromptVersion'), '') != ?,
-                 0
-               )
-             ),
-             0
-           )
-           AND NOT COALESCE(
-             json_extract(payload_json, '$.status') = 'ai-skipped'
-             AND julianday(json_extract(payload_json, '$.skipUntil')) > julianday(?)
-             AND NOT COALESCE(
-               json_extract(payload_json, '$.lastDraftReason') = 'ai-request-failed'
-               AND json_type(payload_json, '$.terminalSkip') IS NOT 'true'
-               AND COALESCE(CAST(json_extract(payload_json, '$.draftAttemptCount') AS REAL), 0) <= 1
-               AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) = 0,
-               0
-             ),
-             0
-           )
-           AND (
-             json_extract(payload_json, '$.nextAttemptAt') IS NULL
-             OR julianday(json_extract(payload_json, '$.nextAttemptAt')) IS NULL
-             OR julianday(json_extract(payload_json, '$.nextAttemptAt')) <= julianday(?)
-           )
-           AND NOT COALESCE(
-             json_extract(payload_json, '$.status') = 'ai-deferred'
-             AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
-             AND julianday(json_extract(payload_json, '$.lastDraftAttemptAt')) IS NOT NULL
-             AND julianday(json_extract(payload_json, '$.lastDraftAttemptAt')) + 1 > julianday(?),
-             0
-           )
-           AND id NOT IN (
-             SELECT substr(value, length('discussion-candidate:') + 1)
-             FROM json_each(?)
-             WHERE substr(value, 1, length('discussion-candidate:')) = 'discussion-candidate:'
-           )
-         ORDER BY
-           CASE WHEN json_type(payload_json, '$.score') IN ('integer', 'real')
-             THEN CAST(json_extract(payload_json, '$.score') AS REAL) ELSE 0 END DESC,
-           CASE WHEN json_extract(payload_json, '$.firstDiscoveredAt') IS NOT NULL
-             THEN COALESCE(julianday(json_extract(payload_json, '$.firstDiscoveredAt')), 0)
-             ELSE COALESCE(julianday(created_at), 0) END ASC,
-           id COLLATE BINARY ASC
-         LIMIT ?`;
-const RESEARCH_DISCUSSION_CANDIDATE_WORK_UNITS_SQL = `SELECT
-           id,
-           json_extract(payload_json, '$.score') AS score,
-           json_extract(payload_json, '$.submolt') AS submolt,
-           json_extract(payload_json, '$.firstDiscoveredAt') AS first_discovered_at,
-           json_extract(payload_json, '$.status') AS status,
-           json_extract(payload_json, '$.lastDraftReason') AS last_draft_reason,
-           json_extract(payload_json, '$.draftQaAttemptCount') AS draft_qa_attempt_count,
-           json_extract(payload_json, '$.draftAttemptCount') AS draft_attempt_count,
-           json_extract(payload_json, '$.draftPromptVersion') AS draft_prompt_version,
-           CASE WHEN json_type(payload_json, '$.terminalSkip') = 'true' THEN 1 ELSE 0 END AS terminal_skip,
-           json_extract(payload_json, '$.skipUntil') AS skip_until,
-           json_extract(payload_json, '$.nextAttemptAt') AS next_attempt_at,
-           json_extract(payload_json, '$.lastDraftAttemptAt') AS last_draft_attempt_at,
-           created_at
-         FROM rusty_research_records
-         WHERE kind = 'discussion-candidate'
-         ORDER BY created_at DESC, id DESC
-         LIMIT ?`;
 
 export function createD1ResearchQueryCatalogueEntries() {
   return [{
@@ -714,48 +323,7 @@ export function createD1ResearchQueryCatalogueEntries() {
       return heartbeatId.length > 0 && heartbeatId.length <= 128 &&
         values[1] === values[0] + '\uffff';
     }
-  }, {
-    id: 'research-discussion-discovery-context-with-candidates-read',
-    sql: RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITH_CANDIDATES_SQL,
-    validateBindings: values => values.length === 4 && values.every(value => Number.isInteger(value) && value >= 1 && value <= 2000)
-  }, {
-    id: 'research-discussion-discovery-context-without-candidates-read',
-    sql: RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITHOUT_CANDIDATES_SQL,
-    validateBindings: values => values.length === 3 && values.every(value => Number.isInteger(value) && value >= 1 && value <= 2000)
-  }, {
-    id: 'research-due-joined-conversations-read',
-    sql: RESEARCH_DUE_JOINED_CONVERSATIONS_SQL,
-    validateBindings: values => values.length === 5 && values[0] === 2000 &&
-      Number.isInteger(values[1]) && values[1] >= 1 && values[1] <= 20 && values[2] === values[1] &&
-      validResearchTimestamp(values[3]) && Number.isInteger(values[4]) && values[4] >= 1 && values[4] <= 200
-  }, {
-    id: 'research-next-joined-conversation-work-unit-read',
-    sql: RESEARCH_NEXT_JOINED_CONVERSATION_WORK_UNIT_SQL,
-    validateBindings: values => values.length === 4 && Number.isInteger(values[0]) && values[0] >= 1 &&
-      values[0] <= 20 && values[1] === values[0] && validResearchTimestamp(values[2]) &&
-      validCompletedWorkUnitKeysJson(values[3])
-  }, {
-    id: 'research-next-discussion-candidate-work-unit-read',
-    sql: RESEARCH_NEXT_DISCUSSION_CANDIDATE_WORK_UNIT_SQL,
-    validateBindings: values => values.length === 9 && validResearchTimestamp(values[0]) &&
-      Number.isInteger(values[1]) && values[1] >= 1 && values[1] <= 2000 && values[2] === values[0] &&
-      values[3] === INITIAL_DISCUSSION_PROMPT_VERSION && validResearchTimestamp(values[4]) &&
-      values[5] === values[4] && values[6] === values[4] && validCompletedWorkUnitKeysJson(values[7]) &&
-      [1, 12].includes(values[8])
-  }, {
-    id: 'research-discussion-candidate-work-units-read',
-    sql: RESEARCH_DISCUSSION_CANDIDATE_WORK_UNITS_SQL,
-    validateBindings: values => values.length === 1 && Number.isInteger(values[0]) && values[0] >= 1 && values[0] <= 2000
   }];
-}
-function validCompletedWorkUnitKeysJson(value) {
-  if (typeof value !== 'string' || value.length > 8192) return false;
-  try {
-    const keys = JSON.parse(value);
-    return Array.isArray(keys) && keys.length <= MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS &&
-      keys.every(key => typeof key === 'string' && key.length > 0 && key.length <= 200 &&
-        !/[\\u0000-\\u001f]/u.test(key));
-  } catch { return false; }
 }
 function assertDatabase(db) {
   if (!db || typeof db.prepare !== 'function') throw new TypeError('Cloudflare D1 binding is required');
@@ -825,6 +393,16 @@ export function createD1ResearchRepository(db, {
     if (!Array.isArray(result?.results)) throw new Error('d1-bounded-first-result-unavailable');
     return result.results[0] ?? null;
   };
+  const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
+  const all = async (sql, ...values) => {
+    const result = await db.prepare(sql).bind(...values).all();
+    return result.results ?? [];
+  };
+  const firstBounded = async (sql, ...values) => {
+    const result = await db.prepare(sql).bind(...values).all();
+    if (!Array.isArray(result?.results)) throw new Error('d1-bounded-first-result-unavailable');
+    return result.results[0] ?? null;
+  };
   // Keep the source-ID range on the primary key; do not wrap id in substr().
   async function assertDiscussionCheckpointCandidateWindow(prefix, upperBound) {
     const result = await prepareAdmitted(
@@ -884,11 +462,89 @@ export function createD1ResearchRepository(db, {
       if (bounded === 0) {
         return { joinedDiscussionIds: [], conversations: [], mutedDiscussionIds: [], candidates: [] };
       }
-      const rowResult = await (includeCandidates
-        ? prepareAdmitted('research-discussion-discovery-context-with-candidates-read', bounded, bounded, bounded, bounded)
-        : prepareAdmitted('research-discussion-discovery-context-without-candidates-read', bounded, bounded, bounded)).all();
-      if (!Array.isArray(rowResult?.results)) throw new Error('d1-bounded-first-result-unavailable');
-      const row = rowResult.results[0] ?? null;
+      const row = await firstBounded(
+        `WITH joined_discussion_window AS (
+           SELECT id, created_at, subject_id
+           FROM rusty_research_records
+           WHERE kind = 'joined-discussion'
+           ORDER BY created_at DESC, id DESC
+           LIMIT ?
+         ),
+         joined_conversation_window AS (
+           SELECT id, created_at, subject_id, payload_json
+           FROM rusty_research_records
+           WHERE kind = 'joined-conversation'
+           ORDER BY created_at DESC, id DESC
+           LIMIT ?
+         ),
+         muted_discussion_window AS (
+           SELECT id, created_at, subject_id
+           FROM rusty_research_records
+           WHERE kind = 'muted-discussion'
+           ORDER BY created_at DESC, id DESC
+           LIMIT ?
+         ),
+         discussion_candidate_window AS (
+           SELECT id, created_at, subject_id, payload_json
+           FROM rusty_research_records
+           WHERE kind = 'discussion-candidate' ${includeCandidates ? '' : 'AND 0'}
+           ORDER BY created_at DESC, id DESC
+           ${includeCandidates ? 'LIMIT ?' : ''}
+         )
+         SELECT
+           COALESCE((
+             SELECT json_group_array(subject_id)
+             FROM (SELECT subject_id FROM joined_discussion_window ORDER BY created_at DESC, id DESC)
+           ), '[]') AS joined_discussion_ids,
+           COALESCE((
+             SELECT json_group_array(json(item))
+             FROM (
+               SELECT json_object(
+                 'threadId', json_extract(payload_json, '$.threadId'),
+                 'subjectId', subject_id,
+                 'submolt', json_extract(payload_json, '$.submolt'),
+                 'joinedAt', json_extract(payload_json, '$.joinedAt'),
+                 'createdAt', json_extract(payload_json, '$.createdAt')
+               ) AS item
+               FROM joined_conversation_window
+               ORDER BY created_at DESC, id DESC
+             )
+           ), '[]') AS conversations,
+           COALESCE((
+             SELECT json_group_array(subject_id)
+             FROM (SELECT subject_id FROM muted_discussion_window ORDER BY created_at DESC, id DESC)
+           ), '[]') AS muted_discussion_ids,
+           COALESCE((
+             SELECT json_group_array(json(item))
+             FROM (
+               SELECT json_object(
+                 'subjectId', subject_id,
+                 'status', json_extract(payload_json, '$.status'),
+                 'lastDraftReason', json_extract(payload_json, '$.lastDraftReason'),
+                 'draftQaAttemptCount', json_extract(payload_json, '$.draftQaAttemptCount'),
+                 'draftAttemptCount', json_extract(payload_json, '$.draftAttemptCount'),
+                 'draftPromptVersion', json_extract(payload_json, '$.draftPromptVersion'),
+                 'draftQaFeedback', json_extract(payload_json, '$.draftQaFeedback'),
+                 'firstDiscoveredAt', json_extract(payload_json, '$.firstDiscoveredAt'),
+                 'terminalSkip', CASE WHEN json_type(payload_json, '$.terminalSkip') = 'true' THEN 1 ELSE 0 END,
+                 'skipUntil', json_extract(payload_json, '$.skipUntil'),
+                 'nextAttemptAt', json_extract(payload_json, '$.nextAttemptAt'),
+                 'lastDraftAttemptAt', json_extract(payload_json, '$.lastDraftAttemptAt'),
+                 'submolt', json_extract(payload_json, '$.submolt'),
+                 'joinDraftedAt', json_extract(payload_json, '$.joinDraftedAt'),
+                 'createdAt', json_extract(payload_json, '$.createdAt')
+               ) AS item
+               FROM discussion_candidate_window
+               WHERE json_extract(payload_json, '$.status') IN ('join-queued', 'ai-skipped', 'ai-deferred')
+                  OR json_type(payload_json, '$.terminalSkip') = 'true'
+               ORDER BY created_at DESC, id DESC
+             )
+           ), '[]') AS candidates`,
+        bounded,
+        bounded,
+        bounded,
+        ...(includeCandidates ? [bounded] : [])
+      );
       const parseArray = (value, field) => {
         let parsed;
         try { parsed = JSON.parse(value ?? '[]'); } catch { throw new Error(`discussion-discovery-${field}-json-invalid`); }
@@ -914,9 +570,68 @@ export function createD1ResearchRepository(db, {
       const boundedLimit = Math.max(0, Math.min(200, Math.floor(Number(limit) || 0)));
       const boundedFollowUps = Math.max(1, Math.min(20, Math.floor(Number(maxFollowUps) || 3)));
       if (boundedLimit === 0) return [];
-      const rowsResult = await prepareAdmitted('research-due-joined-conversations-read',
-        2000, boundedFollowUps, boundedFollowUps, nowIso, boundedLimit).all();
-      const rows = rowsResult.results ?? [];
+      const rows = await all(
+        `WITH recent_joined AS (
+           SELECT id, created_at, payload_json
+           FROM rusty_research_records
+           WHERE kind = 'joined-conversation'
+           ORDER BY created_at DESC, id DESC
+           LIMIT ?
+         ),
+         due_joined AS (
+           SELECT
+             id,
+             payload_json,
+             CASE
+               WHEN json_type(payload_json, '$.followUpCount') IN ('integer', 'real')
+                 AND CAST(json_extract(payload_json, '$.followUpCount') AS REAL) =
+                     CAST(json_extract(payload_json, '$.followUpCount') AS INTEGER)
+                 THEN CAST(json_extract(payload_json, '$.followUpCount') AS INTEGER)
+               ELSE 0
+             END AS follow_up_count,
+             CASE
+               WHEN json_extract(payload_json, '$.nextCheckAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.nextCheckAt')), 0)
+               WHEN json_extract(payload_json, '$.lastCheckedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.lastCheckedAt')), 0)
+               WHEN json_extract(payload_json, '$.joinedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.joinedAt')), 0)
+               ELSE COALESCE(julianday(json_extract(payload_json, '$.createdAt')), 0)
+             END AS due_sort,
+             CASE
+               WHEN json_extract(payload_json, '$.lastCheckedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.lastCheckedAt')), 0)
+               WHEN json_extract(payload_json, '$.joinedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.joinedAt')), 0)
+               ELSE COALESCE(julianday(json_extract(payload_json, '$.createdAt')), 0)
+             END AS last_activity_sort,
+             COALESCE(
+               json_extract(payload_json, '$.threadId'),
+               json_extract(payload_json, '$.subjectId'),
+               ''
+             ) AS thread_key
+           FROM recent_joined
+           WHERE COALESCE(json_extract(payload_json, '$.status'), 'active') NOT IN ('closed', 'muted')
+         )
+         SELECT payload_json
+         FROM due_joined
+         WHERE follow_up_count >= ?
+            OR (
+              follow_up_count < ?
+              AND (
+                json_extract(payload_json, '$.nextCheckAt') IS NULL
+                OR julianday(json_extract(payload_json, '$.nextCheckAt')) IS NULL
+                OR julianday(json_extract(payload_json, '$.nextCheckAt')) <= julianday(?)
+              )
+            )
+         ORDER BY due_sort ASC, last_activity_sort ASC, thread_key COLLATE BINARY ASC
+         LIMIT ?`,
+        2000,
+        boundedFollowUps,
+        boundedFollowUps,
+        nowIso,
+        boundedLimit
+      );
       return rows.map(decode).filter(Boolean);
     },
     async getNextJoinedConversationWorkUnit({ now, completedWorkUnitKeys = [], maxFollowUps = 3 } = {}) {
@@ -928,10 +643,77 @@ export function createD1ResearchRepository(db, {
       const followUpLimit = Math.max(1, Math.min(20, Math.floor(Number(maxFollowUps) || 3)));
       const completedKeysJson = JSON.stringify(completedWorkUnitKeys);
       const nowIso = new Date(nowMs).toISOString();
-      const rowResult = await prepareAdmitted('research-next-joined-conversation-work-unit-read',
-        followUpLimit, followUpLimit, nowIso, completedKeysJson).all();
-      if (!Array.isArray(rowResult?.results)) throw new Error('d1-bounded-first-result-unavailable');
-      const row = rowResult.results[0] ?? null;
+      const row = await firstBounded(
+        `WITH recent_joined AS (
+           SELECT id, created_at, payload_json
+           FROM rusty_research_records
+           WHERE kind = 'joined-conversation'
+           ORDER BY created_at DESC, id DESC
+           LIMIT 2000
+         ),
+         due_joined AS (
+           SELECT
+             id,
+             payload_json,
+             CASE
+               WHEN json_type(payload_json, '$.followUpCount') IN ('integer', 'real')
+                 AND CAST(json_extract(payload_json, '$.followUpCount') AS REAL) =
+                     CAST(json_extract(payload_json, '$.followUpCount') AS INTEGER)
+                 THEN CAST(json_extract(payload_json, '$.followUpCount') AS INTEGER)
+               ELSE 0
+             END AS follow_up_count,
+             CASE
+               WHEN json_extract(payload_json, '$.nextCheckAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.nextCheckAt')), 0)
+               WHEN json_extract(payload_json, '$.lastCheckedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.lastCheckedAt')), 0)
+               WHEN json_extract(payload_json, '$.joinedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.joinedAt')), 0)
+               ELSE COALESCE(julianday(json_extract(payload_json, '$.createdAt')), 0)
+             END AS due_sort,
+             CASE
+               WHEN json_extract(payload_json, '$.lastCheckedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.lastCheckedAt')), 0)
+               WHEN json_extract(payload_json, '$.joinedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.joinedAt')), 0)
+               ELSE COALESCE(julianday(json_extract(payload_json, '$.createdAt')), 0)
+             END AS last_activity_sort,
+             COALESCE(
+               json_extract(payload_json, '$.threadId'),
+               json_extract(payload_json, '$.subjectId'),
+               ''
+             ) AS thread_key
+           FROM recent_joined
+           WHERE COALESCE(json_extract(payload_json, '$.status'), 'active') NOT IN ('closed', 'muted')
+         )
+         SELECT id,
+           json_extract(payload_json, '$.status') AS status,
+           follow_up_count,
+           json_extract(payload_json, '$.nextCheckAt') AS next_check_at,
+           json_extract(payload_json, '$.lastCheckedAt') AS last_checked_at,
+           json_extract(payload_json, '$.joinedAt') AS joined_at,
+           json_extract(payload_json, '$.createdAt') AS created_at
+         FROM due_joined
+         WHERE (
+           follow_up_count >= ?
+           OR (
+             follow_up_count < ?
+             AND (
+               json_extract(payload_json, '$.nextCheckAt') IS NULL
+               OR julianday(json_extract(payload_json, '$.nextCheckAt')) IS NULL
+               OR julianday(json_extract(payload_json, '$.nextCheckAt')) <= julianday(?)
+             )
+           )
+         )
+           AND id NOT IN (
+             SELECT substr(value, length('conversation:') + 1)
+             FROM json_each(?)
+             WHERE substr(value, 1, length('conversation:')) = 'conversation:'
+           )
+         ORDER BY due_sort ASC, last_activity_sort ASC, thread_key COLLATE BINARY ASC
+         LIMIT 1`,
+        followUpLimit, followUpLimit, nowIso, completedKeysJson
+      );
       if (!row) return null;
       return {
         id: row.id,
@@ -961,10 +743,105 @@ export function createD1ResearchRepository(db, {
       }
       const nowIso = new Date(nowMs).toISOString();
       const freshnessCutoffIso = new Date(nowMs - maxAgeHours * 60 * 60_000).toISOString();
-      const candidateResult = await prepareAdmitted('research-next-discussion-candidate-work-unit-read',
+      const candidateRows = await all(
+        `WITH candidate_window AS (
+           SELECT id, created_at, payload_json
+           FROM rusty_research_records
+           WHERE kind = 'discussion-candidate' AND created_at >= ?
+           ORDER BY created_at DESC, id DESC
+           LIMIT ?
+         )
+         SELECT id,
+           json_extract(payload_json, '$.score') AS score,
+           json_extract(payload_json, '$.submolt') AS submolt,
+           json_extract(payload_json, '$.firstDiscoveredAt') AS first_discovered_at,
+           json_extract(payload_json, '$.status') AS status,
+           json_extract(payload_json, '$.lastDraftReason') AS last_draft_reason,
+           json_extract(payload_json, '$.draftQaAttemptCount') AS draft_qa_attempt_count,
+           json_extract(payload_json, '$.draftAttemptCount') AS draft_attempt_count,
+           json_extract(payload_json, '$.draftPromptVersion') AS draft_prompt_version,
+           CASE WHEN json_type(payload_json, '$.terminalSkip') = 'true' THEN 1 ELSE 0 END AS terminal_skip,
+           json_extract(payload_json, '$.skipUntil') AS skip_until,
+           json_extract(payload_json, '$.nextAttemptAt') AS next_attempt_at,
+           json_extract(payload_json, '$.lastDraftAttemptAt') AS last_draft_attempt_at,
+           created_at
+         FROM candidate_window
+         WHERE julianday(CASE
+             WHEN julianday(json_extract(payload_json, '$.sourceCreatedAt')) IS NOT NULL
+               THEN json_extract(payload_json, '$.sourceCreatedAt')
+             WHEN julianday(json_extract(payload_json, '$.firstDiscoveredAt')) IS NOT NULL
+               THEN json_extract(payload_json, '$.firstDiscoveredAt')
+             ELSE created_at
+           END) >= julianday(?)
+           AND COALESCE(json_extract(payload_json, '$.status'), '') != 'join-queued'
+           AND NOT COALESCE(
+             (
+               (
+                 COALESCE(json_type(payload_json, '$.terminalSkip') = 'true', 0)
+                 OR COALESCE(
+                   json_extract(payload_json, '$.status') = 'ai-skipped'
+                   AND (
+                     COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
+                     OR json_extract(payload_json, '$.lastDraftReason') IN (
+                       'no-worthy-contribution', 'comment-self-check-failed',
+                       'writing-quality-rejected', 'discussion-expired', 'comment-incomplete-or-unpunctuated',
+                       'comment-too-long'
+                     )
+                   ),
+                   0
+                 )
+               )
+               AND NOT COALESCE(
+                 json_extract(payload_json, '$.status') = 'ai-skipped'
+                 AND json_extract(payload_json, '$.lastDraftReason') = 'writing-quality-rejected'
+                 AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
+                 AND COALESCE(CAST(json_extract(payload_json, '$.draftAttemptCount') AS REAL), 0) <= 1
+                 AND COALESCE(json_extract(payload_json, '$.draftPromptVersion'), '') != ?,
+                 0
+               )
+             ),
+             0
+           )
+           AND NOT COALESCE(
+             json_extract(payload_json, '$.status') = 'ai-skipped'
+             AND julianday(json_extract(payload_json, '$.skipUntil')) > julianday(?)
+             AND NOT COALESCE(
+               json_extract(payload_json, '$.lastDraftReason') = 'ai-request-failed'
+               AND json_type(payload_json, '$.terminalSkip') IS NOT 'true'
+               AND COALESCE(CAST(json_extract(payload_json, '$.draftAttemptCount') AS REAL), 0) <= 1
+               AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) = 0,
+               0
+             ),
+             0
+           )
+           AND (
+             json_extract(payload_json, '$.nextAttemptAt') IS NULL
+             OR julianday(json_extract(payload_json, '$.nextAttemptAt')) IS NULL
+             OR julianday(json_extract(payload_json, '$.nextAttemptAt')) <= julianday(?)
+           )
+           AND NOT COALESCE(
+             json_extract(payload_json, '$.status') = 'ai-deferred'
+             AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
+             AND julianday(json_extract(payload_json, '$.lastDraftAttemptAt')) IS NOT NULL
+             AND julianday(json_extract(payload_json, '$.lastDraftAttemptAt')) + 1 > julianday(?),
+             0
+           )
+           AND id NOT IN (
+             SELECT substr(value, length('discussion-candidate:') + 1)
+             FROM json_each(?)
+             WHERE substr(value, 1, length('discussion-candidate:')) = 'discussion-candidate:'
+           )
+         ORDER BY
+           CASE WHEN json_type(payload_json, '$.score') IN ('integer', 'real')
+             THEN CAST(json_extract(payload_json, '$.score') AS REAL) ELSE 0 END DESC,
+           CASE WHEN json_extract(payload_json, '$.firstDiscoveredAt') IS NOT NULL
+             THEN COALESCE(julianday(json_extract(payload_json, '$.firstDiscoveredAt')), 0)
+             ELSE COALESCE(julianday(created_at), 0) END ASC,
+           id COLLATE BINARY ASC
+         LIMIT ?`,
         freshnessCutoffIso, limit, freshnessCutoffIso, INITIAL_DISCUSSION_PROMPT_VERSION,
-        nowIso, nowIso, nowIso, completedKeysJson, recentCommunityHistory.length > 0 ? 12 : 1).all();
-      const candidateRows = candidateResult.results ?? [];
+        nowIso, nowIso, nowIso, completedKeysJson, recentCommunityHistory.length > 0 ? 12 : 1
+      );
       if (!candidateRows.length) return null;
       const lastSeen = new Map();
       recentCommunityHistory.forEach((community, index) => {
@@ -1005,8 +882,28 @@ export function createD1ResearchRepository(db, {
     async listDiscussionCandidateWorkUnits({ limit = 2000 } = {}) {
       const bounded = Math.max(0, Math.min(2000, Math.floor(Number(limit) || 0)));
       if (bounded === 0) return [];
-      const candidateResult = await prepareAdmitted('research-discussion-candidate-work-units-read', bounded).all();
-      const rows = candidateResult.results ?? [];
+      const rows = await all(
+        `SELECT
+           id,
+           json_extract(payload_json, '$.score') AS score,
+           json_extract(payload_json, '$.submolt') AS submolt,
+           json_extract(payload_json, '$.firstDiscoveredAt') AS first_discovered_at,
+           json_extract(payload_json, '$.status') AS status,
+           json_extract(payload_json, '$.lastDraftReason') AS last_draft_reason,
+           json_extract(payload_json, '$.draftQaAttemptCount') AS draft_qa_attempt_count,
+           json_extract(payload_json, '$.draftAttemptCount') AS draft_attempt_count,
+           json_extract(payload_json, '$.draftPromptVersion') AS draft_prompt_version,
+           CASE WHEN json_type(payload_json, '$.terminalSkip') = 'true' THEN 1 ELSE 0 END AS terminal_skip,
+           json_extract(payload_json, '$.skipUntil') AS skip_until,
+           json_extract(payload_json, '$.nextAttemptAt') AS next_attempt_at,
+           json_extract(payload_json, '$.lastDraftAttemptAt') AS last_draft_attempt_at,
+           created_at
+         FROM rusty_research_records
+         WHERE kind = 'discussion-candidate'
+         ORDER BY created_at DESC, id DESC
+         LIMIT ?`,
+        bounded
+      );
       return rows.map(row => ({
         id: row.id,
         kind: 'discussion-candidate',
