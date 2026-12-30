@@ -154,6 +154,7 @@ const HEARTBEAT_RETIRE_NOTIFICATION_SQL = `UPDATE rusty_runtime_records SET payl
 const HEARTBEAT_ACKNOWLEDGE_NOTIFICATION_SQL = `UPDATE rusty_runtime_records SET payload_json=?,state='acknowledged',updated_at=?
         WHERE record_type='notification' AND record_id=?
         AND json_extract(payload_json,'$.acknowledgedAt') IS NULL`;
+const HEARTBEAT_ACTION_SUBMISSION_STATE_UPDATE_SQL = 'UPDATE rusty_runtime_records SET state=?,updated_at=?,payload_json=? WHERE record_type=? AND record_id=? AND state=?';
 const HEARTBEAT_EVENT_INSERT_RETURNING_SQL = `INSERT INTO rusty_runtime_records
         (record_type,record_id,parent_id,created_at,updated_at,payload_json)
         VALUES ('heartbeat_event',?,?,?,?,?)
@@ -615,6 +616,12 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
     { id: 'heartbeat-acknowledge-notification-write', sql: HEARTBEAT_ACKNOWLEDGE_NOTIFICATION_SQL,
       validateBindings: values => values.length === 3 && validCheckpointPayload(values[0]) &&
         validTimestamp(values[1]) && validRuntimeRecordId(values[2]) },
+    { id: 'heartbeat-action-submission-state-update-write', sql: HEARTBEAT_ACTION_SUBMISSION_STATE_UPDATE_SQL,
+      validateBindings: values => values.length === 6 &&
+        ((values[0] === 'receipt-saved' && values[5] === 'started') ||
+          (values[0] === 'readback-saved' && ['prepared', 'started', 'receipt-saved'].includes(values[5]))) &&
+        validTimestamp(values[1]) && validCheckpointPayload(values[2]) &&
+        values[3] === 'action_submission' && validRuntimeRecordId(values[4]) },
     { id: 'heartbeat-event-insert-returning', sql: HEARTBEAT_EVENT_INSERT_RETURNING_SQL,
       validateBindings: validHeartbeatEventWriteBindings },
     { id: 'heartbeat-report-upsert-returning', sql: HEARTBEAT_REPORT_UPSERT_RETURNING_SQL,
@@ -1875,8 +1882,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       }
       if (current.state !== 'started') return false;
       const next = { ...current, state: 'receipt-saved', receipt, receiptSavedAt: at };
-      const result = await run(
-        'UPDATE rusty_runtime_records SET state=?,updated_at=?,payload_json=? WHERE record_type=? AND record_id=? AND state=?',
+      const result = await runAdmitted(
+        'heartbeat-action-submission-state-update-write',
         'receipt-saved', at, JSON.stringify(next), 'action_submission', id, 'started'
       );
       const changes = result.meta?.changes ?? result.changes ?? 0;
@@ -1912,8 +1919,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         resolutionState: resolution.state,
         completedAt: at
       };
-      const result = await run(
-        'UPDATE rusty_runtime_records SET state=?,updated_at=?,payload_json=? WHERE record_type=? AND record_id=? AND state=?',
+      const result = await runAdmitted(
+        'heartbeat-action-submission-state-update-write',
         'readback-saved', at, JSON.stringify(next), 'action_submission', id, current.state
       );
       const changes = result.meta?.changes ?? result.changes ?? 0;
