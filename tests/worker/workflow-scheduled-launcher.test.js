@@ -19,7 +19,7 @@ test('Workflow-required Cron path starts the Workflow without a second PostHog r
       RUSTY_WORKFLOW_REQUIRED: 'true',
       DB: {
         prepare(sql) {
-          assert.equal(sql, 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?');
+          assert.equal(sql, 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1');
           return {
             bind(...values) {
               assert.deepEqual(values, ['operation_mode', 'singleton']);
@@ -73,7 +73,7 @@ test('Workflow-required Cron path exercises the production-default D1 preflight 
             bindings.push(values);
             return {
               async all() {
-                order.push('d1-first');
+                order.push('d1-all');
                 return { results: [{ payload_json: JSON.stringify({ mode: 'online', version: 7 }) }], meta: { rows_read: 1, rows_written: 0 } };
               }
             };
@@ -99,10 +99,10 @@ test('Workflow-required Cron path exercises the production-default D1 preflight 
 
   assert.equal(result.action, 'workflow-started');
   assert.deepEqual(statements, [
-    'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?'
+    'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1'
   ]);
   assert.deepEqual(bindings, [['operation_mode', 'singleton']]);
-  assert.deepEqual(order, ['d1-prepare', 'd1-bind', 'd1-first', 'workflow-create']);
+  assert.deepEqual(order, ['d1-prepare', 'd1-bind', 'd1-all', 'workflow-create']);
   assert.equal(result.publicWrites, 0);
 });
 
