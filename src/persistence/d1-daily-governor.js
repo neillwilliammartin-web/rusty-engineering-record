@@ -11,6 +11,11 @@ export const D1_DAILY_GOVERNOR_LIMITS = Object.freeze({
   maxHeartbeatRowsWritten: 20_000,
   maxSingleStepRowsRead: 2_400_000,
   maxSingleStepRowsWritten: 30_000,
+  maxWorkUnitRowsRead: 250_000,
+  maxWorkUnitRowsWritten: 5_000,
+  providerGuardRowsReadReserve: 500_000,
+  providerGuardRowsWrittenReserve: 10_000,
+  preflightRowsWrittenReserve: 5,
   finalizationReserveRowsRead: 100_000,
   finalizationReserveRowsWritten: 5_000,
   snapshotMaxAgeMs: 25 * 60_000,
@@ -188,7 +193,7 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
     checkedSnapshot.accountWideRowsWritten,
     state.primaryRowsWritten + pendingWrite + checkedSnapshot.otherDbRowsWritten +
       unmeteredPrimaryWrite + pollerWrite
-  );
+  ) + D1_DAILY_GOVERNOR_LIMITS.preflightRowsWrittenReserve;
   const remainingRead = D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - estimatedRead;
   const remainingWrite = D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten - estimatedWrite;
   const remainingSlots = D1_DAILY_GOVERNOR_LIMITS.naturalSlotsPerDay - slotIndex;
@@ -224,6 +229,85 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
       estimatedRowsWritten: Math.max(0, estimatedWrite),
       remainingSlots
     })
+  });
+}
+
+
+export function evaluateD1StepBudget({
+  reservation,
+  usageSnapshot,
+  preflightUsage,
+  stepClass = 'work-unit'
+} = {}) {
+  if (!reservation || reservation.version !== VERSION ||
+      !safeCount(reservation.estimatedRowsRead) ||
+      !safeCount(reservation.estimatedRowsWritten)) {
+    return Object.freeze({ allowed: false, reason: 'd1-governor-reservation-invalid' });
+  }
+  if (usageSnapshot?.status !== 'complete' ||
+      !safeCount(usageSnapshot.rowsRead) || !safeCount(usageSnapshot.rowsWritten) ||
+      usageSnapshot.unknownMetadataCount !== 0 ||
+      preflightUsage?.status !== 'complete' ||
+      !safeCount(preflightUsage.rowsRead) || !safeCount(preflightUsage.rowsWritten) ||
+      preflightUsage.unknownMetadataCount !== 0) {
+    return Object.freeze({ allowed: false, reason: 'd1-governor-usage-unknown' });
+  }
+
+  const bounds = {
+    initialization: {
+      rowsRead: D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead,
+      rowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsWritten
+    },
+    'work-unit': {
+      rowsRead: D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsRead,
+      rowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsWritten
+    },
+    finalization: {
+      rowsRead: D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead,
+      rowsWritten: D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten
+    },
+    settlement: {
+      rowsRead: D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve,
+      rowsWritten: D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve
+    }
+  };
+  const bound = bounds[stepClass];
+  if (!bound) return Object.freeze({ allowed: false, reason: 'd1-governor-step-class-unknown' });
+
+  const currentWorkRead = Math.max(0, usageSnapshot.rowsRead - preflightUsage.rowsRead);
+  const currentWorkWrite = Math.max(0, usageSnapshot.rowsWritten - preflightUsage.rowsWritten);
+  const projectedRowsRead = reservation.estimatedRowsRead + currentWorkRead + bound.rowsRead;
+  const projectedRowsWritten = reservation.estimatedRowsWritten + currentWorkWrite + bound.rowsWritten;
+  const safeRowsRead = D1_DAILY_GOVERNOR_LIMITS.providerRowsRead -
+    D1_DAILY_GOVERNOR_LIMITS.providerGuardRowsReadReserve;
+  const safeRowsWritten = D1_DAILY_GOVERNOR_LIMITS.providerRowsWritten -
+    D1_DAILY_GOVERNOR_LIMITS.providerGuardRowsWrittenReserve;
+
+  if (projectedRowsRead > safeRowsRead) {
+    return Object.freeze({
+      allowed: false,
+      reason: 'd1-governor-step-read-budget-exhausted',
+      projectedRowsRead,
+      safeRowsRead,
+      stepClass
+    });
+  }
+  if (projectedRowsWritten > safeRowsWritten) {
+    return Object.freeze({
+      allowed: false,
+      reason: 'd1-governor-step-write-budget-exhausted',
+      projectedRowsWritten,
+      safeRowsWritten,
+      stepClass
+    });
+  }
+  return Object.freeze({
+    allowed: true,
+    stepClass,
+    projectedRowsRead,
+    projectedRowsWritten,
+    safeRowsRead,
+    safeRowsWritten
   });
 }
 
