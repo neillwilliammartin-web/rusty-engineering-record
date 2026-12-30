@@ -2375,7 +2375,7 @@ export async function runResearchWorkflowInstance(input = {}) {
       pendingHeartbeatCompletion: result.pendingHeartbeatCompletion ?? null,
       heartbeatReport: finalization.heartbeatReport,
       envelope: finalization.envelope,
-      executedSteps: result.executedSteps + 2
+      executedSteps: result.executedSteps + 1 + (d1GovernorSettlement ? 1 : 0)
     });
   } catch (error) {
     try {
