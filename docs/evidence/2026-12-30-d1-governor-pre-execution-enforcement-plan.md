@@ -221,3 +221,12 @@ Opened draft PR #1633 against `main` for migration 0012, based on the offline SQ
 This is a separate schema-only PR because the guarded Worker release rejects migration changes. It is not merged or applied. No Cloudflare resource was accessed or changed. Before any live application, production table size and account-wide D1 usage must be checked, index build cost estimated, and fresh explicit authorization obtained for the live migration.
 
 The notification retry index regression was added to the Worker candidate test suite in commit `df456d1a0beebce955aa23a6d1575a59ffede9b3`. The audit/test follow-up commit chain now ends at the latest candidate head recorded by PR #1611; exact-head CI has not yet reported results for these latest commits.
+
+
+## 2026-12-30T05:05:50.169Z UTC — migration syntax and PR validation checkpoint
+
+- Executed migration 0012 against an isolated in-memory SQLite schema matching the two target tables and their existing indexes. Both CREATE INDEX statements and the redundant-index DROP completed successfully.
+- Re-ran offline EXPLAIN before/after migration: the combined research filter now uses both `kind` and `lane` in the index search; the learning listing no longer needs a temporary B-tree for the ID tie-breaker.
+- Supporting schema PR #1633 is open as draft against `main`, head `0783eb2c1783ed9cc244c96021ea87e5470820cc`. Its Rusty source CI run `52683939987` is queued; no result is claimed yet.
+- Consolidated Worker PR #1611 remains open/draft at head `64e71ae4ab7d572d3050fd0c89b6efacf5a50fc6`. GitHub currently reports it mergeable, but there are no workflow runs or combined status checks attached to this latest head. The earlier passing checks apply only to earlier candidate commits.
+- No production migration or Cloudflare API call was made. Fresh explicit authorization and a resource-cost review remain required before applying migration 0012.
