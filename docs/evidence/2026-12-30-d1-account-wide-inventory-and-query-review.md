@@ -102,3 +102,19 @@ All Cloudflare operations in this audit were read-only control-plane inventory, 
 - The AI Commercial Factory Workers have no Cron schedule in the checked bindings. Their D1 databases had no reported usage in the same window.
 
 These checks establish the current Worker/Pages control-plane boundary. They cannot exclude direct authenticated D1 REST API calls from account tokens or future changes to Worker bindings/schedules; account-wide usage reconciliation remains necessary.
+
+
+## Historical half-hour usage concentration
+
+A narrow read-only follow-up split the first six hours of 2026-12-29 into 30-minute database-level Insights windows. Four consecutive windows were exceptionally expensive:
+
+| UTC window | Rows read | Rows written |
+|---|---:|---:|
+| 01:30–02:00 | 1,549,324 | 165 |
+| 02:00–02:30 | 1,610,648 | 115 |
+| 02:30–03:00 | 1,527,643 | 177 |
+| 03:00–03:30 | 1,523,572 | 189 |
+
+Each of these windows alone exceeded the 1,250,000-row protected headroom. This is why a daily reservation settled only after a heartbeat is not sufficient: a single natural slot could consume more than the whole safety margin before the next preflight. These figures do not identify one query as the sole cause; the sampled old action-owner query is a diagnostic lead, not exact billing attribution.
+
+For comparison, the first substantive post-release windows on 2026-12-30 reported 43,319 rows read from 00:45–01:00 and 51,347 from 01:15–01:20 (the latter window was still in progress at the audit time). The old broad recovery query was absent from the current top-query sample. This is encouraging evidence of a major reduction, but it does not yet prove a hard maximum for every future heartbeat.
