@@ -1,3 +1,11 @@
+## 2026-12-30T13:40:58.645Z UTC — heartbeat repository catalogue boundary rechecked
+
+- Exact-head workflows: first-pass writing passed; source CI, fast feedback and offline CPU profile in progress; Cron watchdog pending/in progress. New catalogue code is not yet CI-verified.
+- Re-read heartbeat repository and meter. The repository's generic `firstBounded/all/run` helpers accept SQL strings, and daily usage reservation builds 2/4 dynamic statements for legacy `db.batch()`. Merely wrapping helper definitions does not provide a closed query catalogue.
+- Confirmed the current catalogue constructor is a primitive, not the final trust boundary: production catalogue entries must be owned by trusted persistence composition, not supplied by arbitrary callers.
+- Evidence: `docs/evidence/2026-12-30-d1-catalogue-heartbeat-repository-boundary.md` (commit `45979be00fd956e7a844d0ea24308fe092a55d9a`).
+- Next: inventory SQL templates/callsites; create a closed internal registry; migrate the fixed daily reservation batch and then the remaining repository groups. Keep legacy default-deny as the final switch after full migration.
+
 ## 2026-12-30T13:40:04.275Z UTC — atomic D1 catalogue batch admission added
 
 - Added `batchAdmitted(specifications)`: it validates every query ID and binding set before the first provider prepare/batch call; mixed safe/unknown batches fail atomically.
