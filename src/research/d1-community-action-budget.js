@@ -4,6 +4,37 @@ import {
   validateCommunityActionRelease,
   validateCommunityActionSettlement
 } from '../domain/community-action-budget.js';
+import { createD1QueryCatalogue } from '../persistence/d1-usage-meter.js';
+
+const COMMUNITY_RESERVATION_WINDOW_SQL = `SELECT idempotency_key FROM rusty_community_action_reservations
+         INDEXED BY idx_rusty_community_budget_day_bucket_status
+         WHERE day_utc = ? AND bucket = ?
+           AND status IN ('settled','pending','uncertain')
+         LIMIT ?`;
+const DAILY_USAGE_RESERVATION_WINDOW_SQL = `SELECT id,substr(chain_json,1,513) AS chain_json_prefix FROM rusty_usage_reservations
+         INDEXED BY idx_rusty_usage_day_status WHERE day_utc = ?
+         LIMIT 1001`;
+const validUtcDay = value => typeof value === 'string' &&
+  /^\\d{4}-\\d{2}-\\d{2}$/u.test(value) &&
+  Number.isFinite(Date.parse(`${value}T00:00:00.000Z`)) &&
+  new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value;
+
+export function createD1CommunityActionBudgetQueryCatalogueEntries() {
+  return [
+    {
+      id: 'community-reservation-window-read',
+      sql: COMMUNITY_RESERVATION_WINDOW_SQL,
+      validateBindings: values => values.length === 3 && validUtcDay(values[0]) &&
+        Object.prototype.hasOwnProperty.call(COMMUNITY_ACTION_LIMITS, values[1]) &&
+        values[2] === COMMUNITY_ACTION_LIMITS[values[1]] + 1
+    },
+    {
+      id: 'daily-usage-reservation-window-read',
+      sql: DAILY_USAGE_RESERVATION_WINDOW_SQL,
+      validateBindings: values => values.length === 1 && validUtcDay(values[0])
+    }
+  ];
+}
 
 function assertDatabase(db) {
   if (!db || typeof db.prepare !== 'function') throw new TypeError('Cloudflare D1 binding is required');
@@ -39,6 +70,12 @@ function normaliseReservationKeys(values, field) {
 
 export function createD1CommunityActionBudgetRepository(db) {
   assertDatabase(db);
+  const localQueryCatalogue = createD1QueryCatalogue(createD1CommunityActionBudgetQueryCatalogueEntries());
+  const prepareAdmitted = (queryId, ...values) => {
+    if (typeof db.prepareAdmitted === 'function') return db.prepareAdmitted(queryId, ...values);
+    const sql = localQueryCatalogue.admit(queryId, values);
+    return db.prepare(sql).bind(...values);
+  };
   const firstBounded = async (sql, ...values) => {
     const result = await db.prepare(sql).bind(...values).all();
     if (!Array.isArray(result?.results)) throw new Error('d1-bounded-first-result-unavailable');
@@ -58,13 +95,9 @@ export function createD1CommunityActionBudgetRepository(db) {
     if (communityReservationWindowPromises.has(key)) return communityReservationWindowPromises.get(key);
     const validation = (async () => {
       const dailyLimit = COMMUNITY_ACTION_LIMITS[bucket];
-      const candidates = await db.prepare(
-        `SELECT idempotency_key FROM rusty_community_action_reservations
-         INDEXED BY idx_rusty_community_budget_day_bucket_status
-         WHERE day_utc = ? AND bucket = ?
-           AND status IN ('settled','pending','uncertain')
-         LIMIT ?`
-      ).bind(dayUtc, bucket, dailyLimit + 1).all();
+      const candidates = await prepareAdmitted(
+        'community-reservation-window-read', dayUtc, bucket, dailyLimit + 1
+      ).all();
       if ((candidates.results ?? []).length > dailyLimit) {
         throw new Error(`community-action-${bucket}-history-overflow`);
       }
@@ -85,11 +118,7 @@ export function createD1CommunityActionBudgetRepository(db) {
       return usageReservationWindowPromise;
     }
     const validation = (async () => {
-      const candidates = await db.prepare(
-        `SELECT id,substr(chain_json,1,513) AS chain_json_prefix FROM rusty_usage_reservations
-         INDEXED BY idx_rusty_usage_day_status WHERE day_utc = ?
-         LIMIT ${maxDailyUsageReservationAttempts + 1}`
-      ).bind(dayUtc).all();
+      const candidates = await prepareAdmitted('daily-usage-reservation-window-read', dayUtc).all();
       const rows = candidates.results ?? [];
       if (rows.length > maxDailyUsageReservationAttempts) {
         throw new Error('daily-usage-reservation-history-overflow');
