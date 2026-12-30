@@ -1,0 +1,27 @@
+# Daily usage-reservation ledger hard cap
+
+**Pre-change audit:** 2026-12-30T05:35:13Z UTC  
+**Candidate:** PR #1611, current head `750c730d756f1e5574a6bbaf7081eb15b6e3e040`  
+**Scope:** Offline source and test changes only. No live Cloudflare/D1 call, migration, Worker deployment, Workflow trigger, synthetic heartbeat or Moltbook action.
+
+## Evidence read before change
+
+- `src/persistence/d1-heartbeat-repository.js`: the only production `INSERT INTO rusty_usage_reservations` is inside `reserveUsage()`.
+- `src/content/ai-writing-service.js`: primary writing, independent critic and generic accounted AI runner all obtain a durable usage reservation before calling Workers AI.
+- `src/worker/runtime-factory.js`: runtime resource chains have a maximum depth of three (AI child → shared AI pool → aiNeurons; ordinary comment → commentReplyAttempts).
+- `migrations/0003_persistent_heartbeat_runtime.sql`: existing `idx_rusty_usage_day_status(day_utc,status)` and `rusty_runtime_records` primary key support a bounded day count and one durable counter row per day.
+- `src/persistence/d1-usage-meter.js`: row counts are recorded only after the D1 operation, so a separate pre-query ledger ceiling is needed for the daily JSON aggregation.
+
+## Pre-change finding
+
+AI Neuron reservations can be settled at zero, so the daily Neuron limit does not bound reservation-row count. The 179 planned AI calls are not an enforced maximum. Same-day usage aggregates expand `chain_json` with `json_each` and can scan every usage reservation row for that day, including released history.
+
+## Planned correction
+
+Add a monotonic daily counter in the existing `rusty_runtime_records` table. On first use for a UTC day, initialise it from at most 1,001 existing usage rows using the existing day/status index; then atomically increment it in the same D1 batch. Deny before the reservation aggregate runs when the count reaches 1,000. Never decrement for settlement or release. This bounds all usage-reservation rows (AI and public-action reservations) per UTC day. Explicitly reject resource chains deeper than three so JSON expansion is also bounded.
+
+The 1,000-row ceiling is above the planned workload (179 AI calls plus up to 144 public comment/reply attempts and other resource reservations) while providing a hard cap. If the counter cannot be read, initialised or incremented, fail closed before creating a reservation or invoking AI.
+
+## Expected bound
+
+At most 1,000 usage reservation rows per UTC day × at most 3 chain entries = 3,000 `json_each` rows per daily aggregate. The one-time initialisation reads at most 1,001 existing reservation IDs. The counter is monotonic, so failed/released attempts still consume the ceiling.
