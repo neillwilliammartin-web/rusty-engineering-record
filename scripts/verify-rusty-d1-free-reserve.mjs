@@ -1029,8 +1029,8 @@ export const FREE_PLAN_LIMITS = Object.freeze({
   // Keep Cloudflare's configured Free-plan CPU override at 10 ms.
   workerCpuLimitMs: 10,
   // Owner-approved measured CPU acceptance is strictly below 10 ms.
-  workerCpuAcceptanceLimitMs: 11,
-  workerCronCpuP95WorkingLimitMs: 11,
+  workerCpuAcceptanceLimitMs: 10,
+  workerCronCpuP95WorkingLimitMs: 10,
   workerCronCpuLookbackHours: 48,
   workerCronCpuIngestionDelayMinutes: 10,
   workflowCpuLookbackHours: 6,
@@ -1806,7 +1806,7 @@ export function readWorkflowStepCpu(groups, {
       perStepCpuP95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs &&
       perStepCpuMaxMs < FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs;
     requireCondition(perStepCpuTargetMet,
-      `Cloudflare per-step CPU p95 ${perStepCpuP95Ms} ms or max ${perStepCpuMaxMs} ms breaches the agreed below-11-ms p95 / max acceptance ceiling.`);
+      `Cloudflare per-step CPU p95 ${perStepCpuP95Ms} ms or max ${perStepCpuMaxMs} ms breaches the agreed strictly-below-10-ms p95 / max acceptance ceiling.`);
     perStepCpuEvidenceStatus = 'complete-unsampled-step-success';
   }
 
