@@ -161,6 +161,16 @@ test('does not reselect completed candidates and falls back to a due discovery u
   });
 });
 
+test('a pending resumable conversation scan prevents lower-priority RSS selection', () => {
+  assert.equal(selectNextResearchWorkUnit({
+    now, heartbeatId, workProfile: 'all',
+    conversationScanPending: true,
+    rssFeedDue: true,
+    rssFeedIds: ['openai-news'],
+    discoveryDue: false
+  }), null);
+});
+
 test('Profile A skips joined conversations and selects candidates or discovery instead', () => {
   const conversation = { id: 'conversation:due', status: 'active', nextCheckAt: '2026-12-21T20:00:00.000Z' };
   const candidate = { id: 'discussion-candidate:ready', kind: 'discussion-candidate', status: 'discovered', score: 8 };

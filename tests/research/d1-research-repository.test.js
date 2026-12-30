@@ -74,6 +74,139 @@ test('D1 next-conversation selector returns capped records for closure regardles
 });
 
 
+test('joined-conversation cursor resumes after a 2,000-row page and selects the global oldest due record', async () => {
+  const db = createD1();
+  const now = '2026-12-21T22:00:00.000Z';
+  const insert = db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`);
+  for (let index = 0; index < 2005; index += 1) {
+    const createdAt = new Date(Date.parse(now) - index * 1000).toISOString();
+    const id = 'conversation:' + index;
+    const payload = {
+      id, threadId: 'thread-' + index, status: 'active', followUpCount: 0,
+      joinedAt: createdAt, createdAt, nextCheckAt: createdAt, lastCheckedAt: createdAt
+    };
+    await insert.bind(id, 'joined-conversation', 'moltbook', id, createdAt, createdAt,
+      JSON.stringify(payload)).run();
+  }
+  const captured = captureQueries(db);
+  const repository = createD1ResearchRepository(db);
+  const first = await repository.scanJoinedConversationWorkUnit({
+    now, completedWorkUnitKeys: [], maxFollowUps: 3
+  });
+  assert.deepEqual(first, { status: 'pending', conversation: null },
+    'one bounded page is checkpointed before the scan resumes');
+  const completed = Array.from({ length: 50 }, (_, index) =>
+    'conversation:conversation:' + (2004 - index));
+  const second = await repository.scanJoinedConversationWorkUnit({
+    now, completedWorkUnitKeys: completed, maxFollowUps: 3
+  });
+  assert.equal(second.status, 'complete');
+  assert.equal(second.conversation.id, 'conversation:1954',
+    'the 51st globally oldest candidate remains available after 50 heartbeat completions');
+  const pageQuery = captured.queries.find(query =>
+    query.sql.includes('INDEXED BY idx_rusty_research_kind_created_id') &&
+    query.sql.includes('after') === false && query.sql.includes('LIMIT ?'));
+  assert.ok(pageQuery, 'bounded page query is captured');
+  assert.deepEqual(pageQuery.values.slice(-1), [2000]);
+  const plan = await captured.explain(pageQuery);
+  assert.match(plan, /idx_rusty_research_kind_created_id/u);
+});
+
+test('conversation cursor restarts when any tracked history record mutates during a saved scan', async () => {
+  const db = createD1();
+  const now = '2026-12-21T22:00:00.000Z';
+  const createdAt = '2026-12-21T20:00:00.000Z';
+  const id = 'conversation:mutation';
+  const payload = {
+    id, threadId: 'thread-mutation', status: 'active', followUpCount: 0,
+    joinedAt: createdAt, createdAt, nextCheckAt: createdAt
+  };
+  await db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`).bind(
+      id, 'joined-conversation', 'moltbook', id, createdAt, createdAt, JSON.stringify(payload)
+    ).run();
+  const repository = createD1ResearchRepository(db);
+  const first = await repository.scanJoinedConversationWorkUnit({ now });
+  assert.equal(first.status, 'complete');
+  assert.equal(first.conversation.id, id);
+
+  const closed = { ...payload, status: 'closed', closedAt: now };
+  await db.prepare('UPDATE rusty_research_records SET updated_at = ?, payload_json = ? WHERE id = ?')
+    .bind(now, JSON.stringify(closed), id).run();
+  const restarted = await repository.scanJoinedConversationWorkUnit({ now });
+  assert.deepEqual(restarted, { status: 'pending', conversation: null },
+    'the generation mismatch invalidates the saved best candidate and restarts from a fresh boundary');
+  const finished = await repository.scanJoinedConversationWorkUnit({ now });
+  assert.deepEqual(finished, { status: 'complete', conversation: null });
+});
+
+test('research-history generation triggers cover inserts, updates, kind changes, deletes and ignore unrelated rows', async () => {
+  const db = createD1();
+  const read = async kind => {
+    const result = await db.prepare('SELECT generation FROM rusty_research_history_generations WHERE kind = ?')
+      .bind(kind).all();
+    return Number(result.results[0].generation);
+  };
+  const createdAt = '2026-12-21T20:00:00.000Z';
+  const id = 'conversation:generation';
+  const payload = { id, status: 'active', createdAt };
+  const inserted = await db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`).bind(
+      id, 'joined-conversation', 'moltbook', id, createdAt, createdAt, JSON.stringify(payload)
+    ).run();
+  assert.equal(inserted.meta.rows_written, 2, 'the test meter includes the trigger side-effect write');
+  assert.equal(await read('joined-conversation'), 1);
+
+  await db.prepare('UPDATE rusty_research_records SET payload_json = ? WHERE id = ?')
+    .bind(JSON.stringify({ ...payload, lastCheckedAt: createdAt }), id).run();
+  assert.equal(await read('joined-conversation'), 2, 'same-kind updates increment exactly once');
+
+  await db.prepare("UPDATE rusty_research_records SET kind = 'muted-discussion' WHERE id = ?")
+    .bind(id).run();
+  assert.equal(await read('joined-conversation'), 3);
+  assert.equal(await read('muted-discussion'), 1, 'tracked kind transitions increment both generations');
+
+  await db.prepare('UPDATE rusty_research_records SET payload_json = ? WHERE id = ?')
+    .bind(JSON.stringify({ ...payload, status: 'muted' }), id).run();
+  assert.equal(await read('muted-discussion'), 2);
+
+  await db.prepare('DELETE FROM rusty_research_records WHERE id = ?').bind(id).run();
+  assert.equal(await read('muted-discussion'), 3);
+
+  const before = await read('joined-discussion');
+  await db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`).bind(
+      'rss:unrelated', 'rss-item', 'external', 'rss:unrelated',
+      createdAt, createdAt, JSON.stringify({ id: 'rss:unrelated' })
+    ).run();
+  assert.equal(await read('joined-discussion'), before, 'untracked kinds do not alter history generations');
+});
+
+test('conversation cursor respects an unexpired competing claim and takes over an expired lease', async () => {
+  const db = createD1();
+  const now = '2026-12-21T22:00:00.000Z';
+  const id = 'research-scan-cursor:joined-conversation';
+  await db.prepare(`INSERT INTO rusty_research_scan_cursors
+    (cursor_id,scan_type,version,status,claim_token,claim_expires_at,state_json,created_at,updated_at)
+    VALUES (?,?,0,'scanning',?,?, '{}',?,?)`).bind(
+      id, 'joined-conversation', 'competing-claim-token', '2026-12-21T22:02:00.000Z', now, now
+    ).run();
+  const repository = createD1ResearchRepository(db);
+  const busy = await repository.scanJoinedConversationWorkUnit({ now });
+  assert.deepEqual(busy, { status: 'busy', conversation: null });
+
+  await db.prepare('UPDATE rusty_research_scan_cursors SET claim_expires_at = ? WHERE cursor_id = ?')
+    .bind('2026-12-21T21:59:00.000Z', id).run();
+  const takeover = await repository.scanJoinedConversationWorkUnit({ now });
+  assert.deepEqual(takeover, { status: 'complete', conversation: null },
+    'an expired claim is fenced off and can be safely taken over');
+});
+
 test('D1 candidate selector excludes candidates outside the configured freshness window', async () => {
   let queryCall = null;
   const db = {

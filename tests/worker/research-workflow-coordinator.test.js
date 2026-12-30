@@ -296,8 +296,8 @@ test('Profile B gives fresh discussion candidates first access to protected read
   });
   assert.equal(candidateQueries.length, 2,
     'load the bounded candidate shortlist before the first read and after completing the candidate');
-  assert.equal(conversationQueries.length, 2,
-    'due conversation work remains available before and after the fresh candidate');
+  assert.equal(conversationQueries.length, 1,
+    'the due-conversation scan is deferred until no fresh candidate remains');
   assert.equal(historyLoads, 2,
     'community diversity history is loaded with each candidate shortlist');
   assert.deepEqual(outcome.envelope.completedWorkUnitKeys, [
@@ -307,6 +307,62 @@ test('Profile B gives fresh discussion candidates first access to protected read
     kind: 'conversation',
     recordId: conversation.id
   });
+});
+
+test('coordinator yields while a resumable conversation scan is pending and does not fall through to RSS', async () => {
+  const calls = [];
+  const repository = {
+    async scanJoinedConversationWorkUnit(input) {
+      calls.push(input);
+      return { status: 'pending', conversation: null };
+    },
+    async getNextDiscussionCandidateWorkUnit() { return null; },
+    async listRecentPublicComments() { return []; },
+    async getSchedule() { return '2026-12-21T21:00:00.000Z'; },
+    async listResearchRecords() { return []; }
+  };
+  const fake = fakeRuntime({ repository });
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope({ workProfile: 'all' }), env: {}, now, runtimeFactory: fake.factory
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.workUnit, null);
+  assert.equal(outcome.envelope.phase, 'complete');
+});
+
+test('Profile B does not scan joined conversations while a fresh candidate is available', async () => {
+  let scans = 0;
+  let observedUnit = null;
+  const candidate = {
+    id: 'discussion-candidate:priority', kind: 'discussion-candidate',
+    status: 'discovered', score: 10, submolt: 'technology'
+  };
+  const repository = {
+    async scanJoinedConversationWorkUnit() {
+      scans += 1;
+      return { status: 'pending', conversation: null };
+    },
+    async getNextDiscussionCandidateWorkUnit(input) {
+      return input.completedWorkUnitKeys.includes('discussion-candidate:' + candidate.id)
+        ? null : candidate;
+    },
+    async listRecentPublicComments() { return []; },
+    async getSchedule() { return '2026-12-21T21:00:00.000Z'; },
+    async listResearchRecords() { return []; }
+  };
+  const fake = fakeRuntime({
+    repository,
+    result: async input => {
+      observedUnit = input.workUnit;
+      return { workUnit: { ...input.workUnit, completed: true }, subrequestBudgetSnapshot: input.subrequestBudgetSnapshot };
+    }
+  });
+  await runResearchWorkflowUnitStep({
+    envelope: envelope({ workProfile: 'b' }), env: {}, now, runtimeFactory: fake.factory
+  });
+  assert.deepEqual(observedUnit, { kind: 'discussion-candidate', recordId: candidate.id });
+  assert.equal(scans, 0, 'the 2,000-row conversation page is deferred behind the protected candidate lane');
 });
 
 test('Profile B refreshes the consumed thread-read budget before selecting a due RSS feed', async () => {
