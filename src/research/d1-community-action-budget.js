@@ -16,6 +16,8 @@ const DAILY_USAGE_RESERVATION_WINDOW_SQL = `SELECT id,substr(chain_json,1,513) A
          LIMIT 1001`;
 const COMMUNITY_RECONCILIATION_READ_SQL = `SELECT * FROM rusty_community_action_reservations
          WHERE idempotency_key IN (SELECT value FROM json_each(?))`;
+const COMMUNITY_RESERVATION_BY_KEY_SQL = `SELECT * FROM rusty_community_action_reservations
+         WHERE idempotency_key = ? LIMIT 1`;
 const COMMUNITY_BUDGET_SNAPSHOT_SQL = `WITH follow_candidates AS (
            SELECT 'follow' AS bucket,amount,status
            FROM rusty_community_action_reservations
@@ -81,6 +83,12 @@ export function createD1CommunityActionBudgetQueryCatalogueEntries() {
       validateBindings: values => values.length === 3 && validUtcDay(values[0]) &&
         Object.prototype.hasOwnProperty.call(COMMUNITY_ACTION_LIMITS, values[1]) &&
         values[2] === COMMUNITY_ACTION_LIMITS[values[1]] + 1
+    },
+    {
+      id: 'community-reservation-by-key-read',
+      sql: COMMUNITY_RESERVATION_BY_KEY_SQL,
+      validateBindings: values => values.length === 1 && typeof values[0] === 'string' &&
+        values[0].length > 0 && values[0].length <= 256
     },
     {
       id: 'community-reconciliation-read',
@@ -250,7 +258,9 @@ export function createD1CommunityActionBudgetRepository(db) {
   }
 
   async function getByKey(key) {
-    return decode(await firstBounded('SELECT * FROM rusty_community_action_reservations WHERE idempotency_key = ?', key));
+    const result = await prepareAdmitted('community-reservation-by-key-read', key).all();
+    if (!Array.isArray(result?.results)) throw new Error('d1-bounded-first-result-unavailable');
+    return decode(result.results[0] ?? null);
   }
 
   return Object.freeze({
