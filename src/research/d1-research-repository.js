@@ -7,6 +7,10 @@ const RESEARCH_RECORD_BY_ID_SQL =
   'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1';
 const RESEARCH_SCHEDULE_BY_NAME_SQL =
   'SELECT next_at FROM rusty_research_schedules WHERE name = ? LIMIT 1';
+const RESEARCH_SCHEDULE_UPDATE_SQL =
+  'INSERT INTO rusty_research_schedules (name, next_at) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET next_at=excluded.next_at';
+const validResearchTimestamp = value => typeof value === 'string' &&
+  Number.isFinite(Date.parse(value)) && new Date(Date.parse(value)).toISOString() === value;
 const DISCUSSION_CHECKPOINT_WINDOW_SQL = `SELECT id FROM rusty_research_records
       WHERE id >= ? AND id < ?
       LIMIT ${MAX_DISCUSSION_CHECKPOINT_CANDIDATES + 1}`;
@@ -18,6 +22,13 @@ export function createD1ResearchQueryCatalogueEntries() {
     validateBindings: values => values.length === 1 &&
       typeof values[0] === 'string' && values[0].length > 0 &&
       values[0].length <= 80 && !/[\u0000-\u001f]/u.test(values[0])
+  }, {
+    id: 'research-schedule-by-name-update',
+    sql: RESEARCH_SCHEDULE_UPDATE_SQL,
+    validateBindings: values => values.length === 2 &&
+      typeof values[0] === 'string' && values[0].length > 0 &&
+      values[0].length <= 80 && !/[\\u0000-\\u001f]/u.test(values[0]) &&
+      validResearchTimestamp(values[1])
   }, {
     id: 'research-record-by-id-read',
     sql: RESEARCH_RECORD_BY_ID_SQL,
@@ -856,7 +867,7 @@ export function createD1ResearchRepository(db, {
     async setSchedule(name, nextAt) {
       if (!name || !Number.isFinite(Date.parse(nextAt))) throw new TypeError('valid schedule name and nextAt are required');
       const value = new Date(nextAt).toISOString();
-      await run('INSERT INTO rusty_research_schedules (name, next_at) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET next_at=excluded.next_at', name, value);
+      await prepareAdmitted('research-schedule-by-name-update', name, value).run();
       return value;
     },
     async getSchedule(name) {
