@@ -2314,15 +2314,16 @@ test('generic runtime-record insert and replace writes validate all bindings bef
     'key-job-1',null,null,null,0,'queued',2,null,null,null,null,null,
     '2026-12-30T18:00:00.000Z',payload,'job','job-1'
   ];
-  for (const attempt of [
+  const invalidAttempts = [
     () => metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues.slice(0, 16)),
-    () => metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues.map((value,index) => index === 1 ? 'bad\u0000id' : value)),
+    () => metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues.map((value,index) => index === 1 ? 'bad\\u0000id' : value)),
     () => metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues.map((value,index) => index === 14 ? 'not-a-time' : value)),
     () => metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues.map((value,index) => index === 16 ? '{bad-json' : value)),
     () => metered.prepareAdmitted('heartbeat-runtime-record-replace', ...replaceValues.map((value,index) => index === 14 ? 'unknown-type' : value))
-  ]) {
-    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
-  }
+  ];
+  invalidAttempts.forEach((attempt, index) => {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u, `invalid write case ${index + 1} must be denied before provider prepare`);
+  });
   assert.equal(providerPrepareCalls, 0, 'invalid runtime-record writes must be rejected before provider prepare');
   await metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues).run();
   await metered.prepareAdmitted('heartbeat-runtime-record-replace', ...replaceValues).run();
