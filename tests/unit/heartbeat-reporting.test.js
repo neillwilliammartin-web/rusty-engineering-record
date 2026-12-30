@@ -1576,7 +1576,8 @@ test('heartbeat report expands up to three per-action readbacks from one durable
   assert.deepEqual(report.visibleButUnverifiedActions.map(item => item.actionId), ['recovery-unverified-three']);
   assert.match(formatHeartbeatReport(report), /verified-one/u);
   assert.match(formatHeartbeatReport(report), /recovery-unverified-three/u);
-  assert.equal(report.heldPublicActions.length, 2);
+  assert.equal(report.heldPublicActions.length, 1);
+  assert.deepEqual(report.heldPublicActions.map(item => item.actionId), ['recovery-pending-four']);
   assert.deepEqual(report.heldPublicActions.map(item => item.actionId), ['recovery-unverified-three', 'recovery-pending-four']);
   assert.match(formatHeartbeatReport(report), /recovery-pending-four/u);
 });
@@ -2814,7 +2815,7 @@ test('report exposes notification warning text and exact deferred worker reasons
   assert.match(formatted, /NOTIFICATION CHECK WARNINGS[\s\S]*notification-reply-incomplete-or-too-long/u);
   const heldSection = formatted.split('PUBLIC ACTIONS HELD FOR VERIFICATION')[1]
     ?.split('PUBLIC ACTIONS VISIBLE — VERIFIED BADGE REQUIRED')[0] ?? '';
-  assert.match(heldSection, /action remains quarantined/u);
+  assert.doesNotMatch(heldSection, /visible-unverified|action remains quarantined/u);
 });
 
 test('notification route diagnostics show platform hints, saved backlog and cursor state', () => {
