@@ -4651,3 +4651,49 @@ test('notification cursor delete writes reject invalid bindings before provider 
   assert.equal(providerPrepareCalls, 2,
     'each valid notification cursor delete should prepare exactly once');
 });
+
+
+test('notification lifecycle writes reject invalid bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const payload = JSON.stringify({ id: 'notification-1', state: 'pending' });
+  const at = '2026-12-30T19:00:00.000Z';
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-link-notification-reply-job-write',
+      '[]', at, 'notification-1', 'reply-1'),
+    () => metered.prepareAdmitted('heartbeat-link-notification-reply-job-write',
+      payload, 'not-a-timestamp', 'notification-1', 'reply-1'),
+    () => metered.prepareAdmitted('heartbeat-retire-notification-write',
+      payload, at, 'bad\\u0000id'),
+    () => metered.prepareAdmitted('heartbeat-acknowledge-notification-write',
+      payload, at, '')
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid notification payloads, timestamps and IDs must be rejected before provider prepare');
+
+  await metered.prepareAdmitted(
+    'heartbeat-link-notification-reply-job-write', payload, at, 'notification-1', 'reply-1'
+  ).run();
+  await metered.prepareAdmitted(
+    'heartbeat-retire-notification-write', payload, at, 'notification-1'
+  ).run();
+  await metered.prepareAdmitted(
+    'heartbeat-acknowledge-notification-write', payload, at, 'notification-1'
+  ).run();
+  assert.equal(providerPrepareCalls, 3,
+    'each valid notification lifecycle update should prepare exactly once');
+});
