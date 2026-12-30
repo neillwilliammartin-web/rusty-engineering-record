@@ -37,3 +37,7 @@
 A full review of `.github/workflows/deploy-live-release.yml` found that the Worker, Workflow and Wrangler configuration had been moved to `:10/:40`, but the guarded release workflow still validated `15,45 * * * *` and calculated the quiet window using minutes 15 and 45. This would reject the intended production schedule and could miscalculate the protected release window.
 
 Updated all four live Cron assertions, both release quiet-window calculations, and the release summary to `10,40 * * * *` / minutes 10 and 40. No live Cloudflare call or production schedule change was performed. The next exact-head CI and release-fixture run must verify the workflow edit.
+
+### Exact-head release-fixture correction — 2026-12-30T12:10:06Z UTC
+
+The first full source-CI run after changing the guarded release workflow failed in its YAML/release-policy validation because the staging test and separate manual emergency rollback workflow still asserted the historical `15,45` Cron. The test log identified the stale assertion explicitly. Updated both `tests/release-workflow-staging.test.mjs` and `.github/workflows/rusty-manual-emergency-rollback.yml` to require `10,40 * * * *`. The production release workflow's four schedule assertions and both quiet-window calculations were already aligned. No live Cron change or Cloudflare action was performed; exact-head CI must pass after these corrections.
