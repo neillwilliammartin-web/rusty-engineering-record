@@ -29,7 +29,7 @@ test('account usage aggregation rejects missing IDs, malformed counters and pote
 });
 
 
-function fakeCloudflareFetch({ previous = null, rows = null, count = null, writeMeta = { rows_read: 1, rows_written: 1 } } = {}) {
+function fakeCloudflareFetch({ previous = null, rows = null, count = null, readMeta = { rows_read: 1, rows_written: 0 }, writeMeta = { rows_read: 1, rows_written: 1 } } = {}) {
   const calls = [];
   const fetchImpl = async (url, options = {}) => {
     calls.push({ url: String(url), options });
@@ -64,7 +64,7 @@ function fakeCloudflareFetch({ previous = null, rows = null, count = null, write
           result: [{
             success: true,
             results: previous ? [{ payload_json: JSON.stringify(previous) }] : [],
-            meta: { rows_read: 1, rows_written: 0 }
+            meta: readMeta
           }]
         })
       };
@@ -163,6 +163,19 @@ test('D1 reconciler rejects a snapshot write that exceeds its reserved row budge
   );
 });
 
+
+test('D1 reconciler rejects a snapshot read that exceeds its reserved row budget', async () => {
+  const { fetchImpl, calls } = fakeCloudflareFetch({ readMeta: { rows_read: 101, rows_written: 0 } });
+  await assert.rejects(
+    () => reconcileD1AccountUsage({
+      CLOUDFLARE_ACCOUNT_ID: 'account-test',
+      CLOUDFLARE_API_TOKEN: 'd1-write-token',
+      CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN: 'analytics-read-token'
+    }, new Date('2026-12-30T01:00:00.000Z'), fetchImpl),
+    /snapshot read exceeded its reserved resource budget/u
+  );
+  assert.equal(calls.length, 2, 'the reconciler stops before writing an unsafe snapshot');
+});
 
 test('scheduled D1 reconciliation has the non-secret account ID configured directly', () => {
   const workflow = readFileSync(new URL('../../.github/workflows/rusty-d1-account-usage-reconciliation.yml', import.meta.url), 'utf8');
