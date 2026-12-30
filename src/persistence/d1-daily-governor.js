@@ -39,7 +39,7 @@ const VERSION = 1;
 const MAX_CAS_ATTEMPTS = 3;
 
 function isUtcDay(value) {
-  return typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/u.test(value) &&
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(value) &&
     Number.isFinite(Date.parse(value + 'T00:00:00.000Z')) &&
     new Date(value + 'T00:00:00.000Z').toISOString().slice(0, 10) === value;
 }
@@ -49,12 +49,14 @@ function isIsoTimestamp(value) {
     new Date(value).toISOString() === value;
 }
 
-function isGovernorPayload(value, dayUtc) {
+function isGovernorPayload(value, dayUtc, { createdAt = null, updatedAt = null } = {}) {
   if (typeof value !== 'string') return false;
   try {
     const parsed = JSON.parse(value);
     return !!parsed && typeof parsed === 'object' && !Array.isArray(parsed) &&
-      parsed.dayUtc === dayUtc;
+      parsed.dayUtc === dayUtc &&
+      (createdAt === null || parsed.createdAt === createdAt) &&
+      (updatedAt === null || parsed.updatedAt === updatedAt);
   } catch {
     return false;
   }
@@ -69,7 +71,7 @@ export function createD1DailyGovernorQueryCatalogueEntries() {
         values[0] === SNAPSHOT_TYPE && values[1] === SNAPSHOT_ID &&
         values[2] === RECORD_TYPE && isUtcDay(values[3]) &&
         values[4] === RECORD_TYPE &&
-        (isUtcDay(values[5]) || values[5] === '__no_next_day__')
+        (values[5] === nextUtcDay(values[3]) || values[5] === '__no_next_day__')
     },
     {
       id: 'daily-governor-read-latest-snapshot',
@@ -83,14 +85,14 @@ export function createD1DailyGovernorQueryCatalogueEntries() {
       validateBindings: values => values.length === 5 &&
         values[0] === RECORD_TYPE && isUtcDay(values[1]) &&
         isIsoTimestamp(values[2]) && isIsoTimestamp(values[3]) &&
-        isGovernorPayload(values[4], values[1])
+        isGovernorPayload(values[4], values[1], { createdAt: values[2], updatedAt: values[3] })
     },
     {
       id: 'daily-governor-update-state-cas',
       sql: 'UPDATE rusty_runtime_records SET updated_at=?,payload_json=? WHERE record_type=? AND record_id=? AND payload_json=?',
       validateBindings: values => values.length === 5 &&
         isIsoTimestamp(values[0]) && values[2] === RECORD_TYPE &&
-        isUtcDay(values[3]) && isGovernorPayload(values[1], values[3]) &&
+        isUtcDay(values[3]) && isGovernorPayload(values[1], values[3], { updatedAt: values[0] }) &&
         isGovernorPayload(values[4], values[3])
     }
   ];
