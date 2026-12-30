@@ -206,3 +206,16 @@ PR #1611 remains draft and unmerged. No production Worker deployment, live D1 mi
 3. **Research/learning ordering migration 0012** remains a separate schema PR #1633 and has not been applied. Do not merge it into this Worker release or apply it without the separate live migration authorization.
 
 PR #1611 remains draft/open/unmerged. No live Cloudflare API call, production D1 query, migration, Worker deployment, synthetic heartbeat, manual poller dispatch, challenge replay or public Moltbook action was performed.
+
+## Zero-neuron settlement regression and exact-head rerun — 2026-12-30T06:11:12Z UTC
+
+Test-only commit `d27de4d471778d05e79aaec11a6115edddc31474` extends the durable daily reservation ceiling regression: after the final allowed reservation is settled with exactly zero measured Neurons, the next reservation is still denied and the monotonic daily counter remains at 1,000. This directly covers the prior zero-neuron settlement bypass concern.
+
+Exact-head source CI [#52692300921](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52692300921) passed:
+- 192 targeted tests, 0 failures.
+- 11 release-approval validator tests, 0 failures.
+- Full suite: 2,686 passed, 0 failed.
+- Production build reproducibility, exact prebuilt upload dry-run, isolated build and isolated runtime dry-runs passed.
+- No deployment or resource creation.
+
+Exact-head offline CPU profile [#52692300916](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52692300916) passed. Production-default fake-D1 scheduled-launcher benchmark: wall p95 0.0087 ms; mean Node process CPU 7.62 µs/call; p95 batch-average process CPU 20.80 µs/call (100 batches × 20 calls). This remains local offline evidence, not Cloudflare CPU acceptance evidence.
