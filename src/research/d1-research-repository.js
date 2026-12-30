@@ -7,6 +7,8 @@ const RESEARCH_RECORD_BY_ID_SQL =
   'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1';
 const RESEARCH_RECORD_CREATE_IF_ABSENT_SQL =
   'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING';
+const RESEARCH_RECORD_UPSERT_SQL =
+  'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, lane=excluded.lane, subject_id=excluded.subject_id, updated_at=excluded.updated_at, payload_json=excluded.payload_json';
 const RESEARCH_VOTE_DECISION_CLAIM_SQL =
   'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING';
 const RESEARCH_TASK_CLAIM_SQL =
@@ -109,6 +111,33 @@ export function createD1ResearchQueryCatalogueEntries() {
           values[2].length > 80 || /[\u0000-\u001f]/u.test(values[2]) ||
           !(values[3] === null || (typeof values[3] === 'string' &&
             values[3].length <= 160 && !/[\u0000-\u001f]/u.test(values[3]))) ||
+          !validResearchTimestamp(values[4]) || !validResearchTimestamp(values[5]) ||
+          typeof values[6] !== 'string') return false;
+      try {
+        const payload = JSON.parse(values[6]);
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
+            payload.id !== values[0] || payload.kind !== values[1] ||
+            payload.createdAt !== values[4] || payload.updatedAt !== values[5]) return false;
+        const laneMatches = Object.hasOwn(payload, 'lane')
+          ? payload.lane === values[2] : values[2] === 'owner_other';
+        const subjectMatches = Object.hasOwn(payload, 'subjectId')
+          ? payload.subjectId === values[3] : values[3] === null;
+        return laneMatches && subjectMatches;
+      } catch { return false; }
+    }
+  }, {
+    id: 'research-record-upsert',
+    sql: RESEARCH_RECORD_UPSERT_SQL,
+    validateBindings: values => {
+      if (values.length !== 7 ||
+          typeof values[0] !== 'string' || values[0].length === 0 ||
+          values[0].length > 160 || /[\\u0000-\\u001f]/u.test(values[0]) ||
+          typeof values[1] !== 'string' || values[1].length === 0 ||
+          values[1].length > 80 || /[\\u0000-\\u001f]/u.test(values[1]) ||
+          typeof values[2] !== 'string' || values[2].length === 0 ||
+          values[2].length > 80 || /[\\u0000-\\u001f]/u.test(values[2]) ||
+          !(values[3] === null || (typeof values[3] === 'string' &&
+            values[3].length <= 160 && !/[\\u0000-\\u001f]/u.test(values[3]))) ||
           !validResearchTimestamp(values[4]) || !validResearchTimestamp(values[5]) ||
           typeof values[6] !== 'string') return false;
       try {
@@ -980,7 +1009,7 @@ export function createD1ResearchRepository(db, {
       if (!record?.id || !record?.kind || !record?.createdAt) throw new TypeError('research record id, kind and createdAt are required');
       const updatedAt = clock();
       const saved = { ...record, updatedAt };
-      await run('INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, lane=excluded.lane, subject_id=excluded.subject_id, updated_at=excluded.updated_at, payload_json=excluded.payload_json', record.id, record.kind, record.lane ?? 'owner_other', record.subjectId ?? null, record.createdAt, updatedAt, JSON.stringify(saved));
+      await prepareAdmitted('research-record-upsert', record.id, record.kind, record.lane ?? 'owner_other', record.subjectId ?? null, record.createdAt, updatedAt, JSON.stringify(saved)).run();
       // Keep already-loaded bounded research views coherent in memory. Clearing
       // every view after each save forces repeated D1 history reads inside one
       // research cycle; the cache already has isolate-local freshness limits.
