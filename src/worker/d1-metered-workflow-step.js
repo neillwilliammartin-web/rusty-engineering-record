@@ -29,7 +29,7 @@ function isEnvelope(value) {
  * D1 usage snapshot, so replay can account for the original D1 work without
  * executing the callback a second time.
  */
-export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter) {
+export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { beforeStep = null } = {}) {
   if (!step || typeof step.do !== 'function') {
     throw new TypeError('durable Workflow step.do is required');
   }
@@ -41,7 +41,12 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter) {
   // Keep the receiver by invoking the method through the step object on every call.
   const originalDo = (...args) => step.do(...args);
 
+  if (beforeStep !== null && typeof beforeStep !== 'function') {
+    throw new TypeError('D1 pre-execution step guard must be a function');
+  }
+
   const meteredDo = async (...args) => {
+    const stepName = args[0];
     const callbackIndex = args.length - 1;
     const callback = args[callbackIndex];
     if (typeof callback !== 'function') {
@@ -54,6 +59,9 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter) {
     stepMeter.reset();
     let callbackExecuted = false;
     const wrappedCallback = async (...callbackArgs) => {
+      // This runs only for a new durable step, never for a replayed result.
+      // A denied guard throws before any business callback or public action.
+      if (beforeStep) await beforeStep({ stepName, stepMeter, aggregateMeter });
       callbackExecuted = true;
       stepMeter.reset();
       try {
