@@ -4575,3 +4575,36 @@ test('pending notification comment-page state read rejects invalid bindings befo
   assert.equal(providerPrepareCalls, 1,
     'the valid bounded query should prepare exactly once');
 });
+
+
+test('public action history reads reject invalid result limits before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-public-action-history-read', 0),
+    () => metered.prepareAdmitted('heartbeat-public-action-history-read', 201),
+    () => metered.prepareAdmitted('heartbeat-recent-public-comments-read', 0),
+    () => metered.prepareAdmitted('heartbeat-recent-public-comments-read', 51)
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid public history limits must be rejected before provider prepare');
+
+  await metered.prepareAdmitted('heartbeat-public-action-history-read', 200).all();
+  await metered.prepareAdmitted('heartbeat-recent-public-comments-read', 50).all();
+  assert.equal(providerPrepareCalls, 2,
+    'each valid bounded public history query should prepare exactly once');
+});
