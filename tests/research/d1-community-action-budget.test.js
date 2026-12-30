@@ -333,6 +333,11 @@ test('community budget snapshot and reservation use day and idempotency indexes 
   assert.match(insertPlan, /idx_rusty_community_budget_day_bucket_status/u);
   assert.match(insertPlan, /idx_rusty_usage_day_bucket_status|idx_rusty_usage_day_status/u);
   assert.match(snapshotPlan, /idx_rusty_community_budget_day_bucket_status/u);
+  const activeBucketIndexSeeks = snapshotPlan.match(
+    /SEARCH rusty_community_action_reservations USING INDEX idx_rusty_community_budget_day_bucket_status \\(day_utc=\\? AND bucket=\\? AND status=\\?\\)/gu
+  ) ?? [];
+  assert.equal(activeBucketIndexSeeks.length, 2,
+    'both bucket branches must constrain day, bucket and active status so released history is not scanned');
   assert.doesNotMatch(insertPlan, /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
   assert.doesNotMatch(snapshotPlan, /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
 });
