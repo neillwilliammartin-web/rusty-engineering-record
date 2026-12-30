@@ -205,8 +205,8 @@ export function createD1ResearchQueryCatalogueEntries() {
         return payload && !Array.isArray(payload) &&
           payload.id === values[2] && payload.kind === values[3] &&
           typeof payload.status === 'string' && payload.status.length > 0 && payload.updatedAt === values[0] &&
-          payload.claimToken === values[4] &&
-          validResearchTimestamp(payload.claimExpiresAt);
+          payload.claimToken === null && payload.claimedBy === null &&
+          payload.claimExpiresAt === null;
       } catch { return false; }
     }
   }, {
