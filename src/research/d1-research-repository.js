@@ -360,6 +360,11 @@ const RESEARCH_SCAN_BEST_LIMIT = MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS + 1;
 const RESEARCH_SCAN_MAX_RESTARTS = 2;
 const RESEARCH_SCAN_LEASE_MS = 120_000;
 let joinedConversationCursorSchemaMissing = false;
+let discussionCandidateCursorSchemaMissing = false;
+const RESEARCH_CANDIDATE_SCAN_CURSOR_ID = 'research-scan-cursor:discussion-candidate:profile-b';
+const RESEARCH_CANDIDATE_SCAN_PAGE_SIZE = 24;
+const RESEARCH_CANDIDATE_SCAN_MAX_PAGES_PER_CALL = 4;
+const RESEARCH_CANDIDATE_SCAN_MAX_RESTARTS = 2;
 const RESEARCH_SCAN_CURSOR_READ_SQL =
   'SELECT cursor_id, scan_type, version, status, claim_token, claim_expires_at, state_json, created_at, updated_at FROM rusty_research_scan_cursors WHERE cursor_id = ? LIMIT 1';
 const RESEARCH_SCAN_CURSOR_CREATE_SQL =
@@ -391,6 +396,25 @@ const RESEARCH_SCAN_BEST_CANDIDATES_READ_SQL = `SELECT r.id, r.payload_json
         AND g.generation = CAST(json_extract(c.state_json, '$.generationSnapshot.joinedConversation') AS INTEGER))
   ORDER BY CAST(best.key AS INTEGER)
   LIMIT 51`;
+const RESEARCH_CANDIDATE_SCAN_CURSOR_COMPLETE_SQL =
+  "UPDATE rusty_research_scan_cursors SET version = version + 1, status = 'complete', state_json = ?, claim_token = NULL, claim_expires_at = NULL, updated_at = ? WHERE cursor_id = ? AND version = ? AND claim_token = ? AND claim_expires_at > ? AND (SELECT generation FROM rusty_research_history_generations WHERE kind = 'discussion-candidate') = ?";
+const RESEARCH_CANDIDATE_SCAN_GENERATION_READ_SQL =
+  "SELECT generation FROM rusty_research_history_generations WHERE kind = 'discussion-candidate'";
+const RESEARCH_CANDIDATE_SCAN_ANCHOR_READ_SQL =
+  "SELECT id, created_at FROM rusty_research_records INDEXED BY idx_rusty_research_kind_created_id WHERE kind = 'discussion-candidate' AND created_at >= ? ORDER BY created_at DESC, id DESC LIMIT 1";
+const RESEARCH_CANDIDATE_SCAN_PAGE_READ_SQL = `SELECT id, created_at, updated_at, payload_json
+  FROM rusty_research_records INDEXED BY idx_rusty_research_kind_created_id
+  WHERE kind = 'discussion-candidate'
+    AND created_at >= ?
+    AND id NOT IN (
+      SELECT substr(value, length('discussion-candidate:') + 1)
+      FROM json_each(?)
+      WHERE substr(value, 1, length('discussion-candidate:')) = 'discussion-candidate:'
+    )
+    AND (created_at < ? OR (created_at = ? AND id <= ?))
+    AND (? IS NULL OR created_at < ? OR (created_at = ? AND id < ?))
+  ORDER BY created_at DESC, id DESC
+  LIMIT ?`;
 const RESEARCH_NEXT_DISCUSSION_CANDIDATE_WORK_UNIT_SQL = `WITH candidate_window AS (
            SELECT id, created_at, payload_json
            FROM rusty_research_records
@@ -835,6 +859,60 @@ export function createD1ResearchQueryCatalogueEntries() {
     validateBindings: values => values.length === 2 && values[0] === RESEARCH_SCAN_CURSOR_ID &&
       Number.isSafeInteger(values[1]) && values[1] >= 1
   }, {
+    id: 'research-candidate-scan-cursor-read',
+    sql: RESEARCH_SCAN_CURSOR_READ_SQL,
+    validateBindings: values => values.length === 1 && values[0] === RESEARCH_CANDIDATE_SCAN_CURSOR_ID
+  }, {
+    id: 'research-candidate-scan-cursor-create',
+    sql: RESEARCH_SCAN_CURSOR_CREATE_SQL,
+    validateBindings: values => values.length === 5 && values[0] === RESEARCH_CANDIDATE_SCAN_CURSOR_ID &&
+      values[1] === 'discussion-candidate-profile-b' && values[2] === '{}' &&
+      validResearchTimestamp(values[3]) && validResearchTimestamp(values[4])
+  }, {
+    id: 'research-candidate-scan-cursor-claim',
+    sql: RESEARCH_SCAN_CURSOR_CLAIM_SQL,
+    validateBindings: values => values.length === 6 &&
+      typeof values[0] === 'string' && /^[A-Za-z0-9:_-]{16,100}$/u.test(values[0]) &&
+      validResearchTimestamp(values[1]) && validResearchTimestamp(values[2]) &&
+      values[3] === RESEARCH_CANDIDATE_SCAN_CURSOR_ID && Number.isSafeInteger(values[4]) && values[4] >= 0 &&
+      validResearchTimestamp(values[5])
+  }, {
+    id: 'research-candidate-scan-cursor-checkpoint',
+    sql: RESEARCH_SCAN_CURSOR_CHECKPOINT_SQL,
+    validateBindings: values => values.length === 7 &&
+      ['scanning', 'complete', 'deferred'].includes(values[0]) &&
+      validResearchCandidateScanCursorStateJson(values[1]) && validResearchTimestamp(values[2]) &&
+      values[3] === RESEARCH_CANDIDATE_SCAN_CURSOR_ID && Number.isSafeInteger(values[4]) && values[4] >= 1 &&
+      typeof values[5] === 'string' && /^[A-Za-z0-9:_-]{16,100}$/u.test(values[5]) &&
+      validResearchTimestamp(values[6])
+  }, {
+    id: 'research-candidate-scan-cursor-complete',
+    sql: RESEARCH_CANDIDATE_SCAN_CURSOR_COMPLETE_SQL,
+    validateBindings: values => values.length === 7 &&
+      validResearchCandidateScanCursorStateJson(values[0]) && validResearchTimestamp(values[1]) &&
+      values[2] === RESEARCH_CANDIDATE_SCAN_CURSOR_ID && Number.isSafeInteger(values[3]) && values[3] >= 1 &&
+      typeof values[4] === 'string' && /^[A-Za-z0-9:_-]{16,100}$/u.test(values[4]) &&
+      validResearchTimestamp(values[5]) && Number.isSafeInteger(values[6]) && values[6] >= 0
+  }, {
+    id: 'research-candidate-scan-generation-read',
+    sql: RESEARCH_CANDIDATE_SCAN_GENERATION_READ_SQL,
+    validateBindings: values => values.length === 0
+  }, {
+    id: 'research-candidate-scan-anchor-read',
+    sql: RESEARCH_CANDIDATE_SCAN_ANCHOR_READ_SQL,
+    validateBindings: values => values.length === 1 && validResearchTimestamp(values[0])
+  }, {
+    id: 'research-candidate-scan-page-read',
+    sql: RESEARCH_CANDIDATE_SCAN_PAGE_READ_SQL,
+    validateBindings: values => values.length === 10 &&
+      validResearchTimestamp(values[0]) && validCompletedWorkUnitKeysJson(values[1]) &&
+      validResearchTimestamp(values[2]) && values[3] === values[2] &&
+      typeof values[4] === 'string' && values[4].length > 0 && values[4].length <= 160 &&
+      (values[5] === null || validResearchTimestamp(values[5])) &&
+      values[6] === values[5] && values[7] === values[5] &&
+      (values[8] === null || (typeof values[8] === 'string' && values[8].length > 0 && values[8].length <= 160)) &&
+      values[9] === RESEARCH_CANDIDATE_SCAN_PAGE_SIZE
+  }, {
     id: 'research-next-discussion-candidate-work-unit-read',
     sql: RESEARCH_NEXT_DISCUSSION_CANDIDATE_WORK_UNIT_SQL,
     validateBindings: values => values.length === 9 && validResearchTimestamp(values[0]) &&
@@ -872,6 +950,33 @@ function validResearchScanCursorStateJson(value) {
     if (state.afterId !== null && (typeof state.afterId !== 'string' || state.afterId.length < 1 || state.afterId.length > 160)) return false;
     if (state.retryAt !== null && !validResearchTimestamp(state.retryAt)) return false;
     return true;
+  } catch { return false; }
+}
+
+function validResearchCandidateScanCursorStateJson(value) {
+  if (typeof value !== 'string' || value.length > 24_000) return false;
+  try {
+    const state = JSON.parse(value);
+    return !!state && typeof state === 'object' && !Array.isArray(state) &&
+      state.scanDefinitionVersion === 1 &&
+      state.scanType === 'discussion-candidate-profile-b' &&
+      Number.isSafeInteger(state.generation) && state.generation >= 0 &&
+      validResearchTimestamp(state.evaluationAt) &&
+      validResearchTimestamp(state.freshnessCutoff) &&
+      (state.upperCreatedAt === null || validResearchTimestamp(state.upperCreatedAt)) &&
+      (state.upperId === null || (typeof state.upperId === 'string' && state.upperId.length > 0 && state.upperId.length <= 160)) &&
+      (state.afterCreatedAt === null || validResearchTimestamp(state.afterCreatedAt)) &&
+      (state.afterId === null || (typeof state.afterId === 'string' && state.afterId.length > 0 && state.afterId.length <= 160)) &&
+      validCompletedWorkUnitKeysJson(JSON.stringify(state.completedCandidateKeys)) &&
+      Array.isArray(state.recentCommunityHistory) && state.recentCommunityHistory.length <= 10 &&
+      state.recentCommunityHistory.every(item => typeof item === 'string' && item.length > 0 && item.length <= 80) &&
+      Number.isFinite(state.maxAgeHours) && state.maxAgeHours > 0 && state.maxAgeHours <= 720 &&
+      state.promptVersion === INITIAL_DISCUSSION_PROMPT_VERSION &&
+      (state.nextEligibilityAt === null || validResearchTimestamp(state.nextEligibilityAt)) &&
+      Number.isSafeInteger(state.pageCount) && state.pageCount >= 0 &&
+      Number.isSafeInteger(state.scannedRows) && state.scannedRows >= 0 &&
+      Number.isSafeInteger(state.restartCount) && state.restartCount >= 0 &&
+      (state.retryAt === null || validResearchTimestamp(state.retryAt));
   } catch { return false; }
 }
 
