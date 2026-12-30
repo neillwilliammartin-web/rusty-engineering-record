@@ -252,6 +252,7 @@ export function createD1CommunityActionBudgetRepository(db) {
       return record;
     },
 
+    // Keep day, bucket and active status explicit so the existing composite index bounds each branch.
     async getCommunityActionBudgetSnapshot(now = new Date().toISOString()) {
       const milliseconds = Date.parse(now);
       if (!Number.isFinite(milliseconds)) throw new TypeError('now must be a valid timestamp');
