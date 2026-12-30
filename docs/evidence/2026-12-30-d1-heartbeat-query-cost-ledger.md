@@ -1,7 +1,7 @@
 # Rusty D1 query-cost and completeness ledger
 
-**Reviewed:** 2026-12-30T22:56:39.469Z UTC  
-**Exact candidate head:** `6b1b82954e414e8706acb01cf038ed2ca8c1fd92`  
+**Reviewed:** 2026-12-30T23:37:28.694Z UTC  
+**Exact candidate head:** `dc9c0f5683092227643312c36ab5cb9527f45017`  
 **Scope:** heartbeat repository SQL catalogue, research repository history windows, stale-action recovery and known source bounds.
 
 ## Heartbeat repository inventory
@@ -28,14 +28,14 @@ The heartbeat repository contains 57 SQL catalogue statements. The initial inven
 - Candidate-window overflow is counted before payload-status filtering, so 2,000 filtered output candidates cannot conceal a truncated source window.
 - If any lifetime blocker window or the fresh candidate window is incomplete, new thread reads/drafts/public-action jobs are held. Discovered candidate records can still be persisted.
 - The existing due-joined-conversation selector still takes a 2,000-record recent window before due filtering and returns at most 100. This can delay/starve older due conversations if the history grows beyond the window. It is a throughput limitation requiring durable keyset cursor paging; it is not silently claimed complete.
-- Profile B discussion-candidate selection still has its 24-record per-query cap before completed-work exclusion. Completed candidates can consume slots. Do not raise the cap; bounded resumable paging is the intended fix.
+- Profile B discussion-candidate selection keeps its 24-record per-query cap. Completed work-unit IDs are now excluded inside the source CTE before that cap, so completed rows no longer consume slots. The completed-key list is capped at 50; conservative planning allows up to 50 additional indexed candidate entries examined when those IDs match. Other ineligible rows (queued/terminal/cooldown/future retry) still consume source slots; bounded resumable candidate paging remains the intended fix. Do not raise 24.
 
 ## Free-plan usage controls
 
 - Provider hard limits remain 5m rows read and 100k rows written/day.
 - Working ceilings remain 3.75m reads and 75k writes (25% reserve).
 - Fresh Insights snapshots without provider completeness watermark are explicitly estimated, not verified. The estimate includes a 30-minute tail horizon and 2x historical/current-day rate allowance. Missing/stale/regressed/inconsistent snapshots remain blocked.
-- No new D1 table or migration was introduced by the estimate or history-overflow guard.
+- Candidate migration 0010 adds the conversation cursor and history-generation triggers; it is not applied to production. The D1 estimate itself still uses the existing snapshot record and adds no migration.
 
 ## Production evidence and boundaries
 
@@ -51,3 +51,9 @@ The heartbeat repository contains 57 SQL catalogue statements. The initial inven
 - Full offline suite 2,789 passed, zero failed. Five production/isolated Worker dry-runs completed; the candidate artifact was produced. Offline CPU profiling generated 46 isolated Node/V8 profiles and remains diagnostic only.
 - The discussion-history correction preserves lifetime joined/muted blockers and applies the 72-hour cutoff only to unjoined candidates. The regression for old joined/muted blockers and stale candidates passed.
 - PR #1611 remains draft/open/mergeable/unmerged. No production deployment, D1 write/migration, Workflow dispatch or public Moltbook action was performed.
+
+
+## Profile B completed-candidate source-window correction — 2026-12-30T23:37:28.694Z UTC
+
+- Moving completed IDs into the source CTE keeps the returned source page capped at 24 while allowing the indexed scan to step past completed rows. Maximum completed-key list size is 50; plan for at most 50 extra index entries examined when all keys are present in the scanned range.
+- This is a conservative query-planning allowance only. No production measurement of the additional rows read was made. The 24-record limit remains unchanged.

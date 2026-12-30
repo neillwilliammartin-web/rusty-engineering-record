@@ -26,3 +26,10 @@ The prior exact-head source run at `337eaa772299f40861f7852fb347951560b0643f` pa
 ## Exact-head validation — 2026-12-30T23:31:46.311Z UTC
 
 At candidate head `cd4c8428d1b424cfaed23368fb93970490248c74`, all six workflows passed. Full offline suite: 2,798/2,798; targeted research/coordinator regressions: 196/196. The due-time, unrelated-history, mutation-restart and claim-fencing cursor tests all passed. Production build dry-run and reproducibility checks passed. This is offline candidate validation only; migration 0010 remains unapplied in production, and no production CPU or public-action acceptance is claimed.
+
+
+## Profile B completed-candidate source-window correction — 2026-12-30T23:37:28.694Z UTC
+
+At candidate head `dc9c0f5683092227643312c36ab5cb9527f45017`, completed discussion-candidate work-unit IDs are excluded inside the CTE before its unchanged 24-row limit. Regression inserts 24 completed candidates followed by one older eligible candidate and confirms the eligible candidate is selected. The completed-key array is capped at 50; conservative D1 planning allows for up to 50 additional indexed entries examined. Other ineligible rows can still occupy the window and require a separate resumable candidate scan.
+
+All six exact-head workflows passed; full offline suite 2,799/2,799, targeted research/coordinator tests 196/196. No production D1 operation or public Moltbook action was performed.

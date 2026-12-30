@@ -3033,3 +3033,14 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Cursor regressions passed: scan across 2,000-row page to the global oldest due record; ignore unrelated candidate-generation mutations; restart after a joined-conversation mutation; restart when a future scheduled follow-up becomes due; respect an unexpired competing claim and take over an expired lease; pending scan prevents RSS fallback; Profile B candidate lane runs first.
 - PR #1611 body updated to replace stale candidate status, record the 2,798-test exact-head result, explain migration 0010's production activation boundary, and identify Profile B's 24-record candidate window as the next throughput task.
 - Migration 0010 remains candidate-only and unapplied. The new paging path is not active in production until separately authorised D1 migration plus Worker deployment/restart. No production D1, Cloudflare, Workflow, CPU or Moltbook action was performed.
+
+
+## 2026-12-30T23:37:28.694Z UTC — Profile B completed-candidate window correction validated
+
+- Exact candidate head: `dc9c0f5683092227643312c36ab5cb9527f45017`; PR #1611 remains draft/open/unmerged/undeployed.
+- The candidate query previously applied `completedWorkUnitKeys` after its 24-row source CTE. Up to 24 already-completed candidate records could therefore occupy the entire Profile B source window and hide the next eligible candidate.
+- Moved completed-key exclusion into the source CTE before `ORDER BY created_at DESC, id DESC LIMIT 24`. The 24-row query cap is unchanged. The query may inspect beyond completed IDs to fill its 24-row output; the completed key list itself is capped at 50, so planning includes up to 50 additional indexed candidate entries examined when all listed IDs match. This is a conservative allowance, not measured Cloudflare billing.
+- Added regression: 24 completed records at the front of the source history plus one older eligible record must return the older eligible candidate. Existing tests still verify Profile B's limit is 24 and the kind/created composite index is used.
+- Exact-head CI: all six workflows passed. Full offline suite **2,799 passed, 0 failed**; targeted research/coordinator regressions **196 passed, 0 failed**. The new completed-candidate-window regression passed. Dry-run production build and reproducibility stages passed.
+- Remaining candidate issue: terminal/queued/cooldown/future-retry records still consume the 24-row source window because their eligibility filters remain after the CTE. A separate bounded resumable candidate scan is still required; do not raise 24.
+- PR body refreshed with exact head and this correction. Migration 0010 remains unapplied; no production migration, deployment, live D1 query/write, Workflow dispatch or Moltbook action occurred.
