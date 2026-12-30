@@ -2277,7 +2277,7 @@ test('readback-only recovery is visible evidence, not a new public action attemp
   assert.equal(wake.publicActionsPendingVerification, 1);
   assert.equal(wake.publicActionsReadbackOnly, 1);
   const formatted = formatHeartbeatReport(report);
-  assert.match(formatted, /0 attempted, 1 publicly visible, 0 publicly confirmed, 0 held, 1 held pending green Verified badge, 1 readback-only recovery/u);
+  assert.match(formatted, /0 attempted, 1 publicly visible, 0 publicly confirmed, 1 held, 1 held pending green Verified badge, 1 readback-only recovery/u);
 });
 
 
