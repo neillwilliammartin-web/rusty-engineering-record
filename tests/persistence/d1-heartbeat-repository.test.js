@@ -5345,3 +5345,50 @@ test('usage reservation insert catalogue admits bounded chain and guard variants
   assert.equal(providerPrepareCalls, 12,
     'an invalid usage chain must be rejected before provider prepare');
 });
+
+
+test('heartbeat event bulk insert rejects malformed JSON, IDs, timestamps and payload identity before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const at = '2026-12-30T19:00:00.000Z';
+  const makeEvent = (id = 'event-1', heartbeatId = 'heartbeat-1', eventAt = at) => ({
+    id, heartbeatId, at: eventAt,
+    payloadJson: JSON.stringify({ id, heartbeatId, at: eventAt, type: 'test' })
+  });
+  const valid = JSON.stringify([makeEvent()]);
+  const invalidId = JSON.stringify([makeEvent('bad' + String.fromCharCode(0) + 'id')]);
+  const invalidTimestamp = JSON.stringify([makeEvent('event-1', 'heartbeat-1', 'not-a-time')]);
+  const mismatchedPayload = JSON.stringify([{
+    ...makeEvent(),
+    payloadJson: JSON.stringify({ id: 'wrong-id', heartbeatId: 'heartbeat-1', at, type: 'test' })
+  }]);
+  const tooMany = JSON.stringify(Array.from({ length: 19 }, (_, index) => makeEvent(`event-${index}`)));
+
+  const invalidAttempts = [
+    ['malformed JSON', () => metered.prepareAdmitted('heartbeat-events-bulk-insert', 'not-json')],
+    ['NUL event ID', () => metered.prepareAdmitted('heartbeat-events-bulk-insert', invalidId)],
+    ['invalid timestamp', () => metered.prepareAdmitted('heartbeat-events-bulk-insert', invalidTimestamp)],
+    ['payload identity mismatch', () => metered.prepareAdmitted('heartbeat-events-bulk-insert', mismatchedPayload)],
+    ['event batch over 18', () => metered.prepareAdmitted('heartbeat-events-bulk-insert', tooMany)]
+  ];
+  for (const [label, attempt] of invalidAttempts) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:heartbeat-events-bulk-insert/u, label);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid heartbeat event batches must be rejected before provider prepare');
+
+  await metered.prepareAdmitted('heartbeat-events-bulk-insert', valid).run();
+  assert.equal(providerPrepareCalls, 1,
+    'the valid heartbeat event batch should prepare exactly once');
+});
