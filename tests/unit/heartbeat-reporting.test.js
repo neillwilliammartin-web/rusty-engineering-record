@@ -2021,7 +2021,8 @@ test('notification replies require the green badge before they are confirmed', (
   assert.equal(report.scheduledWakes[0].publicActionsHeld, 2,
     'both the badge-pending reply and the reply without exact listing remain held');
   assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 1);
-  assert.equal(report.heldPublicActions.length, 0);
+  assert.equal(report.heldPublicActions.length, 1,
+    'the unlisted reply remains held; the visible badge-pending reply is shown in the separate quarantine list');
 });
 
 
