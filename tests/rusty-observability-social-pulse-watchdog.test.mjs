@@ -48,12 +48,6 @@ const row = (id, heartbeatId = HEARTBEAT_ID, at = EVENT_MS, interactions = [], s
       socialPulse: {
         status: 'checked',
         interactions: interactions.length,
-        repeatActors: 0,
-        repeatedDisplayNamesUnverified: 0,
-        newFollowers: 0,
-        pendingCount: 0,
-        unclassifiedNotificationsHeld: 0,
-        unclassifiedNotificationTypes: [],
         recentInteractions: interactions,
         recentInteractionsOmitted: 0,
         ...summary
