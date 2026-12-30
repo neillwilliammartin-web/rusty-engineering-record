@@ -151,7 +151,7 @@ test('scheduled runtime recognises nested D1 daily read exhaustion before heartb
 
 test('scheduled runtime checks and records the notification inbox once on each Cron wake', async () => {
   const db = createD1();
-  const clock = createFakeClock('2026-12-11T03:15:05.000Z');
+  const clock = createFakeClock('2026-12-11T03:10:05.000Z');
   const scans = [];
   const runtime = createD1HeartbeatRuntime({
     db,
@@ -185,7 +185,7 @@ test('scheduled runtime checks and records the notification inbox once on each C
     }
   });
 
-  const firstSlot = '2026-12-11T03:15:00.000Z';
+  const firstSlot = '2026-12-11T03:10:00.000Z';
   const first = await runtime.runScheduledStep({
     runId: 'scheduled-inbox-a',
     scheduledTime: Date.parse(firstSlot)
@@ -224,7 +224,7 @@ test('scheduled runtime checks and records the notification inbox once on each C
   assert.equal(firstInboxEvent.details.notificationDraftPacingAvailable, true);
 
   clock.advanceBy(30 * 60_000);
-  const secondSlot = '2026-12-11T03:45:00.000Z';
+  const secondSlot = '2026-12-11T03:40:00.000Z';
   const second = await runtime.runScheduledStep({
     runId: 'scheduled-inbox-b',
     scheduledTime: Date.parse(secondSlot)
@@ -4004,8 +4004,8 @@ test('an official heartbeat may complete when no suitable comment exists', async
   const result = await runtime.run({
     runId: 'comment-required-runtime',
     logicalHeartbeatId: 'rusty-online-20261211031500000',
-    scheduledSlot: '2026-12-11T03:15:00.000Z',
-    wakeSlot: '2026-12-11T03:15:00.000Z',
+    scheduledSlot: '2026-12-11T03:10:00.000Z',
+    wakeSlot: '2026-12-11T03:10:00.000Z',
     workProfile: 'a',
   });
   assert.equal(result.heartbeatReport.status, 'completed');
