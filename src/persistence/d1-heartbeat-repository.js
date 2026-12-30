@@ -2187,7 +2187,6 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if(!Object.hasOwn(limits,bucket)) throw new TypeError(`unknown resource bucket: ${bucket}`);
       if(!Number.isFinite(estimate)||estimate<=0) throw new TypeError('estimate must be positive');
       const owner=text(jobId,'jobId'), timestamp=iso(at??now(),'now'), day=timestamp.slice(0,10);
-      await assertDailyUsageReservationWindow(day);
       const chain=[]; for(let current=bucket;current!==null;current=limits[current].parent) chain.push(current);
       // All daily JSON-ledger aggregates expand at most three chain entries
       // per reservation. Refuse a deeper future hierarchy rather than silently
