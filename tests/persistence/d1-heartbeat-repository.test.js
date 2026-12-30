@@ -5224,3 +5224,70 @@ test('heartbeat event batch insert SQL admits only valid one-to-eighteen event g
   assert.equal(providerPrepareCalls, 2,
     'valid one-row and maximum-size event batches should each prepare exactly once');
 });
+
+
+test('due-job selector query variants reject invalid bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const at = '2026-12-30T19:00:00.000Z';
+  const common = [
+    ...READBACK_RECOVERY_HELD_JOB_REASONS,
+    at, at, at, at, at,
+    ...RECOVERABLE_HELD_JOB_REASONS
+  ];
+  const fresh = [...common, 200];
+  const priorityRecovery = [...common, 2, 200];
+
+  const invalidAttempts = [
+    ['fresh query readback reason', () => metered.prepareAdmitted(
+      'heartbeat-due-jobs-fresh-read',
+      ...fresh.map((value,index) => index === 0 ? 'unknown-readback-reason' : value)
+    )],
+    ['fresh query timestamp', () => metered.prepareAdmitted(
+      'heartbeat-due-jobs-fresh-read',
+      ...fresh.map((value,index) => index === READBACK_RECOVERY_HELD_JOB_REASONS.length ? 'not-a-time' : value)
+    )],
+    ['fresh query recovery reason', () => metered.prepareAdmitted(
+      'heartbeat-due-jobs-fresh-read',
+      ...fresh.map((value,index) => index === READBACK_RECOVERY_HELD_JOB_REASONS.length + 5 ? 'unknown-recovery-reason' : value)
+    )],
+    ['fresh query limit', () => metered.prepareAdmitted(
+      'heartbeat-due-jobs-fresh-read', ...common, 0
+    )],
+    ['recovery query limit', () => metered.prepareAdmitted(
+      'heartbeat-due-jobs-recovery-read', ...common, 501
+    )],
+    ['priority recovery boundary', () => metered.prepareAdmitted(
+      'heartbeat-due-jobs-higher-priority-recovery-read',
+      ...common, 1, 200
+    )],
+    ['priority recovery limit', () => metered.prepareAdmitted(
+      'heartbeat-due-jobs-higher-priority-recovery-read',
+      ...common, 2, 501
+    )]
+  ];
+  for (const [label, attempt] of invalidAttempts) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u, label);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid due-job selector bindings must be rejected before provider prepare');
+
+  await metered.prepareAdmitted('heartbeat-due-jobs-fresh-read', ...fresh).all();
+  await metered.prepareAdmitted('heartbeat-due-jobs-recovery-read', ...fresh).all();
+  await metered.prepareAdmitted(
+    'heartbeat-due-jobs-higher-priority-recovery-read', ...priorityRecovery
+  ).all();
+  assert.equal(providerPrepareCalls, 3,
+    'all three valid due-job selector shapes should prepare exactly once');
+});
