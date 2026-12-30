@@ -15,6 +15,8 @@ function snapshot(overrides = {}) {
   return {
     version: 1,
     status: 'complete',
+    completenessStatus: 'verified',
+    completenessWatermark: overrides.completenessWatermark ?? overrides.queryWindow?.to ?? '2026-12-30T01:00:00.000Z',
     dayUtc: '2026-12-30',
     retrievedAt: '2026-12-30T01:00:00.000Z',
     queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T01:00:00.000Z' },
@@ -49,6 +51,28 @@ test('D1 governor rejects missing, stale, regressed or incomplete account snapsh
   assert.throws(() => validateD1AccountUsageSnapshot(snapshot({ otherDbRowsRead: 2 }), {
     dayUtc: '2026-12-30', now: '2026-12-30T01:00:00.000Z'
   }));
+});
+
+test('D1 governor requires an explicit provider watermark covering the full account snapshot window', () => {
+  const options = { dayUtc: '2026-12-30', now: '2026-12-30T01:00:00.000Z' };
+  assert.throws(
+    () => validateD1AccountUsageSnapshot(snapshot({
+      completenessStatus: undefined,
+      completenessWatermark: undefined
+    }), options),
+    error => error.code === 'd1-account-usage-snapshot-unavailable'
+  );
+  assert.throws(
+    () => validateD1AccountUsageSnapshot(snapshot({ completenessStatus: 'unverified' }), options),
+    error => error.code === 'd1-account-usage-snapshot-unavailable'
+  );
+  assert.throws(
+    () => validateD1AccountUsageSnapshot(snapshot({
+      completenessWatermark: '2026-12-30T00:59:59.999Z'
+    }), options),
+    error => error.code === 'd1-account-usage-snapshot-unavailable'
+  );
+  assert.doesNotThrow(() => validateD1AccountUsageSnapshot(snapshot(), options));
 });
 
 test('D1 governor budgets all databases, local primary usage, poller overhead and 25 percent reserve', () => {
