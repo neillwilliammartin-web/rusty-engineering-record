@@ -17,7 +17,7 @@ The existing release verifier has a separate operational working ceiling of 3,75
 - Phase 1 metering is implemented in PR #1587 and measures Worker-bound D1 statements, including reads/writes and unknown metadata. Durable Workflow step results carry versioned summaries; replay reuses the stored summary and aggregates once.
 - The runtime meter sees only the Worker-bound database rusty-balls-v1-live (7d3e71bd-77c5-4840-9e72-f38686a900b6).
 - The account-wide verifier requires and counts a second database beef045c-1d5a-416d-b76b-0468a1065167.
-- Repository config inventory finds that second database only in wrangler.isolated-runtime.jsonc; Source CI uses it for a local dry-run, and its isolated deployment workflow is disabled. Live and staging configs bind only the primary database. This does not prove no other account Worker/script can access the second database; account-wide Insights totals must remain authoritative.
+- The repository-only source/config inventory is recorded in [2026-12-30-account-d1-source-consumer-inventory.md](../evidence/2026-12-30-account-d1-source-consumer-inventory.md). The second database appears only in wrangler.isolated-runtime.jsonc; its deployment workflow is permanently disabled. The active offline validation uses wrangler.isolated-test.jsonc, which has no D1/KV/AI/R2/DO/Cron binding. Live and staging configs bind only the primary database. This still does not prove no other account Worker/script, API token or direct API/console consumer can access either database; account-wide usage totals and a complete account inventory remain required.
 - Historical account evidence from 2026-12-08 showed 2,611 account-wide rows read and 868 written, including 141 reads and 47 writes outside the Worker-bound database. This is partial-day historical evidence, not a current baseline or safe fixed reserve.
 - No current account-wide usage was fetched because live Cloudflare calls are not authorised for engineering/diagnostics. Do not infer the second database is idle from repository configuration alone.
 
@@ -38,7 +38,9 @@ The existing release verifier has a separate operational working ceiling of 3,75
 
 ### A. One durable reservation ledger
 
-Use one existing Rusty-controlled D1 database as the coordination ledger, subject to a later binding and ownership audit. Store daily counters and reservation rows with a unique idempotency key. Use a single D1 batch/transaction for reserve-or-read-existing so concurrent A/B calls cannot both claim the same budget.
+The repository already has `rusty_usage_reservations` (migration 0003) with `id` primary key, `bucket`, `chain_json`, `estimate`, `actual`, `job_id`, `day_utc`, `status` and indexes on `(day_utc,bucket,status)` and `(day_utc,status)`. This may support a D1 reservation ledger without a new table/migration, but do not repurpose it until offline tests prove deterministic idempotency, atomic concurrency control, and no collision with existing AI/community buckets.
+
+Use one existing Rusty-controlled D1 database as the coordination ledger, subject to a later binding and ownership audit. Store daily counters and reservation rows with a unique deterministic idempotency key. Use a single D1 batch/transaction for reserve-or-read-existing so concurrent A/B calls cannot both claim the same budget.
 
 A reservation contains UTC day and heartbeat/step identity; per-database read/write allowance; estimated maximum, actual measured usage and unknown state; pending / settled / unknown / reconciled state; creation/update timestamps and schema version.
 
