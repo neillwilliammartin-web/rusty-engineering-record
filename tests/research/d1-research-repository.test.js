@@ -824,3 +824,68 @@ test('learning history read retains the deployed observed-at index and stable or
   const plan = await captured.explain(query);
   assert.match(plan, /idx_rusty_learning_observed/u);
 });
+
+
+test('research learning record save admission rejects unsafe bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  let providerRunCalls = 0;
+  const sql = 'INSERT INTO rusty_learning_records (id, post_id, observed_at, score, payload_json) VALUES (?, ?, ?, ?, ?)';
+  const db = {
+    prepare(statement) {
+      providerPrepareCalls += 1;
+      assert.equal(statement, sql);
+      return {
+        bind() {
+          return { async run() { providerRunCalls += 1; return { meta: { changes: 1 } }; } };
+        }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(
+    db, createD1UsageMeter(),
+    { queryCatalogue: createD1QueryCatalogue(createD1ResearchQueryCatalogueEntries()) }
+  );
+  const record = {
+    id: 'learning:one',
+    postId: 'post-one',
+    observedAt: '2026-12-30T14:00:00.000Z',
+    score: 0.75
+  };
+  const payload = JSON.stringify(record);
+  const invalid = [
+    ['', record.postId, record.observedAt, record.score, payload],
+    [record.id, 'bad\u0000post', record.observedAt, record.score, payload],
+    [record.id, record.postId, 'not-a-date', record.score, payload],
+    [record.id, record.postId, record.observedAt, NaN, payload],
+    [record.id, record.postId, record.observedAt, record.score, JSON.stringify({ ...record, id: 'other' })],
+    [record.id, record.postId, record.observedAt, record.score, '{']
+  ];
+  for (const values of invalid) {
+    assert.throws(
+      () => metered.prepareAdmitted('research-learning-record-save', ...values),
+      /bindings-not-admitted/u
+    );
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid learning record bindings must be rejected before provider prepare');
+  await metered.prepareAdmitted('research-learning-record-save',
+    record.id, record.postId, record.observedAt, record.score, payload
+  ).run();
+  assert.equal(providerPrepareCalls, 1);
+  assert.equal(providerRunCalls, 1);
+});
+
+test('research learning record save uses the admitted INSERT and preserves saved record', async () => {
+  const db = createD1();
+  const repository = createD1ResearchRepository(db);
+  const record = {
+    id: 'learning:integration-one',
+    postId: 'post-integration-one',
+    observedAt: '2026-12-30T14:00:00.000Z',
+    score: 0.8,
+    note: 'bounded admission integration'
+  };
+  assert.equal(await repository.saveLearningRecord(record), record);
+  const rows = await repository.listLearningRecords({ limit: 10 });
+  assert.deepEqual(rows, [record]);
+});
