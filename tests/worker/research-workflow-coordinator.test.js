@@ -333,6 +333,7 @@ test('coordinator yields while a resumable conversation scan is pending and does
 
 test('Profile B does not scan joined conversations while a fresh candidate is available', async () => {
   let scans = 0;
+  let candidateCompleted = false;
   let observedUnit = null;
   const candidate = {
     id: 'discussion-candidate:priority', kind: 'discussion-candidate',
@@ -340,6 +341,7 @@ test('Profile B does not scan joined conversations while a fresh candidate is av
   };
   const repository = {
     async scanJoinedConversationWorkUnit() {
+      assert.equal(candidateCompleted, true, 'conversation paging must wait until the fresh candidate has been processed');
       scans += 1;
       return { status: 'pending', conversation: null };
     },
@@ -355,6 +357,7 @@ test('Profile B does not scan joined conversations while a fresh candidate is av
     repository,
     result: async input => {
       observedUnit = input.workUnit;
+      candidateCompleted = true;
       return { workUnit: { ...input.workUnit, completed: true }, subrequestBudgetSnapshot: input.subrequestBudgetSnapshot };
     }
   });
@@ -362,7 +365,7 @@ test('Profile B does not scan joined conversations while a fresh candidate is av
     envelope: envelope({ workProfile: 'b' }), env: {}, now, runtimeFactory: fake.factory
   });
   assert.deepEqual(observedUnit, { kind: 'discussion-candidate', recordId: candidate.id });
-  assert.equal(scans, 0, 'the 2,000-row conversation page is deferred behind the protected candidate lane');
+  assert.equal(scans, 1, 'the conversation scan starts only after the protected candidate has completed');
 });
 
 test('Profile B refreshes the consumed thread-read budget before selecting a due RSS feed', async () => {
