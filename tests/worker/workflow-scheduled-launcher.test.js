@@ -84,7 +84,7 @@ test('Workflow-required Cron path exercises the production-default D1 preflight 
     RUSTY_RESEARCH_WORKFLOW: {
       async create({ id, params }) {
         order.push('workflow-create');
-        assert.equal(id, 'rusty-online-20261223091500000');
+        assert.equal(id, 'rusty-online-20261223091000000');
         assert.equal(params.workProfile, 'a');
         return { id };
       },
