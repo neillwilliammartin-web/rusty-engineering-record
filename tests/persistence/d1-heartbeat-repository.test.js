@@ -33,6 +33,9 @@ function sqliteD1() {
       ON rusty_runtime_records(record_type, created_at ASC, record_id ASC)
       WHERE record_type='action_submission'
         AND state IN ('prepared','started','receipt-saved');
+    CREATE INDEX IF NOT EXISTS idx_rusty_community_active_day_bucket_status
+      ON rusty_community_action_reservations(day_utc,bucket,status)
+      WHERE status IN ('settled','pending','uncertain');
   `);
   return {
     database,
@@ -1708,6 +1711,56 @@ test('community action budgets remain separate from notification and ordinary us
   });
   assert.equal(blocked.ok, false);
   assert.equal((await repository.getBudgetSnapshot('notificationReplies', '2026-12-07T12:00:00.000Z')).used, 0);
+});
+
+test('community budget snapshots use the active-only index and ignore released history', async () => {
+  const f = fixture();
+  await f.repository.reserveCommunityAction({
+    idempotencyKey: 'community-released-follow:community:follow',
+    actionType: 'follow-agent',
+    now: '2026-12-07T12:00:00.000Z'
+  });
+  await f.repository.releaseCommunityAction('community-released-follow:community:follow', {
+    now: '2026-12-07T12:01:00.000Z', verifiedNotVisible: true
+  });
+  await f.repository.reserveCommunityAction({
+    idempotencyKey: 'community-active-follow:community:follow',
+    actionType: 'follow-agent',
+    now: '2026-12-07T12:02:00.000Z'
+  });
+
+  let snapshotSql = null;
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    const statement = originalPrepare(sql);
+    if (sql.includes('FROM rusty_community_action_reservations WHERE day_utc = ?')) snapshotSql = sql;
+    return statement;
+  };
+  const snapshot = await f.repository.getCommunityActionBudgetSnapshot('2026-12-07T12:03:00.000Z');
+  assert.equal(snapshot.buckets.follow.used, 0);
+  assert.equal(snapshot.buckets.follow.pending, 1);
+  assert.equal(snapshot.buckets.follow.uncertain, 0);
+  assert.ok(snapshotSql);
+  const plan = f.database.prepare(`EXPLAIN QUERY PLAN ${snapshotSql}`).all('2026-12-07');
+  assert.ok(plan.some(row => row.detail.includes('idx_rusty_community_active_day_bucket_status')),
+    plan.map(row => row.detail).join('\\n'));
+});
+
+test('shared comment snapshot restricts community rows to the active-only index', async () => {
+  const f = fixture();
+  let snapshotSql = null;
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    const statement = originalPrepare(sql);
+    if (sql.includes("FROM rusty_community_action_reservations AS c")) snapshotSql = sql;
+    return statement;
+  };
+  await f.repository.getSharedCommentReplyBudgetSnapshot('2026-12-07T12:00:00.000Z');
+  assert.ok(snapshotSql);
+  assert.match(snapshotSql, /c\.status IN \('settled','pending','uncertain'\)/u);
+  const plan = f.database.prepare(`EXPLAIN QUERY PLAN ${snapshotSql}`).all('2026-12-07', '2026-12-07');
+  assert.ok(plan.some(row => row.detail.includes('idx_rusty_community_active_day_bucket_status')),
+    plan.map(row => row.detail).join('\\n'));
 });
 
 test('post slots, notifications and acknowledgement survive restart', async () => {
