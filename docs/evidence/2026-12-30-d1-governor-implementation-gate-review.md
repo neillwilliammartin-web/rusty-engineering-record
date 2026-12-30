@@ -578,7 +578,7 @@ The offline benchmark ran 250 warm-up calls followed by 2,000 fake-D1 launches, 
 | Controller + Workflow launch (preflight disabled) | 0.0049 ms | 5.06 µs | 18.55 µs |
 | Production-default path (controller + fake-D1 preflight + stub Workflow create) | 0.0073 ms | 7.68 µs | 25.80 µs |
 
-The CPU p95 is explicitly the p95 of 100 batch-average process-CPU samples to limit timer overhead; it is not presented as individual-call CPU p95 or Cloudflare Worker CPU. Wall p95 is measured per launch. These are offline Node diagnostics only and do not replace natural production telemetry or the owner-approved below-11-ms Cloudflare acceptance rule.
+The CPU p95 is explicitly the p95 of 100 batch-average process-CPU samples to limit timer overhead; it is not presented as individual-call CPU p95 or Cloudflare Worker CPU. Wall p95 is measured per launch. These are offline Node diagnostics only and do not replace natural production telemetry. The benchmark commit temporarily used an 11-ms gate; the current candidate gate remains strictly below 10 ms under the latest confirmed project instruction.
 
 
 ## 2026-12-30T04:34:00Z UTC — reconcile CPU gate to latest owner decision
@@ -586,3 +586,8 @@ The CPU p95 is explicitly the p95 of 100 batch-average process-CPU samples to li
 The release acceptance rule is strictly below 11 ms for measured Cron p95/max and direct Workflow-step p95/max. The configured Cloudflare Free Worker CPU override remains 10 ms. The earlier below-10-ms measured acceptance note was superseded by the owner's 2026-12-29 decision; p95 below 5 ms is not required. If no natural post-activation CPU samples exist, evidence is marked PENDING and does not by itself block an otherwise-safe repair-forward release.
 
 Restored the 11 ms acceptance constants and messages, and added a regression test. No production Worker experiment was run.
+
+
+## 2026-12-30T04:34:30Z UTC — resolve conflicting CPU-threshold note
+
+A later branch commit temporarily restored an 11-ms acceptance value, but the available saved project decision remains strictly below 10 ms, and the recent-context review found no confirmed owner approval to relax it to 11 ms. The 11-ms benchmark note is therefore retained only as historical state, not as the release rule. The current verifier, Cron p95/max gate, Workflow-step p95/max gate, workflow messages and regression tests all enforce strictly below 10 ms. The previous below-5-ms p95 target remains retired in the saved project instruction.
