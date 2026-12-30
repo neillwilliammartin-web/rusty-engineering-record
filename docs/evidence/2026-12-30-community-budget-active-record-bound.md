@@ -76,3 +76,8 @@ Test-only commit: `03d309399f17b9e9637cdb85126dfcc5b744f56b`. Exact-head source 
 ## Final correction — 2026-12-30T05:55:12Z UTC
 
 This supersedes the earlier statements in this document that required an active-only partial index or treated migration 0013 as a release prerequisite. The Worker now splits follow and ordinary-comment snapshots into separate branches with exact `day_utc`, `bucket` and active `status` predicates. Offline EXPLAIN confirms the already-applied `idx_rusty_community_budget_day_bucket_status` is used for both branches and the ordinary-comment reservation INSERT, including after the optional partial index is dropped. A 10,000-released-row fixture confirms released history is not scanned. Migration 0013 has been removed from draft PR #1633; that PR now contains only the separate research/learning ordering migration 0012. No community migration is required for this Worker candidate.
+
+
+## Full-suite regression correction — 2026-12-30T06:00:27Z UTC
+
+The first full offline suite after removing the optional partial-index dependency passed 2,685/2,686 tests. The only failure was the new EXPLAIN assertion counting exact `USING INDEX` text; the preceding assertion already confirmed the existing composite index name was present, but the count regex did not allow SQLite's `USING COVERING INDEX` wording. Updated the assertion to allow the optional `COVERING` keyword. No production SQL change was made for this test-only correction. Exact-head full-suite rerun is required.
