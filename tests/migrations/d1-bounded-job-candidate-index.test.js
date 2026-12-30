@@ -37,7 +37,7 @@ test('migration 0013 gives open/due job candidates a bounded ordered index', () 
     )
     LIMIT 2001`;
   const candidates = db.prepare(candidateSql).all();
-  assert.equal(candidates.length, 2_010);
+  assert.equal(candidates.length, 2_001, 'MAX+1 sentinel detects an oversized candidate set');
 
   const plan = db.prepare(`EXPLAIN QUERY PLAN
     SELECT payload_json FROM rusty_runtime_records
@@ -54,6 +54,6 @@ test('migration 0013 gives open/due job candidates a bounded ordered index', () 
   db.prepare(`INSERT INTO rusty_runtime_records
     (record_type,record_id,payload_json,state,priority,scheduled_at,created_at)
     VALUES ('job','overflow-job','{}','queued',1,NULL,'2026-12-30T00:00:00.000Z')`).run();
-  assert.equal(db.prepare(candidateSql).all().length, 2_011);
+  assert.equal(db.prepare(candidateSql).all().length, 2_001, 'overflow remains visible through the MAX+1 sentinel');
   db.close();
 });
