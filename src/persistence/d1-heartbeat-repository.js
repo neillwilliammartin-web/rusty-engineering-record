@@ -132,6 +132,22 @@ const HEARTBEAT_RECENT_PUBLIC_COMMENTS_READ_SQL = `WITH recent_intents AS (
         LIMIT ?`;
 const HEARTBEAT_NOTIFICATION_DRAFT_PACING_RELEASE_SQL = "DELETE FROM rusty_runtime_records WHERE record_type=? AND record_id=? AND json_extract(payload_json, '$.lastDraftAt')=?";
 const HEARTBEAT_NOTIFICATION_COMMENT_PAGE_STATE_DELETE_SQL = "DELETE FROM rusty_runtime_records WHERE record_type=? AND record_id=?";
+const HEARTBEAT_LINK_NOTIFICATION_REPLY_JOB_SQL = `UPDATE rusty_runtime_records SET payload_json=?,state='pending',updated_at=?
+        WHERE record_type='notification' AND record_id=?
+          AND json_extract(payload_json,'$.acknowledgedAt') IS NULL
+          AND json_extract(payload_json,'$.retiredAt') IS NULL
+          AND json_extract(payload_json,'$.expiredAt') IS NULL
+          AND (json_extract(payload_json,'$.replyJobId') IS NULL OR json_extract(payload_json,'$.replyJobId')=?)`;
+const HEARTBEAT_RETIRE_NOTIFICATION_SQL = `UPDATE rusty_runtime_records SET payload_json=?,state='retired',updated_at=?
+        WHERE record_type='notification' AND record_id=?
+          AND state='pending'
+          AND json_extract(payload_json,'$.acknowledgedAt') IS NULL
+          AND json_extract(payload_json,'$.replyJobId') IS NULL
+          AND json_extract(payload_json,'$.expiredAt') IS NULL
+          AND json_extract(payload_json,'$.retiredAt') IS NULL`;
+const HEARTBEAT_ACKNOWLEDGE_NOTIFICATION_SQL = `UPDATE rusty_runtime_records SET payload_json=?,state='acknowledged',updated_at=?
+        WHERE record_type='notification' AND record_id=?
+        AND json_extract(payload_json,'$.acknowledgedAt') IS NULL`;
 const HEARTBEAT_RUNTIME_RECORD_INSERT_SQL = `INSERT INTO rusty_runtime_records
        (record_type,record_id,idempotency_key,parent_id,secondary_key,tertiary_key,attempt_number,
         state,priority,scheduled_at,next_attempt_at,day_utc,bucket,amount,created_at,updated_at,payload_json)
@@ -527,6 +543,15 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
     { id: 'heartbeat-notification-comment-page-state-delete-write', sql: HEARTBEAT_NOTIFICATION_COMMENT_PAGE_STATE_DELETE_SQL,
       validateBindings: values => values.length === 2 && values[0] === 'notification_comment_page_cursor' &&
         validRuntimeRecordId(values[1]) },
+    { id: 'heartbeat-link-notification-reply-job-write', sql: HEARTBEAT_LINK_NOTIFICATION_REPLY_JOB_SQL,
+      validateBindings: values => values.length === 4 && validCheckpointPayload(values[0]) &&
+        validTimestamp(values[1]) && validRuntimeRecordId(values[2]) && validRuntimeRecordId(values[3]) },
+    { id: 'heartbeat-retire-notification-write', sql: HEARTBEAT_RETIRE_NOTIFICATION_SQL,
+      validateBindings: values => values.length === 3 && validCheckpointPayload(values[0]) &&
+        validTimestamp(values[1]) && validRuntimeRecordId(values[2]) },
+    { id: 'heartbeat-acknowledge-notification-write', sql: HEARTBEAT_ACKNOWLEDGE_NOTIFICATION_SQL,
+      validateBindings: values => values.length === 3 && validCheckpointPayload(values[0]) &&
+        validTimestamp(values[1]) && validRuntimeRecordId(values[2]) },
     { id: 'heartbeat-runtime-record-by-type-id-read', sql: HEARTBEAT_RUNTIME_RECORD_BY_TYPE_ID_READ_SQL,
       validateBindings: values => values.length === 2 && RUNTIME_RECORD_TYPES.has(values[0]) && validRuntimeRecordId(values[1]) },
     { id: 'heartbeat-runtime-record-insert', sql: HEARTBEAT_RUNTIME_RECORD_INSERT_SQL,
@@ -2247,13 +2272,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (notification.replyJobId === reply) return clone(notification);
       if (notification.replyJobId) throw new Error('notification already linked to a different reply');
       const updated = { ...notification, replyJobId: reply };
-      const result = await run(`UPDATE rusty_runtime_records SET payload_json=?,state='pending',updated_at=?
-        WHERE record_type='notification' AND record_id=?
-          AND json_extract(payload_json,'$.acknowledgedAt') IS NULL
-          AND json_extract(payload_json,'$.retiredAt') IS NULL
-          AND json_extract(payload_json,'$.expiredAt') IS NULL
-          AND (json_extract(payload_json,'$.replyJobId') IS NULL OR json_extract(payload_json,'$.replyJobId')=?)`,
-      JSON.stringify(updated), now(), id, reply);
+      const result = await runAdmitted(
+        'heartbeat-link-notification-reply-job-write',
+        JSON.stringify(updated), now(), id, reply
+      );
       if (!(result.meta?.changes ?? result.changes ?? 0)) {
         const current = await get('notification', id);
         if (current?.replyJobId === reply && !current.retiredAt && !current.expiredAt) return clone(current);
@@ -2396,14 +2418,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         retiredAt: timestamp,
         retirementReason
       };
-      const result = await run(`UPDATE rusty_runtime_records SET payload_json=?,state='retired',updated_at=?
-        WHERE record_type='notification' AND record_id=?
-          AND state='pending'
-          AND json_extract(payload_json,'$.acknowledgedAt') IS NULL
-          AND json_extract(payload_json,'$.replyJobId') IS NULL
-          AND json_extract(payload_json,'$.expiredAt') IS NULL
-          AND json_extract(payload_json,'$.retiredAt') IS NULL`,
-      JSON.stringify(updated), timestamp, id);
+      const result = await runAdmitted(
+        'heartbeat-retire-notification-write',
+        JSON.stringify(updated), timestamp, id
+      );
       if (!(result.meta?.changes ?? result.changes ?? 0)) {
         const current = await get('notification', id);
         if (current?.retiredAt) return clone(current);
@@ -2431,9 +2449,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const replyJob=await get('job',reply);
       if (!replyJob || replyJob.kind!=='notification-reply') throw new Error('notification reply job must be saved before acknowledgement');
       const updated={...notification,acknowledgedAt:timestamp,replyJobId:reply};
-      const result=await run(`UPDATE rusty_runtime_records SET payload_json=?,state='acknowledged',updated_at=?
-        WHERE record_type='notification' AND record_id=?
-        AND json_extract(payload_json,'$.acknowledgedAt') IS NULL`,JSON.stringify(updated),timestamp,id);
+      const result=await runAdmitted(
+        'heartbeat-acknowledge-notification-write',
+        JSON.stringify(updated), timestamp, id
+      );
       if(!(result.meta?.changes??result.changes??0)) {
         const current=await get('notification',id);
         if(current?.replyJobId===reply) return clone(current);
