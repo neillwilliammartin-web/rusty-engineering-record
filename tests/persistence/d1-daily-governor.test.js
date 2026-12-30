@@ -232,3 +232,52 @@ test('D1 governor releases cross-midnight carryover when settlement completed be
   assert.equal(carryover.actualRowsRead, 0);
   assert.equal(nextDay.primaryRowsRead, 0);
 });
+
+
+test('D1 governor CAS reservations do not double-spend when two natural slots race', async () => {
+  const db = createMockD1();
+  db.seed('d1_account_usage_snapshot', 'latest', snapshot({
+    retrievedAt: '2026-12-30T00:40:00.000Z',
+    queryWindow: {
+      from: '2026-12-30T00:00:00.000Z',
+      to: '2026-12-30T00:40:00.000Z'
+    },
+    accountWideRowsRead: 1000,
+    accountWideRowsWritten: 100,
+    primaryRowsRead: 900,
+    primaryRowsWritten: 90,
+    otherDbRowsRead: 100,
+    otherDbRowsWritten: 10,
+    pollerCallsToday: 2
+  }));
+  const governor = createD1DailyGovernor(db);
+  const [first, second] = await Promise.all([
+    governor.reserveHeartbeat({
+      heartbeatId: 'rusty-online-20261230001500',
+      scheduledAt: '2026-12-30T00:15:00.000Z',
+      now: '2026-12-30T00:45:00.000Z'
+    }),
+    governor.reserveHeartbeat({
+      heartbeatId: 'rusty-online-20261230004500',
+      scheduledAt: '2026-12-30T00:45:00.000Z',
+      now: '2026-12-30T00:45:00.000Z'
+    })
+  ]);
+  assert.equal(first.status, 'reserved');
+  assert.equal(second.status, 'reserved');
+
+  const state = db.get('d1_daily_governor', '2026-12-30');
+  assert.equal(state.reservations.length, 2);
+  const reservedRead = state.reservations.reduce((sum, item) => sum + item.reservedRowsRead, 0);
+  const reservedWrite = state.reservations.reduce((sum, item) => sum + item.reservedRowsWritten, 0);
+  assert.ok(reservedRead <= 3_750_000);
+  assert.ok(reservedWrite <= 75_000);
+
+  const duplicate = await governor.reserveHeartbeat({
+    heartbeatId: 'rusty-online-20261230004500',
+    scheduledAt: '2026-12-30T00:45:00.000Z',
+    now: '2026-12-30T00:45:00.000Z'
+  });
+  assert.equal(duplicate.reservation.reservedRowsRead, second.reservation.reservedRowsRead);
+  assert.equal(db.get('d1_daily_governor', '2026-12-30').reservations.length, 2);
+});
