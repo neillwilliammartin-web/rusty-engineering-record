@@ -61,13 +61,13 @@ function graphqlPayload(events) {
   };
 }
 
-test('expected slots follow the live UTC :10 and :40 schedule with a 15-minute grace period', () => {
+test('expected slots follow the live UTC :15 and :45 schedule with a 15-minute grace period', () => {
   const slots = getExpectedSlots(NOW, { graceMinutes: 15, count: 4 });
   assert.deepEqual(slots.map(value => new Date(value).toISOString()), [
-    '2026-12-17T21:40:00.000Z',
-    '2026-12-17T22:10:00.000Z',
-    '2026-12-17T22:40:00.000Z',
-    '2026-12-17T23:10:00.000Z'
+    '2026-12-17T21:45:00.000Z',
+    '2026-12-17T22:15:00.000Z',
+    '2026-12-17T22:45:00.000Z',
+    '2026-12-17T23:15:00.000Z'
   ]);
 });
 
@@ -245,7 +245,7 @@ test('summary makes CPU rollover visible without turning a successful wake into 
     checkedAt: new Date(NOW).toISOString(),
     message: 'All expected wakes were found, but CPU exceeded the Free-plan allowance.',
     checks: [{
-      slot: '2026-12-17T23:10:00.000Z',
+      slot: '2026-12-17T23:15:00.000Z',
       status: 'success',
       actualDatetime: '2026-12-17T23:10:46.000Z',
       invocationStatus: 'success',
@@ -254,7 +254,7 @@ test('summary makes CPU rollover visible without turning a successful wake into 
     }],
     warnings: [{
       ...WATCHDOG_ERRORS.CPU_ROLLOVER_WARNING,
-      slot: '2026-12-17T23:10:00.000Z',
+      slot: '2026-12-17T23:15:00.000Z',
       cpuTimeMs: 437.664,
       freePlanLimitUs: 10_000
     }],
@@ -273,10 +273,10 @@ test('summary explains that a successful Cron wake does not prove internal heart
     status: 'failed',
     checkedAt: new Date(NOW).toISOString(),
     message: 'One or more Rusty scheduled wakes need checking.',
-    checks: [{ slot: '2026-12-17T23:10:00.000Z', status: 'missing' }],
+    checks: [{ slot: '2026-12-17T23:15:00.000Z', status: 'missing' }],
     errors: [{
       ...WATCHDOG_ERRORS.MISSING_WAKE,
-      slot: '2026-12-17T23:10:00.000Z',
+      slot: '2026-12-17T23:15:00.000Z',
       nextStep: 'Check Cloudflare Cron Events.'
     }]
   });
@@ -287,7 +287,7 @@ test('summary explains that a successful Cron wake does not prove internal heart
 
 
 test('recently absent Cloudflare records remain pending rather than false missed wakes', () => {
-  const slot = Date.parse('2026-12-19T17:40:00.000Z');
+  const slot = Date.parse('2026-12-19T17:45:00.000Z');
   const report = classifyScheduledEvents([], [slot], { now: new Date('2026-12-19T19:09:00.000Z') });
   assert.equal(report.ok, true);
   assert.equal(report.status, 'passed-with-pending-telemetry');
@@ -298,7 +298,7 @@ test('recently absent Cloudflare records remain pending rather than false missed
 });
 
 test('an absent invocation becomes a confirmed missed wake only after the telemetry grace window', () => {
-  const slot = Date.parse('2026-12-19T17:40:00.000Z');
+  const slot = Date.parse('2026-12-19T17:45:00.000Z');
   const report = classifyScheduledEvents([], [slot], { now: new Date('2026-12-19T19:16:00.000Z') });
   assert.equal(report.ok, false);
   assert.equal(report.status, 'failed');
@@ -308,10 +308,10 @@ test('an absent invocation becomes a confirmed missed wake only after the teleme
 
 test('a pending telemetry gap does not erase the latest known consecutive CPU overruns', () => {
   const slots = [
-    Date.parse('2026-12-19T17:10:00.000Z'),
-    Date.parse('2026-12-19T17:40:00.000Z'),
-    Date.parse('2026-12-19T18:10:00.000Z'),
-    Date.parse('2026-12-19T18:40:00.000Z')
+    Date.parse('2026-12-19T17:15:00.000Z'),
+    Date.parse('2026-12-19T17:45:00.000Z'),
+    Date.parse('2026-12-19T18:15:00.000Z'),
+    Date.parse('2026-12-19T18:45:00.000Z')
   ];
   const events = [slots[0], slots[2], slots[3]].map((slot, index) => ({
     cpuTimeUs: [402217, 732721, 677434][index],
@@ -353,10 +353,10 @@ test('valid out-of-window scheduled time is not rescued by an in-window actual t
 
 test('a late-arriving wake restores the full consecutive CPU overrun sequence', () => {
   const slots = [
-    Date.parse('2026-12-19T17:10:00.000Z'),
-    Date.parse('2026-12-19T17:40:00.000Z'),
-    Date.parse('2026-12-19T18:10:00.000Z'),
-    Date.parse('2026-12-19T18:40:00.000Z')
+    Date.parse('2026-12-19T17:15:00.000Z'),
+    Date.parse('2026-12-19T17:45:00.000Z'),
+    Date.parse('2026-12-19T18:15:00.000Z'),
+    Date.parse('2026-12-19T18:45:00.000Z')
   ];
   const cpu = [402217, 558800, 732721, 677434];
   const events = slots.map((slot, index) => ({
@@ -381,11 +381,11 @@ test('summary labels pending telemetry without calling it a missed wake', () => 
     alerts: [],
     checkedAt: '2026-12-19T19:09:00.000Z',
     message: 'Recent invocation records are still arriving.',
-    checks: [{ slot: '2026-12-19T17:40:00.000Z', status: 'pending', ageMinutes: 89 }],
+    checks: [{ slot: '2026-12-19T17:45:00.000Z', status: 'pending', ageMinutes: 89 }],
     warnings: [{
       code: WATCHDOG_ERRORS.LATE_TELEMETRY_PENDING.code,
       description: WATCHDOG_ERRORS.LATE_TELEMETRY_PENDING.description,
-      slot: '2026-12-19T17:40:00.000Z',
+      slot: '2026-12-19T17:45:00.000Z',
       ageMinutes: 89,
       confirmAfterMinutes: 90
     }]
