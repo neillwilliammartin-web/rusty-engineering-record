@@ -3033,6 +3033,12 @@ test('reconciles status-filtered active Workflow and current-day instance snapsh
   assert.deepEqual(retryDelays, [1_000]);
   assert.equal(result.accountWideWorkflowInstancesToday, 1);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 49);
+  assert.equal(result.workflowAggregateActiveInstanceCount, 1,
+    'the stale aggregate running count remains visible as a separate diagnostic');
+  assert.equal(result.expectedWorkflowActiveInstanceCount, 0,
+    'promotion gating uses the exact status-filtered active instance count');
+  assert.equal(result.workflowStatusFilteredActiveInstanceCount, 0);
+  assert.equal(result.workflowActiveInstanceReconciliation, 'status-filtered-exact-match');
   assert.ok(calls.every(call => call.method === 'GET' || call.method === 'POST'));
   assert.equal(calls.some(call => call.method === 'POST' && !call.url.endsWith('/graphql')), false);
 
