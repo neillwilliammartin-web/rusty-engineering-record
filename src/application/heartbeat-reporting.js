@@ -757,7 +757,9 @@ export function classifyErrorDetails(type, details) {
       ? { errorCode: 'RST-NET-001', errorDescription: 'Rusty could not connect to Moltbook.', errorCategory: 'network' }
       : type === 'profile-check-unavailable' && ['CONNECTION_FAILED', 'HTTP_ERROR'].includes(sourceCode)
       ? { errorCode: 'RST-PUB-002', errorDescription: 'Rusty could not connect to Moltbook to verify the public profile.', errorCategory: 'public-readback' }
-      : ERROR_CODE_CATALOGUE[sourceCode] ?? ERROR_CODE_CATALOGUE[details.sourceErrorCode] ??
+      : ERROR_CODE_CATALOGUE[sourceCode] ??
+      Object.values(ERROR_CODE_CATALOGUE).find(entry => entry.errorCode === sourceCode) ??
+      ERROR_CODE_CATALOGUE[details.sourceErrorCode] ??
       Object.values(ERROR_CODE_CATALOGUE).find(entry => entry.errorCode === safeSourceErrorCodeInput) ??
       ERROR_CODE_CATALOGUE[details.providerCode] ??
       ERROR_CODE_CATALOGUE[reason] ?? (reason === 'ai-post-ai-provider-error' ? ERROR_CODE_CATALOGUE['ai-provider-error'] : null) ??
