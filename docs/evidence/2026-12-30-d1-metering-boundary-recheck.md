@@ -46,3 +46,15 @@ Other exact-head checks: independent Cron wake watchdog, offline CPU profile, fi
 ## Release boundary
 
 PR #1611 remains draft and unmerged. No code change, production deployment, live Cloudflare call, production D1 query/migration, synthetic heartbeat, manual workflow dispatch, challenge replay, or public Moltbook action was performed as part of this recheck. Existing release blockers remain: universal pre-execution SQL admission, production job-history count evidence, account-wide Insights completeness, natural production CPU proof, and the separate research-index migration decision/authorisation.
+
+## Post-run exact-head CI confirmation
+
+**Recorded:** 2026-12-30T13:09:33.470Z UTC
+
+The source CI job for code/test head `6cbeed60319a6761e1d28a5635615c2056a81afc` subsequently completed successfully. Its logs report:
+- Targeted research/editorial regression group: 192 passed, 0 failed.
+- Release validator fixture group: 11 passed, 0 failed.
+- Full offline test suite: **2,699 passed, 0 failed**.
+- Exact-commit proof generation, production build dry-run, byte-for-byte repeat build, deployable archive check, exact-prebuilt candidate artifact/manifest upload, isolated build, and isolated D1/KV runtime dry-run all completed successfully.
+
+This is source-CI evidence for the code/test commit above. The current PR head may be a later documentation-only commit; the successful run does not represent a rerun against that documentation commit and does not satisfy any production-only release gate.
