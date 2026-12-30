@@ -6,6 +6,7 @@ export const D1_SNAPSHOT_RECORD_TYPE = 'd1_account_usage_snapshot';
 export const D1_SNAPSHOT_RECORD_ID = 'latest';
 export const D1_POLLER_ROWS_READ_RESERVE = 100;
 export const D1_POLLER_ROWS_WRITTEN_RESERVE = 5;
+export const D1_INSIGHTS_WINDOW_END_OFFSET_MS = 5 * 60_000; // Window offset only; not a provider completeness guarantee.
 
 function count(value, label) {
   if (!Number.isSafeInteger(value) || value < 0) throw new Error('Invalid D1 usage ' + label + '.');
@@ -81,7 +82,12 @@ export async function reconcileD1AccountUsage(env = process.env, now = new Date(
   }
   const dayUtc = now.toISOString().slice(0, 10);
   const since = dayUtc + 'T00:00:00.000Z';
-  const until = now.toISOString();
+  // Insights data trails completed batches. Exclude the most recent five
+  // minutes rather than treating the requested end time as a live counter.
+  const until = new Date(now.getTime() - D1_INSIGHTS_WINDOW_END_OFFSET_MS).toISOString();
+  if (Date.parse(until) <= Date.parse(since)) {
+    throw new Error('The first account-wide D1 snapshot must run after the five-minute reporting lag has elapsed.');
+  }
   const root = 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(accountId);
   const usageUrl = root + '/d1/insights/databases?' + new URLSearchParams({
     order_by: 'rows_read', since, until, limit: '1000'
@@ -103,7 +109,13 @@ export async function reconcileD1AccountUsage(env = process.env, now = new Date(
       params: [D1_SNAPSHOT_RECORD_TYPE, D1_SNAPSHOT_RECORD_ID]
     })
   }, fetchImpl);
-  const previousRow = queryResult(readPayload, 'snapshot read').results[0] ?? null;
+  const readResult = queryResult(readPayload, 'snapshot read');
+  const readMeta = readResult.meta ?? {};
+  if (!Number.isSafeInteger(readMeta.rows_read) || readMeta.rows_read > D1_POLLER_ROWS_READ_RESERVE ||
+      !Number.isSafeInteger(readMeta.rows_written) || readMeta.rows_written > D1_POLLER_ROWS_WRITTEN_RESERVE) {
+    throw new Error('D1 snapshot read exceeded its reserved resource budget.');
+  }
+  const previousRow = readResult.results[0] ?? null;
   let previous = null;
   if (previousRow?.payload_json) {
     try { previous = JSON.parse(previousRow.payload_json); } catch { throw new Error('The previous D1 account snapshot is malformed.'); }
@@ -123,9 +135,18 @@ export async function reconcileD1AccountUsage(env = process.env, now = new Date(
     aggregate.primaryRowsWritten < previousPrimaryWrite ||
     (Number.isFinite(previousTo) && Date.parse(until) < previousTo)
   );
+  const watermarkMs = Date.parse(usage.result_info?.completeness_watermark ?? '');
+  const completenessVerified = Number.isFinite(watermarkMs) &&
+    watermarkMs >= Date.parse(until) && watermarkMs <= now.getTime() + 60_000;
+  const completenessWatermark = completenessVerified
+    ? new Date(watermarkMs).toISOString()
+    : null;
   const snapshot = {
     version: 1,
-    status: 'complete',
+    status: completenessVerified ? 'complete' : 'unverified',
+    completenessStatus: completenessVerified ? 'verified' : 'unverified',
+    completenessWatermark,
+    completenessReason: completenessVerified ? null : 'provider-completeness-watermark-missing-or-insufficient',
     dayUtc,
     retrievedAt: now.toISOString(),
     queryWindow: { from: since, to: until },
@@ -151,6 +172,9 @@ export async function reconcileD1AccountUsage(env = process.env, now = new Date(
   return Object.freeze({
     dayUtc,
     retrievedAt: snapshot.retrievedAt,
+    snapshotStatus: snapshot.status,
+    completenessStatus: snapshot.completenessStatus,
+    completenessWatermark: snapshot.completenessWatermark,
     accountWideRowsRead: aggregate.accountWideRowsRead,
     accountWideRowsWritten: aggregate.accountWideRowsWritten,
     otherDbRowsRead: aggregate.otherDbRowsRead,

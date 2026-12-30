@@ -83,6 +83,9 @@ jobs:
         with:
           node-version: 24
 
+      - name: Run D1 poller regression tests before any Cloudflare access
+        run: node --test tests/scripts/reconcile-rusty-d1-account-usage.test.js tests/scripts/rusty-d1-account-usage-workflow.test.js
+
       - name: Install locked dependencies
         if: hashFiles('package-lock.json') != ''
         run: npm ci
