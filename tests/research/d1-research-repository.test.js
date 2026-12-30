@@ -698,6 +698,59 @@ test('kind-and-lane research listing rejects an overlarge source window even wit
 });
 
 
+test('research history list admission rejects malformed filters and limits before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const db = {
+    prepare(sql) {
+      providerPrepareCalls += 1;
+      assert.equal(typeof sql, 'string');
+      return {
+        bind() {
+          return {
+            async all() { return { results: [] }; }
+          };
+        }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(
+    db, createD1UsageMeter(),
+    { queryCatalogue: createD1QueryCatalogue(createD1ResearchQueryCatalogueEntries()) }
+  );
+  const invalid = [
+    ['research-records-read', []],
+    ['research-records-read', [2001]],
+    ['research-records-read', [1.5]],
+    ['research-records-by-kind-read', ['', 10]],
+    ['research-records-by-kind-read', ['kind', 0]],
+    ['research-records-by-kind-read', ['bad\\u0000kind', 10]],
+    ['research-records-by-lane-read', ['lane', 2001]],
+    ['research-records-by-lane-read', ['bad\\u0000lane', 10]],
+    ['research-records-by-kind-lane-read', ['kind', 'lane']],
+    ['research-records-by-kind-lane-read', ['kind', 'lane', 2001]]
+  ];
+  for (const [queryId, values] of invalid) {
+    assert.throws(
+      () => metered.prepareAdmitted(queryId, ...values),
+      /bindings-not-admitted/u,
+      queryId + ' must reject invalid bindings'
+    );
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid research history filters and limits must be rejected before provider prepare');
+
+  for (const [queryId, values] of [
+    ['research-records-read', [10]],
+    ['research-records-by-kind-read', ['rss-item', 10]],
+    ['research-records-by-lane-read', ['owner_factory', 10]],
+    ['research-records-by-kind-lane-read', ['rss-item', 'owner_factory', 10]]
+  ]) {
+    await metered.prepareAdmitted(queryId, ...values).all();
+  }
+  assert.equal(providerPrepareCalls, 4,
+    'each validated list shape should prepare exactly once');
+});
+
 test('research checkpoint window admission rejects malformed bounds before provider prepare', async () => {
   let providerPrepareCalls = 0;
   const db = {
