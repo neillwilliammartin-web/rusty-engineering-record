@@ -154,6 +154,46 @@ test('D1 governor budgets all databases, local primary usage, poller overhead an
   ));
 });
 
+test('D1 governor carries the estimated reporting tail into reservations without rewriting measured totals', () => {
+  const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
+  const legacy = snapshot({
+    status: 'unverified',
+    completenessStatus: 'unverified',
+    completenessWatermark: null,
+    completenessReason: 'provider-completeness-watermark-missing-or-insufficient'
+  });
+  const validated = validateD1AccountUsageSnapshot(legacy, {
+    dayUtc: '2026-12-30', now: '2026-12-30T01:00:00.000Z'
+  });
+  const decision = calculateD1DailyReservation(state, legacy, {
+    slotIndex: 2, now: '2026-12-30T01:00:00.000Z'
+  });
+  assert.equal(decision.allowed, true);
+  assert.equal(decision.reservation.snapshotAccountWideRowsRead, legacy.accountWideRowsRead);
+  assert.equal(decision.reservation.estimatedRowsRead, validated.estimatedAccountWideRowsRead);
+  assert.equal(decision.reservation.estimatedRowsWritten, validated.estimatedAccountWideRowsWritten);
+  assert.ok(decision.reservation.estimatedRowsRead > decision.reservation.snapshotAccountWideRowsRead);
+});
+
+test('D1 governor blocks new work when the conservative estimate crosses the working ceiling', () => {
+  const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
+  const legacy = snapshot({
+    status: 'unverified',
+    completenessStatus: 'unverified',
+    completenessWatermark: null,
+    completenessReason: 'provider-completeness-watermark-missing-or-insufficient',
+    accountWideRowsRead: 3_200_000,
+    primaryRowsRead: 3_199_000,
+    otherDbRowsRead: 1_000
+  });
+  const decision = calculateD1DailyReservation(state, legacy, {
+    slotIndex: 2, now: '2026-12-30T01:00:00.000Z'
+  });
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.reason, 'daily-working-budget-exhausted');
+  assert.ok(decision.estimatedRowsRead > D1_DAILY_GOVERNOR_LIMITS.workingRowsRead);
+});
+
 test('D1 governor fails closed when daily account-wide working allowance is spent', () => {
   const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
   state.primaryRowsRead = 3_749_900;

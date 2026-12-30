@@ -220,6 +220,9 @@ test('an echoed query window without a provider watermark remains explicitly est
     from: '2026-12-30T00:00:00.000Z',
     to: '2026-12-30T00:55:00.000Z'
   });
-  assert.equal(saved.status, 'unverified');
+  assert.equal(saved.status, 'estimated');
+  assert.equal(saved.completenessStatus, 'estimated');
   assert.equal(saved.completenessWatermark, null);
+  assert.equal(saved.estimate.method, 'post-release-observed-window-rate-x2');
+  assert.ok(saved.estimatedAccountWideRowsRead > saved.accountWideRowsRead);
 });

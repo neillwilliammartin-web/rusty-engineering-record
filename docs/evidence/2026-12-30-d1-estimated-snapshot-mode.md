@@ -41,3 +41,10 @@ This is an explicit conservative estimate, not a Cloudflare completeness guarant
 Offline regression tests added/updated for legacy unverified normalisation, formula integrity, estimate persistence, and budget use. Exact-head CI is pending.
 
 No live Cloudflare API call, production D1 query/migration, Worker deployment, Workflow dispatch, synthetic heartbeat, challenge replay or public Moltbook action was performed. Barry Onions was not touched.
+
+
+## First validation result and correction — 2026-12-30T22:20:35.842Z UTC
+
+- Full source CI reached the new governor and poller tests. The only reported failure was one older poller assertion still expecting `status=unverified` for an echoed query window without a watermark; the new intended status is `estimated` with null watermark.
+- Updated that test and added explicit reservation/budget tests for the estimated tail. The estimate calculation and legacy-unverified normalisation tests passed in the first run.
+- Exact-head CI must pass again before this change is accepted.

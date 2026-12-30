@@ -2932,3 +2932,11 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - A fresh legacy snapshot marked unverified is normalised in memory to estimated using the same deterministic formula, so deployment need not wait for another poller write. The poller also persists the new estimated status and formula metadata in its existing snapshot record. No migration or additional D1 request is introduced.
 - Missing, stale, regressed, malformed or internally inconsistent snapshots still fail closed. The estimate is not a provider completeness guarantee or a mathematical upper bound. No comparable retired-version D1 daily series was found; none is invented. The 29 Dec 6.39m spike remains historical evidence of the pre-index failure; the 25% reserve and current-day average escalation remain in force.
 - Source, poller, Workflow per-step handoff and offline tests were updated together. Exact-head CI is pending.
+
+
+## 2026-12-30T22:20:35.842Z UTC — D1 estimate test correction and budget assertions
+
+- Exact-head CI for `41777ac3190288e85b215c27fe206997fb01cae0` passed the governor estimate tests and the first poller estimate test, but one older poller test still expected `unverified` after the new explicit-estimate behaviour. This was a stale assertion, not a runtime defect.
+- Updated the echoed-window/no-watermark test to expect `estimated`, null watermark, estimate method metadata and an estimated total above the measured total.
+- Added governor tests proving the tail allowance is included in reservations without altering the measured snapshot total, and that an estimate crossing the working ceiling blocks new D1 work.
+- Re-run exact-head CI before acceptance.
