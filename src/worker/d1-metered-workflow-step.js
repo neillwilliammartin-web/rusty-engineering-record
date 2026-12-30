@@ -37,7 +37,9 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter) {
     throw new TypeError('per-step and aggregate D1 usage meters are required');
   }
 
-  const originalDo = step.do.bind(step);
+  // Workflow step methods may be RPC stubs, not ordinary JavaScript methods.
+  // Keep calls on the original receiver instead of extracting/binding them.
+  const originalDo = (...args) => step.do(...args);
 
   const meteredDo = async (...args) => {
     const callbackIndex = args.length - 1;
@@ -93,7 +95,11 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter) {
     get(target, property) {
       if (property === 'do') return meteredDo;
       const value = Reflect.get(target, property, target);
-      return typeof value === 'function' ? value.bind(target) : value;
+      // Invoke remote methods through the original object. Calling .bind()
+      // on an RPC stub can be interpreted as an unsupported remote method.
+      return typeof value === 'function'
+        ? (...args) => target[property](...args)
+        : value;
     }
   });
 }
