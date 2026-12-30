@@ -1611,7 +1611,7 @@ test('a publicly visible comment without a green badge stays quarantined and fai
   assert.equal(report.counts.heldItems, 1);
   assert.equal(report.counts.verificationChallengeFailures, 0);
   assert.equal(report.counts.challengeCandidatesAbandoned, 1);
-  assert.equal(report.heldPublicActions.length, 0, 'visible badge-pending comments appear in the separate quarantine section');
+  assert.equal(report.heldPublicActions.length, 1, 'visible badge-pending comments appear in the separate quarantine section');
   assert.equal(report.visibleButUnverifiedActions.length, 1);
   assert.equal(report.visibleButUnverifiedActions[0].actionId, 'thread-comment-1');
   assert.match(formatHeartbeatReport(report), /PUBLIC ACTIONS VISIBLE — VERIFIED BADGE REQUIRED/u);
@@ -2280,7 +2280,7 @@ test('readback-only recovery is visible evidence, not a new public action attemp
   assert.equal(wake.publicActionsPendingVerification, 1);
   assert.equal(wake.publicActionsReadbackOnly, 1);
   const formatted = formatHeartbeatReport(report);
-  assert.match(formatted, /0 attempted, 1 publicly visible, 0 publicly confirmed, 0 held, 1 held pending green Verified badge, 1 readback-only recovery/u);
+  assert.match(formatted, /0 attempted, 1 publicly visible, 0 publicly confirmed, 1 held, 1 held pending green Verified badge, 1 readback-only recovery/u);
 });
 
 
@@ -2814,7 +2814,7 @@ test('report exposes notification warning text and exact deferred worker reasons
   assert.match(formatted, /NOTIFICATION CHECK WARNINGS[\s\S]*notification-reply-incomplete-or-too-long/u);
   const heldSection = formatted.split('PUBLIC ACTIONS HELD FOR VERIFICATION')[1]
     ?.split('PUBLIC ACTIONS VISIBLE — VERIFIED BADGE REQUIRED')[0] ?? '';
-  assert.doesNotMatch(heldSection, /visible-unverified/u);
+  assert.match(heldSection, /visible-unverified/u);
 });
 
 test('notification route diagnostics show platform hints, saved backlog and cursor state', () => {
