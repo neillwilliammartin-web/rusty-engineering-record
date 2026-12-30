@@ -345,6 +345,61 @@ test('D1 discussion candidate selector rejects an unbounded candidate-window lim
 });
 
 
+test('standalone discussion checkpoint cleanup uses admitted statements in fixed order', async () => {
+  const prepared = [];
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          prepared.push({ sql, values });
+          return {
+            async all() {
+              return { results: [] };
+            },
+            async run() {
+              return { meta: { changes: sql.startsWith('DELETE') ? 1 : 0 } };
+            }
+          };
+        }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(
+    db, createD1UsageMeter(),
+    { queryCatalogue: createD1QueryCatalogue(createD1ResearchQueryCatalogueEntries()) }
+  );
+  const repository = createD1ResearchRepository(metered);
+  assert.equal(await repository.deleteDiscussionDiscoveryCheckpoints('hb-admitted'), 2);
+  assert.deepEqual(prepared, [
+    {
+      sql: 'SELECT id FROM rusty_research_records\n      WHERE id >= ? AND id < ?\n      LIMIT 2001',
+      values: ['discussion-source:hb-admitted:', 'discussion-source:hb-admitted:' + String.fromCharCode(65535)]
+    },
+    {
+      sql: 'DELETE FROM rusty_research_records WHERE id >= ? AND id < ?',
+      values: ['discussion-source:hb-admitted:', 'discussion-source:hb-admitted:' + String.fromCharCode(65535)]
+    },
+    {
+      sql: 'DELETE FROM rusty_research_records WHERE kind = ? AND id = ?',
+      values: ['discussion-discovery-plan', 'discussion-source-plan:hb-admitted']
+    }
+  ]);
+  assert.throws(
+    () => metered.prepareAdmitted(
+      'research-finalization-source-cleanup', 'discussion-source:bad\\u0000id:', 'bad'
+    ),
+    /bindings-not-admitted/u
+  );
+  assert.throws(
+    () => metered.prepareAdmitted(
+      'research-finalization-plan-cleanup', 'wrong-kind', 'discussion-source-plan:hb-admitted'
+    ),
+    /bindings-not-admitted/u
+  );
+  assert.equal(prepared.length, 3,
+    'malformed delete bindings must be rejected before provider prepare');
+});
+
 test('discussion checkpoint cleanup uses a bounded primary-key prefix range', async () => {
   const db = createD1();
   const at = '2026-12-30T05:00:00.000Z';

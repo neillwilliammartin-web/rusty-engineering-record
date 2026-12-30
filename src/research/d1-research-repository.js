@@ -820,14 +820,12 @@ export function createD1ResearchRepository(db, {
       const upperBound = prefix + '\uffff';
       const planId = 'discussion-source-plan:' + heartbeatId.trim();
       await assertDiscussionCheckpointCandidateWindow(prefix, upperBound);
-      const sourceResult = await run(
-        "DELETE FROM rusty_research_records WHERE id >= ? AND id < ?",
-        prefix, upperBound
-      );
-      const planResult = await run(
-        "DELETE FROM rusty_research_records WHERE kind = ? AND id = ?",
-        'discussion-discovery-plan', planId
-      );
+      const sourceResult = await prepareAdmitted(
+        'research-finalization-source-cleanup', prefix, upperBound
+      ).run();
+      const planResult = await prepareAdmitted(
+        'research-finalization-plan-cleanup', 'discussion-discovery-plan', planId
+      ).run();
       invalidateRecordCache();
       return (sourceResult?.meta?.changes ?? sourceResult?.changes ?? 0) +
         (planResult?.meta?.changes ?? planResult?.changes ?? 0);
