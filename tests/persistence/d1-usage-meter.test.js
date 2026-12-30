@@ -488,7 +488,6 @@ test('catalogued ordinary prepare defers provider prepare until exact SQL bindin
   const result = await metered.prepare(sql).bind('record-1').all();
   assert.deepEqual(result.results, [{ value: 'ok' }]);
   assert.deepEqual(providerCalls.map(call => call.method), ['prepare', 'bind', 'all']);
-  assert.equal(metered.prepare.bind, metered.prepare.bind);
 });
 
 test('catalogued ordinary batch rejects unbound or unadmitted statements before provider batch', async () => {
