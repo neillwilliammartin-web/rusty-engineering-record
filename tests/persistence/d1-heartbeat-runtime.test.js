@@ -2672,7 +2672,7 @@ test('uncertain community reply is rechecked after restart without a second publ
   assert.equal(reads, 1);
   const held = await runtime.repository.getJob('uncertain-conversation-reply');
   assert.equal(held.payload.communityReservationKey, 'uncertain-conversation-reply-key:community:2026-12-08:first-attempt');
-  assert.equal(held.nextAttemptAt, '2026-12-09T00:15:00.000Z');
+  assert.equal(held.nextAttemptAt, '2026-12-09T00:10:00.000Z');
   assert.equal((await runtime.researchRepository.listResearchRecords({ kind: 'creative-use' })).length, 0);
 
   clock.advanceBy(10 * 60_000);
@@ -2681,7 +2681,7 @@ test('uncertain community reply is rechecked after restart without a second publ
   assert.equal(submissions, 1);
   assert.equal(reads, 1);
 
-  clock.advanceBy(26 * 60_000);
+  clock.advanceBy(21 * 60_000);
   visible = true;
   const restartedRuntime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform, communityActions });
   const recovered = await restartedRuntime.run({ runId: 'uncertain-reply-after-restart', leaseMs: 60_000 });
