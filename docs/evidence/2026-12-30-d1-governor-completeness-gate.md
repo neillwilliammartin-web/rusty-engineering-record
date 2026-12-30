@@ -109,3 +109,14 @@ The exact candidate source-CI run `52681790459` completed with failure in `tests
 **Candidate-only correction:** updated `.github/workflows/deploy-live-release.yml` on the PR branch to say “strict below-10-ms p95 and maximum gates” and “strictly below 10 ms”. No CPU limit was raised, no test was weakened, and no production setting or Worker was changed. Commit: `919fc7fbd0d109c0c5569e8ad271e25a1cd82e20`.
 
 The full source CI and fast feedback must be rerun against the new exact head. The D1 query-level pre-execution enforcement, account-wide completeness proof and natural poller verification remain independent release blockers. No live D1 operation, Cloudflare API call, scheduled dispatch, heartbeat or public Moltbook action was performed.
+
+
+## 2026-12-30T05:00:00Z UTC — exact candidate checks green; D1 safety blockers unchanged
+
+The corrected candidate head `51a080bd7d71e0a6a4cdb0a281de24646b67db6c` completed all four required exact-head checks successfully:
+- Rusty source CI run `52681985116` — success, including full offline test suite, exact-commit acceptance proof, reproducible production build and isolated build dry-runs.
+- First-pass writing regression run `52681985111` — success.
+- Rusty candidate offline CPU profile run `52681985171` — success.
+- Rusty fast PR feedback run `52681985117` — success.
+
+This validates the current candidate source/build/test state only. It does not clear the two D1 governor release blockers: (1) there is no demonstrated per-statement pre-execution maximum-cost enforcement; the current D1 wrapper records `rows_read`/`rows_written` after D1 returns, and the durable-step guard only runs before a callback, and (2) the account-wide Cloudflare Insights endpoint has no documented completeness watermark or maximum reporting delay. The corrected scheduled poller’s first natural successful run also remains unconfirmed. Do not merge or deploy based on green CI alone. No live D1 query, migration, Cloudflare setting change, Worker deployment, synthetic heartbeat, manual poller dispatch or public Moltbook action was performed.
