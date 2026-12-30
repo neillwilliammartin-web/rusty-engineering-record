@@ -403,6 +403,8 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     resolution: 'PR #1559 marks a protected readback rejected with notSent: true as not performed, so the Workflow envelope does not charge a request that never reached the network. The recovery lane remains capped at eight; this exact historical instance is still charged at the full 49-step reserve ceiling.'
   }),
 
+  // Exact 29 Dec 2026 D1 daily-read-limit incidents below were independently read back from Cloudflare.
+  // Keep each record identity-specific; never replace this evidence with a broad error-message exception.
   Object.freeze({
     id: 'rusty-online-20261229044500000',
     versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
