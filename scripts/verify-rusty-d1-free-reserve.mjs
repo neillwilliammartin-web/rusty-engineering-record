@@ -1,8 +1,13 @@
 import { readFileSync } from 'node:fs';
 
 const DEFAULT_REQUIRED_DATABASE_IDS = Object.freeze([
+  // All Rusty-owned D1 databases from the 2026-12-30 account inventory,
+  // including non-scheduled isolated/candidate databases and empty scratch DBs.
+  'f0761149-f919-4995-9636-4a679c22bcda',
+  'beef045c-1d5a-416d-b76b-0468a1065167',
+  'a36759d9-e4ec-4fd2-b564-a40ee51e6dcb',
   '7d3e71bd-77c5-4840-9e72-f38686a900b6',
-  'beef045c-1d5a-416d-b76b-0468a1065167'
+  '01038e90-c6ad-45eb-bc08-f59260d156c4'
 ]);
 
 function requireCondition(condition, message) {
