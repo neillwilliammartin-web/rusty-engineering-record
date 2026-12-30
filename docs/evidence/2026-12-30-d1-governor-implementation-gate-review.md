@@ -81,3 +81,6 @@ A narrow database-level Insights follow-up split 2026-12-29 into 30-minute windo
 The first two substantive post-release windows on 2026-12-30 recorded 43,319 and 51,347 rows read respectively (the latter was still in progress at the observation time), and the old broad recovery query was absent from the current top-query sample. This supports the deployed query fix but is not yet a tested maximum-cost bound. Do not use the recent lower values as a hard cap without proving the current SQL paths cannot regress or scan substantially more data.
 
 **Updated decision:** the governor needs a pre-execution bound on the current SQL/work-unit paths, or a safe way to split/defer work before a single heartbeat can cross its reservation. A daily ledger that only detects the overrun after a workflow finishes is not sufficient.
+
+
+The four windows total 6,211,187 rows read, approximately 97.2% of the 6,389,923 full-day total. The sampled query-insights result restricted to 01:30–03:30 UTC shows the old broad `action_owners` CTE ran 32 times with an estimated 12,018,040 rows read. The sampled query figure is not billable usage, but it aligns in time and query fingerprint with the database-level spike. The deployed source now uses the bounded owner-first recovery query, and that old fingerprint is absent from the post-release sample.
