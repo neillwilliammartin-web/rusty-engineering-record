@@ -233,3 +233,14 @@ The configured `AI_DAILY_WORKLOAD` contains a maximum of 179 planned provider ca
 **Implementation decision:** enforce a separate monotonic 179/day counter inside the existing D1 `reserveUsage` path for every `ai*` bucket, before the reservation is returned to the caller and therefore before its provider call. Store the counter in the existing `rusty_runtime_records` table, atomically increment it with D1 batch, and seed a missing counter from a bounded 180-row sentinel of same-day AI usage reservations. The counter never decrements on settlement, release, or zero usage. This avoids a schema migration and counts every AI reservation attempt conservatively, including attempts later denied by neuron budgets.
 
 The counter will fail closed on its 180th invocation attempt. Regression coverage will prove zero settlement cannot reset it and concurrent callers cannot exceed the ceiling. No production D1 or Cloudflare operation is authorised or performed by this code change.
+
+## Implementation and regression correction — 2026-12-30T11:59:18Z UTC
+
+Implemented the independent daily AI invocation counter in `createD1HeartbeatRepository`:
+- AI-prefixed usage reservations atomically increment a separate per-UTC-day counter in `rusty_runtime_records`, using the existing D1 transactional batch path.
+- The initial counter is seeded from a bounded 180-row sentinel over same-day AI usage reservations, so a mid-day rollout cannot reset the allowance.
+- The counter stops at 179 and never decrements after settlement, release, or zero usage.
+- The cap is shared from `src/domain/ai-invocation-limits.js`; a runtime-factory regression asserts the sum of all `AI_DAILY_WORKLOAD.calls` remains exactly 179.
+- A 200-way concurrent D1 repository test verifies exactly 179 reservations succeed, 21 fail with `daily-ai-invocation-limit`, and settling all successful reservations at zero does not allow another call.
+
+The first CI pass exposed test coupling: two existing generic daily-reservation tests populated the AI bucket, which correctly caused the new independent AI cap to deny them before their intended generic-cap assertion. Those fixtures have been changed to a dedicated non-AI test bucket. The workload-cap test also needed its shared constant import. This was test-only correction; no production action or migration was performed. Re-run exact-head CI is required before accepting the change.
