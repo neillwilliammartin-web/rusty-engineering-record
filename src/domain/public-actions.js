@@ -43,10 +43,9 @@ export function resolvePublicAction(intent, transportOutcome, publicReadback) {
   if (!readbacks.has(publicReadback)) throw new TypeError('unknown public readback');
 
   if (publicReadback === 'visible-unverified') {
-    // Exact public listing/readback is publication success. The badge remains
-    // separate verification metadata and is required only for positive-example
-    // capture; its absence must never hold or resend visible content.
-    return { state: 'visible', retryable: false, reason: 'public-readback-confirmed' };
+    // Visibility is real, but without the rendered green Verified badge the
+    // action remains quarantined. It is never safe to submit it again.
+    return { state: 'uncertain', retryable: false, reason: 'public-readback-confirmed-verification-pending' };
   }
   if (publicReadback === 'visible') {
     return { state: 'visible', retryable: false, reason: 'public-readback-confirmed' };
