@@ -1334,11 +1334,10 @@ test('legacy scheduled runtime shares one D1 meter with its preflight', async ()
 
 test('scheduled error classifier preserves direct canonical codes and their shared descriptions', async () => {
   const { ERROR_CODE_CATALOGUE } = await import('../../src/application/error-catalogue.js');
-  const byCode = new Map();
-  for (const entry of Object.values(ERROR_CODE_CATALOGUE)) {
-    if (!byCode.has(entry.errorCode)) byCode.set(entry.errorCode, entry);
-  }
-  for (const [code, expected] of byCode) {
+  const codes = [...new Set(Object.values(ERROR_CODE_CATALOGUE).map(entry => entry.errorCode))];
+  for (const code of codes) {
+    const expected = ERROR_CODE_CATALOGUE[code] ??
+      Object.values(ERROR_CODE_CATALOGUE).find(entry => entry.errorCode === code);
     const error = Object.assign(new Error('wrapped canonical failure'), { code });
     const classified = classifyScheduledError(error, 'runtime');
     assert.equal(classified.errorCode, code, code);
