@@ -2879,3 +2879,15 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Updated PR #1611 blocker 3 to record this distinction. Re-fetched PR metadata: draft/open/unmerged, head 08b02d14924a0d1467fa3449e6d83a940dbc8c2a, mergeable=true at the time of read. The change was PR-description-only; no source, migration or production schema was changed.
 - This does not prove production query cost for every possible data distribution: the learning query's temporary sort remains an optimisation concern, and production cardinality/distribution was not queried. It does establish that the proposed migration-0012 indexes are not referenced by the current candidate and should not be described as an unapplied schema dependency.
 - No live Cloudflare/D1 operation, Worker deployment, Workflow dispatch, synthetic heartbeat, public Moltbook action or Barry Onions operation was performed.
+
+
+## 2026-12-30T21:50:04.189Z UTC — exact-head release gate reconciliation
+
+- PR #1611 head rechecked: `6298785cdd4a251a0c6a0ec20d908041faf8cf38`; draft, open, mergeable, unmerged. Five exact-head checks completed successfully: offline tests, profile-isolated components, fast feedback, test-and-dry-run, first-pass writing. No unresolved review threads.
+- The owner's separately authorised read-only production D1 count completed against `rusty-balls-v1-live`: `rusty_runtime_records` contains 1,330 `record_type='job'` rows, below the candidate's 5,000-row MAX+1 guard. The count read 1,330 rows and wrote zero.
+- Correction to the prior checkpoint: the standalone `evaluateD1FreeReserve()` helper still requires a provider completeness watermark, but it is not called by the controlled Worker deployment path. The deployment workflow explicitly states that the code-only release performs no production D1 reads, writes or migrations and that D1 daily row allowance is not a deployment prerequisite. Do not treat the standalone D1 evaluator as a Worker-release blocker.
+- Cloudflare Insights remains unverified; the D1 spending governor remains fail-closed. The agreed historical-estimation policy is for conservative planning where readings are missing, not permission to open D1 spending on an unverified snapshot.
+- Migration 0012 remains optional and is not included in this candidate. No schema change is required for this release.
+- The controlled release workflow is triggered by an owner-authored push to `rusty-production-release-20261211` after PR merge. Therefore merging PR #1611 would initiate production deployment. The PR remains draft/unmerged pending fresh explicit deployment authorisation; no merge or deployment was performed.
+- CPU acceptance remains post-deployment: observe natural :15/:45 heartbeats and direct Workflow-step CPU, with p95 and max each strictly below 10 ms. Offline CPU profiles are not production CPU evidence. No automatic rollback.
+- No production D1 migration/write, Worker deployment, Workflow dispatch, synthetic heartbeat, challenge replay, or public Moltbook action was performed. Do not touch Barry Onions.
