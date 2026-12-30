@@ -57,3 +57,11 @@ The heartbeat repository contains 57 SQL catalogue statements. The initial inven
 
 - Moving completed IDs into the source CTE keeps the returned source page capped at 24 while allowing the indexed scan to step past completed rows. Maximum completed-key list size is 50; plan for at most 50 extra index entries examined when all keys are present in the scanned range.
 - This is a conservative query-planning allowance only. No production measurement of the additional rows read was made. The 24-record limit remains unchanged.
+
+
+## Latest scheduled account-wide snapshot — 2026-12-30T23:38:44.165Z
+
+- Source: existing scheduled reconciliation run `52863614764` on `main` (`7d4bcd2617daa69f943967ae057a56d4204e9ec3`); retrieved from its GitHub Actions log, not a new Cloudflare call by this continuation.
+- Provider-reported window counters: **3,652,747 rows read**, **21,437 rows written**, one database with usage, 20 poller calls today, `snapshotRegression=false`. The production `main` snapshot is still `unverified` and has no completeness watermark.
+- Applying the candidate conservative estimator (30-minute tail; maximum of fixed historical and current-day-average rates; 2× multiplier) yields a read tail allowance of **616,164** and write tail allowance of **942**, for estimated totals **4,268,911 reads** and **22,379 writes**.
+- Estimated reads exceed the 3.75m working ceiling by **518,911** but remain below the 5m hard ceiling. Estimated writes remain below the 75k working ceiling. Keep new D1 spending closed. This projection is not provider-verified and does not block a code-only release with no production D1 usage.

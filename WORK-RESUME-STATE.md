@@ -3044,3 +3044,12 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Exact-head CI: all six workflows passed. Full offline suite **2,799 passed, 0 failed**; targeted research/coordinator regressions **196 passed, 0 failed**. The new completed-candidate-window regression passed. Dry-run production build and reproducibility stages passed.
 - Remaining candidate issue: terminal/queued/cooldown/future-retry records still consume the 24-row source window because their eligibility filters remain after the CTE. A separate bounded resumable candidate scan is still required; do not raise 24.
 - PR body refreshed with exact head and this correction. Migration 0010 remains unapplied; no production migration, deployment, live D1 query/write, Workflow dispatch or Moltbook action occurred.
+
+
+## 2026-12-30T23:42:36.064Z UTC — scheduled account-wide D1 snapshot review
+
+- Read the already-completed scheduled GitHub Actions reconciliation run `52863614764` (workflow event `schedule`, branch `main`, source revision `7d4bcd2617daa69f943967ae057a56d4204e9ec3`). This was log inspection only; no new Cloudflare call was made by this continuation.
+- Snapshot retrieved at `2026-12-30T23:38:44.165Z`: account-wide measured reads **3,652,747**, measured writes **21,437**, one database with usage, 20 poller calls today, regression flag false. Production snapshot remains `unverified` with no completeness watermark because `main` has not yet received the candidate estimate logic.
+- Recomputed the candidate estimate formula against those counters and the fixed 30-minute tail horizon: baseline read tail 308,082, current-day-average read tail 77,513, doubled tail allowance 616,164, estimated reads **4,268,911**. Write baseline tail 471, current-day-average write tail 455, doubled tail allowance 942, estimated writes **22,379**.
+- Estimated reads exceed the 3.75m working ceiling by **518,911**, while remaining below the 5m hard ceiling by **731,089**. Estimated writes remain below the 75k working ceiling by 52,621. Therefore additional D1 work remains closed under the candidate governor. This is an estimate from the candidate formula, not a provider-verified snapshot or measured future spend.
+- This D1 spending hold does not block a code-only Worker release that does not read/write production D1. Deployment and D1 spend remain separate gates. No production migration/deployment or manual heartbeat was performed.
