@@ -309,6 +309,34 @@ test('community action budget repository reports D1 usage through the shared met
 });
 
 
+test('community reservation overflow fails closed before the aggregate INSERT', async () => {
+  const db = sqliteD1WithMigrations();
+  const insert = db.database.prepare(`INSERT INTO rusty_community_action_reservations
+    (idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at)
+    VALUES (?,'2026-12-07','ordinary_comment','thread-participation',1,'settled',?,?,?)`);
+  for (let index = 0; index < 51; index += 1) {
+    insert.run(`legacy-community-overflow-${index}`, now, now, now);
+  }
+  const repository = createD1CommunityActionBudgetRepository(db);
+  await assert.rejects(
+    repository.getCommunityActionBudgetSnapshot(now),
+    /community-action-ordinary_comment-history-overflow/u
+  );
+  await assert.rejects(
+    repository.reserveCommunityAction({
+      idempotencyKey: 'must-not-run-unbounded-community-aggregate',
+      actionType: 'thread-participation',
+      now
+    }),
+    /community-action-ordinary_comment-history-overflow/u
+  );
+  assert.equal(
+    db.queries.some(query => query.sql.startsWith('INSERT INTO rusty_community_action_reservations')),
+    false,
+    'the overflow sentinel must reject before the conditional aggregate INSERT executes'
+  );
+});
+
 test('community budget snapshot and reservation use existing composite indexes on large history', async () => {
   const db = sqliteD1WithMigrations();
   const insertCommunity = db.database.prepare(`INSERT INTO rusty_community_action_reservations
@@ -318,8 +346,8 @@ test('community budget snapshot and reservation use existing composite indexes o
     (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
     VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
   for (let index = 0; index < 10020; index += 1) {
-    const day = now.slice(0, 10);
-    const bucket = index % 2 === 0 ? 'ordinary_comment' : 'follow';
+    const day = index < 10013 ? now.slice(0, 10) : '2026-12-06';
+    const bucket = index < 10003 ? 'follow' : 'ordinary_comment';
     const actionType = bucket === 'follow' ? 'follow-agent' : 'thread-participation';
     const status = index < 10000 ? 'released' : ['pending', 'uncertain', 'settled'][index % 3];
     const key = `history-${index}`;
