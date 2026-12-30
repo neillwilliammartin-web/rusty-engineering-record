@@ -460,3 +460,7 @@ The latest offline profile reduced the remaining failures in the runtime suite t
 ### Core operation-mode schedule enforcement — 2026-12-30T12:23:00Z UTC
 
 The offline integration profile showed that the lower-level operation-mode scheduler still accepted only quarter-hour (:00/:15/:30/:45) slots. Updating Worker and Workflow entrypoints alone was insufficient: the runtime correctly rejected the new :10/:40 wake as `wait-for-normal-slot`. Updated `src/application/operation-mode.js` so only :10 and :40 are normal heartbeat slots, the next-slot calculation advances between those exact times, and the first official daily wake is 00:10 UTC. Updated operation-mode unit expectations accordingly. The separate shared-comment pacing grid remains unchanged. This is required for actual end-to-end schedule alignment, not just test-fixture consistency.
+
+### Remaining runtime and Profile B fixture alignment — 2026-12-30T12:25:41Z UTC
+
+The next offline run exposed the final set of stale runtime/profile fixtures in the D1 integration suite and companion tests. Aligned the stale queued-action recovery, persisted-controller report, individual-post readback, shared-AI hold and verification-hold runtime timestamps to :10/:40; corrected the expected Cron in deployment-config tests; moved Profile B community-action fixtures to :40; and moved the late-post retry fixture from :15:30 to :10:30 with the next :40 retry. These are test-only changes and do not alter the public-write or retry safety rules.
