@@ -4333,3 +4333,56 @@ test('pending notification comment-page retry lookup uses its exact partial inde
   assert.doesNotMatch(plan, /SCAN rusty_runtime_records(?! USING INDEX)/u,
     `retry lookup must not scan the runtime table:\\n${plan}`);
 });
+
+
+test('shared runtime-record insert and replace helpers use admitted fixed SQL templates', async () => {
+  const f = fixture();
+  const captured = captureQueries(f.db);
+  const saved = await f.repository.saveJob(job('admitted-runtime-write', 'ordinary-comment'));
+  assert.equal(saved.id, 'admitted-runtime-write');
+
+  const updated = { ...saved, state: 'held', reason: 'test-hold' };
+  assert.equal(await f.repository.updateJob(updated), true);
+
+  assert.ok(captured.some(entry =>
+    entry.sql.includes('INSERT INTO rusty_runtime_records') &&
+    entry.sql.includes('ON CONFLICT(record_type,record_id) DO NOTHING')),
+  'shared insert helper must use the fixed admitted insert statement');
+  assert.ok(captured.some(entry =>
+    entry.sql.includes('UPDATE rusty_runtime_records SET idempotency_key=?') &&
+    entry.sql.includes('WHERE record_type=? AND record_id=?')),
+  'shared replace helper must use the fixed admitted update statement');
+});
+
+test('runtime-record write catalogue rejects invalid bindings before provider prepare', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not run for invalid runtime-record writes');
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+
+  assert.throws(
+    () => metered.prepareAdmitted(
+      'heartbeat-runtime-record-insert',
+      'not-a-runtime-type', 'record-1', null, null, null, null, null, null, null,
+      null, null, null, null, '2026-12-30T18:00:00.000Z',
+      '2026-12-30T18:00:00.000Z', JSON.stringify({ ok: true })
+    ),
+    /d1-query-bindings-not-admitted:heartbeat-runtime-record-insert/u
+  );
+  assert.throws(
+    () => metered.prepareAdmitted(
+      'heartbeat-runtime-record-replace',
+      null, null, null, null, null, null, null, null, null, null, null, null,
+      '2026-12-30T18:00:00.000Z', '[]', 'job', 'record-1'
+    ),
+    /d1-query-bindings-not-admitted:heartbeat-runtime-record-replace/u
+  );
+  assert.equal(providerPrepareCalls, 0,
+    'invalid record types and non-object payloads must be rejected before provider prepare');
+});
