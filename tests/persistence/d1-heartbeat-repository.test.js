@@ -4746,7 +4746,7 @@ test('single heartbeat event and report writes reject invalid bindings before pr
 
   for (const attempt of [
     () => metered.prepareAdmitted('heartbeat-event-insert-returning',
-      'bad\\u0000id', 'heartbeat-1', at, at, event),
+      'bad\u0000id', 'heartbeat-1', at, at, event),
     () => metered.prepareAdmitted('heartbeat-event-insert-returning',
       'event-1', 'heartbeat-1', at, '2026-12-30T19:01:00.000Z', event),
     () => metered.prepareAdmitted('heartbeat-event-insert-returning',
