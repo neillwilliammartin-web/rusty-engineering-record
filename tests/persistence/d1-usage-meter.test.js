@@ -480,7 +480,7 @@ test('catalogued ordinary prepare defers provider prepare until exact SQL bindin
 
   assert.throws(() => metered.prepare(sql).bind('bad id'),
     /d1-sql-bindings-not-admitted/u);
-  assert.throws(() => metered.prepare('SELECT 1').all(),
+  await assert.rejects(metered.prepare('SELECT 1').all(),
     /d1-sql-not-admitted/u);
   assert.deepEqual(providerCalls, [],
     'unknown SQL and invalid bindings must fail before provider prepare');
