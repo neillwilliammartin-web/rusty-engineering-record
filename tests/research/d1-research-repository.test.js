@@ -585,7 +585,7 @@ test('high-volume discussion candidate selection uses the indexed freshness rang
   const query = captured.queries.find(item =>
     item.sql.includes("kind = 'discussion-candidate'") && item.sql.includes('created_at >= ?'));
   assert.ok(query, 'candidate selection should use its indexed creation-time freshness range');
-  assert.equal(query.values[1], 2000, 'candidate source rows are capped before JSON eligibility and ranking');
+  assert.equal(query.values[2], 2000, 'candidate source rows are capped before JSON eligibility and ranking');
   assert.equal(query.values.at(-1), 1, 'without community history only one candidate is returned');
   assert.match(query.sql, /WITH candidate_window AS \([\s\S]+ORDER BY created_at DESC, id DESC\s+LIMIT \?\s+\)[\s\S]+FROM candidate_window/u);
   const plan = await captured.explain(query);
@@ -598,11 +598,56 @@ test('high-volume discussion candidate selection uses the indexed freshness rang
   });
   assert.equal(profileBSelected.id, expectedId);
   const profileBQuery = captured.queries.at(-1);
-  assert.equal(profileBQuery.values[1], 24,
+  assert.equal(profileBQuery.values[2], 24,
     'Profile B keeps the existing 24-row candidate ceiling before JSON filtering');
 });
 
 
+
+test('Profile B completed candidate IDs are excluded before the 24-row source window is applied', async () => {
+  const db = createD1();
+  const now = '2026-12-29T22:00:00.000Z';
+  const createdAt = '2026-12-29T21:00:00.000Z';
+  const insert = db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`);
+  const completed = [];
+  for (let index = 0; index < 24; index += 1) {
+    const id = 'discussion-candidate:completed-' + index;
+    const payload = {
+      id, status: 'ready', score: 100 - index, submolt: 'technology',
+      sourceCreatedAt: createdAt, firstDiscoveredAt: createdAt, createdAt,
+      draftQaAttemptCount: 0, draftAttemptCount: 0, terminalSkip: false,
+      skipUntil: null, nextAttemptAt: null, lastDraftAttemptAt: null
+    };
+    await insert.bind(id, 'discussion-candidate', 'moltbook', id, createdAt, createdAt,
+      JSON.stringify(payload)).run();
+    completed.push('discussion-candidate:' + id);
+  }
+  const eligibleId = 'discussion-candidate:older-eligible';
+  const eligible = {
+    id: eligibleId, status: 'ready', score: 1, submolt: 'science',
+    sourceCreatedAt: createdAt, firstDiscoveredAt: createdAt, createdAt,
+    draftQaAttemptCount: 0, draftAttemptCount: 0, terminalSkip: false,
+    skipUntil: null, nextAttemptAt: null, lastDraftAttemptAt: null
+  };
+  await insert.bind(eligibleId, 'discussion-candidate', 'moltbook', eligibleId,
+    '2026-12-29T20:59:00.000Z', '2026-12-29T20:59:00.000Z', JSON.stringify(eligible)).run();
+
+  const captured = captureQueries(db);
+  const repository = createD1ResearchRepository(db);
+  const selected = await repository.getNextDiscussionCandidateWorkUnit({
+    now, maxAgeHours: 72, limit: 24, completedWorkUnitKeys: completed
+  });
+  assert.equal(selected.id, eligibleId,
+    '24 completed recent records must not hide the next eligible candidate outside the old window');
+  const query = captured.queries.find(item =>
+    item.sql.includes('WITH candidate_window AS') && item.sql.includes("kind = 'discussion-candidate'"));
+  assert.ok(query);
+  assert.match(query.sql, /candidate_window AS \([\s\S]+json_each\(\?\)[\s\S]+LIMIT \?/u,
+    'completed keys are applied inside the bounded source window before LIMIT');
+  assert.equal(query.values[2], 24);
+});
 
 test('D1 discussion candidate selector rejects an unbounded candidate-window limit', async () => {
   const repository = createD1ResearchRepository(createD1());

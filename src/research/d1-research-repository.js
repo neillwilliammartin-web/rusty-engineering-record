@@ -395,6 +395,11 @@ const RESEARCH_NEXT_DISCUSSION_CANDIDATE_WORK_UNIT_SQL = `WITH candidate_window 
            SELECT id, created_at, payload_json
            FROM rusty_research_records
            WHERE kind = 'discussion-candidate' AND created_at >= ?
+             AND id NOT IN (
+               SELECT substr(value, length('discussion-candidate:') + 1)
+               FROM json_each(?)
+               WHERE substr(value, 1, length('discussion-candidate:')) = 'discussion-candidate:'
+             )
            ORDER BY created_at DESC, id DESC
            LIMIT ?
          )
@@ -472,11 +477,6 @@ const RESEARCH_NEXT_DISCUSSION_CANDIDATE_WORK_UNIT_SQL = `WITH candidate_window 
              AND julianday(json_extract(payload_json, '$.lastDraftAttemptAt')) IS NOT NULL
              AND julianday(json_extract(payload_json, '$.lastDraftAttemptAt')) + 1 > julianday(?),
              0
-           )
-           AND id NOT IN (
-             SELECT substr(value, length('discussion-candidate:') + 1)
-             FROM json_each(?)
-             WHERE substr(value, 1, length('discussion-candidate:')) = 'discussion-candidate:'
            )
          ORDER BY
            CASE WHEN json_type(payload_json, '$.score') IN ('integer', 'real')
@@ -838,10 +838,10 @@ export function createD1ResearchQueryCatalogueEntries() {
     id: 'research-next-discussion-candidate-work-unit-read',
     sql: RESEARCH_NEXT_DISCUSSION_CANDIDATE_WORK_UNIT_SQL,
     validateBindings: values => values.length === 9 && validResearchTimestamp(values[0]) &&
-      Number.isInteger(values[1]) && values[1] >= 1 && values[1] <= 2000 && values[2] === values[0] &&
-      values[3] === INITIAL_DISCUSSION_PROMPT_VERSION && validResearchTimestamp(values[4]) &&
-      values[5] === values[4] && values[6] === values[4] && validCompletedWorkUnitKeysJson(values[7]) &&
-      [1, 12].includes(values[8])
+      validCompletedWorkUnitKeysJson(values[1]) &&
+      Number.isInteger(values[2]) && values[2] >= 1 && values[2] <= 2000 && values[3] === values[0] &&
+      values[4] === INITIAL_DISCUSSION_PROMPT_VERSION && validResearchTimestamp(values[5]) &&
+      values[6] === values[5] && values[7] === values[5] && [1, 12].includes(values[8])
   }, {
     id: 'research-discussion-candidate-work-units-read',
     sql: RESEARCH_DISCUSSION_CANDIDATE_WORK_UNITS_SQL,
@@ -1452,8 +1452,8 @@ export function createD1ResearchRepository(db, {
       const nowIso = new Date(nowMs).toISOString();
       const freshnessCutoffIso = new Date(nowMs - maxAgeHours * 60 * 60_000).toISOString();
       const candidateResult = await prepareAdmitted('research-next-discussion-candidate-work-unit-read',
-        freshnessCutoffIso, limit, freshnessCutoffIso, INITIAL_DISCUSSION_PROMPT_VERSION,
-        nowIso, nowIso, nowIso, completedKeysJson, recentCommunityHistory.length > 0 ? 12 : 1).all();
+        freshnessCutoffIso, completedKeysJson, limit, freshnessCutoffIso, INITIAL_DISCUSSION_PROMPT_VERSION,
+        nowIso, nowIso, nowIso, recentCommunityHistory.length > 0 ? 12 : 1).all();
       const candidateRows = candidateResult.results ?? [];
       if (!candidateRows.length) return null;
       const lastSeen = new Map();
