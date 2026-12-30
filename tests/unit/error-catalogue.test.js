@@ -82,7 +82,7 @@ test('D1 governor safety holds map to the canonical resource warning', () => {
     'd1-governor-heartbeat-write-budget-exhausted',
     'd1-governor-settlement-unknown'
   ]) {
-    assert.equal(safeErrorSourceCode(sourceCode), 'RST-RES-006');
+    assert.equal(ERROR_CODE_CATALOGUE[sourceCode]?.errorCode, 'RST-RES-006');
   }
   const canonical = ERROR_CODE_CATALOGUE['RST-RES-006'];
   assert.equal(canonical.errorCategory, 'resource');
