@@ -161,7 +161,7 @@ export function createD1ResearchQueryCatalogueEntries() {
         const payload = JSON.parse(values[1]);
         return payload && !Array.isArray(payload) &&
           payload.id === values[2] && payload.kind === values[4] &&
-          payload.status === 'in_progress' && payload.updatedAt === values[0] &&
+          typeof payload.status === 'string' && payload.status.length > 0 && payload.updatedAt === values[0] &&
           payload.claimedAt === values[5] &&
           typeof payload.claimToken === 'string' && payload.claimToken.length > 0 &&
           validResearchTimestamp(payload.claimExpiresAt);
