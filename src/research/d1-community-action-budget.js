@@ -18,6 +18,54 @@ const COMMUNITY_RECONCILIATION_READ_SQL = `SELECT * FROM rusty_community_action_
          WHERE idempotency_key IN (SELECT value FROM json_each(?))`;
 const COMMUNITY_RESERVATION_BY_KEY_SQL = `SELECT * FROM rusty_community_action_reservations
          WHERE idempotency_key = ? LIMIT 1`;
+const COMMUNITY_RESERVATION_INSERT_SQL = `INSERT INTO rusty_community_action_reservations
+          (idempotency_key, day_utc, bucket, action_type, amount, status, created_at, updated_at, settled_at)
+         SELECT ?, ?, ?, ?, 1, 'pending', ?, ?, NULL
+         WHERE (
+           SELECT COALESCE(SUM(amount), 0) FROM (
+             SELECT amount FROM rusty_community_action_reservations
+             WHERE day_utc = ? AND bucket = ? AND status = 'pending'
+             UNION ALL
+             SELECT amount FROM rusty_community_action_reservations
+             WHERE day_utc = ? AND bucket = ? AND status = 'uncertain'
+             UNION ALL
+             SELECT amount FROM rusty_community_action_reservations
+             WHERE day_utc = ? AND bucket = ? AND status = 'settled'
+           )
+         ) + 1 <= ?
+         AND NOT EXISTS (
+           SELECT 1 FROM rusty_community_action_reservations WHERE idempotency_key = ?
+         )
+         AND (
+           ? != 'ordinary_comment'
+           OR (
+             COALESCE((
+               SELECT SUM(CASE WHEN status = 'settled' THEN actual
+                 WHEN status IN ('pending', 'unknown') THEN estimate ELSE 0 END)
+               FROM rusty_usage_reservations, json_each(chain_json)
+               WHERE day_utc = ? AND json_each.value = 'commentReplyAttempts'
+             ), 0)
+             +
+             COALESCE((
+               SELECT SUM(amount) FROM (
+                 SELECT amount FROM rusty_community_action_reservations
+                 WHERE day_utc = ? AND bucket = 'ordinary_comment' AND status = 'pending'
+                 UNION ALL
+                 SELECT amount FROM rusty_community_action_reservations
+                 WHERE day_utc = ? AND bucket = 'ordinary_comment' AND status = 'uncertain'
+                 UNION ALL
+                 SELECT amount FROM rusty_community_action_reservations
+                 WHERE day_utc = ? AND bucket = 'ordinary_comment' AND status = 'settled'
+               )
+             ), 0)
+             + 1 <= ?
+           )
+         )
+         RETURNING *`;
+const COMMUNITY_SHARED_USAGE_AGGREGATE_SQL = `SELECT COALESCE(SUM(CASE WHEN status = 'settled' THEN actual
+            WHEN status IN ('pending', 'unknown') THEN estimate ELSE 0 END), 0) AS committed
+           FROM rusty_usage_reservations, json_each(chain_json)
+           WHERE day_utc = ? AND json_each.value = 'commentReplyAttempts'`;
 const COMMUNITY_BUDGET_SNAPSHOT_SQL = `WITH follow_candidates AS (
            SELECT 'follow' AS bucket,amount,status
            FROM rusty_community_action_reservations
@@ -89,6 +137,29 @@ export function createD1CommunityActionBudgetQueryCatalogueEntries() {
       sql: COMMUNITY_RESERVATION_BY_KEY_SQL,
       validateBindings: values => values.length === 1 && typeof values[0] === 'string' &&
         values[0].length > 0 && values[0].length <= 256
+    },
+    {
+      id: 'community-reservation-insert',
+      sql: COMMUNITY_RESERVATION_INSERT_SQL,
+      validateBindings: values => values.length === 20 &&
+        typeof values[0] === 'string' && values[0].trim().length > 0 && values[0].length <= 200 &&
+        validUtcDay(values[1]) &&
+        Object.prototype.hasOwnProperty.call(COMMUNITY_ACTION_LIMITS, values[2]) &&
+        ((values[2] === 'follow' && values[3] === 'follow-agent') ||
+          (values[2] === 'ordinary_comment' && values[3] === 'thread-participation')) &&
+        validTimestamp(values[4]) && values[4] === values[5] &&
+        values[1] === values[6] && values[2] === values[7] &&
+        values[1] === values[8] && values[2] === values[9] &&
+        values[1] === values[10] && values[2] === values[11] &&
+        values[12] === COMMUNITY_ACTION_LIMITS[values[2]] &&
+        values[13] === values[0] && values[14] === values[2] &&
+        values.slice(15, 19).every(value => value === values[1]) &&
+        values[19] === COMMUNITY_ACTION_LIMITS[values[2]]
+    },
+    {
+      id: 'community-shared-usage-aggregate-read',
+      sql: COMMUNITY_SHARED_USAGE_AGGREGATE_SQL,
+      validateBindings: values => values.length === 1 && validUtcDay(values[0])
     },
     {
       id: 'community-reconciliation-read',
@@ -182,11 +253,6 @@ export function createD1CommunityActionBudgetRepository(db) {
     if (typeof db.prepareAdmitted === 'function') return db.prepareAdmitted(queryId, ...values);
     const sql = localQueryCatalogue.admit(queryId, values);
     return db.prepare(sql).bind(...values);
-  };
-  const firstBounded = async (sql, ...values) => {
-    const result = await db.prepare(sql).bind(...values).all();
-    if (!Array.isArray(result?.results)) throw new Error('d1-bounded-first-result-unavailable');
-    return result.results[0] ?? null;
   };
   const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
   const maxDailyUsageReservationAttempts = 1000;
@@ -283,57 +349,16 @@ export function createD1CommunityActionBudgetRepository(db) {
         await assertDailyUsageReservationWindow(request.dayUtc);
       }
 
-      const inserted = await firstBounded(
-        `INSERT INTO rusty_community_action_reservations
-          (idempotency_key, day_utc, bucket, action_type, amount, status, created_at, updated_at, settled_at)
-         SELECT ?, ?, ?, ?, 1, 'pending', ?, ?, NULL
-         WHERE (
-           SELECT COALESCE(SUM(amount), 0) FROM (
-             SELECT amount FROM rusty_community_action_reservations
-             WHERE day_utc = ? AND bucket = ? AND status = 'pending'
-             UNION ALL
-             SELECT amount FROM rusty_community_action_reservations
-             WHERE day_utc = ? AND bucket = ? AND status = 'uncertain'
-             UNION ALL
-             SELECT amount FROM rusty_community_action_reservations
-             WHERE day_utc = ? AND bucket = ? AND status = 'settled'
-           )
-         ) + 1 <= ?
-         AND NOT EXISTS (
-           SELECT 1 FROM rusty_community_action_reservations WHERE idempotency_key = ?
-         )
-         AND (
-           ? != 'ordinary_comment'
-           OR (
-             COALESCE((
-               SELECT SUM(CASE WHEN status = 'settled' THEN actual
-                 WHEN status IN ('pending', 'unknown') THEN estimate ELSE 0 END)
-               FROM rusty_usage_reservations, json_each(chain_json)
-               WHERE day_utc = ? AND json_each.value = 'commentReplyAttempts'
-             ), 0)
-             +
-             COALESCE((
-               SELECT SUM(amount) FROM (
-                 SELECT amount FROM rusty_community_action_reservations
-                 WHERE day_utc = ? AND bucket = 'ordinary_comment' AND status = 'pending'
-                 UNION ALL
-                 SELECT amount FROM rusty_community_action_reservations
-                 WHERE day_utc = ? AND bucket = 'ordinary_comment' AND status = 'uncertain'
-                 UNION ALL
-                 SELECT amount FROM rusty_community_action_reservations
-                 WHERE day_utc = ? AND bucket = 'ordinary_comment' AND status = 'settled'
-               )
-             ), 0)
-             + 1 <= ?
-           )
-         )
-         RETURNING *`,
+      const insertResult = await prepareAdmitted(
+        'community-reservation-insert',
         request.idempotencyKey, request.dayUtc, request.bucket, request.actionType,
         request.createdAt, request.createdAt,
         request.dayUtc, request.bucket, request.dayUtc, request.bucket, request.dayUtc, request.bucket,
         request.dailyLimit, request.idempotencyKey,
         request.bucket, request.dayUtc, request.dayUtc, request.dayUtc, request.dayUtc, request.dailyLimit
-      );
+      ).all();
+      if (!Array.isArray(insertResult?.results)) throw new Error('d1-bounded-first-result-unavailable');
+      const inserted = insertResult.results[0] ?? null;
       if (inserted) return { ok: true, reservation: decode(inserted), reused: false };
 
       // Another concurrent request may have won this idempotency key after our first read.
@@ -348,13 +373,11 @@ export function createD1CommunityActionBudgetRepository(db) {
       const snapshot = await this.getCommunityActionBudgetSnapshot(request.createdAt);
       const budget = snapshot.buckets[request.bucket];
       if (request.bucket === 'ordinary_comment') {
-        const sharedUsage = await firstBounded(
-          `SELECT COALESCE(SUM(CASE WHEN status = 'settled' THEN actual
-            WHEN status IN ('pending', 'unknown') THEN estimate ELSE 0 END), 0) AS committed
-           FROM rusty_usage_reservations, json_each(chain_json)
-           WHERE day_utc = ? AND json_each.value = 'commentReplyAttempts'`,
-          request.dayUtc
-        );
+        const sharedUsageResult = await prepareAdmitted(
+          'community-shared-usage-aggregate-read', request.dayUtc
+        ).all();
+        if (!Array.isArray(sharedUsageResult?.results)) throw new Error('d1-bounded-first-result-unavailable');
+        const sharedUsage = sharedUsageResult.results[0] ?? null;
         const combinedCommitted = Number(sharedUsage?.committed ?? 0) + Number(budget.committed ?? 0);
         if (combinedCommitted >= request.dailyLimit) {
           return { ok: false, reason: 'shared-daily-limit-reached', bucket: request.bucket,
