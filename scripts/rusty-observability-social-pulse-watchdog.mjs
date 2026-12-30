@@ -19,7 +19,7 @@ export const MAX_QUERY_BYTES_READ = 5_000_000;
 export const MAX_HISTORY_HEARTBEATS = 2_000;
 export const HISTORY_RETENTION_MS = 30 * 24 * 60 * 60 * 1_000;
 export const AGGREGATION_WINDOW_MS = 7 * 24 * 60 * 60 * 1_000;
-// A gap beyond 45 minutes means at least one :10/:40 scheduled checkpoint was missed.
+// A gap beyond 45 minutes means at least one :15/:45 scheduled checkpoint was missed.
 export const MAX_CHECKPOINT_GAP_MS = 45 * 60 * 1_000;
 export const MAX_QUERY_WINDOW_MS = 1_000;
 export const QUERY_TIME_TOLERANCE_MS = 500;
@@ -85,7 +85,7 @@ function queryBody({ from, to, heartbeatId, eventTimestampMs, scheduledTimeMs })
         { key: '$metadata.service', operation: 'eq', type: 'string', value: RUSTY_OBSERVABILITY_SERVICE },
         { key: '$workers.scriptName', operation: 'eq', type: 'string', value: RUSTY_WORKER_SCRIPT_NAME },
         { key: '$workers.eventType', operation: 'eq', type: 'string', value: 'scheduled' },
-        { key: '$workers.event.cron', operation: 'eq', type: 'string', value: '10,40 * * * *' },
+        { key: '$workers.event.cron', operation: 'eq', type: 'string', value: '15,45 * * * *' },
         { key: '$workers.event.scheduledTime', operation: 'eq', type: 'number', value: Math.floor(scheduledTimeMs / 1_000) },
         { key: 'event', operation: 'eq', type: 'string', value: RUSTY_HEARTBEAT_EVENT },
         { key: 'heartbeatId', operation: 'eq', type: 'string', value: heartbeatId },
