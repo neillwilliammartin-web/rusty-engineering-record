@@ -12,7 +12,7 @@ function providerResult(rowsRead, rowsWritten, results = []) {
   };
 }
 
-function fakeD1({ all = [], run = [], batch = null } = {}) {
+function fakeD1({ all = [], run = [], first = [], batch = null } = {}) {
   const calls = [];
   return {
     calls,
@@ -37,9 +37,15 @@ function fakeD1({ all = [], run = [], batch = null } = {}) {
           if (next instanceof Error) throw next;
           return next;
         },
-        async first() {
-          calls.push({ method: 'first', sql, values: [...values] });
-          return { id: 'provider-first-must-not-be-used' };
+        async first(columnName) {
+          calls.push({ method: 'first', columnName, sql, values: [...values] });
+          if (first.length === 0) return null;
+          const next = first.shift();
+          if (next instanceof Error) throw next;
+          if (columnName !== undefined && next !== null && typeof next === 'object') {
+            return next[columnName] ?? null;
+          }
+          return next;
         }
       };
       return statement;
@@ -137,12 +143,12 @@ test('metered D1 all and run preserve provider results while counting metadata',
   });
 });
 
-test('metered D1 first preserves row and optional-column return shapes while collecting metadata', async () => {
+test('metered D1 first preserves native row, optional-column and null shapes without fetching all rows', async () => {
   const db = fakeD1({
-    all: [
-      providerResult(5, 0, [{ id: 'first', label: 'Rusty' }, { id: 'second', label: 'Other' }]),
-      providerResult(1, 0, [{ id: 'column-row', label: 'Neill' }]),
-      providerResult(0, 0, [])
+    first: [
+      { id: 'first', label: 'Rusty' },
+      { id: 'column-row', label: 'Neill' },
+      null
     ]
   });
   const meter = createD1UsageMeter();
@@ -155,9 +161,36 @@ test('metered D1 first preserves row and optional-column return shapes while col
   assert.deepEqual(row, { id: 'first', label: 'Rusty' });
   assert.equal(column, 'Neill');
   assert.equal(missing, null);
-  assert.equal(db.calls.filter(call => call.method === 'first').length, 0);
-  assert.equal(meter.snapshot().rowsRead, 6);
-  assert.equal(meter.snapshot().queryCount, 3);
+  assert.equal(db.calls.filter(call => call.method === 'first').length, 3);
+  assert.equal(db.calls.filter(call => call.method === 'all').length, 0);
+  assert.equal(db.calls[1].columnName, 'label');
+  assert.deepEqual(meter.snapshot(), {
+    version: 1,
+    rowsRead: 0,
+    rowsWritten: 0,
+    queryCount: 3,
+    unknownMetadataCount: 3,
+    status: 'unknown'
+  });
+});
+
+test('metered D1 native first errors are marked unknown and rethrown unchanged', async () => {
+  const failure = new Error('D1 first failed');
+  const db = fakeD1({ first: [failure] });
+  const meter = createD1UsageMeter();
+  const metered = createMeteredD1Database(db, meter);
+
+  await assert.rejects(metered.prepare('SELECT * FROM items').first(), error => error === failure);
+  assert.equal(db.calls.filter(call => call.method === 'first').length, 1);
+  assert.equal(db.calls.filter(call => call.method === 'all').length, 0);
+  assert.deepEqual(meter.snapshot(), {
+    version: 1,
+    rowsRead: 0,
+    rowsWritten: 0,
+    queryCount: 1,
+    unknownMetadataCount: 1,
+    status: 'unknown'
+  });
 });
 
 test('metered D1 records a failed statement as unknown and rethrows the original error', async () => {
