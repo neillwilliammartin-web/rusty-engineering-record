@@ -13,7 +13,8 @@ on:
       - "src/**"
       - "staging/**"
       - "scripts/**"
-      - "!scripts/verify-rusty-d1-free-reserve.mjs"
+      # Exact, owner-reviewed D1 reserve evidence changes may unblock a guarded release;
+      # the workflow still runs every independent source, artifact, reserve and deployment gate.
       - "!scripts/verify-rusty-cloudflare-free-reserve.mjs"
       - "!scripts/verify-rusty-release-approval.mjs"
       - "wrangler*.jsonc"
