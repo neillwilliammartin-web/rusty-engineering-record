@@ -212,3 +212,12 @@ Added a focused test to `tests/persistence/d1-heartbeat-repository.test.js` on t
 This is a test-only change. The source query and production schema were not changed. The migration definition was reviewed in 0008; the test checks the actual prepared statement against the same in-memory migration fixture.
 
 The test has not yet been executed on the latest candidate head. GitHub currently reports no workflow runs or combined status for the latest audit commits, so the regression must remain **unverified** until a fresh exact-head CI run is available. No workflow was manually dispatched.
+
+
+## 2026-12-30T05:05:34.035Z UTC — supporting research index migration PR opened
+
+Opened draft PR #1633 against `main` for migration 0012, based on the offline SQLite query-plan evidence. It adds the research `(kind,lane,created_at DESC,id DESC)` index and the learning `(observed_at DESC,id DESC)` index, replacing the redundant single-column learning index.
+
+This is a separate schema-only PR because the guarded Worker release rejects migration changes. It is not merged or applied. No Cloudflare resource was accessed or changed. Before any live application, production table size and account-wide D1 usage must be checked, index build cost estimated, and fresh explicit authorization obtained for the live migration.
+
+The notification retry index regression was added to the Worker candidate test suite in commit `df456d1a0beebce955aa23a6d1575a59ffede9b3`. The audit/test follow-up commit chain now ends at the latest candidate head recorded by PR #1611; exact-head CI has not yet reported results for these latest commits.
