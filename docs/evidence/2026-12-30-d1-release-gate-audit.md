@@ -476,3 +476,7 @@ The first full offline profile after the operation-mode fix passed the watchdog 
 ### Uncertain-reply recovery timing fixture — 2026-12-30T12:27:40Z UTC
 
 The offline profile's final failing test still expected an uncertain community reply to become due at 00:15 after a :40 attempt. Updated its expected retry to 00:10 and advanced the restarted runtime to 00:11, after the actual next natural slot. The early check at 23:50 remains before that retry. The test continues to assert one public submission only and GET-only recovery after restart.
+
+### First-official-slot test baseline refinement — 2026-12-30T12:30:07Z UTC
+
+The runtime integration profile still returned `wait-for-normal-slot` in three first-slot tests even after setting `liveStartedAt` one second before the scheduled slot. Widened each fixture's pre-launch baseline to ten minutes before the first :10/:40 slot (03:00 for 03:10, 03:30 for 03:40, and 12:00 for 12:10). This makes the intended condition unambiguous: the Worker was already live before the slot, rather than being enabled at the slot boundary. No production scheduler logic was changed.
