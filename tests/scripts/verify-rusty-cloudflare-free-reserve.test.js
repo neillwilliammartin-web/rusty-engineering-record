@@ -3005,7 +3005,7 @@ test('reconciles status-filtered active Workflow and current-day instance snapsh
       body = activeWorkflowInstancesResponse(status === 'running' && snapshot === 0 ? [runningInstance] : []);
     } else if (urlText.includes('/instances?')) {
       instanceCalls += 1;
-      body = workflowInstancesResponse([instanceCalls === 1 ? runningInstance : completedInstance]);
+      body = workflowInstancesResponse(instanceCalls === 1 ? [] : [completedInstance]);
     } else {
       throw new Error('Unexpected read-only Cloudflare request: ' + urlText);
     }
