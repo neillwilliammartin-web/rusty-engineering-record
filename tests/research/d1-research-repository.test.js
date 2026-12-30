@@ -544,3 +544,48 @@ test('research checkpoint window admission rejects malformed bounds before provi
   ]);
   assert.equal(providerPrepareCalls, 1);
 });
+
+
+test('research record primary-key read admission rejects unsafe IDs before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const db = {
+    prepare(sql) {
+      providerPrepareCalls += 1;
+      assert.equal(sql, 'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1');
+      return {
+        bind(id) {
+          return {
+            async all() { return { results: [{ payload_json: JSON.stringify({ id }) }] }; }
+          };
+        }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(
+    db, createD1UsageMeter(),
+    { queryCatalogue: createD1QueryCatalogue(createD1ResearchQueryCatalogueEntries()) }
+  );
+
+  assert.throws(
+    () => metered.prepareAdmitted('research-record-by-id-read', ''),
+    /bindings-not-admitted/u
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('research-record-by-id-read', 'bad\\u0000id'),
+    /bindings-not-admitted/u
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('research-record-by-id-read', 'x'.repeat(161)),
+    /bindings-not-admitted/u
+  );
+  assert.equal(providerPrepareCalls, 0,
+    'invalid research record IDs must be rejected before provider prepare');
+
+  const result = await metered.prepareAdmitted(
+    'research-record-by-id-read', 'research-record:valid'
+  ).all();
+  assert.deepEqual(JSON.parse(result.results[0].payload_json), {
+    id: 'research-record:valid'
+  });
+  assert.equal(providerPrepareCalls, 1);
+});
