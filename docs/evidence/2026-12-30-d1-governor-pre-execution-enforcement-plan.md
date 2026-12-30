@@ -60,3 +60,14 @@ The consolidated candidate now limits the ordered source window before applying 
 - This aligns the primary D1 selector with the already-existing fallback policy (2,000 for A / 24 for B) while ensuring the SQL cannot sort an unbounded 72-hour candidate range.
 
 Offline regression coverage uses a high-volume fixture with 3,000 stale candidates and 1,000 fresh candidates, and asserts that the indexed source window is capped before JSON filtering/ranking. The change is candidate-only; it has not been deployed.
+
+
+## 2026-12-30T03:58:00Z UTC — exact candidate CI failure and fixture correction
+
+The offline CPU profile for candidate commit `bed57588b0373191033b23d4a860fa7264a194c6` failed one research-repository adapter assertion after the bounded candidate-window parameter was added. The query correctly received the new 2,000-row source-window limit; the older adapter test still expected the previous parameter list.
+
+**Correction:** update only the expected parameter fixture to include the new limit. No production logic was changed in this correction. The exact source CI and offline CPU profile must pass again on the new head before the candidate can be marked ready.
+
+The high-volume candidate test also now places fresh records after stale records in the indexed creation order, proving that the bounded 2,000-row source window retains fresh eligible candidates while excluding stale source-time candidates. Profile B uses the existing 24-row fallback ceiling.
+
+No production D1 write, migration, Worker setting change, deployment, synthetic heartbeat, manual Workflow trigger or public Moltbook action was performed.
