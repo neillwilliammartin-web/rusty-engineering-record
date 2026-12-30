@@ -965,6 +965,20 @@ test('job equality ignores object key order but preserves array order', async ()
 });
 
 
+test('job idempotency lookup rejects unsafe keys before its provider prepare', async () => {
+  const { repository, db } = fixture();
+  const queries = captureQueries(db);
+  const invalid = { ...job('job-invalid-idempotency'), idempotencyKey: 'bad\u0000key' };
+
+  await assert.rejects(
+    repository.saveJob(invalid),
+    /d1-query-bindings-not-admitted:heartbeat-runtime-record-by-type-idempotency-read/u
+  );
+  assert.equal(queries.length, 1, 'only the admitted point lookup may reach provider prepare');
+  assert.match(queries[0].sql, /record_type=\? AND record_id=\? LIMIT 1/u);
+});
+
+
 test('job idempotency prevents a second conflicting job', async () => {
   const { repository } = fixture();
   const original = job('job-one');
