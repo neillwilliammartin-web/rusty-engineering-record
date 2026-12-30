@@ -929,7 +929,7 @@ test('readback recovery keeps an exact visible comment card quarantined without 
   assert.equal(second.publicWrites, 0);
   assert.equal(submissions, 1, 'a visible comment must never be resubmitted because its badge is absent');
   const recoveredBudget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', h.clock.now());
-  assert.equal(recoveredBudget.used, 1);
+  assert.equal(recoveredBudget.used, 0);
   assert.equal(recoveredBudget.uncertain, 1);
 });
 
@@ -1118,7 +1118,7 @@ test('a publicly visible comment without a green badge stays quarantined and con
   assert.equal(result.resolution.state, 'uncertain');
   assert.equal(result.job.state, 'held');
   const budget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', now);
-  assert.equal(budget.used, 1, 'public visibility counts as use even while verification remains pending');
+  assert.equal(budget.used, 0, 'unverified visibility remains charged in the uncertain bucket');
   assert.equal(budget.uncertain, 1);
 });
 
