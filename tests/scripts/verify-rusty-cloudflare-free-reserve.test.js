@@ -3033,8 +3033,8 @@ test('reconciles status-filtered active Workflow and current-day instance snapsh
   assert.deepEqual(retryDelays, [1_000]);
   assert.equal(result.accountWideWorkflowInstancesToday, 1);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 49);
-  assert.equal(result.workflowAggregateActiveInstanceCount, 1,
-    'the stale aggregate running count remains visible as a separate diagnostic');
+  assert.equal(result.workflowAggregateActiveInstanceCount, 0,
+    'the final reconciled aggregate snapshot is zero after the stale count clears');
   assert.equal(result.expectedWorkflowActiveInstanceCount, 0,
     'promotion gating uses the exact status-filtered active instance count');
   assert.equal(result.workflowStatusFilteredActiveInstanceCount, 0);
