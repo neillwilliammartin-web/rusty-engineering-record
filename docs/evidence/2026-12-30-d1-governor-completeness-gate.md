@@ -35,3 +35,12 @@ An exact-head review of PR #1611 found that the candidate poller and reserve ver
 The poller, Worker governor and release reserve verifier must all agree on the same completeness proof. If Cloudflare does not provide the watermark, the poller snapshot remains unverified and Rusty must fail closed. This does not resolve the separate account-wide consumer-control gap; the candidate remains blocked from merge/deployment until both conditions are addressed.
 
 No production Worker/D1 operation, Cloudflare API call, scheduled workflow dispatch, heartbeat, deployment or public Moltbook action was performed for this correction.
+
+
+## 2026-12-30T04:42:00Z UTC — source CI exposed stale 11 ms acceptance constants
+
+The first complete source-suite run after the watermark validation changes failed in the existing Cloudflare Free reserve verifier tests. The failures were not a database inventory overrun: the assertion at `tests/scripts/verify-rusty-cloudflare-free-reserve.test.js:921` found the verifier reporting 11 ms where the owner-approved value is 10 ms. The implementation constants `workerCpuAcceptanceLimitMs` and `workerCronCpuP95WorkingLimitMs` had drifted to 11, despite adjacent comments and the established acceptance policy requiring strictly below 10 ms. The same drift allowed samples at exactly 10 ms to pass tests that must fail closed.
+
+**Candidate-only correction:** restored both measured CPU acceptance constants to 10 ms and corrected the diagnostic to say strictly below 10 ms. The configured Cloudflare Free CPU override remains 10 ms; acceptance is not “at or below 10” but strictly less than 10. No threshold was relaxed. Awaiting a complete rerun on the new exact candidate head.
+
+No production Worker, Cloudflare setting, D1 resource, poller schedule, heartbeat or public Moltbook activity was changed.
