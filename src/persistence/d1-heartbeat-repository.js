@@ -1385,13 +1385,6 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   if (!limits || typeof limits !== 'object' || !Object.keys(limits).length) throw new TypeError('validated resource limits are required');
   if (typeof clock !== 'function') throw new TypeError('clock function is required');
 
-  const firstBounded = async (sql, ...values) => {
-    const result = await db.prepare(sql).bind(...values).all();
-    if (!Array.isArray(result?.results)) throw new Error('d1-bounded-first-result-unavailable');
-    return result.results[0] ?? null;
-  };
-  const all = async (sql, ...values) => (await db.prepare(sql).bind(...values).all()).results ?? [];
-  const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
   const localQueryCatalogue = createD1HeartbeatReservationQueryCatalogue(createD1ResearchQueryCatalogueEntries());
   const allAdmitted = async (queryId, ...values) => {
     const statement = typeof db.prepareAdmitted === 'function'
