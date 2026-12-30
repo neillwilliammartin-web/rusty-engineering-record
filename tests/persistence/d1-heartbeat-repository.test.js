@@ -33,9 +33,6 @@ function sqliteD1() {
       ON rusty_runtime_records(record_type, created_at ASC, record_id ASC)
       WHERE record_type='action_submission'
         AND state IN ('prepared','started','receipt-saved');
-    CREATE INDEX IF NOT EXISTS idx_rusty_community_active_day_bucket_status
-      ON rusty_community_action_reservations(day_utc,bucket,status)
-      WHERE status IN ('settled','pending','uncertain');
   `);
   let batchTail = Promise.resolve();
   return {
@@ -1829,8 +1826,7 @@ test('community action budgets remain separate from notification and ordinary us
   assert.equal((await repository.getBudgetSnapshot('notificationReplies', '2026-12-07T12:00:00.000Z')).used, 0);
 });
 
-// The fixture mirrors migration 0013 separately; the Worker PR deliberately contains no migration file.
-test('community budget snapshots use the active-only index and ignore released history', async () => {
+test('community budget snapshots use the existing day/bucket/status index and ignore released history', async () => {
   const f = fixture();
   await f.repository.reserveCommunityAction({
     idempotencyKey: 'community-released-follow:community:follow',
@@ -1858,12 +1854,12 @@ test('community budget snapshots use the active-only index and ignore released h
   assert.equal(snapshot.buckets.follow.pending, 1);
   assert.equal(snapshot.buckets.follow.uncertain, 0);
   assert.ok(snapshotSql);
-  const plan = f.database.prepare(`EXPLAIN QUERY PLAN ${snapshotSql}`).all('2026-12-07');
-  assert.ok(plan.some(row => row.detail.includes('idx_rusty_community_active_day_bucket_status')),
+  const plan = f.database.prepare(`EXPLAIN QUERY PLAN ${snapshotSql}`).all('2026-12-07', '2026-12-07');
+  assert.ok(plan.some(row => row.detail.includes('idx_rusty_community_budget_day_bucket_status')),
     plan.map(row => row.detail).join('\\n'));
 });
 
-test('shared comment snapshot restricts community rows to the active-only index', async () => {
+test('shared comment snapshot uses the existing day/bucket/status index', async () => {
   const f = fixture();
   let snapshotSql = null;
   const originalPrepare = f.db.prepare.bind(f.db);
@@ -1876,7 +1872,7 @@ test('shared comment snapshot restricts community rows to the active-only index'
   assert.ok(snapshotSql);
   assert.match(snapshotSql, /c\.status IN \('settled','pending','uncertain'\)/u);
   const plan = f.database.prepare(`EXPLAIN QUERY PLAN ${snapshotSql}`).all('2026-12-07', '2026-12-07');
-  assert.ok(plan.some(row => row.detail.includes('idx_rusty_community_active_day_bucket_status')),
+  assert.ok(plan.some(row => row.detail.includes('idx_rusty_community_budget_day_bucket_status')),
     plan.map(row => row.detail).join('\\n'));
 });
 
