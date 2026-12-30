@@ -131,13 +131,13 @@ export function createD1ResearchQueryCatalogueEntries() {
     validateBindings: values => {
       if (values.length !== 7 ||
           typeof values[0] !== 'string' || values[0].length === 0 ||
-          values[0].length > 160 || /[\\u0000-\\u001f]/u.test(values[0]) ||
+          values[0].length > 160 || /[\u0000-\u001f]/u.test(values[0]) ||
           typeof values[1] !== 'string' || values[1].length === 0 ||
-          values[1].length > 80 || /[\\u0000-\\u001f]/u.test(values[1]) ||
+          values[1].length > 80 || /[\u0000-\u001f]/u.test(values[1]) ||
           typeof values[2] !== 'string' || values[2].length === 0 ||
-          values[2].length > 80 || /[\\u0000-\\u001f]/u.test(values[2]) ||
+          values[2].length > 80 || /[\u0000-\u001f]/u.test(values[2]) ||
           !(values[3] === null || (typeof values[3] === 'string' &&
-            values[3].length <= 160 && !/[\\u0000-\\u001f]/u.test(values[3]))) ||
+            values[3].length <= 160 && !/[\u0000-\u001f]/u.test(values[3]))) ||
           !validResearchTimestamp(values[4]) || !validResearchTimestamp(values[5]) ||
           typeof values[6] !== 'string') return false;
       try {
