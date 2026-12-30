@@ -1,7 +1,7 @@
 import { createScheduledHandler } from './scheduled-handler.js';
 import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, isAccountWideD1ReadLock } from '../application/operation-mode.js';
-import { createD1UsageMeter, createMeteredD1Database } from '../persistence/d1-usage-meter.js';
+import { createD1QueryCatalogue, createD1UsageMeter, createMeteredD1Database } from '../persistence/d1-usage-meter.js';
 import { createD1DailyGovernor, D1DailyGovernorError } from '../persistence/d1-daily-governor.js';
 
 export async function createReleaseRuntime(env, { runtimeFactory, workProfile = 'all', d1UsageMeter = null } = {}) {
