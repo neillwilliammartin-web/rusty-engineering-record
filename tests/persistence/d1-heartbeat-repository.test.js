@@ -4880,3 +4880,54 @@ test('action submission receipt and readback updates reject invalid bindings bef
   assert.equal(providerPrepareCalls, 2,
     'valid receipt and readback updates should each prepare exactly once');
 });
+
+
+test('public action start claim rejects invalid owner and reservation bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const at = '2026-12-30T19:20:00.000Z';
+  const payload = JSON.stringify({
+    actionId: 'action-1',
+    jobId: 'job-1',
+    idempotencyKey: 'idem-1',
+    state: 'started',
+    startedAt: at,
+    usageReservationId: 'reservation-1'
+  });
+  const valid = [
+    'started', at, payload, 'action_submission', 'action-1', 'prepared',
+    'job-1', 'action-1', 'reservation-1', 'reservation-1', 'job-1', 'ordinaryComments'
+  ];
+
+  for (const bindings of [
+    [...valid.slice(0, 4), 'bad\u0000id', ...valid.slice(5)],
+    [...valid.slice(0, 6), 'different-job', ...valid.slice(7)],
+    [...valid.slice(0, 11), 'notificationReplies'],
+    [...valid.slice(0, 2), JSON.stringify({ ...JSON.parse(payload), state: 'prepared' }), ...valid.slice(3)],
+    [...valid.slice(0, 2), JSON.stringify({ ...JSON.parse(payload), usageReservationId: 'other-reservation' }), ...valid.slice(3)]
+  ]) {
+    assert.throws(
+      () => metered.prepareAdmitted('heartbeat-public-action-submission-start-write', ...bindings),
+      /d1-query-bindings-not-admitted:/u
+    );
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid action/job ownership and reservation bindings must be rejected before provider prepare');
+
+  await metered.prepareAdmitted(
+    'heartbeat-public-action-submission-start-write', ...valid
+  ).run();
+  assert.equal(providerPrepareCalls, 1,
+    'the valid compare-and-set public-action start claim should prepare exactly once');
+});
