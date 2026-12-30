@@ -286,3 +286,13 @@ The current code-bearing candidate passed all checks in source CI run [#52745760
 Offline production-default fake-D1 CPU measurements were wall p95 0.0075 ms, mean Node process CPU 6.95 µs/call and p95 batch-average CPU 21.35 µs. These remain offline proxy values, not Cloudflare Worker CPU evidence.
 
 Rewrote PR #1611's description to remove stale/contradictory historical status paragraphs and list only current scope, evidence and hard release blockers. PR remains draft/unmerged. No live migration, production deployment or live Cloudflare call was performed.
+
+## Current PR-head validation — 2026-12-30T12:06:16Z UTC
+
+The latest PR head `619bd343e8046468f117f8a03a0a24d31b3c7a15` has all four required CI workflows successful on that exact SHA:
+- Source CI [#52746112731](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52746112731): 2,688/2,688 full-suite tests, 192/192 targeted tests, 11/11 release approval fixtures; reproducible production build and isolated/prebuilt dry-runs passed.
+- First-pass writing regression [#52746112577](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52746112577): passed.
+- Fast PR feedback [#52746112698](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52746112698): passed.
+- Offline CPU profile [#52746112768](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52746112768): passed; production-default fake-D1 path wall p95 0.0115 ms, mean Node process CPU 11.06 µs/call, p95 batch-average process CPU 30.4 µs/call. Offline only; no Cloudflare CPU conclusion.
+
+Updated PR #1611's validation links and metrics to these exact-head runs. PR remains draft because SQL pre-execution guard, job-list candidate bounds, separate research/learning production index proof, Insights completeness and natural Cloudflare CPU evidence remain unresolved.
