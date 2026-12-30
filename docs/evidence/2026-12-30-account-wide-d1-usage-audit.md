@@ -57,3 +57,37 @@ The seven-day average was approximately 3.81 million rows read/day. Two days exc
 ## Known limitation
 
 D1 Insights is delayed by a few minutes and does not publish a guaranteed maximum ingestion delay. The 25% reserve is therefore mandatory; the Insights `query_window.to` is an observed request boundary, not a completeness watermark. The governor uses the larger of local metering and the latest account-wide observation and stops at the 75% working ceiling.
+
+
+## 2026-12-30T01:45Z UTC — post-release per-query verification
+
+A read-only D1 Insights per-query review was performed for the Rusty live database. Per-query figures are sampled estimates and exclude imports/exports; they are used for attribution, not as a replacement for the billing-matched account-wide database totals.
+
+### Seven-day historical leaders
+
+| Query family | Estimated rows read | Executions | Interpretation |
+|---|---:|---:|---|
+| Expired-run action-owner reconciliation (older SQL shape) | 12,018,040 | 32 | Dominant historical scan. |
+| Dynamic discussion-candidate selection | 2,605,802 | 721 | Indexed 72-hour candidate range; dynamic eligibility still prevents a safe early LIMIT. |
+| Usage-reservation accounting / idempotency inserts | 768,569 | 806 | Older-window average about 953 rows per execution. |
+| Open/recoverable job selection (older SQL shape) | 764,505 | 405 | Historical broad recovery selector. |
+| Pending public-action marker selection (older SQL shape) | 571,934 | 300 | Historical selector; output limit did not bound all inspected markers. |
+
+### After the 01:00 UTC release
+
+The 01:00–01:45 UTC per-query window returned 23 statement shapes. The historical action-owner recovery, broad held-job recovery and pending public-action submission shapes above did not appear in that window.
+
+The observed current-window leaders were:
+- Discussion candidate and joined-discussion selection: 33,876 estimated rows read across 60 executions.
+- Usage-reservation statements: 5,808 estimated rows read across 57 executions.
+
+This is early evidence only, not a full-day performance guarantee. The daily governor remains necessary. The query-level endpoint is sampled and excludes imports/exports; the account-wide D1 Insights database totals remain the resource-accounting source.
+
+### Decision on the five residual scan risks
+
+- The older action-owner, broad held-job and pending-submission query shapes are retained as historical watch items; they were not observed in the first post-release window.
+- The 72-hour discussion-candidate scan remains active and is indexed by the existing kind/created-time path. It is not safe to add an early candidate cap because eligibility and community ordering are dynamic. The governor will pace its actual measured cost.
+- Usage-reservation statements are active but materially lower in the first post-release window than in the seven-day historical aggregate. The job-leading index remains unadopted until a full-day measurement and write/storage-cost case justify a migration.
+- Public-comment qualification was not present among the 23 query shapes observed in the post-release window. Its result-preserving requirement remains unchanged: the newest 10 *qualifying* verified comments must be found, so LIMIT-before-outcome filtering is not safe.
+
+No new index or D1 migration is justified by this early sample. Revisit only if the governor or subsequent full-day Insights evidence identifies a sustained material cost.
