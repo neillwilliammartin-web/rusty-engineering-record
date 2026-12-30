@@ -325,10 +325,13 @@ function validatePreflightD1Reservation(value, heartbeatId, scheduledAt) {
   const dayUtc = scheduledAt.slice(0, 10);
   if (value.version !== 1 || value.heartbeatId !== heartbeatId ||
       value.dayUtc !== dayUtc || value.slotIndex !== slotIndex ||
-      value.status !== 'pending' ||
-      value.reservedRowsRead !== D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatRowsRead ||
-      value.reservedRowsWritten !== D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatRowsWritten ||
-      value.crossMidnight !== (slotIndex === 47) ||
+      value.status !== 'pending' ||       !Number.isSafeInteger(value.reservedRowsRead) ||
+       value.reservedRowsRead < D1_DAILY_GOVERNOR_LIMITS.preflightRowsReadReserve + D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve + D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsRead ||
+       value.reservedRowsRead > D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat ||
+       !Number.isSafeInteger(value.reservedRowsWritten) ||
+       value.reservedRowsWritten < D1_DAILY_GOVERNOR_LIMITS.preflightRowsWrittenReserve + D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve + D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsWritten ||
+       value.reservedRowsWritten > D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat ||
+       value.reserveNextDayCarryover !== true ||
       !Number.isSafeInteger(value.estimatedRowsRead) || value.estimatedRowsRead < 0 ||
       !Number.isSafeInteger(value.estimatedRowsWritten) || value.estimatedRowsWritten < 0 ||
       !Number.isSafeInteger(value.remainingSlots) || value.remainingSlots < 1 ||

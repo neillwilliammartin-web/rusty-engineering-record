@@ -239,7 +239,7 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
       slotIndex,
       reservedRowsRead,
       reservedRowsWritten,
-      crossMidnight: slotIndex === 47,
+      reserveNextDayCarryover: true,
       snapshotRetrievedAt: checkedSnapshot.retrievedAt,
       snapshotWindowTo: checkedSnapshot.queryWindow.to,
       snapshotAccountWideRowsRead: checkedSnapshot.accountWideRowsRead,
@@ -507,7 +507,7 @@ export function createD1DailyGovernor(db) {
     const slotIndex = d1GovernorSlotIndex(at);
     const expectedId = 'rusty-online-' + at.replace(/[-:.TZ]/gu, '');
     if (heartbeatId !== expectedId) throw new D1DailyGovernorError('heartbeat-id-mismatch', 'The D1 reservation does not match the natural heartbeat ID.');
-    const nextDayUtc = slotIndex === 47 ? nextUtcDay(dayUtc) : null;
+    const nextDayUtc = nextUtcDay(dayUtc);
 
     for (let attempt = 0; attempt < MAX_CAS_ATTEMPTS; attempt += 1) {
       const rows = await readRecords(dayUtc, nextDayUtc);
@@ -523,7 +523,8 @@ export function createD1DailyGovernor(db) {
             ? parseJson(rows.nextRaw, 'D1 next-day governor state')
             : createInitialD1DailyGovernorState(nextDayUtc, now);
           const carryovers = recordArray(nextState, 'carryoverReservations');
-          if (!carryovers.some(item => item.heartbeatId === heartbeatId)) {
+          const existingCarryover = carryovers.find(item => item.heartbeatId === heartbeatId);
+          if (!existingCarryover) {
             carryovers.push({
               heartbeatId,
               status: 'pending',
@@ -532,6 +533,8 @@ export function createD1DailyGovernor(db) {
               createdAt: existing.createdAt
             });
             if (!await saveState(nextDayUtc, rows.nextRaw, nextState, now)) continue;
+          } else if (existingCarryover.status !== 'pending') {
+            throw new D1DailyGovernorError('d1-governor-carryover-conflict', 'The next-day reservation does not match the pending heartbeat.');
           }
         }
         return Object.freeze({ status: 'reserved', reservation: Object.freeze({ ...existing }) });
@@ -579,7 +582,8 @@ export function createD1DailyGovernor(db) {
           ? parseJson(rows.nextRaw, 'D1 next-day governor state')
           : createInitialD1DailyGovernorState(nextDayUtc, now);
         const carryovers = recordArray(nextState, 'carryoverReservations');
-        if (!carryovers.some(item => item.heartbeatId === heartbeatId)) {
+        const existingCarryover = carryovers.find(item => item.heartbeatId === heartbeatId);
+        if (!existingCarryover) {
           carryovers.push({
             heartbeatId,
             status: 'pending',
@@ -588,6 +592,8 @@ export function createD1DailyGovernor(db) {
             createdAt: reservation.createdAt
           });
           if (!await saveState(nextDayUtc, rows.nextRaw, nextState, now)) continue;
+        } else if (existingCarryover.status !== 'pending') {
+          throw new D1DailyGovernorError('d1-governor-carryover-conflict', 'The next-day reservation does not match the new heartbeat.');
         }
       }
       return Object.freeze({ status: 'reserved', reservation: Object.freeze({ ...reservation }) });
@@ -599,12 +605,13 @@ export function createD1DailyGovernor(db) {
     if (!reservation || reservation.version !== VERSION ||
         typeof reservation.heartbeatId !== 'string' ||
         !/^\d{4}-\d{2}-\d{2}$/u.test(reservation.dayUtc) ||
-        !safeCount(reservation.reservedRowsRead) || !safeCount(reservation.reservedRowsWritten)) {
+        !safeCount(reservation.reservedRowsRead) || !safeCount(reservation.reservedRowsWritten) ||
+        reservation.reserveNextDayCarryover !== true) {
       throw new D1DailyGovernorError('d1-governor-reservation-invalid', 'The D1 settlement reservation is invalid.');
     }
     const at = iso(settledAt, 'D1 settlement time');
     const dayUtc = reservation.dayUtc;
-    const nextDayUtc = reservation.crossMidnight === true ? nextUtcDay(dayUtc) : null;
+    const nextDayUtc = reservation.reserveNextDayCarryover === true ? nextUtcDay(dayUtc) : null;
     const midnightMs = nextDayUtc ? Date.parse(nextDayUtc + 'T00:00:00.000Z') : Number.POSITIVE_INFINITY;
     const complete = usageSnapshot?.status === 'complete' &&
       safeCount(usageSnapshot.rowsRead) && safeCount(usageSnapshot.rowsWritten) &&

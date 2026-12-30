@@ -218,13 +218,13 @@ test('D1 governor repairs next-day carryover after current-day settlement succee
   assert.equal(db.get('d1_daily_governor', '2026-12-31').primaryRowsRead, 1100);
 });
 
-test('D1 governor releases cross-midnight carryover when settlement completed before midnight', async () => {
+test('D1 governor releases a 23:15 carryover when that heartbeat settles before midnight', async () => {
   const db = createMockD1();
   db.seed('d1_account_usage_snapshot', 'latest', lateDaySnapshot());
   const governor = createD1DailyGovernor(db);
   const reservation = (await governor.reserveHeartbeat({
-    heartbeatId: 'rusty-online-20261230234500000',
-    scheduledAt: '2026-12-30T23:45:00.000Z',
+    heartbeatId: 'rusty-online-20261230231500000',
+    scheduledAt: '2026-12-30T23:15:00.000Z',
     now: '2026-12-30T23:46:00.000Z'
   })).reservation;
 
@@ -285,6 +285,10 @@ test('D1 governor CAS reservations serialize two worst-case natural slots withou
 
   const state = db.get('d1_daily_governor', '2026-12-30');
   assert.equal(state.reservations.length, 1);
+  assert.equal(state.reservations[0].reserveNextDayCarryover, true);
+  const nextDay = db.get('d1_daily_governor', '2026-12-31');
+  assert.equal(nextDay.carryoverReservations[0].heartbeatId, state.reservations[0].heartbeatId);
+  assert.equal(nextDay.carryoverReservations[0].status, 'pending');
   assert.equal(state.reservations[0].reservedRowsRead, Math.floor(
     (D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - state.reservations[0].estimatedRowsRead) /
       state.reservations[0].remainingSlots
