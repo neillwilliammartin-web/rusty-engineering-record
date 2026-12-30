@@ -5343,7 +5343,26 @@ test('heartbeat event bulk insert rejects malformed JSON, IDs, timestamps and pa
   assert.equal(providerPrepareCalls, 0,
     'invalid heartbeat event batches must be rejected before provider prepare');
 
+  const fixedSql = `INSERT INTO rusty_runtime_records
+        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
+        SELECT 'heartbeat_event',
+          json_extract(value,'$.id'),
+          json_extract(value,'$.heartbeatId'),
+          json_extract(value,'$.at'),
+          json_extract(value,'$.at'),
+          json_extract(value,'$.payloadJson')
+        FROM json_each(?)
+        WHERE 1=1
+        ON CONFLICT(record_type,record_id) DO NOTHING`;
+  assert.throws(
+    () => metered.prepare(fixedSql + ' ').bind(valid),
+    /d1-sql-not-admitted/u,
+    'altered heartbeat event SQL must be rejected before provider prepare'
+  );
+  assert.equal(providerPrepareCalls, 0);
+
+  await metered.prepare(fixedSql).bind(valid).run();
   await metered.prepareAdmitted('heartbeat-events-bulk-insert', valid).run();
-  assert.equal(providerPrepareCalls, 1,
-    'the valid heartbeat event batch should prepare exactly once');
+  assert.equal(providerPrepareCalls, 2,
+    'the exact fixed SQL and admitted-ID entry points should each prepare exactly once');
 });
