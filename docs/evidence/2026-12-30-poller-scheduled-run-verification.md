@@ -29,3 +29,26 @@ The first post-sync natural :10/:40 run is still unverified. Do not manually dis
 Even a successful poller run does not establish account-wide completeness: the provider has not supplied a completeness watermark covering the query window. The governor must continue to reject unverified snapshots.
 
 No production Worker deployment, migration, manual poller dispatch, synthetic heartbeat, challenge replay or public Moltbook action was performed.
+
+## Correction — exact scheduled run verified
+
+**Recorded:** 2026-12-30T05:58:51Z UTC
+
+The earlier commit-level run lookup was incomplete. The exact workflow run was subsequently fetched by ID and confirms that run #2 **was** a natural scheduled execution:
+
+- Run: [52682820430](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52682820430)
+- Event: `schedule`
+- Run number: 2
+- Start: 2026-12-30T04:56:54Z (16 minutes 54 seconds after the nominal :40 slot)
+- Triggering SHA: `6901107ea04de741e75127130563d303c07b9ae2` — the post-sync `main` commit.
+- Result: success. The job log confirms checkout at that SHA and all 10 offline poller tests passed before the Cloudflare step.
+
+The poller summary was:
+- `snapshotStatus=unverified`
+- `completenessStatus=unverified`
+- `completenessWatermark=null`
+- 575,411 account-wide rows read; 5,411 written
+- one database with usage; zero rows attributed to other databases in the queried window
+- `snapshotRegression=false`
+
+**Revised decision:** the first post-sync natural scheduled poller execution is confirmed successful. The 16m54s scheduler delay reinforces the need to retain the 25-minute freshness check; it is not a guaranteed schedule SLA. Account-wide completeness remains unproven because the provider supplied no completeness watermark. The earlier statement in this file that no scheduled event was found is superseded by this exact-run evidence.
