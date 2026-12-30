@@ -1669,6 +1669,12 @@ test('daily usage reservation counter caps released history and zero-neuron sett
 test('daily AI invocation counter is monotonic, concurrency-safe and independent of zero settlements', async () => {
   const f = fixture();
   const at = '2026-12-07T12:00:00.000Z';
+  let usageWindowPreflights = 0;
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    if (sql.includes('SELECT id,substr(chain_json,1,513) AS chain_json_prefix')) usageWindowPreflights += 1;
+    return originalPrepare(sql);
+  };
   const attempts = await Promise.all(Array.from({ length: 200 }, (_, index) =>
     f.repository.reserveUsage('aiVerificationChecks', 1, `ai-call-${index}`, at)
   ));
@@ -1676,6 +1682,7 @@ test('daily AI invocation counter is monotonic, concurrency-safe and independent
   const denied = attempts.filter(result => result.ok !== true);
   assert.equal(allowed.length, 179);
   assert.equal(denied.length, 21);
+  assert.equal(usageWindowPreflights, 1, 'concurrent AI reservations share one bounded daily-chain preflight');
   assert.ok(denied.every(result => result.reason === 'daily-ai-invocation-limit'));
   for (const result of allowed) {
     const settled = await f.repository.settleUsage(result.reservation.id, 0, { usageSource: 'measured' });
