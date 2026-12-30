@@ -2524,6 +2524,48 @@ test('stale recovery batches action-intent lookups for more than 100 running job
     'unresolved public intents must remain protected after batched lookup');
 });
 
+test('stale recovery fails closed when pending usage reservations exceed the candidate window', async () => {
+  const f = fixture();
+  await f.repository.acquireHeartbeatLease('usage-reservation-overflow-run', '2026-12-07T12:00:00.000Z', 1000);
+  const insert = f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at)
+    VALUES (?, 'ordinaryComments', '[]', 1, NULL, ?, '2026-12-07', 'pending', ?, ?)`);
+  for (let index = 0; index < 2001; index += 1) {
+    const at = '2026-12-07T11:00:00.000Z';
+    insert.run(`usage-overflow-${index}`, `missing-job-${index}`, at, at);
+  }
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+  assert.equal(inspection.status, 'overflow');
+  assert.equal(inspection.overflowSource, 'usage-reservations');
+  assert.equal(inspection.safeToReleaseLease, false);
+  assert.deepEqual(inspection.pendingReservations, []);
+  const release = await f.repository.releaseStaleLeaseAfterInspection(
+    'usage-reservation-overflow-run', '2026-12-07T12:02:00.000Z'
+  );
+  assert.equal(release.released, false);
+});
+
+test('stale recovery fails closed when pending community reservations exceed the candidate window', async () => {
+  const f = fixture();
+  await f.repository.acquireHeartbeatLease('community-reservation-overflow-run', '2026-12-07T12:00:00.000Z', 1000);
+  const insert = f.database.prepare(`INSERT INTO rusty_community_action_reservations
+    (idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at)
+    VALUES (?, '2026-12-07', 'ordinary_comment', 'thread-participation', 1, 'pending', ?, ?)`);
+  for (let index = 0; index < 2001; index += 1) {
+    const at = '2026-12-07T11:00:00.000Z';
+    insert.run(`missing-job-${index}:community:comment`, at, at);
+  }
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+  assert.equal(inspection.status, 'overflow');
+  assert.equal(inspection.overflowSource, 'community-reservations');
+  assert.equal(inspection.safeToReleaseLease, false);
+  assert.deepEqual(inspection.pendingCommunityReservations, []);
+  const release = await f.repository.releaseStaleLeaseAfterInspection(
+    'community-reservation-overflow-run', '2026-12-07T12:02:00.000Z'
+  );
+  assert.equal(release.released, false);
+});
+
 test('stale-run intent recovery probes the parent index from bounded owners instead of scanning intent history', async () => {
   const f = fixture();
   let capturedIntentLookup = null;
