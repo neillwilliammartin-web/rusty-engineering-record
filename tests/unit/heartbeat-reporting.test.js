@@ -2220,7 +2220,8 @@ test('Workflow public action history drives exact report counts and corrects a s
   assert.equal(report.counts.commentsVisible, 2);
   assert.equal(report.counts.commentsVerified, 0);
   assert.equal(report.counts.commentsConfirmed, 0);
-  assert.equal(report.counts.commentActionsNotVerified, 2);
+  assert.equal(report.counts.commentActionsNotVerified, 1,
+    'readback-only recovery is not counted as a new attempted comment action');
   assert.equal(report.workflowSummary.publicActionJobId, 'thread-real-public-write',
     'the report points to the last action actually attempted, not a later held job');
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 1);
