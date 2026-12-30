@@ -211,7 +211,7 @@ test('D1 daily governor charges a cross-midnight final slot to both days when it
   const reserved = await governor.reserveHeartbeat({
     heartbeatId: heartbeatId(scheduledAt), scheduledAt, now: '2026-12-30T23:45:10.000Z'
   });
-  assert.equal(reserved.reservation.crossMidnight, true);
+  assert.equal(reserved.reservation.reserveNextDayCarryover, true);
   assert.ok(db.rows.has('d1_daily_governor:2026-12-31'));
 
   const settled = await governor.settleHeartbeat({
@@ -290,4 +290,27 @@ test('D1 governor caps one heartbeat reservation so a late slot cannot take the 
   assert.equal(decision.allowed, true);
   assert.equal(decision.reservation.reservedRowsRead, 200_000);
   assert.equal(decision.reservation.reservedRowsWritten, 4_000);
+});
+
+
+test('D1 governor carries every in-flight heartbeat into the next UTC day until it settles', async () => {
+  const db = fakeD1Database();
+  const scheduledAt = '2026-12-30T00:15:00.000Z';
+  db.seed('d1_account_usage_snapshot', 'latest', accountSnapshot('2026-12-30', '2026-12-30T00:10:00.000Z'));
+  const governor = createD1DailyGovernor(db);
+  const reserved = await governor.reserveHeartbeat({
+    heartbeatId: heartbeatId(scheduledAt), scheduledAt, now: '2026-12-30T00:15:10.000Z'
+  });
+  assert.equal(reserved.reservation.reserveNextDayCarryover, true);
+  const nextDayBefore = JSON.parse(db.rows.get('d1_daily_governor:2026-12-31').payload_json);
+  assert.equal(nextDayBefore.carryoverReservations[0].status, 'pending');
+
+  await governor.settleHeartbeat({
+    reservation: reserved.reservation,
+    usageSnapshot: { version: 1, status: 'complete', rowsRead: 500, rowsWritten: 10, queryCount: 6, unknownMetadataCount: 0 },
+    settledAt: '2026-12-30T00:20:00.000Z'
+  });
+  const nextDayAfter = JSON.parse(db.rows.get('d1_daily_governor:2026-12-31').payload_json);
+  assert.equal(nextDayAfter.primaryRowsRead, 0);
+  assert.equal(nextDayAfter.carryoverReservations[0].status, 'released');
 });
