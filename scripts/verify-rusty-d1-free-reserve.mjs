@@ -1483,7 +1483,7 @@ async function recoverScheduledCpuSlotFromAdaptiveCron(fetchImpl, url, analytics
   const cpuP999Us = safeAnalyticsInteger(cronGroup?.quantiles?.cpuTimeP999, 'adaptive Cron CPU p99.9');
   requireCondition(requests === 1 && errors === 0,
     'Adaptive Cron group for ' + heartbeatId + ' must contain exactly one request and zero errors.');
-  requireCondition(cpuP95Us === cpuP999Us && cpuP95Us < 11_000,
+  requireCondition(cpuP95Us === cpuP999Us && cpuP95Us < 10_000,
     'Adaptive Cron group for ' + heartbeatId +
     ' must have matching p95/p99.9 CPU below 10 ms.');
   console.error('[rusty-release] exact Workflow + adaptive Cron evidence recovered ' + heartbeatId +
