@@ -254,7 +254,6 @@ export function createD1CommunityActionBudgetRepository(db) {
     const sql = localQueryCatalogue.admit(queryId, values);
     return db.prepare(sql).bind(...values);
   };
-  const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
   const maxDailyUsageReservationAttempts = 1000;
   const maxUsageReservationChainDepth = 3;
   let verifiedUsageReservationDay = null;
