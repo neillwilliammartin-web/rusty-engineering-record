@@ -2337,6 +2337,30 @@ test('partitions scheduled Cron CPU history and recovers one missing slot from e
     .every(entry => entry.authorization === 'Bearer deployment-token'),
     'exact Workflow instance and other REST reads must use the deployment token');
 
+  graphqlQueries.length = 0;
+  adaptiveCronQueries.length = 0;
+  retryDelays.length = 0;
+  const overTargetObserveRecovery = await runCloudflareFreeReserveCheck({
+    token: 'deployment-token',
+    analyticsToken: 'analytics-read-token',
+    accountId: 'test-account',
+    enforceCpuAcceptance: false,
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], [], []],
+      adaptiveCronResponse: adaptiveCronFixture(scheduledAt, {
+        cronOverrides: { cpuTimeP95: 12_000, cpuTimeP999: 12_000 }
+      })
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  });
+  assert.equal(overTargetObserveRecovery.scheduledCpuSampleCount, 96);
+  assert.equal(overTargetObserveRecovery.scheduledCpuTargetMet, false,
+    'observe-only mode must retain the measured over-target CPU result');
+  assert.equal(adaptiveCronQueries.length, 1,
+    'observe-only mode must still use the exact bounded adaptive recovery path');
+
   const assertAdaptiveRejects = async (adaptiveResponse, pattern, label) => {
     graphqlQueries.length = 0;
     adaptiveCronQueries.length = 0;
