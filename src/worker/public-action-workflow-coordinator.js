@@ -369,17 +369,22 @@ function hasPersistedPublicVisibilityProof(kind, evidence) {
   if (!evidence || evidence.available !== true || evidence.visible !== true ||
       typeof evidence.remoteId !== 'string' ||
       !/^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId)) return false;
+  const badge = evidence.renderedBadgeEvidence;
+  const greenBadgeConfirmed = evidence.verificationStatus === 'verified' &&
+    evidence.renderedVerificationStatus === 'verified' &&
+    badge?.found === true && badge?.verified === true &&
+    (kind === 'post' || badge.commentId === evidence.remoteId);
   if (kind === 'post') {
-    return evidence.profileListed === true && evidence.renderedListed === true &&
+    return greenBadgeConfirmed && evidence.profileListed === true &&
+      evidence.renderedListed === true &&
       ['anonymous-rendered-public-profile-posts-tab-and-api',
         'rendered-public-profile-posts-tab-and-api'].includes(evidence.profileReadbackSource);
   }
   if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(kind)) {
     const commentListingConfirmed = evidence.threadListed === true ||
       (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
-    const exactRenderedCard = evidence.renderedBadgeEvidence?.found === true &&
-      evidence.renderedBadgeEvidence.commentId === evidence.remoteId;
-    return commentListingConfirmed || exactRenderedCard;
+    const exactRenderedCard = badge?.found === true && badge.commentId === evidence.remoteId;
+    return greenBadgeConfirmed && (commentListingConfirmed || exactRenderedCard);
   }
   return true;
 }
