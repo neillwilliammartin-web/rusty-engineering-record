@@ -1,7 +1,7 @@
 # Rusty D1 query-cost and completeness ledger
 
-**Reviewed:** 2026-12-30T22:42:38.752Z UTC  
-**Exact candidate head:** `fd2ff69c43da4639f93a4501fdc7cceae842fac5`  
+**Reviewed:** 2026-12-30T22:56:39.469Z UTC  
+**Exact candidate head:** `6b1b82954e414e8706acb01cf038ed2ca8c1fd92`  
 **Scope:** heartbeat repository SQL catalogue, research repository history windows, stale-action recovery and known source bounds.
 
 ## Heartbeat repository inventory
@@ -24,9 +24,9 @@ The heartbeat repository contains 57 SQL catalogue statements. The initial inven
 
 ## Research repository history
 
-- Discovery context now filters the four history kinds to the existing 72-hour candidate eligibility window and requests at most 2,001 rows per source. The first 2,000 are returned; the extra row sets an explicit overflow flag.
+- Discovery context keeps lifetime joined-discussion, joined-conversation and muted-discussion blockers, each with a 2,001-row sentinel. Only unjoined discussion candidates are filtered to the existing 72-hour eligibility window and use their own 2,001-row source sentinel.
 - Candidate-window overflow is counted before payload-status filtering, so 2,000 filtered output candidates cannot conceal a truncated source window.
-- If relevant history is incomplete, new thread reads/drafts/public-action jobs are held. Discovered candidate records can still be persisted.
+- If any lifetime blocker window or the fresh candidate window is incomplete, new thread reads/drafts/public-action jobs are held. Discovered candidate records can still be persisted.
 - The existing due-joined-conversation selector still takes a 2,000-record recent window before due filtering and returns at most 100. This can delay/starve older due conversations if the history grows beyond the window. It is a throughput limitation requiring durable keyset cursor paging; it is not silently claimed complete.
 - Profile B discussion-candidate selection still has its 24-record per-query cap before completed-work exclusion. Completed candidates can consume slots. Do not raise the cap; bounded resumable paging is the intended fix.
 
@@ -45,9 +45,9 @@ The heartbeat repository contains 57 SQL catalogue statements. The initial inven
 - No automatic rollback; repair-forward only. Barry Onions untouched.
 
 
-## Latest candidate test checkpoint — 2026-12-30T22:48:23.468Z UTC
+## Latest candidate test checkpoint — 2026-12-30T22:56:39.469Z UTC
 
-- Candidate head `a6a63a96afb147233df8c74998e3d5ed6fb7e079` passed all six GitHub Actions workflows.
-- Full offline suite 2,788 passed, zero failed. Production and isolated Worker dry-runs completed; candidate artifact was produced.
-- Added edit-distance boundary reference cases at actual distances 255/256, 65,534/65,535 and 65,536. This is offline correctness coverage only.
+- Candidate head `6b1b82954e414e8706acb01cf038ed2ca8c1fd92` passed all six GitHub Actions workflows.
+- Full offline suite 2,789 passed, zero failed. Five production/isolated Worker dry-runs completed; the candidate artifact was produced. Offline CPU profiling generated 46 isolated Node/V8 profiles and remains diagnostic only.
+- The discussion-history correction preserves lifetime joined/muted blockers and applies the 72-hour cutoff only to unjoined candidates. The regression for old joined/muted blockers and stale candidates passed.
 - PR #1611 remains draft/open/mergeable/unmerged. No production deployment, D1 write/migration, Workflow dispatch or public Moltbook action was performed.

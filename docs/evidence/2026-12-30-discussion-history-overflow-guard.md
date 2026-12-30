@@ -2,7 +2,7 @@
 
 **Recorded:** 2026-12-30T22:30:24.298Z UTC  
 **PR:** #1611  
-**Base head:** `56d14928f0c27d5df619e76df1880fcc6e9fd5bc`
+**Candidate head at latest validation:** `6b1b82954e414e8706acb01cf038ed2ca8c1fd92`
 
 ## Before
 
@@ -35,9 +35,7 @@ No production D1 query/migration, Cloudflare API call, Worker deployment, Workfl
 
 ## 72-hour eligibility scope refinement — 2026-12-30T22:37:38.388Z UTC
 
-The first overflow guard counted all lifetime history. That could create a permanent hold even when older threads were already ineligible under the existing 72-hour discussion freshness rule. The required history windows now include only records created within the same 72-hour eligibility window. This is safe because an older original discussion cannot be selected for a new public thread action; active joined conversations continue through their separate due-conversation path. The 2,001st-row sentinel remains, so more than 2,000 relevant records in 72 hours still fails closed.
-
-A regression now inserts 2,100 records per history kind outside 72 hours plus one recent record and asserts complete context. Exact-head CI pending.
+The first refinement incorrectly applied the 72-hour cutoff to lifetime joined/muted blockers. That could allow a thread Rusty had already joined or muted to re-enter discovery merely because the record was old. The corrected query keeps joined-discussion, joined-conversation and muted-discussion as lifetime blockers with 2,001-row sentinels. Only unjoined discussion candidates are filtered by the existing 72-hour freshness window. A regression inserts old joined/muted records and a stale candidate, and confirms the blockers remain while the stale candidate is excluded.
 
 
 ## Final exact-head validation — 2026-12-30T22:42:38.752Z UTC
@@ -50,4 +48,12 @@ A regression now inserts 2,100 records per history kind outside 72 hours plus on
 
 ## Lifetime blocker correction and test repair — 2026-12-30T22:54:08.410Z UTC
 
-Joined-discussion, joined-conversation and muted-discussion records remain lifetime blockers because their original creation date does not remove their relevance to duplicate/mute prevention. Only unjoined discussion candidates are restricted to the 72-hour eligibility window. The first-pass regression confirms old joined/muted records are retained while stale candidates are excluded. A no-candidate fake-D1 test was updated to expect the three lifetime blocker sentinel bindings (2,001 each), matching the corrected SQL. Exact-head CI pending.
+Joined-discussion, joined-conversation and muted-discussion records remain lifetime blockers because their original creation date does not remove their relevance to duplicate/mute prevention. Only unjoined discussion candidates are restricted to the 72-hour eligibility window. The first-pass regression confirms old joined/muted records are retained while stale candidates are excluded. A no-candidate fake-D1 test was updated to expect the three lifetime blocker sentinel bindings (2,001 each), matching the corrected SQL.
+
+
+## Final exact-head validation — 2026-12-30T22:56:39.469Z UTC
+
+- Exact head `6b1b82954e414e8706acb01cf038ed2ca8c1fd92`: all six workflows passed; full offline suite 2,789/2,789.
+- The 2,001st-row sentinel remains for all three lifetime blocker histories. The candidate history alone is restricted to 72 hours.
+- Five production/isolated Worker dry-runs completed. No production deployment, D1 write/migration, Workflow dispatch, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+- Separate known throughput gap remains: due joined-conversation selection reads the newest 2,000 records before due filtering. Durable keyset cursor paging with mutation detection is the next engineering target.

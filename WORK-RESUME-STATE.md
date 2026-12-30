@@ -3002,3 +3002,12 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Reviewed automation commit `46506d7b0eab2ffac4719a2193bd29bcdde407d2`: joined-discussion, joined-conversation and muted-discussion records are lifetime blockers; only unjoined discussion candidates use the 72-hour freshness cutoff. This supersedes the earlier lifetime-filter interpretation in the prior checkpoint.
 - Exact-head offline CPU profile exposed one stale fake-D1 test expectation. The no-candidate discovery query correctly has three 2,001-row sentinel bindings and no timestamp binding; updated that test only.
 - The other five workflows passed; full source CI and fast PR feedback were still running at the time of correction. Exact-head revalidation pending.
+
+
+## 2026-12-30T22:56:39.469Z UTC — corrected lifetime blockers and exact-head validation
+
+- Candidate head `6b1b82954e414e8706acb01cf038ed2ca8c1fd92`; PR #1611 open/draft/mergeable/unmerged at last read.
+- All six exact-head workflows passed. Full offline source suite: 2,789 passed, zero failed. Five production/isolated Worker dry-runs completed; 46 isolated offline CPU profiles produced. No live Cloudflare resources were used by CI.
+- Important history rule: joined-discussion, joined-conversation and muted-discussion records are lifetime blockers. Only unjoined discussion candidates use the 72-hour freshness cutoff. The 2,001-row sentinel is retained for each lifetime blocker source and the candidate source.
+- A stale fake-D1 test binding expectation was corrected after the SQL contract changed back to three lifetime blocker windows. Runtime source was not changed by that test-only repair.
+- Next target: joined-conversation due-selection paging. Existing D1 query selects newest 2,000 rows before due filtering, so older due conversations can be delayed. Implement fixed-boundary keyset paging, durable fenced cursor state, mutation-generation checks, global best-candidate ordering and dispatch-time revalidation. Keep each page bounded and preserve Workflow envelope/job idempotency. Any schema migration must remain separate from Worker release and requires fresh explicit production authorization; no production migration or deployment in this work.
