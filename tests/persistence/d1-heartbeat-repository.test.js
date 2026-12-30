@@ -2252,6 +2252,45 @@ test('runtime record point lookups validate bindings before provider prepare', a
 });
 
 
+test('runtime record type lists use one admitted indexed query with a bounded limit', async () => {
+  const { repository, db } = fixture();
+  const originalPrepare = db.prepare.bind(db);
+  let providerPrepareCalls = 0;
+  const preparedSql = [];
+  const preparedBindings = [];
+  db.prepare = sql => {
+    providerPrepareCalls += 1;
+    preparedSql.push(sql);
+    const statement = originalPrepare(sql);
+    return {
+      bind(...values) {
+        preparedBindings.push(values);
+        return statement.bind(...values);
+      }
+    };
+  };
+
+  assert.deepEqual(await repository.listIdeaHistory(2500), []);
+  assert.deepEqual(await repository.listPostDraftHistory(2500), []);
+  assert.deepEqual(await repository.listHeartbeatReports(2500), []);
+  assert.equal(providerPrepareCalls, 3);
+  assert.deepEqual(preparedBindings, [
+    ['idea_use', 2000],
+    ['post_draft', 2000],
+    ['heartbeat_report', 2000]
+  ]);
+  assert.ok(preparedSql.every(sql => sql.includes('INDEXED BY idx_rusty_runtime_type_created_id')));
+
+  const catalogue = createD1HeartbeatReservationQueryCatalogue();
+  assert.throws(
+    () => catalogue.admit('heartbeat-runtime-records-by-type-list', ['idea_use', 2001]),
+    /d1-query-bindings-not-admitted:heartbeat-runtime-records-by-type-list/u
+  );
+  await assert.rejects(repository.listIdeaHistory(5001), /limit must be an integer from 1 to 5000/u);
+  assert.equal(providerPrepareCalls, 3, 'over-limit and invalid catalogue bindings must not reach provider prepare');
+});
+
+
 test('public action history returns only permitted public actions with transport and verified readback evidence', async () => {
   const { repository } = fixture();
   const postJob = job('history-post-job', 'post', 1);
