@@ -2519,7 +2519,7 @@ test('daily usage-reservation window admission rejects malformed UTC days before
   const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
-  for (const day of ['2026-02-30', '2026-12-30T00:00:00.000Z', '2026-12-30\\u0000']) {
+  for (const day of ['2026-02-30', '2026-12-30T00:00:00.000Z', '2026-12-30\u0000']) {
     assert.throws(
       () => metered.prepareAdmitted('heartbeat-daily-usage-reservation-window-read', day),
       /d1-query-bindings-not-admitted:heartbeat-daily-usage-reservation-window-read/u
