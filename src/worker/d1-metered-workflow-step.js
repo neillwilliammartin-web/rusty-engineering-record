@@ -37,8 +37,8 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter) {
     throw new TypeError('per-step and aggregate D1 usage meters are required');
   }
 
-  // Workflow step methods may be RPC stubs, not ordinary JavaScript methods.
-  // Keep calls on the original receiver instead of extracting/binding them.
+  // Workflow step methods are RPC receiver functions; Cloudflare does not expose Function.bind on them.
+  // Keep the receiver by invoking the method through the step object on every call.
   const originalDo = (...args) => step.do(...args);
 
   const meteredDo = async (...args) => {
@@ -95,8 +95,6 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter) {
     get(target, property) {
       if (property === 'do') return meteredDo;
       const value = Reflect.get(target, property, target);
-      // Invoke remote methods through the original object. Calling .bind()
-      // on an RPC stub can be interpreted as an unsupported remote method.
       return typeof value === 'function'
         ? (...args) => target[property](...args)
         : value;
