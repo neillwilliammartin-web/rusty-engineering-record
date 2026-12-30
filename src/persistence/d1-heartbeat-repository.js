@@ -320,14 +320,17 @@ const validRuntimeRecordWriteBindings = (values, replace = false) => {
   if (!RUNTIME_RECORD_TYPES.has(values[typeIndex]) || !validRuntimeRecordId(values[idIndex])) return false;
   const metadata = replace ? values.slice(0, 14) : values.slice(2, 17);
   const [idempotencyKey,parentId,secondaryKey,tertiaryKey,attemptNumber,state,priority,
-    scheduledAt,nextAttemptAt,dayUtc,bucket,amount,timestamp,payloadJson] = metadata;
+    scheduledAt,nextAttemptAt,dayUtc,bucket,amount,createdAtOrUpdatedAt,updatedAtOrPayloadJson,payloadMaybe] = metadata;
   if (![idempotencyKey,parentId,secondaryKey,tertiaryKey,state,scheduledAt,nextAttemptAt,bucket]
     .every(value => value === null || (typeof value === 'string' && value.length <= 512 && !/[\\u0000-\\u001f]/u.test(value)))) return false;
   if (attemptNumber !== null && (!Number.isSafeInteger(attemptNumber) || attemptNumber < 0)) return false;
   if (priority !== null && !Number.isFinite(priority)) return false;
   if (dayUtc !== null && !validUtcDay(dayUtc)) return false;
   if (amount !== null && !Number.isFinite(amount)) return false;
-  if (!validTimestamp(timestamp) || typeof payloadJson !== 'string' || payloadJson.length > 262144) return false;
+  const payloadJson = replace ? updatedAtOrPayloadJson : payloadMaybe;
+  if (!validTimestamp(createdAtOrUpdatedAt) ||
+      (!replace && !validTimestamp(updatedAtOrPayloadJson)) ||
+      typeof payloadJson !== 'string' || payloadJson.length > 262144) return false;
   try {
     const parsed = JSON.parse(payloadJson);
     return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
