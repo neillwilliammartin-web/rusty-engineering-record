@@ -32,7 +32,7 @@ test('legacy observation, normal and non-resource pause states migrate to online
     mode: 'offline',
     stopReason: 'allowance-exhausted',
     stoppedAt: '2026-12-13T02:00:00.000Z'
-  }, '2026-12-13T02:30:00.000Z').mode, 'online');
+  }, '2026-12-13T02:40:00.000Z').mode, 'online');
 
   // An explicitly identified D1 lock remains OFFLINE even when its reset
   // timestamp is missing; its reset is bounded to the next UTC midnight.
@@ -50,14 +50,14 @@ test('legacy observation, normal and non-resource pause states migrate to online
 });
 
 test('observation and pause compatibility APIs cannot create a third mode or stop online work', () => {
-  const started = startObservationMode(createOperationModeState(), '2026-12-13T02:15:00.000Z');
+  const started = startObservationMode(createOperationModeState(), '2026-12-13T02:10:00.000Z');
   assert.equal(started.mode, 'online');
   const paused = pauseObservationMode(started, '2026-12-13T02:16:00.000Z', 'temporary check');
   assert.equal(paused.mode, 'online');
   assert.equal(decideWorkerSchedule(paused, '2026-12-13T02:40:00.000Z').action, 'start-normal-heartbeat');
   assert.equal(pauseOperationMode(started).mode, 'online');
   assert.equal(resumeOperationMode(started, '2026-12-13T02:17:00.000Z').mode, 'online');
-  assert.equal(startOnlineMode(createOperationModeState(), '2026-12-13T02:15:00.000Z').mode, 'online');
+  assert.equal(startOnlineMode(createOperationModeState(), '2026-12-13T02:10:00.000Z').mode, 'online');
 });
 
 test('only explicit daily resource exhaustion changes operation mode to offline', () => {
@@ -167,7 +167,7 @@ test('resource exhaustion cannot be unlocked by a stale or malformed stored rese
     resource: 'Cloudflare D1 daily row-read allowance',
     stoppedAt: '2026-12-13T02:00:00.000Z',
     offUntil: '2026-12-13T00:00:00.000Z'
-  }, '2026-12-13T02:30:00.000Z');
+  }, '2026-12-13T02:40:00.000Z');
   assert.equal(currentDayLock.mode, 'offline');
   assert.equal(currentDayLock.offUntil, '2026-12-14T00:00:00.000Z');
 
@@ -175,7 +175,7 @@ test('resource exhaustion cannot be unlocked by a stale or malformed stored rese
     mode: 'offline', stopReason: 'allowance-exhausted',
     resource: 'Cloudflare D1 daily row-read allowance',
     offUntil: 'not-a-date'
-  }, '2026-12-13T02:30:00.000Z');
+  }, '2026-12-13T02:40:00.000Z');
   assert.equal(malformedReset.mode, 'offline');
   assert.equal(malformedReset.offUntil, '2026-12-14T00:00:00.000Z');
 
@@ -189,7 +189,7 @@ test('resource exhaustion cannot be unlocked by a stale or malformed stored rese
 });
 
 test('an active logical heartbeat continues rather than overlapping', () => {
-  const state = startOnlineMode(createOperationModeState(), '2026-12-13T02:15:00.000Z');
+  const state = startOnlineMode(createOperationModeState(), '2026-12-13T02:10:00.000Z');
   const decision = decideWorkerSchedule(state, '2026-12-13T02:16:00.000Z', { logicalHeartbeatActive: true });
   assert.equal(decision.action, 'continue-logical-heartbeat');
 });
