@@ -162,6 +162,7 @@ function validateD1GovernorState(state, dayUtc = state?.dayUtc) {
     const seen = new Set();
     for (const item of entries) {
       if (!item || typeof item.heartbeatId !== 'string' || !item.heartbeatId ||
+          (entries === state.reservations && item.reserveNextDayCarryover !== true) ||
           seen.has(item.heartbeatId) ||
           !['pending', 'settled', 'released', 'unknown'].includes(item.status) ||
           !safeCount(item.reservedRowsRead) || item.reservedRowsRead < D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve + D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsRead ||
@@ -263,7 +264,7 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
       slotIndex,
       reservedRowsRead,
       reservedRowsWritten,
-      crossMidnight: slotIndex === 47,
+      reserveNextDayCarryover: true,
       snapshotRetrievedAt: checkedSnapshot.retrievedAt,
       snapshotWindowTo: checkedSnapshot.queryWindow.to,
       estimatedRowsRead: Math.max(0, estimatedRead),
@@ -336,7 +337,7 @@ export function createD1DailyGovernor(db) {
     const slotIndex = d1GovernorSlotIndex(at);
     const expectedId = 'rusty-online-' + at.replace(/[-:.TZ]/gu, '');
     if (heartbeatId !== expectedId) throw new D1DailyGovernorError('heartbeat-id-mismatch', 'The D1 reservation does not match the natural heartbeat ID.');
-    const nextDayUtc = slotIndex === 47 ? nextUtcDay(dayUtc) : null;
+    const nextDayUtc = nextUtcDay(dayUtc);
 
     for (let attempt = 0; attempt < MAX_CAS_ATTEMPTS; attempt += 1) {
       const rows = await readRecords(dayUtc, nextDayUtc);
@@ -418,12 +419,13 @@ export function createD1DailyGovernor(db) {
         reservation.reservedRowsRead > D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat ||
         !safeCount(reservation.reservedRowsWritten) ||
         reservation.reservedRowsWritten < D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve + D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsWritten ||
-        reservation.reservedRowsWritten > D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat) {
+        reservation.reservedRowsWritten > D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat ||
+        reservation.reserveNextDayCarryover !== true) {
       throw new D1DailyGovernorError('d1-governor-reservation-invalid', 'The D1 settlement reservation is invalid.');
     }
     const at = iso(settledAt, 'D1 settlement time');
     const dayUtc = reservation.dayUtc;
-    const nextDayUtc = reservation.crossMidnight === true ? nextUtcDay(dayUtc) : null;
+    const nextDayUtc = reservation.reserveNextDayCarryover === true ? nextUtcDay(dayUtc) : null;
     const midnightMs = nextDayUtc ? Date.parse(nextDayUtc + 'T00:00:00.000Z') : Number.POSITIVE_INFINITY;
     const complete = usageSnapshot?.status === 'complete' &&
       safeCount(usageSnapshot.rowsRead) && safeCount(usageSnapshot.rowsWritten) &&

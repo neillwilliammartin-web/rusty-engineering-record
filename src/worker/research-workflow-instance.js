@@ -230,7 +230,7 @@ function validatePreflightD1GovernorReservation(value, heartbeatId, scheduledAt)
       value.slotIndex !== d1GovernorSlotIndex(scheduledAt) ||
       !Number.isSafeInteger(value.reservedRowsRead) || value.reservedRowsRead < 1 ||
       !Number.isSafeInteger(value.reservedRowsWritten) || value.reservedRowsWritten < 1 ||
-      value.crossMidnight !== (value.slotIndex === 47) ||
+       value.reserveNextDayCarryover !== true ||
       typeof value.snapshotRetrievedAt !== 'string' || !Number.isFinite(Date.parse(value.snapshotRetrievedAt)) ||
       typeof value.snapshotWindowTo !== 'string' || !Number.isFinite(Date.parse(value.snapshotWindowTo))) {
     throw new TypeError('research Workflow D1 governor reservation is invalid');
@@ -238,7 +238,7 @@ function validatePreflightD1GovernorReservation(value, heartbeatId, scheduledAt)
   return Object.freeze({
     version: 1, heartbeatId, dayUtc: value.dayUtc, slotIndex: value.slotIndex,
     reservedRowsRead: value.reservedRowsRead, reservedRowsWritten: value.reservedRowsWritten,
-    crossMidnight: value.crossMidnight,
+    reserveNextDayCarryover: value.reserveNextDayCarryover,
     snapshotRetrievedAt: new Date(Date.parse(value.snapshotRetrievedAt)).toISOString(),
     snapshotWindowTo: new Date(Date.parse(value.snapshotWindowTo)).toISOString()
   });
