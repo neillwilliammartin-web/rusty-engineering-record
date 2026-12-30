@@ -400,3 +400,13 @@ The offline CPU-profile suite exposed five heartbeat-engine fixture assumptions 
 - The research-finish test's simulated public work had become 5m40s long after shifting its start, exceeding its 60-second lease; moved the finish to 40 seconds after start so the test continues to validate live finish-time propagation inside a valid lease.
 
 No production pacing behaviour was changed. The independent shared-comment pacing grid remains distinct from the natural :10/:40 heartbeat schedule. Rerun the isolated heartbeat suite and full offline CPU profile on the new head.
+
+### Second heartbeat-engine regression pass — 2026-12-30T12:19:05Z UTC
+
+The next offline CPU run exposed five further stale assumptions:
+- Lease-expiry fixture now uses the :40 slot and its expiry was moved to 03:39:59.999Z so the lease is actually expired at execution.
+- The comment-pacing retry timestamps are intentionally independent of Worker Cron slots. Restored their expected :15/:45 pacing times; the prior fixture edit had incorrectly coupled them to the new Cron minutes.
+- The original-post priority test now uses a valid :10 Profile A slot and a previous community write 60 seconds earlier, safely beyond the 21-second minimum public-write gap.
+- The cross-slot research test now uses a :10 scheduled slot with start/finish times kept in the same 40-second sequence.
+
+These are test-fixture corrections only. The 21-second public-write gap remains; it is not a general cooldown blocker. No production action was performed. Re-run offline CPU profiling and full source CI on the corrected code.
