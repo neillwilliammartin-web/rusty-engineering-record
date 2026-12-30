@@ -1668,7 +1668,7 @@ test('rejects missing, malformed or mismatched Workflow payloads before creating
     { heartbeatId: '', scheduledAt, workProfile: 'b' },
     { heartbeatId: 'rusty-online-20261221\n204500000', scheduledAt, workProfile: 'b' },
     { heartbeatId, scheduledAt, workProfile: 'a' },
-    { heartbeatId: 'rusty-online-20261221204500001', scheduledAt, workProfile: 'b' },
+    { heartbeatId: 'rusty-online-20261221204000001', scheduledAt, workProfile: 'b' },
     { heartbeatId, scheduledAt: '2026-12-21T20:40:01.000Z', workProfile: 'b' },
     { heartbeatId, scheduledAt: '2026-12-21T20:30:00.000Z', workProfile: 'b' }
   ]) {
