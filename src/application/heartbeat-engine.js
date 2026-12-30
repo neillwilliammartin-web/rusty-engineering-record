@@ -3893,6 +3893,10 @@ export async function runHeartbeat(input, ports) {
     // The durable submission marker is terminal for this intent. A safe retry
     // needs a fresh intent/idempotency key; never defer and replay this marker.
     state = 'held';
+  } else if (publicReadback === 'visible-unverified') {
+    // The item is publicly visible, but the required rendered green badge is
+    // absent. Quarantine it permanently; do not queue even a verification retry.
+    state = 'held';
   } else if (resolution.state === 'uncertain') {
     // A readback outage or ambiguous transport must never hold up fresh comments.
     // Defer this one idempotent action to GET-only reconciliation; never resend it.
