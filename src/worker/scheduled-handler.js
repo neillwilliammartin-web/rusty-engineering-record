@@ -248,7 +248,7 @@ function validateController(controller) {
   return controller.scheduledTime;
 }
 
-function createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Usage = null) {
+function createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Usage = null, preflightD1GovernorReservation = null) {
   if (controller?.cron !== OFFICIAL_CRON) throw new TypeError('Workflow launcher Cron does not match the approved natural schedule');
   const scheduledDate = new Date(scheduledTime);
   const minute = scheduledDate.getUTCMinutes();
@@ -265,7 +265,9 @@ function createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Us
     scheduledAt,
     workProfile: minute === 15 ? 'a' : 'b',
     ...(preflightD1Usage && typeof preflightD1Usage === 'object'
-      ? { preflightD1Usage } : {})
+      ? { preflightD1Usage } : {}),
+    ...(preflightD1GovernorReservation && typeof preflightD1GovernorReservation === 'object'
+      ? { d1GovernorReservation: preflightD1GovernorReservation } : {})
   });
 }
 
@@ -291,7 +293,7 @@ function scheduledWorkflowResult({ payload, instance, duplicate, workflowStatus 
   };
 }
 
-async function startScheduledWorkflow({ controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs, preflightD1Usage }) {
+async function startScheduledWorkflow({ controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs, preflightD1Usage, preflightD1GovernorReservation }) {
   const binding = env?.RUSTY_RESEARCH_WORKFLOW;
   if (!binding || typeof binding.create !== 'function' || typeof binding.get !== 'function') {
     const details = recordScheduledError(logger,
@@ -301,7 +303,7 @@ async function startScheduledWorkflow({ controller, env, scheduledTime, logger, 
   }
   let payload;
   try {
-    payload = createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Usage);
+    payload = createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Usage, preflightD1GovernorReservation);
   } catch (error) {
     const details = recordScheduledError(logger, error, 'workflow-schedule');
     return failedWakeResult(details, 'workflow-schedule-invalid');
@@ -785,6 +787,7 @@ export function createScheduledHandler({
     }
 
     const preflightD1UsageMeter = createD1UsageMeter();
+    let preflightD1GovernorReservation = null;
     if (preflight) {
       let early = null;
       try {
@@ -794,6 +797,7 @@ export function createScheduledHandler({
           enumerable: false
         });
         early = await preflight(preflightOptions);
+        preflightD1GovernorReservation = early?.d1GovernorReservation ?? null;
       } catch (error) {
         if (preflightD1UsageMeter.snapshot().queryCount === 0) preflightD1UsageMeter.recordUnknown();
         // A D1 daily row-read limit is a real resource lock, not a failed
@@ -845,10 +849,25 @@ export function createScheduledHandler({
       }
     }
 
+    if (env.RUSTY_D1_GOVERNOR_ENABLED === 'true' && !preflightD1GovernorReservation) {
+      return {
+        ran: false, action: 'wait-for-d1-governor', operationMode: 'online',
+        heartbeatStatus: 'held', status: 'held', publicWrites: 0,
+        reason: 'd1-governor-reservation-not-confirmed',
+        errorCode: 'RST-RES-005',
+        errorDescription: 'Rusty is protecting the daily free database allowance because a safe reservation could not be confirmed. He will try again at the next heartbeat.',
+        errorCategory: 'resource', severity: 'warning', retryable: true,
+        preflight: true, d1Usage: preflightD1UsageMeter.snapshot(),
+        stepBatch: { stepCount: 0, publicWrites: 0, maxStepsPerCron, publicWriteGapMs, finished: false },
+        steps: []
+      };
+    }
+
     if (env.RUSTY_WORKFLOW_REQUIRED === 'true') {
       return startScheduledWorkflow({
         controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs,
-        preflightD1Usage: preflightD1UsageMeter.snapshot()
+        preflightD1Usage: preflightD1UsageMeter.snapshot(),
+        preflightD1GovernorReservation
       }).then(result => ({ ...result, d1Usage: preflightD1UsageMeter.snapshot() }));
     }
 

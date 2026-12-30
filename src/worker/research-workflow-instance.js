@@ -8,6 +8,8 @@ import {
 } from '../application/heartbeat-reporting.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { createD1UsageMeter } from '../persistence/d1-usage-meter.js';
+import { createD1DailyGovernor, d1GovernorSlotIndex } from '../persistence/d1-daily-governor.js';
+import { createMeteredD1Database } from '../persistence/d1-usage-meter.js';
 import { createD1MeteredWorkflowStep } from './d1-metered-workflow-step.js';
 import { mergeWorkflowPublicActionHeartbeatState } from '../domain/workflow-heartbeat-state.js';
 import {
@@ -221,6 +223,28 @@ function validatePreflightD1Usage(value) {
   });
 }
 
+function validatePreflightD1GovernorReservation(value, heartbeatId, scheduledAt) {
+  if (value === undefined || value === null) return null;
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      value.version !== 1 || value.heartbeatId !== heartbeatId ||
+      value.dayUtc !== scheduledAt.slice(0, 10) ||
+      value.slotIndex !== d1GovernorSlotIndex(scheduledAt) ||
+      !Number.isSafeInteger(value.reservedRowsRead) || value.reservedRowsRead < 1 ||
+      !Number.isSafeInteger(value.reservedRowsWritten) || value.reservedRowsWritten < 1 ||
+      value.crossMidnight !== (value.slotIndex === 47) ||
+      typeof value.snapshotRetrievedAt !== 'string' || !Number.isFinite(Date.parse(value.snapshotRetrievedAt)) ||
+      typeof value.snapshotWindowTo !== 'string' || !Number.isFinite(Date.parse(value.snapshotWindowTo))) {
+    throw new TypeError('research Workflow D1 governor reservation is invalid');
+  }
+  return Object.freeze({
+    version: 1, heartbeatId, dayUtc: value.dayUtc, slotIndex: value.slotIndex,
+    reservedRowsRead: value.reservedRowsRead, reservedRowsWritten: value.reservedRowsWritten,
+    crossMidnight: value.crossMidnight,
+    snapshotRetrievedAt: new Date(Date.parse(value.snapshotRetrievedAt)).toISOString(),
+    snapshotWindowTo: new Date(Date.parse(value.snapshotWindowTo)).toISOString()
+  });
+}
+
 function validateWorkflowPayload(event) {
   const schedule = event?.schedule;
   let payload = event?.payload;
@@ -266,6 +290,7 @@ function validateWorkflowPayload(event) {
   }
   const { heartbeatId, scheduledAt, workProfile } = payload;
   const preflightD1Usage = validatePreflightD1Usage(payload.preflightD1Usage);
+  const d1GovernorReservation = validatePreflightD1GovernorReservation(payload.d1GovernorReservation, heartbeatId, scheduledAt);
   if (typeof heartbeatId !== 'string' || !heartbeatId.trim() ||
       heartbeatId.length > 120 || /[\u0000-\u001f]/u.test(heartbeatId)) {
     throw new TypeError('research Workflow heartbeatId is invalid');
@@ -294,7 +319,8 @@ function validateWorkflowPayload(event) {
     scopeId: expectedHeartbeatId,
     scheduledAt: normalizedScheduledAt,
     workProfile: expectedProfile,
-    ...(preflightD1Usage ? { preflightD1Usage } : {})
+    ...(preflightD1Usage ? { preflightD1Usage } : {}),
+    ...(d1GovernorReservation ? { d1GovernorReservation } : {})
   });
 }
 
@@ -2233,11 +2259,36 @@ async function runWorkflowHeartbeatFailureReportStep({
   );
 }
 
+async function settleWorkflowD1Governor({
+  step, env, payload, stepUsageMeter, heartbeatUsageMeter, stepName
+}) {
+  if (!payload.d1GovernorReservation) return null;
+  if (!env?.DB || typeof env.DB.prepare !== 'function') {
+    throw new TypeError('D1 governor settlement requires the production D1 binding');
+  }
+  return step.do(
+    'rusty-research:' + encodeURIComponent(payload.heartbeatId) + ':' + stepName,
+    getHeartbeatWorkflowStepOptions(),
+    async () => {
+      const usageSnapshot = heartbeatUsageMeter.snapshot();
+      const meteredDb = createMeteredD1Database(env.DB, stepUsageMeter);
+      return createD1DailyGovernor(meteredDb).settleHeartbeat({
+        reservation: payload.d1GovernorReservation,
+        usageSnapshot,
+        settledAt: new Date().toISOString()
+      });
+    }
+  );
+}
+
 export async function runResearchWorkflowInstance(input = {}) {
   const runtimeFactory = input.runtimeFactory ?? createRustyWorkerRuntime;
   // Invalid or mismatched events are rejected before any runtime construction
   // or best-effort failure-reporting work is attempted.
   const payload = validateWorkflowPayload(input.event);
+  if (input.env?.RUSTY_D1_GOVERNOR_ENABLED === 'true' && !payload.d1GovernorReservation) {
+    throw new TypeError('production D1 governor reservation is required before a heartbeat can start');
+  }
   const stepUsageMeter = createD1UsageMeter();
   const heartbeatUsageMeter = createD1UsageMeter();
   if (payload.preflightD1Usage) heartbeatUsageMeter.addSnapshot(payload.preflightD1Usage);
@@ -2274,8 +2325,13 @@ export async function runResearchWorkflowInstance(input = {}) {
     if (finalization.heartbeatCompletionStatus === 'failed') {
       throw new Error('heartbeat-completion-not-confirmed');
     }
+    const d1GovernorSettlement = await settleWorkflowD1Governor({
+      step: meteredStep, env: input.env, payload, stepUsageMeter, heartbeatUsageMeter,
+      stepName: 'd1-governor-settle'
+    });
     return Object.freeze({
       ...result,
+      ...(d1GovernorSettlement ? { d1GovernorSettlement } : {}),
       d1Usage: heartbeatUsageMeter.snapshot(),
       heartbeatReportStatus: finalization.reportStatus,
       heartbeatCompletionStatus: finalization.heartbeatCompletionStatus,
@@ -2296,6 +2352,16 @@ export async function runResearchWorkflowInstance(input = {}) {
       });
     } catch {
       // Failure reporting is best-effort; preserve the original Workflow error.
+    }
+    if (payload.d1GovernorReservation) {
+      try {
+        await settleWorkflowD1Governor({
+          step: meteredStep, env: input.env, payload, stepUsageMeter, heartbeatUsageMeter,
+          stepName: 'd1-governor-failure-settle'
+        });
+      } catch {
+        // An unconfirmed settlement leaves the full reservation held until UTC midnight.
+      }
     }
     if (error !== null && (typeof error === 'object' || typeof error === 'function')) {
       try {

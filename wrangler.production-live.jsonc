@@ -38,6 +38,7 @@
     "RUSTY_LIVE_TEST_MODE": "false",
     "RUSTY_PUBLIC_ACTIONS_ENABLED": "true",
     "RUSTY_WORKFLOW_REQUIRED": "true",
+    "RUSTY_D1_GOVERNOR_ENABLED": "true",
     "MOLTBOOK_AGENT_ID": "b682038d-a0c4-4db3-bda4-79bb7a103918"
   },
   "observability": {

@@ -2,6 +2,7 @@ import { createScheduledHandler } from './scheduled-handler.js';
 import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, isAccountWideD1ReadLock } from '../application/operation-mode.js';
 import { createD1UsageMeter, createMeteredD1Database } from '../persistence/d1-usage-meter.js';
+import { createD1DailyGovernor, D1DailyGovernorError } from '../persistence/d1-daily-governor.js';
 
 export async function createReleaseRuntime(env, { runtimeFactory, workProfile = 'all', d1UsageMeter = null } = {}) {
   const factory = runtimeFactory ??
@@ -115,7 +116,7 @@ function unavailablePreflight(reason, errorCode = 'RST-DB-002', errorDescription
   };
 }
 
-export async function readOperationModePreflight({ env, now = Date.now(), d1UsageMeter = null } = {}) {
+export async function readOperationModePreflight({ env, now = Date.now(), scheduledTime = null, d1UsageMeter = null } = {}) {
   const nowMs = typeof now === 'number' ? now : Date.parse(now);
   if (!Number.isFinite(nowMs)) return null;
   const db = env?.DB;
@@ -129,25 +130,55 @@ export async function readOperationModePreflight({ env, now = Date.now(), d1Usag
     if (!row?.payload_json) return unavailablePreflight('operation-mode-state-not-found');
     const state = JSON.parse(row.payload_json);
     const resourceLock = activeDailyAllowanceLock(state, nowMs);
-    if (!resourceLock) return null;
-    return {
-      skip: true,
-      result: {
-        ran: false,
-        action: 'stay-off',
-        operationMode: 'offline',
-        heartbeatStatus: 'allowance-exhausted',
-        publicWrites: 0,
-        reason: `${resourceLock.resource} exhausted`,
-        offUntil: resourceLock.resetAt,
-        errorCode: resourceLock.errorCode,
-        errorDescription: resourceLock.errorDescription,
-        errorCategory: resourceLock.errorCategory,
-        severity: resourceLock.severity,
-        retryable: resourceLock.retryable,
-        resourceLock
-      }
-    };
+    if (resourceLock) {
+      return {
+        skip: true,
+        result: {
+          ran: false,
+          action: 'stay-off',
+          operationMode: 'offline',
+          heartbeatStatus: 'allowance-exhausted',
+          publicWrites: 0,
+          reason: `${resourceLock.resource} exhausted`,
+          offUntil: resourceLock.resetAt,
+          errorCode: resourceLock.errorCode,
+          errorDescription: resourceLock.errorDescription,
+          errorCategory: resourceLock.errorCategory,
+          severity: resourceLock.severity,
+          retryable: resourceLock.retryable,
+          resourceLock
+        }
+      };
+    }
+    if (env.RUSTY_D1_GOVERNOR_ENABLED !== 'true') return null;
+    const scheduledMs = Number.isSafeInteger(scheduledTime) ? scheduledTime : nowMs;
+    const scheduledAt = new Date(Math.floor(scheduledMs / 60_000) * 60_000).toISOString();
+    const heartbeatId = 'rusty-online-' + scheduledAt.replace(/[-:.TZ]/gu, '');
+    try {
+      const reserved = await createD1DailyGovernor(meteredDb).reserveHeartbeat({
+        heartbeatId, scheduledAt, now: new Date(nowMs).toISOString()
+      });
+      return { d1GovernorReservation: reserved.reservation };
+    } catch (error) {
+      const reason = error instanceof D1DailyGovernorError ? error.code : 'd1-governor-check-failed';
+      return {
+        skip: true,
+        result: {
+          ran: false,
+          action: 'wait-for-d1-governor',
+          operationMode: 'online',
+          heartbeatStatus: 'held',
+          status: 'held',
+          publicWrites: 0,
+          reason,
+          errorCode: 'RST-RES-005',
+          errorDescription: 'Rusty is protecting the daily free database allowance because the account-wide usage check is missing, stale or over its working limit. He will try again at the next heartbeat.',
+          errorCategory: 'resource',
+          severity: 'warning',
+          retryable: true
+        }
+      };
+    }
   } catch (error) {
     // Only Cloudflare's exact daily row-read or row-write message proves
     // allowance exhaustion. Numeric D1 error 7500 alone is a generic D1 error.
