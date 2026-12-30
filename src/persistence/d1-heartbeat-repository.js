@@ -113,7 +113,8 @@ const HEARTBEAT_SUBMITTED_POST_ATTEMPT_COUNT_READ_SQL =         "SELECT COUNT(*)
               "AND bucket IS NULL AND state IN ('started','receipt-saved','readback-saved')" +
         ") AS submission " +
         "JOIN rusty_runtime_records AS intent " +
-          "ON intent.record_type='action_intent' AND intent.record_id=submission.record_id " +;
+          "ON intent.record_type='action_intent' AND intent.record_id=submission.record_id " +
+        "WHERE json_extract(intent.payload_json,'$.intent.kind')='post'";
 const HEARTBEAT_PENDING_PUBLIC_ACTION_SUBMISSIONS_READ_SQL = `WITH pending_candidates AS (
           SELECT record_type,record_id,parent_id,payload_json,created_at,state
           FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_pending_action_submissions
