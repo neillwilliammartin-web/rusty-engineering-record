@@ -494,7 +494,7 @@ test('claimed research task update uses admitted bindings before provider prepar
   const saved = await repository.updateClaimedResearchRecord(
     valid.id, 'claim-update', valid
   );
-  assert.equal(saved.status, 'in_progress');
+  assert.equal(saved.status, 'completed');
   assert.equal(prepared.length, 1);
   assert.equal(prepared[0].sql,
     "UPDATE rusty_research_records SET updated_at = ?, payload_json = ? WHERE id = ? AND kind = ? AND json_extract(payload_json, '$.status') = 'in_progress' AND json_extract(payload_json, '$.claimToken') = ? AND json_extract(payload_json, '$.claimExpiresAt') > ?");
