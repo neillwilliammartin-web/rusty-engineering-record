@@ -556,3 +556,10 @@ Read-only D1 Studio EXPLAIN checks now cover the remaining recovery/history path
 - Discussion-candidate selection uses the indexed 72-hour created-time range. Source limits are one completed discovery cycle per natural heartbeat and at most 10 saved ranked candidates per cycle, giving a 1,440-row ceiling across 72 hours.
 
 All four EXPLAIN query-plan checks reported zero D1 rows read and zero written. The separate 72-hour population count earlier read 339 rows for 338 candidates. These source-derived and database-plan bounds bring the five previously identified scan-cost risks under explicit limits; they do not remove the separate Cloudflare Insights reporting-delay uncertainty.
+
+
+## 2026-12-30T04:30:30Z UTC — restore strict below-10ms CPU acceptance and approve protected workflow update
+
+The release candidate had retained an 11 ms measured CPU acceptance threshold even though the owner's current requirement is strictly below 10 ms; the former below-5-ms p95 target is retired. Updated the production release verifier, Cron p95/max checks, direct Workflow-step p95/max checks, release workflow messages and regression fixtures. The fixtures now accept 9.780 ms and reject 10.000 ms.
+
+The protected `.github/workflows/deploy-live-release.yml` change is limited to reflecting this owner-approved threshold. The first CI attempt completed the 2,661-test suite successfully but stopped at the protected-workflow parity gate because the PR title did not yet carry the required owner-approval marker. The owner has explicitly authorized the change; PR #1611 now carries the required `[Owner-approved release lifecycle]` title prefix. No production resource or deployment was changed by the failed CI attempt.
