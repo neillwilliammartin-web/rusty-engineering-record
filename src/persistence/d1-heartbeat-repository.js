@@ -67,13 +67,6 @@ const HEARTBEAT_RUNTIME_RECORD_INSERT_SQL = `INSERT INTO rusty_runtime_records
 const HEARTBEAT_RUNTIME_RECORD_REPLACE_SQL = `UPDATE rusty_runtime_records SET idempotency_key=?,parent_id=?,secondary_key=?,tertiary_key=?,
        attempt_number=?,state=?,priority=?,scheduled_at=?,next_attempt_at=?,day_utc=?,bucket=?,amount=?,
        updated_at=?,payload_json=? WHERE record_type=? AND record_id=?`;
-const HEARTBEAT_RUNTIME_RECORD_INSERT_SQL = `INSERT INTO rusty_runtime_records
-       (record_type,record_id,idempotency_key,parent_id,secondary_key,tertiary_key,attempt_number,
-        state,priority,scheduled_at,next_attempt_at,day_utc,bucket,amount,created_at,updated_at,payload_json)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(record_type,record_id) DO NOTHING`;
-const HEARTBEAT_RUNTIME_RECORD_REPLACE_SQL = `UPDATE rusty_runtime_records SET idempotency_key=?,parent_id=?,secondary_key=?,tertiary_key=?,
-       attempt_number=?,state=?,priority=?,scheduled_at=?,next_attempt_at=?,day_utc=?,bucket=?,amount=?,
-       updated_at=?,payload_json=? WHERE record_type=? AND record_id=?`;
 const HEARTBEAT_RUNTIME_RECORD_BY_TYPE_ID_READ_SQL = 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1';
 const HEARTBEAT_RUNTIME_RECORD_BY_TYPE_IDEMPOTENCY_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
       INDEXED BY idx_rusty_runtime_idempotency WHERE record_type=? AND idempotency_key=?
@@ -312,30 +305,6 @@ const validSubmittedPostAttemptCountBindings = values => {
     values[4] === values[0] + 'T00:00:00.000Z' &&
     values[5] === afterNextDay + 'T00:00:00.000Z';
 };
-const validRuntimeRecordWriteBindings = (values, replace = false) => {
-  const expectedLength = replace ? 16 : 17;
-  if (!Array.isArray(values) || values.length !== expectedLength) return false;
-  const typeIndex = replace ? 14 : 0;
-  const idIndex = replace ? 15 : 1;
-  if (!RUNTIME_RECORD_TYPES.has(values[typeIndex]) || !validRuntimeRecordId(values[idIndex])) return false;
-  const metadata = replace ? values.slice(0, 14) : values.slice(2, 17);
-  const [idempotencyKey,parentId,secondaryKey,tertiaryKey,attemptNumber,state,priority,
-    scheduledAt,nextAttemptAt,dayUtc,bucket,amount,createdAtOrUpdatedAt,updatedAtOrPayloadJson,payloadMaybe] = metadata;
-  if (![idempotencyKey,parentId,secondaryKey,tertiaryKey,state,scheduledAt,nextAttemptAt,bucket]
-    .every(value => value === null || (typeof value === 'string' && value.length <= 512 && !/[\\u0000-\\u001f]/u.test(value)))) return false;
-  if (attemptNumber !== null && (!Number.isSafeInteger(attemptNumber) || attemptNumber < 0)) return false;
-  if (priority !== null && !Number.isFinite(priority)) return false;
-  if (dayUtc !== null && !validUtcDay(dayUtc)) return false;
-  if (amount !== null && !Number.isFinite(amount)) return false;
-  const payloadJson = replace ? updatedAtOrPayloadJson : payloadMaybe;
-  if (!validTimestamp(createdAtOrUpdatedAt) ||
-      (!replace && !validTimestamp(updatedAtOrPayloadJson)) ||
-      typeof payloadJson !== 'string' || payloadJson.length > 262144) return false;
-  try {
-    const parsed = JSON.parse(payloadJson);
-    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
-  } catch { return false; }
-};
 const validRuntimeRecordIdArrayJson = (value, maximum = 2000) => {
   if (typeof value !== 'string' || value.length > 1_100_000) return false;
   try {
@@ -442,10 +411,6 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
         validTimestamp(values[2]) && validRuntimeRecordId(values[3]) },
     { id: 'heartbeat-usage-reservation-mark-unknown-write', sql: HEARTBEAT_USAGE_RESERVATION_MARK_UNKNOWN_SQL,
       validateBindings: values => values.length === 2 && validTimestamp(values[0]) && validRuntimeRecordId(values[1]) },
-    { id: 'heartbeat-runtime-record-insert-write', sql: HEARTBEAT_RUNTIME_RECORD_INSERT_SQL,
-      validateBindings: values => validRuntimeRecordWriteBindings(values) },
-    { id: 'heartbeat-runtime-record-replace-write', sql: HEARTBEAT_RUNTIME_RECORD_REPLACE_SQL,
-      validateBindings: values => validRuntimeRecordWriteBindings(values, true) },
     { id: 'heartbeat-runtime-record-by-type-id-read', sql: HEARTBEAT_RUNTIME_RECORD_BY_TYPE_ID_READ_SQL,
       validateBindings: values => values.length === 2 && RUNTIME_RECORD_TYPES.has(values[0]) && validRuntimeRecordId(values[1]) },
     { id: 'heartbeat-runtime-record-insert', sql: HEARTBEAT_RUNTIME_RECORD_INSERT_SQL,
@@ -793,7 +758,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   async function insert(type, id, payload, columns = {}) {
     const createdAt = columns.createdAt ?? now();
     const result = await runAdmitted(
-      'heartbeat-runtime-record-insert-write',
+      'heartbeat-runtime-record-insert',
       type,id,columns.idempotencyKey??null,columns.parentId??null,columns.secondaryKey??null,
       columns.tertiaryKey??null,columns.attemptNumber??null,columns.state??null,columns.priority??null,
       columns.scheduledAt??null,columns.nextAttemptAt??null,columns.dayUtc??null,columns.bucket??null,
@@ -803,7 +768,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   }
   async function replace(type, id, payload, columns = {}) {
     const result = await runAdmitted(
-      'heartbeat-runtime-record-replace-write',
+      'heartbeat-runtime-record-replace',
       columns.idempotencyKey??null,columns.parentId??null,columns.secondaryKey??null,columns.tertiaryKey??null,
       columns.attemptNumber??null,columns.state??null,columns.priority??null,columns.scheduledAt??null,
       columns.nextAttemptAt??null,columns.dayUtc??null,columns.bucket??null,columns.amount??null,
