@@ -1,7 +1,8 @@
 import { MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS } from '../../src/domain/research-work-unit-limits.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createD1ResearchRepository } from '../../src/research/d1-research-repository.js';
+import { createD1ResearchRepository, createD1ResearchQueryCatalogueEntries } from '../../src/research/d1-research-repository.js';
+import { createD1QueryCatalogue, createD1UsageMeter, createMeteredD1Database } from '../../src/persistence/d1-usage-meter.js';
 import { INITIAL_DISCUSSION_PROMPT_VERSION } from '../../src/research/discussion-candidate-policy.js';
 import { createD1 } from '../helpers/d1.js';
 
@@ -498,4 +499,48 @@ test('kind-and-lane research listing rejects an overlarge source window even wit
   const plan = await captured.explain(query);
   assert.match(plan, /idx_rusty_research_kind_created_id/u);
   assert.doesNotMatch(plan, /SCAN rusty_research_records(?! USING INDEX)/u);
+});
+
+
+test('research checkpoint window admission rejects malformed bounds before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const db = {
+    prepare(sql) {
+      providerPrepareCalls += 1;
+      return {
+        bind() {
+          return {
+            async all() { return { results: [{ id: 'discussion-source:hb-1:thread' }] }; }
+          };
+        }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(
+    db, createD1UsageMeter(),
+    { queryCatalogue: createD1QueryCatalogue(createD1ResearchQueryCatalogueEntries()) }
+  );
+
+  assert.throws(
+    () => metered.prepareAdmitted('research-discussion-checkpoint-window',
+      'discussion-source:hb-1:', 'discussion-source:hb-1:wrong'),
+    /bindings-not-admitted/u
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('research-discussion-checkpoint-window',
+      'discussion-source:hb-1:', 'discussion-source:hb-1:\\uffff-extra'),
+    /bindings-not-admitted/u
+  );
+  assert.equal(providerPrepareCalls, 0,
+    'invalid primary-key ranges must be rejected before provider prepare');
+
+  const statement = metered.prepareAdmitted(
+    'research-discussion-checkpoint-window',
+    'discussion-source:hb-1:',
+    'discussion-source:hb-1:\\uffff'
+  );
+  assert.deepEqual((await statement.all()).results, [
+    { id: 'discussion-source:hb-1:thread' }
+  ]);
+  assert.equal(providerPrepareCalls, 1);
 });
