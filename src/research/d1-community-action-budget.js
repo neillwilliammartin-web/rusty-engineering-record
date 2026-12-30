@@ -39,7 +39,11 @@ function normaliseReservationKeys(values, field) {
 
 export function createD1CommunityActionBudgetRepository(db) {
   assertDatabase(db);
-  const first = (sql, ...values) => db.prepare(sql).bind(...values).first();
+  const firstBounded = async (sql, ...values) => {
+    const result = await db.prepare(sql).bind(...values).all();
+    if (!Array.isArray(result?.results)) throw new Error('d1-bounded-first-result-unavailable');
+    return result.results[0] ?? null;
+  };
   const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
   const maxDailyUsageReservationAttempts = 1000;
   const maxUsageReservationChainDepth = 3;
@@ -118,7 +122,7 @@ export function createD1CommunityActionBudgetRepository(db) {
   }
 
   async function getByKey(key) {
-    return decode(await first('SELECT * FROM rusty_community_action_reservations WHERE idempotency_key = ?', key));
+    return decode(await firstBounded('SELECT * FROM rusty_community_action_reservations WHERE idempotency_key = ?', key));
   }
 
   return Object.freeze({
@@ -141,7 +145,7 @@ export function createD1CommunityActionBudgetRepository(db) {
         await assertDailyUsageReservationWindow(request.dayUtc);
       }
 
-      const inserted = await first(
+      const inserted = await firstBounded(
         `INSERT INTO rusty_community_action_reservations
           (idempotency_key, day_utc, bucket, action_type, amount, status, created_at, updated_at, settled_at)
          SELECT ?, ?, ?, ?, 1, 'pending', ?, ?, NULL
@@ -206,7 +210,7 @@ export function createD1CommunityActionBudgetRepository(db) {
       const snapshot = await this.getCommunityActionBudgetSnapshot(request.createdAt);
       const budget = snapshot.buckets[request.bucket];
       if (request.bucket === 'ordinary_comment') {
-        const sharedUsage = await first(
+        const sharedUsage = await firstBounded(
           `SELECT COALESCE(SUM(CASE WHEN status = 'settled' THEN actual
             WHEN status IN ('pending', 'unknown') THEN estimate ELSE 0 END), 0) AS committed
            FROM rusty_usage_reservations, json_each(chain_json)
