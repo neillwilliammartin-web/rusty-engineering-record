@@ -223,11 +223,7 @@ test('D1 discovery context can omit candidate inventory for a selected candidate
   assert.match(query.sql, /discussion_candidate_window AS/u);
   assert.match(query.sql, /WHERE kind = 'discussion-candidate' AND 0/u);
   assert.doesNotMatch(query.sql, /discussion_candidate_window[\s\S]*?LIMIT \?/u);
-  assert.deepEqual(query.values, [
-    '1970-01-01T00:00:00.000Z', 2001,
-    '1970-01-01T00:00:00.000Z', 2001,
-    '1970-01-01T00:00:00.000Z', 2001
-  ]);
+  assert.deepEqual(query.values, [2001, 2001, 2001]);
 });
 
 test('D1 discovery plan claims are atomic and do not overwrite the first scan descriptor set', async () => {

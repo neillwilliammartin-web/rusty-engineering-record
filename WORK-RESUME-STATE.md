@@ -2995,3 +2995,10 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Production candidate and isolated Worker dry-runs succeeded; exact candidate bundle was produced. This is build validation only, not a deployment.
 - No Cloudflare production call, D1 migration/write, Worker deployment, Workflow dispatch, synthetic heartbeat, challenge replay or Moltbook public action occurred. No automatic rollback; Barry Onions untouched.
 - Next bounded engineering target: resumable joined-conversation selection. Current query reads newest 2,000 joined-conversation records before due filtering; older due conversations can be delayed. Keep the 2,000-row per-query ceiling, preserve global due ordering across pages, persist a fixed boundary and page position, fence cursor writes by claim token/version, detect concurrent history mutations, and revalidate the final selected conversation immediately before creating/dispatching work. Do not replace the existing Workflow envelope or public-action job/idempotency system.
+
+
+## 2026-12-30T22:54:08.410Z UTC — restore lifetime blocker semantics; correct stale test
+
+- Reviewed automation commit `46506d7b0eab2ffac4719a2193bd29bcdde407d2`: joined-discussion, joined-conversation and muted-discussion records are lifetime blockers; only unjoined discussion candidates use the 72-hour freshness cutoff. This supersedes the earlier lifetime-filter interpretation in the prior checkpoint.
+- Exact-head offline CPU profile exposed one stale fake-D1 test expectation. The no-candidate discovery query correctly has three 2,001-row sentinel bindings and no timestamp binding; updated that test only.
+- The other five workflows passed; full source CI and fast PR feedback were still running at the time of correction. Exact-head revalidation pending.

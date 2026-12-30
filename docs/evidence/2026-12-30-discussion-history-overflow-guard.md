@@ -46,3 +46,8 @@ A regression now inserts 2,100 records per history kind outside 72 hours plus on
 - Tests prove the 2,001st-row sentinel reports overflow for more than 2,000 relevant 72-hour records, while 2,100 expired records per kind plus one recent record return complete context.
 - Research-cycle regression proves incomplete context causes no thread read, draft or public-action job; selected candidates are durably deferred with `discussion-history-window-overflow`.
 - This guard is fail-safe until cursor paging is implemented. It does not claim the separate due-conversation candidate window is starvation-free.
+
+
+## Lifetime blocker correction and test repair — 2026-12-30T22:54:08.410Z UTC
+
+Joined-discussion, joined-conversation and muted-discussion records remain lifetime blockers because their original creation date does not remove their relevance to duplicate/mute prevention. Only unjoined discussion candidates are restricted to the 72-hour eligibility window. The first-pass regression confirms old joined/muted records are retained while stale candidates are excluded. A no-candidate fake-D1 test was updated to expect the three lifetime blocker sentinel bindings (2,001 each), matching the corrected SQL. Exact-head CI pending.
