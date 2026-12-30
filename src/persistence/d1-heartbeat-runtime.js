@@ -4,7 +4,7 @@ import { planRecovery } from '../application/recovery.js';
 import { runAutonomousResearchCycle } from '../research/research-cycle.js';
 import { createJob, transitionJob } from '../domain/jobs.js';
 import { saveConfirmedConversationRecord } from '../application/conversation-record.js';
-import { createD1HeartbeatRepository, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_KINDS, RECOVERABLE_HELD_JOB_REASONS } from './d1-heartbeat-repository.js';
+import { createD1HeartbeatRepository, createD1HeartbeatReservationQueryCatalogue, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_KINDS, RECOVERABLE_HELD_JOB_REASONS } from './d1-heartbeat-repository.js';
 import { createD1ResearchRepository } from '../research/d1-research-repository.js';
 import { createD1CommunityActionBudgetRepository } from '../research/d1-community-action-budget.js';
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
@@ -332,7 +332,9 @@ export function createD1HeartbeatRuntime({
   if (!clock || typeof clock.now !== 'function') throw new TypeError('runtime clock is required');
   if (!platform) throw new TypeError('runtime platform adapters are required');
   const usageMeter = d1UsageMeter ?? createD1UsageMeter();
-  const meteredDb = createMeteredD1Database(db, usageMeter);
+  const meteredDb = createMeteredD1Database(db, usageMeter, {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
   const repository = assertD1HeartbeatRepository(createD1HeartbeatRepository(meteredDb, {
     limits, clock: () => clock.now()
   }));
