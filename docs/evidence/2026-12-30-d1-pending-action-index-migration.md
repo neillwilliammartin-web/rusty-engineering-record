@@ -13,3 +13,7 @@ The failure occurred before the toolchain checkout, migration staging, or any Cl
 Remove the literal backslashes before all GitHub Actions `${{ ... }}` expressions in `.github/workflows/apply-reviewed-rusty-d1-0011.yml`. This restores the exact SHA checkout, actor guard, and secret interpolation. The workflow remains restricted to one exact migration file and the already-reviewed Rusty production D1 database.
 
 The corrected workflow must pass checkout, toolchain install, SHA-256 verification, migration application, and post-apply schema verification before migration 0011 is considered complete.
+
+## Regression protection
+
+The follow-up PR also adds an offline Node test that verifies the actor guard, exact triggering-commit checkout, token secret interpolation, absence of escaped expression markers, and the SHA-256 match between the reviewed migration SQL and the workflow's pinned digest. This catches the exact failure before another production migration workflow can be merged.
