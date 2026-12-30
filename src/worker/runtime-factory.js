@@ -245,6 +245,7 @@ export const AI_DAILY_WORKLOAD = Object.freeze([
   // Budget fifteen daily challenges: two independent parses plus one bounded fallback allowance for each parse.
   { bucket: 'aiVerificationChecks', modelLane: 'verificationReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
   { bucket: 'aiVerificationChecks', modelLane: 'verificationSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
+  // These two lanes reserve one bounded correction/retry for each independent parse.
   { bucket: 'aiVerificationChecks', modelLane: 'verificationFallbackReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
   { bucket: 'aiVerificationChecks', modelLane: 'verificationFallbackSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
   // One daily Rusty self-improvement debate (scout, independent skeptic, synthesis)
@@ -376,6 +377,7 @@ export function createRustyWorkerRuntime(env, {
   draftNotificationReply = null,
   enforceEditorialScore = true,
   firstPassOnly = true,
+  challengeFirstPassOnly = false,
   researchCycle = runAutonomousResearchCycle,
   platformOverride = null,
   communityActionsOverride = null,
@@ -618,8 +620,11 @@ export function createRustyWorkerRuntime(env, {
     liveStartedAt: env.RUSTY_LIVE_STARTED_AT ?? null,
   });
   runtime.ports.firstPassOnly = firstPassOnly;
-
-
+  // Challenge parsing has its own bounded internal correction path. Keep the
+  // global firstPassOnly setting intact for public writing, research and
+  // notification drafts; a challenge correction is still before the one
+  // permitted Moltbook verification submission.
+  runtime.ports.challengeFirstPassOnly = challengeFirstPassOnly;
 
   const accountedChallengeAi = env.AI ? createAccountedAiRunner({
     ai: env.AI, repository: runtime.repository, clock, purpose: 'verification',
@@ -629,13 +634,16 @@ export function createRustyWorkerRuntime(env, {
   const challengeSolver = createWorkersAiChallengeSolver(accountedChallengeAi, {
     model: AI_MODEL_ASSIGNMENTS.verificationSolver,
     fallbackModel: AI_MODEL_ASSIGNMENTS.verificationReader,
-    firstPassOnly
+    firstPassOnly: challengeFirstPassOnly,
+    // The handler owns the one bounded retry/correction budget. Do not also
+    // perform an uncoordinated provider fallback inside each parse.
+    allowProviderFallback: false
   });
   verificationHandler = createMoltbookVerificationHandler({
     apiKey,
     fetchImpl: publicActionFetch,
     solveChallenge: challengeSolver,
-    firstPassOnly,
+    firstPassOnly: challengeFirstPassOnly,
     clock: () => Date.parse(clock.now()),
     loadLearning: async () => {
       if (typeof researchRepository?.listResearchRecords !== 'function') return [];
