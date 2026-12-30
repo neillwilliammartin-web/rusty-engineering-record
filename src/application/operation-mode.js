@@ -115,7 +115,7 @@ export function normalizeOperationModeState(state, at = new Date().toISOString()
   } else {
     next.offUntil = resetAt;
     next.firstOfficialHeartbeatAt = state.firstOfficialHeartbeatAt ??
-      new Date(Date.parse(resetAt) + 15 * 60_000).toISOString();
+      new Date(Date.parse(resetAt) + 10 * 60_000).toISOString();
   }
   if (next.activeLogicalHeartbeat) {
     next.activeLogicalHeartbeat = { ...next.activeLogicalHeartbeat, mode: 'online' };
