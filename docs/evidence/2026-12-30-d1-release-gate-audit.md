@@ -137,3 +137,42 @@ Test-only commit: `03d309399f17b9e9637cdb85126dfcc5b744f56b`. Exact-head CI/prof
 The first full offline heartbeat profile after splitting the active community aggregates into one indexed branch per status exposed 15 failures in stale recovery, thread replies and shared-comment accounting. The common cause is the updated conditional INSERT in `src/research/d1-community-action-budget.js`: the shared-comment branch now has three UNION ALL status branches, but its bind list supplies only two of the three day parameters after the usage-ledger day. The statement therefore binds fewer values than placeholders and reservation admission fails; the later failures are downstream symptoms.
 
 Fix the bind list by adding the missing third `request.dayUtc` before the final shared-comment limit. Keep the three status-specific branches and their existing composite-index seeks. Do not relax any budget limit or public-action rule. No live D1/Cloudflare action.
+
+## Exact-head validation and bounded community/research paths — 2026-12-30T06:07:04Z UTC
+
+**Validated candidate SHA:** `3974dbce3a012b4b1f5f3f93ee459d439c5a99ed`
+
+### CI and offline profiling
+
+- Rusty source CI run [#52691650573](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52691650573): success.
+  - Targeted research/editorial regressions: 192 passed, 0 failed.
+  - Release approval validator fixtures: 11 passed, 0 failed.
+  - Full offline suite: 2,686 passed, 0 failed.
+  - Production build dry-run passed; repeated build was byte-for-byte reproducible.
+  - Exact prebuilt upload dry-run and isolated runtime build passed. No deployment or resource creation.
+- Offline CPU profile run [#52691650626](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52691650626): success; 46 profiles analysed. It is local Node/fake-D1 evidence only, not Cloudflare CPU evidence.
+- Scheduled-launcher fake-D1 benchmark: 2,000 measured calls after 250 warmups, 100 batches × 20 calls. Production-default path: wall p95 0.0087 ms, mean process CPU 7.83 µs/call, p95 batch-average process CPU 15.90 µs/call. No live credentials, network, heartbeat or public action.
+
+### Community/shared-ledger bounds
+
+The prior `status IN (...)` query plans did not reliably use the third `status` key in the existing composite index. Replaced those community aggregates with exact-status `UNION ALL` branches:
+- Reservation admission: six exact day/bucket/status seeks across the two conditional community aggregates.
+- Community budget snapshot: six exact seeks (two buckets × three statuses).
+- Shared comment snapshot: three exact seeks for settled, pending and uncertain.
+- Offline EXPLAIN tests assert the existing `idx_rusty_community_budget_day_bucket_status` index is used for every branch, with 10,000 released history rows present.
+- No partial active-status index migration is required for these paths; migration 0013 remains removed from the supporting schema PR.
+
+The ordinary-comment community writer also checks the indexed 1,001-row usage-ledger sentinel before its shared `json_each` aggregate. The monotonic 1,000/day reservation counter and daily usage aggregate guards remain in place.
+
+### Research cleanup bound
+
+Discussion-discovery checkpoint cleanup now checks a 2,001-row sentinel over a primary-key ID range before deleting at most 2,000 matching source rows, then deletes the plan by exact kind/ID. The SQLite regression verifies the bounded range and overflow fail-closed behaviour. This closes the previously identified checkpoint-cleanup candidate-bound gap; it does not close the separate research/learning list-query proof.
+
+### Remaining release blockers
+
+1. **Universal SQL pre-execution cost guard is still absent.** The D1 meter records row metadata after queries; it does not reserve or enforce a per-statement cost ceiling before the underlying D1 method executes. Every SQL identity still needs a static bound, validated parameter range and index/plan proof; unknown statements must fail before D1.
+2. **Research and learning list-query candidate/index proof remains open.** The supporting PR #1633 migration 0012 is separate and unapplied. No live migration has been applied.
+3. **Account-wide D1 completeness remains unproven.** Natural poller runs #2 and #3 completed successfully on the post-sync main SHA, but both snapshots report `completenessStatus=unverified` and `completenessWatermark=null`. The governor must continue to reject them.
+4. **Production Worker CPU remains unmeasured.** The offline Node p95 is not a substitute for natural Cloudflare Cron/Workflow CPU evidence. The owner-approved acceptance remains strictly below 10 ms for measured Cron p95/max and direct Workflow-step p95/max; no manual production experiment was run.
+
+PR #1611 remains draft and unmerged. No production Worker deployment, live D1 migration, manual poller dispatch, synthetic heartbeat, challenge replay, or public Moltbook action was performed.
