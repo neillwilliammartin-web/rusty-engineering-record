@@ -37,7 +37,7 @@ function nextUtcMidnight(at) {
 }
 
 function nextDailyOfficialHeartbeat(at) {
-  return new Date(nextUtcMidnight(at) + 10 * 60_000).toISOString();
+  return new Date(nextUtcMidnight(at) + 15 * 60_000).toISOString();
 }
 
 function normalSlotAt(now) {
@@ -106,7 +106,7 @@ export function normalizeOperationModeState(state, at = new Date().toISOString()
   if (mode === 'online') {
     // Legacy non-read allowance locks also wrote a whole-Worker restart time.
     // Once normalized ONLINE, discard that stale gate so the next natural slot
-    // and safe non-AI work are not delayed until the following 00:10.
+    // and safe non-AI work are not delayed until the following 00:15.
     if (legacyNonReadAllowanceLock) next.firstOfficialHeartbeatAt = null;
     next.offUntil = null;
     next.stopReason = null;
@@ -115,7 +115,7 @@ export function normalizeOperationModeState(state, at = new Date().toISOString()
   } else {
     next.offUntil = resetAt;
     next.firstOfficialHeartbeatAt = state.firstOfficialHeartbeatAt ??
-      new Date(Date.parse(resetAt) + 10 * 60_000).toISOString();
+      new Date(Date.parse(resetAt) + 15 * 60_000).toISOString();
   }
   if (next.activeLogicalHeartbeat) {
     next.activeLogicalHeartbeat = { ...next.activeLogicalHeartbeat, mode: 'online' };
@@ -231,7 +231,7 @@ export function lockOperationModeUntilMidnight(state, at, reason = 'allowance-ex
     stopReason: 'allowance-exhausted',
     resource: resource.trim(),
     offUntil,
-    firstOfficialHeartbeatAt: new Date(Date.parse(offUntil) + 10 * 60_000).toISOString(),
+    firstOfficialHeartbeatAt: new Date(Date.parse(offUntil) + 15 * 60_000).toISOString(),
     lastStartedSlot: null,
     pendingNormalSlots: [],
     activeLogicalHeartbeat: null,
