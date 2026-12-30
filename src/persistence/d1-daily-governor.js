@@ -135,6 +135,44 @@ export function validateD1AccountUsageSnapshot(snapshot, { dayUtc, now = new Dat
   });
 }
 
+function validateD1GovernorState(state, dayUtc = state?.dayUtc) {
+  const counters = [
+    state?.primaryRowsRead, state?.primaryRowsWritten,
+    state?.externalOtherRowsRead, state?.externalOtherRowsWritten,
+    state?.lastSnapshotPrimaryRowsRead, state?.lastSnapshotPrimaryRowsWritten,
+    state?.lastPollerCallsToday, state?.preflightRowsReadReserve
+  ];
+  const validStatus = ['active', 'unknown', 'overdrawn'].includes(state?.status);
+  if (!state || state.version !== VERSION || state.dayUtc !== dayUtc ||
+      !validStatus || typeof state.unknown !== 'boolean' ||
+      typeof state.overdrawn !== 'boolean' || !counters.every(safeCount) ||
+      (state.status === 'active' && (state.unknown || state.overdrawn)) ||
+      (state.status === 'unknown' && !state.unknown) ||
+      (state.status === 'overdrawn' && !state.overdrawn) ||
+      !(state.lastSnapshotTo === null ||
+        (typeof state.lastSnapshotTo === 'string' && Number.isFinite(Date.parse(state.lastSnapshotTo)))) ||
+      !Array.isArray(state.reservations) || !Array.isArray(state.carryoverReservations)) {
+    throw new D1DailyGovernorError('d1-governor-state-invalid', 'The saved D1 daily governor state is incomplete or inconsistent.');
+  }
+  for (const entries of [state.reservations, state.carryoverReservations]) {
+    const seen = new Set();
+    for (const item of entries) {
+      if (!item || typeof item.heartbeatId !== 'string' || !item.heartbeatId ||
+          seen.has(item.heartbeatId) ||
+          !['pending', 'settled', 'released', 'unknown'].includes(item.status) ||
+          !safeCount(item.reservedRowsRead) || !safeCount(item.reservedRowsWritten)) {
+        throw new D1DailyGovernorError('d1-governor-state-invalid', 'A saved D1 reservation is incomplete or inconsistent.');
+      }
+      seen.add(item.heartbeatId);
+      if (['settled', 'released'].includes(item.status) &&
+          (!safeCount(item.actualRowsRead) || !safeCount(item.actualRowsWritten))) {
+        throw new D1DailyGovernorError('d1-governor-state-invalid', 'A settled D1 reservation has invalid usage totals.');
+      }
+    }
+  }
+  return state;
+}
+
 function reservationTotals(state, field) {
   const pending = [...(state.reservations ?? []), ...(state.carryoverReservations ?? [])]
     .filter(item => ['pending', 'unknown'].includes(item.status))
@@ -143,7 +181,10 @@ function reservationTotals(state, field) {
 }
 
 export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = new Date().toISOString() } = {}) {
-  if (!state || state.version !== VERSION || state.unknown || state.overdrawn || state.status !== 'active') {
+  try { validateD1GovernorState(state); } catch {
+    return Object.freeze({ allowed: false, reason: 'governor-state-invalid' });
+  }
+  if (state.unknown || state.overdrawn || state.status !== 'active') {
     return Object.freeze({ allowed: false, reason: 'governor-state-unknown' });
   }
   if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= 48) {
@@ -287,7 +328,7 @@ export function createD1DailyGovernor(db) {
     for (let attempt = 0; attempt < MAX_CAS_ATTEMPTS; attempt += 1) {
       const rows = await readRecords(dayUtc, nextDayUtc);
       const currentState = rows.currentRaw
-        ? parseJson(rows.currentRaw, 'D1 daily governor state')
+        ? validateD1GovernorState(parseJson(rows.currentRaw, 'D1 daily governor state'), dayUtc)
         : createInitialD1DailyGovernorState(dayUtc, now);
       const existing = recordArray(currentState, 'reservations')
         .find(item => item.heartbeatId === heartbeatId);
@@ -295,7 +336,7 @@ export function createD1DailyGovernor(db) {
         if (existing.status === 'unknown') throw new D1DailyGovernorError('d1-governor-reservation-unknown', 'This heartbeat has an unresolved D1 usage reservation.');
         if (nextDayUtc && existing.status === 'pending') {
           const nextState = rows.nextRaw
-            ? parseJson(rows.nextRaw, 'D1 next-day governor state')
+            ? validateD1GovernorState(parseJson(rows.nextRaw, 'D1 next-day governor state'), nextDayUtc)
             : createInitialD1DailyGovernorState(nextDayUtc, now);
           const carryovers = recordArray(nextState, 'carryoverReservations');
           if (!carryovers.some(item => item.heartbeatId === heartbeatId)) {
@@ -336,7 +377,7 @@ export function createD1DailyGovernor(db) {
 
       if (nextDayUtc) {
         const nextState = rows.nextRaw
-          ? parseJson(rows.nextRaw, 'D1 next-day governor state')
+          ? validateD1GovernorState(parseJson(rows.nextRaw, 'D1 next-day governor state'), nextDayUtc)
           : createInitialD1DailyGovernorState(nextDayUtc, now);
         const carryovers = recordArray(nextState, 'carryoverReservations');
         if (!carryovers.some(item => item.heartbeatId === heartbeatId)) {
@@ -377,7 +418,7 @@ export function createD1DailyGovernor(db) {
     for (let attempt = 0; attempt < MAX_CAS_ATTEMPTS; attempt += 1) {
       const rows = await readRecords(dayUtc, nextDayUtc);
       if (!rows.currentRaw) throw new D1DailyGovernorError('d1-governor-reservation-missing', 'The D1 daily reservation could not be found.');
-      const currentState = parseJson(rows.currentRaw, 'D1 daily governor state');
+      const currentState = validateD1GovernorState(parseJson(rows.currentRaw, 'D1 daily governor state'), dayUtc);
       const currentReservation = recordArray(currentState, 'reservations')
         .find(item => item.heartbeatId === reservation.heartbeatId);
       if (!currentReservation) throw new D1DailyGovernorError('d1-governor-reservation-missing', 'The D1 daily reservation could not be found.');
@@ -416,7 +457,7 @@ export function createD1DailyGovernor(db) {
 
       if (nextDayUtc) {
         const nextState = rows.nextRaw
-          ? parseJson(rows.nextRaw, 'D1 next-day governor state')
+          ? validateD1GovernorState(parseJson(rows.nextRaw, 'D1 next-day governor state'), nextDayUtc)
           : createInitialD1DailyGovernorState(nextDayUtc, at);
         const carryovers = recordArray(nextState, 'carryoverReservations');
         let carryover = carryovers.find(item => item.heartbeatId === reservation.heartbeatId);

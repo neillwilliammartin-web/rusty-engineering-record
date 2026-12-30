@@ -263,3 +263,13 @@ test('D1 daily governor keeps the full reservation when usage metadata is unknow
   assert.equal(state.reservations[0].status, 'unknown');
   assert.equal(state.reservations[0].reservedRowsRead, reserved.reservation.reservedRowsRead);
 });
+
+test('D1 governor fails closed when a saved ledger is malformed', () => {
+  const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
+  state.primaryRowsRead = 'not-a-number';
+  const decision = calculateD1DailyReservation(state, snapshot(), {
+    slotIndex: 2, now: '2026-12-30T01:00:00.000Z'
+  });
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.reason, 'governor-state-invalid');
+});
