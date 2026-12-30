@@ -2550,6 +2550,37 @@ test('stale recovery batches action-intent lookups for more than 100 running job
     'unresolved public intents must remain protected after batched lookup');
 });
 
+test('stale recovery candidate windows use the existing pending partial indexes', async () => {
+  const f = fixture();
+  const captured = {};
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    const statement = originalPrepare(sql);
+    return {
+      bind(...values) {
+        if (sql.includes('WITH reservation_candidates AS')) captured.usage = sql;
+        if (sql.includes('WITH community_candidates AS')) captured.community = sql;
+        statement.bind(...values);
+        return this;
+      },
+      async first() { return statement.first(); },
+      async all() { return statement.all(); },
+      async run() { return statement.run(); }
+    };
+  };
+  await f.repository.acquireHeartbeatLease('candidate-index-plan-run', '2026-12-07T12:00:00.000Z', 1000);
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+  assert.equal(inspection.status, 'stale');
+  assert.ok(captured.usage);
+  assert.ok(captured.community);
+  const usagePlan = f.database.prepare(`EXPLAIN QUERY PLAN ${captured.usage}`).all();
+  const communityPlan = f.database.prepare(`EXPLAIN QUERY PLAN ${captured.community}`).all();
+  assert.ok(usagePlan.some(row => row.detail.includes('idx_rusty_usage_pending_created')),
+    usagePlan.map(row => row.detail).join('\\n'));
+  assert.ok(communityPlan.some(row => row.detail.includes('idx_rusty_community_pending_created')),
+    communityPlan.map(row => row.detail).join('\\n'));
+});
+
 test('stale recovery fails closed when pending usage reservations exceed the candidate window', async () => {
   const f = fixture();
   await f.repository.acquireHeartbeatLease('usage-reservation-overflow-run', '2026-12-07T12:00:00.000Z', 1000);
