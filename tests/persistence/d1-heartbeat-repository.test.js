@@ -4940,7 +4940,7 @@ test('public action start claim rejects invalid owner and reservation bindings b
   for (const bindings of [
     [...valid.slice(0, 4), 'bad\u0000id', ...valid.slice(5)],
     [...valid.slice(0, 6), 'different-job', ...valid.slice(7)],
-    [...valid.slice(0, 11), 'notificationReplies'],
+    [...valid.slice(0, 11), 'unsupportedBucket'],
     [...valid.slice(0, 2), JSON.stringify({ ...JSON.parse(payload), state: 'prepared' }), ...valid.slice(3)],
     [...valid.slice(0, 2), JSON.stringify({ ...JSON.parse(payload), usageReservationId: 'other-reservation' }), ...valid.slice(3)]
   ]) {
