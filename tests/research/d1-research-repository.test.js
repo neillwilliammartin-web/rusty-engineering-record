@@ -476,7 +476,7 @@ test('claimed research task update uses admitted bindings before provider prepar
     clock: () => '2026-12-30T17:00:00.000Z'
   });
   const invalid = {
-    id: 'task-update-admission', kind: 'research-task', status: 'queued',
+    id: 'task-update-admission', kind: 'research-task', status: '',
     updatedAt: '2026-12-30T16:45:00.000Z',
     claimExpiresAt: '2026-12-30T16:55:00.000Z',
     claimToken: 'claim-update'
@@ -490,7 +490,7 @@ test('claimed research task update uses admitted bindings before provider prepar
   assert.equal(prepared.length, 0,
     'invalid claimed-task payload must be rejected before provider prepare');
 
-  const valid = { ...invalid, status: 'in_progress' };
+  const valid = { ...invalid, status: 'completed', completedAt: '2026-12-30T17:01:00.000Z' };
   const saved = await repository.updateClaimedResearchRecord(
     valid.id, 'claim-update', valid
   );
