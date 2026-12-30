@@ -1349,6 +1349,26 @@ test('recent public comment history returns only verified visible comments, neve
   ]);
 });
 
+test('public action and recent comment history cap their D1 candidate scan at 2,000 intents', async () => {
+  const { db, repository } = fixture();
+  const statements = [];
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = sql => {
+    statements.push(sql);
+    return originalPrepare(sql);
+  };
+
+  await repository.listPublicActionHistory(10);
+  await repository.listRecentPublicComments(10);
+
+  assert.equal(statements.length, 2);
+  for (const sql of statements) {
+    assert.match(sql, /WITH recent_intents AS/u);
+    assert.match(sql, /INDEXED BY idx_rusty_runtime_type_created_id/u);
+    assert.match(sql, /LIMIT 2000/u);
+  }
+});
+
 test('heartbeat lease is durable, prevents overlap and requires inspection after expiry', async () => {
   const f = fixture();
   const first = await f.repository.acquireHeartbeatLease('run-1', '2026-12-07T12:00:00.000Z', 60000);

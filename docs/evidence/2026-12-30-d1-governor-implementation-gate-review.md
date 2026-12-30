@@ -485,3 +485,12 @@ A read-only D1 Studio check after migration 0010 confirmed:
 - Both EXPLAIN checks report zero rows read and zero rows written.
 
 This confirms both partial indexes are used by the actual recovery paths. The temporary sort in the exact pending-submission query remains for its job-priority expression; the candidate set is bounded by the repository limit of nine.
+
+
+## 2026-12-30T04:09:00Z UTC — public-comment history scan bounded
+
+The exact `listRecentPublicComments` query used the existing `idx_rusty_runtime_type_created_id` index, then joined each candidate to its outcome by primary key. Its output limit was 10, but without a pre-filter window it could scan an unbounded historical action-intent set when few comments were publicly visible.
+
+The same risk applied to the bounded public-action history listing. Both queries now first select at most 2,000 most-recent action intents through the existing type/created index, then apply JSON qualification and outcome joins. This keeps the optional history context bounded while preserving the newest available records. Added a regression test that checks both queries use the indexed 2,000-row candidate window.
+
+The live pending-usage-reservation lookup uses the existing partial pending/unknown index; a read-only production check found zero open usage reservations. No additional schema migration is justified by that current result. The held-job recovery and pending-public-submission paths use the new 0010 partial indexes; their current candidate populations are 307 held jobs and 74 pending submissions, with the submission selector returning at most nine records.

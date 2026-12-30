@@ -1394,9 +1394,16 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // Filter and bound in D1, then join outcomes in the same query. The
       // previous implementation scanned up to 2,000 intents and issued one
       // additional D1 lookup per matching action on every history request.
-      const result = await all(`SELECT intent.payload_json AS intent_payload_json,
+      const result = await all(`WITH recent_intents AS (
+          SELECT record_type,record_id,payload_json,created_at
+          FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_type_created_id
+          WHERE record_type='action_intent'
+          ORDER BY created_at DESC,record_id DESC
+          LIMIT 2000
+        )
+        SELECT intent.payload_json AS intent_payload_json,
           outcome.payload_json AS outcome_payload_json
-        FROM rusty_runtime_records AS intent
+        FROM recent_intents AS intent
         LEFT JOIN rusty_runtime_records AS outcome
           ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
         WHERE intent.record_type='action_intent'
@@ -1457,9 +1464,16 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async listRecentPublicComments(limit = 10) {
       const bounded = positive(limit, 'limit', 50);
-      const records = await all(`SELECT intent.payload_json AS intent_payload_json,
+      const records = await all(`WITH recent_intents AS (
+          SELECT record_type,record_id,payload_json,created_at
+          FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_type_created_id
+          WHERE record_type='action_intent'
+          ORDER BY created_at DESC,record_id DESC
+          LIMIT 2000
+        )
+        SELECT intent.payload_json AS intent_payload_json,
           intent.created_at AS intent_created_at
-        FROM rusty_runtime_records AS intent
+        FROM recent_intents AS intent
         INNER JOIN rusty_runtime_records AS outcome
           ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
         WHERE intent.record_type='action_intent'
