@@ -155,7 +155,8 @@ export function classifyScheduledError(error, stage) {
     };
   }
   if (typeof sourceCode === 'string' && sourceCode.startsWith('RST-')) {
-    const known = Object.values(ERROR_CODE_CATALOGUE).find(entry => entry.errorCode === sourceCode);
+    const known = ERROR_CODE_CATALOGUE[sourceCode] ??
+      Object.values(ERROR_CODE_CATALOGUE).find(entry => entry.errorCode === sourceCode);
     if (known) {
       return {
         errorCode: known.errorCode,
