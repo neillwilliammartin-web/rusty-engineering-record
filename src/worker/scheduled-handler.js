@@ -787,8 +787,8 @@ export function createScheduledHandler({
     }
 
     const preflightD1UsageMeter = createD1UsageMeter();
+    let early = null;
     if (preflight) {
-      let early = null;
       try {
         const preflightOptions = { env, controller, scheduledTime, maxStepsPerCron, publicWriteGapMs };
         Object.defineProperty(preflightOptions, 'd1UsageMeter', {
