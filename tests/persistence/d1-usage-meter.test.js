@@ -516,7 +516,7 @@ test('catalogued ordinary batch rejects unbound or unadmitted statements before 
   }]);
   const metered = createMeteredD1Database(db, createD1UsageMeter(), { queryCatalogue: catalogue });
 
-  assert.throws(() => metered.batch([metered.prepare(sql)]),
+  await assert.rejects(metered.batch([metered.prepare(sql)]),
     /d1-batch-statement-not-admitted/u);
   assert.deepEqual(providerCalls, []);
 
