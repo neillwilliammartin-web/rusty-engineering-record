@@ -228,9 +228,9 @@ test('slot-boundary report closure remains compatible with repositories without 
 });
 
 test('an online Moltbook error is recorded and the heartbeat resumes without going offline', async () => {
-  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:11:00.000Z'));
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:10:00.000Z'));
   const first = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T16:11:00.000Z',
+    repository: store, at: '2026-12-07T16:10:00.000Z',
     runStep: async () => { throw new Error('Profile check failed.'); }
   });
   assert.equal(first.action, 'step-error-kept-online');
