@@ -35,7 +35,7 @@ function createD1() {
       ON rusty_runtime_records(record_type,state,priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC)
       WHERE record_type='job' AND state='held';
     CREATE INDEX IF NOT EXISTS idx_rusty_runtime_pending_action_submissions
-      ON rusty_runtime_records(record_type,state,created_at ASC,record_id ASC)
+      ON rusty_runtime_records(record_type, created_at ASC, record_id ASC)
       WHERE record_type='action_submission'
         AND state IN ('prepared','started','receipt-saved');
   `);
