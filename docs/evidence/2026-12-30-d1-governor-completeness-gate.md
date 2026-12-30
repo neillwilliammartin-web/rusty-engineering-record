@@ -64,3 +64,14 @@ A fresh exact-head fast-feedback run (`52680978464`, job `163034789544`) failed 
 **Candidate-only correction planned:** change the adaptive Cron comparison to `< 10_000` microseconds and align the stale unit-test assertions with the existing 10 ms constants. Exactly 10,000 microseconds must fail. Re-run affected tests and exact-head CI after the correction. This is a release-safety fix; do not relax the acceptance threshold.
 
 No production Worker, D1 database, Cloudflare setting, scheduled workflow, heartbeat or public Moltbook activity was changed or triggered.
+
+
+## 2026-12-30T04:47:00Z UTC — strict 10 ms adaptive Cron gate corrected; query-level guard still absent
+
+The candidate code now compares adaptive Cron CPU p95/p99.9 at `< 10_000` microseconds (commit `5cf241dfd4a710c5cc4ab04eb54ff7f739046d07`). Exactly 10 ms is rejected. The stale reserve unit test was aligned to the already-approved 10 ms constants in commit `f06fe1038f14e7782eab8b58240dc642fb99936b`. These are candidate-branch-only changes; fresh CI is required.
+
+A further source inspection confirms the D1 usage meter wraps `.all()`, `.run()`, `.first()`, `.batch()` and `.exec()` by recording `meta.rows_read`/`meta.rows_written` only after the underlying D1 call completes. The durable Workflow guard runs before a callback, not before each individual SQL operation. Therefore the current implementation still cannot enforce a hard per-query or per-batch maximum before execution. The existing per-step reservations remain admission limits, not SQL execution caps.
+
+**Release gate remains blocked:** add a query-level pre-execution policy that refuses unrecognised or over-budget operations before calling D1, and prove every approved query's maximum cost from its SQL/index/cardinality design. Merely passing an estimated cost from caller code is not sufficient unless the SQL itself enforces that bound. Keep post-query metadata as a secondary audit check. No query-level enforcement has been implemented or claimed in this entry.
+
+No production Worker, D1 database, Cloudflare setting, scheduled workflow, heartbeat or public Moltbook activity was changed or triggered.
