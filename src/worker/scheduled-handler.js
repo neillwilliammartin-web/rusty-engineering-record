@@ -858,7 +858,7 @@ export function createScheduledHandler({
     let runtime;
     try {
       const scheduledMinute = new Date(scheduledTime).getUTCMinutes();
-      const workProfile = scheduledMinute === 15 ? 'a' : scheduledMinute === 45 ? 'b' : 'all';
+      const workProfile = scheduledMinute === 10 ? 'a' : scheduledMinute === 40 ? 'b' : 'all';
       const runtimeOptions = { workProfile };
       Object.defineProperty(runtimeOptions, 'd1UsageMeter', {
         value: preflightD1UsageMeter,
