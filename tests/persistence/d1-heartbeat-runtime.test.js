@@ -101,13 +101,13 @@ test('scheduled runtime fails closed offline when D1 daily reads are exhausted b
       };
     }
   };
-  const clock = createFakeClock('2026-12-15T16:10:00.000Z');
+  const clock = createFakeClock('2026-12-15T16:15:00.000Z');
   const runtime = createD1HeartbeatRuntime({
     db, limits: limits(), clock, platform: createFakePlatform()
   });
   const result = await runtime.runScheduledStep({
     runId: 'd1-daily-read-exhausted',
-    scheduledTime: Date.parse('2026-12-15T16:10:00.000Z')
+    scheduledTime: Date.parse('2026-12-15T16:15:00.000Z')
   });
   assert.equal(result.action, 'stay-off');
   assert.equal(result.ran, false);
@@ -134,13 +134,13 @@ test('scheduled runtime recognises nested D1 daily read exhaustion before heartb
       };
     }
   };
-  const clock = createFakeClock('2026-12-15T17:10:00.000Z');
+  const clock = createFakeClock('2026-12-15T17:15:00.000Z');
   const runtime = createD1HeartbeatRuntime({
     db, limits: limits(), clock, platform: createFakePlatform()
   });
   const result = await runtime.runScheduledStep({
     runId: 'nested-d1-daily-read-exhausted',
-    scheduledTime: Date.parse('2026-12-15T17:10:00.000Z')
+    scheduledTime: Date.parse('2026-12-15T17:15:00.000Z')
   });
   assert.equal(result.action, 'stay-off');
   assert.equal(result.ran, false);
@@ -151,7 +151,7 @@ test('scheduled runtime recognises nested D1 daily read exhaustion before heartb
 
 test('scheduled runtime checks and records the notification inbox once on each Cron wake', async () => {
   const db = createD1();
-  const clock = createFakeClock('2026-12-11T03:10:05.000Z');
+  const clock = createFakeClock('2026-12-11T03:15:05.000Z');
   const scans = [];
   const runtime = createD1HeartbeatRuntime({
     db,
@@ -191,7 +191,7 @@ test('scheduled runtime checks and records the notification inbox once on each C
     firstOfficialHeartbeatAt: null, offUntil: null, activeLogicalHeartbeat: null, lastStartedSlot: null
   }, mode.version);
 
-  const firstSlot = '2026-12-11T03:10:00.000Z';
+  const firstSlot = '2026-12-11T03:15:00.000Z';
   const first = await runtime.runScheduledStep({
     runId: 'scheduled-inbox-a',
     scheduledTime: Date.parse(firstSlot)
@@ -230,7 +230,7 @@ test('scheduled runtime checks and records the notification inbox once on each C
   assert.equal(firstInboxEvent.details.notificationDraftPacingAvailable, true);
 
   clock.advanceBy(30 * 60_000);
-  const secondSlot = '2026-12-11T03:40:00.000Z';
+  const secondSlot = '2026-12-11T03:45:00.000Z';
   const second = await runtime.runScheduledStep({
     runId: 'scheduled-inbox-b',
     scheduledTime: Date.parse(secondSlot)
@@ -244,8 +244,8 @@ test('scheduled runtime checks and records the notification inbox once on each C
 
 test('scheduled heartbeat slots select the correct alternating research profile end to end', async () => {
   for (const [slot, expectedProfile] of [
-    ['2026-12-11T03:10:00.000Z', 'a'],
-    ['2026-12-11T03:40:00.000Z', 'b']
+    ['2026-12-11T03:15:00.000Z', 'a'],
+    ['2026-12-11T03:45:00.000Z', 'b']
   ]) {
     const clock = createFakeClock(new Date(Date.parse(slot) + 10_000).toISOString());
     const profiles = [];
@@ -1155,7 +1155,7 @@ test('uncertain community write is durably held and never blindly sent again', a
   assert.deepEqual((await runtime.repository.listOpenJobs(500)).map(item => item.id), [job.id]);
 
   // Use a Profile A slot: this regression exercises an uncertain follow write, not Profile B's read-only guard.
-  const first = await runtime.run({ runId: 'uncertain-run-1', leaseMs: 60000, scheduledTime: Date.parse('2026-12-15T19:10:00.000Z') });
+  const first = await runtime.run({ runId: 'uncertain-run-1', leaseMs: 60000, scheduledTime: Date.parse('2026-12-15T19:15:00.000Z') });
   assert.equal(first.status, 'held', JSON.stringify(first)); // The action stays safely held, but the heartbeat reports FAIL because public visibility is unconfirmed.
   assert.equal(first.heartbeatReport.outcome, 'FAIL');
   const firstReport = await runtime.getHeartbeatReport(first.logicalHeartbeatId);
@@ -2245,9 +2245,9 @@ test('operation mode is saved with version checks and survives a runtime restart
   assert.equal(secondSave.state.version, 2);
 });
 
-test('runtime scheduled step connects the persisted :10/:40 controller to real heartbeat reports', async () => {
+test('runtime scheduled step connects the persisted :15/:45 controller to real heartbeat reports', async () => {
   const db = createD1();
-  const clock = createFakeClock('2026-12-07T15:10:00.000Z');
+  const clock = createFakeClock('2026-12-07T15:15:00.000Z');
   const platform = createFakePlatform();
   platform.readbacks.push('scheduled-comment');
   platform.readPublic = async (_actionId, intent, submission) => ({
@@ -2291,7 +2291,7 @@ test('runtime scheduled step connects the persisted :10/:40 controller to real h
 
 test('individual-post API visibility without public profile listing is not counted as published', async () => {
   const db = createD1();
-  const clock = createFakeClock('2026-12-18T18:10:00.000Z');
+  const clock = createFakeClock('2026-12-18T18:15:00.000Z');
   const platform = createFakePlatform();
   platform.submit = async () => ({
     accepted: true,
@@ -2379,7 +2379,7 @@ test('a deferred post with a future retry time is not reported as due work', asy
 
 test('runtime automatically records each step in one logical heartbeat report across multiple runs', async () => {
   const db = createD1();
-  const clock = createFakeClock('2026-12-07T15:10:00.000Z');
+  const clock = createFakeClock('2026-12-07T15:15:00.000Z');
   const platform = createFakePlatform();
   platform.readbacks.push('comment-one', 'comment-two');
   platform.readPublic = async (_actionId, intent, submission) => ({
@@ -2412,7 +2412,7 @@ test('runtime automatically records each step in one logical heartbeat report ac
 
   const first = await runtime.run({
     runId: 'worker-run-one', logicalHeartbeatId: 'logical-heartbeat-15-15',
-    scheduledSlot: '2026-12-07T15:10:00.000Z'
+    scheduledSlot: '2026-12-07T15:15:00.000Z'
   });
   assert.equal(first.status, 'processed');
   assert.equal(first.heartbeatReport.status, 'in-progress');
@@ -2421,7 +2421,7 @@ test('runtime automatically records each step in one logical heartbeat report ac
   clock.advanceBy(60_000);
   const second = await runtime.run({
     runId: 'worker-run-two', logicalHeartbeatId: 'logical-heartbeat-15-15',
-    scheduledSlot: '2026-12-07T15:10:00.000Z'
+    scheduledSlot: '2026-12-07T15:15:00.000Z'
   });
   assert.equal(second.status, 'processed');
   assert.equal(second.heartbeatReport.status, 'completed');
@@ -2447,7 +2447,7 @@ test('runtime automatically records each step in one logical heartbeat report ac
 
 test('a real-shaped Moltbook notification is replied to and acknowledged only after public readback', async () => {
   const db = createD1();
-  const clock = createFakeClock('2026-12-07T16:10:00.000Z');
+  const clock = createFakeClock('2026-12-07T16:15:00.000Z');
   const platform = createFakePlatform();
   platform.readbacks.push('notification-reply:comment-99');
   platform.readPublic = async (_actionId, intent, submission) => ({
@@ -2500,7 +2500,7 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
   const result = await runtime.run({
     runId: 'notification-live-shaped-run',
     logicalHeartbeatId: 'logical-notification-16-15',
-    scheduledSlot: '2026-12-07T16:10:00.000Z'
+    scheduledSlot: '2026-12-07T16:15:00.000Z'
   });
   assert.equal(result.status, 'processed');
   assert.equal(result.job.kind, 'notification-reply');
@@ -2529,7 +2529,7 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
 
 test('unconfirmed notification types remain held in the runtime without a public write', async () => {
   const db = createD1();
-  const clock = createFakeClock('2026-12-19T16:10:00.000Z');
+  const clock = createFakeClock('2026-12-19T16:15:00.000Z');
   const platform = createFakePlatform();
   const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
   const notificationSync = createMoltbookNotificationSynchronizer({
@@ -2560,7 +2560,7 @@ test('unconfirmed notification types remain held in the runtime without a public
   await runtime.run({
     runId: 'notification-unclassified-runtime-run',
     logicalHeartbeatId: 'logical-notification-unclassified',
-    scheduledSlot: '2026-12-19T16:10:00.000Z'
+    scheduledSlot: '2026-12-19T16:15:00.000Z'
   });
 
   const saved = await runtime.repository.getNotification(
@@ -2578,7 +2578,7 @@ test('unconfirmed notification types remain held in the runtime without a public
 
 test('a notification reply without exact public thread listing stays held and is not acknowledged', async () => {
   const db = createD1();
-  const clock = createFakeClock('2026-12-07T17:10:00.000Z');
+  const clock = createFakeClock('2026-12-07T17:15:00.000Z');
   const platform = createFakePlatform();
   platform.readPublic = async () => ({
     available: true, visible: true, verified: false,
@@ -2610,7 +2610,7 @@ test('a notification reply without exact public thread listing stays held and is
   const result = await runtime.run({
     runId: 'notification-uncertain-run',
     logicalHeartbeatId: 'logical-notification-17-15',
-    scheduledSlot: '2026-12-07T17:10:00.000Z'
+    scheduledSlot: '2026-12-07T17:15:00.000Z'
   });
   assert.equal(result.job.state, 'deferred');
   assert.equal(result.job.reason, 'submission-accepted-verification-passed-readback-pending');
@@ -2630,7 +2630,7 @@ test('a notification reply without exact public thread listing stays held and is
 
 test('uncertain community reply is rechecked after restart without a second public submission', async () => {
   const db = createD1();
-  const clock = createFakeClock('2026-12-08T23:40:00.000Z');
+  const clock = createFakeClock('2026-12-08T23:45:00.000Z');
   const platform = createFakePlatform();
   let submissions = 0;
   let reads = 0;
@@ -2672,7 +2672,7 @@ test('uncertain community reply is rechecked after restart without a second publ
   assert.equal(reads, 1);
   const held = await runtime.repository.getJob('uncertain-conversation-reply');
   assert.equal(held.payload.communityReservationKey, 'uncertain-conversation-reply-key:community:2026-12-08:first-attempt');
-  assert.equal(held.nextAttemptAt, '2026-12-09T00:10:00.000Z');
+  assert.equal(held.nextAttemptAt, '2026-12-09T00:15:00.000Z');
   assert.equal((await runtime.researchRepository.listResearchRecords({ kind: 'creative-use' })).length, 0);
 
   clock.advanceBy(10 * 60_000);
@@ -3560,7 +3560,7 @@ test('lost completion acknowledgement after atomic lease release does not repeat
 
 test('an exhausted shared AI pool holds AI-dependent work without switching off non-AI Rusty work', async () => {
   const db = createD1();
-  const clock = createFakeClock('2026-12-10T03:40:00.000Z');
+  const clock = createFakeClock('2026-12-10T03:45:00.000Z');
   const platform = createFakePlatform();
   const runtimeLimits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
@@ -3611,7 +3611,7 @@ test('an exhausted shared AI pool holds AI-dependent work without switching off 
 
 test('safe-work-pending closes the heartbeat report with holds instead of leaving it in progress', async () => {
   const db = createD1();
-  const clock = createFakeClock('2026-12-09T17:10:00.000Z');
+  const clock = createFakeClock('2026-12-09T17:15:00.000Z');
   const platform = createFakePlatform();
   const runtime = createD1HeartbeatRuntime({
     db,
@@ -3633,7 +3633,7 @@ test('safe-work-pending closes the heartbeat report with holds instead of leavin
   const result = await runtime.run({
     runId: 'worker-safe-work-pending-report',
     logicalHeartbeatId: 'logical-safe-work-pending-report',
-    scheduledSlot: '2026-12-09T17:10:00.000Z'
+    scheduledSlot: '2026-12-09T17:15:00.000Z'
   });
 
   assert.equal(result.status, 'safe-work-pending');
@@ -3647,7 +3647,7 @@ test('safe-work-pending closes the heartbeat report with holds instead of leavin
 
 test('an exhausted verification budget holds verification-dependent work without switching off unrelated Rusty work', async () => {
   const db = createD1();
-  const clock = createFakeClock('2026-12-10T03:40:00.000Z');
+  const clock = createFakeClock('2026-12-10T03:45:00.000Z');
   const platform = createFakePlatform();
   const runtimeLimits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
@@ -3745,7 +3745,7 @@ test('a disabled public action is saved as a hold, not a public attempt, in the 
 });
 
 test('an uncertain reused reservation is reported as awaiting authoritative readback, not as disabled writes', async () => {
-  const clock = createFakeClock('2026-12-10T20:10:00.000Z');
+  const clock = createFakeClock('2026-12-10T20:15:00.000Z');
   const platform = createFakePlatform();
   let submitCalls = 0;
   let readbackCalls = 0;
@@ -4010,8 +4010,8 @@ test('an official heartbeat may complete when no suitable comment exists', async
   const result = await runtime.run({
     runId: 'comment-required-runtime',
     logicalHeartbeatId: 'rusty-online-20261211031500000',
-    scheduledSlot: '2026-12-11T03:10:00.000Z',
-    wakeSlot: '2026-12-11T03:10:00.000Z',
+    scheduledSlot: '2026-12-11T03:15:00.000Z',
+    wakeSlot: '2026-12-11T03:15:00.000Z',
     workProfile: 'a',
   });
   assert.equal(result.heartbeatReport.status, 'completed');
@@ -4103,13 +4103,13 @@ test('scheduled runtime keeps Rusty online when D1 daily row-write allowance is 
       };
     }
   };
-  const clock = createFakeClock('2026-12-15T16:10:00.000Z');
+  const clock = createFakeClock('2026-12-15T16:15:00.000Z');
   const runtime = createD1HeartbeatRuntime({
     db, limits: limits(), clock, platform: createFakePlatform()
   });
   const result = await runtime.runScheduledStep({
     runId: 'd1-daily-write-exhausted',
-    scheduledTime: Date.parse('2026-12-15T16:10:00.000Z')
+    scheduledTime: Date.parse('2026-12-15T16:15:00.000Z')
   });
   assert.equal(result.action, 'stop-current-wake');
   assert.equal(result.ran, false);
@@ -4123,7 +4123,7 @@ test('scheduled runtime keeps Rusty online when D1 daily row-write allowance is 
 
 test('first-pass discussion metrics survive heartbeat runtime recreation against the same SQLite test database', async () => {
   const db = createD1();
-  const clock = createFakeClock('2026-12-19T12:10:10.000Z');
+  const clock = createFakeClock('2026-12-19T12:15:10.000Z');
   const options = {
     db,
     limits: limits(),
@@ -4159,7 +4159,7 @@ test('first-pass discussion metrics survive heartbeat runtime recreation against
 
   const result = await runtime.runScheduledStep({
     runId: 'first-pass-metrics-persistence',
-    scheduledTime: Date.parse('2026-12-19T12:10:00.000Z')
+    scheduledTime: Date.parse('2026-12-19T12:15:00.000Z')
   });
   assert.equal(result.ran, true, JSON.stringify(result));
 
