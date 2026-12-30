@@ -84,7 +84,7 @@ async function closeAgedLogicalHeartbeat(repository, previous, heartbeat, now, r
   const note = reason === 'logical-heartbeat-start-time-unknown'
     ? 'This heartbeat had no readable start time, so it was closed safely. Unfinished work remains queued or held.'
     : reason === 'logical-heartbeat-slot-window-ended'
-      ? 'This online heartbeat reached the end of its 30-minute :15/:45 slot. Unfinished work remains queued or held for the next heartbeat.'
+      ? 'This online heartbeat reached the end of its 30-minute :10/:40 slot. Unfinished work remains queued or held for the next heartbeat.'
       : 'This online heartbeat reached its 30-minute safety limit. Unfinished work remains queued or held for the next heartbeat.';
   const next = {
     ...previous,
@@ -183,7 +183,7 @@ export async function runScheduledHeartbeatStep({
   const wakeTime = iso(wakeAt, 'scheduled wake time');
   const wakeSlot = new Date(Math.floor(Date.parse(wakeTime) / 60_000) * 60_000).toISOString();
   const wakeMinute = new Date(wakeSlot).getUTCMinutes();
-  const workProfile = wakeMinute === 15 ? 'a' : wakeMinute === 45 ? 'b' : 'all';
+  const workProfile = wakeMinute === 10 ? 'a' : wakeMinute === 40 ? 'b' : 'all';
   let original;
   try {
     original = normalizeOperationModeState(await repository.getOperationModeState(), now);
@@ -265,12 +265,12 @@ export async function runScheduledHeartbeatStep({
   let decision = decideWorkerSchedule(original, decisionAt, {
     logicalHeartbeatActive: active !== null
   });
-  // A :15/:45 wake that closes the previous 30-minute window owns the new
+  // A :10/:40 wake that closes the previous 30-minute window owns the new
   // profile slot. Never let a stale queued :30 slot steal that wake.
   if (logicalHeartbeatClosed &&
       logicalHeartbeatCloseReason === 'logical-heartbeat-slot-window-ended' &&
       original.mode === 'online' && decisionAt === wakeSlot &&
-      (wakeMinute === 15 || wakeMinute === 45) &&
+      (wakeMinute === 10 || wakeMinute === 40) &&
       wakeSlot !== original.lastStartedSlot) {
     decision = {
       action: 'start-normal-heartbeat',
@@ -503,7 +503,7 @@ export async function runScheduledHeartbeatStep({
   const stepStatus = result?.heartbeatStatus ?? result?.status ?? result?.heartbeatReport?.status;
   let latest = await repository.getOperationModeState();
   // Persist the inbox result and its scheduled wake key. Repeated steps in one
-  // Cron delivery reuse it, while a later :15/:45 wake must check the inbox again.
+  // Cron delivery reuse it, while a later :10/:40 wake must check the inbox again.
   if (latest.activeLogicalHeartbeat?.id === heartbeat.id &&
       result?.profileCheck && typeof result.profileCheck.available === 'boolean') {
     latest = {
@@ -598,7 +598,7 @@ export async function runScheduledHeartbeatStep({
   if (result?.reason === 'three-comment-per-heartbeat-limit-reached' ||
       result?.result?.reason === 'three-comment-per-heartbeat-limit-reached') {
     // The three-comment cap is per logical heartbeat. The remaining comments
-    // have been safely deferred to the next :15/:45 wake, so close this logical
+    // have been safely deferred to the next :10/:40 wake, so close this logical
     // heartbeat now. Keeping it active would carry its exhausted counter into
     // later Cron wakes and strand those deferred comments indefinitely.
     finalState = {
