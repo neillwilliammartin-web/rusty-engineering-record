@@ -2209,12 +2209,26 @@ test('daily AI usage report separates scheduled posts, comments, notifications a
 });
 
 
-test('joined conversation records are saved durably in the research history table', async () => {
-  const { repository } = fixture();
+test('joined conversation research-record writes validate bindings before provider prepare', async () => {
+  const { repository, db } = fixture();
+  const originalPrepare = db.prepare.bind(db);
+  let providerPrepareCalls = 0;
+  db.prepare = sql => {
+    providerPrepareCalls += 1;
+    return originalPrepare(sql);
+  };
+  const invalid = {
+    id: 'conversation:invalid', kind: 'joined-conversation', lane: 'moltbook',
+    subjectId: {}, createdAt: '2026-12-07T12:00:00Z'
+  };
+  await assert.rejects(repository.saveResearchRecord(invalid), /bindings-not-admitted/);
+  assert.equal(providerPrepareCalls, 0, 'invalid research-record bindings must be rejected before provider prepare');
+
   const record = { id: 'conversation:thread-1', kind: 'joined-conversation', lane: 'moltbook', subjectId: 'thread-1', threadId: 'thread-1', createdAt: '2026-12-07T12:00:00Z', status: 'active' };
   const saved = await repository.saveResearchRecord(record);
   assert.equal(saved.kind, 'joined-conversation');
   assert.ok(saved.updatedAt);
+  assert.equal(providerPrepareCalls, 1);
 });
 
 
