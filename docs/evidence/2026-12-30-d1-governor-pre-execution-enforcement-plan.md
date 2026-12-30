@@ -110,3 +110,39 @@ Research repository source review at `src/research/d1-research-repository.js` co
 6. Review any required index changes as separate guarded migrations, not inside the Worker release PR. Do not use live EXPLAIN or production D1 experiments without fresh explicit authorization.
 
 **Decision:** PR #1611 remains draft/open and unreleased. Passing general CI does not satisfy this query-level safety gate. No production or public activity was performed.
+
+
+## 2026-12-30T05:01:43.718Z UTC — runtime D1 path and remaining repository inventory
+
+The runtime wiring was traced offline:
+- `src/worker/runtime-factory.js` creates `createD1HeartbeatRuntime` with the Worker DB binding.
+- `src/persistence/d1-heartbeat-runtime.js` wraps that binding once with `createMeteredD1Database`, then passes the metered binding to the heartbeat repository, research repository and community-action budget repository.
+- `src/worker/index.js` separately wraps the binding for preflight and the initial operation-mode read.
+- `src/worker/research-workflow-instance.js` wraps the binding for Workflow-step metering and D1 governor settlement/snapshot reads.
+- `src/persistence/d1-usage-meter.js` records row metadata after `.all()`, `.run()`, `.first()` (implemented as `.all()` to retain metadata), `.batch()` and `.exec()`. It has no SQL fingerprint, parameter-bound or query-plan admission check.
+
+This confirms the reviewed repositories are on the metered path; it does **not** make their SQL bounded before execution.
+
+### Additional repository findings
+
+| Source | Operation | Current bound / concern |
+|---|---|---|
+| `src/research/d1-community-action-budget.js:181-185` | Read back community reservations for a JSON array of keys after status updates | Result cardinality is tied to caller-provided `allKeys`; the input array length and uniqueness need an explicit hard cap before query execution. |
+| `...:239-245` | Daily budget aggregate grouped by bucket | Filters by `day_utc`, but scans the day's reservation population. Prove the day index and a maximum candidate count; a result with only a few groups is not a scan bound. |
+| `src/persistence/d1-daily-governor.js:445-453` | Read snapshot/current/next governor records | Three exact composite-key alternatives; potentially bounded to three rows if the production unique key/index is confirmed. |
+| `...:471-486` | Read latest account snapshot | Exact `record_type,record_id` lookup with LIMIT 1; prove the composite key index. |
+| `...:497-506` | Insert or compare-and-swap update governor state | Exact composite-key insert/update; maximum one row changed if the unique key is confirmed. |
+
+The Worker preflight's direct operation-mode read is also an exact `record_type,record_id` lookup with LIMIT 1. The Workflow's latest-snapshot read and governor settlement use the same metered binding.
+
+### Query inventory classification
+
+The current review can now separate:
+- **Candidate-bounded:** fixed candidate windows (for example 2,000 recent intents or pending submissions) where the SQL applies the LIMIT before residual JSON predicates and joins. These still need exact production index and join-cardinality proof.
+- **Key-bounded candidates:** exact primary/composite-key lookups and compare-and-swap writes. These can be admitted only after the relevant unique/index definitions and maximum one-row effect are confirmed.
+- **Input-bounded candidates:** JSON-array lookups and IN-list queries. These require a strict input-size cap before D1 execution, not merely a chunking convention at one caller.
+- **Unbounded or not-yet-proven:** per-parent attempt history, stale-run pending reservation scans, community reservation recovery, residual JSON-filter scans, and research cleanup prefix scans. These remain blocked until redesigned or bounded by a proven index range/cardinality ceiling.
+
+**Next offline task:** complete the caller/parameter trace for every `createD1HeartbeatRepository`, `createD1ResearchRepository`, `createD1CommunityActionBudgetRepository` and `createD1DailyGovernor` method used by the scheduled path. Produce one allowlist entry per stable SQL fingerprint with its parameter constraints, production index, maximum examined/changed rows and proof test. Do not treat the runtime wrapper or the current per-step reservations as a substitute.
+
+**Decision unchanged:** PR #1611 remains draft/open. No live Cloudflare access, production D1 query, migration, Worker deployment, synthetic heartbeat or public Moltbook activity was performed.
