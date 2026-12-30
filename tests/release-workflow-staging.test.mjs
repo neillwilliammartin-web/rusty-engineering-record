@@ -326,11 +326,11 @@ test('both release idle guards target Worker :15/:45 heartbeats, not the D1 :10/
     const start = stepIndex(name);
     const next = releaseWorkflow.indexOf('      - name:', start + 20);
     const block = releaseWorkflow.slice(start, next < 0 ? releaseWorkflow.length : next);
-    assert.match(block, /minute_of_hour=\\$\\(\\(minute \\* 60 \\+ second\\)\\)/u);
-    assert.match(block, /if \\(\\( minute_of_hour < 15 \\* 60 \\)\\); then[\\s\\S]*?next_slot=\\$\\(\\(hour_start \\+ 15 \\* 60\\)\\)/u);
-    assert.match(block, /elif \\(\\( minute_of_hour < 45 \\* 60 \\)\\); then[\\s\\S]*?next_slot=\\$\\(\\(hour_start \\+ 45 \\* 60\\)\\)/u);
-    assert.match(block, /else[\\s\\S]*?next_slot=\\$\\(\\(hour_start \\+ 75 \\* 60\\)\\)/u);
-    assert.match(block, /previous_slot=\\$\\(\\(next_slot - 30 \\* 60\\)\\)/u);
+    assert.match(block, /minute_of_hour=\$\(\(minute \* 60 \+ second\)\)/u);
+    assert.match(block, /if \(\( minute_of_hour < 15 \* 60 \)\); then[\s\S]*?next_slot=\$\(\(hour_start \+ 15 \* 60\)\)/u);
+    assert.match(block, /elif \(\( minute_of_hour < 45 \* 60 \)\); then[\s\S]*?next_slot=\$\(\(hour_start \+ 45 \* 60\)\)/u);
+    assert.match(block, /else[\s\S]*?next_slot=\$\(\(hour_start \+ 75 \* 60\)\)/u);
+    assert.match(block, /previous_slot=\$\(\(next_slot - 30 \* 60\)\)/u);
     assert.equal(block.includes('next_slot=$((hour_start + 10 * 60))'), false);
     assert.equal(block.includes('next_slot=$((hour_start + 40 * 60))'), false);
   }
