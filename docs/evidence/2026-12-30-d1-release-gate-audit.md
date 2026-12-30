@@ -320,3 +320,11 @@ Re-checked the current official Cloudflare D1 Insights documentation:
 - The per-query Insights endpoint is sampled and explicitly says its values can be lower than account-wide billing totals; it cannot replace the databases endpoint for the account governor: https://developers.cloudflare.com/api/d1/insights/methods/queries/
 
 **Decision unchanged:** the account-wide poller uses the databases endpoint, but an echoed `query_window.to` plus an unspecified "few minutes" availability statement is not proof that all batches have landed. Persist the snapshot as unverified and fail closed until Cloudflare documents a completeness watermark or a maximum reporting delay that can be safely covered.
+
+### Natural :10/:40 schedule regression corrections — 2026-12-30T12:12:20Z UTC
+
+The latest schedule alignment exposed two stale release/test references:
+- The release summary still printed the retired `:15/:45` Cron string even though the guarded pre-stage live read-back correctly expected `:10/:40`. Updated the summary to `:10/:40`.
+- Workflow launcher tests still expected the old deterministic 09:15 instance ID after changing the fixture timestamp to 09:10:46. Updated the expected ID to the normalised 09:10 slot. The 17:10 fixture was already aligned.
+
+The first CI run also exposed this stale deterministic-ID assertion; no production state was touched. Exact-head source CI, fast feedback and offline CPU profile must pass again after these corrections. The schedule is a code/config candidate change only; the live Worker Cron has not been changed.
