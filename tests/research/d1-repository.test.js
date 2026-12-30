@@ -278,6 +278,7 @@ test('D1 selects one eligible discussion candidate and excludes completed unit I
   assert.match(query.sql, /WHERE kind = 'discussion-candidate'[\s\S]*AND created_at >= \?[\s\S]*julianday\(CASE[\s\S]*sourceCreatedAt[\s\S]*firstDiscoveredAt[\s\S]*created_at/u);
   assert.deepEqual(query.values, [
     '2026-12-18T22:00:00.000Z',
+    2000,
     '2026-12-18T22:00:00.000Z',
     INITIAL_DISCUSSION_PROMPT_VERSION,
     '2026-12-21T22:00:00.000Z',
