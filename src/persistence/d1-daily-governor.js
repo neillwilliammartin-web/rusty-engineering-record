@@ -293,7 +293,9 @@ export function evaluateD1StepBudget({
 } = {}) {
   if (!reservation || reservation.version !== VERSION ||
       !safeCount(reservation.estimatedRowsRead) ||
-      !safeCount(reservation.estimatedRowsWritten)) {
+      !safeCount(reservation.estimatedRowsWritten) ||
+      !safeCount(reservation.reservedRowsRead) ||
+      !safeCount(reservation.reservedRowsWritten)) {
     return Object.freeze({ allowed: false, reason: 'd1-governor-reservation-invalid' });
   }
   if (usageSnapshot?.status !== 'complete' ||
@@ -301,7 +303,9 @@ export function evaluateD1StepBudget({
       usageSnapshot.unknownMetadataCount !== 0 ||
       preflightUsage?.status !== 'complete' ||
       !safeCount(preflightUsage.rowsRead) || !safeCount(preflightUsage.rowsWritten) ||
-      preflightUsage.unknownMetadataCount !== 0) {
+      preflightUsage.unknownMetadataCount !== 0 ||
+      usageSnapshot.rowsRead < preflightUsage.rowsRead ||
+      usageSnapshot.rowsWritten < preflightUsage.rowsWritten) {
     return Object.freeze({ allowed: false, reason: 'd1-governor-usage-unknown' });
   }
 
@@ -328,16 +332,16 @@ export function evaluateD1StepBudget({
   const bound = bounds[stepClass];
   if (!bound) return Object.freeze({ allowed: false, reason: 'd1-governor-step-class-unknown' });
 
-  const currentWorkRead = Math.max(0, usageSnapshot.rowsRead - preflightUsage.rowsRead);
-  const currentWorkWrite = Math.max(0, usageSnapshot.rowsWritten - preflightUsage.rowsWritten);
+  const currentHeartbeatRead = usageSnapshot.rowsRead;
+  const currentHeartbeatWrite = usageSnapshot.rowsWritten;
   const finalizationTailRead = ['initialization', 'work-unit'].includes(stepClass)
     ? D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead
     : stepClass === 'finalization' ? D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve : 0;
   const finalizationTailWrite = ['initialization', 'work-unit'].includes(stepClass)
     ? D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten
     : stepClass === 'finalization' ? D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve : 0;
-  const projectedHeartbeatRowsRead = currentWorkRead + bound.rowsRead + finalizationTailRead;
-  const projectedHeartbeatRowsWritten = currentWorkWrite + bound.rowsWritten + finalizationTailWrite;
+  const projectedHeartbeatRowsRead = currentHeartbeatRead + bound.rowsRead + finalizationTailRead;
+  const projectedHeartbeatRowsWritten = currentHeartbeatWrite + bound.rowsWritten + finalizationTailWrite;
   if (latestAccountWideRowsRead !== undefined && !safeCount(latestAccountWideRowsRead)) {
     return Object.freeze({ allowed: false, reason: 'd1-governor-usage-unknown' });
   }
@@ -345,11 +349,11 @@ export function evaluateD1StepBudget({
     return Object.freeze({ allowed: false, reason: 'd1-governor-usage-unknown' });
   }
   const projectedRowsRead = Math.max(
-    reservation.estimatedRowsRead + currentWorkRead,
+    reservation.estimatedRowsRead + currentHeartbeatRead,
     latestAccountWideRowsRead ?? 0
   ) + bound.rowsRead + finalizationTailRead;
   const projectedRowsWritten = Math.max(
-    reservation.estimatedRowsWritten + currentWorkWrite,
+    reservation.estimatedRowsWritten + currentHeartbeatWrite,
     latestAccountWideRowsWritten ?? 0
   ) + bound.rowsWritten + finalizationTailWrite;
   const safeRowsRead = Math.min(
