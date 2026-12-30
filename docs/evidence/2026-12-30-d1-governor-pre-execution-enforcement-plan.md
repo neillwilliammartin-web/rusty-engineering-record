@@ -270,3 +270,18 @@ The next code change should remove the legacy runtime's per-bucket fallback when
 Separately, the usage/community reservation aggregates need a bounded candidate-window design. A fixed `MAX_DAILY_RESERVATION_ROWS + 1` index-backed window should return an explicit overflow signal; all budget totals and any new reservation must be refused on overflow. The extra sentinel row distinguishes a complete bounded day from a truncated one. Do not silently aggregate a partial window. The maximum must be chosen from documented workload bounds and tested against the actual day-leading indexes, not guessed from the current small table population.
 
 No code behaviour was changed in this pass. PR #1611 exact-head checks are now all green on `1cc5ed889b214159d3896fa62c76495eb7612f48`; this does not clear the query-cost blocker. No live Cloudflare/D1 calls, migrations, deployment or public Moltbook activity occurred.
+
+
+## 2026-12-30T05:08:46.215Z UTC — remove repeated snapshot fallback scans
+
+Implemented the failure-amplification reduction in the legacy scheduled runtime:
+
+- Extracted `readHeartbeatResourceSnapshot(repository, limits, at)` as a directly testable helper.
+- If the combined `getBudgetSnapshots` method exists but fails, all bucket snapshots are marked unknown for that report. The runtime no longer falls back to one day-wide aggregate per bucket.
+- Per-bucket compatibility reads remain available only for repositories that genuinely do not implement the combined method.
+- D1 daily-row-limit errors still propagate immediately; they are not converted into ordinary unknown snapshots.
+- Added two offline unit tests for failed-combined-reader behaviour and absent-combined-reader compatibility. The tests call the pure resource-snapshot helper directly; they do not execute or replay a heartbeat.
+
+This removes a possible repeated-scan multiplier from the legacy path. It does not bound the initial combined query or the independent AI/community daily aggregates. Those remain under the pre-execution cost gate.
+
+The code change has not yet passed exact-head CI. PR #1611 remains draft/open. No live Cloudflare/D1 call, migration, Worker deployment, synthetic heartbeat or public Moltbook action occurred.
