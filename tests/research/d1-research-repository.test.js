@@ -190,6 +190,38 @@ test('D1 research selectors accept the shared Workflow key ceiling and reject ov
   }), /bounded arrays/u);
 });
 
+test('discussion discovery history excludes expired records before applying the overflow sentinel', async () => {
+  const db = createD1();
+  const now = '2026-12-29T20:00:00.000Z';
+  const nowMs = Date.parse(now);
+  const insert = db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`);
+  for (let index = 0; index < 2100; index += 1) {
+    const createdAt = new Date(nowMs - (96 * 60 * 60 * 1000) - index * 1000).toISOString();
+    for (const kind of ['joined-discussion', 'joined-conversation', 'muted-discussion', 'discussion-candidate']) {
+      const id = kind + ':expired-' + index;
+      await insert.bind(id, kind, 'moltbook', id, createdAt, createdAt,
+        JSON.stringify({ id, subjectId: id, threadId: id, status: 'ai-deferred', createdAt })).run();
+    }
+  }
+  const recentAt = new Date(nowMs - 60 * 60 * 1000).toISOString();
+  for (const kind of ['joined-discussion', 'joined-conversation', 'muted-discussion', 'discussion-candidate']) {
+    const id = kind + ':recent';
+    await insert.bind(id, kind, 'moltbook', id, recentAt, recentAt,
+      JSON.stringify({ id, subjectId: id, threadId: id, status: 'ai-deferred', createdAt: recentAt })).run();
+  }
+  const repository = createD1ResearchRepository(db);
+  const since = new Date(nowMs - 72 * 60 * 60 * 1000).toISOString();
+  const context = await repository.listDiscussionDiscoveryContext({ limit: 2000, since });
+  assert.equal(context.historyComplete, true);
+  assert.deepEqual(context.historyOverflowKinds, []);
+  assert.deepEqual(context.joinedDiscussionIds, ['joined-discussion:recent']);
+  assert.equal(context.conversations.length, 1);
+  assert.deepEqual(context.mutedDiscussionIds, ['muted-discussion:recent']);
+  assert.equal(context.candidates.length, 1);
+});
+
 test('research discovery and due-work history windows use the kind/created composite index', async () => {
   const db = createD1();
   const now = '2026-12-29T20:00:00.000Z';

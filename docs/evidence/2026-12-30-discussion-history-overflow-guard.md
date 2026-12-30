@@ -31,3 +31,10 @@ No production D1 query/migration, Cloudflare API call, Worker deployment, Workfl
 - Full source CI initially reported 2,785/2,787 passing. The new high-volume repository sentinel test and new research-cycle deferral regression passed.
 - Two older fake-D1 tests still expected 2,000 as the discovery-context query binding and treated 2,001 as invalid. The new contract deliberately admits 2,001 (2,000 data rows plus one overflow sentinel) and rejects 2,002.
 - Updated only those stale test expectations. Re-run full exact-head CI before acceptance.
+
+
+## 72-hour eligibility scope refinement — 2026-12-30T22:37:38.388Z UTC
+
+The first overflow guard counted all lifetime history. That could create a permanent hold even when older threads were already ineligible under the existing 72-hour discussion freshness rule. The required history windows now include only records created within the same 72-hour eligibility window. This is safe because an older original discussion cannot be selected for a new public thread action; active joined conversations continue through their separate due-conversation path. The 2,001st-row sentinel remains, so more than 2,000 relevant records in 72 hours still fails closed.
+
+A regression now inserts 2,100 records per history kind outside 72 hours plus one recent record and asserts complete context. Exact-head CI pending.

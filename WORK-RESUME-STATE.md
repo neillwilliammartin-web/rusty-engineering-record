@@ -2957,3 +2957,12 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Exact-head CI for `bebf09c3ed8d158794cfec441e250356b0012224` passed the new research-cycle safety regression and high-volume discovery repository test. The two failures were in the older fake-D1 catalogue tests, which still expected the previous 2,000 binding and rejected the new valid 2,001 sentinel value.
 - Updated the without-candidates binding expectation to 2,001 and changed malformed-binding cases to reject 2,002. Source SQL and runtime logic are unchanged in this test-only correction.
 - Re-run exact-head CI before accepting the guard.
+
+
+## 2026-12-30T22:37:38.388Z UTC — scope discovery-history completeness to the 72-hour eligibility window
+
+- The 2,001-row overflow guard passed all six workflows at exact head `de98feb0d4c562dc17c173a36d27794284f89a30`. Before treating it as final, I refined its scope: only discussion histories inside Rusty's existing 72-hour candidate freshness window can affect whether a new discussion thread is eligible.
+- Added a `created_at >= now - DISCUSSION_MAX_AGE_HOURS` bound to each required discovery-history source window. The query still reads 2,001 rows as an overflow sentinel, uses the existing kind/created index and reports exact overflow kinds. Old joined/muted/candidate records outside the 72-hour eligibility window no longer block fresh discovery.
+- The fallback repository path filters to the same 72-hour window and only marks overflow when the 2,000th returned row is still inside that window.
+- Added a regression with 2,100 expired records per kind plus one recent record; the context must be complete and return only the recent records. High-volume recent-history overflow remains a hold.
+- Exact-head CI pending.

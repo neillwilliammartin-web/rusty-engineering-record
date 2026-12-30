@@ -223,7 +223,11 @@ test('D1 discovery context can omit candidate inventory for a selected candidate
   assert.match(query.sql, /discussion_candidate_window AS/u);
   assert.match(query.sql, /WHERE kind = 'discussion-candidate' AND 0/u);
   assert.doesNotMatch(query.sql, /discussion_candidate_window[\s\S]*?LIMIT \?/u);
-  assert.deepEqual(query.values, [2001, 2001, 2001]);
+  assert.deepEqual(query.values, [
+    '1970-01-01T00:00:00.000Z', 2001,
+    '1970-01-01T00:00:00.000Z', 2001,
+    '1970-01-01T00:00:00.000Z', 2001
+  ]);
 });
 
 test('D1 discovery plan claims are atomic and do not overwrite the first scan descriptor set', async () => {
@@ -692,8 +696,8 @@ test('research selection query catalogue rejects malformed bindings before provi
   });
   const timestamp = '2026-12-30T18:00:00.000Z';
   const rejected = [
-    ['research-discussion-discovery-context-with-candidates-read', 2002, 10, 10, 10],
-    ['research-discussion-discovery-context-without-candidates-read', 10, 10, 2002],
+    ['research-discussion-discovery-context-with-candidates-read', timestamp, 2002, timestamp, 10, timestamp, 10, timestamp, 10],
+    ['research-discussion-discovery-context-without-candidates-read', timestamp, 10, timestamp, 10, timestamp, 2002],
     ['research-due-joined-conversations-read', 2000, 3, 4, timestamp, 10],
     ['research-next-joined-conversation-work-unit-read', 3, 3, timestamp, '{bad-json'],
     ['research-next-discussion-candidate-work-unit-read',

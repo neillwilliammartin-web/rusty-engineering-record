@@ -1660,6 +1660,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           );
         }
       }
+      const nowMs = Date.parse(observedAt);
+      const discussionHistorySince = new Date(nowMs - DISCUSSION_MAX_AGE_HOURS * 60 * 60 * 1000).toISOString();
       let joinedThreadIds;
       let conversations;
       let mutedThreadIds;
@@ -1669,7 +1671,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       if (typeof repository.listDiscussionDiscoveryContext === 'function') {
         const context = await repository.listDiscussionDiscoveryContext({
           limit: 2000,
-          includeCandidates: !candidateWorkUnit
+          includeCandidates: !candidateWorkUnit,
+          since: discussionHistorySince
         });
         joinedThreadIds = context.joinedDiscussionIds;
         conversations = context.conversations;
@@ -1681,18 +1684,33 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         discussionHistoryOverflowKinds = Array.isArray(context.historyOverflowKinds)
           ? context.historyOverflowKinds : [];
       } else {
-        const joined = await repository.listResearchRecords({ kind: 'joined-discussion', limit: 2000 });
-        conversations = await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 });
-        const muted = await repository.listResearchRecords({ kind: 'muted-discussion', limit: 2000 });
-        candidates = candidateWorkUnit
-          ? (selectedCandidateRecord ? [selectedCandidateRecord] : [])
-          : await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 2000 });
-        joinedThreadIds = joined.map(item => item.subjectId);
-        mutedThreadIds = muted.map(item => item.subjectId);
-        if (joined.length >= 2000) discussionHistoryOverflowKinds.push('joined-discussion');
-        if (conversations.length >= 2000) discussionHistoryOverflowKinds.push('joined-conversation');
-        if (muted.length >= 2000) discussionHistoryOverflowKinds.push('muted-discussion');
-        if (!candidateWorkUnit && candidates.length >= 2000) discussionHistoryOverflowKinds.push('discussion-candidate');
+        const filterRecentHistory = items => {
+          const ordered = [...items].sort((left, right) =>
+            Date.parse(right.createdAt ?? right.firstDiscoveredAt ?? '') -
+            Date.parse(left.createdAt ?? left.firstDiscoveredAt ?? ''));
+          const recent = ordered.filter(item =>
+            Date.parse(item.createdAt ?? item.firstDiscoveredAt ?? '') >= Date.parse(discussionHistorySince));
+          const oldestReturnedAt = Date.parse(ordered.at(-1)?.createdAt ?? ordered.at(-1)?.firstDiscoveredAt ?? '');
+          return {
+            records: recent,
+            overflow: ordered.length >= 2000 &&
+              (!Number.isFinite(oldestReturnedAt) || oldestReturnedAt >= Date.parse(discussionHistorySince))
+          };
+        };
+        const joinedWindow = filterRecentHistory(await repository.listResearchRecords({ kind: 'joined-discussion', limit: 2000 }));
+        const conversationWindow = filterRecentHistory(await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 }));
+        const mutedWindow = filterRecentHistory(await repository.listResearchRecords({ kind: 'muted-discussion', limit: 2000 }));
+        const candidateWindow = candidateWorkUnit
+          ? { records: selectedCandidateRecord ? [selectedCandidateRecord] : [], overflow: false }
+          : filterRecentHistory(await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 2000 }));
+        conversations = conversationWindow.records;
+        candidates = candidateWindow.records;
+        joinedThreadIds = joinedWindow.records.map(item => item.subjectId);
+        mutedThreadIds = mutedWindow.records.map(item => item.subjectId);
+        if (joinedWindow.overflow) discussionHistoryOverflowKinds.push('joined-discussion');
+        if (conversationWindow.overflow) discussionHistoryOverflowKinds.push('joined-conversation');
+        if (mutedWindow.overflow) discussionHistoryOverflowKinds.push('muted-discussion');
+        if (candidateWindow.overflow) discussionHistoryOverflowKinds.push('discussion-candidate');
         discussionHistoryComplete = discussionHistoryOverflowKinds.length === 0;
       }
       if (!discussionHistoryComplete) {
@@ -1700,7 +1718,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           (discussionHistoryOverflowKinds.join(',') || 'unknown') +
           '; new thread actions safely held until the history can be scanned completely');
       }
-      const nowMs = Date.parse(observedAt);
       const temporarilySkipped = candidates
         .filter(item => isDiscussionCandidateTemporarilySkipped(item, nowMs))
         .map(item => item.subjectId);
