@@ -493,7 +493,9 @@ test('D1 governor refreshes the account snapshot before a step and rejects a low
     retrievedAt: '2026-12-30T01:15:00.000Z',
     queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T01:15:00.000Z' },
     accountWideRowsRead: 45000,
-    accountWideRowsWritten: 520
+    accountWideRowsWritten: 520,
+    primaryRowsRead: 44000,
+    primaryRowsWritten: 470
   }));
   const latest = await governor.readLatestSnapshot({
     reservation,
@@ -505,7 +507,9 @@ test('D1 governor refreshes the account snapshot before a step and rejects a low
     retrievedAt: '2026-12-30T00:55:00.000Z',
     queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T00:55:00.000Z' },
     accountWideRowsRead: 39000,
-    accountWideRowsWritten: 460
+    accountWideRowsWritten: 460,
+    primaryRowsRead: 38000,
+    primaryRowsWritten: 410
   }));
   await assert.rejects(
     () => governor.readLatestSnapshot({ reservation, now: '2026-12-30T01:20:00.000Z' }),
