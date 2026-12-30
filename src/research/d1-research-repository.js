@@ -51,8 +51,8 @@ export function createD1ResearchRepository(db, {
     if (typeof db.prepareAdmitted === 'function') {
       return db.prepareAdmitted(queryId, ...values);
     }
-    const admitted = (queryCatalogue ?? localQueryCatalogue).admit(queryId, values);
-    return db.prepare(admitted.sql).bind(...admitted.values);
+    const admittedSql = (queryCatalogue ?? localQueryCatalogue).admit(queryId, values);
+    return db.prepare(admittedSql).bind(...values);
   };
   const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
   const all = async (sql, ...values) => {
