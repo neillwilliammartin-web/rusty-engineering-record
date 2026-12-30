@@ -750,7 +750,7 @@ test('initializes one heartbeat-scoped budget snapshot and completes through dur
 
 
 test('Profile A initialization schedules all five daily original post slots', async () => {
-  const now = '2026-12-25T09:10:00.000Z';
+  const now = '2026-12-25T09:15:00.000Z';
   const runtime = runtimeFactoryCalls({ includePostScheduling: true, now });
   const outcome = await runResearchWorkflowInstance({
     event: { payload: {
@@ -782,7 +782,7 @@ test('a post-slot scheduling failure is reported as a heartbeat hold', () => {
 });
 
 test('Profile B never schedules original post slots', async () => {
-  const now = '2026-12-25T09:40:00.000Z';
+  const now = '2026-12-25T09:45:00.000Z';
   const runtime = runtimeFactoryCalls({ includePostScheduling: true, now });
   const outcome = await runResearchWorkflowInstance({
     event: { payload: {
