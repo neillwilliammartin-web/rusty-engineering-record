@@ -224,7 +224,11 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (previous.jobId===owner && previous.attemptNumber===attemptNumber && same(previous.intent,intent)) return clone(previous);
       throw new Error('public action intent idempotency conflict');
     }
-    const previousRows=await all('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND parent_id=? ORDER BY attempt_number ASC','action_intent',owner);
+    const previousRows=await all('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND parent_id=? ORDER BY attempt_number ASC LIMIT 1001','action_intent',owner);
+    // The attempt number is capped at 1,000, but persisted duplicate rows can
+    // still exceed that count. Fetch one sentinel and fail closed on overflow;
+    // never truncate unresolved history and proceed with a new public intent.
+    if (previousRows.length > 1000) throw new Error('public-action-intent-history-overflow');
     for (const row of previousRows) {
       const previous=parse(row);
       if (previous.attemptNumber>=attemptNumber) continue;
