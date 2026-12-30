@@ -131,6 +131,16 @@ export function createD1ResearchRepository(db, {
         specifications.some((specification, index) => specification?.queryId !== expectedIds[index])) {
       throw new Error('d1-research-finalization-batch-not-admitted');
     }
+    const heartbeatId = specifications[0]?.values?.[3];
+    const sourcePrefix = 'discussion-source:' + heartbeatId + ':';
+    const planId = 'discussion-source-plan:' + heartbeatId;
+    if (typeof heartbeatId !== 'string' ||
+        specifications[2]?.values?.[0] !== sourcePrefix ||
+        specifications[2]?.values?.[1] !== sourcePrefix + String.fromCharCode(65535) ||
+        specifications[3]?.values?.[0] !== 'discussion-discovery-plan' ||
+        specifications[3]?.values?.[1] !== planId) {
+      throw new Error('d1-research-finalization-batch-identity-not-admitted');
+    }
     if (typeof db.batchAdmitted === 'function') return db.batchAdmitted(specifications);
     if (typeof db.batch !== 'function') throw new TypeError('D1 atomic batch support is required');
     const catalogue = queryCatalogue ?? localQueryCatalogue;
