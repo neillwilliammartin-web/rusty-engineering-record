@@ -723,9 +723,9 @@ test('research history list admission rejects malformed filters and limits befor
     ['research-records-read', [1.5]],
     ['research-records-by-kind-read', ['', 10]],
     ['research-records-by-kind-read', ['kind', 0]],
-    ['research-records-by-kind-read', ['bad\\u0000kind', 10]],
+    ['research-records-by-kind-read', ['bad\u0000kind', 10]],
     ['research-records-by-lane-read', ['lane', 2001]],
-    ['research-records-by-lane-read', ['bad\\u0000lane', 10]],
+    ['research-records-by-lane-read', ['bad\u0000lane', 10]],
     ['research-records-by-kind-lane-read', ['kind', 'lane']],
     ['research-records-by-kind-lane-read', ['kind', 'lane', 2001]]
   ];
@@ -743,11 +743,13 @@ test('research history list admission rejects malformed filters and limits befor
     ['research-records-read', [10]],
     ['research-records-by-kind-read', ['rss-item', 10]],
     ['research-records-by-lane-read', ['owner_factory', 10]],
-    ['research-records-by-kind-lane-read', ['rss-item', 'owner_factory', 10]]
+    ['research-records-by-kind-lane-read', ['rss-item', 'owner_factory', 10]],
+    ['research-records-by-kind-read', ['discussion-candidate', 10]],
+    ['research-records-by-kind-lane-read', ['discussion-candidate', 'moltbook', 10]]
   ]) {
     await metered.prepareAdmitted(queryId, ...values).all();
   }
-  assert.equal(providerPrepareCalls, 4,
+  assert.equal(providerPrepareCalls, 6,
     'each validated list shape should prepare exactly once');
 });
 
