@@ -5379,3 +5379,60 @@ test('heartbeat event bulk insert rejects malformed JSON, IDs, timestamps and pa
   assert.equal(providerPrepareCalls, 2,
     'the exact fixed SQL and admitted-ID entry points should each prepare exactly once');
 });
+
+
+test('ordinary metered prepare admits only the exact heartbeat event bulk SQL shape', async () => {
+  let providerPrepareCalls = 0;
+  let providerRunCalls = 0;
+  const provider = {
+    prepare(sql) {
+      providerPrepareCalls += 1;
+      assert.match(sql, /FROM json_each\(\?\)/u);
+      assert.match(sql, /ON CONFLICT\(record_type,record_id\) DO NOTHING/u);
+      return {
+        bind() { return this; },
+        async run() {
+          providerRunCalls += 1;
+          return { meta: { changes: 1, rows_read: 0, rows_written: 1 } };
+        }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const sql = `INSERT INTO rusty_runtime_records
+        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
+        SELECT 'heartbeat_event',
+          json_extract(value,'$.id'),
+          json_extract(value,'$.heartbeatId'),
+          json_extract(value,'$.at'),
+          json_extract(value,'$.at'),
+          json_extract(value,'$.payloadJson')
+        FROM json_each(?)
+        WHERE 1=1
+        ON CONFLICT(record_type,record_id) DO NOTHING`;
+  const at = '2026-12-30T19:00:00.000Z';
+  const payload = JSON.stringify([{
+    id: 'event-ordinary-prepare',
+    heartbeatId: 'heartbeat-ordinary-prepare',
+    at,
+    payloadJson: JSON.stringify({
+      id: 'event-ordinary-prepare',
+      heartbeatId: 'heartbeat-ordinary-prepare',
+      at,
+      type: 'test'
+    })
+  }]);
+
+  await metered.prepare(sql).bind(payload).run();
+  assert.equal(providerPrepareCalls, 1);
+  assert.equal(providerRunCalls, 1);
+
+  assert.throws(
+    () => metered.prepare(sql.replace('WHERE 1=1', 'WHERE 1=0')).bind(payload),
+    /d1-sql-not-admitted/u
+  );
+  assert.equal(providerPrepareCalls, 1,
+    'an altered SQL shape must be rejected before provider prepare');
+});
