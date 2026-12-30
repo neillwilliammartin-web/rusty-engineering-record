@@ -4931,3 +4931,42 @@ test('public action start claim rejects invalid owner and reservation bindings b
   assert.equal(providerPrepareCalls, 1,
     'the valid compare-and-set public-action start claim should prepare exactly once');
 });
+
+
+test('operation-mode versioned updates validate payload, timestamp and version before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return { bind() { return this; }, async run() { return { meta: { changes: 1 } }; } };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const payload = JSON.stringify({
+    mode: 'offline',
+    stopReason: 'allowance-exhausted',
+    resource: 'Cloudflare D1 daily row-read allowance',
+    version: 2
+  });
+  const invalidAttempts = [
+    () => metered.prepareAdmitted('heartbeat-operation-mode-versioned-update-write', '[]', '2026-12-30T19:00:00.000Z', 1),
+    () => metered.prepareAdmitted('heartbeat-operation-mode-versioned-update-write', payload, 'not-a-time', 1),
+    () => metered.prepareAdmitted('heartbeat-operation-mode-versioned-update-write', payload, '2026-12-30T19:00:00.000Z', -1),
+    () => metered.prepareAdmitted('heartbeat-operation-mode-versioned-update-write', payload, '2026-12-30T19:00:00.000Z', 1.5)
+  ];
+  invalidAttempts.forEach((attempt, index) => {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u,
+      `invalid operation-mode update case ${index + 1} must be denied before provider prepare`);
+  });
+  assert.equal(providerPrepareCalls, 0,
+    'invalid operation-mode update bindings must be rejected before provider prepare');
+
+  await metered.prepareAdmitted(
+    'heartbeat-operation-mode-versioned-update-write',
+    payload, '2026-12-30T19:00:00.000Z', 1
+  ).run();
+  assert.equal(providerPrepareCalls, 1,
+    'the valid compare-and-set update should prepare exactly once');
+});
