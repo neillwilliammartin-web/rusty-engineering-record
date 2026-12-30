@@ -1,3 +1,12 @@
+## 2026-12-30T13:32:21.731Z UTC — D1 query catalogue design gate documented
+
+- Extended the offline D1 execution inventory across all 91 JavaScript source modules. Standard production D1 execution is concentrated in the heartbeat repository, daily governor, community-action budget repository, research repository and Worker preflight; the generic meter is the only provider-call wrapper.
+- Confirmed the remaining pre-execution gap cannot safely be closed with a SQL regex, table allowlist or result LIMIT check. Output size is not a scan-cost proof; batches must be admitted atomically statement-by-statement; run/update candidate ceilings and write ceilings need separate treatment; exec/raw/withSession must not be unguarded.
+- Added `docs/evidence/2026-12-30-d1-pre-execution-sql-shape-inventory.md` at commit `62cc33906a979b494d92fc09554eac886899d8ac`. Proposed next design is a closed query catalogue with stable IDs, exact SQL templates, bind validation, schema/index evidence, candidate ceilings and whole-batch admission before provider calls.
+- Exact-head checks on prior code head `8ae7d4911d27b243b882a9999bff33a53d41b571` all passed: source CI 2,700/2,700; first-pass writing 157/157; independent Cron watchdog 66/66; fast PR feedback 2,700/2,700; offline CPU profile 46 profiles. CPU profile remains diagnostic only, not production Worker CPU evidence.
+- No production calls or actions. PR #1611 remains draft/open/unmerged/undeployed. The query-catalogue guard and the other release gates remain unresolved.
+- Next: implement the query-catalogue refactor in small audited slices, starting with read-only query helpers and exact fake-provider deny-before-prepare tests. Do not change live config or production.
+
 ## 2026-12-30T13:30:31.389Z UTC — exact-head candidate checks passed
 
 - PR #1611 exact head `252c6809a91d7c5f3ca8867ab8f572c9f013308f` has five successful workflows: Rusty source CI, first-pass writing regression, offline CPU profile, independent Cron wake watchdog and fast PR feedback.
