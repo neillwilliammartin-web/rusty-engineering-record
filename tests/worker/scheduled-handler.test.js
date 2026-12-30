@@ -6,7 +6,7 @@ function tick(scheduledTime = Date.parse('2026-12-09T09:15:00.000Z')) {
   return { cron: '15,45 * * * *', scheduledTime };
 }
 
-// The Worker runs at :15/:45; the account-wide usage poller remains a separate :15/:45 schedule.
+// The Worker runs at :15/:45; the account-wide usage poller remains a separate :10/:40 schedule.
 test('workflow-required Cron wake creates one deterministic durable instance without constructing the legacy runtime', async () => {
   const created = [];
   let runtimeCreated = false;
@@ -63,7 +63,7 @@ test('workflow-required Cron wake normalises second-level delivery delay to the 
   }
 });
 
-test('workflow-required Cron wake maps the :40 slot to Profile B', async () => {
+test('workflow-required Cron wake maps the :45 slot to Profile B', async () => {
   let params;
   const scheduledTime = Date.parse('2026-12-22T04:45:00.000Z');
   const handler = createScheduledHandler({ createRuntime: async () => { throw new Error('legacy runtime must not run'); }, preflight: null, logger: null });
