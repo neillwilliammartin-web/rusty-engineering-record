@@ -74,6 +74,7 @@ function fixture() {
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
+    testUsage: { dailyLimit: 10_000, workingLimit: 10_000 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
@@ -1575,16 +1576,16 @@ test('daily usage reservation counter caps released history and zero-neuron sett
   const at = '2026-12-07T12:00:00.000Z';
   const insert = f.database.prepare(`INSERT INTO rusty_usage_reservations
     (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
-    VALUES (?,'aiVerificationChecks','[]',1,NULL,?,'2026-12-07','released',?,?,NULL)`);
+    VALUES (?,'testUsage','[]',1,NULL,?,'2026-12-07','released',?,?,NULL)`);
   for (let index = 0; index < 999; index += 1) {
     insert.run(`released-usage-${index}`, `released-job-${index}`, at, at);
   }
-  const allowed = await f.repository.reserveUsage('aiVerificationChecks', 1, 'last-allowed-usage', at);
+  const allowed = await f.repository.reserveUsage('testUsage', 1, 'last-allowed-usage', at);
   assert.equal(allowed.ok, true);
   const zeroSettlement = await f.repository.settleUsage(allowed.reservation.id, 0, { usageSource: 'measured' });
   assert.equal(zeroSettlement.actual, 0);
   assert.equal(zeroSettlement.status, 'settled');
-  const denied = await f.repository.reserveUsage('aiVerificationChecks', 1, 'over-limit-usage', at);
+  const denied = await f.repository.reserveUsage('testUsage', 1, 'over-limit-usage', at);
   assert.deepEqual(denied, { ok: false, reason: 'daily-usage-reservation-attempt-limit' });
   const total = f.database.prepare(
     "SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE day_utc='2026-12-07'"
@@ -1629,11 +1630,11 @@ test('daily usage reservation counter initialises above the cap and fails closed
   const at = '2026-12-07T12:00:00.000Z';
   const insert = f.database.prepare(`INSERT INTO rusty_usage_reservations
     (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
-    VALUES (?,'aiVerificationChecks','[]',1,NULL,?,'2026-12-07','released',?,?,NULL)`);
+    VALUES (?,'testUsage','[]',1,NULL,?,'2026-12-07','released',?,?,NULL)`);
   for (let index = 0; index < 1001; index += 1) {
     insert.run(`over-cap-released-usage-${index}`, `over-cap-job-${index}`, at, at);
   }
-  const denied = await f.repository.reserveUsage('aiVerificationChecks', 1, 'must-stay-denied', at);
+  const denied = await f.repository.reserveUsage('testUsage', 1, 'must-stay-denied', at);
   assert.deepEqual(denied, { ok: false, reason: 'daily-usage-reservation-attempt-limit' });
   const total = f.database.prepare(
     "SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE day_utc='2026-12-07'"
