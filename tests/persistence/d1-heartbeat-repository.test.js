@@ -4520,7 +4520,7 @@ test('notification ID and heartbeat-event reads reject invalid bindings before p
 
   const invalidAttempts = [
     ['NUL notification ID', () => metered.prepareAdmitted(
-      'heartbeat-notifications-by-ids-read', JSON.stringify(['bad\\u0000id'])
+      'heartbeat-notifications-by-ids-read', JSON.stringify(['bad\u0000id'])
     )],
     ['wrong notification cursor record type', () => metered.prepareAdmitted(
       'heartbeat-notification-comment-page-states-by-ids-read',
@@ -4656,7 +4656,7 @@ test('notification cursor delete writes reject invalid bindings before provider 
     )],
     ['NUL notification cursor ID', () => metered.prepareAdmitted(
       'heartbeat-notification-comment-page-state-delete-write',
-      'notification_comment_page_cursor', 'bad\\u0000id'
+      'notification_comment_page_cursor', 'bad\u0000id'
     )]
   ];
   for (const [label, attempt] of invalidAttempts) {
