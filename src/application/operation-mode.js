@@ -37,12 +37,12 @@ function nextUtcMidnight(at) {
 }
 
 function nextDailyOfficialHeartbeat(at) {
-  return new Date(nextUtcMidnight(at) + 15 * 60_000).toISOString();
+  return new Date(nextUtcMidnight(at) + 10 * 60_000).toISOString();
 }
 
 function normalSlotAt(now) {
   const date = new Date(Date.parse(validTime(now)));
-  if (date.getUTCMinutes() % 15 !== 0) return null;
+  if (date.getUTCMinutes() !== 10 && date.getUTCMinutes() !== 40) return null;
   date.setUTCSeconds(0, 0);
   return date.toISOString();
 }
@@ -50,13 +50,14 @@ function normalSlotAt(now) {
 function nextNormalSlotAtOrAfter(now) {
   const currentSlot = normalSlotAt(now);
   const date = new Date(Date.parse(validTime(now)));
-  if (currentSlot && !(date.getUTCHours() === 0 && date.getUTCMinutes() === 0)) return currentSlot;
-  date.setUTCSeconds(0, 0);
-  const nextQuarterHour = Math.ceil(date.getUTCMinutes() / 15) * 15 || 15;
-  if (nextQuarterHour >= 60) {
+  if (currentSlot) return currentSlot;
+  const minute = date.getUTCMinutes();
+  if (minute < 10) date.setUTCMinutes(10, 0, 0);
+  else if (minute < 40) date.setUTCMinutes(40, 0, 0);
+  else {
     date.setUTCHours(date.getUTCHours() + 1);
-    date.setUTCMinutes(0);
-  } else date.setUTCMinutes(nextQuarterHour);
+    date.setUTCMinutes(10, 0, 0);
+  }
   return date.toISOString();
 }
 
