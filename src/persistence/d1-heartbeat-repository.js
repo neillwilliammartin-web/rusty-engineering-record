@@ -732,6 +732,156 @@ const RUNTIME_RECORD_IDEMPOTENCY_TYPES = new Set(['job', 'action_intent']);
 const RUNTIME_RECORD_SECONDARY_KEY_TYPES = new Set(['idea_use', 'post_draft']);
 const RUNTIME_RECORD_TERTIARY_KEY_TYPES = new Set(['idea_use']);
 
+function createHeartbeatDueJobQuerySqls() {
+  const jobCandidateCte = `WITH candidate_jobs AS (\n    SELECT * FROM rusty_runtime_records\n    INDEXED BY idx_rusty_runtime_jobs_priority_due\n    WHERE record_type='job'\n    LIMIT 5001\n  )`;
+      const readbackReasonPlaceholders = READBACK_RECOVERY_HELD_JOB_REASONS.map(() => '?').join(',');
+      const eligibleSql = `${jobCandidateCte}
+        SELECT job.payload_json,
+        EXISTS (
+          SELECT 1 FROM rusty_runtime_records AS action_intent
+          WHERE action_intent.record_type='action_intent'
+            AND action_intent.parent_id=job.record_id
+        ) AS has_action_intent
+        FROM candidate_jobs AS job
+        WHERE job.record_type='job'
+        AND (job.state IN ('queued','deferred') OR
+          (job.state='running' AND EXISTS (
+            SELECT 1 FROM rusty_runtime_records AS submission
+            WHERE submission.record_type='action_submission'
+              AND submission.parent_id=job.record_id
+              AND submission.state IN ('prepared','started','receipt-saved')
+          )) OR
+          -- A running public job with a saved intent but no submission marker
+          -- was interrupted during preparation. Re-enter the selector so the
+          -- heartbeat engine can perform GET-only reconciliation; it must not
+          -- be stranded or treated as permission to POST again.
+          (job.state='running' AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply')
+            AND EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS action_intent
+              WHERE action_intent.record_type='action_intent'
+                AND action_intent.parent_id=job.record_id
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS submission
+              WHERE submission.record_type='action_submission'
+                AND submission.parent_id=job.record_id
+            )) OR
+          (job.state='held' AND (
+            json_extract(job.payload_json,'$.reason') IN (${readbackReasonPlaceholders})
+            OR (
+              json_extract(job.payload_json,'$.reason')='stale-action-public-outcome-could-not-be-confirmed'
+              AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','thread-participation')
+              AND EXISTS (
+                SELECT 1 FROM rusty_runtime_records AS intent
+                JOIN rusty_runtime_records AS submission
+                  ON submission.record_type='action_submission'
+                  AND submission.record_id=intent.record_id
+                  AND submission.state IN ('prepared','started','receipt-saved')
+                JOIN rusty_runtime_records AS outcome
+                  ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+                WHERE intent.record_type='action_intent'
+                  AND intent.parent_id=job.record_id
+                  AND intent.record_id=job.record_id
+                  AND json_extract(intent.payload_json,'$.intent.id')=intent.record_id
+                  AND json_extract(intent.payload_json,'$.intent.idempotencyKey')=json_extract(job.payload_json,'$.idempotencyKey')
+                  AND submission.parent_id=job.record_id
+                  AND json_extract(intent.payload_json,'$.intent.kind')=json_extract(job.payload_json,'$.kind')
+                  AND json_extract(submission.payload_json,'$.idempotencyKey')=json_extract(job.payload_json,'$.idempotencyKey')
+                  AND json_extract(outcome.payload_json,'$.actionId')=intent.record_id
+                  AND json_extract(outcome.payload_json,'$.idempotencyKey')=json_extract(job.payload_json,'$.idempotencyKey')
+                  AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+                  AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
+              )
+            )
+            OR (
+              json_extract(job.payload_json,'$.reason')='public-action-intent-conflict'
+              AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply')
+              AND EXISTS (
+                SELECT 1 FROM rusty_runtime_records AS intent
+                WHERE intent.record_type='action_intent'
+                  AND intent.parent_id=job.record_id
+                  AND (
+                    NOT EXISTS (
+                      SELECT 1 FROM rusty_runtime_records AS outcome
+                      WHERE outcome.record_type='action_outcome'
+                        AND outcome.record_id=intent.record_id
+                    )
+                    OR EXISTS (
+                      SELECT 1 FROM rusty_runtime_records AS outcome
+                      WHERE outcome.record_type='action_outcome'
+                        AND outcome.record_id=intent.record_id
+                        AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+                        AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
+                    )
+                  )
+              )
+            )
+          )) OR (
+            job.state='completed'
+            AND json_extract(job.payload_json,'$.kind')='thread-participation'
+            AND EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS intent
+              JOIN rusty_runtime_records AS outcome
+                ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+              WHERE intent.record_type='action_intent'
+                AND intent.parent_id=job.record_id
+                AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+                AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
+            )
+          ))
+        AND (job.scheduled_at IS NULL OR job.scheduled_at<=?) AND (job.next_attempt_at IS NULL OR job.next_attempt_at<=?)
+        -- Scheduled-post expiry and one-day carry-over use Europe/London dates in
+        -- the heartbeat engine; a UTC date filter here would hide valid carry-over.
+        -- Fresh notification replies still expire after 72 hours. The exact stale-action
+        -- predicate above admits only a saved accepted/uncertain submission for GET readback.
+        AND (
+          COALESCE(json_extract(job.payload_json,'$.kind'),'')<>'notification-reply'
+          OR datetime(COALESCE(json_extract(job.payload_json,'$.payload.notificationReceivedAt'),job.scheduled_at,job.created_at),'+72 hours')>=datetime(?)
+          OR (job.state='held' AND json_extract(job.payload_json,'$.reason')='stale-action-public-outcome-could-not-be-confirmed')
+        )
+        -- Initial discussion comments have a 24-hour freshness window; following
+        -- actions use the same six-hour evidence freshness enforced by the executor.
+        AND (
+          COALESCE(json_extract(job.payload_json,'$.kind'),'') NOT IN ('thread-participation','ordinary-comment')
+          OR (job.state='completed' AND json_extract(job.payload_json,'$.kind')='thread-participation')
+          OR datetime(COALESCE(job.scheduled_at,job.created_at),'+24 hours')>=datetime(?)
+          OR (job.state='held' AND json_extract(job.payload_json,'$.reason')='stale-action-public-outcome-could-not-be-confirmed')
+        )
+        AND (COALESCE(json_extract(job.payload_json,'$.kind'),'')<>'follow-agent' OR
+          datetime(COALESCE(json_extract(job.payload_json,'$.payload.followingStateObservedAt'),job.scheduled_at,job.created_at),'+6 hours')>=datetime(?))`;
+      const recoveryReasonPlaceholders = RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',');
+      const recoveryPredicate = `(
+        EXISTS (
+          SELECT 1 FROM rusty_runtime_records AS recovery_intent
+          WHERE recovery_intent.record_type='action_intent'
+            AND recovery_intent.parent_id=job.record_id
+        )
+        OR json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery'
+        OR json_extract(job.payload_json,'$.reason') IN (${recoveryReasonPlaceholders})
+      )`;
+      const dueOrder = `ORDER BY job.priority ASC,
+        COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`;
+  return {
+    fresh: `${eligibleSql} AND NOT ${recoveryPredicate} ${dueOrder}`,
+    recovery: `${eligibleSql} AND ${recoveryPredicate} ${dueOrder}`,
+    higherPriorityRecovery: `${eligibleSql} AND ${recoveryPredicate} AND job.priority < ? ${dueOrder}`
+  };
+}
+
+function validHeartbeatDueJobReadBindings(values, withPriority = false) {
+  const limitIndex = withPriority ? 28 : 27;
+  if (!Array.isArray(values) || values.length !== limitIndex + 1 ||
+      !READBACK_RECOVERY_HELD_JOB_REASONS.every((reason, index) => values[index] === reason)) return false;
+  const timestampStart = READBACK_RECOVERY_HELD_JOB_REASONS.length;
+  const timestamp = values[timestampStart];
+  if (!validTimestamp(timestamp) ||
+      !values.slice(timestampStart, timestampStart + 5).every(value => value === timestamp)) return false;
+  const recoveryStart = timestampStart + 5;
+  if (!RECOVERABLE_HELD_JOB_REASONS.every((reason, index) => values[recoveryStart + index] === reason)) return false;
+  if (withPriority && (!Number.isSafeInteger(values[27]) || values[27] <= 1)) return false;
+  return Number.isSafeInteger(values[limitIndex]) && values[limitIndex] >= 1 && values[limitIndex] <= 500;
+}
+
 export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
   return createD1QueryCatalogue([
     { id: 'heartbeat-usage-reservation-initialise', sql: USAGE_RESERVATION_DAILY_INITIALISE_SQL,
@@ -863,6 +1013,12 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
         Number.isSafeInteger(values[RECOVERABLE_HELD_JOB_REASONS.length]) &&
         values[RECOVERABLE_HELD_JOB_REASONS.length] >= 1 &&
         values[RECOVERABLE_HELD_JOB_REASONS.length] <= 2000 },
+    { id: 'heartbeat-due-jobs-fresh-read', sql: createHeartbeatDueJobQuerySqls().fresh,
+      validateBindings: values => validHeartbeatDueJobReadBindings(values) },
+    { id: 'heartbeat-due-jobs-recovery-read', sql: createHeartbeatDueJobQuerySqls().recovery,
+      validateBindings: values => validHeartbeatDueJobReadBindings(values) },
+    { id: 'heartbeat-due-jobs-higher-priority-recovery-read', sql: createHeartbeatDueJobQuerySqls().higherPriorityRecovery,
+      validateBindings: values => validHeartbeatDueJobReadBindings(values, true) },
     { id: 'heartbeat-pending-usage-reservation-for-job-read', sql: HEARTBEAT_PENDING_USAGE_RESERVATION_FOR_JOB_READ_SQL,
       validateBindings: values => values.length === 2 && validRuntimeRecordId(values[0]) &&
         typeof values[1] === 'string' && /^[a-z][A-Za-z0-9]{0,63}$/u.test(values[1]) },
@@ -1137,12 +1293,6 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       throw new Error('job-candidate-history-overflow');
     }
   }
-  const jobCandidateCte = `WITH candidate_jobs AS (
-    SELECT * FROM rusty_runtime_records
-    INDEXED BY idx_rusty_runtime_jobs_priority_due
-    WHERE record_type='job'
-    LIMIT ${maxJobCandidates + 1}
-  )`;
   const community = createD1CommunityActionBudgetRepository(db);
   const maxDailyUsageReservationAttempts = 1000;
   // Sum of the bounded AI_DAILY_WORKLOAD call allowances in runtime-factory.js.
@@ -1721,133 +1871,6 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async listDueJobs(at,limit=100) {
       const timestamp=iso(at,'now'), bounded=positive(limit,'limit',500);
       await assertBoundedJobCandidateSet();
-      const readbackReasonPlaceholders = READBACK_RECOVERY_HELD_JOB_REASONS.map(() => '?').join(',');
-      const eligibleSql = `${jobCandidateCte}
-        SELECT job.payload_json,
-        EXISTS (
-          SELECT 1 FROM rusty_runtime_records AS action_intent
-          WHERE action_intent.record_type='action_intent'
-            AND action_intent.parent_id=job.record_id
-        ) AS has_action_intent
-        FROM candidate_jobs AS job
-        WHERE job.record_type='job'
-        AND (job.state IN ('queued','deferred') OR
-          (job.state='running' AND EXISTS (
-            SELECT 1 FROM rusty_runtime_records AS submission
-            WHERE submission.record_type='action_submission'
-              AND submission.parent_id=job.record_id
-              AND submission.state IN ('prepared','started','receipt-saved')
-          )) OR
-          -- A running public job with a saved intent but no submission marker
-          -- was interrupted during preparation. Re-enter the selector so the
-          -- heartbeat engine can perform GET-only reconciliation; it must not
-          -- be stranded or treated as permission to POST again.
-          (job.state='running' AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply')
-            AND EXISTS (
-              SELECT 1 FROM rusty_runtime_records AS action_intent
-              WHERE action_intent.record_type='action_intent'
-                AND action_intent.parent_id=job.record_id
-            )
-            AND NOT EXISTS (
-              SELECT 1 FROM rusty_runtime_records AS submission
-              WHERE submission.record_type='action_submission'
-                AND submission.parent_id=job.record_id
-            )) OR
-          (job.state='held' AND (
-            json_extract(job.payload_json,'$.reason') IN (${readbackReasonPlaceholders})
-            OR (
-              json_extract(job.payload_json,'$.reason')='stale-action-public-outcome-could-not-be-confirmed'
-              AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','thread-participation')
-              AND EXISTS (
-                SELECT 1 FROM rusty_runtime_records AS intent
-                JOIN rusty_runtime_records AS submission
-                  ON submission.record_type='action_submission'
-                  AND submission.record_id=intent.record_id
-                  AND submission.state IN ('prepared','started','receipt-saved')
-                JOIN rusty_runtime_records AS outcome
-                  ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
-                WHERE intent.record_type='action_intent'
-                  AND intent.parent_id=job.record_id
-                  AND intent.record_id=job.record_id
-                  AND json_extract(intent.payload_json,'$.intent.id')=intent.record_id
-                  AND json_extract(intent.payload_json,'$.intent.idempotencyKey')=json_extract(job.payload_json,'$.idempotencyKey')
-                  AND submission.parent_id=job.record_id
-                  AND json_extract(intent.payload_json,'$.intent.kind')=json_extract(job.payload_json,'$.kind')
-                  AND json_extract(submission.payload_json,'$.idempotencyKey')=json_extract(job.payload_json,'$.idempotencyKey')
-                  AND json_extract(outcome.payload_json,'$.actionId')=intent.record_id
-                  AND json_extract(outcome.payload_json,'$.idempotencyKey')=json_extract(job.payload_json,'$.idempotencyKey')
-                  AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
-                  AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
-              )
-            )
-            OR (
-              json_extract(job.payload_json,'$.reason')='public-action-intent-conflict'
-              AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply')
-              AND EXISTS (
-                SELECT 1 FROM rusty_runtime_records AS intent
-                WHERE intent.record_type='action_intent'
-                  AND intent.parent_id=job.record_id
-                  AND (
-                    NOT EXISTS (
-                      SELECT 1 FROM rusty_runtime_records AS outcome
-                      WHERE outcome.record_type='action_outcome'
-                        AND outcome.record_id=intent.record_id
-                    )
-                    OR EXISTS (
-                      SELECT 1 FROM rusty_runtime_records AS outcome
-                      WHERE outcome.record_type='action_outcome'
-                        AND outcome.record_id=intent.record_id
-                        AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
-                        AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
-                    )
-                  )
-              )
-            )
-          )) OR (
-            job.state='completed'
-            AND json_extract(job.payload_json,'$.kind')='thread-participation'
-            AND EXISTS (
-              SELECT 1 FROM rusty_runtime_records AS intent
-              JOIN rusty_runtime_records AS outcome
-                ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
-              WHERE intent.record_type='action_intent'
-                AND intent.parent_id=job.record_id
-                AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
-                AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
-            )
-          ))
-        AND (job.scheduled_at IS NULL OR job.scheduled_at<=?) AND (job.next_attempt_at IS NULL OR job.next_attempt_at<=?)
-        -- Scheduled-post expiry and one-day carry-over use Europe/London dates in
-        -- the heartbeat engine; a UTC date filter here would hide valid carry-over.
-        -- Fresh notification replies still expire after 72 hours. The exact stale-action
-        -- predicate above admits only a saved accepted/uncertain submission for GET readback.
-        AND (
-          COALESCE(json_extract(job.payload_json,'$.kind'),'')<>'notification-reply'
-          OR datetime(COALESCE(json_extract(job.payload_json,'$.payload.notificationReceivedAt'),job.scheduled_at,job.created_at),'+72 hours')>=datetime(?)
-          OR (job.state='held' AND json_extract(job.payload_json,'$.reason')='stale-action-public-outcome-could-not-be-confirmed')
-        )
-        -- Initial discussion comments have a 24-hour freshness window; following
-        -- actions use the same six-hour evidence freshness enforced by the executor.
-        AND (
-          COALESCE(json_extract(job.payload_json,'$.kind'),'') NOT IN ('thread-participation','ordinary-comment')
-          OR (job.state='completed' AND json_extract(job.payload_json,'$.kind')='thread-participation')
-          OR datetime(COALESCE(job.scheduled_at,job.created_at),'+24 hours')>=datetime(?)
-          OR (job.state='held' AND json_extract(job.payload_json,'$.reason')='stale-action-public-outcome-could-not-be-confirmed')
-        )
-        AND (COALESCE(json_extract(job.payload_json,'$.kind'),'')<>'follow-agent' OR
-          datetime(COALESCE(json_extract(job.payload_json,'$.payload.followingStateObservedAt'),job.scheduled_at,job.created_at),'+6 hours')>=datetime(?))`;
-      const recoveryReasonPlaceholders = RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',');
-      const recoveryPredicate = `(
-        EXISTS (
-          SELECT 1 FROM rusty_runtime_records AS recovery_intent
-          WHERE recovery_intent.record_type='action_intent'
-            AND recovery_intent.parent_id=job.record_id
-        )
-        OR json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery'
-        OR json_extract(job.payload_json,'$.reason') IN (${recoveryReasonPlaceholders})
-      )`;
-      const dueOrder = `ORDER BY job.priority ASC,
-        COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`;
       const commonValues = [
         ...READBACK_RECOVERY_HELD_JOB_REASONS,
         timestamp,timestamp,timestamp,timestamp,timestamp
@@ -1855,8 +1878,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // Select fresh work first within each priority band using the existing due index.
       // Query only enough recovery rows to fill the limit, except when a higher-priority
       // recovery could outrank a full fresh lane. Same-priority fresh work stays first.
-      const freshRows = await all(
-        `${eligibleSql} AND NOT ${recoveryPredicate} ${dueOrder}`,
+      const freshRows = await allAdmitted(
+        'heartbeat-due-jobs-fresh-read',
         ...commonValues, ...RECOVERABLE_HELD_JOB_REASONS, bounded
       );
       let recoveryRows = [];
@@ -1864,8 +1887,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         // A higher-priority recovery can displace a lower-priority fresh row,
         // so the recovery lane must be bounded by the full requested limit.
         // The final merge/slice removes same-priority or lower-priority overfetch.
-        recoveryRows = await all(
-          `${eligibleSql} AND ${recoveryPredicate} ${dueOrder}`,
+        recoveryRows = await allAdmitted(
+          'heartbeat-due-jobs-recovery-read',
           ...commonValues, ...RECOVERABLE_HELD_JOB_REASONS, bounded
         );
       } else {
@@ -1873,8 +1896,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         // lower-priority fresh work. Same-priority fresh remains ahead of recovery.
         const lastFreshPriority = Number(parse(freshRows[freshRows.length - 1])?.priority);
         if (lastFreshPriority > 1) {
-          recoveryRows = await all(
-            `${eligibleSql} AND ${recoveryPredicate} AND job.priority < ? ${dueOrder}`,
+          recoveryRows = await allAdmitted(
+            'heartbeat-due-jobs-higher-priority-recovery-read',
             ...commonValues, ...RECOVERABLE_HELD_JOB_REASONS, lastFreshPriority, bounded
           );
         }
