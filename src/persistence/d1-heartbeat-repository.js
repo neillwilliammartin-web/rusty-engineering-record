@@ -78,6 +78,69 @@ const HEARTBEAT_NOTIFICATIONS_BY_IDS_READ_SQL = `SELECT payload_json FROM rusty_
 const HEARTBEAT_NOTIFICATION_COMMENT_PAGE_STATES_BY_IDS_READ_SQL = `SELECT record_id,payload_json FROM rusty_runtime_records
         WHERE record_type=? AND record_id IN (SELECT value FROM json_each(?))`;
 const HEARTBEAT_PENDING_NOTIFICATION_COMMENT_PAGE_STATES_READ_SQL = `SELECT record_id,payload_json FROM rusty_runtime_records WHERE record_type=? AND json_extract(payload_json,'$.retry')=1 ORDER BY updated_at ASC,record_id ASC LIMIT ?`;
+const HEARTBEAT_OPEN_JOBS_READ_SQL = `WITH candidate_jobs AS (
+    SELECT * FROM rusty_runtime_records
+    INDEXED BY idx_rusty_runtime_jobs_priority_due
+    WHERE record_type='job'
+    LIMIT 5001
+  )
+  SELECT job.payload_json FROM candidate_jobs AS job
+  WHERE job.record_type='job' AND (
+    job.state IN ('queued','deferred')
+    OR (
+      job.state='held'
+      AND json_extract(job.payload_json,'$.reason') IN (
+        'public-action-intent-conflict',
+        'submission-accepted-verification-passed-readback-pending',
+        'stale-action-public-outcome-could-not-be-confirmed'
+      )
+      AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','thread-participation')
+      AND EXISTS (
+        SELECT 1 FROM rusty_runtime_records AS intent
+        WHERE intent.record_type='action_intent'
+          AND intent.parent_id=job.record_id
+          AND (
+            NOT EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS outcome
+              WHERE outcome.record_type='action_outcome'
+                AND outcome.record_id=intent.record_id
+            )
+            OR EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS outcome
+              WHERE outcome.record_type='action_outcome'
+                AND outcome.record_id=intent.record_id
+                AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+                AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
+            )
+          )
+      )
+    )
+    OR (
+      job.state='completed'
+      AND json_extract(job.payload_json,'$.kind')='thread-participation'
+      AND EXISTS (
+        SELECT 1 FROM rusty_runtime_records AS intent
+        JOIN rusty_runtime_records AS outcome
+          ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+        WHERE intent.record_type='action_intent'
+          AND intent.parent_id=job.record_id
+          AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+          AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
+      )
+    )
+  )
+  ORDER BY job.priority ASC,
+    CASE
+      WHEN EXISTS (
+        SELECT 1 FROM rusty_runtime_records AS intent
+        WHERE intent.record_type='action_intent'
+          AND intent.parent_id=job.record_id
+      ) THEN 1
+      WHEN json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery' THEN 1
+      WHEN json_extract(job.payload_json,'$.reason') IN (?,?,?,?,?) THEN 1
+      ELSE 0
+    END ASC,
+    COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`;
 const HEARTBEAT_PENDING_USAGE_RESERVATION_FOR_JOB_READ_SQL = `WITH open_candidates AS (
            SELECT id,bucket,estimate,actual,job_id,day_utc,status,created_at,updated_at
            FROM rusty_usage_reservations
@@ -624,6 +687,10 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
     { id: 'heartbeat-notification-comment-page-states-by-ids-read', sql: HEARTBEAT_NOTIFICATION_COMMENT_PAGE_STATES_BY_IDS_READ_SQL,
       validateBindings: values => values.length === 2 && values[0] === 'notification_comment_page_cursor' &&
         validRuntimeRecordIdArrayJson(values[1], 90) },
+    { id: 'heartbeat-open-jobs-read', sql: HEARTBEAT_OPEN_JOBS_READ_SQL,
+      validateBindings: values => values.length === 6 &&
+        RECOVERABLE_HELD_JOB_REASONS.every((reason, index) => values[index] === reason) &&
+        Number.isSafeInteger(values[5]) && values[5] >= 1 && values[5] <= 2000 },
     { id: 'heartbeat-pending-usage-reservation-for-job-read', sql: HEARTBEAT_PENDING_USAGE_RESERVATION_FOR_JOB_READ_SQL,
       validateBindings: values => values.length === 2 && validRuntimeRecordId(values[0]) &&
         typeof values[1] === 'string' && /^[a-z][A-Za-z0-9]{0,63}$/u.test(values[1]) },
@@ -1151,73 +1218,11 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       return result.map(parse);
     },
     async listOpenJobs(limit=500) {
-      const bounded=positive(limit,'limit',2000);
+      const bounded = positive(limit, 'limit', 2000);
       await assertBoundedJobCandidateSet();
-      const recoverableReasonPlaceholders = RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',');
-      const result=await all(`${jobCandidateCte}
-        SELECT job.payload_json FROM candidate_jobs AS job
-        WHERE job.record_type='job' AND (
-          job.state IN ('queued','deferred')
-          OR (
-            job.state='held'
-            AND json_extract(job.payload_json,'$.reason') IN (
-              'public-action-intent-conflict',
-              'submission-accepted-verification-passed-readback-pending',
-              'stale-action-public-outcome-could-not-be-confirmed'
-            )
-            AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','thread-participation')
-            AND EXISTS (
-              SELECT 1 FROM rusty_runtime_records AS intent
-              WHERE intent.record_type='action_intent'
-                AND intent.parent_id=job.record_id
-                AND (
-                  NOT EXISTS (
-                    SELECT 1 FROM rusty_runtime_records AS outcome
-                    WHERE outcome.record_type='action_outcome'
-                      AND outcome.record_id=intent.record_id
-                  )
-                  OR EXISTS (
-                    SELECT 1 FROM rusty_runtime_records AS outcome
-                    WHERE outcome.record_type='action_outcome'
-                      AND outcome.record_id=intent.record_id
-                      AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
-                      AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
-                  )
-                )
-            )
-          )
-          OR (
-            job.state='completed'
-            AND json_extract(job.payload_json,'$.kind')='thread-participation'
-            AND EXISTS (
-              SELECT 1 FROM rusty_runtime_records AS intent
-              JOIN rusty_runtime_records AS outcome
-                ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
-              WHERE intent.record_type='action_intent'
-                AND intent.parent_id=job.record_id
-                AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
-                AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
-            )
-          )
-        )
-        -- A readback-only retry is observational recovery, not fresh public work.
-        -- Keep held recovery behind unrelated jobs in the same priority band.
-        ORDER BY job.priority ASC,
-          CASE
-            -- Any saved public-action intent means this job is reconciliation,
-            -- not fresh work. Do not depend on a single mutable reason string:
-            -- real incidents can retain their original reservation/readback reason.
-            WHEN EXISTS (
-              SELECT 1 FROM rusty_runtime_records AS intent
-              WHERE intent.record_type='action_intent'
-                AND intent.parent_id=job.record_id
-            ) THEN 1
-            WHEN json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery' THEN 1
-            WHEN json_extract(job.payload_json,'$.reason') IN (${recoverableReasonPlaceholders}) THEN 1
-            ELSE 0
-          END ASC,
-          COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,
-      ...RECOVERABLE_HELD_JOB_REASONS, bounded);
+      const result = await allAdmitted(
+        'heartbeat-open-jobs-read', ...RECOVERABLE_HELD_JOB_REASONS, bounded
+      );
       return result.map(parse);
     },
     async listOutstandingJobs(limit=500) {
