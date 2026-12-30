@@ -178,3 +178,28 @@ This is a design pattern for offline implementation and testing, not evidence th
 The source now has four distinct cost classes: exact-key operations, index-backed bounded candidate windows, parameter-bounded IN/JSON-array operations, and daily/history aggregates or residual-filter scans that are still unproven. The last class cannot be admitted by the current meter. A generic query allowlist cannot safely be filled from SQL text alone; each entry needs caller/parameter constraints, exact schema/index proof, and a fake-D1 boundary test.
 
 PR #1611 remains draft/open. No production D1 query, migration, Cloudflare API call, Worker deployment, synthetic heartbeat, or public Moltbook action was performed.
+
+
+## 2026-12-30T05:04:01.855Z UTC — index-definition correction and query-cost refinement
+
+A cross-check against the exact historical migration files 0001–0009 refined the previous risk classification:
+
+- `rusty_runtime_records` has the primary key `(record_type,record_id)`, plus partial/composite indexes for type/created ordering, parent/attempt history, day/bucket/state, pending notifications and retry cursors.
+- `rusty_usage_reservations` has day-leading indexes `(day_utc,bucket,status)` and `(day_utc,status)`, plus the partial pending/unknown created-time index.
+- `rusty_community_action_reservations` has `(day_utc,bucket,status)`, plus the partial pending/uncertain created-time index.
+- Migration 0008 defines `idx_rusty_runtime_notification_retry_cursor` with the exact partial predicate `record_type='notification_comment_page_cursor' AND json_extract(payload_json,'$.retry')=1`, ordered by `updated_at,record_id`. Therefore the pending-retry query at heartbeat-repository line 1697 is not automatically an unbounded residual-filter scan; it is a candidate for a finite index-backed LIMIT. It still needs an exact production EXPLAIN and a bound on the returned cursor count.
+- The day-ledger aggregates do have day-leading indexes. That proves an indexed day range is available, not a finite maximum number of rows in that range. Their cost remains unproven until the source query enforces a candidate ceiling or the number of reservations per day is independently hard-capped.
+- The community budget index starts with `day_utc,bucket,status`, which matches the daily bucket filter used by the community budget queries. However, released reservation rows are retained, so the daily public-action limit alone does not prove a ceiling on all historical reservation records for that day unless the reservation lifecycle also caps/reclaims released attempts safely.
+- The research composite gap remains: `idx_rusty_research_kind_created_id(kind,created_at DESC,id DESC)` and `idx_rusty_research_lane_created(lane,created_at DESC)` exist, but neither gives a single ordered range for the combined `kind=? AND lane=? ORDER BY created_at DESC,id DESC` shape. `idx_rusty_learning_observed(observed_at DESC)` also lacks the ID tie-breaker.
+
+This correction narrows the claims: an existing suitable index can make a query's LIMIT meaningful, but an index definition alone does not prove a hard row count if the range itself can grow without a source-enforced ceiling. No live EXPLAIN was run in this pass.
+
+### Next implementation candidates, ordered by safety leverage
+
+1. Add a bounded source window plus overflow sentinel to day-wide reservation aggregates. The query must use the day-leading index, read at most `MAX+1` candidate records, and return an explicit unsafe/overflow status rather than an incomplete total.
+2. Add strict maximum sizes for every caller-provided ID/JSON array before D1 prepare/bind; test that oversized input is refused before the underlying D1 method is called.
+3. Add the missing research composite indexes only if offline EXPLAIN shows they remove residual filtering/sorting and their storage/write overhead is acceptable. Keep those migrations separate from the Worker PR.
+4. Add exact EXPLAIN assertions for the notification retry cursor and every newly admitted query fingerprint.
+5. Do not treat the daily aggregate output row count, D1 result LIMIT, or a currently small production population as a maximum scan-cost proof.
+
+**Release remains blocked.** PR #1611 is still draft/open, and no production D1 or Cloudflare resource was accessed or changed.
