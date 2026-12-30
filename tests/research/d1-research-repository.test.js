@@ -429,6 +429,21 @@ test('research task claim uses admitted bindings before provider prepare', async
   assert.equal(prepared.length, 0,
     'invalid claim payload must be rejected before provider prepare');
 
+  const nulId = 'bad' + String.fromCharCode(0) + 'task';
+  await assert.rejects(
+    () => repository.claimResearchRecord(
+      nulId, '2026-12-30T16:40:00.000Z', {
+        id: nulId, kind: 'research-task', status: 'in_progress',
+        claimedAt: '2026-12-30T16:45:00.000Z',
+        claimExpiresAt: '2026-12-30T16:50:00.000Z',
+        claimToken: 'claim-nul'
+      }
+    ),
+    /bindings-not-admitted/u
+  );
+  assert.equal(prepared.length, 0,
+    'control-character task IDs must be rejected before provider prepare');
+
   const valid = {
     ...invalid, claimToken: 'claim-admission'
   };
