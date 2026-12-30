@@ -1,7 +1,7 @@
 # Rusty account-wide D1 daily governor — Phase 2 design checkpoint
 
 **Recorded:** 2026-12-30T01:20:00Z UTC  
-**Status:** design only; implementation blocked on metric reconciliation and safe reservation enforcement  
+**Status:** design only; implementation blocked on safe reservation enforcement and reporting-tail protection  
 **Scope:** separate follow-on PR. Do not fold into PR #1587.
 
 ## Goal
@@ -18,8 +18,9 @@ The existing release verifier has a separate operational working ceiling of 3,75
 - A read-only account audit on 2026-12-30 inventoried all 10 account D1 databases and all 30 Worker scripts. The complete binding/schedule inventory is recorded in [2026-12-30 D1 account-wide inventory and query review](../evidence/2026-12-30-d1-account-wide-inventory-and-query-review.md). The account has no Pages projects.
 - The live runtime meter sees only rusty-balls-v1-live (7d3e71bd-77c5-4840-9e72-f38686a900b6). Other Rusty bindings exist on non-scheduled isolated/candidate/retired Workers. Barry Onions has a scheduled D1-bound workload Worker; AI Commercial Factory has D1-bound Workers. They were only inventoried, not modified or queried. Their actual usage must be included in account-wide reconciliation.
 - The 2026-12-30 00:00–01:20 UTC database-level Insights snapshot reported 94,667 rows read, 1,161 written and 1,011 queries, all attributed to rusty-balls-v1-live; no other database appeared in the full 10-database result.
-- The 2026-12-29 full-day database-level Insights result reported 6,389,923 rows read, 1,917 written and 1,959 queries, above the published Free daily read allowance. The query-level Insights endpoint separately reported 12,018,040 rows read for its largest query fingerprint, so query-level and database-level totals do not reconcile. Do not combine or substitute these measures until their provider semantics are established.
-- The older 12-million-row action-owner recovery query is absent from the 30 December top-query sample after the deployed owner-first/bounded query change. This is encouraging partial-day evidence, not a full-day performance proof.
+- The 2026-12-29 full-day database-level Insights result reported 6,389,923 rows read, 1,917 written and 1,959 queries, above the published Free daily read allowance and consistent with the recorded D1 daily-read-exhaustion incident.
+- Cloudflare documents database-level Insights as using the same data as D1 billing, while query-level Insights are estimates from sampled per-statement data. The 12,018,040 rows-read figure for the old recovery query is a sampled query-performance estimate, not an alternative account-wide billing total. Do not add query-level estimates to database-level totals.
+- The older 12-million-estimated-row action-owner recovery query is absent from the 30 December top-query sample after the deployed owner-first/bounded query change. This is encouraging partial-day evidence, not a full-day performance proof.
 - Cloudflare's Free plan has 5,000,000 rows read and 100,000 rows written per UTC day; the user has confirmed that the account's "Standard" billing label means Free. Preserve the 3,750,000 / 75,000 working ceilings and the existing headroom policy.
 
 ## Required invariants
@@ -68,7 +69,7 @@ A/B reservations share the same ledger and account-wide ceiling. Profile split i
 
 The runtime only meters the production Worker-bound D1 database. The account audit now identifies all 10 D1 databases and their bindings across 30 Workers, but it does not provide an in-Worker authoritative counter for every possible D1 API caller. Pages projects are absent. The Barry scheduled Worker and AI Commercial Factory bindings are real account consumers; their activity must be counted in account-wide usage without modifying their workloads.
 
-The database-level Insights endpoint currently returns all databases with reported activity (limit 1,000, greater than the 10 databases in the account) and omits databases with no usage in the window. Its reporting delay is described as a few minutes after a batch, with no documented maximum. The query-level endpoint does not reconcile numerically with the database-level full-day total in the 29 December result. This ambiguity must be resolved before using either endpoint as a precise automated balance.
+The database-level Insights endpoint currently returns all databases with reported activity (limit 1,000, greater than the 10 databases in the account) and omits databases with no usage in the window. Cloudflare describes its reporting delay as a few minutes after a batch, with no documented maximum. Database-level Insights is the correct billing-aligned account-wide usage source; query-level Insights is only sampled diagnostic data and must not be used as the daily balance. The remaining uncertainty is the unreported tail of recently completed batches, not a conflict between these two metrics.
 
 Options to investigate before implementation:
 
@@ -76,7 +77,7 @@ Options to investigate before implementation:
 2. **Use account-wide database Insights as reconciliation, not a per-heartbeat dependency.** Establish its exact billing semantics, reporting delay and safe staleness policy. Do not add a per-heartbeat Cloudflare API call. Any once-daily or existing-process reconciliation must be proven to fit the no-extra-resource/no-extra-heartbeat constraints.
 3. **Keep a bounded safety headroom and fail closed when the starting balance is stale or ambiguous.** The 3.75m/75k working ceilings preserve 1.25m reads/25k writes within the account allowance. Do not treat an absent database result as proof that it will remain idle, and do not issue capacity from a partial or unreconciled snapshot.
 
-The 29 December database-level result above 5 million and the query/database endpoint mismatch mean a precise account-wide starting balance is not yet proven. No additional non-Rusty quota allocation is invented; actual activity from every database counts.
+The 29 December database-level result above 5 million confirms the need for enforcement before further D1 work begins. The remaining unresolved governor design issue is how to protect against the unbounded reporting tail while accounting for concurrent/failed Workflow steps and the governor's own D1 cost. No additional non-Rusty quota allocation is invented; actual activity from every database counts.
 
 ## UTC rollover and interrupted steps
 
@@ -106,4 +107,4 @@ The 29 December database-level result above 5 million and the query/database end
 
 ## Decision
 
-**Do not implement or deploy the Phase 2 governor yet.** Phase 1 metering and the bounded recovery-query change are deployed. The account inventory is now complete for the 10 D1 databases, 30 Worker scripts and Pages projects, but precise account-wide usage remains unresolved: the 29 December database-level total exceeded the Free daily read allowance and query-level Insights did not reconcile with it. Continue offline reservation design and metric reconciliation. No production D1 schema or Worker change is authorised by this design checkpoint.
+**Do not implement or deploy the Phase 2 governor yet.** Phase 1 metering and the bounded recovery-query change are deployed. The account inventory is now complete for the 10 D1 databases, 30 Worker scripts and Pages projects. Database-level Insights provides the billing-aligned total; query-level insights are sampled diagnostics only. The 29 December account total exceeded the Free daily read allowance. Continue offline reservation design and protection against the unbounded reporting tail. No production D1 schema or Worker change is authorised by this design checkpoint.
