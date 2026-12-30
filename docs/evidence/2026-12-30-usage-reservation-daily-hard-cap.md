@@ -25,3 +25,15 @@ The 1,000-row ceiling is above the planned workload (179 AI calls plus up to 144
 ## Expected bound
 
 At most 1,000 usage reservation rows per UTC day × at most 3 chain entries = 3,000 `json_each` rows per daily aggregate. The one-time initialisation reads at most 1,001 existing reservation IDs. The counter is monotonic, so failed/released attempts still consume the ceiling.
+
+
+## Post-change evidence — 2026-12-30T05:36:11Z UTC
+
+- Added a monotonic `usage_reservation_daily_count` row in the existing `rusty_runtime_records` table; no migration is required.
+- First use for a UTC day counts at most 1,001 existing reservation IDs using `idx_rusty_usage_day_status`; 1,001 is retained as the overflow value, so pre-existing over-cap history fails closed.
+- A two-statement D1 batch initialises the counter if absent and atomically increments it only while the count is below 1,000. The reservation INSERT and its JSON aggregate are not reached if the counter cannot advance.
+- Counter is never decremented on settle/release. This bounds every usage reservation row, including failed/released history, at 1,000 per day.
+- `reserveUsage()` now rejects resource chains deeper than three before incrementing the counter.
+- Added offline tests for 999 existing released rows plus one final permitted reservation, denial after the 1,000th row, 1,001-row pre-existing overflow, and over-deep chain rejection.
+- Source commit: `8d35d1a805250ab71cdc00dfca50397c739d1506`; test commit: `eafab1a35f8f3d495b9c26fc19ff26a42790e715`; limit-constant cleanup: `612aac173f2c1f038dcaad3b6748e4c73cbe6cbf`.
+- CI and the exact query-plan result are pending. This is candidate-only. No live D1 operation, migration, Cloudflare call, Workflow trigger or public Moltbook action occurred.
