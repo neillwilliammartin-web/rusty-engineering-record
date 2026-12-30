@@ -5291,3 +5291,57 @@ test('due-job selector query variants reject invalid bindings before provider pr
   assert.equal(providerPrepareCalls, 3,
     'all three valid due-job selector shapes should prepare exactly once');
 });
+
+
+test('usage reservation insert catalogue admits bounded chain and guard variants only', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const day = '2026-12-30';
+  const at = day + 'T19:23:00.000Z';
+  const makeValues = (depth, legacy, shared) => {
+    const chain = shared
+      ? ['ordinaryComments', 'commentReplyAttempts', 'commentReplyAttempts'].slice(0, depth)
+      : Array.from({ length: depth }, (_, index) => `bucket${index + 1}`);
+    if (shared && depth === 1) chain[0] = 'commentReplyAttempts';
+    if (shared && depth === 2) chain[1] = 'commentReplyAttempts';
+    const capArgs = chain.flatMap((name, index) => [name, 100 - index * 10]);
+    return [
+      'usage-test-' + depth + '-' + Number(legacy) + '-' + Number(shared),
+      chain[0], JSON.stringify(chain), 2, 'job-test', day, at, at,
+      ...capArgs, day, ...(legacy ? [day] : []), 2,
+      ...(shared ? [day, day, day, day, 2, 50] : [])
+    ];
+  };
+
+  for (let depth = 1; depth <= 3; depth += 1) {
+    for (const legacy of [false, true]) {
+      for (const shared of [false, true]) {
+        const queryId = `heartbeat-usage-reservation-insert-${depth}-${Number(legacy)}-${Number(shared)}`;
+        const values = makeValues(depth, legacy, shared);
+        await metered.prepareAdmitted(queryId, ...values).run();
+      }
+    }
+  }
+  assert.equal(providerPrepareCalls, 12,
+    'all twelve bounded usage reservation insert variants should prepare exactly once');
+
+  const invalid = makeValues(2, false, true);
+  invalid[2] = JSON.stringify({ not: 'a chain' });
+  assert.throws(
+    () => metered.prepareAdmitted('heartbeat-usage-reservation-insert-2-0-1', ...invalid),
+    /d1-query-bindings-not-admitted:heartbeat-usage-reservation-insert-2-0-1/u
+  );
+  assert.equal(providerPrepareCalls, 12,
+    'an invalid usage chain must be rejected before provider prepare');
+});
