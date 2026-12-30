@@ -1728,11 +1728,9 @@ export function buildHeartbeatReport({
       resolution: cleanLine(resolutionState(event))
     }));
   const heldPublicActions = [...new Map(actionEvents
-    .filter(event => isPublicActionEvent(event) && (
-      (['public-action-held', 'public-action-readback-updated'].includes(event.type) &&
-        !isPubliclyVisibleAction(event)) ||
-      (requiresPublicVerification(event) && !verificationConfirmed(event))
-    ))
+    .filter(event => isPublicActionEvent(event) &&
+      ['public-action-held', 'public-action-readback-updated'].includes(event.type) &&
+      !isPubliclyVisibleAction(event))
     .map(event => [publicActionKey(event) ?? 'event:' + String(event.id), event])).values()]
     .map(event => ({
       at: event.at,
