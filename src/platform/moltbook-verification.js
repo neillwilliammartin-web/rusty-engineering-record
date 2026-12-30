@@ -3214,7 +3214,7 @@ function findStructuredSolverPayload(value, depth = 0) {
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL, fallbackModel = FALLBACK_CHALLENGE_SOLVER_MODEL, providerModel = null, fallbackAttempted = false, firstPassOnly = false } = {}) {
+export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_SOLVER_MODEL, fallbackModel = FALLBACK_CHALLENGE_SOLVER_MODEL, providerModel = null, fallbackAttempted = false, firstPassOnly = false, allowProviderFallback = true } = {}) {
   return async (challengeText, { pass = 1, previousFailures = [], repairAttempt = 0 } = {}) => {
     const independent = pass % 2 === 1
       ? 'Independent parse A: find each full source number phrase and operation cue; prove two distinct operands.'
@@ -3306,9 +3306,12 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     // independent model rather than the same model repeating itself.
     const parseB = pass % 2 === 0;
     const correctionPass = repairAttempt > 0 || pass >= 3;
-    let activeModel = providerModel || (correctionPass
-      ? (parseB ? model : fallbackModel)
-      : (parseB ? fallbackModel : model));
+    // Keep the original provider assigned to each independent parse when
+    // retrying/correcting it. Switching providers here can make both final
+    // interpretations come from the same model (A: Gemma -> GLM while B: GLM).
+    // A/B must remain independent; correction changes the prompt, not the
+    // provider identity.
+    let activeModel = providerModel || (parseB ? fallbackModel : model);
     const alternateModel = activeModel === model ? fallbackModel : model;
     let usedFallback = fallbackAttempted;
     let r;
@@ -3319,7 +3322,8 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       // Provider/network failures may use one separately-accounted fallback.
       // Never spend a second reservation when the actual problem is our own
       // daily budget or quota lock.
-      if (firstPassOnly || usedFallback || /budget|quota|reservation/iu.test(failureCode)) throw error;
+      if (firstPassOnly || !allowProviderFallback || usedFallback ||
+          /budget|quota|reservation/iu.test(failureCode)) throw error;
       activeModel = alternateModel;
       usedFallback = true;
       r = await ai.run(activeModel, solverInput(activeModel));
@@ -3380,13 +3384,14 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
     const finishReason = safeText(r?.finish_reason ?? r?.choices?.[0]?.finish_reason ?? r?.stop_reason, 40);
     const parsedIncomplete = !parsed || !Number.isFinite(parsed.confidence) ||
       !hasUsableOperator || !hasUsableConfidence || !hasGroundedEvidence;
-    if (!firstPassOnly && !usedFallback &&
+    if (!firstPassOnly && allowProviderFallback && !usedFallback &&
         (modelReturnedError || parsedIncomplete || ['length', 'max_tokens', 'max_output_tokens'].includes(finishReason))) {
       // Truncated JSON, malformed operands, missing confidence or ungrounded
       // evidence get one independent, separately-accounted fallback parse.
       // Well-formed but semantically ambiguous challenges remain fail-closed.
       const fallbackSolver = createWorkersAiChallengeSolver(ai, {
-        model, fallbackModel, providerModel: alternateModel, fallbackAttempted: true, firstPassOnly
+        model, fallbackModel, providerModel: alternateModel, fallbackAttempted: true,
+        firstPassOnly, allowProviderFallback
       });
       return fallbackSolver(challengeText, { pass, previousFailures, repairAttempt });
     }
