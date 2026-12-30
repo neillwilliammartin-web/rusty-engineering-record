@@ -9,8 +9,10 @@ export const D1_DAILY_GOVERNOR_LIMITS = Object.freeze({
   naturalSlotsPerDay: 48,
   maxHeartbeatRowsRead: 2_000_000,
   maxHeartbeatRowsWritten: 20_000,
-  maxSingleStepRowsRead: 2_400_000,
-  maxSingleStepRowsWritten: 30_000,
+  maxSingleStepRowsRead: 1_800_000,
+  maxSingleStepRowsWritten: 20_000,
+  maxHeartbeatExecutionRowsRead: 2_400_000,
+  maxHeartbeatExecutionRowsWritten: 30_000,
   maxWorkUnitRowsRead: 250_000,
   maxWorkUnitRowsWritten: 5_000,
   providerGuardRowsReadReserve: 500_000,
@@ -310,18 +312,38 @@ export function evaluateD1StepBudget({
   const currentWorkRead = Math.max(0, usageSnapshot.rowsRead - preflightUsage.rowsRead);
   const currentWorkWrite = Math.max(0, usageSnapshot.rowsWritten - preflightUsage.rowsWritten);
   const finalizationTailRead = ['initialization', 'work-unit'].includes(stepClass)
-    ? D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead : 0;
+    ? D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead
+    : stepClass === 'finalization' ? D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve : 0;
   const finalizationTailWrite = ['initialization', 'work-unit'].includes(stepClass)
-    ? D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten : 0;
-  const projectedRowsRead = reservation.estimatedRowsRead + currentWorkRead +
-    bound.rowsRead + finalizationTailRead;
-  const projectedRowsWritten = reservation.estimatedRowsWritten + currentWorkWrite +
-    bound.rowsWritten + finalizationTailWrite;
+    ? D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten
+    : stepClass === 'finalization' ? D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve : 0;
+  const projectedHeartbeatRowsRead = currentWorkRead + bound.rowsRead + finalizationTailRead;
+  const projectedHeartbeatRowsWritten = currentWorkWrite + bound.rowsWritten + finalizationTailWrite;
+  const projectedRowsRead = reservation.estimatedRowsRead + projectedHeartbeatRowsRead;
+  const projectedRowsWritten = reservation.estimatedRowsWritten + projectedHeartbeatRowsWritten;
   const safeRowsRead = D1_DAILY_GOVERNOR_LIMITS.providerRowsRead -
     D1_DAILY_GOVERNOR_LIMITS.providerGuardRowsReadReserve;
   const safeRowsWritten = D1_DAILY_GOVERNOR_LIMITS.providerRowsWritten -
     D1_DAILY_GOVERNOR_LIMITS.providerGuardRowsWrittenReserve;
 
+  if (projectedHeartbeatRowsRead > D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsRead) {
+    return Object.freeze({
+      allowed: false,
+      reason: 'd1-governor-heartbeat-read-budget-exhausted',
+      projectedHeartbeatRowsRead,
+      maxHeartbeatExecutionRowsRead: D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsRead,
+      stepClass
+    });
+  }
+  if (projectedHeartbeatRowsWritten > D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsWritten) {
+    return Object.freeze({
+      allowed: false,
+      reason: 'd1-governor-heartbeat-write-budget-exhausted',
+      projectedHeartbeatRowsWritten,
+      maxHeartbeatExecutionRowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsWritten,
+      stepClass
+    });
+  }
   if (projectedRowsRead > safeRowsRead) {
     return Object.freeze({
       allowed: false,
