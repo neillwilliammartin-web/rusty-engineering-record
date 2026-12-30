@@ -850,7 +850,7 @@ export function buildHeartbeatReport({
         : event.type === 'public-action-held' || visible ? 'public-action-held' : 'public-action-attempted',
       description: visible
         ? 'Public ' + event.details.actionKind + ' action ' + event.details.actionId +
-          ' is publicly visible; green-badge metadata is not confirmed.'
+          ' is publicly visible but lacks the required green Verified badge; it remains quarantined.'
         : 'Public ' + event.details.actionKind + ' action ' + event.details.actionId +
           ' has no exact public listing; publication is not confirmed.',
       details: {
@@ -1116,10 +1116,10 @@ export function buildHeartbeatReport({
     commentActionsNotVisible: countUniqueActionGroups(actionEvents, group =>
       group.some(event => isCommentAction(event) && definitivelyNotVisible(event)) &&
       !group.some(event => isCommentAction(event) && isPubliclyVisibleAction(event))),
-    // Count badge-unverified attempts independently of public visibility.
-    // A visible comment may be published while its optional badge remains absent.
+    // Every attempted comment requires exact rendered green-badge proof,
+    // regardless of whether Moltbook required a challenge for that action.
     commentActionsNotVerified: countUniqueActionGroups(actionEvents, group =>
-      group.some(event => isCommentAction(event) && notVerified(event)) &&
+      group.some(event => isCommentAction(event) && attempted(event)) &&
       !group.some(event => isCommentAction(event) && verificationConfirmed(event))),
     verificationChallengeFailures: countUniqueActions(actionEvents, (event) =>
       !isPubliclyVisibleAction(event) && event.details?.verificationRequired === true &&
