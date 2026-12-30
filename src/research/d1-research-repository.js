@@ -750,7 +750,40 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       let cached = recordCache.get(key);
       if (!cached || (!cached.complete && cached.limit < bounded)) {
         const fetchLimit = Math.max(bounded, cached?.limit ?? 0);
-        const rows = await all('SELECT payload_json FROM rusty_research_records' + where + ' ORDER BY created_at DESC, id DESC LIMIT ?', ...values, fetchLimit);
+        let rows;
+        if (kind && lane) {
+          // The deployed kind/created index bounds the source scan. The
+          // lane predicate is applied only inside this finite window; if the
+          // source kind itself exceeds the ceiling, fail closed rather than
+          // silently omit older matching lane records.
+          const candidateLimit = 2001;
+          const windowRows = await all(
+            `WITH candidate_window AS MATERIALIZED (
+               SELECT id,lane,created_at,payload_json
+               FROM rusty_research_records INDEXED BY idx_rusty_research_kind_created_id
+               WHERE kind=?
+               ORDER BY created_at DESC,id DESC
+               LIMIT ${candidateLimit}
+             ),
+             candidate_count AS (
+               SELECT COUNT(*) AS total FROM candidate_window
+             )
+             SELECT candidate_count.total AS candidate_count,
+               candidate_window.payload_json
+             FROM candidate_count
+             LEFT JOIN candidate_window ON candidate_window.lane=?
+             ORDER BY candidate_window.created_at DESC,candidate_window.id DESC
+             LIMIT ?`,
+            kind, lane, fetchLimit
+          );
+          const candidateCount = Number(windowRows[0]?.candidate_count ?? 0);
+          if (candidateCount > candidateLimit - 1) {
+            throw new RangeError('research-record-kind-history-overflow');
+          }
+          rows = windowRows.filter(row => typeof row.payload_json === 'string');
+        } else {
+          rows = await all('SELECT payload_json FROM rusty_research_records' + where + ' ORDER BY created_at DESC, id DESC LIMIT ?', ...values, fetchLimit);
+        }
         const records = rows.map(decode);
         cached = {
         records, limit: fetchLimit, complete: records.length < fetchLimit,
