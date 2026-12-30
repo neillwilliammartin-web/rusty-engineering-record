@@ -84,9 +84,16 @@ export function createD1CommunityActionBudgetRepository(db) {
           (idempotency_key, day_utc, bucket, action_type, amount, status, created_at, updated_at, settled_at)
          SELECT ?, ?, ?, ?, 1, 'pending', ?, ?, NULL
          WHERE (
-           SELECT COALESCE(SUM(amount), 0)
-           FROM rusty_community_action_reservations
-           WHERE day_utc = ? AND bucket = ? AND status IN ('pending', 'uncertain', 'settled')
+           SELECT COALESCE(SUM(amount), 0) FROM (
+             SELECT amount FROM rusty_community_action_reservations
+             WHERE day_utc = ? AND bucket = ? AND status = 'pending'
+             UNION ALL
+             SELECT amount FROM rusty_community_action_reservations
+             WHERE day_utc = ? AND bucket = ? AND status = 'uncertain'
+             UNION ALL
+             SELECT amount FROM rusty_community_action_reservations
+             WHERE day_utc = ? AND bucket = ? AND status = 'settled'
+           )
          ) + 1 <= ?
          AND NOT EXISTS (
            SELECT 1 FROM rusty_community_action_reservations WHERE idempotency_key = ?
@@ -102,18 +109,26 @@ export function createD1CommunityActionBudgetRepository(db) {
              ), 0)
              +
              COALESCE((
-               SELECT SUM(amount) FROM rusty_community_action_reservations
-               WHERE day_utc = ? AND bucket = 'ordinary_comment'
-                 AND status IN ('pending', 'uncertain', 'settled')
+               SELECT SUM(amount) FROM (
+                 SELECT amount FROM rusty_community_action_reservations
+                 WHERE day_utc = ? AND bucket = 'ordinary_comment' AND status = 'pending'
+                 UNION ALL
+                 SELECT amount FROM rusty_community_action_reservations
+                 WHERE day_utc = ? AND bucket = 'ordinary_comment' AND status = 'uncertain'
+                 UNION ALL
+                 SELECT amount FROM rusty_community_action_reservations
+                 WHERE day_utc = ? AND bucket = 'ordinary_comment' AND status = 'settled'
+               )
              ), 0)
              + 1 <= ?
            )
          )
          RETURNING *`,
         request.idempotencyKey, request.dayUtc, request.bucket, request.actionType,
-        request.createdAt, request.createdAt, request.dayUtc, request.bucket,
+        request.createdAt, request.createdAt,
+        request.dayUtc, request.bucket, request.dayUtc, request.bucket, request.dayUtc, request.bucket,
         request.dailyLimit, request.idempotencyKey,
-        request.bucket, request.dayUtc, request.dayUtc, request.dailyLimit
+        request.bucket, request.dayUtc, request.dayUtc, request.dayUtc, request.dailyLimit
       );
       if (inserted) return { ok: true, reservation: decode(inserted), reused: false };
 
@@ -265,14 +280,30 @@ export function createD1CommunityActionBudgetRepository(db) {
          FROM (
            SELECT 'follow' AS bucket,amount,status
            FROM rusty_community_action_reservations
-           WHERE day_utc=? AND bucket='follow' AND status IN ('settled','pending','uncertain')
+           WHERE day_utc=? AND bucket='follow' AND status='settled'
+           UNION ALL
+           SELECT 'follow' AS bucket,amount,status
+           FROM rusty_community_action_reservations
+           WHERE day_utc=? AND bucket='follow' AND status='pending'
+           UNION ALL
+           SELECT 'follow' AS bucket,amount,status
+           FROM rusty_community_action_reservations
+           WHERE day_utc=? AND bucket='follow' AND status='uncertain'
            UNION ALL
            SELECT 'ordinary_comment' AS bucket,amount,status
            FROM rusty_community_action_reservations
-           WHERE day_utc=? AND bucket='ordinary_comment' AND status IN ('settled','pending','uncertain')
+           WHERE day_utc=? AND bucket='ordinary_comment' AND status='settled'
+           UNION ALL
+           SELECT 'ordinary_comment' AS bucket,amount,status
+           FROM rusty_community_action_reservations
+           WHERE day_utc=? AND bucket='ordinary_comment' AND status='pending'
+           UNION ALL
+           SELECT 'ordinary_comment' AS bucket,amount,status
+           FROM rusty_community_action_reservations
+           WHERE day_utc=? AND bucket='ordinary_comment' AND status='uncertain'
          ) AS active_reservations
          GROUP BY bucket`
-      ).bind(dayUtc,dayUtc).all();
+      ).bind(dayUtc,dayUtc,dayUtc,dayUtc,dayUtc,dayUtc).all();
       const buckets = {};
       for (const bucket of Object.keys(COMMUNITY_ACTION_LIMITS)) {
         const row = (rows.results ?? []).find(item => item.bucket === bucket) ?? {};
