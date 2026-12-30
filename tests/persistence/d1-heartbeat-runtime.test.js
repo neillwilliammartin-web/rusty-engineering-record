@@ -2630,7 +2630,7 @@ test('a notification reply without exact public thread listing stays held and is
 
 test('uncertain community reply is rechecked after restart without a second public submission', async () => {
   const db = createD1();
-  const clock = createFakeClock('2026-12-08T23:45:00.000Z');
+  const clock = createFakeClock('2026-12-08T23:40:00.000Z');
   const platform = createFakePlatform();
   let submissions = 0;
   let reads = 0;
@@ -2681,7 +2681,7 @@ test('uncertain community reply is rechecked after restart without a second publ
   assert.equal(submissions, 1);
   assert.equal(reads, 1);
 
-  clock.advanceBy(16 * 60_000);
+  clock.advanceBy(26 * 60_000);
   visible = true;
   const restartedRuntime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform, communityActions });
   const recovered = await restartedRuntime.run({ runId: 'uncertain-reply-after-restart', leaseMs: 60_000 });
