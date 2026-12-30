@@ -505,8 +505,10 @@ function hasCompleteRenderedPublicProof(details, actionKind) {
     const exactCommentId = typeof details.remoteId === 'string' &&
       /^[A-Za-z0-9_-]{1,128}$/u.test(details.remoteId) &&
       badge.commentId === details.remoteId;
-    return listed && exactCommentId &&
-      RENDERED_COMMENT_READBACK_SOURCES.has(details.readbackSource);
+    const exactRenderedCard = exactCommentId &&
+      RENDERED_COMMENT_READBACK_SOURCES.has(details.readbackSource ?? badge.source);
+    return exactRenderedCard || (listed && exactCommentId &&
+      RENDERED_COMMENT_READBACK_SOURCES.has(details.readbackSource));
   }
   return false;
 }
@@ -1727,9 +1729,8 @@ export function buildHeartbeatReport({
     }));
   const heldPublicActions = [...new Map(actionEvents
     .filter(event => isPublicActionEvent(event) &&
-      ((!isPubliclyVisibleAction(event) &&
-        ['public-action-held', 'public-action-readback-updated'].includes(event.type)) ||
-        (requiresPublicVerification(event) && !verificationConfirmed(event))))
+      ['public-action-held', 'public-action-readback-updated'].includes(event.type) &&
+      !isPubliclyVisibleAction(event))
     .map(event => [publicActionKey(event) ?? 'event:' + String(event.id), event])).values()]
     .map(event => ({
       at: event.at,
