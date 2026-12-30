@@ -1,3 +1,10 @@
+## 2026-12-30T13:37:34.440Z UTC — current-head D1 catalogue boundary rechecked
+
+- Re-read the current PR #1611 source at head `59e21a3dd2b7353217e383111b46d8d469ff6682`; the provider wrapper still invokes `db.prepare(sql)` before any admission check. `.raw()`, `.exec()` and `.withSession()` are denied, but `.all()`, `.run()`, native `.first()` and `.batch()` remain post-execution metered and are not universally admitted.
+- Recounted current standard-path prepare sites: Worker preflight 1, heartbeat repository 9, daily governor 4, community budget repository 6, research repository 6, plus the single provider call inside the usage-meter wrapper. Helper functions accept dynamic SQL strings, so source-site count is not a complete template count.
+- Added `docs/evidence/2026-12-30-d1-query-catalogue-current-head-checkpoint.md` (created in commit `aae78874ec526cb8232fd65fa1200d3fa11cf624`) with current file blob SHAs and the safe default-deny migration sequence.
+- This documentation does not close the release blocker. Do not flip to default-deny until all production callsites and deployed diagnostic entrypoints are converted and tested. No production calls/actions.
+
 ## 2026-12-30T13:33:13.249Z UTC — unsupported D1 execution surfaces denied before provider
 
 - Narrow source fix on PR #1611: `raw()`, `exec()` and `withSession()` now fail closed before provider invocation, because the 91-module source inventory found no application caller for these surfaces and they had no admission policy.
