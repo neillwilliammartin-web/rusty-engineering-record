@@ -772,6 +772,18 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
         validTimestamp(values[2]) && validRuntimeRecordId(values[3]) },
     { id: 'heartbeat-usage-reservation-mark-unknown-write', sql: HEARTBEAT_USAGE_RESERVATION_MARK_UNKNOWN_SQL,
       validateBindings: values => values.length === 2 && validTimestamp(values[0]) && validRuntimeRecordId(values[1]) },
+    { id: 'heartbeat-budget-snapshots-read', sql: HEARTBEAT_BUDGET_SNAPSHOTS_READ_SQL,
+      validateBindings: values => values.length === 2 && validUtcDay(values[0]) && values[1] === values[0] },
+    { id: 'heartbeat-budget-snapshots-no-legacy-read', sql: HEARTBEAT_BUDGET_SNAPSHOTS_NO_LEGACY_READ_SQL,
+      validateBindings: values => values.length === 1 && validUtcDay(values[0]) },
+    { id: 'heartbeat-budget-snapshot-read', sql: HEARTBEAT_BUDGET_SNAPSHOT_READ_SQL,
+      validateBindings: values => values.length === 3 && validUtcDay(values[0]) &&
+        typeof values[1] === 'string' && /^[a-z][A-Za-z0-9]{0,63}$/u.test(values[1]) && values[2] === values[0] },
+    { id: 'heartbeat-budget-snapshot-no-legacy-read', sql: HEARTBEAT_BUDGET_SNAPSHOT_NO_LEGACY_READ_SQL,
+      validateBindings: values => values.length === 2 && validUtcDay(values[0]) &&
+        typeof values[1] === 'string' && /^[a-z][A-Za-z0-9]{0,63}$/u.test(values[1]) },
+    { id: 'heartbeat-ai-usage-report-read', sql: HEARTBEAT_AI_USAGE_REPORT_READ_SQL,
+      validateBindings: values => values.length === 1 && validUtcDay(values[0]) },
     { id: 'heartbeat-post-slots-by-day-read', sql: HEARTBEAT_POST_SLOTS_BY_DAY_READ_SQL,
       validateBindings: values => values.length === 1 && validUtcDay(values[0]) },
     { id: 'heartbeat-pending-notifications-read', sql: HEARTBEAT_PENDING_NOTIFICATIONS_READ_SQL,
@@ -2925,36 +2937,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const timestamp = iso(at ?? now(), 'now');
       const day = timestamp.slice(0, 10);
       await assertDailyUsageReservationWindow(day);
-      const legacyCommunityRows = limits.aiCommunityWriting
-        ? `UNION ALL
-          SELECT 'aiCommunityWriting' AS bucket,status,
-            SUM(CASE WHEN status='settled' THEN actual
-              WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END) AS amount,
-            SUM(CASE WHEN status='settled' AND usage_source='measured' THEN actual ELSE 0 END) AS publicly_visible,
-            SUM(CASE WHEN status='settled' AND COALESCE(usage_source,'') NOT IN ('measured','estimated')
-              THEN actual ELSE 0 END) AS unverified
-          FROM rusty_usage_reservations r
-          WHERE day_utc=? AND bucket IN (
-            'aiCommunityComments','aiCommunityCommentRepairs',
-            'aiConversationReturns','aiInitialDiscussionComments'
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM json_each(r.chain_json) WHERE value='aiCommunityWriting'
-          )
-          GROUP BY status`
-        : '';
-      const rowsForDay = await all(`SELECT bucket,status,SUM(amount) AS amount,
-        SUM(publicly_visible) AS publiclyVisible,SUM(unverified) AS unverified FROM (
-        SELECT json_each.value AS bucket,status,
-          CASE WHEN status='settled' THEN actual
-            WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END AS amount,
-          CASE WHEN status='settled' AND usage_source='measured' THEN actual ELSE 0 END AS publicly_visible,
-          CASE WHEN status='settled' AND COALESCE(usage_source,'') NOT IN ('measured','estimated')
-            THEN actual ELSE 0 END AS unverified
-        FROM rusty_usage_reservations,json_each(chain_json)
-        WHERE day_utc=?
-        ${legacyCommunityRows}
-      ) GROUP BY bucket,status`, ...(limits.aiCommunityWriting ? [day,day] : [day]));
+      const rowsForDay = limits.aiCommunityWriting
+        ? await allAdmitted('heartbeat-budget-snapshots-read', day, day)
+        : await allAdmitted('heartbeat-budget-snapshots-no-legacy-read', day);
       // Aggregate the grouped D1 rows once. The previous bucket-by-row nested
       // loop repeated the same scan for every budget bucket on each heartbeat.
       const totalsByBucket = new Map();
@@ -2994,27 +2979,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if(!Object.hasOwn(limits,bucket)) throw new TypeError(`unknown resource bucket: ${bucket}`);
       const timestamp=iso(at??now(),'now'),day=timestamp.slice(0,10),limit=limits[bucket];
       await assertDailyUsageReservationWindow(day);
-      const legacyCommunityRows = bucket === 'aiCommunityWriting'
-        ? `UNION ALL
-          SELECT status,SUM(CASE WHEN status='settled' THEN actual
-            WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END) AS amount
-          FROM rusty_usage_reservations r
-          WHERE day_utc=? AND bucket IN (
-            'aiCommunityComments','aiCommunityCommentRepairs',
-            'aiConversationReturns','aiInitialDiscussionComments'
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM json_each(r.chain_json) WHERE value='aiCommunityWriting'
-          )
-          GROUP BY status`
-        : '';
-      const rowsForDay = await all(`SELECT status,SUM(amount) AS amount FROM (
-        SELECT status,CASE WHEN status='settled' THEN actual
-          WHEN status IN ('pending','unknown') THEN estimate ELSE 0 END AS amount
-        FROM rusty_usage_reservations,json_each(chain_json)
-        WHERE day_utc=? AND json_each.value=?
-        ${legacyCommunityRows}
-      ) GROUP BY status`, ...(bucket === 'aiCommunityWriting' ? [day,bucket,day] : [day,bucket]));
+      const rowsForDay = bucket === 'aiCommunityWriting'
+        ? await allAdmitted('heartbeat-budget-snapshot-read', day, bucket, day)
+        : await allAdmitted('heartbeat-budget-snapshot-no-legacy-read', day, bucket);
       const totals={used:0,pending:0,uncertain:0};
       for(const row of rowsForDay) {
         if(row.status==='settled') totals.used+=row.amount??0;
@@ -3051,16 +3018,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           END
         ELSE 'other'
       END`;
-      const rows=await all(`SELECT ${purposeSql} AS purpose,status,usage_source,COUNT(*) AS calls,
-        SUM(CASE WHEN status='settled' THEN COALESCE(actual,0) ELSE 0 END) AS used,
-        SUM(CASE WHEN status='settled' AND usage_source='measured' THEN COALESCE(actual,0) ELSE 0 END) AS measured,
-        SUM(CASE WHEN status='settled' AND usage_source='estimated' THEN COALESCE(actual,0) ELSE 0 END) AS estimated,
-        SUM(CASE WHEN status='settled' AND COALESCE(usage_source,'') NOT IN ('measured','estimated') THEN COALESCE(actual,0) ELSE 0 END) AS unverified,
-        SUM(CASE WHEN status='pending' THEN COALESCE(estimate,0) ELSE 0 END) AS pending,
-        SUM(CASE WHEN status='unknown' THEN COALESCE(estimate,0) ELSE 0 END) AS uncertain
-        FROM rusty_usage_reservations
-        WHERE day_utc=? AND EXISTS (SELECT 1 FROM json_each(chain_json) AS parent WHERE parent.value='aiNeurons')
-        GROUP BY purpose,status,usage_source ORDER BY MIN(created_at) ASC`,day);
+      const rows=await allAdmitted('heartbeat-ai-usage-report-read',day);
       const totals={calls:0,used:0,measured:0,estimated:0,unverified:0,pending:0,uncertain:0};
       const purposes={};
       for(const row of rows) {
