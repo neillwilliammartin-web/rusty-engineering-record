@@ -190,22 +190,33 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
     checkedSnapshot.accountWideRowsRead,
     state.primaryRowsRead + pendingRead + checkedSnapshot.otherDbRowsRead +
       unmeteredPrimaryRead + pollerRead
-  ) + state.preflightRowsReadReserve;
+  );
   const estimatedWrite = Math.max(
     checkedSnapshot.accountWideRowsWritten,
     state.primaryRowsWritten + pendingWrite + checkedSnapshot.otherDbRowsWritten +
       unmeteredPrimaryWrite + pollerWrite
-  ) + D1_DAILY_GOVERNOR_LIMITS.preflightRowsWrittenReserve;
+  );
   const remainingRead = D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - estimatedRead;
   const remainingWrite = D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten - estimatedWrite;
   const remainingSlots = D1_DAILY_GOVERNOR_LIMITS.naturalSlotsPerDay - slotIndex;
-  // Reserve a conservative maximum heartbeat allowance, not an average slot
-  // share. A single historical recovery window consumed over 1.6m rows read.
-  // Releasing unused reservation at settlement lets normal low-cost heartbeats
-  // continue while preventing overlapping worst-case runs from double-spending.
-  const reservedRowsRead = D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatRowsRead;
-  const reservedRowsWritten = D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatRowsWritten;
-  if (remainingRead < reservedRowsRead || remainingWrite < reservedRowsWritten) {
+  // Pace the remaining working allowance evenly over the remaining natural
+  // slots, with a bounded burst ceiling. The reservation includes preflight,
+  // work, finalization and settlement so no slot can spend tomorrow's budget.
+  const reservedRowsRead = Math.min(
+    Math.floor(Math.max(0, remainingRead) / remainingSlots),
+    D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat
+  );
+  const reservedRowsWritten = Math.min(
+    Math.floor(Math.max(0, remainingWrite) / remainingSlots),
+    D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat
+  );
+  const minimumRowsRead = D1_DAILY_GOVERNOR_LIMITS.preflightRowsReadReserve +
+    D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve +
+    D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsRead;
+  const minimumRowsWritten = D1_DAILY_GOVERNOR_LIMITS.preflightRowsWrittenReserve +
+    D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve +
+    D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsWritten;
+  if (reservedRowsRead < minimumRowsRead || reservedRowsWritten < minimumRowsWritten) {
     return Object.freeze({
       allowed: false,
       reason: 'daily-working-budget-exhausted',
@@ -346,7 +357,8 @@ export function evaluateD1StepBudget({
     D1_DAILY_GOVERNOR_LIMITS.providerRowsWritten - D1_DAILY_GOVERNOR_LIMITS.providerGuardRowsWrittenReserve
   );
 
-  if (projectedHeartbeatRowsRead > D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsRead) {
+  if (projectedHeartbeatRowsRead > reservation.reservedRowsRead ||
+      projectedHeartbeatRowsRead > D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsRead) {
     return Object.freeze({
       allowed: false,
       reason: 'd1-governor-heartbeat-read-budget-exhausted',
@@ -355,7 +367,8 @@ export function evaluateD1StepBudget({
       stepClass
     });
   }
-  if (projectedHeartbeatRowsWritten > D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsWritten) {
+  if (projectedHeartbeatRowsWritten > reservation.reservedRowsWritten ||
+      projectedHeartbeatRowsWritten > D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsWritten) {
     return Object.freeze({
       allowed: false,
       reason: 'd1-governor-heartbeat-write-budget-exhausted',
