@@ -129,6 +129,7 @@ export function selectNextResearchWorkUnit({
   recentCommunityHistory = [],
   freshThreadReadsRemaining = 3,
   conversationScanPending = false,
+  candidateScanPending = false,
   maxCandidateAgeHours = DISCUSSION_MAX_AGE_HOURS,
   rssFeedIds = [],
   rssFeedDue = false,
@@ -186,6 +187,9 @@ export function selectNextResearchWorkUnit({
   // before returning to joined-conversation maintenance.
   if (workProfile === 'b' && freshThreadReadsRemaining > 0 && firstCandidate) {
     return Object.freeze({ kind: 'discussion-candidate', recordId: firstCandidate.id });
+  }
+  if (workProfile === 'b' && freshThreadReadsRemaining > 0 && candidateScanPending) {
+    return null;
   }
   if (firstConversation) {
     return Object.freeze({ kind: 'conversation', recordId: firstConversation.id });
