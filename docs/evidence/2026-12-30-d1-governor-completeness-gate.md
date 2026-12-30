@@ -75,3 +75,21 @@ A further source inspection confirms the D1 usage meter wraps `.all()`, `.run()`
 **Release gate remains blocked:** add a query-level pre-execution policy that refuses unrecognised or over-budget operations before calling D1, and prove every approved query's maximum cost from its SQL/index/cardinality design. Merely passing an estimated cost from caller code is not sufficient unless the SQL itself enforces that bound. Keep post-query metadata as a secondary audit check. No query-level enforcement has been implemented or claimed in this entry.
 
 No production Worker, D1 database, Cloudflare setting, scheduled workflow, heartbeat or public Moltbook activity was changed or triggered.
+
+
+## 2026-12-30T04:49:00Z UTC — first-pass D1 SQL inventory identifies additional scan-risk shapes
+
+A read-only source inventory was performed against candidate head `2f21440ee76b9838994a62115bb8c054b182ee55` across `src/persistence/d1-heartbeat-repository.js`, `src/research/d1-research-repository.js`, `src/persistence/d1-daily-governor.js`, `src/worker/index.js`, and the metered database wrapper.
+
+The two main repositories expose 88 SQL-bearing call sites in the current source extraction (65 heartbeat repository, 23 research repository). This is a first-pass inventory, not yet a complete transitive inventory of every runtime factory/caller or dynamically assembled SQL statement. The governor itself has four SQL operations; Worker preflight has one direct SELECT. The metered wrapper still records D1 result metadata only after each underlying call.
+
+Specific scan-risk shapes requiring query-plan and schema evidence before they can be admitted:
+- `listResearchRecords()` builds a filtered or unfiltered `SELECT payload_json FROM rusty_research_records ... ORDER BY created_at DESC, id DESC LIMIT ?`. The returned rows are capped at 2,000, but this does not establish a maximum number of rows examined or prove the sort is index-backed.
+- `listLearningRecords()` selects the latest rows with `ORDER BY observed_at DESC, id DESC LIMIT ?`; output is capped at 2,000, but index support and maximum scan cost are not yet proven.
+- Research cleanup uses `DELETE FROM rusty_research_records WHERE (kind=... AND substr(id,1,?)=?) OR (...)`; `substr(id,...)` and the OR shape may require scanning beyond the number of rows deleted. Its maximum cost is not established.
+- Several recovery/selection statements use a bounded candidate CTE (up to 2,000) followed by joins and JSON predicates. The CTE bounds candidate count, but each join's index path and any correlated lookup must be verified; a candidate cap alone is not a complete execution-cost proof.
+- The public-action, heartbeat history and governor statements include exact-key lookups and conditional updates; these appear more amenable to bounded proof, but must be checked against the actual production schema and indexes rather than assumed safe from their WHERE clauses.
+
+**Next proof work:** map every SQL call site to its actual caller, SQL fingerprint, parameters, production schema/index, and worst-case examined/changed-row bound. Use offline EXPLAIN/query-plan fixtures and high-cardinality synthetic data only. Any statement without a defensible bound remains disallowed. Do not use production D1 to provoke or measure an overrun.
+
+No source code, production Worker, D1 database, Cloudflare setting, scheduled workflow, heartbeat or public Moltbook activity was changed or triggered by this inventory.
