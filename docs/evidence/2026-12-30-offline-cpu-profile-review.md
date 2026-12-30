@@ -19,3 +19,8 @@ Largest sampled application self-times across the offline test areas:
 The one-candidate discussion work-unit profile sampled 3.3 ms in `runAutonomousResearchCycle`; this is not a Cloudflare CPU measurement. The new 72-hour history-window query adds timestamp validation work in the offline fixture, but the repository query remains index-backed and bounded.
 
 No optimisation was made from these offline hotspots alone. Production acceptance remains strictly post-deployment: natural :15/:45 heartbeats, Cron CPU p95 and max each below 10 ms, and direct Workflow-step CPU p95 and max each below 10 ms. No automatic rollback.
+
+
+## Typed-row boundary test refinement — 2026-12-30T22:44:59.680Z UTC
+
+The previous boundary cases used short strings, so they did not test distances that actually reach the typed-array saturation limits. Added exact comparisons against the independent full Levenshtein reference for actual distances immediately beyond the Uint8 and Uint16 thresholds and the Array fallback boundary. The one-character reference operand keeps the 65k cases linear rather than quadratic. Exact-head CI pending.

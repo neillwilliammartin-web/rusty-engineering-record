@@ -38,7 +38,14 @@ test('bounded edit distance matches exact Levenshtein thresholds across band and
     ['abc', 'xyz', 254],
     ['abc', 'xyz', 255],
     ['abc', 'xyz', 65_534],
-    ['abc', 'xyz', 65_535]
+    ['abc', 'xyz', 65_535],
+    // Exercise actual distances immediately beyond each compact-row boundary.
+    // The reference implementation remains cheap because the right-hand side is one character.
+    ['a'.repeat(255), 'b', 254],
+    ['a'.repeat(256), 'b', 255],
+    ['a'.repeat(65_534), 'b', 65_533],
+    ['a'.repeat(65_535), 'b', 65_534],
+    ['a'.repeat(65_536), 'b', 65_535]
   ];
   let state = 0x5eed1234;
   const next = () => {

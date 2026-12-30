@@ -2977,3 +2977,11 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Discussion-history cursor paging and the due-conversation starvation issue remain future work. The due-conversation query still examines only a 2,000-record candidate window before due filtering; older due conversations may be delayed. No duplicate public action was confirmed. Cursor/generation migration work is not included in this Worker release candidate.
 - Offline CPU profile is observe-only and not Cloudflare CPU evidence. No production CPU p95/max has been measured for this candidate. Post-deployment acceptance remains natural :15/:45 Cron and direct Workflow-step p95/max each strictly below 10 ms.
 - Merging PR #1611 triggers the controlled production deployment workflow. No merge, Worker deployment, production D1 migration/write, Workflow dispatch, synthetic heartbeat, challenge replay or public Moltbook action was performed. Fresh explicit owner approval remains required before merge/deployment. No automatic rollback. Barry Onions untouched.
+
+
+## 2026-12-30T22:44:59.680Z UTC — edit-distance typed-row boundary coverage
+
+- Read the exact bounded Levenshtein implementation and its independent reference test at candidate head `f23d6800d0dc804ab9aeb39998afb5cd8d01fa77`.
+- Existing tests covered maximum-distance values 254, 255, 65,534 and 65,535 only with three-character inputs. They did not exercise actual distances reaching the Uint8/Uint16 saturation boundaries.
+- Added exact reference comparisons with one-character right-hand strings and left-hand lengths 255, 256, 65,534, 65,535 and 65,536. These cover the sentinel values 255, 256, 65,534, 65,535 and 65,536 without quadratic test cost.
+- Test-only change; no runtime behaviour, D1 usage or production activity changed. Exact-head CI pending.
