@@ -410,3 +410,7 @@ The next offline CPU run exposed five further stale assumptions:
 - The cross-slot research test now uses a :10 scheduled slot with start/finish times kept in the same 40-second sequence.
 
 These are test-fixture corrections only. The 21-second public-write gap remains; it is not a general cooldown blocker. No production action was performed. Re-run offline CPU profiling and full source CI on the corrected code.
+
+### Job-history bound corrected to deployed index — 2026-12-30T12:18:10Z UTC
+
+A schema-parity audit found `idx_rusty_runtime_job_candidates_order` was created only inside the offline test fixture; it is not present in the production migration history or the deployed schema evidence. The Worker code must not force an index that production does not have. Replaced it with the already-deployed `idx_rusty_runtime_jobs_priority_due` index from migration 0007 and made the sentinel count **all** job rows, not only currently eligible states. The selector CTE uses the same index and a 2,001-row cap. This is deliberately conservative: more than 2,000 total historical job records now fails closed, even if most are completed, rather than allowing an unbounded scan while filtering. Removed the test-only candidate index so offline tests exercise the deployed index shape. No migration or live database change was made.
