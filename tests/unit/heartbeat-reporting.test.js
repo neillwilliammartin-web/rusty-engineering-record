@@ -2321,7 +2321,7 @@ test('a public POST followed by GET without green badge remains quarantined', ()
   const wake = report.scheduledWakes[0];
   assert.equal(wake.publicActionsAttempted, 1);
   assert.equal(wake.publicActionsVisible, 1);
-  assert.equal(wake.publicActionsConfirmed, 1);
+  assert.equal(wake.publicActionsConfirmed, 0);
   assert.equal(wake.publicActionsPendingVerification, 1);
   assert.equal(wake.publicActionsReadbackOnly, 0);
   assert.equal(report.counts.publicActionsAttempted, 1);
@@ -2497,7 +2497,7 @@ test('a publicly visible post without a green badge remains quarantined', () => 
   assert.equal(report.counts.postsVisible, 1);
   assert.equal(report.counts.postsVerified, 0);
   assert.equal(report.counts.postsVisibleButUnverified, 1);
-  assert.equal(report.counts.postsConfirmed, 1);
+  assert.equal(report.counts.postsConfirmed, 0);
   assert.equal(report.counts.verificationChallengeFailures, 0,
     'an abandoned candidate is not a rejected answer submission');
   assert.equal(report.counts.challengeCandidatesAbandoned, 1,
