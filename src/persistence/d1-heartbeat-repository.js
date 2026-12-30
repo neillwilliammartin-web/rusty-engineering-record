@@ -101,6 +101,31 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   const all = async (sql, ...values) => (await db.prepare(sql).bind(...values).all()).results ?? [];
   const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
   const community = createD1CommunityActionBudgetRepository(db);
+  const maxDailyUsageReservationAttempts = 1000;
+  async function reserveDailyUsageReservationSlot(dayUtc, timestamp) {
+    if (typeof db.batch !== 'function') throw new TypeError('D1 batch is required for the usage reservation counter');
+    const initialise = db.prepare(`INSERT OR IGNORE INTO rusty_runtime_records
+      (record_type,record_id,created_at,updated_at,amount,payload_json)
+      VALUES ('usage_reservation_daily_count',?,?,?,
+        CASE WHEN NOT EXISTS (
+          SELECT 1 FROM rusty_runtime_records
+          WHERE record_type='usage_reservation_daily_count' AND record_id=?
+        ) THEN (
+          SELECT COUNT(*) FROM (
+            SELECT id FROM rusty_usage_reservations INDEXED BY idx_rusty_usage_day_status
+            WHERE day_utc=? LIMIT 1001
+          )
+        ) ELSE 0 END,
+        json_object('dayUtc',?))`).bind(dayUtc,timestamp,timestamp,dayUtc,dayUtc,dayUtc);
+    const increment = db.prepare(`UPDATE rusty_runtime_records
+      SET amount=amount+1,updated_at=?
+      WHERE record_type='usage_reservation_daily_count' AND record_id=?
+        AND amount>=0 AND amount=CAST(amount AS INTEGER) AND amount<1000`)
+      .bind(timestamp,dayUtc);
+    const results = await db.batch([initialise,increment]);
+    const changes = results?.[1]?.meta?.changes ?? results?.[1]?.changes ?? 0;
+    return changes === 1;
+  }
   const now = () => iso(clock(), 'clock()');
   // Heartbeat events are append-only while this repository instance owns the
   // active lease. Cache a bounded readback so each continuation step does not
@@ -2150,6 +2175,13 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if(!Number.isFinite(estimate)||estimate<=0) throw new TypeError('estimate must be positive');
       const owner=text(jobId,'jobId'), timestamp=iso(at??now(),'now'), day=timestamp.slice(0,10);
       const chain=[]; for(let current=bucket;current!==null;current=limits[current].parent) chain.push(current);
+      // All daily JSON-ledger aggregates expand at most three chain entries
+      // per reservation. Refuse a deeper future hierarchy rather than silently
+      // multiplying the bounded daily candidate set.
+      if (chain.length > 3) throw new Error('usage-reservation-chain-depth-exceeded');
+      if (!(await reserveDailyUsageReservationSlot(day,timestamp))) {
+        return {ok:false,reason:'daily-usage-reservation-attempt-limit'};
+      }
       const id=`usage-${crypto.randomUUID()}`;
       const caps=chain.map((name)=>({name,limit:limits[name].workingLimit}));
       const union=caps.map(()=> 'SELECT ? AS bucket, ? AS limit_value').join(' UNION ALL ');
