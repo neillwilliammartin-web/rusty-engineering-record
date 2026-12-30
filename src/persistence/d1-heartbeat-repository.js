@@ -38,6 +38,19 @@ const AI_INVOCATION_DAILY_INCREMENT_SQL = `UPDATE rusty_runtime_records
         SET amount=amount+1,updated_at=?
         WHERE record_type='ai_invocation_daily_count' AND record_id=?
           AND amount>=0 AND amount=CAST(amount AS INTEGER) AND amount<${AI_DAILY_INVOCATION_LIMIT}`;
+const NOTIFICATION_CHECKPOINT_SQL = `INSERT INTO rusty_runtime_records
+      (record_type,record_id,idempotency_key,parent_id,secondary_key,tertiary_key,attempt_number,
+       state,priority,scheduled_at,next_attempt_at,day_utc,bucket,amount,created_at,updated_at,payload_json)
+      VALUES (?, 'singleton', NULL, NULL, NULL, NULL, NULL, 'active', NULL, NULL, NULL, NULL, NULL, NULL, ?, ?, ?)
+      ON CONFLICT(record_type,record_id) DO UPDATE SET
+        state='active', updated_at=excluded.updated_at, payload_json=excluded.payload_json`;
+const validCheckpointPayload = value => {
+  if (typeof value !== 'string') return false;
+  try {
+    const parsed = JSON.parse(value);
+    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
+  } catch { return false; }
+};
 const validUtcDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(value) && Number.isFinite(Date.parse(`${value}T00:00:00.000Z`)) && new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value;
 const validTimestamp = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
 
@@ -54,7 +67,13 @@ export function createD1HeartbeatReservationQueryCatalogue() {
         values[1] === values[0] && validTimestamp(values[2]) && values[2] === values[3] &&
         values[4] === values[0] && values[5] === values[0] && values[6] === values[0] },
     { id: 'heartbeat-ai-invocation-increment', sql: AI_INVOCATION_DAILY_INCREMENT_SQL,
-      validateBindings: values => values.length === 2 && validTimestamp(values[0]) && validUtcDay(values[1]) }
+      validateBindings: values => values.length === 2 && validTimestamp(values[0]) && validUtcDay(values[1]) },
+    { id: 'heartbeat-notification-page-checkpoint', sql: NOTIFICATION_CHECKPOINT_SQL,
+      validateBindings: values => values.length === 4 && values[0] === 'notification_page_cursor' &&
+        validTimestamp(values[1]) && values[1] === values[2] && validCheckpointPayload(values[3]) },
+    { id: 'heartbeat-notification-scan-checkpoint', sql: NOTIFICATION_CHECKPOINT_SQL,
+      validateBindings: values => values.length === 4 && values[0] === 'notification_scan_cursor' &&
+        validTimestamp(values[1]) && values[1] === values[2] && validCheckpointPayload(values[3]) }
   ]);
 }
 
@@ -1774,21 +1793,15 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (scanCursor !== null && (typeof scanCursor !== 'string' || !scanCursor.trim())) {
         throw new TypeError('scanCursor must be null or a non-empty string');
       }
-      if (typeof db.batch !== 'function') throw new Error('atomic notification checkpoint storage is unavailable');
+      if (typeof db.batchAdmitted !== 'function') throw new Error('atomic notification checkpoint storage is unavailable');
       const timestamp = now();
       const pageValue = { cursor: pageCursor === null ? null : pageCursor.trim(), updatedAt: timestamp };
       const scanValue = { postId: scanCursor === null ? null : scanCursor.trim(), updatedAt: timestamp };
-      const checkpointStatement = (recordType, payload) => db.prepare(`
-        INSERT INTO rusty_runtime_records
-          (record_type,record_id,idempotency_key,parent_id,secondary_key,tertiary_key,attempt_number,
-           state,priority,scheduled_at,next_attempt_at,day_utc,bucket,amount,created_at,updated_at,payload_json)
-        VALUES (?, 'singleton', NULL, NULL, NULL, NULL, NULL, 'active', NULL, NULL, NULL, NULL, NULL, NULL, ?, ?, ?)
-        ON CONFLICT(record_type,record_id) DO UPDATE SET
-          state='active', updated_at=excluded.updated_at, payload_json=excluded.payload_json
-      `).bind(recordType, timestamp, timestamp, JSON.stringify(payload));
-      const results = await db.batch([
-        checkpointStatement('notification_page_cursor', pageValue),
-        checkpointStatement('notification_scan_cursor', scanValue)
+      const results = await db.batchAdmitted([
+        { queryId: 'heartbeat-notification-page-checkpoint',
+          values: ['notification_page_cursor', timestamp, timestamp, JSON.stringify(pageValue)] },
+        { queryId: 'heartbeat-notification-scan-checkpoint',
+          values: ['notification_scan_cursor', timestamp, timestamp, JSON.stringify(scanValue)] }
       ]);
       if (!Array.isArray(results) || results.length !== 2 ||
           results.some(result => (result?.meta?.changes ?? result?.changes ?? 0) !== 1)) {
