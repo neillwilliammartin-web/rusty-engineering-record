@@ -55,6 +55,18 @@ function createD1() {
           return { meta: { changes, rows_read: 0, rows_written: changes } };
         }
       };
+    },
+    async batch(statements) {
+      database.exec('BEGIN');
+      try {
+        const results = [];
+        for (const statement of statements) results.push(await statement.run());
+        database.exec('COMMIT');
+        return results;
+      } catch (error) {
+        database.exec('ROLLBACK');
+        throw error;
+      }
     }
   };
 }
