@@ -2985,3 +2985,13 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Existing tests covered maximum-distance values 254, 255, 65,534 and 65,535 only with three-character inputs. They did not exercise actual distances reaching the Uint8/Uint16 saturation boundaries.
 - Added exact reference comparisons with one-character right-hand strings and left-hand lengths 255, 256, 65,534, 65,535 and 65,536. These cover the sentinel values 255, 256, 65,534, 65,535 and 65,536 without quadratic test cost.
 - Test-only change; no runtime behaviour, D1 usage or production activity changed. Exact-head CI pending.
+
+
+## 2026-12-30T22:48:23.468Z UTC — edit-distance boundary tests validated; next cursor target
+
+- Exact candidate head `a6a63a96afb147233df8c74998e3d5ed6fb7e079`: PR #1611 remains the only open PR, draft, open, mergeable and unmerged.
+- All six exact-head workflows passed: source CI, fast PR feedback, offline verification regression, independent Cron watchdog, first-pass writing regression and offline candidate CPU profile.
+- Full offline test suite: 2,788 passed, zero failed. The edit-distance reference test now exercises actual distances at 255/256 and 65,534/65,535/65,536, covering the Uint8, Uint16 and Array fallback sentinel boundaries. The separate offline regression and first-pass suites also passed.
+- Production candidate and isolated Worker dry-runs succeeded; exact candidate bundle was produced. This is build validation only, not a deployment.
+- No Cloudflare production call, D1 migration/write, Worker deployment, Workflow dispatch, synthetic heartbeat, challenge replay or Moltbook public action occurred. No automatic rollback; Barry Onions untouched.
+- Next bounded engineering target: resumable joined-conversation selection. Current query reads newest 2,000 joined-conversation records before due filtering; older due conversations can be delayed. Keep the 2,000-row per-query ceiling, preserve global due ordering across pages, persist a fixed boundary and page position, fence cursor writes by claim token/version, detect concurrent history mutations, and revalidate the final selected conversation immediately before creating/dispatching work. Do not replace the existing Workflow envelope or public-action job/idempotency system.

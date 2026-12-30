@@ -24,3 +24,10 @@ No optimisation was made from these offline hotspots alone. Production acceptanc
 ## Typed-row boundary test refinement — 2026-12-30T22:44:59.680Z UTC
 
 The previous boundary cases used short strings, so they did not test distances that actually reach the typed-array saturation limits. Added exact comparisons against the independent full Levenshtein reference for actual distances immediately beyond the Uint8 and Uint16 thresholds and the Array fallback boundary. The one-character reference operand keeps the 65k cases linear rather than quadratic. Exact-head CI pending.
+
+
+## Edit-distance threshold boundary validation — 2026-12-30T22:48:23.468Z UTC
+
+The test-only extension passed in the exact-head full suite. The independent reference comparison now covers actual edit distances immediately beyond the Uint8 threshold (255/256), Uint16 range boundary (65,534/65,535) and Array fallback boundary (65,536). The 65k-length comparisons use a one-character second operand so the reference algorithm remains linear in test time. Exact candidate CI passed all six workflows; full offline suite 2,788/2,788.
+
+The candidate CPU profile remains observe-only. No production CPU acceptance is inferred.

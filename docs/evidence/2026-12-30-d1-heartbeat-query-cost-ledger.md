@@ -43,3 +43,11 @@ The heartbeat repository contains 57 SQL catalogue statements. The initial inven
 - No production D1 migration/write, Worker deployment, Workflow dispatch, synthetic heartbeat, challenge replay or public Moltbook action was performed.
 - The offline CPU profile is not Cloudflare CPU evidence. Production CPU acceptance remains post-deployment natural :15/:45 observations, with Cron and direct Workflow-step p95 and max each strictly below 10 ms.
 - No automatic rollback; repair-forward only. Barry Onions untouched.
+
+
+## Latest candidate test checkpoint — 2026-12-30T22:48:23.468Z UTC
+
+- Candidate head `a6a63a96afb147233df8c74998e3d5ed6fb7e079` passed all six GitHub Actions workflows.
+- Full offline suite 2,788 passed, zero failed. Production and isolated Worker dry-runs completed; candidate artifact was produced.
+- Added edit-distance boundary reference cases at actual distances 255/256, 65,534/65,535 and 65,536. This is offline correctness coverage only.
+- PR #1611 remains draft/open/mergeable/unmerged. No production deployment, D1 write/migration, Workflow dispatch or public Moltbook action was performed.
