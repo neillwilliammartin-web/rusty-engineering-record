@@ -364,7 +364,7 @@ async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs,
         detail: 'The public API did not expose an explicit verification badge for comment ' + item.id + '; its status remains unknown.' });
     }
   }
-  return { comments: enriched, threadReadbacks, errors, postIdsRequested: selected.length, postIdsSkipped: skippedPostIds, rateLimited };
+  return { comments: enriched, threadReadbacks, errors, postIdsRequested: threadReadbacks.length, postIdsSkipped: skippedPostIds, rateLimited };
 }
 
 function compareProfile(previous, current) {
@@ -633,7 +633,7 @@ export function formatSummary(report) {
     '- Posts come from the public profile; comments come from the dedicated public agent-comments endpoint. Both cover recent public windows, not the full archive.',
     '- A comment missing from one thread window is not proof it was never published. Its verification status remains unknown unless a public endpoint explicitly exposes it.',
     '- Private inbox, unpublished drafts, model reasoning, internal hold reasons and AI usage are not visible.',
-    '- Public GETs only: profile, agent comments, and up to ' + MAX_THREAD_READBACKS_PER_RUN + ' exact thread reads, spaced ' + THREAD_READBACK_INTERVAL_MS + ' ms apart. Stop at ' + MIN_THREAD_READBACK_REMAINING + ' remaining requests or HTTP 429; do not retry.');
+    '- Public GETs only: profile, agent comments, and up to ' + MAX_THREAD_READBACKS_PER_RUN + ' exact thread reads, spaced ' + THREAD_READBACK_INTERVAL_MS + ' ms apart. Stop at ' + MIN_THREAD_READBACK_REMAINING + ' remaining requests or HTTP 429; do not retry. No public writes, votes, follows or verification actions.');
   return lines.join('\n');
 }
 
