@@ -149,7 +149,7 @@ export function createD1ResearchQueryCatalogueEntries() {
           !validResearchTimestamp(values[0]) ||
           typeof values[1] !== 'string' ||
           typeof values[2] !== 'string' || values[2].length === 0 ||
-          values[2].length > 160 || /[\\u0000-\\u001f]/u.test(values[2]) ||
+          values[2].length > 160 || /[\\u0000-\\u001f]/[\u0000-\u001f]/utest(values[2]) ||
           !validResearchTimestamp(values[3]) || values[4] !== 'research-task' ||
           !validResearchTimestamp(values[5])) return false;
       try {
