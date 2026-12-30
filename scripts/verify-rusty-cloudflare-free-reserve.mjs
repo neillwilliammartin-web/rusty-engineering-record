@@ -11,6 +11,14 @@ export function withWorkflowResourceVerification(result, workflowActivatedOn = n
   return { ...result, workflowResourceVerified, workflowActivationPhase };
 }
 
+export function getCpuAcceptanceMode(env = process.env) {
+  const mode = env.RUSTY_CPU_ACCEPTANCE_MODE?.trim() || 'strict';
+  if (!['strict', 'observe'].includes(mode)) {
+    throw new Error('RUSTY_CPU_ACCEPTANCE_MODE must be strict or observe.');
+  }
+  return mode;
+}
+
 export function getCloudflareAccountAnalyticsToken(env = process.env) {
   const token = env.CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN?.trim();
   if (!token) {
@@ -27,7 +35,8 @@ async function main() {
     token: process.env.CLOUDFLARE_API_TOKEN,
     analyticsToken: getCloudflareAccountAnalyticsToken(),
     accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
-    workflowActivatedOn
+    workflowActivatedOn,
+    enforceCpuAcceptance: getCpuAcceptanceMode() === 'strict'
   });
   process.stdout.write(JSON.stringify(
     withWorkflowResourceVerification(result, workflowActivatedOn),
