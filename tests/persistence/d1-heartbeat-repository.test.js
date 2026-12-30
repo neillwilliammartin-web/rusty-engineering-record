@@ -4834,3 +4834,49 @@ test('heartbeat lease state writes reject invalid payloads and ownership before 
   assert.equal(providerPrepareCalls, 2,
     'each valid fixed lease write should prepare exactly once');
 });
+
+
+test('action submission receipt and readback updates reject invalid bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const at = '2026-12-30T19:00:00.000Z';
+  const receiptPayload = JSON.stringify({ id: 'action-1', state: 'receipt-saved' });
+  const readbackPayload = JSON.stringify({ id: 'action-1', state: 'readback-saved' });
+  const receiptValues = ['receipt-saved', at, receiptPayload, 'action_submission', 'action-1', 'started'];
+  const readbackValues = ['readback-saved', at, readbackPayload, 'action_submission', 'action-1', 'receipt-saved'];
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-action-submission-state-update-write',
+      ...receiptValues.map((value, index) => index === 0 ? 'completed' : value)),
+    () => metered.prepareAdmitted('heartbeat-action-submission-state-update-write',
+      ...receiptValues.map((value, index) => index === 1 ? 'not-a-time' : value)),
+    () => metered.prepareAdmitted('heartbeat-action-submission-state-update-write',
+      ...receiptValues.map((value, index) => index === 2 ? '[]' : value)),
+    () => metered.prepareAdmitted('heartbeat-action-submission-state-update-write',
+      ...receiptValues.map((value, index) => index === 3 ? 'job' : value)),
+    () => metered.prepareAdmitted('heartbeat-action-submission-state-update-write',
+      ...receiptValues.map((value, index) => index === 4 ? 'bad' + String.fromCharCode(0) + 'id' : value)),
+    () => metered.prepareAdmitted('heartbeat-action-submission-state-update-write',
+      ...readbackValues.map((value, index) => index === 5 ? 'queued' : value))
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:heartbeat-action-submission-state-update-write/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid action-submission state, timestamp, payload, type, ID and prior state must be rejected before provider prepare');
+
+  await metered.prepareAdmitted('heartbeat-action-submission-state-update-write', ...receiptValues).run();
+  await metered.prepareAdmitted('heartbeat-action-submission-state-update-write', ...readbackValues).run();
+  assert.equal(providerPrepareCalls, 2,
+    'valid receipt and readback updates should each prepare exactly once');
+});
