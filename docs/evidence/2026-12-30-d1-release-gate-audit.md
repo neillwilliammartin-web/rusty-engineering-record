@@ -62,3 +62,18 @@ Corrected candidate-only source:
 Commits: `607c9b22e160112584ba01b423953e3c0ddaf599`, `7cfa3b8435af608341c2487624cbfb2a247ae740`, `57f62e2f55fd1f4e5b120c77ca93cafd224a7039`, `1f72ca813c41b49971c8b9e8bbb6cd9f4e912431`.
 
 The account-wide poller remains at :10/:40, five minutes before the natural Worker slots. No poller schedule, production Cron, Cloudflare resource or production Worker was changed. Exact-head source CI, writing regression, PR feedback and offline CPU profile were queued for head `1f72ca813c41b49971c8b9e8bbb6cd9f4e912431`; no passing result is claimed here.
+
+
+## Exact-head reconciliation — 2026-12-30T05:42:24Z
+
+The schedule section above is superseded by the later schedule correction record: natural Worker/Workflow/governor slots are :15/:45; the separate account-wide poller remains :10/:40. The Worker schedule is not being changed to match the poller.
+
+The earlier completeness gate is now stricter. Cloudflare's published D1 Insights database endpoint documents only `count`, `order_by` and the echoed `query_window`; it says usage is available a few minutes after a batch, but documents neither a completeness watermark nor a maximum reporting delay. The candidate poller previously trusted an undocumented `result_info.completeness_watermark` if a test fixture supplied it. That was not a valid provider guarantee.
+
+Candidate-only correction:
+- Poller now always stores `status: unverified`, `completenessStatus: unverified`, and `completenessWatermark: null` until a documented completeness contract exists.
+- Regression test now proves an undocumented extra response field cannot mark the snapshot complete.
+- Audit: `docs/evidence/2026-12-30-d1-insights-completeness-contract.md`.
+- Commits: `1c0b1105ea7cbf7761b3fc9cec433a21331f35a2`, `620a2a6188a603e57f4e2c7d2faced9425318551`.
+
+This intentionally means the governor will remain closed and no heartbeat will receive fresh D1 budget from this Insights snapshot. No attempt was made to manufacture an alternative completeness proof. The SQL pre-execution guard and independent shared-usage aggregate overflow checks remain release blockers. PR #1611 stays draft; no live Cloudflare/D1 action, migration, deployment or public Moltbook activity was performed.
