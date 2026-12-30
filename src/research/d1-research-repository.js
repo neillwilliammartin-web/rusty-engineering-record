@@ -1382,6 +1382,16 @@ export function createD1ResearchRepository(db, {
           const saved = await release('scanning', nextState);
           return { status: saved ? 'pending' : 'busy', conversation: null };
         }
+        if (nextState.nextDueAt && Date.parse(nextState.nextDueAt) <= nowMs) {
+          const anchor = await readAnchor();
+          const restarted = createState(currentGenerations, anchor, nowIso, 0);
+          if (!anchor) {
+            const saved = await complete(restarted, claimedVersion, claimToken);
+            return { status: saved ? 'complete' : 'pending', conversation: null };
+          }
+          const saved = await release('scanning', restarted);
+          return { status: saved ? 'pending' : 'busy', conversation: null };
+        }
         const completed = await complete(nextState, claimedVersion, claimToken);
         if (!completed) return await resetAfterMutation(state, claimedVersion, claimToken);
         const selected = await selectCompletedCursor({ version: claimedVersion + 1 });

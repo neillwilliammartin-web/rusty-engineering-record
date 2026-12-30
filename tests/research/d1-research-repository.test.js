@@ -143,6 +143,39 @@ test('conversation cursor restarts when any tracked history record mutates durin
   assert.deepEqual(finished, { status: 'complete', conversation: null });
 });
 
+test('completed conversation cursor restarts when a scheduled follow-up reaches its due time', async () => {
+  const db = createD1();
+  const createdAt = '2026-12-21T20:00:00.000Z';
+  const dueAt = '2026-12-21T22:05:00.000Z';
+  const id = 'conversation:scheduled';
+  const payload = {
+    id, threadId: 'thread-scheduled', status: 'active', followUpCount: 0,
+    joinedAt: createdAt, createdAt, nextCheckAt: dueAt
+  };
+  await db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`).bind(
+      id, 'joined-conversation', 'moltbook', id, createdAt, createdAt, JSON.stringify(payload)
+    ).run();
+  const repository = createD1ResearchRepository(db);
+  const beforeDue = await repository.scanJoinedConversationWorkUnit({
+    now: '2026-12-21T22:00:00.000Z'
+  });
+  assert.deepEqual(beforeDue, { status: 'complete', conversation: null });
+
+  const dueBoundary = await repository.scanJoinedConversationWorkUnit({
+    now: '2026-12-21T22:06:00.000Z'
+  });
+  assert.deepEqual(dueBoundary, { status: 'pending', conversation: null },
+    'a completed cursor is restarted when its earliest future follow-up becomes due');
+
+  const selected = await repository.scanJoinedConversationWorkUnit({
+    now: '2026-12-21T22:06:00.000Z'
+  });
+  assert.equal(selected.status, 'complete');
+  assert.equal(selected.conversation.id, id);
+});
+
 test('research-history generation triggers cover inserts, updates, kind changes, deletes and ignore unrelated rows', async () => {
   const db = createD1();
   const read = async kind => {
