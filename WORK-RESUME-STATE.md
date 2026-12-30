@@ -1,3 +1,13 @@
+## 2026-12-30T13:46:34.219Z UTC — notification expiry batch catalogue slice implemented
+
+- Added fixed query IDs and binding validators for conditional notification expiry and optional reply-job failure updates.
+- `expireNotifications` now uses atomic `batchAdmitted()` per existing 200-notification chunk; preserves max 500 input entries, max 400 statements/chunk, ordering, result indexes and outcome mapping.
+- Added catalogue tests for accepted notification/job bindings and rejection of invalid state/JSON payload. Existing 149-notification integration test covers mixed optional job updates.
+- Exact-head workflow lookup for `35a540685742684d8e5099f6a4c44b1c2cf4aa5f` returned no runs. These two new slices are not CI-verified.
+- Pre-change review: `docs/evidence/2026-12-30-d1-notification-expiry-prechange.md`.
+- Post-change evidence: `docs/evidence/2026-12-30-d1-notification-expiry-postchange.md` (commit `9c2fcd2107a25b12f6d2265da617c01d47bc48c3`).
+- Next: verify CI on this exact head; then inventory remaining heartbeat query templates for a small, fixed migration group. The standard repository still contains legacy SQL helpers and other repositories remain unmigrated; universal default-deny remains blocked.
+
 ## 2026-12-30T13:45:49.422Z UTC — notification checkpoint batch catalogue slice implemented
 
 - Added two fixed query IDs for the page and scan singleton checkpoint UPSERTs; validators constrain exact record type, binding count, matching timestamps and JSON payload shape.
