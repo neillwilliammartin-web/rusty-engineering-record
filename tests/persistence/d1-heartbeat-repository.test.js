@@ -2315,17 +2315,17 @@ test('generic runtime-record insert and replace writes validate all bindings bef
     '2026-12-30T18:00:00.000Z',payload,'job','job-1'
   ];
   for (const attempt of [
-    () => metered.prepareAdmitted('heartbeat-runtime-record-insert-write', ...insertValues.slice(0, 16)),
-    () => metered.prepareAdmitted('heartbeat-runtime-record-insert-write', ...insertValues.map((value,index) => index === 1 ? 'bad\u0000id' : value)),
-    () => metered.prepareAdmitted('heartbeat-runtime-record-insert-write', ...insertValues.map((value,index) => index === 14 ? 'not-a-time' : value)),
-    () => metered.prepareAdmitted('heartbeat-runtime-record-insert-write', ...insertValues.map((value,index) => index === 16 ? '{bad-json' : value)),
-    () => metered.prepareAdmitted('heartbeat-runtime-record-replace-write', ...replaceValues.map((value,index) => index === 15 ? 'unknown-type' : value))
+    () => metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues.slice(0, 16)),
+    () => metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues.map((value,index) => index === 1 ? 'bad\u0000id' : value)),
+    () => metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues.map((value,index) => index === 14 ? 'not-a-time' : value)),
+    () => metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues.map((value,index) => index === 16 ? '{bad-json' : value)),
+    () => metered.prepareAdmitted('heartbeat-runtime-record-replace', ...replaceValues.map((value,index) => index === 15 ? 'unknown-type' : value))
   ]) {
     assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
   }
   assert.equal(providerPrepareCalls, 0, 'invalid runtime-record writes must be rejected before provider prepare');
-  await metered.prepareAdmitted('heartbeat-runtime-record-insert-write', ...insertValues).run();
-  await metered.prepareAdmitted('heartbeat-runtime-record-replace-write', ...replaceValues).run();
+  await metered.prepareAdmitted('heartbeat-runtime-record-insert', ...insertValues).run();
+  await metered.prepareAdmitted('heartbeat-runtime-record-replace', ...replaceValues).run();
   assert.equal(providerPrepareCalls, 2, 'each valid fixed write shape should prepare exactly once');
 });
 
