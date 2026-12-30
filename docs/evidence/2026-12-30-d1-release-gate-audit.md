@@ -296,3 +296,18 @@ The latest PR head `619bd343e8046468f117f8a03a0a24d31b3c7a15` has all four requi
 - Offline CPU profile [#52746112768](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52746112768): passed; production-default fake-D1 path wall p95 0.0115 ms, mean Node process CPU 11.06 µs/call, p95 batch-average process CPU 30.4 µs/call. Offline only; no Cloudflare CPU conclusion.
 
 Updated PR #1611's validation links and metrics to these exact-head runs. PR remains draft because SQL pre-execution guard, job-list candidate bounds, separate research/learning production index proof, Insights completeness and natural Cloudflare CPU evidence remain unresolved.
+
+## Exact-head CI refresh and job-list bound review — 2026-12-30T12:05:29Z UTC
+
+**Current PR #1611 head:** `619bd343e8046468f117f8a03a0a24d31b3c7a15`. The code-bearing AI-cap candidate remains `399e94137b9d747592297189a62051fbd21dad91`; commits after it are audit/PR-description documentation only.
+
+- Exact current-head source CI [#52746112731](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52746112731): 2,688 passed, 0 failed; targeted 192/192; release-approval fixtures 11/11; reproducible production build and isolated/prebuilt dry-runs passed.
+- Exact current-head first-pass writing [#52746112577](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52746112577), fast PR feedback [#52746112698](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52746112698), and offline CPU profile [#52746112768](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52746112768) all passed.
+- Offline fake-D1 production-default path profile: wall p95 0.0115 ms, mean Node process CPU 11.06 µs/call, p95 batch-average process CPU 30.4 µs. This remains a local Node proxy, not Cloudflare CPU acceptance evidence.
+- Supporting migration PR #1633 now includes a 10,000-row in-memory SQLite EXPLAIN regression for the kind+lane research index and learning-history ordered index. Its exact latest head `59d62b5633fe53cecdcfc9bbc14668597670ef90` passed source CI [#52746095558](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52746095558). Migration remains separate, draft and unapplied.
+
+### Additional candidate-bound finding
+
+Re-reviewed `listOpenJobs()` and `listDueJobs()` in `src/persistence/d1-heartbeat-repository.js`. Both order through the existing `idx_rusty_runtime_jobs_priority_due`, whose partial predicate is only `record_type='job'`. Their result `LIMIT` bounds returned rows but does not prove a finite number of job records examined: completed/irrelevant jobs can be scanned and filtered before the result limit. The current source still lacks a preflight MAX+1 candidate sentinel and an index restricted to the candidate state set. This is now an explicit additional release blocker; no claim of a bounded job-list scan is made.
+
+No production Worker deployment, live D1 migration, manual poller dispatch, synthetic heartbeat, challenge replay or public Moltbook action was performed.
