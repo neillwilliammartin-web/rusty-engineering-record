@@ -3132,6 +3132,26 @@ test('notification checkpoint catalogue admits only its two fixed singleton reco
   ]), /d1-query-bindings-not-admitted/u);
 });
 
+test('notification expiry catalogue admits bounded notification and reply-job updates only', () => {
+  const catalogue = createD1HeartbeatReservationQueryCatalogue();
+  const timestamp = '2026-12-07T12:00:00.000Z';
+  assert.doesNotThrow(() => catalogue.admit('heartbeat-notification-expiry-record', [
+    timestamp, JSON.stringify({ id: 'notification-1', state: 'expired' }), 'notification-1'
+  ]));
+  assert.doesNotThrow(() => catalogue.admit('heartbeat-notification-expiry-job', [
+    'reply-key', 'failed', 2, timestamp, timestamp,
+    JSON.stringify({ id: 'job-1', state: 'failed', reason: 'notification-reply-expired' }),
+    'job-1', 'queued', null
+  ]));
+  assert.throws(() => catalogue.admit('heartbeat-notification-expiry-job', [
+    'reply-key', 'queued', 2, timestamp, timestamp, JSON.stringify({ id: 'job-1' }),
+    'job-1', 'queued', null
+  ]), /d1-query-bindings-not-admitted/u);
+  assert.throws(() => catalogue.admit('heartbeat-notification-expiry-record', [
+    timestamp, '[]', 'notification-1'
+  ]), /d1-query-bindings-not-admitted/u);
+});
+
 test('notification page and post cursors commit as one durable checkpoint across repository restart', async () => {
   const f = fixture();
   await f.repository.setNotificationPageCursor('page-before');
