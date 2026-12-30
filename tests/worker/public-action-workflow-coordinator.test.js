@@ -2758,7 +2758,7 @@ test('readback rejects a submission marker whose job identity conflicts with the
   assert.equal(readbackCalls, 0);
 });
 
-test('a terminal saved outcome with an exact rendered comment card is published without its green badge or another GET', async () => {
+test('a terminal saved outcome with an exact rendered comment card and green badge needs no extra GET', async () => {
   const step = durableStep();
   const calls = [];
   let savedJob = { ...job, state: 'running' };
@@ -2772,13 +2772,13 @@ test('a terminal saved outcome with an exact rendered comment card is published 
       available: true,
       visible: true,
       remoteId: 'remote-terminal-one',
-      verificationStatus: 'unknown',
+      verificationStatus: 'verified',
       threadListed: false,
       profileListed: false,
-      readbackSource: 'public-post-page-html',
-      renderedVerificationStatus: 'unverified',
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
-        source: 'public-post-page-html', found: true, verified: false,
+        source: 'public-post-page-html', found: true, verified: true,
         commentId: 'remote-terminal-one'
       }
     },
@@ -4087,7 +4087,7 @@ test('Profile B still rejects a non-comment recovery result that reports a publi
 });
 
 
-test('an exact rendered comment card without a green badge settles a saved outcome without another GET', async () => {
+test('an exact rendered comment card with green badge settles a saved outcome without another GET', async () => {
   const step = durableStep();
   const calls = [];
   let savedJob = { ...job, state: 'running' };
@@ -4101,12 +4101,15 @@ test('an exact rendered comment card without a green badge settles a saved outco
       available: true,
       visible: true,
       remoteId: 'remote-rendered-card-one',
+      verificationStatus: 'verified',
       threadListed: false,
       profileListed: false,
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
         source: 'public-post-page-html',
         found: true,
-        verified: false,
+        verified: true,
         commentId: 'remote-rendered-card-one'
       }
     },
