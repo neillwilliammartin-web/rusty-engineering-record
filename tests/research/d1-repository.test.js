@@ -391,7 +391,7 @@ test('D1 adapter returns compact candidate scheduling projections without loadin
 });
 
 test('D1 adapter saves and filters research with bound values', async () => {
-  const db = fakeD1(); const repo = createD1ResearchRepository(db, { clock: () => '2026-12-07T10:00:00Z' });
+  const db = fakeD1(); const repo = createD1ResearchRepository(db, { clock: () => '2026-12-07T10:00:00.000Z' });
   await repo.saveResearchRecord({ id: 'one', kind: 'agent-candidate', lane: 'moltbook', subjectId: 'a', createdAt: '2026-12-07T09:00:00Z' });
   await repo.saveResearchRecord({ id: 'two', kind: 'rss-item', lane: 'owner_factory', subjectId: 'b', createdAt: '2026-12-07T09:01:00Z' });
   const found = await repo.listResearchRecords({ kind: 'agent-candidate', lane: 'moltbook', limit: 5 });
