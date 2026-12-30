@@ -1112,7 +1112,8 @@ test('public action events with the same stable action ID are counted once', () 
   assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.counts.commentsConfirmed, 0);
   assert.equal(report.counts.heldItems, 1);
-  assert.equal(report.heldPublicActions.length, 1);
+  assert.equal(report.heldPublicActions.length, 0,
+    'visible-but-unverified actions are listed in the separate quarantine section');
   assert.equal(report.outcome, 'FAIL');
   assert.equal(report.visibleButUnverifiedActions.length, 1);
 });
@@ -2090,7 +2091,7 @@ test('Workflow-nested visible reply without green badge remains quarantined', ()
   assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 0);
   assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 1);
   const formatted = formatHeartbeatReport(report);
-  assert.match(formatted, /Notification replies publicly visible \(including unverified\): 1; Verified: 0/u);
+  assert.match(formatted, /Notification replies publicly visible \(including quarantined\): 1; Verified: 0/u);
   assert.match(formatted, /notification replies confirmed: 0/u);
 });
 
