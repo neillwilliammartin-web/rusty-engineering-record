@@ -238,8 +238,8 @@ test('scheduled runtime checks and records the notification inbox once on each C
 
 test('scheduled heartbeat slots select the correct alternating research profile end to end', async () => {
   for (const [slot, expectedProfile] of [
-    ['2026-12-11T03:15:00.000Z', 'a'],
-    ['2026-12-11T03:45:00.000Z', 'b']
+    ['2026-12-11T03:10:00.000Z', 'a'],
+    ['2026-12-11T03:40:00.000Z', 'b']
   ]) {
     const clock = createFakeClock(new Date(Date.parse(slot) + 10_000).toISOString());
     const profiles = [];
@@ -4117,7 +4117,7 @@ test('scheduled runtime keeps Rusty online when D1 daily row-write allowance is 
 
 test('first-pass discussion metrics survive heartbeat runtime recreation against the same SQLite test database', async () => {
   const db = createD1();
-  const clock = createFakeClock('2026-12-19T12:15:10.000Z');
+  const clock = createFakeClock('2026-12-19T12:10:10.000Z');
   const options = {
     db,
     limits: limits(),
@@ -4152,7 +4152,7 @@ test('first-pass discussion metrics survive heartbeat runtime recreation against
 
   const result = await runtime.runScheduledStep({
     runId: 'first-pass-metrics-persistence',
-    scheduledTime: Date.parse('2026-12-19T12:15:00.000Z')
+    scheduledTime: Date.parse('2026-12-19T12:10:00.000Z')
   });
   assert.equal(result.ran, true, JSON.stringify(result));
 
