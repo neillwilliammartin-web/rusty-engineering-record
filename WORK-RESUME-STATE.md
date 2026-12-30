@@ -2742,3 +2742,14 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - This keeps the consolidated Worker candidate compatible with the existing no-production-D1-change release gate. It intentionally drops the optional RSS scan optimisation; its local SQLite benefit is not worth bypassing the migration gate.
 - Exact new source head awaits full CI, repeatable build/archive and isolated dry-runs. Do not merge or deploy until those checks pass and the controlled release workflow confirms its remaining live safeguards.
 - Phase 2 account-wide D1 governor remains a separate fail-closed design; it is not claimed as implemented by this Phase 1 candidate. No Cloudflare/D1/KV or Moltbook operation was performed during this edit.
+
+
+## 2026-12-30T13:35:43.301Z UTC — latest exact-head candidate checks passed; SQL catalogue remains the next blocker
+
+- Re-read PR #1611 and its current branch checkpoint. Exact source head: `adb703a068a26ff48508472b00bc18f93ff4470d`; PR remains draft/open/unmerged/undeployed.
+- Fresh pull-request workflows for that exact head all completed successfully: source CI run 52760694051; first-pass writing 52760694990; independent Cron watchdog 52760694097; fast PR feedback 52760694137; offline CPU profile 52760694081. Each job conclusion is success.
+- These checks validate the current offline candidate only. The offline CPU profile is diagnostic and does not establish natural production Worker CPU acceptance.
+- Re-read the D1 pre-execution inventory and current meter/repository call paths. The wrapper still invokes provider `prepare`, `all`, `run`, native `first` and `batch` without a closed query identity. Denying `raw`, `exec` and `withSession` is partial hardening, not universal SQL admission.
+- Next safe implementation slice: build a closed query catalogue with stable IDs, exact SQL-template matching, bind validation, operation classification and finite candidate/write ceilings. Catalogue admission must happen before provider `prepare`; batch admission must validate every statement before provider `batch`. Unknown/mismatched/over-bound operations must make zero provider calls.
+- Do not use a generic SQL regex, table-name allowlist, or result LIMIT as proof of bounded scan cost. Preserve indexed-range and join-cardinality evidence per query. Keep release blocked until all production callsites are catalogued and exact-head tests prove deny-before-provider behaviour.
+- No production Cloudflare/D1 call, migration, Worker deployment, heartbeat trigger, challenge replay or public Moltbook action was performed in this checkpoint.
