@@ -74,10 +74,10 @@ export function d1GovernorSlotIndex(scheduledAt) {
   const date = new Date(value);
   const minute = date.getUTCMinutes();
   if (date.getUTCSeconds() !== 0 || date.getUTCMilliseconds() !== 0 ||
-      ![10, 40].includes(minute)) {
-    throw new D1DailyGovernorError('d1-governor-slot-invalid', 'The D1 governor only accepts natural :10/:40 UTC slots.');
+      ![15, 45].includes(minute)) {
+    throw new D1DailyGovernorError('d1-governor-slot-invalid', 'The D1 governor only accepts natural :15/:45 UTC slots.');
   }
-  return date.getUTCHours() * 2 + (minute === 40 ? 1 : 0);
+  return date.getUTCHours() * 2 + (minute === 45 ? 1 : 0);
 }
 
 function nextUtcDay(dayUtc) {
