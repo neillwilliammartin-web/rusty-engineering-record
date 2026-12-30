@@ -34,14 +34,14 @@ function repository(initial = createOperationModeState(), initialReports = []) {
   };
 }
 
-test('normal timetable starts on :10 and :40 slots and persists a logical heartbeat ID', async () => {
+test('normal timetable starts on :15 and :45 slots and persists a logical heartbeat ID', async () => {
   const store = repository();
   const result = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-07T15:10:00.000Z',
+    at: '2026-12-07T15:15:00.000Z',
     runId: 'worker-15',
     runStep: async (input) => ({
-      heartbeatReport: { status: 'completed', outcome: 'PASS', text: 'Result: PASS', finishedAt: '2026-12-07T15:10:10.000Z' },
+      heartbeatReport: { status: 'completed', outcome: 'PASS', text: 'Result: PASS', finishedAt: '2026-12-07T15:15:10.000Z' },
       received: input
     })
   });
@@ -49,13 +49,13 @@ test('normal timetable starts on :10 and :40 slots and persists a logical heartb
   assert.equal(result.operationMode, 'online');
   assert.equal(result.heartbeatReport.outcome, 'PASS');
   assert.match(result.heartbeatReport.text, /Result: PASS/);
-  assert.equal(result.result.received.logicalHeartbeatId, 'rusty-online-20261207151000000');
+  assert.equal(result.result.received.logicalHeartbeatId, 'rusty-online-20261207154500000');
   const next = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-07T15:40:00.000Z',
+    at: '2026-12-07T15:45:00.000Z',
     runId: 'worker-45',
     runStep: async () => ({
-      heartbeatReport: { status: 'completed', finishedAt: '2026-12-07T15:40:10.000Z' }
+      heartbeatReport: { status: 'completed', finishedAt: '2026-12-07T15:45:10.000Z' }
     })
   });
   assert.equal(next.action, 'start-normal-heartbeat');
@@ -67,7 +67,7 @@ test('recently delayed Cron wake honours its scheduled slot but stale wakes are 
   const delayed = await runScheduledHeartbeatStep({
     repository: store,
     at: '2026-12-11T03:11:30.000Z',
-    wakeAt: '2026-12-11T03:10:00.000Z',
+    wakeAt: '2026-12-11T03:15:00.000Z',
     runId: 'delayed-wake',
     runStep: async input => {
       received = input;
@@ -75,8 +75,8 @@ test('recently delayed Cron wake honours its scheduled slot but stale wakes are 
     }
   });
   assert.equal(delayed.action, 'start-normal-heartbeat');
-  assert.equal(received.scheduledSlot, '2026-12-11T03:10:00.000Z');
-  assert.equal(received.wakeSlot, '2026-12-11T03:10:00.000Z');
+  assert.equal(received.scheduledSlot, '2026-12-11T03:15:00.000Z');
+  assert.equal(received.wakeSlot, '2026-12-11T03:15:00.000Z');
   assert.equal(received.workProfile, 'a');
   assert.equal(received.requireCommentPerHeartbeat, undefined);
   assert.equal(received.commentConfirmedThisWake, undefined);
@@ -85,7 +85,7 @@ test('recently delayed Cron wake honours its scheduled slot but stale wakes are 
   const stale = await runScheduledHeartbeatStep({
     repository: staleStore,
     at: '2026-12-11T03:21:00.000Z',
-    wakeAt: '2026-12-11T03:10:00.000Z',
+    wakeAt: '2026-12-11T03:15:00.000Z',
     runId: 'stale-wake',
     runStep: async () => { throw new Error('a stale scheduled wake must not run'); }
   });
@@ -94,17 +94,17 @@ test('recently delayed Cron wake honours its scheduled slot but stale wakes are 
 });
 
 test('online heartbeat spans Worker runs and waits for the next official slot after completion', async () => {
-  const state = startOnlineMode(createOperationModeState(), '2026-12-07T15:10:00.000Z');
+  const state = startOnlineMode(createOperationModeState(), '2026-12-07T15:15:00.000Z');
   const store = repository(state);
   const first = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T15:10:00.000Z', runId: 'worker-1',
+    repository: store, at: '2026-12-07T15:15:00.000Z', runId: 'worker-1',
     runStep: async input => ({
       received: input,
-      heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-07T15:10:05.000Z' }
+      heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-07T15:15:05.000Z' }
     })
   });
   assert.equal(first.operationMode, 'online');
-  assert.equal(first.result.received.logicalHeartbeatId, 'rusty-online-20261207151000000');
+  assert.equal(first.result.received.logicalHeartbeatId, 'rusty-online-20261207154500000');
 
   const second = await runScheduledHeartbeatStep({
     repository: store, at: '2026-12-07T15:11:00.000Z', runId: 'worker-2',
@@ -128,9 +128,9 @@ test('online heartbeat spans Worker runs and waits for the next official slot af
 
 test('a :40 normal slot closes the prior heartbeat and starts its own bounded profile run', async () => {
   const oldHeartbeat = {
-    id: 'rusty-online-20261207151000000',
-    scheduledSlot: '2026-12-07T15:10:00.000Z',
-    startedAt: '2026-12-07T15:10:00.000Z',
+    id: 'rusty-online-20261207154500000',
+    scheduledSlot: '2026-12-07T15:15:00.000Z',
+    startedAt: '2026-12-07T15:15:00.000Z',
     mode: 'online'
   };
   const initial = createOperationModeState();
@@ -160,7 +160,7 @@ test('a :40 normal slot closes the prior heartbeat and starts its own bounded pr
   });
   let seen;
   const due = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T15:40:00.000Z', runId: 'worker-current',
+    repository: store, at: '2026-12-07T15:45:00.000Z', runId: 'worker-current',
     runStep: async input => {
       seen = input;
       return { heartbeatReport: { status: 'completed', finishedAt: '2026-12-07T15:49:00.000Z' } };
@@ -172,7 +172,7 @@ test('a :40 normal slot closes the prior heartbeat and starts its own bounded pr
   assert.equal(seen.workProfile, 'b');
   assert.equal(seen.requireCommentPerHeartbeat, undefined);
   assert.equal(seen.commentConfirmedThisWake, undefined);
-  assert.equal(seen.logicalHeartbeatId, 'rusty-online-20261207154000000');
+  assert.equal(seen.logicalHeartbeatId, 'rusty-online-20261207154500000');
   assert.deepEqual(store.state.pendingNormalSlots, []);
   const closedReport = store.reports.find(report => report.heartbeatId === oldHeartbeat.id);
   assert.equal(closedReport.status, 'completed-with-holds');
@@ -183,16 +183,16 @@ test('a :40 normal slot closes the prior heartbeat and starts its own bounded pr
   assert.equal(closedReport.counts.initialCommentsDraftFailures, 1);
   assert.deepEqual(closedReport.problems, ['logical-heartbeat-slot-window-ended']);
   assert.equal(closedReport.statusText,
-    'This online heartbeat reached the end of its 30-minute :10/:40 slot. Unfinished work remains queued or held for the next heartbeat.');
+    'This online heartbeat reached the end of its 30-minute :15/:45 slot. Unfinished work remains queued or held for the next heartbeat.');
   assert.match(closedReport.whatHappened, /Unfinished work remains queued or held for the next heartbeat/);
   assert.equal(store.state.activeLogicalHeartbeat, null);
 });
 
 test('slot-boundary report closure remains compatible with repositories without event history', async () => {
   const oldHeartbeat = {
-    id: 'rusty-online-20261207151000000',
-    scheduledSlot: '2026-12-07T15:10:00.000Z',
-    startedAt: '2026-12-07T15:10:00.000Z',
+    id: 'rusty-online-20261207154500000',
+    scheduledSlot: '2026-12-07T15:15:00.000Z',
+    startedAt: '2026-12-07T15:15:00.000Z',
     mode: 'online'
   };
   const initial = createOperationModeState();
@@ -216,9 +216,9 @@ test('slot-boundary report closure remains compatible with repositories without 
   };
   await runScheduledHeartbeatStep({
     repository: legacyRepository,
-    at: '2026-12-07T15:40:00.000Z',
+    at: '2026-12-07T15:45:00.000Z',
     runId: 'legacy-report-store',
-    runStep: async () => ({ heartbeatReport: { status: 'completed', finishedAt: '2026-12-07T15:40:10.000Z' } })
+    runStep: async () => ({ heartbeatReport: { status: 'completed', finishedAt: '2026-12-07T15:45:10.000Z' } })
   });
   const closed = store.reports.find(report => report.heartbeatId === oldHeartbeat.id);
   assert.equal(closed.status, 'completed-with-holds');
@@ -228,9 +228,9 @@ test('slot-boundary report closure remains compatible with repositories without 
 });
 
 test('an online Moltbook error is recorded and the heartbeat resumes without going offline', async () => {
-  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:10:00.000Z'));
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:15:00.000Z'));
   const first = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T16:10:00.000Z',
+    repository: store, at: '2026-12-07T16:15:00.000Z',
     runStep: async () => { throw new Error('Profile check failed.'); }
   });
   assert.equal(first.action, 'step-error-kept-online');
@@ -256,7 +256,7 @@ test('an online Moltbook error is recorded and the heartbeat resumes without goi
 });
 
 test('captures a safe application frame beyond shallow async stack wrappers', async () => {
-  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:10:00.000Z'));
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:15:00.000Z'));
   const error = new Error('private provider failure text');
   error.stack = [
     'Error: private provider failure text',
@@ -267,7 +267,7 @@ test('captures a safe application frame beyond shallow async stack wrappers', as
   ].join('\n');
   const result = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-07T16:10:00.000Z',
+    at: '2026-12-07T16:15:00.000Z',
     runStep: async () => { throw error; }
   });
   assert.equal(result.sourceErrorFrame, 'heartbeat-engine.mjs:123:45');
@@ -275,7 +275,7 @@ test('captures a safe application frame beyond shallow async stack wrappers', as
   assert.doesNotMatch(result.sourceErrorFrame, /private provider failure text/u);
 });
 test('captures a safe application frame from a nested cause beyond deep async wrappers', async () => {
-  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:10:00.000Z'));
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:15:00.000Z'));
   const cause = new Error('private nested provider failure');
   cause.stack = [
     'Error: private nested provider failure',
@@ -292,7 +292,7 @@ test('captures a safe application frame from a nested cause beyond deep async wr
 
   const result = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-07T16:10:00.000Z',
+    at: '2026-12-07T16:15:00.000Z',
     runStep: async () => { throw error; }
   });
   assert.equal(result.sourceErrorFrame, 'moltbook-verification.js:222:33');
@@ -301,13 +301,13 @@ test('captures a safe application frame from a nested cause beyond deep async wr
 });
 
 test('an uncertain public action is held while Rusty remains online for the next slot', async () => {
-  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:10:00.000Z'));
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:15:00.000Z'));
   const first = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T16:10:00.000Z', runId: 'worker-uncertain-action',
+    repository: store, at: '2026-12-07T16:15:00.000Z', runId: 'worker-uncertain-action',
     runStep: async () => ({
       transportOutcome: 'timeout',
       resolution: { state: 'uncertain', retryable: false, reason: 'public-result-not-confirmed' },
-      heartbeatReport: { status: 'held', outcome: 'PASS', finishedAt: '2026-12-07T16:10:20.000Z', statusText: 'One notification reply is held for public verification.' }
+      heartbeatReport: { status: 'held', outcome: 'PASS', finishedAt: '2026-12-07T16:15:20.000Z', statusText: 'One notification reply is held for public verification.' }
     })
   });
   assert.equal(first.operationMode, 'online');
@@ -326,14 +326,14 @@ test('an uncertain public action is held while Rusty remains online for the next
 });
 
 test('a definitive Moltbook rejection holds that action but leaves Rusty online', async () => {
-  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:10:00.000Z'));
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:15:00.000Z'));
   const first = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T16:10:00.000Z', runId: 'worker-definitive-rejection',
+    repository: store, at: '2026-12-07T16:15:00.000Z', runId: 'worker-definitive-rejection',
     runStep: async () => ({
       transportOutcome: 'rejected',
       resolution: { state: 'not-visible', retryable: false, reason: 'platform-rejected' },
       profileCheck: { available: true },
-      heartbeatReport: { status: 'held', outcome: 'FAIL', finishedAt: '2026-12-07T16:10:20.000Z', statusText: 'Moltbook rejected one post; this action is held.' }
+      heartbeatReport: { status: 'held', outcome: 'FAIL', finishedAt: '2026-12-07T16:15:20.000Z', statusText: 'Moltbook rejected one post; this action is held.' }
     })
   });
   assert.equal(first.operationMode, 'online');
@@ -347,8 +347,8 @@ test('a definitive Moltbook rejection holds that action but leaves Rusty online'
 test('live evidence never takes Rusty offline; only resource exhaustion can', async () => {
   const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T17:00:00.000Z'));
   const first = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T17:10:00.000Z',
-    runStep: async () => ({ heartbeatReport: { status: 'completed', finishedAt: '2026-12-07T17:10:10.000Z' } }),
+    repository: store, at: '2026-12-07T17:15:00.000Z',
+    runStep: async () => ({ heartbeatReport: { status: 'completed', finishedAt: '2026-12-07T17:15:10.000Z' } }),
     observationEvidence: {
       liveMoltbookVerified: true, fullCycleVerified: true,
       publicProfileVerified: true, postsVerified: true, commentsVerified: true,
@@ -363,8 +363,8 @@ test('live evidence never takes Rusty offline; only resource exhaustion can', as
 test('a generic AI/lane allowance hold does not take the whole Worker offline', async () => {
   const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T18:00:00.000Z'));
   const result = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T18:10:00.000Z',
-    runStep: async () => ({ heartbeatReport: { status: 'allowance-exhausted', finishedAt: '2026-12-07T18:10:20.000Z' } })
+    repository: store, at: '2026-12-07T18:15:00.000Z',
+    runStep: async () => ({ heartbeatReport: { status: 'allowance-exhausted', finishedAt: '2026-12-07T18:15:20.000Z' } })
   });
   assert.equal(result.operationMode, 'online');
   assert.equal(store.state.mode, 'online');
@@ -387,7 +387,7 @@ test('confirmed D1 daily row-read exhaustion takes Rusty offline without another
     }
   };
   const result = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T18:10:00.000Z', runId: 'worker-d1-row-read-limit',
+    repository: store, at: '2026-12-07T18:15:00.000Z', runId: 'worker-d1-row-read-limit',
     runStep: async () => {
       throw Object.assign(new Error("Your account has exceeded D1's free tier daily row read limit."), { code: 7500 });
     }
@@ -409,7 +409,7 @@ test('D1 daily row-write exhaustion while reading the initial state does not tak
   }};
   let runCalls = 0;
   const result = await runScheduledHeartbeatStep({
-    repository: exhaustedRepository, at: '2026-12-07T18:10:00.000Z',
+    repository: exhaustedRepository, at: '2026-12-07T18:15:00.000Z',
     runStep: async () => { runCalls += 1; return {}; }
   });
   assert.equal(runCalls, 0);
@@ -432,7 +432,7 @@ test('nested D1 daily row-read errors are recognised through multiple causes', a
   });
   const result = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-07T18:10:00.000Z',
+    at: '2026-12-07T18:15:00.000Z',
     runStep: async () => { throw root; }
   });
   assert.equal(result.action, 'stay-off');
@@ -451,7 +451,7 @@ test('D1 daily row-read exhaustion on the initial state read prevents the heartb
     }
   };
   const result = await runScheduledHeartbeatStep({
-    repository: exhaustedRepository, at: '2026-12-07T18:10:00.000Z',
+    repository: exhaustedRepository, at: '2026-12-07T18:15:00.000Z',
     runStep: async () => { runCalls += 1; return {}; }
   });
   assert.equal(result.action, 'stay-off');
@@ -461,9 +461,9 @@ test('D1 daily row-read exhaustion on the initial state read prevents the heartb
 });
 
 test('an unexpected online exception is recorded without pausing or taking Rusty offline', async () => {
-  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T15:10:00.000Z'));
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T15:15:00.000Z'));
   const result = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T15:10:00.000Z',
+    repository: store, at: '2026-12-07T15:15:00.000Z',
     runStep: async () => { throw new Error('Moltbook public profile could not be checked'); }
   });
   assert.equal(result.action, 'step-error-kept-online');
@@ -480,13 +480,13 @@ test('midnight does not stop an online heartbeat; the normal :10 timetable conti
   const store = repository({
     ...online,
     activeLogicalHeartbeat: {
-      id: 'rusty-online-20261207234000000',
-      scheduledSlot: '2026-12-07T23:40:00.000Z',
-      startedAt: '2026-12-07T23:40:00.000Z',
+      id: 'rusty-online-20261207234500000',
+      scheduledSlot: '2026-12-07T23:45:00.000Z',
+      startedAt: '2026-12-07T23:45:00.000Z',
       mode: 'online'
     },
-    lastStartedSlot: '2026-12-07T23:40:00.000Z'
-  }, [{ heartbeatId: 'rusty-online-20261207234000000', status: 'in-progress', startedAt: '2026-12-07T23:40:00.000Z', updatedAt: '2026-12-07T23:59:00.000Z', whatHappened: 'Online heartbeat is still running.' }]);
+    lastStartedSlot: '2026-12-07T23:45:00.000Z'
+  }, [{ heartbeatId: 'rusty-online-20261207234500000', status: 'in-progress', startedAt: '2026-12-07T23:45:00.000Z', updatedAt: '2026-12-07T23:59:00.000Z', whatHappened: 'Online heartbeat is still running.' }]);
   const handover = await runScheduledHeartbeatStep({
     repository: store,
     at: '2026-12-08T00:00:00.000Z',
@@ -504,57 +504,57 @@ test('midnight does not stop an online heartbeat; the normal :10 timetable conti
 
   const firstOfficial = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-08T00:10:00.000Z',
+    at: '2026-12-08T00:15:00.000Z',
     runId: 'worker-first-official',
     runStep: async input => ({
       received: input,
-      heartbeatReport: { status: 'completed', finishedAt: '2026-12-08T00:10:10.000Z' }
+      heartbeatReport: { status: 'completed', finishedAt: '2026-12-08T00:15:10.000Z' }
     })
   });
   assert.equal(firstOfficial.action, 'start-normal-heartbeat');
   assert.equal(firstOfficial.operationMode, 'online');
-  assert.equal(firstOfficial.result.received.scheduledSlot, '2026-12-08T00:10:00.000Z');
+  assert.equal(firstOfficial.result.received.scheduledSlot, '2026-12-08T00:15:00.000Z');
 });
 
 test('a stale online heartbeat closes at its 30-minute deadline and starts the current slot', async () => {
-  const oldHeartbeat = { id: 'rusty-online-20261208224000000', mode: 'online', scheduledSlot: '2026-12-08T22:40:00.000Z', startedAt: '2026-12-08T22:47:10.346Z' };
+  const oldHeartbeat = { id: 'rusty-online-20261208224500000', mode: 'online', scheduledSlot: '2026-12-08T22:45:00.000Z', startedAt: '2026-12-08T22:47:10.346Z' };
   const initial = {
-    ...startOnlineMode(createOperationModeState(), '2026-12-08T22:40:00.000Z'),
+    ...startOnlineMode(createOperationModeState(), '2026-12-08T22:45:00.000Z'),
     activeLogicalHeartbeat: oldHeartbeat,
-    pendingNormalSlots: ['2026-12-09T01:10:00.000Z']
+    pendingNormalSlots: ['2026-12-09T01:15:00.000Z']
   };
   const oldReport = { heartbeatId: oldHeartbeat.id, status: 'in-progress', startedAt: oldHeartbeat.startedAt, updatedAt: '2026-12-09T00:46:57.000Z', finishedAt: null, whatHappened: 'Online heartbeat was waiting for safe work.' };
   const store = repository(initial, [oldReport]);
   const result = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-09T01:10:00.000Z',
+    at: '2026-12-09T01:15:00.000Z',
     runStep: async input => {
       assert.equal(input.operationMode, 'online');
-      assert.equal(input.scheduledSlot, '2026-12-09T01:10:00.000Z');
+      assert.equal(input.scheduledSlot, '2026-12-09T01:15:00.000Z');
       return { heartbeatReport: { status: 'in-progress' } };
     }
   });
   assert.equal(result.action, 'start-normal-heartbeat');
   assert.equal(result.logicalHeartbeatClosed, true);
-  assert.equal(result.logicalHeartbeatId, 'rusty-online-20261209011000000');
+  assert.equal(result.logicalHeartbeatId, 'rusty-online-20261209014500000');
   assert.equal(store.state.activeLogicalHeartbeat.mode, 'online');
   assert.equal(store.state.lastLogicalHeartbeat.id, oldHeartbeat.id);
   assert.equal(store.state.lastLogicalHeartbeat.status, 'completed-with-holds');
   assert.deepEqual(store.state.pendingNormalSlots, []);
   assert.equal(store.reports[0].status, 'completed-with-holds');
-  assert.equal(store.reports[0].finishedAt, '2026-12-09T01:10:00.000Z');
+  assert.equal(store.reports[0].finishedAt, '2026-12-09T01:15:00.000Z');
 });
 
 test('three-comment cap closes the logical heartbeat so deferred comments can run on the next Cron wake', async () => {
   const store = repository();
   const first = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-09T16:10:00.000Z',
+    at: '2026-12-09T16:15:00.000Z',
     runId: 'worker-comment-cap-first',
     runStep: async (input) => ({
       ...input,
       result: { reason: 'three-comment-per-heartbeat-limit-reached' },
-      heartbeatReport: { status: 'completed', finishedAt: '2026-12-09T16:10:10.000Z' }
+      heartbeatReport: { status: 'completed', finishedAt: '2026-12-09T16:15:10.000Z' }
     })
   });
   assert.equal(first.action, 'start-normal-heartbeat');
@@ -565,11 +565,11 @@ test('three-comment cap closes the logical heartbeat so deferred comments can ru
 
   const second = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-09T16:40:00.000Z',
+    at: '2026-12-09T16:45:00.000Z',
     runId: 'worker-comment-cap-second',
     runStep: async (input) => ({
       ...input,
-      heartbeatReport: { status: 'completed', finishedAt: '2026-12-09T16:40:10.000Z' }
+      heartbeatReport: { status: 'completed', finishedAt: '2026-12-09T16:45:10.000Z' }
     })
   });
   assert.equal(second.action, 'start-normal-heartbeat');
@@ -585,27 +585,27 @@ test('normal heartbeat receives a 30-minute slot deadline and closes without con
   let received = null;
   const result = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-11T03:10:00.000Z',
-    wakeAt: '2026-12-11T03:10:00.000Z',
+    at: '2026-12-11T03:15:00.000Z',
+    wakeAt: '2026-12-11T03:15:00.000Z',
     runId: 'worker-reaches-logical-heartbeat-deadline',
     runStep: async input => {
       received = input;
       return {
         logicalHeartbeatDeadlineReached: true,
-        heartbeatFinishedAt: '2026-12-11T03:40:01.000Z',
+        heartbeatFinishedAt: '2026-12-11T03:45:01.000Z',
         heartbeatReport: {
           status: 'completed-with-holds',
-          finishedAt: '2026-12-11T03:40:01.000Z'
+          finishedAt: '2026-12-11T03:45:01.000Z'
         }
       };
     }
   });
 
-  assert.equal(received.deadlineAt, '2026-12-11T03:40:00.000Z');
+  assert.equal(received.deadlineAt, '2026-12-11T03:45:00.000Z');
   assert.equal(received.deadlineReason, 'logical-heartbeat-slot-window-ended');
   assert.equal(result.action, 'logical-heartbeat-slot-window-ended');
   assert.equal(result.logicalHeartbeatClosed, true);
-  assert.equal(result.finishedAt, '2026-12-11T03:40:01.000Z');
+  assert.equal(result.finishedAt, '2026-12-11T03:45:01.000Z');
   assert.equal(store.state.activeLogicalHeartbeat, null);
   assert.equal(store.state.lastLogicalHeartbeat.reason, 'logical-heartbeat-slot-window-ended');
   assert.equal(store.state.lastLogicalHeartbeat.status, 'completed-with-holds');
@@ -613,9 +613,9 @@ test('normal heartbeat receives a 30-minute slot deadline and closes without con
 
 test('a normal heartbeat reaching its 30-minute slot boundary closes with holds and starts the next slot fresh', async () => {
   const oldHeartbeat = {
-    id: 'rusty-online-20261209134000000',
-    scheduledSlot: '2026-12-09T13:40:00.000Z',
-    startedAt: '2026-12-09T13:40:00.000Z',
+    id: 'rusty-online-20261209134500000',
+    scheduledSlot: '2026-12-09T13:45:00.000Z',
+    startedAt: '2026-12-09T13:45:00.000Z',
     mode: 'online'
   };
   const initial = createOperationModeState();
@@ -652,11 +652,11 @@ test('a normal heartbeat reaching its 30-minute slot boundary closes with holds 
 
   const result = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-09T14:10:00.000Z',
+    at: '2026-12-09T14:15:00.000Z',
     runId: 'worker-after-heartbeat-slot-window',
     runStep: async input => {
       received = input;
-      return { heartbeatReport: { status: 'completed', finishedAt: '2026-12-09T14:10:10.000Z' } };
+      return { heartbeatReport: { status: 'completed', finishedAt: '2026-12-09T14:15:10.000Z' } };
     }
   });
 
@@ -680,31 +680,31 @@ test('scheduled wrapper exposes public writes and conservative gaps to the Cron 
   const store = repository();
   const result = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-09T17:10:00.000Z',
+    at: '2026-12-09T17:15:00.000Z',
     runId: 'worker-write-gap-forwarding',
     runStep: async () => ({
       publicWrites: 1,
-      conservativeWriteGapStartedAt: '2026-12-09T17:10:05.000Z',
-      heartbeatReport: { status: 'completed', finishedAt: '2026-12-09T17:10:05.000Z' }
+      conservativeWriteGapStartedAt: '2026-12-09T17:15:05.000Z',
+      heartbeatReport: { status: 'completed', finishedAt: '2026-12-09T17:15:05.000Z' }
     })
   });
   assert.equal(result.publicWrites, 1);
-  assert.equal(result.conservativeWriteGapStartedAt, '2026-12-09T17:10:05.000Z');
+  assert.equal(result.conservativeWriteGapStartedAt, '2026-12-09T17:15:05.000Z');
 });
 
 
-test('each :10 and :40 logical heartbeat performs a fresh inbox check while preserving the durable cursor', async () => {
+test('each :15 and :45 logical heartbeat performs a fresh inbox check while preserving the durable cursor', async () => {
   const store = repository();
   const first = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-09T18:10:00.000Z',
+    at: '2026-12-09T18:15:00.000Z',
     runId: 'worker-notification-check-first',
     runStep: async input => {
       assert.equal(input.isContinuation, false);
       assert.equal(input.notificationSyncSummary, null);
       return {
         notificationSync: { available: true, notificationsSeen: 4 },
-        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-09T18:10:05.000Z' }
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-09T18:15:05.000Z' }
       };
     }
   });
@@ -715,7 +715,7 @@ test('each :10 and :40 logical heartbeat performs a fresh inbox check while pres
   let secondInput = null;
   const second = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-09T18:40:00.000Z',
+    at: '2026-12-09T18:45:00.000Z',
     runId: 'worker-notification-check-second',
     runStep: async input => {
       secondInput = input;
@@ -723,14 +723,14 @@ test('each :10 and :40 logical heartbeat performs a fresh inbox check while pres
       assert.equal(input.notificationSyncSummary, null);
       return {
         notificationSync: { available: true, notificationsSeen: 2 },
-        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-09T18:40:05.000Z' }
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-09T18:45:05.000Z' }
       };
     }
   });
   assert.equal(second.ran, true);
   assert.notEqual(second.logicalHeartbeatId, firstHeartbeatId);
-  assert.equal(secondInput.wakeSlot, '2026-12-09T18:40:00.000Z');
-  assert.equal(store.state.activeLogicalHeartbeat.notificationSyncSummary.wakeSlot, '2026-12-09T18:40:00.000Z');
+  assert.equal(secondInput.wakeSlot, '2026-12-09T18:45:00.000Z');
+  assert.equal(store.state.activeLogicalHeartbeat.notificationSyncSummary.wakeSlot, '2026-12-09T18:45:00.000Z');
 });
 
 
@@ -738,7 +738,7 @@ test('safe-work-pending keeps the logical heartbeat open so another bounded step
   const store = repository();
   const result = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-09T17:10:00.000Z',
+    at: '2026-12-09T17:15:00.000Z',
     runId: 'worker-safe-work-pending',
     runStep: async () => ({
       status: 'safe-work-pending',
@@ -746,13 +746,13 @@ test('safe-work-pending keeps the logical heartbeat open so another bounded step
       researchProfileCompleted: 'a',
       heartbeatReport: {
         status: 'completed-with-holds',
-        finishedAt: '2026-12-09T17:10:08.000Z'
+        finishedAt: '2026-12-09T17:15:08.000Z'
       }
     })
   });
 
   assert.equal(result.ran, true);
-  assert.equal(store.state.activeLogicalHeartbeat.id, 'rusty-online-20261209171000000');
+  assert.equal(store.state.activeLogicalHeartbeat.id, 'rusty-online-20261209174500000');
   assert.equal(store.state.lastLogicalHeartbeat, null);
   assert.deepEqual(store.state.activeLogicalHeartbeat.completedResearchProfiles, ['a']);
 });
@@ -761,26 +761,26 @@ test('normalizes second-level scheduled timestamps to one minute-stable inbox wa
   const store = repository();
   const first = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-11T04:40:50.000Z',
-    wakeAt: '2026-12-11T04:40:46.000Z',
+    at: '2026-12-11T04:45:50.000Z',
+    wakeAt: '2026-12-11T04:45:46.000Z',
     runId: 'wake-minute-first',
     runStep: async input => {
       assert.equal(input.workProfile, 'b');
-      assert.equal(input.wakeSlot, '2026-12-11T04:40:00.000Z');
+      assert.equal(input.wakeSlot, '2026-12-11T04:45:00.000Z');
       return {
         notificationSync: { available: true, wakeSlot: input.wakeSlot },
-        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T04:40:52.000Z' }
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T04:45:52.000Z' }
       };
     }
   });
   assert.equal(first.ran, true);
-  assert.equal(store.state.activeLogicalHeartbeat.notificationSyncSummary.wakeSlot, '2026-12-11T04:40:00.000Z');
+  assert.equal(store.state.activeLogicalHeartbeat.notificationSyncSummary.wakeSlot, '2026-12-11T04:45:00.000Z');
 
   let secondInput = null;
   const second = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-11T04:40:58.000Z',
-    wakeAt: '2026-12-11T04:40:54.000Z',
+    at: '2026-12-11T04:45:58.000Z',
+    wakeAt: '2026-12-11T04:45:54.000Z',
     runId: 'wake-minute-continuation',
     runStep: async input => {
       secondInput = input;
@@ -789,16 +789,16 @@ test('normalizes second-level scheduled timestamps to one minute-stable inbox wa
   });
   assert.equal(second.action, 'continue-logical-heartbeat');
   assert.equal(secondInput.isContinuation, true);
-  assert.equal(secondInput.wakeSlot, '2026-12-11T04:40:00.000Z');
-  assert.equal(secondInput.notificationSyncSummary.wakeSlot, '2026-12-11T04:40:00.000Z');
+  assert.equal(secondInput.wakeSlot, '2026-12-11T04:45:00.000Z');
+  assert.equal(secondInput.notificationSyncSummary.wakeSlot, '2026-12-11T04:45:00.000Z');
 });
 
-test('A and B research profiles run in separate logical heartbeats on :10 and :40 slots', async () => {
+test('A and B research profiles run in separate logical heartbeats on :15 and :45 slots', async () => {
   const store = repository();
   const first = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-11T03:10:05.000Z',
-    wakeAt: '2026-12-11T03:10:00.000Z',
+    at: '2026-12-11T03:15:05.000Z',
+    wakeAt: '2026-12-11T03:15:00.000Z',
     runId: 'wake-a',
     runStep: async input => {
       assert.equal(input.workProfile, 'a');
@@ -807,19 +807,19 @@ test('A and B research profiles run in separate logical heartbeats on :10 and :4
       return {
         researchProfileCompleted: 'a',
         notificationSync: { available: true, wakeSlot: input.wakeSlot },
-        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:10:10.000Z' }
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:15:10.000Z' }
       };
     }
   });
   assert.equal(first.action, 'start-normal-heartbeat');
   const firstHeartbeatId = first.logicalHeartbeatId;
   assert.deepEqual(store.state.activeLogicalHeartbeat.completedResearchProfiles, ['a']);
-  assert.equal(store.state.activeLogicalHeartbeat.notificationSyncSummary.wakeSlot, '2026-12-11T03:10:00.000Z');
+  assert.equal(store.state.activeLogicalHeartbeat.notificationSyncSummary.wakeSlot, '2026-12-11T03:15:00.000Z');
 
   const second = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-11T03:40:05.000Z',
-    wakeAt: '2026-12-11T03:40:00.000Z',
+    at: '2026-12-11T03:45:05.000Z',
+    wakeAt: '2026-12-11T03:45:00.000Z',
     runId: 'wake-b',
     runStep: async input => {
       assert.equal(input.isContinuation, false);
@@ -829,7 +829,7 @@ test('A and B research profiles run in separate logical heartbeats on :10 and :4
       return {
         researchProfileCompleted: 'b',
         notificationSync: { available: true, wakeSlot: input.wakeSlot },
-        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:40:10.000Z' }
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:45:10.000Z' }
       };
     }
   });
@@ -837,17 +837,17 @@ test('A and B research profiles run in separate logical heartbeats on :10 and :4
   assert.equal(second.logicalHeartbeatClosed, true);
   assert.notEqual(second.logicalHeartbeatId, firstHeartbeatId);
   assert.deepEqual(store.state.activeLogicalHeartbeat.completedResearchProfiles, ['b']);
-  assert.equal(store.state.activeLogicalHeartbeat.notificationSyncSummary.wakeSlot, '2026-12-11T03:40:00.000Z');
+  assert.equal(store.state.activeLogicalHeartbeat.notificationSyncSummary.wakeSlot, '2026-12-11T03:45:00.000Z');
 
   const sameWake = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-11T03:40:25.000Z',
-    wakeAt: '2026-12-11T03:40:00.000Z',
+    at: '2026-12-11T03:45:25.000Z',
+    wakeAt: '2026-12-11T03:45:00.000Z',
     runId: 'wake-b-step-2',
     runStep: async input => {
       assert.deepEqual(input.researchProfilesCompleted, ['b']);
       assert.equal(input.workProfile, 'b');
-      return { heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:40:30.000Z' } };
+      return { heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:45:30.000Z' } };
     }
   });
   assert.equal(sameWake.action, 'continue-logical-heartbeat');
@@ -855,19 +855,19 @@ test('A and B research profiles run in separate logical heartbeats on :10 and :4
 
 
 test('held notification completion preserves the profile outcome and refreshes its stored report', async () => {
-  const heartbeatId = 'rusty-online-20261211041000000';
+  const heartbeatId = 'rusty-online-20261211044500000';
   const store = repository(createOperationModeState(), [{
-    heartbeatId, startedAt: '2026-12-11T04:10:00.000Z',
-    updatedAt: '2026-12-11T04:10:10.000Z',
-    finishedAt: '2026-12-11T04:10:12.000Z',
-    scheduledSlot: '2026-12-11T04:10:00.000Z',
+    heartbeatId, startedAt: '2026-12-11T04:15:00.000Z',
+    updatedAt: '2026-12-11T04:15:10.000Z',
+    finishedAt: '2026-12-11T04:15:12.000Z',
+    scheduledSlot: '2026-12-11T04:15:00.000Z',
     status: 'completed-with-holds', pendingWork: [], problems: [],
     resourceUsage: {}, profileCheck: null, evidence: {}
   }]);
   const result = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-11T04:10:05.000Z',
-    wakeAt: '2026-12-11T04:10:00.000Z',
+    at: '2026-12-11T04:15:05.000Z',
+    wakeAt: '2026-12-11T04:15:00.000Z',
     runId: 'profile-a-held-notification',
     runStep: async input => ({
       researchProfileAttempted: 'a',
@@ -876,11 +876,11 @@ test('held notification completion preserves the profile outcome and refreshes i
       research: { initialCommentsQueued: 3, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: 2, initialCommentsFirstPassFailures: 1, initialCommentsRepairedAccepted: 1, feedItemsFound: 12, feedScans: [{ feedId: 'self' }], followJobsQueued: 1, followCandidatesEligible: 2, followPlanning: { status: 'checked', candidatesSeen: 7, candidatesEligible: 2, jobsQueued: 1, skipped: { alreadyFollowed: 3, insufficientEvidence: 2 } }, warnings: ['one feed unavailable'] },
       heartbeatStatus: 'safe-work-pending',
       reason: 'notification-reply-needs-a-safe-draft',
-      heartbeatReport: { status: 'completed-with-holds', finishedAt: '2026-12-11T04:10:12.000Z' }
+      heartbeatReport: { status: 'completed-with-holds', finishedAt: '2026-12-11T04:15:12.000Z' }
     })
   });
   assert.equal(result.ran, true);
-  assert.equal(store.state.activeLogicalHeartbeat.id, 'rusty-online-20261211041000000',
+  assert.equal(store.state.activeLogicalHeartbeat.id, 'rusty-online-20261211044500000',
     'a held notification must not close the logical heartbeat before the next profile wake');
   assert.deepEqual(store.state.activeLogicalHeartbeat.completedResearchProfiles, ['a']);
   assert.equal(store.state.activeLogicalHeartbeat.researchProfileRuns[0].status, 'completed-with-warnings');
@@ -906,7 +906,7 @@ test('held notification completion preserves the profile outcome and refreshes i
 
 test('persists unfinished inbox pagination flags for the next bounded worker step', async () => {
   const store = repository();
-  const firstSlot = '2026-12-12T09:10:00.000Z';
+  const firstSlot = '2026-12-12T09:15:00.000Z';
   await runScheduledHeartbeatStep({
     repository: store,
     at: firstSlot,
@@ -920,7 +920,7 @@ test('persists unfinished inbox pagination flags for the next bounded worker ste
         notificationPagesRemaining: true,
         paginationCursorUnavailable: false
       },
-      heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-12T09:10:05.000Z' }
+      heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-12T09:15:05.000Z' }
     })
   });
 
@@ -933,11 +933,11 @@ test('persists unfinished inbox pagination flags for the next bounded worker ste
   let continuation = null;
   await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-12T09:10:10.000Z',
+    at: '2026-12-12T09:15:10.000Z',
     runId: 'inbox-page-second-step',
     runStep: async input => {
       continuation = input.notificationSyncSummary;
-      return { heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-12T09:10:15.000Z' } };
+      return { heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-12T09:15:15.000Z' } };
     }
   });
   assert.equal(continuation.postsRemainingInPage, true);
@@ -947,11 +947,11 @@ test('persists unfinished inbox pagination flags for the next bounded worker ste
 
 test('confirmed comment is evidence but not a mandatory per-wake target', async () => {
   const store = repository();
-  const slot = '2026-12-11T03:10:00.000Z';
+  const slot = '2026-12-11T03:15:00.000Z';
   let firstInput;
   const first = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-11T03:10:10.000Z',
+    at: '2026-12-11T03:15:10.000Z',
     wakeAt: slot,
     runId: 'comment-required-first-step',
     runStep: async input => {
@@ -960,7 +960,7 @@ test('confirmed comment is evidence but not a mandatory per-wake target', async 
         job: { kind: 'thread-participation', id: 'visible-comment-1' },
         resolution: { state: 'visible' },
         publicWrites: 1,
-        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:10:20.000Z' }
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:15:20.000Z' }
       };
     }
   });
@@ -988,21 +988,21 @@ test('confirmed comment is evidence but not a mandatory per-wake target', async 
 
 test('readback of an older visible comment does not create a new public-write event', async () => {
   const store = repository();
-  const slot = '2026-12-11T03:40:00.000Z';
+  const slot = '2026-12-11T03:45:00.000Z';
   let continuation;
   await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-11T03:40:10.000Z',
+    at: '2026-12-11T03:45:10.000Z',
     wakeAt: slot,
     runId: 'older-comment-readback',
     runStep: async input => {
       continuation = input;
       return {
-        job: { kind: 'thread-participation', id: 'comment-from-previous-wake', createdAt: '2026-12-11T03:10:20.000Z' },
+        job: { kind: 'thread-participation', id: 'comment-from-previous-wake', createdAt: '2026-12-11T03:15:20.000Z' },
         resolution: { state: 'visible' },
         publicWrites: 0,
         reconciledExistingReservation: true,
-        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:40:20.000Z' }
+        heartbeatReport: { status: 'in-progress', finishedAt: '2026-12-11T03:45:20.000Z' }
       };
     }
   });
@@ -1012,8 +1012,8 @@ test('readback of an older visible comment does not create a new public-write ev
 
 test('both official research slots run without a mandatory-comment gate', async () => {
   for (const [slot, profile] of [
-    ['2026-12-11T03:10:00.000Z', 'a'],
-    ['2026-12-11T03:40:00.000Z', 'b']
+    ['2026-12-11T03:15:00.000Z', 'a'],
+    ['2026-12-11T03:45:00.000Z', 'b']
   ]) {
     const store = repository();
     let seen;
@@ -1036,7 +1036,7 @@ test('both official research slots run without a mandatory-comment gate', async 
 test('D1 daily row-write exhaustion stops the current step and keeps the Worker online', async () => {
   const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T18:00:00.000Z'));
   const result = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T18:10:00.000Z',
+    repository: store, at: '2026-12-07T18:15:00.000Z',
     runStep: async () => { throw new Error("Your account has exceeded D1's free tier daily row write limit."); }
   });
   assert.equal(result.action, 'step-error-kept-online');
@@ -1053,7 +1053,7 @@ test('generic D1 error 7500 is recorded as a database fault and does not take Ru
   const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T18:00:00.000Z'));
   const result = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-07T18:10:00.000Z',
+    at: '2026-12-07T18:15:00.000Z',
     runStep: async () => {
       throw Object.assign(new Error('D1_ERROR: Network connection lost.'), { code: 7500 });
     }
@@ -1068,14 +1068,14 @@ test('generic D1 error 7500 is recorded as a database fault and does not take Ru
 });
 
 test('unexpected nested errors are classified safely without persisting exception secrets', async () => {
-  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:10:00.000Z'));
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:15:00.000Z'));
   const nested = Object.assign(new Error('Bearer live-secret-token'), {
     code: 'Bearer live-secret-token',
     cause: Object.assign(new Error('socket reset'), { code: 'ECONNRESET' })
   });
   const result = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-07T16:10:00.000Z',
+    at: '2026-12-07T16:15:00.000Z',
     runStep: async () => { throw nested; }
   });
   assert.equal(result.action, 'step-error-kept-online');
@@ -1087,7 +1087,7 @@ test('unexpected nested errors are classified safely without persisting exceptio
 });
 
 test('nested known transport causes are classified without persisting raw exception text', async () => {
-  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T15:10:00.000Z'));
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T15:15:00.000Z'));
   const deepest = Object.assign(new Error('socket reset details must not be saved'), { code: 'ECONNRESET' });
   const middle = new Error('nested provider output must not be saved', { cause: deepest });
   const outer = Object.assign(new Error('Bearer secret-token raw provider output'), {
@@ -1095,7 +1095,7 @@ test('nested known transport causes are classified without persisting raw except
     cause: middle
   });
   const result = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T15:10:00.000Z',
+    repository: store, at: '2026-12-07T15:15:00.000Z',
     runStep: async () => { throw outer; }
   });
   assert.equal(result.action, 'step-error-kept-online');
@@ -1108,12 +1108,12 @@ test('nested known transport causes are classified without persisting raw except
 });
 
 test('unknown worker-step causes use RST-UNK-001 and reject forged canonical source codes', async () => {
-  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T15:10:00.000Z'));
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T15:15:00.000Z'));
   const outer = Object.assign(new Error('private provider response must not be saved'), {
     code: 'RST-FAKE-999'
   });
   const result = await runScheduledHeartbeatStep({
-    repository: store, at: '2026-12-07T15:10:00.000Z',
+    repository: store, at: '2026-12-07T15:15:00.000Z',
     runStep: async () => { throw outer; }
   });
   assert.equal(result.action, 'step-error-kept-online');
