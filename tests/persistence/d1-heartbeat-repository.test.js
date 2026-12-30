@@ -3518,6 +3518,31 @@ test('stale recovery fails closed when pending community reservations exceed the
 
 test('stale-run intent recovery probes the parent index from bounded owners instead of scanning intent history', async () => {
   const f = fixture();
+  const runningOwner = { ...job('stale-intent-query-plan-running-owner', 'ordinary-comment', 2), state: 'running' };
+  const heldOwner = { ...job('stale-intent-query-plan-held-owner', 'ordinary-comment', 2), state: 'held' };
+  await f.repository.saveJob(runningOwner);
+  await f.repository.saveJob(heldOwner);
+  const runningIntent = {
+    id: 'stale-intent-query-plan-running-action',
+    idempotencyKey: 'stale-intent-query-plan-running-key',
+    kind: 'ordinary-comment', sourceId: runningOwner.id,
+    payload: { commentText: 'bounded running owner fixture' },
+    createdAt: '2026-12-07T12:00:00.000Z'
+  };
+  const heldIntent = {
+    id: 'stale-intent-query-plan-held-action',
+    idempotencyKey: 'stale-intent-query-plan-held-key',
+    kind: 'ordinary-comment', sourceId: heldOwner.id,
+    payload: { commentText: 'bounded held owner fixture' },
+    createdAt: '2026-12-07T12:00:00.000Z'
+  };
+  await f.repository.savePublicActionIntent(runningIntent, runningOwner.id, 1);
+  await f.repository.savePublicActionIntent(heldIntent, heldOwner.id, 1);
+  await f.repository.recordPublicOutcome(heldIntent.id, {
+    resolution: { state: 'uncertain', retryable: false, reason: 'readback-pending' },
+    publicReadback: 'unavailable',
+    publicReadbackEvidence: { staleRecoveryReadback: false }
+  });
   let capturedIntentLookup = null;
   const originalPrepare = f.db.prepare.bind(f.db);
   f.db.prepare = sql => {
@@ -3549,21 +3574,25 @@ test('stale-run intent recovery probes the parent index from bounded owners inst
     `EXPLAIN QUERY PLAN ${capturedIntentLookup.sql}`
   ).all(...capturedIntentLookup.params);
   const details = plan.map(row => row.detail);
-  const parentLookups = details.filter(detail =>
-    detail.includes('SEARCH intent USING INDEX idx_rusty_runtime_parent (record_type=? AND parent_id=?)')
+  const latestIntentLookups = details.filter(detail =>
+    detail.includes('SEARCH intent USING COVERING INDEX idx_rusty_runtime_action_parent_created')
   );
-  assert.ok(parentLookups.length >= 2,
-    `both bounded owner lookups must use the parent index:\n${details.join('\n')}`);
+  assert.ok(latestIntentLookups.length >= 2,
+    `running/held owner expansions must use the parent/created index:\n${details.join('\n')}`);
+  assert.ok(details.some(detail =>
+    detail.includes('SEARCH candidate USING COVERING INDEX idx_rusty_runtime_action_parent_created')
+  ), `each owner must resolve its latest intent through the parent/created index:\n${details.join('\n')}`);
   assert.equal(details.some(detail =>
-    (detail.includes('SEARCH intent USING INDEX idx_rusty_runtime_parent') ||
-      detail.includes('SEARCH intent USING INDEX idx_rusty_runtime_type_created_id')) &&
-    detail.endsWith('(record_type=?)')
-  ), false, `no full action_intent index scan is allowed:\n${details.join('\n')}`);
+    /SCAN (?:intent|candidate)\\b/u.test(detail) ||
+    (detail.includes('SEARCH intent USING INDEX idx_rusty_runtime_type_created_id') &&
+      detail.endsWith('(record_type=?)'))
+  ), false, `no full action_intent history scan is allowed:\n${details.join('\n')}`);
   assert.ok(details.some(detail => detail.includes('SCAN action_owners')),
     `the bounded owner set must drive the outer lookup:\n${details.join('\n')}`);
   assert.ok(details.some(detail =>
-    detail.includes('SEARCH intent USING INDEX idx_rusty_runtime_type_created_id (record_type=? AND created_at>?)')
-  ), 'the separate recent queued/deferred-intent path should retain its selective time-range lookup');
+    detail.includes('SEARCH intent USING COVERING INDEX idx_rusty_runtime_action_parent_created') &&
+    detail.includes('(parent_id=? AND created_at>?)')
+  ), 'the recent queued/deferred path must retain its selective parent/time lookup');
 });
 
 test('stale recovery fails closed when the combined owner set exceeds 2,000', async () => {

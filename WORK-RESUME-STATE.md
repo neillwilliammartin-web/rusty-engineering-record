@@ -2914,3 +2914,11 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Replaced the all-history joins with indexed latest-intent lookups (`idx_rusty_runtime_action_parent_created`, reverse created_at/record_id order, LIMIT 1). Preserved owner windows, overflow sentinels, latest outcome and lease-hold semantics.
 - Added a 1,000-attempt regression: stale recovery returns only the latest uncertain intent, retains the lease hold, and proves the indexed lookup appears in the query plan. The former 2,001-uncertain-attempts-per-owner fixture was invalid under the repository's retry invariant and has been replaced.
 - Offline test and exact-head workflow results are pending. No production operation or public action was performed.
+
+
+## 2026-12-30T22:07:57.473Z UTC — stale action-intent query-plan test correction
+
+- Exact-head CI for `1a1bfc4713659de9bfb9fadaaf1d75a65e155ec1` ran 2,784 offline tests: 2,783 passed, one existing query-plan assertion failed because it still expected the old `idx_rusty_runtime_parent` and `idx_rusty_runtime_type_created_id` plan after the latest-intent query was changed to `idx_rusty_runtime_action_parent_created`.
+- The new 1,000-attempt latest-intent regression passed. The failure was confined to the older query-plan test's stale index expectations.
+- Updated that test to seed both a running owner and a held owner with their latest intents/outcomes, then assert the new parent/created index is used for latest lookups, no action-intent history scan occurs, and the bounded owner set drives the outer lookup.
+- This is a test-only correction; source SQL is unchanged. New exact-head CI is pending.

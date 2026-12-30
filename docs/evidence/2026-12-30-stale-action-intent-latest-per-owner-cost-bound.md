@@ -24,3 +24,11 @@ The old join could nevertheless expand historical retry rows unnecessarily. At t
 - Offline regression added; exact-head CI is pending until the commit is pushed.
 - No live D1 query, migration, Cloudflare API call, Worker deployment, Workflow dispatch, synthetic heartbeat, challenge replay or public Moltbook action was performed.
 - No automatic rollback; repair-forward only. Barry Onions remains untouched.
+
+
+## First validation result — 2026-12-30T22:07:57.473Z UTC
+
+- Exact-head full offline suite initially reported 2,783/2,784 passing. The new maximum-valid 1,000-attempt latest-intent regression passed.
+- One pre-existing query-plan test failed because it asserted the old `idx_rusty_runtime_parent` and `idx_rusty_runtime_type_created_id` lookup shapes. The source now intentionally uses `idx_rusty_runtime_action_parent_created` for latest-per-owner access.
+- Updated the test fixture to include both a running and held owner and changed the assertions to the new parent/created index plan. Source code remains unchanged in this correction.
+- Re-run full source CI and all required workflows on the corrected exact head before treating the change as accepted.
