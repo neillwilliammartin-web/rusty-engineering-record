@@ -5108,3 +5108,38 @@ test('usage-ledger aggregate reads reject invalid day and bucket bindings before
   assert.equal(providerPrepareCalls, 5,
     'each valid usage-ledger aggregate variant should prepare exactly once');
 });
+
+
+test('shared comment-reply budget snapshot validates all UTC-day bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return { bind() { return this; }, async all() { return { results: [] }; } };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const day = '2026-12-30';
+
+  for (const values of [
+    ['not-a-day', day, day, day],
+    [day, '2026-12-29', day, day],
+    [day, day, day, '2026-12-31'],
+    ['2026-02-30', '2026-02-30', '2026-02-30', '2026-02-30']
+  ]) {
+    assert.throws(
+      () => metered.prepareAdmitted('heartbeat-shared-comment-reply-budget-snapshot-read', ...values),
+      /d1-query-bindings-not-admitted:heartbeat-shared-comment-reply-budget-snapshot-read/u
+    );
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid and mismatched UTC-day bindings must be rejected before provider prepare');
+
+  await metered.prepareAdmitted(
+    'heartbeat-shared-comment-reply-budget-snapshot-read', day, day, day, day
+  ).all();
+  assert.equal(providerPrepareCalls, 1,
+    'the valid four-binding aggregate read should prepare exactly once');
+});
