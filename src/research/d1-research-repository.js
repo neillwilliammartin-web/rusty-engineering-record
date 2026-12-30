@@ -864,6 +864,7 @@ function validResearchScanCursorStateJson(value) {
         !Number.isSafeInteger(state.pageCount) || state.pageCount < 0 ||
         !Number.isSafeInteger(state.scannedRows) || state.scannedRows < 0 ||
         !Number.isSafeInteger(state.restartCount) || state.restartCount < 0 ||
+        !(state.nextDueAt === null || validResearchTimestamp(state.nextDueAt)) ||
         !validResearchTimestamp(state.evaluationAt)) return false;
     if (state.upperCreatedAt !== null && !validResearchTimestamp(state.upperCreatedAt)) return false;
     if (state.afterCreatedAt !== null && !validResearchTimestamp(state.afterCreatedAt)) return false;
@@ -1146,6 +1147,14 @@ export function createD1ResearchRepository(db, {
           threadKey: String(record.threadId ?? record.subjectId ?? '')
         };
       };
+      const futureConversationDueAt = (record, evaluationAt) => {
+        const count = typeof record.followUpCount === 'number' && Number.isInteger(record.followUpCount)
+          ? record.followUpCount : 0;
+        const nextCheckMs = Date.parse(record.nextCheckAt ?? '');
+        if (count >= followUpLimit || record.nextCheckAt == null ||
+            !Number.isFinite(nextCheckMs) || nextCheckMs <= evaluationAt) return null;
+        return new Date(nextCheckMs).toISOString();
+      };
       const compareRank = (left, right) =>
         left.dueSort - right.dueSort ||
         left.lastActivitySort - right.lastActivitySort ||
@@ -1160,6 +1169,7 @@ export function createD1ResearchRepository(db, {
         afterCreatedAt: null,
         afterId: null,
         bestCandidates: [],
+        nextDueAt: null,
         pageCount: 0,
         scannedRows: 0,
         restartCount,
@@ -1288,17 +1298,37 @@ export function createD1ResearchRepository(db, {
         }
 
         if (cursor.status === 'complete') {
-          const conversation = await selectCompletedCursor({ version: claimedVersion });
           const currentGenerations = await readGenerations();
           if (!sameGenerations(currentGenerations, state.generationSnapshot)) {
             return await resetAfterMutation(state, claimedVersion, claimToken);
           }
+          if (state.nextDueAt && Date.parse(state.nextDueAt) <= nowMs) {
+            const anchor = await readAnchor();
+            const restarted = createState(currentGenerations, anchor, nowIso, 0);
+            if (!anchor) {
+              const saved = await complete(restarted, claimedVersion, claimToken);
+              return { status: saved ? 'complete' : 'pending', conversation: null };
+            }
+            const saved = await release('scanning', restarted);
+            return { status: saved ? 'pending' : 'busy', conversation: null };
+          }
+          const conversation = await selectCompletedCursor({ version: claimedVersion });
           const saved = await release('complete', state);
           return { status: saved ? 'complete' : 'busy', conversation };
         }
 
         if (cursor.status !== 'scanning') {
           return { status: 'pending', conversation: null };
+        }
+        if (state.nextDueAt && Date.parse(state.nextDueAt) <= nowMs) {
+          const anchor = await readAnchor();
+          const restarted = createState(generations, anchor, nowIso, 0);
+          if (!anchor) {
+            const saved = await complete(restarted, claimedVersion, claimToken);
+            return { status: saved ? 'complete' : 'pending', conversation: null };
+          }
+          const saved = await release('scanning', restarted);
+          return { status: saved ? 'pending' : 'busy', conversation: null };
         }
         if (!state.upperCreatedAt || !state.upperId) {
           const anchor = await readAnchor();
@@ -1322,10 +1352,16 @@ export function createD1ResearchRepository(db, {
         if (!Array.isArray(pageResult?.results)) throw new Error('research-scan-page-read-unavailable');
         const pageRows = pageResult.results;
         const bestById = new Map((state.bestCandidates ?? []).map(candidate => [candidate.id, candidate]));
+        let nextDueAt = state.nextDueAt ?? null;
         for (const row of pageRows) {
           const record = decode(row);
-          const candidate = dueCandidate(record, row, Date.parse(state.evaluationAt));
+          const evaluationAt = Date.parse(state.evaluationAt);
+          const candidate = dueCandidate(record, row, evaluationAt);
           if (candidate) bestById.set(candidate.id, candidate);
+          const futureDueAt = futureConversationDueAt(record, evaluationAt);
+          if (futureDueAt && (!nextDueAt || Date.parse(futureDueAt) < Date.parse(nextDueAt))) {
+            nextDueAt = futureDueAt;
+          }
         }
         const bestCandidates = [...bestById.values()].sort(compareRank).slice(0, RESEARCH_SCAN_BEST_LIMIT);
         const lastRow = pageRows.at(-1);
@@ -1334,6 +1370,7 @@ export function createD1ResearchRepository(db, {
           afterCreatedAt: lastRow?.created_at ?? state.afterCreatedAt,
           afterId: lastRow?.id ?? state.afterId,
           bestCandidates,
+          nextDueAt,
           pageCount: state.pageCount + 1,
           scannedRows: state.scannedRows + pageRows.length
         };
