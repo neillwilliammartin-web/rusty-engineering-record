@@ -66,12 +66,12 @@ test('recently delayed Cron wake honours its scheduled slot but stale wakes are 
   let received;
   const delayed = await runScheduledHeartbeatStep({
     repository: store,
-    at: '2026-12-11T03:11:30.000Z',
+    at: '2026-12-11T03:16:30.000Z',
     wakeAt: '2026-12-11T03:15:00.000Z',
     runId: 'delayed-wake',
     runStep: async input => {
       received = input;
-      return { heartbeatReport: { status: 'completed', finishedAt: '2026-12-11T03:11:35.000Z' } };
+      return { heartbeatReport: { status: 'completed', finishedAt: '2026-12-11T03:16:35.000Z' } };
     }
   });
   assert.equal(delayed.action, 'start-normal-heartbeat');
