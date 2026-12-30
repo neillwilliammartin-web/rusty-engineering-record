@@ -37,3 +37,8 @@ At most 1,000 usage reservation rows per UTC day × at most 3 chain entries = 3,
 - Added offline tests for 999 existing released rows plus one final permitted reservation, denial after the 1,000th row, 1,001-row pre-existing overflow, and over-deep chain rejection.
 - Source commit: `8d35d1a805250ab71cdc00dfca50397c739d1506`; test commit: `eafab1a35f8f3d495b9c26fc19ff26a42790e715`; limit-constant cleanup: `612aac173f2c1f038dcaad3b6748e4c73cbe6cbf`.
 - CI and the exact query-plan result are pending. This is candidate-only. No live D1 operation, migration, Cloudflare call, Workflow trigger or public Moltbook action occurred.
+
+
+## Additional test-fixture correction — 2026-12-30T05:44:27Z UTC
+
+The offline CPU profile exposed six fault-injection D1 wrappers in `tests/persistence/d1-heartbeat-runtime.test.js` that wrapped `createD1()` but did not forward its new atomic `batch()` method. Added `batch(statements) { return baseDb.batch(statements); }` to all six wrappers so they preserve transaction semantics while retaining their injected read/write failures. Test-only commit: `5d0140de5a6006d6ea7559ab5ebce66bc2d79dfc`. The earlier CPU run remains failed; exact-head rerun is required. No production fallback or non-atomic path was added.
