@@ -11,7 +11,7 @@ export const THREAD_READBACK_INTERVAL_MS = 1500;
 export const MIN_THREAD_READBACK_REMAINING = 5;
 export const WATCHDOG_ERRORS = Object.freeze({
   ENDPOINT_UNAVAILABLE: { code: 'RST-PUB-001', description: "Moltbook's public profile could not be read. We cannot refresh Rusty's public activity." },
-  RATE_LIMITED: { code: 'RST-PUB-002', description: "The watchdog reached its safe public request limit and stopped before exhausting it." },
+  RATE_LIMITED: { code: 'RST-PUB-002', description: "The watchdog stopped public reads to protect the public request limit." },
   UNEXPECTED_SCHEMA: { code: 'RST-PUB-003', description: "Moltbook sent information in a shape the watchdog does not recognise." },
   MISSING_CONTENT_ID: { code: 'RST-PUB-004', description: "A public item had no stable ID, so it cannot be safely matched to a heartbeat." },
   CHECKPOINT_UNAVAILABLE: { code: 'RST-PUB-005', description: "The watchdog could not find its last saved notes, so first-seen history may be incomplete." },
@@ -210,7 +210,7 @@ function rowsFromThread(payload) {
 async function enrichCommentsFromPublicThreads(comments, { fetchImpl, timeoutMs, observedAt, previousState = {}, sleepImpl = async () => {} }) {
   // Persist the last attempted readback per thread so the bounded per-run cap
   // rotates through the whole public comment window instead of checking the
-  // same ten newest threads on every scheduled run.
+  // same fifteen newest threads on every scheduled run.
   const lastReadbackByPost = new Map();
   for (const item of previousState.items ?? []) {
     const postId = item?.type === 'comment' ? item?.metadata?.postId : null;
