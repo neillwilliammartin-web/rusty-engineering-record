@@ -126,7 +126,7 @@ test('online heartbeat spans Worker runs and waits for the next official slot af
   assert.equal(wait.operationMode, 'online');
 });
 
-test('a :40 normal slot closes the prior heartbeat and starts its own bounded profile run', async () => {
+test('a :45 normal slot closes the prior heartbeat and starts its own bounded profile run', async () => {
   const oldHeartbeat = {
     id: 'rusty-online-20261207154500000',
     scheduledSlot: '2026-12-07T15:15:00.000Z',
@@ -475,7 +475,7 @@ test('an unexpected online exception is recorded without pausing or taking Rusty
   assert.equal(failure.details.operationMode, 'online');
 });
 
-test('midnight does not stop an online heartbeat; the normal :10 timetable continues', async () => {
+test('midnight does not stop an online heartbeat; the normal :15 timetable continues', async () => {
   const online = startOnlineMode(createOperationModeState(), '2026-12-07T23:30:00.000Z');
   const store = repository({
     ...online,
