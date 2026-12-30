@@ -7,7 +7,7 @@ export const D1_DAILY_GOVERNOR_LIMITS = Object.freeze({
   workingRowsRead: 3_750_000,
   workingRowsWritten: 75_000,
   naturalSlotsPerDay: 48,
-  maxHeartbeatRowsRead: 1_750_000,
+  maxHeartbeatRowsRead: 2_000_000,
   maxHeartbeatRowsWritten: 20_000,
   maxSingleStepRowsRead: 2_400_000,
   maxSingleStepRowsWritten: 30_000,
