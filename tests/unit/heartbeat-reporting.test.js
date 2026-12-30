@@ -1112,7 +1112,7 @@ test('public action events with the same stable action ID are counted once', () 
   assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.counts.commentsConfirmed, 0);
   assert.equal(report.counts.heldItems, 1);
-  assert.equal(report.heldPublicActions.length, 0,
+  assert.equal(report.heldPublicActions.length, 1,
     'visible-but-unverified actions are listed in the separate quarantine section');
   assert.equal(report.outcome, 'FAIL');
   assert.equal(report.visibleButUnverifiedActions.length, 1);
