@@ -1854,9 +1854,13 @@ test('community budget snapshots use the existing day/bucket/status index and ig
   assert.equal(snapshot.buckets.follow.pending, 1);
   assert.equal(snapshot.buckets.follow.uncertain, 0);
   assert.ok(snapshotSql);
-  const plan = f.database.prepare(`EXPLAIN QUERY PLAN ${snapshotSql}`).all('2026-12-07', '2026-12-07');
-  assert.ok(plan.some(row => row.detail.includes('idx_rusty_community_budget_day_bucket_status')),
-    plan.map(row => row.detail).join('\\n'));
+  const plan = f.database.prepare(`EXPLAIN QUERY PLAN ${snapshotSql}`).all(
+    '2026-12-07','2026-12-07','2026-12-07','2026-12-07','2026-12-07','2026-12-07'
+  );
+  const exactStatusSeeks = plan.filter(row =>
+    /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \\(day_utc=\\? AND bucket=\\? AND status=\\?\\)/u.test(row.detail)
+  );
+  assert.equal(exactStatusSeeks.length, 6, plan.map(row => row.detail).join('\\n'));
 });
 
 test('shared comment snapshot uses the existing day/bucket/status index', async () => {
@@ -1865,15 +1869,21 @@ test('shared comment snapshot uses the existing day/bucket/status index', async 
   const originalPrepare = f.db.prepare.bind(f.db);
   f.db.prepare = sql => {
     const statement = originalPrepare(sql);
-    if (sql.includes("FROM rusty_community_action_reservations AS c")) snapshotSql = sql;
+    if (sql.includes('WITH comment_rows AS')) snapshotSql = sql;
     return statement;
   };
   await f.repository.getSharedCommentReplyBudgetSnapshot('2026-12-07T12:00:00.000Z');
   assert.ok(snapshotSql);
-  assert.match(snapshotSql, /c\.status IN \('settled','pending','uncertain'\)/u);
-  const plan = f.database.prepare(`EXPLAIN QUERY PLAN ${snapshotSql}`).all('2026-12-07', '2026-12-07');
-  assert.ok(plan.some(row => row.detail.includes('idx_rusty_community_budget_day_bucket_status')),
-    plan.map(row => row.detail).join('\\n'));
+  assert.match(snapshotSql, /status='settled'/u);
+  assert.match(snapshotSql, /status='pending'/u);
+  assert.match(snapshotSql, /status='uncertain'/u);
+  const plan = f.database.prepare(`EXPLAIN QUERY PLAN ${snapshotSql}`).all(
+    '2026-12-07','2026-12-07','2026-12-07','2026-12-07'
+  );
+  const exactStatusSeeks = plan.filter(row =>
+    /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \\(day_utc=\\? AND bucket=\\? AND status=\\?\\)/u.test(row.detail)
+  );
+  assert.equal(exactStatusSeeks.length, 3, plan.map(row => row.detail).join('\\n'));
 });
 
 test('post slots, notifications and acknowledgement survive restart', async () => {
