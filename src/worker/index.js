@@ -123,10 +123,17 @@ export async function readOperationModePreflight({ env, now = Date.now(), schedu
   if (!db || typeof db.prepare !== 'function') return unavailablePreflight('operation-mode-preflight-database-unavailable', 'RST-CFG-001', 'A required Rusty setting or connection is missing or wrong.');
   const usageMeter = d1UsageMeter ?? createD1UsageMeter();
   try {
-    const meteredDb = createMeteredD1Database(db, usageMeter);
-    const preflightRead = await meteredDb.prepare(
-      'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1'
-    ).bind('operation_mode', 'singleton').all();
+    const preflightSql = 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1';
+    const queryCatalogue = createD1QueryCatalogue([{
+      id: 'operation-mode-preflight',
+      sql: preflightSql,
+      validateBindings: values => values.length === 2 &&
+        values[0] === 'operation_mode' && values[1] === 'singleton'
+    }]);
+    const meteredDb = createMeteredD1Database(db, usageMeter, { queryCatalogue });
+    const preflightRead = await meteredDb.prepareAdmitted(
+      'operation-mode-preflight', 'operation_mode', 'singleton'
+    ).all();
     const row = preflightRead?.results?.[0] ?? null;
     if (!row?.payload_json) return unavailablePreflight('operation-mode-state-not-found');
     const state = JSON.parse(row.payload_json);
