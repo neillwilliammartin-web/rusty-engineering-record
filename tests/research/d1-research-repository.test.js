@@ -320,6 +320,14 @@ test('high-volume discussion candidate selection uses the indexed freshness rang
   assert.match(plan, /idx_rusty_research_kind_created_id/u);
   assert.match(plan, /created_at>\?/u);
   assert.doesNotMatch(plan, /SCAN rusty_research_records(?! USING INDEX)/u);
+
+  const profileBSelected = await repository.getNextDiscussionCandidateWorkUnit({
+    now, maxAgeHours: 72, limit: 24, completedWorkUnitKeys: []
+  });
+  assert.equal(profileBSelected.id, expectedId);
+  const profileBQuery = captured.queries.at(-1);
+  assert.equal(profileBQuery.values[1], 24,
+    'Profile B keeps the existing 24-row candidate ceiling before JSON filtering');
 });
 
 
