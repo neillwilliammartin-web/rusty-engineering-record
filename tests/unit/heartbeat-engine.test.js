@@ -2756,14 +2756,14 @@ test('legacy unattributed comments follow the shared pacing schedule, not a hard
   const waiting=job('legacy-unattributed-comment','ordinary-comment',2,now);
   const result=await engine.runHeartbeat({runId:'legacy-unattributed-comment',logicalHeartbeatId:'legacy-unattributed-comment-hb',leaseMs:60000,jobs:[waiting],heartbeatState:h.heartbeatState},h.ports);
   assert.equal(result.job.reason,'profile-comment-pacing');
-  assert.equal(result.job.nextAttemptAt,'2026-12-19T14:15:00.000Z');
+  assert.equal(result.job.nextAttemptAt,'2026-12-19T14:10:00.000Z');
   assert.equal(h.platform.writes.length,0);
 });
 
 test('the shared 50-action pool is paced across both profiles without a hard 25-action cap', async () => {
   const scenarios=[
-    {profile:'a',now:'2026-12-25T11:10:00.000Z',a:13,b:11,total:24,reason:'profile-comment-pacing',next:'2026-12-25T11:45:00.000Z'},
-    {profile:'b',now:'2026-12-25T11:45:00.000Z',a:13,b:13,total:26,reason:'profile-comment-pacing',next:'2026-12-25T12:15:00.000Z'},
+    {profile:'a',now:'2026-12-25T11:10:00.000Z',a:13,b:11,total:24,reason:'profile-comment-pacing',next:'2026-12-25T11:40:00.000Z'},
+    {profile:'b',now:'2026-12-25T11:40:00.000Z',a:13,b:13,total:26,reason:'profile-comment-pacing',next:'2026-12-25T12:10:00.000Z'},
     {profile:'a',now:'2026-12-25T23:10:00.000Z',a:35,b:15,total:50,reason:'shared-comment-reply-daily-limit',next:'2026-12-26T00:00:00.000Z'},
     {profile:'b',now:'2026-12-25T23:40:00.000Z',a:30,b:19,total:49,reason:null}
   ];
