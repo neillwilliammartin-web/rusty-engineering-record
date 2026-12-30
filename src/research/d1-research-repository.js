@@ -1177,7 +1177,7 @@ export function createD1ResearchRepository(db, {
         kind: 'joined-conversation',
         status: record.status ?? 'active'
       });
-      const selectCompletedCursor = async (cursor, state) => {
+      const selectCompletedCursor = async cursor => {
         const rows = await readBestCandidates(cursor.version);
         const completed = new Set(completedWorkUnitKeys);
         for (const item of rows) {
@@ -1270,11 +1270,13 @@ export function createD1ResearchRepository(db, {
             const completedCursor = { version: claimedVersion + 1 };
             return {
               status: 'complete',
-              conversation: await selectCompletedCursor(completedCursor, state)
+              conversation: await selectCompletedCursor(completedCursor)
             };
           }
-          // Keep the initial boundary in memory under this claim and process
-          // the first bounded page now; the checkpoint below makes it durable.
+          // A malformed, old-definition or retry-expired cursor starts a
+          // fresh scan. Treat it as scanning locally; the page checkpoint below
+          // durably changes the stored status and releases this claim.
+          cursor = { ...cursor, status: 'scanning' };
         }
 
         const generations = await readGenerations();
@@ -1283,7 +1285,7 @@ export function createD1ResearchRepository(db, {
         }
 
         if (cursor.status === 'complete') {
-          const conversation = await selectCompletedCursor({ version: claimedVersion }, state);
+          const conversation = await selectCompletedCursor({ version: claimedVersion });
           const currentGenerations = await readGenerations();
           if (!sameGenerations(currentGenerations, state.generationSnapshot)) {
             return await resetAfterMutation(state, claimedVersion, claimToken);
@@ -1303,7 +1305,7 @@ export function createD1ResearchRepository(db, {
             if (!saved) return await resetAfterMutation(state, claimedVersion, claimToken);
             return {
               status: 'complete',
-              conversation: await selectCompletedCursor({ version: claimedVersion + 1 }, state)
+              conversation: await selectCompletedCursor({ version: claimedVersion + 1 })
             };
           }
         }
@@ -1342,7 +1344,7 @@ export function createD1ResearchRepository(db, {
         }
         const completed = await complete(nextState, claimedVersion, claimToken);
         if (!completed) return await resetAfterMutation(state, claimedVersion, claimToken);
-        const selected = await selectCompletedCursor({ version: claimedVersion + 1 }, nextState);
+        const selected = await selectCompletedCursor({ version: claimedVersion + 1 });
         return { status: 'complete', conversation: selected };
       } catch (error) {
         const message = String(error?.message ?? error);
