@@ -48,3 +48,11 @@ No live Cloudflare API call, production D1 query/migration, Worker deployment, W
 - Full source CI reached the new governor and poller tests. The only reported failure was one older poller assertion still expecting `status=unverified` for an echoed query window without a watermark; the new intended status is `estimated` with null watermark.
 - Updated that test and added explicit reservation/budget tests for the estimated tail. The estimate calculation and legacy-unverified normalisation tests passed in the first run.
 - Exact-head CI must pass again before this change is accepted.
+
+
+## Final exact-head validation — 2026-12-30T22:42:38.752Z UTC
+
+- At candidate head `fd2ff69c43da4639f93a4501fdc7cceae842fac5`, full offline CI passed: 2,788 tests, zero failures; all six workflows green.
+- Tests cover fresh legacy-unverified normalisation, exact formula integrity, separate measured/estimated totals, reservation tail accounting and blocking when the estimate crosses the 3.75m/75k working ceilings.
+- The standalone D1 Free-reserve verifier remains a separate strict/manual check and is not invoked by the controlled Worker deployment workflow. The runtime D1 governor now uses the estimate mode described above.
+- No production D1 query/migration/write or Worker deployment was performed for this implementation.

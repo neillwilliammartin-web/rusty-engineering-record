@@ -1,0 +1,45 @@
+# Rusty D1 query-cost and completeness ledger
+
+**Reviewed:** 2026-12-30T22:42:38.752Z UTC  
+**Exact candidate head:** `fd2ff69c43da4639f93a4501fdc7cceae842fac5`  
+**Scope:** heartbeat repository SQL catalogue, research repository history windows, stale-action recovery and known source bounds.
+
+## Heartbeat repository inventory
+
+The heartbeat repository contains 57 SQL catalogue statements. The initial inventory found 28 statements with an explicit SQL `LIMIT`; the remaining statements are writes, point lookups, aggregates, or reads whose input/source is bounded by validated IDs, day counters or caller caps. No further confirmed unbounded fan-out was found after the stale-action fix.
+
+| Read/write family | Bound or protection | Assessment |
+|---|---|---|
+| Job candidate history | 5,001-row sentinel against 5,000-record cap; indexed by runtime job priority/due fields | Bounded; current authorised production count is 1,330 jobs |
+| Stale running jobs | 2,000 per recovery pass; next pass sees remaining rows after resolved jobs leave the running state | Bounded batches; unresolved work keeps lease held |
+| Stale public-action owners | 2,000 owner windows plus overflow detection; latest intent only per owner via `idx_rusty_runtime_action_parent_created` | Historical retry fan-out removed; latest uncertain intent remains held |
+| Public-action state by job IDs | Validated JSON ID list, max 90; one latest-intent lookup per owner | Bounded indexed lookups |
+| Pending public submissions | Candidate window 2,000, output max 50 | Bounded |
+| Pending notifications | Output max 500; notification/page-state ID lookups are capped | Bounded |
+| Public-action history | Source window 2,000; returned page max 200 | Bounded |
+| Daily usage reservation window | 1,001-row sentinel; max 1,000 reservation attempts/day; chain depth max 3 | Aggregate reads have explicit source and JSON expansion bounds |
+| Shared comment-reply budget | Published comment ceiling 50/day across profiles; reservation and latest-intent lookups use exact job/idempotency keys | Bounded by daily action budget |
+| Submitted-post attempt count | Day-scoped indexed range; constrained by 5 original posts/day and 48 recovery-attempt cap | Bounded by business limits, not SQL LIMIT |
+| Events and runtime records | Bulk event writes max 100; event/job ID lists validated; singleton updates use primary keys | Bounded inputs/point writes |
+
+## Research repository history
+
+- Discovery context now filters the four history kinds to the existing 72-hour candidate eligibility window and requests at most 2,001 rows per source. The first 2,000 are returned; the extra row sets an explicit overflow flag.
+- Candidate-window overflow is counted before payload-status filtering, so 2,000 filtered output candidates cannot conceal a truncated source window.
+- If relevant history is incomplete, new thread reads/drafts/public-action jobs are held. Discovered candidate records can still be persisted.
+- The existing due-joined-conversation selector still takes a 2,000-record recent window before due filtering and returns at most 100. This can delay/starve older due conversations if the history grows beyond the window. It is a throughput limitation requiring durable keyset cursor paging; it is not silently claimed complete.
+- Profile B discussion-candidate selection still has its 24-record per-query cap before completed-work exclusion. Completed candidates can consume slots. Do not raise the cap; bounded resumable paging is the intended fix.
+
+## Free-plan usage controls
+
+- Provider hard limits remain 5m rows read and 100k rows written/day.
+- Working ceilings remain 3.75m reads and 75k writes (25% reserve).
+- Fresh Insights snapshots without provider completeness watermark are explicitly estimated, not verified. The estimate includes a 30-minute tail horizon and 2x historical/current-day rate allowance. Missing/stale/regressed/inconsistent snapshots remain blocked.
+- No new D1 table or migration was introduced by the estimate or history-overflow guard.
+
+## Production evidence and boundaries
+
+- One owner-authorised read-only production D1 job-history count returned 1,330 rows, read 1,330 and wrote zero. No other production D1 query was run for this audit.
+- No production D1 migration/write, Worker deployment, Workflow dispatch, synthetic heartbeat, challenge replay or public Moltbook action was performed.
+- The offline CPU profile is not Cloudflare CPU evidence. Production CPU acceptance remains post-deployment natural :15/:45 observations, with Cron and direct Workflow-step p95 and max each strictly below 10 ms.
+- No automatic rollback; repair-forward only. Barry Onions untouched.

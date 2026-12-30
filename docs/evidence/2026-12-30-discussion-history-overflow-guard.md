@@ -38,3 +38,11 @@ No production D1 query/migration, Cloudflare API call, Worker deployment, Workfl
 The first overflow guard counted all lifetime history. That could create a permanent hold even when older threads were already ineligible under the existing 72-hour discussion freshness rule. The required history windows now include only records created within the same 72-hour eligibility window. This is safe because an older original discussion cannot be selected for a new public thread action; active joined conversations continue through their separate due-conversation path. The 2,001st-row sentinel remains, so more than 2,000 relevant records in 72 hours still fails closed.
 
 A regression now inserts 2,100 records per history kind outside 72 hours plus one recent record and asserts complete context. Exact-head CI pending.
+
+
+## Final exact-head validation — 2026-12-30T22:42:38.752Z UTC
+
+- At candidate head `fd2ff69c43da4639f93a4501fdc7cceae842fac5`, full offline CI passed: 2,788 tests, zero failures; all six workflows green.
+- Tests prove the 2,001st-row sentinel reports overflow for more than 2,000 relevant 72-hour records, while 2,100 expired records per kind plus one recent record return complete context.
+- Research-cycle regression proves incomplete context causes no thread read, draft or public-action job; selected candidates are durably deferred with `discussion-history-window-overflow`.
+- This guard is fail-safe until cursor paging is implemented. It does not claim the separate due-conversation candidate window is starvation-free.

@@ -32,3 +32,10 @@ The old join could nevertheless expand historical retry rows unnecessarily. At t
 - One pre-existing query-plan test failed because it asserted the old `idx_rusty_runtime_parent` and `idx_rusty_runtime_type_created_id` lookup shapes. The source now intentionally uses `idx_rusty_runtime_action_parent_created` for latest-per-owner access.
 - Updated the test fixture to include both a running and held owner and changed the assertions to the new parent/created index plan. Source code remains unchanged in this correction.
 - Re-run full source CI and all required workflows on the corrected exact head before treating the change as accepted.
+
+
+## Final exact-head validation — 2026-12-30T22:42:38.752Z UTC
+
+- At candidate head `fd2ff69c43da4639f93a4501fdc7cceae842fac5`, the full offline suite passed: 2,788 tests, zero failures. All six required workflows completed successfully.
+- The latest-intent-per-owner regression and its indexed query-plan assertions are included in the passing suite. The production job-history count remains 1,330/5,000 from the single authorised read-only query.
+- No production submission or recovery action was performed; no automatic rollback was introduced.

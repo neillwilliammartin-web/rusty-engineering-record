@@ -2966,3 +2966,14 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - The fallback repository path filters to the same 72-hour window and only marks overflow when the 2,000th returned row is still inside that window.
 - Added a regression with 2,100 expired records per kind plus one recent record; the context must be complete and return only the recent records. High-volume recent-history overflow remains a hold.
 - Exact-head CI pending.
+
+
+## 2026-12-30T22:42:38.752Z UTC — latest validated candidate checkpoint
+
+- Exact PR #1611 head: `fd2ff69c43da4639f93a4501fdc7cceae842fac5`; PR remains the only open PR in the repository, draft, open, mergeable and unmerged. The candidate contains 342 changed files (+20,092/-1,656); no other open candidate/PR was found.
+- Exact-head CI: 6/6 workflows green — source CI, fast PR feedback, offline verification regression, independent Cron watchdog, first-pass writing regression, and offline candidate CPU profile. Full offline suite: 2,788 passed, 0 failed. Production build dry-run, repeat-build reproducibility, deployable-asset hash and isolated build stages passed in source CI.
+- Read-only production D1 job-history count previously authorised by the owner: 1,330 `record_type='job'` rows in `rusty-balls-v1-live`, versus the 5,000 MAX+1 guard; query read 1,330 and wrote zero.
+- Accepted fixes in this candidate: stale action recovery now reads only the latest intent per owner through the parent/created index; fresh unverified D1 Insights snapshots are converted to explicitly labelled estimates using a 30-minute reporting-tail allowance; the D1 governor preserves the 25% Free working reserve and blocks estimates that cross it; discussion history scans are bounded to the existing 72-hour eligibility window with a 2,001st-row sentinel, and new thread reads/drafts are held if relevant history is incomplete.
+- Discussion-history cursor paging and the due-conversation starvation issue remain future work. The due-conversation query still examines only a 2,000-record candidate window before due filtering; older due conversations may be delayed. No duplicate public action was confirmed. Cursor/generation migration work is not included in this Worker release candidate.
+- Offline CPU profile is observe-only and not Cloudflare CPU evidence. No production CPU p95/max has been measured for this candidate. Post-deployment acceptance remains natural :15/:45 Cron and direct Workflow-step p95/max each strictly below 10 ms.
+- Merging PR #1611 triggers the controlled production deployment workflow. No merge, Worker deployment, production D1 migration/write, Workflow dispatch, synthetic heartbeat, challenge replay or public Moltbook action was performed. Fresh explicit owner approval remains required before merge/deployment. No automatic rollback. Barry Onions untouched.
