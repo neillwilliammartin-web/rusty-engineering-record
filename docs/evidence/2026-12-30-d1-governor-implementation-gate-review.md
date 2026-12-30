@@ -230,3 +230,23 @@ The same dimensional inconsistency therefore remains for both counters: the prop
 The current PR source CI attempts for the rapidly changing candidate were cancelled by later commits before the full offline suite completed. First-pass writing has passed on the latest observed run; offline CPU profiling is still in progress. Do not describe the latest full source suite as passed until a non-cancelled run completes on an exact stable head.
 
 **Decision:** no additional numeric adjustment is accepted on historical observations alone. Keep the module isolated; establish a source-derived upper bound and one internally consistent budget model before integration.
+
+
+## 2026-12-30T01:52:00Z UTC — runtime integration and current-head verification
+
+Reviewed candidate head `b30773c22ef03606da9f097d54047d454729a01f` and compared the candidate runtime entrypoints with deployed base `b5e0248095ff46fc4933b48b5b759b023c206d50`.
+
+### Findings
+
+1. `src/worker/d1-metered-workflow-step.js` now accepts a `beforeStep` callback and its isolated tests prove the callback is invoked before a new durable step's business callback, and not on stored replay. This is a useful helper-level capability.
+2. The actual scheduled and research Workflow entrypoints do not import or construct this wrapper. `src/worker/scheduled-handler.js` continues to invoke `runtime.runScheduledStep` directly, and `src/worker/research-workflow-entrypoint.js` continues to call `step.do` directly. The guard is therefore not on the live execution path.
+3. `src/persistence/d1-daily-governor.js` still exports only `reserveHeartbeat` and `settleHeartbeat`; it does not provide a connected step-admission and per-step settlement interface.
+4. The current constants remain internally inconsistent: `maxSingleStepRowsRead=2,400,000` exceeds `maxHeartbeatRowsRead=2,000,000`; `maxSingleStepRowsWritten=30,000` exceeds `maxHeartbeatRowsWritten=20,000`. A permitted step can exceed its entire heartbeat reservation.
+5. The 25-minute snapshot age condition still proves only retrieval freshness. Cloudflare has not documented a maximum Insights reporting delay, so it cannot bound unreported account usage.
+6. The PR head has advanced to `b30773c22ef03606da9f097d54047d454729a01f`. GitHub currently reports zero check-runs for this exact commit and `mergeable=false`; no current-head full CI pass is available. Do not infer success from checks on earlier commits.
+
+### Decision
+
+Keep PR #1611 draft-only and unmerged. Next implementation work must connect admission at the actual scheduled Workflow creation boundary and to every durable Workflow step that can issue D1 work; preserve replay and public-action one-shot semantics; settle step usage idempotently; and prove all step maxima and finalization reserves fit within the heartbeat and daily budgets. The account-wide reporting-tail gap remains a separate hard blocker: do not claim a mathematical hard-limit guarantee until it is bounded or a fail-closed policy can safely cover it.
+
+No production D1 calls or writes, migration, Cloudflare configuration changes, deployment, manual Workflow trigger, synthetic heartbeat, or public Moltbook action was performed during this review.
