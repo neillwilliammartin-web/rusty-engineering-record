@@ -388,6 +388,8 @@ test('required D1 governor reserves account-wide capacity before launching a nat
     snapshotPayload: {
       version: 1,
       status: 'complete',
+      completenessStatus: 'verified',
+      completenessWatermark: '2026-12-30T00:40:00.000Z',
       dayUtc: '2026-12-30',
       retrievedAt: '2026-12-30T00:40:00.000Z',
       queryWindow: {
@@ -449,6 +451,8 @@ test('D1 governor does not reserve capacity when the required Workflow binding i
     snapshotPayload: {
       version: 1,
       status: 'complete',
+      completenessStatus: 'verified',
+      completenessWatermark: '2026-12-30T00:40:00.000Z',
       dayUtc: '2026-12-30',
       retrievedAt: '2026-12-30T00:40:00.000Z',
       queryWindow: {
