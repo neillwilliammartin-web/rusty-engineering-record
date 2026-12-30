@@ -416,3 +416,30 @@ test('D1 governor classifies known durable Workflow step names and rejects unkno
   assert.equal(d1StepClassForName('rusty-d1-governor-settle-v1'), 'settlement');
   assert.equal(d1StepClassForName('unreviewed-step-name'), null);
 });
+
+
+test('D1 governor enforces a total per-heartbeat execution ceiling across repeated work units', () => {
+  const decision = evaluateD1StepBudget({
+    reservation: {
+      version: 1,
+      estimatedRowsRead: 100_000,
+      estimatedRowsWritten: 100
+    },
+    preflightUsage: {
+      status: 'complete',
+      rowsRead: 1,
+      rowsWritten: 1,
+      unknownMetadataCount: 0
+    },
+    usageSnapshot: {
+      status: 'complete',
+      rowsRead: 2_200_001,
+      rowsWritten: 100,
+      unknownMetadataCount: 0
+    },
+    stepClass: 'work-unit'
+  });
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.reason, 'd1-governor-heartbeat-read-budget-exhausted');
+  assert.ok(decision.projectedHeartbeatRowsRead > D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsRead);
+});
