@@ -1,3 +1,15 @@
+## 2026-12-30T13:30:31.389Z UTC — exact-head candidate checks passed
+
+- PR #1611 exact head `252c6809a91d7c5f3ca8867ab8f572c9f013308f` has five successful workflows: Rusty source CI, first-pass writing regression, offline CPU profile, independent Cron wake watchdog and fast PR feedback.
+- Source CI completed with **2,700 passed, 0 failed**. Exact-SHA offline proof succeeded; arithmetic and post benchmarks 10/10; comment and notification drafts 100/100; production candidate dry-run, repeat-build reproducibility and archive upload succeeded; isolated config dry-runs succeeded.
+- First-pass writing regression: 157 passed, 0 failed.
+- Independent Cron wake watchdog: 66 passed, 0 failed.
+- Fast PR feedback: 2,700 passed, 0 failed.
+- Offline CPU profile: 46 profiles summarised and uploaded. This remains diagnostic only, not production Worker CPU evidence. One isolated thread-participation test took 11.27 ms wall-clock in the test runner; this is not a measured Cloudflare CPU value and does not establish a production threshold breach.
+- No live Cloudflare API call, production D1 query/write/migration, Worker deployment, heartbeat trigger or Moltbook public action was performed.
+- The candidate remains draft/open/unmerged/undeployed. Hard blockers remain: universal deny-before-execution D1 SQL admission, independently verified account-wide Insights completeness watermark and first poller evidence, authorised read-only production job-history count, natural production Cron/Workflow CPU evidence, and separate research-index migration assessment/approval.
+- Next safe work: audit current branch for any stale publication tests or docs that incorrectly conflate public visibility with the separate green Verified badge; then design/implement the missing universal D1 SQL admission guard only with exhaustive SQL-shape coverage and no unbounded fallback.
+
 ## 2026-12-30T13:30:18.385Z UTC — D1 first semantics fix and exact-head CI verified
 
 - Exact validated source head: `8ae7d4911d27b243b882a9999bff33a53d41b571`.
