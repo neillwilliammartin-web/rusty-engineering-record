@@ -27,7 +27,11 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
     const result = await db.prepare(sql).bind(...values).all();
     return result.results ?? [];
   };
-  const first = (sql, ...values) => db.prepare(sql).bind(...values).first();
+  const firstBounded = async (sql, ...values) => {
+    const result = await db.prepare(sql).bind(...values).all();
+    if (!Array.isArray(result?.results)) throw new Error('d1-bounded-first-result-unavailable');
+    return result.results[0] ?? null;
+  };
   // Keep the source-ID range on the primary key; do not wrap id in substr().
   async function assertDiscussionCheckpointCandidateWindow(prefix, upperBound) {
     const candidates = await all(`SELECT id FROM rusty_research_records
@@ -85,7 +89,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       if (bounded === 0) {
         return { joinedDiscussionIds: [], conversations: [], mutedDiscussionIds: [], candidates: [] };
       }
-      const row = await first(
+      const row = await firstBounded(
         `WITH joined_discussion_window AS (
            SELECT id, created_at, subject_id
            FROM rusty_research_records
@@ -266,7 +270,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       const followUpLimit = Math.max(1, Math.min(20, Math.floor(Number(maxFollowUps) || 3)));
       const completedKeysJson = JSON.stringify(completedWorkUnitKeys);
       const nowIso = new Date(nowMs).toISOString();
-      const row = await first(
+      const row = await firstBounded(
         `WITH recent_joined AS (
            SELECT id, created_at, payload_json
            FROM rusty_research_records
@@ -628,7 +632,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       if (typeof id !== 'string' || !id.trim() || id.length > 160 || /[\u0000-\u001f]/u.test(id)) {
         throw new TypeError('valid research record ID is required');
       }
-      const row = await first(
+      const row = await firstBounded(
         'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1',
         id
       );
@@ -651,7 +655,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       );
       const created = (result?.meta?.changes ?? result?.changes ?? 0) === 1;
       if (created) updateRecordCache(saved);
-      const current = created ? saved : await first(
+      const current = created ? saved : await firstBounded(
         'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1',
         record.id
       );
@@ -676,7 +680,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         updatedAt, JSON.stringify(saved), record.id, record.requestHeartbeatId
       );
       const claimed = (result?.meta?.changes ?? result?.changes ?? 0) === 1;
-      const current = claimed ? saved : await first(
+      const current = claimed ? saved : await firstBounded(
         'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1',
         record.id
       );
@@ -810,7 +814,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       return value;
     },
     async getSchedule(name) {
-      const row = await first('SELECT next_at FROM rusty_research_schedules WHERE name = ? LIMIT 1', name);
+      const row = await firstBounded('SELECT next_at FROM rusty_research_schedules WHERE name = ? LIMIT 1', name);
       return row?.next_at ?? null;
     },
   });
