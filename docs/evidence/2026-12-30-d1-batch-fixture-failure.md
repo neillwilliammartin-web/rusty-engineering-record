@@ -42,3 +42,8 @@ This is an offline test-fixture correction only. No production Worker, D1, Cloud
 The first patch inserted a batch forwarder at the top of each wrapper but also left a duplicate batch declaration after the prepare method in each of the six wrappers. Exact-head offline CPU run #52689178219 therefore reached the full test step and failed to parse `tests/persistence/d1-heartbeat-runtime.test.js` with `SyntaxError: Unexpected token 'async'`. The preceding 1,000+ tests in the profile job passed; the file-level parse failure prevented the runtime test file from running.
 
 Corrective action: remove only the duplicate trailing declarations, retain the single leading batch forwarder in each wrapper, then rerun all exact-head checks. No production code change.
+
+
+## Wrapper separator correction and duplicate-method cleanup — 2026-12-30T05:46:44Z
+
+A branch comparison found a concurrent correction commit `85f5aa665e1ca874bd325f0e0a3b71345ff079ea` that added the missing commas between the wrapper `prepare()` and `batch()` methods. This fixed the syntax error. The earlier patch had also inserted a second, identical `batch()` method at the start of each wrapper while the original bottom-of-object forwarder was already present. The next cleanup removes only the redundant leading copies and retains the single bottom-of-object transactional forwarder in all six wrappers.
