@@ -58,6 +58,55 @@ function fakeD1({ all = [], run = [], first = [], batch = null } = {}) {
   };
 }
 
+test('D1 query catalogue rejects unknown IDs and invalid bindings before provider prepare', async () => {
+  const providerCalls = [];
+  const db = {
+    prepare(sql) {
+      providerCalls.push({ method: 'prepare', sql });
+      return {
+        bind(...values) {
+          providerCalls.push({ method: 'bind', values });
+          return this;
+        },
+        async all() {
+          providerCalls.push({ method: 'all' });
+          return providerResult(1, 0, [{ payload_json: '{}' }]);
+        }
+      };
+    }
+  };
+  const catalogue = createD1QueryCatalogue([{
+    id: 'operation-mode-preflight',
+    sql: 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1',
+    validateBindings: values => values.length === 2 &&
+      values[0] === 'operation_mode' && values[1] === 'singleton'
+  }]);
+  const meter = createD1UsageMeter();
+  const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
+
+  assert.throws(() => metered.prepareAdmitted('unknown-query', 'x'),
+    /d1-query-not-admitted:unknown-query/u);
+  assert.throws(() => metered.prepareAdmitted('operation-mode-preflight', 'operation_mode'),
+    /d1-query-bindings-not-admitted:operation-mode-preflight/u);
+  assert.deepEqual(providerCalls, []);
+
+  const statement = metered.prepareAdmitted('operation-mode-preflight', 'operation_mode', 'singleton');
+  assert.throws(() => statement.bind('changed', 'binding'),
+    /d1-admitted-statement-already-bound/u);
+  const result = await statement.all();
+  assert.deepEqual(result.results, [{ payload_json: '{}' }]);
+  assert.deepEqual(providerCalls.map(call => call.method), ['prepare', 'bind', 'all']);
+  assert.equal(meter.snapshot().rowsRead, 1);
+});
+
+test('D1 query catalogue rejects malformed and duplicate entries', () => {
+  assert.throws(() => createD1QueryCatalogue([]), /entries are required/u);
+  assert.throws(() => createD1QueryCatalogue([
+    { id: 'same', sql: 'SELECT 1', validateBindings: values => values.length === 0 },
+    { id: 'same', sql: 'SELECT 2', validateBindings: values => values.length === 0 }
+  ]), /invalid or duplicated/u);
+});
+
 test('metered D1 denies raw, exec and withSession before reaching provider methods', async () => {
   const providerCalls = [];
   const db = {
