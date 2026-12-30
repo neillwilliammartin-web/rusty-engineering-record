@@ -177,3 +177,28 @@ Inspected the deployed-base source at `b5e0248095ff46fc4933b48b5b759b023c206d50`
 **Check status:** GitHub fast PR feedback run `52655329453` completed successfully (job `162950265872`, all listed steps successful). The current PR metadata now reports head `c103a3c2da763e0d569d641375ff283ac576e9bd`; the completed run above was for the preceding checked revision, so it is not evidence that this newer head has passed every check. Re-check all required checks against the exact current head before changing PR state.
 
 **Safety:** source inspection and repository documentation only. No Cloudflare calls, D1 reads/writes, migrations, production changes, synthetic heartbeats, manual Workflow triggers, or public Moltbook actions.
+
+
+## 2026-12-30T01:42:00Z UTC — review of new governor module before integration
+
+Inspected `src/persistence/d1-daily-governor.js`, its new persistence tests and the proposed pre-execution plan at candidate head `79be0835b15e6ba418d42add6bd0f42b2a451690`. This module is candidate-only and is not wired into the scheduled handler or Workflow.
+
+### Defect found
+
+The settlement input date validation uses a doubly escaped digit pattern in a regular-expression literal (`/^\\\\d{4}-\\\\d{2}-\\\\d{2}$/u` in the file text). That pattern matches a literal backslash-plus-`d`, not a four-digit year, so a normal valid `YYYY-MM-DD` reservation day is rejected before settlement. The new cross-midnight settlement tests should expose this as soon as the latest source CI executes.
+
+**Decision:** correct this validation expression and keep a regression test that settles a valid natural :45 reservation. Do not weaken date validation.
+
+### Additional integration blockers confirmed
+
+1. The module's 25-minute snapshot age check is a freshness filter, not a bound on Cloudflare's unreported Insights tail. The provider has no documented maximum delay; a recent snapshot can still omit recent usage. This cannot be treated as an account-wide safety guarantee.
+2. `settleHeartbeat` detects reservation overruns only after a Workflow has performed its D1 work. The module does not itself provide the proposed per-step pre-execution guard or a proven maximum scan cost. It is not yet an enforcement governor.
+3. The proposed 1.75m heartbeat / 2.5m single-step values are historical-observation-based provisional figures, not hard source-derived maxima. The reviewed production paths still contain unbounded qualifying-history and dynamic candidate scans. Do not enable these values as guarantees.
+4. The :45 cross-midnight settlement currently assigns the whole Workflow usage snapshot to the scheduled day and also carries the whole measured amount into the next day when settlement occurs after midnight. This is conservative double-counting, not a measured split of work by UTC day. Before production use, either meter and settle each durable segment against the day on which its D1 statements ran, or explicitly accept and test a conservative whole-reservation carryover policy without claiming exact daily attribution.
+5. The reservation replay path returns `status: 'reserved'` for an existing settled reservation. Before integration, distinguish an active continuation from a duplicate/replayed completed heartbeat so a settled natural slot cannot be admitted to execute again.
+
+### Safety decision
+
+Keep the new module isolated and draft-only. Fix the deterministic date-validation defect and run the complete offline test suite on the exact resulting head. Do not connect it to the Worker/Workflow, add the 15-minute poller, make Cloudflare calls, run D1 writes, migrate schema, deploy, or trigger live work until the reporting-tail and pre-execution maximum-cost proofs are closed.
+
+No production resource, schema, Worker, Workflow, schedule, secret or public Moltbook state was changed for this review.
