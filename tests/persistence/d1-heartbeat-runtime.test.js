@@ -185,6 +185,12 @@ test('scheduled runtime checks and records the notification inbox once on each C
     }
   });
 
+  const mode = await runtime.repository.getOperationModeState();
+  await runtime.repository.saveOperationModeState({
+    ...mode, mode: 'online', liveStartedAt: '2026-12-11T03:09:59.000Z',
+    firstOfficialHeartbeatAt: null, offUntil: null, activeLogicalHeartbeat: null, lastStartedSlot: null
+  }, mode.version);
+
   const firstSlot = '2026-12-11T03:10:00.000Z';
   const first = await runtime.runScheduledStep({
     runId: 'scheduled-inbox-a',
@@ -257,8 +263,8 @@ test('scheduled heartbeat slots select the correct alternating research profile 
     });
     const operationMode = await runtime.repository.getOperationModeState();
     await runtime.repository.saveOperationModeState({
-      ...operationMode, mode: 'online', firstOfficialHeartbeatAt: null,
-      offUntil: null, activeLogicalHeartbeat: null, lastStartedSlot: null
+      ...operationMode, mode: 'online', liveStartedAt: new Date(Date.parse(slot) - 1_000).toISOString(),
+      firstOfficialHeartbeatAt: null, offUntil: null, activeLogicalHeartbeat: null, lastStartedSlot: null
     }, operationMode.version);
     const result = await runtime.runScheduledStep({ runId: `profile-${expectedProfile}`, scheduledTime: Date.parse(slot) });
     assert.equal(result.ran, true, JSON.stringify(result));
@@ -4144,6 +4150,7 @@ test('first-pass discussion metrics survive heartbeat runtime recreation against
   await runtime.repository.saveOperationModeState({
     ...mode,
     mode: 'online',
+    liveStartedAt: '2026-12-19T12:09:59.000Z',
     firstOfficialHeartbeatAt: null,
     offUntil: null,
     activeLogicalHeartbeat: null,
