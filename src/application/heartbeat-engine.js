@@ -708,10 +708,12 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
       ? 'public-action-not-sent-requires-new-intent'
       : resolution.reason;
     updated = transitionJob(running, 'held', { reason });
-  } else if (outcomeSaved && publicReadback === 'visible-unverified') {
-    // The public write is known to have landed, but without the rendered green
-    // badge it is quarantined permanently and must never be resubmitted.
-    updated = transitionJob(running, 'held', { reason: resolution.reason });
+  } else if (publicReadback === 'visible-unverified') {
+    // The public item is visible but lacks the rendered green badge. Quarantine
+    // it even if saving the detailed readback failed; never queue another write.
+    updated = transitionJob(running, 'held', {
+      reason: outcomeSaved ? resolution.reason : 'public-readback-outcome-save-not-confirmed'
+    });
   } else if (outcomeSaved && hasMoreChecks) {
     // An unavailable readback may be checked again by GET only; it must never
     // cause the public action to be submitted again from this recovery path.
