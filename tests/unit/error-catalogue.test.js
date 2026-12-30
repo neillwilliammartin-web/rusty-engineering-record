@@ -33,13 +33,11 @@ test('safe source-frame extraction returns only a filename and numeric frame', (
 
 
 test('every canonical error code resolves to one stable plain-English catalogue entry', () => {
-  const byCode = new Map();
-  for (const entry of Object.values(ERROR_CODE_CATALOGUE)) {
-    const existing = byCode.get(entry.errorCode);
-    if (!existing) byCode.set(entry.errorCode, entry);
-  }
-  assert.ok(byCode.size >= 20, 'the catalogue should cover the established error families');
-  for (const [code, expected] of byCode) {
+  const codes = [...new Set(Object.values(ERROR_CODE_CATALOGUE).map(entry => entry.errorCode))];
+  assert.ok(codes.length >= 20, 'the catalogue should cover the established error families');
+  for (const code of codes) {
+    const expected = ERROR_CODE_CATALOGUE[code] ??
+      Object.values(ERROR_CODE_CATALOGUE).find(entry => entry.errorCode === code);
     const classified = classifyErrorDetails('error-detected', {
       error: true,
       errorCode: code
