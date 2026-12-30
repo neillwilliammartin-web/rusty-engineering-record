@@ -660,7 +660,7 @@ test('research schedule update admission rejects unsafe bindings before provider
     /bindings-not-admitted/u
   );
   assert.throws(
-    () => metered.prepareAdmitted('research-schedule-by-name-update', 'bad\\u0000name', '2026-12-31T00:00:00.000Z'),
+    () => metered.prepareAdmitted('research-schedule-by-name-update', 'bad\u0000name', '2026-12-31T00:00:00.000Z'),
     /bindings-not-admitted/u
   );
   assert.throws(
