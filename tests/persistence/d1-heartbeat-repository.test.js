@@ -1783,6 +1783,29 @@ test('community writing pool accounts for same-day reservations created before t
   )).ok, true);
 });
 
+test('ordinary community admission rejects over-cap usage history before shared JSON aggregation', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  const insert = f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,'ordinaryComments','[]',1,NULL,?,'2026-12-07','released',?,?,NULL)`);
+  for (let index = 0; index < 1001; index += 1) {
+    insert.run(`community-admission-overflow-${index}`, `community-admission-job-${index}`, at, at);
+  }
+  await assert.rejects(
+    f.repository.reserveCommunityAction({
+      idempotencyKey: 'over-cap-ordinary-comment:community:comment',
+      actionType: 'thread-participation',
+      now: at
+    }),
+    /daily-usage-reservation-history-overflow/
+  );
+  const reservations = f.database.prepare(
+    'SELECT COUNT(*) AS count FROM rusty_community_action_reservations'
+  ).get().count;
+  assert.equal(Number(reservations), 0, 'over-cap shared usage history must block admission before writing');
+});
+
 test('community action budgets remain separate from notification and ordinary usage buckets', async () => {
   const { repository } = fixture();
   for (let i = 0; i < 3; i++) {
