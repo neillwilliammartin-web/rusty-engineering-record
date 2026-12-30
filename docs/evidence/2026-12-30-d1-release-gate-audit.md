@@ -77,3 +77,11 @@ Candidate-only correction:
 - Commits: `1c0b1105ea7cbf7761b3fc9cec433a21331f35a2`, `620a2a6188a603e57f4e2c7d2faced9425318551`.
 
 This intentionally means the governor will remain closed and no heartbeat will receive fresh D1 budget from this Insights snapshot. No attempt was made to manufacture an alternative completeness proof. The SQL pre-execution guard and independent shared-usage aggregate overflow checks remain release blockers. PR #1611 stays draft; no live Cloudflare/D1 action, migration, deployment or public Moltbook activity was performed.
+
+## Offline test-fixture correction — 2026-12-30T05:42:44Z UTC
+
+The candidate offline CPU/profile run `52688680809` reached the full fake-D1 regression stage and failed because `tests/persistence/d1-heartbeat-runtime.test.js` used a SQLite-backed D1 fixture without a `batch()` implementation. The new daily reservation counter correctly requires an atomic D1 batch; the fixture failed with `D1 database batch() is unavailable` before exercising the intended test cases. This was a test-fixture incompatibility, not a production fallback opportunity.
+
+Added a transaction-backed `batch(statements)` implementation to the SQLite runtime fixture. It executes the supplied prepared statements within one SQLite transaction and rolls back on error, matching the atomicity required by the production D1 batch path. Test-only commit: `2b04aa0cbd81c23918ba228700506e147ebef2bc`.
+
+The failed CPU run uploaded its offline profile artifact but is not a passing acceptance result. The fixture correction must be rerun on the exact latest candidate SHA; no non-atomic production fallback was added.
