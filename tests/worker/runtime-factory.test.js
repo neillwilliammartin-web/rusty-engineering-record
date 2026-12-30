@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createRustyWorkerRuntime, createSubrequestBudgetFetch, createResearchSubrequestBudgetPools, createReadbackSubrequestBudgetPools, buildNotificationQualityFeedbackRules, calculateAiDailyBudget, AI_MODEL_ASSIGNMENTS, AI_DAILY_WORKLOAD, WORKER_SUBREQUEST_BUDGET_PLAN } from '../../src/worker/runtime-factory.js';
 import { createMoltbookCommentDraftAdapter } from '../../src/content/moltbook-performance-guidance.js';
 import { COMMENT_OUTPUT_TOKEN_LIMIT } from '../../src/content/ai-writing-service.js';
+import { AI_DAILY_INVOCATION_LIMIT } from '../../src/domain/ai-invocation-limits.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
 import { runHeartbeat } from '../../src/application/heartbeat-engine.js';
