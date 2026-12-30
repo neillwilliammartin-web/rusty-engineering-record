@@ -2693,7 +2693,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           CASE WHEN c.status='settled' THEN c.amount ELSE 0 END AS used,
           CASE WHEN c.status='pending' THEN c.amount ELSE 0 END AS pending,
           CASE WHEN c.status='uncertain' THEN c.amount ELSE 0 END AS uncertain
-        FROM rusty_community_action_reservations AS c WHERE c.day_utc=? AND c.bucket='ordinary_comment'
+        FROM rusty_community_action_reservations AS c WHERE c.day_utc=? AND c.bucket='ordinary_comment' AND c.status IN ('settled','pending','uncertain')
       )
       SELECT
         COALESCE(SUM(CASE WHEN ledger='shared' THEN committed ELSE 0 END),0) AS shared_committed,
