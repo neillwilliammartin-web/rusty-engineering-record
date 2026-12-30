@@ -48,3 +48,17 @@ The natural Worker schedule was changed to :10/:40 in source and production conf
 ## Release decision
 
 PR #1611 remains draft and unmerged. No production Worker deployment, live Cloudflare API operation, migration, synthetic heartbeat, challenge replay or public Moltbook action was performed. The unresolved gates above prevent release approval.
+
+## Schedule correction audit — 2026-12-30T05:40:43Z UTC
+
+The candidate schedule was found inconsistent: `scheduled-handler.js`, production/staging Wrangler configuration and the guarded release verifier use :15/:45, while the D1 governor and Workflow payload validator still used :10/:40. The latter matched the separate account-wide poller and would have caused payload/slot identity mismatches.
+
+Corrected candidate-only source:
+- `src/persistence/d1-daily-governor.js`: accepts :15/:45 and calculates the 48-slot index accordingly.
+- `src/persistence/d1-heartbeat-repository.js`: post-count cache normalises to :15/:45.
+- `src/worker/research-workflow-instance.js`: scheduled-event Cron, minute validation and Profile A/B mapping now agree on :15/:45.
+- `tests/worker/research-workflow-instance.test.js`: natural Workflow schedule fixtures updated to :15/:45.
+
+Commits: `607c9b22e160112584ba01b423953e3c0ddaf599`, `7cfa3b8435af608341c2487624cbfb2a247ae740`, `57f62e2f55fd1f4e5b120c77ca93cafd224a7039`, `1f72ca813c41b49971c8b9e8bbb6cd9f4e912431`.
+
+The account-wide poller remains at :10/:40, five minutes before the natural Worker slots. No poller schedule, production Cron, Cloudflare resource or production Worker was changed. Exact-head source CI, writing regression, PR feedback and offline CPU profile were queued for head `1f72ca813c41b49971c8b9e8bbb6cd9f4e912431`; no passing result is claimed here.
