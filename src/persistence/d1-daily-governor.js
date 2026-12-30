@@ -227,6 +227,8 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
       crossMidnight: slotIndex === 47,
       snapshotRetrievedAt: checkedSnapshot.retrievedAt,
       snapshotWindowTo: checkedSnapshot.queryWindow.to,
+      snapshotAccountWideRowsRead: checkedSnapshot.accountWideRowsRead,
+      snapshotAccountWideRowsWritten: checkedSnapshot.accountWideRowsWritten,
       estimatedRowsRead: Math.max(0, estimatedRead),
       estimatedRowsWritten: Math.max(0, estimatedWrite),
       remainingSlots
@@ -270,7 +272,9 @@ export function evaluateD1StepBudget({
   reservation,
   usageSnapshot,
   preflightUsage,
-  stepClass = 'work-unit'
+  stepClass = 'work-unit',
+  latestAccountWideRowsRead,
+  latestAccountWideRowsWritten
 } = {}) {
   if (!reservation || reservation.version !== VERSION ||
       !safeCount(reservation.estimatedRowsRead) ||
@@ -319,12 +323,28 @@ export function evaluateD1StepBudget({
     : stepClass === 'finalization' ? D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve : 0;
   const projectedHeartbeatRowsRead = currentWorkRead + bound.rowsRead + finalizationTailRead;
   const projectedHeartbeatRowsWritten = currentWorkWrite + bound.rowsWritten + finalizationTailWrite;
-  const projectedRowsRead = reservation.estimatedRowsRead + projectedHeartbeatRowsRead;
-  const projectedRowsWritten = reservation.estimatedRowsWritten + projectedHeartbeatRowsWritten;
-  const safeRowsRead = D1_DAILY_GOVERNOR_LIMITS.providerRowsRead -
-    D1_DAILY_GOVERNOR_LIMITS.providerGuardRowsReadReserve;
-  const safeRowsWritten = D1_DAILY_GOVERNOR_LIMITS.providerRowsWritten -
-    D1_DAILY_GOVERNOR_LIMITS.providerGuardRowsWrittenReserve;
+  if (latestAccountWideRowsRead !== undefined && !safeCount(latestAccountWideRowsRead)) {
+    return Object.freeze({ allowed: false, reason: 'd1-governor-usage-unknown' });
+  }
+  if (latestAccountWideRowsWritten !== undefined && !safeCount(latestAccountWideRowsWritten)) {
+    return Object.freeze({ allowed: false, reason: 'd1-governor-usage-unknown' });
+  }
+  const projectedRowsRead = Math.max(
+    reservation.estimatedRowsRead + projectedHeartbeatRowsRead,
+    latestAccountWideRowsRead ?? 0
+  );
+  const projectedRowsWritten = Math.max(
+    reservation.estimatedRowsWritten + projectedHeartbeatRowsWritten,
+    latestAccountWideRowsWritten ?? 0
+  );
+  const safeRowsRead = Math.min(
+    D1_DAILY_GOVERNOR_LIMITS.workingRowsRead,
+    D1_DAILY_GOVERNOR_LIMITS.providerRowsRead - D1_DAILY_GOVERNOR_LIMITS.providerGuardRowsReadReserve
+  );
+  const safeRowsWritten = Math.min(
+    D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten,
+    D1_DAILY_GOVERNOR_LIMITS.providerRowsWritten - D1_DAILY_GOVERNOR_LIMITS.providerGuardRowsWrittenReserve
+  );
 
   if (projectedHeartbeatRowsRead > D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsRead) {
     return Object.freeze({
@@ -410,6 +430,32 @@ export function createD1DailyGovernor(db) {
       currentRaw: found.get(RECORD_TYPE + ':' + dayUtc) ?? null,
       nextRaw: nextDayUtc ? found.get(RECORD_TYPE + ':' + nextDayUtc) ?? null : null
     };
+  }
+
+  async function readLatestSnapshot({ reservation, now = new Date().toISOString() } = {}) {
+    if (!reservation || !/^\\d{4}-\\d{2}-\\d{2}$/u.test(reservation.dayUtc) ||
+        !safeCount(reservation.snapshotAccountWideRowsRead) ||
+        !safeCount(reservation.snapshotAccountWideRowsWritten) ||
+        typeof reservation.snapshotWindowTo !== 'string') {
+      throw new D1DailyGovernorError('d1-governor-reservation-invalid', 'The D1 reservation is missing its account snapshot baseline.');
+    }
+    const result = await db.prepare(
+      'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1'
+    ).bind(SNAPSHOT_TYPE, SNAPSHOT_ID).all();
+    const raw = result?.results?.[0]?.payload_json;
+    if (typeof raw !== 'string') {
+      throw new D1DailyGovernorError('d1-account-usage-snapshot-unavailable', 'The latest account-wide D1 usage snapshot is missing.');
+    }
+    const snapshot = validateD1AccountUsageSnapshot(
+      parseJson(raw, 'latest account-wide D1 usage snapshot'),
+      { dayUtc: reservation.dayUtc, now }
+    );
+    if (Date.parse(snapshot.queryWindow.to) < Date.parse(reservation.snapshotWindowTo) ||
+        snapshot.accountWideRowsRead < reservation.snapshotAccountWideRowsRead ||
+        snapshot.accountWideRowsWritten < reservation.snapshotAccountWideRowsWritten) {
+      throw new D1DailyGovernorError('account-snapshot-regressed', 'The latest account-wide D1 snapshot is older or lower than the reservation baseline.');
+    }
+    return snapshot;
   }
 
   async function saveState(dayUtc, previousRaw, state, now) {
@@ -639,5 +685,5 @@ export function createD1DailyGovernor(db) {
     throw new D1DailyGovernorError('d1-governor-settlement-conflict', 'The D1 usage settlement could not be confirmed after concurrent updates.');
   }
 
-  return Object.freeze({ reserveHeartbeat, settleHeartbeat });
+  return Object.freeze({ readLatestSnapshot, reserveHeartbeat, settleHeartbeat });
 }
