@@ -28,7 +28,15 @@ export const ERROR_CODE_CATALOGUE = Object.freeze({
   'ai-post-daily-neuron-quota-exhausted': { errorCode: 'RST-RES-005', errorDescription: "Rusty has used today's free writing allowance. He can still do work that does not need his writing helper.", errorCategory: 'resource', severity: 'warning', retryable: true, nextStep: 'Rusty will leave writing jobs until the allowance resets and keep doing other safe work.' },
   '1102': { errorCode: 'RST-RES-003', errorDescription: 'Rusty used all the computer time allowed for this work step.', errorCategory: 'resource', nextStep: 'Rusty will try again at his next heartbeat.' },
   'verification-answer-rejected': { errorCode: 'RST-VER-001', errorDescription: "Moltbook said Rusty's verification answer was wrong.", errorCategory: 'verification' },
-  'verification-challenge-unreadable': { errorCode: 'RST-VER-002', errorDescription: "Rusty could not safely understand Moltbook's verification question.", errorCategory: 'verification' }
+  'verification-challenge-unreadable': { errorCode: 'RST-VER-002', errorDescription: "Rusty could not safely understand Moltbook's verification question.", errorCategory: 'verification' },
+  // Canonical codes can arrive directly from a nested emitter. Keep their
+  // owner-facing descriptions here as well as the source-code aliases above.
+  'RST-RES-001': { errorCode: 'RST-RES-001', errorDescription: "Rusty has used all of today's free database reads. He will come back after midnight.", errorCategory: 'resource', severity: 'warning', retryable: false, nextStep: 'Rusty will wait until the daily allowance resets.' },
+  'RST-RES-004': { errorCode: 'RST-RES-004', errorDescription: "Rusty has used all of today's free database saves. This wake has stopped; Rusty remains online.", errorCategory: 'resource', severity: 'warning', retryable: false, nextStep: 'Rusty will wait until the daily allowance resets.' },
+  'RST-RUN-004': { errorCode: 'RST-RUN-004', errorDescription: 'Rusty could not finish this research task.', errorCategory: 'runtime', severity: 'error', retryable: false },
+  'RST-RUN-005': { errorCode: 'RST-RUN-005', errorDescription: 'Rusty could not check whether it was safe to start this work.', errorCategory: 'runtime', severity: 'warning', retryable: true },
+  'RST-PUB-002': { errorCode: 'RST-PUB-002', errorDescription: 'Rusty could not check his public profile.', errorCategory: 'public-readback', severity: 'warning', retryable: true },
+  'RST-UNK-001': { errorCode: 'RST-UNK-001', errorDescription: 'Something went wrong, but the cause is not known yet.', errorCategory: 'unknown', severity: 'error', retryable: false }
 });
 
 export const GENUINE_ERROR_EVENT_TYPES = Object.freeze([

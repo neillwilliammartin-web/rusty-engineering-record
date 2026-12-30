@@ -368,3 +368,107 @@ test('marks a missing previous Observability checkpoint as a history gap', () =>
   assert.equal(aggregate.coverageStatus, 'partial');
   assert.equal(aggregate.historyGap, true);
 });
+
+
+test('normalizer keeps the final per-heartbeat summary instead of summing cumulative step snapshots', () => {
+  const source = {
+    event: 'rusty-worker-step-batch-finished',
+    heartbeatId: 'hb-summary',
+    stepSummaries: [
+      { socialPulse: {
+        status: 'checked', interactions: 2, repeatActors: 0,
+        repeatedDisplayNamesUnverified: 1, newFollowers: 1,
+        pendingCount: 4, unclassifiedNotificationsHeld: 2,
+        unclassifiedNotificationTypes: ['follow']
+      } },
+      { socialPulse: {
+        status: 'checked', interactions: 3, repeatActors: 1,
+        repeatedDisplayNamesUnverified: 0, newFollowers: 2,
+        pendingCount: 3, unclassifiedNotificationsHeld: 1,
+        unclassifiedNotificationTypes: ['reaction']
+      } }
+    ]
+  };
+  const normalized = normalizeObservabilitySocialPulseRows([{
+    timestamp: Date.parse('2026-12-20T05:30:00.000Z'), source
+  }]);
+  assert.deepEqual(normalized.heartbeats[0].socialSummary, {
+    status: 'checked',
+    interactions: 3,
+    repeatActors: 1,
+    repeatedDisplayNamesUnverified: 0,
+    newFollowerNotifications: 2,
+    pendingNotificationsLoaded: 3,
+    unclassifiedNotificationsHeld: 1,
+    unclassifiedNotificationTypes: ['reaction']
+  });
+});
+
+test('aggregates latest notification summary and only compares two consecutive complete heartbeat snapshots', () => {
+  const result = aggregateObservabilitySocialPulse([
+    {
+      heartbeatId: 'hb-summary-1', observedAt: '2026-12-20T04:15:00.000Z',
+      recentInteractions: [], recentInteractionsOmitted: 0,
+      socialSummary: {
+        status: 'checked', interactions: 2, repeatActors: 0,
+        repeatedDisplayNamesUnverified: 0, newFollowerNotifications: 1,
+        pendingNotificationsLoaded: 4, unclassifiedNotificationsHeld: 0,
+        unclassifiedNotificationTypes: []
+      }
+    },
+    {
+      heartbeatId: 'hb-summary-2', observedAt: '2026-12-20T04:45:00.000Z',
+      recentInteractions: [], recentInteractionsOmitted: 0,
+      socialSummary: {
+        status: 'checked', interactions: 3, repeatActors: 1,
+        repeatedDisplayNamesUnverified: 0, newFollowerNotifications: 2,
+        pendingNotificationsLoaded: 3, unclassifiedNotificationsHeld: 1,
+        unclassifiedNotificationTypes: ['reaction']
+      }
+    }
+  ], { from: '2026-12-20T04:00:00.000Z', to: '2026-12-20T05:00:00.000Z' });
+  assert.equal(result.summaryCoverageStatus, 'bounded-query-complete');
+  assert.equal(result.latestHeartbeatSummary.heartbeatId, 'hb-summary-2');
+  assert.equal(result.latestHeartbeatSummary.newFollowerNotifications, 2);
+  assert.equal(result.latestHeartbeatSummary.pendingNotificationsLoaded, 3);
+  assert.deepEqual(result.latestHeartbeatSummary.unclassifiedNotificationTypes, ['reaction']);
+  assert.equal(result.pendingNotificationsLoadedDelta, -1);
+});
+
+test('does not infer notification-count changes from partial or gapped heartbeat summaries', () => {
+  const result = aggregateObservabilitySocialPulse([
+    {
+      heartbeatId: 'hb-summary-1', observedAt: '2026-12-20T04:15:00.000Z',
+      recentInteractions: [], recentInteractionsOmitted: 0,
+      socialSummary: { status: 'checked', pendingNotificationsLoaded: 4 }
+    },
+    {
+      heartbeatId: 'hb-summary-2', observedAt: '2026-12-20T05:15:00.000Z',
+      recentInteractions: [], recentInteractionsOmitted: 0,
+      socialSummary: { status: 'partial', pendingNotificationsLoaded: 3 }
+    }
+  ], { from: '2026-12-20T04:00:00.000Z', to: '2026-12-20T06:00:00.000Z', historyGap: true });
+  assert.equal(result.summaryCoverageStatus, 'partial');
+  assert.equal(result.pendingNotificationsLoadedDelta, null);
+});
+
+
+test('missing per-heartbeat counters remain unknown rather than becoming zero', () => {
+  const normalized = normalizeObservabilitySocialPulseRows([{
+    timestamp: Date.parse('2026-12-20T05:30:00.000Z'),
+    source: {
+      event: 'rusty-worker-step-batch-finished',
+      heartbeatId: 'hb-missing-summary',
+      stepSummaries: [{ socialPulse: { status: 'checked', recentInteractions: [] } }]
+    }
+  }]);
+  const summary = normalized.heartbeats[0].socialSummary;
+  assert.equal(summary.newFollowerNotifications, null);
+  assert.equal(summary.pendingNotificationsLoaded, null);
+  assert.equal(summary.unclassifiedNotificationsHeld, null);
+  const aggregate = aggregateObservabilitySocialPulse(normalized.heartbeats, {
+    from: '2026-12-20T05:00:00.000Z', to: '2026-12-20T06:00:00.000Z'
+  });
+  assert.equal(aggregate.summaryCoverageStatus, 'partial');
+  assert.equal(aggregate.pendingNotificationsLoadedDelta, null);
+});
