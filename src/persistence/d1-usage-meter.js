@@ -145,20 +145,8 @@ export function createMeteredD1Database(db, meter) {
           throw error;
         }
       },
-      async raw(...args) {
-        if (typeof statement.raw !== 'function') {
-          throw new TypeError('D1 prepared statement raw() is unavailable');
-        }
-        try {
-          // D1 raw() does not expose row counters. Keep its original behaviour
-          // but mark this interval unknown rather than silently undercounting.
-          const result = await statement.raw(...args);
-          meter.recordUnknown();
-          return result;
-        } catch (error) {
-          meter.recordUnknown();
-          throw error;
-        }
+      async raw() {
+        throw new Error('d1-operation-not-admitted:raw');
       }
     };
     rawStatements.set(wrapped, statement);
@@ -193,25 +181,11 @@ export function createMeteredD1Database(db, meter) {
         throw error;
       }
     },
-    async exec(query) {
-      if (typeof db.exec !== 'function') {
-        throw new TypeError('D1 database exec() is unavailable');
-      }
-      try {
-        const result = await db.exec(query);
-        if (result?.meta) meter.recordResult(result);
-        else meter.recordUnknown();
-        return result;
-      } catch (error) {
-        meter.recordUnknown();
-        throw error;
-      }
+    async exec() {
+      throw new Error('d1-operation-not-admitted:exec');
     },
-    withSession(...args) {
-      if (typeof db.withSession !== 'function') {
-        throw new TypeError('D1 database withSession() is unavailable');
-      }
-      return createMeteredD1Database(db.withSession(...args), meter);
+    withSession() {
+      throw new Error('d1-operation-not-admitted:withSession');
     }
   };
 
