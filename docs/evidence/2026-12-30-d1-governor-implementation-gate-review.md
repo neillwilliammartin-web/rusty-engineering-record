@@ -474,3 +474,14 @@ The preceding runner attempt `52675461734` failed during `npm ci` because it ran
 Read-only Cloudflare account inventory confirmed all 10 D1 database slots remain occupied; no database was created. Account-wide D1 Insights for 00:00–04:02:53Z reported 388,261 rows read and 3,942 rows written, with 3,451 queries. The only database returned with usage was `rusty-balls-v1-live`; the API's account-wide result included the other databases in the inventory with no reported usage in this window. No other database was queried or modified.
 
 The reported totals remain below Rusty's 3.75m-read / 75k-write working ceilings. Insights reporting delay remains a separate uncertainty; these totals are a checkpoint, not a completeness guarantee.
+
+
+## 2026-12-30T04:07:45Z UTC — post-migration production query-plan verification
+
+A read-only D1 Studio check after migration 0010 confirmed:
+- Held-job recovery uses `idx_rusty_runtime_held_jobs_due` with both `record_type=?` and `state=?`.
+- The simplified pending-submission query still prefers the older type/created index because that shape also satisfies its ordering. This was not the production query shape and was not used to judge the migration.
+- Re-running the exact `listPendingPublicActionSubmissions` join/filter/order query from `d1-heartbeat-repository.js` shows the first access step uses `idx_rusty_runtime_pending_action_submissions` with `record_type=? AND state=?`, followed by exact primary-key lookups for intent, job and outcome.
+- Both EXPLAIN checks report zero rows read and zero rows written.
+
+This confirms both partial indexes are used by the actual recovery paths. The temporary sort in the exact pending-submission query remains for its job-priority expression; the candidate set is bounded by the repository limit of nine.
