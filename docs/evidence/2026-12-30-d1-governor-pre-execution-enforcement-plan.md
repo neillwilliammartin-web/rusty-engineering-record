@@ -285,3 +285,10 @@ Implemented the failure-amplification reduction in the legacy scheduled runtime:
 This removes a possible repeated-scan multiplier from the legacy path. It does not bound the initial combined query or the independent AI/community daily aggregates. Those remain under the pre-execution cost gate.
 
 The code change has not yet passed exact-head CI. PR #1611 remains draft/open. No live Cloudflare/D1 call, migration, Worker deployment, synthetic heartbeat or public Moltbook action occurred.
+
+
+## 2026-12-30T05:09:04.729Z UTC — owner confirms Cloudflare allocation is exclusively Rusty's
+
+The owner clarified that all Cloudflare account resources and allowances are now for Rusty only. No capacity is to be reserved for another user or project. This supersedes older assumptions that other projects would continue consuming the account allocation.
+
+Continue to measure actual usage across every account database and workload; the governor must use the full account allowance as Rusty's available allocation, less its safety reserve. Historical inventory observations remain valid only for their recorded timestamps. Do not query or modify the separate Barry Onions project or its resources.
