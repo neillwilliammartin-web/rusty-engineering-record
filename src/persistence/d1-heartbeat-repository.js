@@ -60,6 +60,19 @@ const NOTIFICATION_EXPIRY_RECORD_SQL = `UPDATE rusty_runtime_records
         AND json_extract(payload_json,'$.expiredAt') IS NULL
         AND json_extract(payload_json,'$.retiredAt') IS NULL`;
 
+const HEARTBEAT_POST_SLOTS_BY_DAY_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
+        WHERE record_type='post_slot' AND day_utc=?
+        ORDER BY scheduled_at ASC,record_id ASC LIMIT 2000`;
+const HEARTBEAT_PENDING_NOTIFICATIONS_READ_SQL = `SELECT payload_json FROM rusty_runtime_records WHERE record_type='notification'
+        AND state='pending' ORDER BY created_at ASC,record_id ASC LIMIT ?`;
+const HEARTBEAT_PENDING_NOTIFICATIONS_WITH_JOBS_READ_SQL = `SELECT notification.payload_json AS notification_payload_json,
+          reply_job.payload_json AS linked_reply_job_payload_json
+        FROM rusty_runtime_records AS notification
+        LEFT JOIN rusty_runtime_records AS reply_job
+          ON reply_job.record_type='job'
+         AND reply_job.record_id=json_extract(notification.payload_json,'$.replyJobId')
+        WHERE notification.record_type='notification' AND notification.state='pending'
+        ORDER BY notification.created_at ASC,notification.record_id ASC LIMIT ?`;
 const HEARTBEAT_RUNTIME_RECORD_INSERT_SQL = `INSERT INTO rusty_runtime_records
        (record_type,record_id,idempotency_key,parent_id,secondary_key,tertiary_key,attempt_number,
         state,priority,scheduled_at,next_attempt_at,day_utc,bucket,amount,created_at,updated_at,payload_json)
@@ -423,6 +436,14 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
         validTimestamp(values[2]) && validRuntimeRecordId(values[3]) },
     { id: 'heartbeat-usage-reservation-mark-unknown-write', sql: HEARTBEAT_USAGE_RESERVATION_MARK_UNKNOWN_SQL,
       validateBindings: values => values.length === 2 && validTimestamp(values[0]) && validRuntimeRecordId(values[1]) },
+    { id: 'heartbeat-post-slots-by-day-read', sql: HEARTBEAT_POST_SLOTS_BY_DAY_READ_SQL,
+      validateBindings: values => values.length === 1 && validUtcDay(values[0]) },
+    { id: 'heartbeat-pending-notifications-read', sql: HEARTBEAT_PENDING_NOTIFICATIONS_READ_SQL,
+      validateBindings: values => values.length === 1 && Number.isSafeInteger(values[0]) &&
+        values[0] >= 1 && values[0] <= 500 },
+    { id: 'heartbeat-pending-notifications-with-jobs-read', sql: HEARTBEAT_PENDING_NOTIFICATIONS_WITH_JOBS_READ_SQL,
+      validateBindings: values => values.length === 1 && Number.isSafeInteger(values[0]) &&
+        values[0] >= 1 && values[0] <= 500 },
     { id: 'heartbeat-runtime-record-by-type-id-read', sql: HEARTBEAT_RUNTIME_RECORD_BY_TYPE_ID_READ_SQL,
       validateBindings: values => values.length === 2 && RUNTIME_RECORD_TYPES.has(values[0]) && validRuntimeRecordId(values[1]) },
     { id: 'heartbeat-runtime-record-insert', sql: HEARTBEAT_RUNTIME_RECORD_INSERT_SQL,
@@ -1948,9 +1969,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       }) === 1;
     },
     async listPostSlots(localDate) {
-      const result = await all(`SELECT payload_json FROM rusty_runtime_records
-        WHERE record_type='post_slot' AND day_utc=?
-        ORDER BY scheduled_at ASC,record_id ASC LIMIT 2000`, localDate);
+      const result = await allAdmitted('heartbeat-post-slots-by-day-read', localDate);
       return result.map(parse);
     },
     async saveNotification(notification) {
@@ -2196,20 +2215,12 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async listPendingNotifications(limit=100) {
       const bounded=positive(limit,'limit',500);
-      const result=await all(`SELECT payload_json FROM rusty_runtime_records WHERE record_type='notification'
-        AND state='pending' ORDER BY created_at ASC,record_id ASC LIMIT ?`,bounded);
+      const result=await allAdmitted('heartbeat-pending-notifications-read', bounded);
       return result.map(parse).filter((item)=>!item.acknowledgedAt);
     },
     async listPendingNotificationsWithJobs(limit=100) {
       const bounded=positive(limit,'limit',500);
-      const result=await all(`SELECT notification.payload_json AS notification_payload_json,
-          reply_job.payload_json AS linked_reply_job_payload_json
-        FROM rusty_runtime_records AS notification
-        LEFT JOIN rusty_runtime_records AS reply_job
-          ON reply_job.record_type='job'
-         AND reply_job.record_id=json_extract(notification.payload_json,'$.replyJobId')
-        WHERE notification.record_type='notification' AND notification.state='pending'
-        ORDER BY notification.created_at ASC,notification.record_id ASC LIMIT ?`,bounded);
+      const result=await allAdmitted('heartbeat-pending-notifications-with-jobs-read', bounded);
       return result.map((row)=>{
         const notification=parse({payload_json:row.notification_payload_json});
         return notification.acknowledgedAt ? null : {
