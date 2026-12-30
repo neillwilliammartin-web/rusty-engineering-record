@@ -48,7 +48,7 @@ function resolveEffectiveWorkProfile(input) {
       ? input.scheduledTime
       : Date.parse(input?.scheduledAt ?? input?.scheduledSlot ?? input?.wakeSlot ?? '');
   const minute = Number.isFinite(scheduledAt) ? new Date(scheduledAt).getUTCMinutes() : null;
-  const scheduledProfile = minute === 10 ? 'a' : minute === 40 ? 'b' : null;
+  const scheduledProfile = minute === 15 ? 'a' : minute === 45 ? 'b' : null;
   if (scheduledProfile && explicitProfile && explicitProfile !== 'all' &&
       explicitProfile !== scheduledProfile) {
     throw new TypeError('heartbeat work profile does not match its natural UTC schedule slot');
@@ -273,9 +273,9 @@ function nextOfficialCronWake(nowMs) {
   const next = new Date(nowMs);
   next.setUTCSeconds(0, 0);
   const minute = next.getUTCMinutes();
-  if (minute < 10) next.setUTCMinutes(10);
-  else if (minute < 40) next.setUTCMinutes(40);
-  else next.setUTCHours(next.getUTCHours() + 1, 10, 0, 0);
+  if (minute < 15) next.setUTCMinutes(15);
+  else if (minute < 45) next.setUTCMinutes(45);
+  else next.setUTCHours(next.getUTCHours() + 1, 15, 0, 0);
   return next.toISOString();
 }
 
