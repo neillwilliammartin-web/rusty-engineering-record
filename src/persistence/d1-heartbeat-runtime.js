@@ -16,6 +16,43 @@ import { createD1UsageMeter, createMeteredD1Database } from './d1-usage-meter.js
 
 const MAX_STALE_ACTIONS_PER_RECOVERY_PASS = 2;
 
+export async function readHeartbeatResourceSnapshot(repository, limits, at) {
+  const result = {};
+  const hasBatchedReader = typeof repository.getBudgetSnapshots === 'function';
+  let batched = null;
+  if (hasBatchedReader) {
+    try { batched = await repository.getBudgetSnapshots(at); }
+    catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      // Do not fan one failed day-wide aggregate out into one repeated
+      // day-wide scan per bucket. A failed combined read makes the
+      // snapshot unknown for this heartbeat; the report must not
+      // manufacture certainty by retrying the same ledger separately.
+      batched = null;
+    }
+  }
+  for (const bucket of Object.keys(limits)) {
+    if (hasBatchedReader) {
+      result[bucket] = batched?.[bucket] ??
+        { status: 'unknown', used: null, remaining: null };
+      continue;
+    }
+    try { result[bucket] = await repository.getBudgetSnapshot(bucket, at); }
+    catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      result[bucket] = { status: 'unknown', used: null, remaining: null };
+    }
+  }
+  if (typeof repository.getAiUsageReport === 'function') {
+    try { result.aiUsage = await repository.getAiUsageReport(at); }
+    catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      result.aiUsage = { status: 'unknown', dayUtc: String(at).slice(0,10) };
+    }
+  }
+  return result;
+}
+
 function hasExactPublicVisibilityProof(evidence, actionKind) {
   if (evidence?.available !== true || evidence?.visible !== true) return false;
   if (actionKind === 'post') {
@@ -754,42 +791,7 @@ export function createD1HeartbeatRuntime({
       const describePending = (items) => items.slice(0, 50).map((job) =>
         `${job.kind} (job ${job.id}) is still waiting to be processed.`
       );
-      const resourceSnapshot = async (at) => {
-        const result = {};
-        const hasBatchedReader = typeof repository.getBudgetSnapshots === 'function';
-        let batched = null;
-        if (hasBatchedReader) {
-          try { batched = await repository.getBudgetSnapshots(at); }
-          catch (error) {
-            if (isD1DailyResourceLimitError(error)) throw error;
-            // Do not fan one failed day-wide aggregate out into one repeated
-            // day-wide scan per bucket. A failed combined read makes the
-            // snapshot unknown for this heartbeat; the report must not
-            // manufacture certainty by retrying the same ledger separately.
-            batched = null;
-          }
-        }
-        for (const bucket of Object.keys(limits)) {
-          if (hasBatchedReader) {
-            result[bucket] = batched?.[bucket] ??
-              { status: 'unknown', used: null, remaining: null };
-            continue;
-          }
-          try { result[bucket] = await repository.getBudgetSnapshot(bucket, at); }
-          catch (error) {
-            if (isD1DailyResourceLimitError(error)) throw error;
-            result[bucket] = { status: 'unknown', used: null, remaining: null };
-          }
-        }
-        if (typeof repository.getAiUsageReport === 'function') {
-          try { result.aiUsage = await repository.getAiUsageReport(at); }
-          catch (error) {
-            if (isD1DailyResourceLimitError(error)) throw error;
-            result.aiUsage = { status: 'unknown', dayUtc: String(at).slice(0,10) };
-          }
-        }
-        return result;
-      };
+      const resourceSnapshot = (at) => readHeartbeatResourceSnapshot(repository, limits, at);
 
       const startEvent = {
         id: `${runId}:worker-started`,
