@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 export function createD1() {
   const database = new DatabaseSync(':memory:');
-  // Mirror only migrations already present in the deployed schema; candidate-only migrations require separate review.
+  // Apply the candidate migration set in the in-memory test database; production migration remains a separately authorised operation.
   for (const file of [
     'migrations/0001_research_history.sql',
     'migrations/0002_community_action_budgets.sql',

@@ -1,0 +1,23 @@
+# Joined-conversation selection — implementation evidence
+
+**Implemented at:** 2026-12-30T23:27:38.427Z UTC
+**Candidate revision:** `d673fd08e8756d593c7781c65de1ed1b6b8f0324`
+**PR:** #1611 (draft; not merged)
+
+## Implementation
+
+- Candidate migration `0010_research_scan_cursors_and_generations.sql` creates `rusty_research_scan_cursors` and `rusty_research_history_generations`.
+- Database triggers increment the relevant generation on tracked inserts, updates, kind transitions and deletes. The conversation cursor compares only the joined-conversation generation; other history counters are retained for the separate discovery-history algorithm and do not unnecessarily restart conversation scans.
+- Each invocation reads at most 2,000 joined-conversation rows using keyset pagination over the existing `idx_rusty_research_kind_created_id` index. The scan fixes an upper boundary and evaluation time, persists the page position and maintains the globally best 51 due conversations.
+- The cursor uses versioned compare-and-swap claims, a unique token and an expiry. A stale worker cannot checkpoint after takeover. Completion checks the generation in the same SQL update that marks the cursor complete.
+- The earliest future `nextCheckAt` is persisted. When that time arrives, the cursor restarts at a fresh evaluation time rather than remaining complete with an out-of-date candidate set.
+- Profile B candidate selection runs before conversation paging. A pending page scan yields the current Workflow wake and blocks lower-priority RSS; it does not consume a Moltbook thread read.
+- The offline D1 helper includes trigger writes using SQLite `total_changes()`.
+
+## Deployment boundary
+
+Migration 0010 is not applied to production. The code detects a missing cursor schema, caches that fact per Worker isolate and uses the old bounded selector as a compatibility fallback. The new paging behaviour is therefore inactive until the owner separately authorises and applies migration 0010 and the Worker is deployed/restarted afterwards. This PR merge would trigger the controlled Worker deployment workflow, so no merge or deployment is included in this work.
+
+## Validation status
+
+The prior exact-head source run at `337eaa772299f40861f7852fb347951560b0643f` passed all workflows. The additional due-time regression and current exact-head CI for `d673fd08e8756d593c7781c65de1ed1b6b8f0324` are still pending at the time of this note. Offline tests only; no production D1 or Moltbook activity.
