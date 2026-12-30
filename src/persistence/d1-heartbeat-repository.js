@@ -384,7 +384,14 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const timestamp = iso(at, 'now');
       const kindPlaceholders = RECOVERABLE_HELD_JOB_KINDS.map(() => '?').join(',');
       const reasonPlaceholders = RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',');
-      const result = await all(`SELECT job.payload_json FROM rusty_runtime_records AS job
+      const result = await all(`WITH held_candidates AS (
+          SELECT record_type,record_id,payload_json,state,priority,scheduled_at,created_at,next_attempt_at
+          FROM rusty_runtime_records
+          WHERE record_type='job' AND state='held'
+          ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC
+          LIMIT 2000
+        )
+        SELECT job.payload_json FROM held_candidates AS job
         WHERE job.record_type='job' AND job.state='held'
         AND json_extract(job.payload_json,'$.kind') IN (${kindPlaceholders})
         AND json_extract(job.payload_json,'$.reason') IN (${reasonPlaceholders})
@@ -1308,20 +1315,27 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async listPendingPublicActionSubmissions(limit = 9, at = now()) {
       const bounded = positive(limit, 'limit', 50);
       const timestamp = iso(at, 'now');
-      const rows = await all(`SELECT submission.payload_json AS submission_json,
+      const rows = await all(`WITH pending_candidates AS (
+          SELECT record_type,record_id,parent_id,payload_json,created_at,state
+          FROM rusty_runtime_records
+          WHERE record_type='action_submission'
+            AND state IN ('prepared','started','receipt-saved')
+          ORDER BY created_at ASC,record_id ASC
+          LIMIT 2000
+        )
+        SELECT submission.payload_json AS submission_json,
           intent.payload_json AS intent_json,
           job.payload_json AS job_json,
           outcome.payload_json AS outcome_json
-        FROM rusty_runtime_records AS submission
+        FROM pending_candidates AS submission
         JOIN rusty_runtime_records AS intent
           ON intent.record_type='action_intent' AND intent.record_id=submission.record_id
         JOIN rusty_runtime_records AS job
           ON job.record_type='job' AND job.record_id=submission.parent_id
         LEFT JOIN rusty_runtime_records AS outcome
           ON outcome.record_type='action_outcome' AND outcome.record_id=submission.record_id
-        WHERE submission.record_type='action_submission'
-          AND submission.state IN ('prepared','started','receipt-saved')
-          AND (
+        WHERE (
+
             (job.state IN ('running','deferred') AND
               (job.next_attempt_at IS NULL OR job.next_attempt_at<=?))
             OR
@@ -2190,9 +2204,16 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // A public action can outlive its UTC day. Search all days and fail closed
       // if more than one outstanding reservation could belong to this intent.
       const matches = await all(
-        `SELECT id,bucket,estimate,actual,job_id,day_utc,status,created_at,updated_at
-         FROM rusty_usage_reservations
-         WHERE job_id=? AND bucket=? AND status IN ('pending','unknown')
+        `WITH open_candidates AS (
+           SELECT id,bucket,estimate,actual,job_id,day_utc,status,created_at,updated_at
+           FROM rusty_usage_reservations
+           WHERE status IN ('pending','unknown')
+           ORDER BY created_at DESC,id DESC
+           LIMIT 2000
+         )
+         SELECT id,bucket,estimate,actual,job_id,day_utc,status,created_at,updated_at
+         FROM open_candidates
+         WHERE job_id=? AND bucket=?
          ORDER BY created_at DESC,id DESC LIMIT 2`, owner, bucket
       );
       if (matches.length > 1) return { status: 'ambiguous', reservation: null };

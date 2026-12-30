@@ -494,3 +494,13 @@ The exact `listRecentPublicComments` query used the existing `idx_rusty_runtime_
 The same risk applied to the bounded public-action history listing. Both queries now first select at most 2,000 most-recent action intents through the existing type/created index, then apply JSON qualification and outcome joins. This keeps the optional history context bounded while preserving the newest available records. Added a regression test that checks both queries use the indexed 2,000-row candidate window.
 
 The live pending-usage-reservation lookup uses the existing partial pending/unknown index; a read-only production check found zero open usage reservations. No additional schema migration is justified by that current result. The held-job recovery and pending-public-submission paths use the new 0010 partial indexes; their current candidate populations are 307 held jobs and 74 pending submissions, with the submission selector returning at most nine records.
+
+
+## 2026-12-30T04:10:00Z UTC — remaining recovery scans receive explicit candidate ceilings
+
+The three remaining D1 recovery paths now use indexed candidate windows capped at 2,000 rows before JSON qualification and joins:
+- Held-job recovery first selects the highest-priority 2,000 held jobs using the production held-job index, then checks recoverability and uncertain-action evidence.
+- Pending public-action recovery first selects the oldest 2,000 prepared/started/receipt-saved submissions using the production partial submission index, then joins the exact intent, owner job and outcome.
+- Pending usage-reservation recovery first selects the newest 2,000 pending/unknown reservations using the existing partial open-reservation index, then matches the exact job and bucket. If a matching reservation falls outside that bounded window, the method returns not-found and the public-action path fails closed rather than risking a duplicate submission.
+
+The three methods retain their existing output limits (200 held jobs, nine public submissions, and at most two reservation matches). A regression test asserts each candidate window is capped at 2,000. This complements the 2,000-row discussion candidate window and the 2,000-row public-action history windows.

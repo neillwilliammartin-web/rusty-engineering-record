@@ -1369,6 +1369,26 @@ test('public action and recent comment history cap their D1 candidate scan at 2,
   }
 });
 
+test('held-job, pending-submission and usage-reservation recovery cap each D1 candidate scan at 2,000', async () => {
+  const { db, repository } = fixture();
+  const statements = [];
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = sql => {
+    statements.push(sql);
+    return originalPrepare(sql);
+  };
+
+  await repository.listRecoverableHeldJobs(10, '2026-12-30T04:00:00.000Z');
+  await repository.listPendingPublicActionSubmissions(9, '2026-12-30T04:00:00.000Z');
+  await repository.getPendingUsageReservationForJob('scan-bound-job', 'ordinaryComments');
+
+  assert.equal(statements.length, 3);
+  for (const sql of statements) {
+    assert.match(sql, /WITH (held_candidates|pending_candidates|open_candidates) AS/u);
+    assert.match(sql, /LIMIT 2000/u);
+  }
+});
+
 test('heartbeat lease is durable, prevents overlap and requires inspection after expiry', async () => {
   const f = fixture();
   const first = await f.repository.acquireHeartbeatLease('run-1', '2026-12-07T12:00:00.000Z', 60000);
