@@ -3493,7 +3493,7 @@ test('stale-run intent recovery probes the parent index from bounded owners inst
     const prepared = originalPrepare(sql);
     return {
       bind(...params) {
-        if (sql.includes('WITH action_owners(record_id) AS')) {
+        if (sql.includes('WITH owner_candidates(record_id) AS')) {
           capturedIntentLookup = { sql, params };
         }
         prepared.bind(...params);
@@ -3533,6 +3533,49 @@ test('stale-run intent recovery probes the parent index from bounded owners inst
   assert.ok(details.some(detail =>
     detail.includes('SEARCH intent USING INDEX idx_rusty_runtime_type_created_id (record_type=? AND created_at>?)')
   ), 'the separate recent queued/deferred-intent path should retain its selective time-range lookup');
+});
+
+test('stale recovery fails closed when one owner has more than 2,000 uncertain action intents', async () => {
+  const f = fixture();
+  const owner = { ...job('action-intent-result-overflow-owner', 'ordinary-comment', 2), state: 'running' };
+  await f.repository.saveJob(owner);
+  await f.repository.acquireHeartbeatLease(
+    'action-intent-result-overflow-run', '2026-12-07T12:00:00.000Z', 1_000
+  );
+  const insertIntent = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,parent_id,created_at,updated_at,payload_json)
+    VALUES ('action_intent',?,?,?, ?,?)`);
+  const insertOutcome = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,created_at,updated_at,payload_json)
+    VALUES ('action_outcome',?,?,?,?)`);
+  const at = '2026-12-07T12:01:00.000Z';
+  for (let index = 0; index < 2001; index += 1) {
+    const actionId = `overflow-action-${index}`;
+    const intent = {
+      intent: {
+        id: actionId, idempotencyKey: `overflow-key-${index}`,
+        kind: 'ordinary-comment', sourceId: owner.id,
+        payload: { commentText: 'bounded overflow fixture' }, createdAt: at
+      },
+      jobId: owner.id, attemptNumber: index + 1, savedAt: at
+    };
+    const outcome = {
+      resolution: { state: 'uncertain', retryable: false, reason: 'readback-pending' },
+      publicReadbackEvidence: { staleRecoveryReadback: false }
+    };
+    insertIntent.run(actionId, owner.id, at, at, JSON.stringify(intent));
+    insertOutcome.run(actionId, at, at, JSON.stringify(outcome));
+  }
+
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+  assert.equal(inspection.status, 'overflow');
+  assert.equal(inspection.overflowSource, 'action-intent-results');
+  assert.equal(inspection.safeToReleaseLease, false);
+  assert.deepEqual(inspection.actions, []);
+  const release = await f.repository.releaseStaleLeaseAfterInspection(
+    'action-intent-result-overflow-run', '2026-12-07T12:02:00.000Z'
+  );
+  assert.equal(release.released, false);
 });
 
 test('stale-run inspection includes only terminal uncertain intents updated during the expired run', async () => {
