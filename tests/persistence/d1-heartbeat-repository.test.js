@@ -2437,6 +2437,28 @@ test('heartbeat repository research record reads use the shared admitted query',
 });
 
 
+test('secondary and tertiary runtime key reads use admitted indexed queries', async () => {
+  const { repository, db } = fixture();
+  const queries = captureQueries(db);
+
+  await assert.rejects(
+    repository.getPostDraftBySlot('bad\u0000slot'),
+    /d1-query-bindings-not-admitted:heartbeat-runtime-record-by-type-secondary-key-read/u
+  );
+  assert.equal(queries.length, 0, 'invalid secondary keys must be rejected before provider prepare');
+
+  assert.equal(await repository.getPostDraftBySlot('missing-slot'), null);
+  assert.equal(queries.length, 1);
+  assert.match(queries[0].sql, /INDEXED BY idx_rusty_runtime_secondary/u);
+
+  const catalogue = createD1HeartbeatReservationQueryCatalogue();
+  assert.throws(
+    () => catalogue.admit('heartbeat-runtime-record-by-type-tertiary-key-read', ['idea_use', 'bad\u0000slot']),
+    /d1-query-bindings-not-admitted:heartbeat-runtime-record-by-type-tertiary-key-read/u
+  );
+});
+
+
 test('public action history returns only permitted public actions with transport and verified readback evidence', async () => {
   const { repository } = fixture();
   const postJob = job('history-post-job', 'post', 1);
