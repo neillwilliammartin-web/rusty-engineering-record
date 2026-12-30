@@ -130,3 +130,10 @@ Added the same transaction-backed fake `batch(statements)` implementation to the
 The active community snapshot was rewritten as two bucket-specific branches, each constraining `day_utc`, `bucket` and active `status` on the existing composite index. The 10,000 released-row fixture verifies the active scan is bounded. The plan test now runs EXPLAIN with the optional migration-0013 partial index present, then drops that index and proves the reservation INSERT and both snapshot branches still use the already-applied `idx_rusty_community_budget_day_bucket_status` index. Migration 0013 is therefore optional, not required by this Worker path.
 
 Test-only commit: `03d309399f17b9e9637cdb85126dfcc5b744f56b`. Exact-head CI/profile remains pending.
+
+
+## Shared-comment UNION binding failure — 2026-12-30T06:02:45Z
+
+The first full offline heartbeat profile after splitting the active community aggregates into one indexed branch per status exposed 15 failures in stale recovery, thread replies and shared-comment accounting. The common cause is the updated conditional INSERT in `src/research/d1-community-action-budget.js`: the shared-comment branch now has three UNION ALL status branches, but its bind list supplies only two of the three day parameters after the usage-ledger day. The statement therefore binds fewer values than placeholders and reservation admission fails; the later failures are downstream symptoms.
+
+Fix the bind list by adding the missing third `request.dayUtc` before the final shared-comment limit. Keep the three status-specific branches and their existing composite-index seeks. Do not relax any budget limit or public-action rule. No live D1/Cloudflare action.
