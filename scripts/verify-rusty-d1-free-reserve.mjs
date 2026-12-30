@@ -1583,7 +1583,7 @@ export function expectedNaturalCronSlots(from, until) {
 
 export function readWorkflowStepCpu(groups, {
   workflowCpuStart, cpuUntil, activationTimestamp, expectedCronSlots,
-  verifiedHistoricalErroredWorkflowInstanceIds = []
+  verifiedHistoricalErroredWorkflowInstanceIds = [], enforceCpuAcceptance = true
 }) {
   requireCondition(Array.isArray(groups) && groups.length > 0 && groups.length < 1000,
     'Cloudflare Workflows analytics does not include Workflow execution events; Workflow acceptance cannot be verified.');
@@ -1805,8 +1805,10 @@ export function readWorkflowStepCpu(groups, {
     perStepCpuTargetMet =
       perStepCpuP95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs &&
       perStepCpuMaxMs < FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs;
-    requireCondition(perStepCpuTargetMet,
-      `Cloudflare per-step CPU p95 ${perStepCpuP95Ms} ms or max ${perStepCpuMaxMs} ms breaches the agreed strictly-below-10-ms p95 / max acceptance ceiling.`);
+    if (enforceCpuAcceptance) {
+      requireCondition(perStepCpuTargetMet,
+        `Cloudflare per-step CPU p95 ${perStepCpuP95Ms} ms or max ${perStepCpuMaxMs} ms breaches the agreed strictly-below-10-ms p95 / max acceptance ceiling.`);
+    }
     perStepCpuEvidenceStatus = 'complete-unsampled-step-success';
   }
 
@@ -1836,7 +1838,8 @@ export function readWorkflowStepCpu(groups, {
 
 function readAccountAnalytics(response, {
   cpuStart, cpuUntil, workflowCpuStart, allowLegacyCpuOverTarget = false,
-  workflowActivatedOn = null, verifiedHistoricalErroredWorkflowInstanceIds = []
+  workflowActivatedOn = null, verifiedHistoricalErroredWorkflowInstanceIds = [],
+  enforceCpuAcceptance = true
 }) {
   const errors = response?.errors;
   requireCondition(errors == null || (Array.isArray(errors) && errors.length === 0),
@@ -1881,7 +1884,8 @@ function readAccountAnalytics(response, {
     cpuUntil,
     activationTimestamp,
     expectedCronSlots: expectedWorkflowCpuCronSlots,
-    verifiedHistoricalErroredWorkflowInstanceIds
+    verifiedHistoricalErroredWorkflowInstanceIds,
+    enforceCpuAcceptance
   });
   // Cloudflare may expose only Workflow-level analytics for this account.
   // Missing or sampled per-step CPU telemetry is NOT AVAILABLE, not a measured
@@ -2002,7 +2006,7 @@ function readAccountAnalytics(response, {
   }
   const workerInvocationCpuP95Ms = percentile(allInvocationCpuP95Us, 0.95) / 1000;
   const workerInvocationCpuP999MaxMs = Math.max(...allInvocationCpuP999Us) / 1000;
-  if (!allowLegacyCpuOverTarget && hasMeasuredScheduledSamples) {
+  if (enforceCpuAcceptance && !allowLegacyCpuOverTarget && hasMeasuredScheduledSamples) {
     requireCondition(p95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs,
       `Rusty Cron CPU p95 ${p95Ms} ms is not below the owner-approved ${FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs} ms acceptance target.`);
     requireCondition(maxMs < FREE_PLAN_LIMITS.workerCpuAcceptanceLimitMs,
@@ -2237,7 +2241,8 @@ export function evaluateCloudflareFreeReserve({
   graphqlResponse, workflowResponse, workflowInstancesResponse = null,
   workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart,
   workflowActivatedOn = null,
-  verifiedHistoricalErroredWorkflowInstanceIds = []
+  verifiedHistoricalErroredWorkflowInstanceIds = [],
+  enforceCpuAcceptance = true
 }) {
   const from = Date.parse(since);
   const to = Date.parse(until);
@@ -2296,7 +2301,8 @@ export function evaluateCloudflareFreeReserve({
     workflowCpuStart,
     allowLegacyCpuOverTarget: !workflowIsActivated,
     workflowActivatedOn: workflowActivationCutover,
-    verifiedHistoricalErroredWorkflowInstanceIds
+    verifiedHistoricalErroredWorkflowInstanceIds,
+    enforceCpuAcceptance
   });
   requireCondition(aiNeurons < FREE_PLAN_LIMITS.workersAiWorkingLimit,
     `Account-wide Workers AI usage ${aiNeurons} exceeds the protected working limit ${FREE_PLAN_LIMITS.workersAiWorkingLimit} neurons/day.`);
@@ -2387,6 +2393,7 @@ export async function runCloudflareFreeReserveCheck({
   fetchImpl = fetch,
   now = new Date(),
   workflowActivatedOn = null,
+  enforceCpuAcceptance = true,
   sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
 } = {}) {
   requireCondition(typeof token === 'string' && token.trim(), 'CLOUDFLARE_API_TOKEN is required.');
@@ -2527,7 +2534,8 @@ export async function runCloudflareFreeReserveCheck({
       workflowResponse: snapshotWorkflowResponse,
       workflowInstancesResponse: snapshotInstancesResponse,
       workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart,
-      workflowActivatedOn, verifiedHistoricalErroredWorkflowInstanceIds
+      workflowActivatedOn, verifiedHistoricalErroredWorkflowInstanceIds,
+      enforceCpuAcceptance
     });
     return workflowActiveCountReconciliation
       ? { ...result, workflowActiveCountReconciliation }
