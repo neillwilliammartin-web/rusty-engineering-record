@@ -3274,6 +3274,12 @@ test('notification draft pacing rollback deletes only the reservation owned by t
 
 test('D1 preserves 1,000 notifications across bounded pending windows and batches ID lookups under the 100-bind limit', async () => {
   const f = fixture();
+  const preparedSql = [];
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    preparedSql.push(sql);
+    return originalPrepare(sql);
+  };
 
   const jobs = Array.from({ length: 100 }, (_, index) => job(`large-job-${index}`));
   for (const item of jobs) await f.repository.saveJob(item);
@@ -3309,6 +3315,13 @@ test('D1 preserves 1,000 notifications across bounded pending windows and batche
   const saved = await f.repository.recordHeartbeatEvents(events);
   assert.equal(saved.length, 26);
   assert.ok(saved.every(item => item.saved === true));
+  const bulkInsertSql = preparedSql.filter(sql =>
+    sql.includes('INSERT INTO rusty_runtime_records') &&
+    sql.includes('FROM json_each(?)') &&
+    sql.includes("ON CONFLICT(record_type,record_id) DO NOTHING")
+  );
+  assert.equal(bulkInsertSql.length, 2,
+    '26 events should be written as two fixed JSON-array chunks (18 + 8)');
   assert.equal((await f.repository.listHeartbeatEvents('large-heartbeat', 100)).length, 26);
 });
 
