@@ -460,3 +460,26 @@ test('ordinary-comment admission rejects oversized usage JSON chains before aggr
     'the chain-depth guard must reject before the conditional shared JSON aggregate'
   );
 });
+
+ 
+test('ordinary-comment admission rejects oversized legacy chain payloads before aggregation', async () => {
+  const db = sqliteD1WithMigrations();
+  db.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,'aiVerificationChecks',?,1,NULL,?,'2026-12-07','released',?,?,NULL)`)
+    .run('legacy-long-chain-payload', JSON.stringify(['x'.repeat(600)]), 'legacy-job', now, now);
+  const repository = createD1CommunityActionBudgetRepository(db);
+  await assert.rejects(
+    repository.reserveCommunityAction({
+      idempotencyKey: 'must-not-aggregate-long-chain-payload',
+      actionType: 'thread-participation',
+      now
+    }),
+    /usage-reservation-chain-size-exceeded/u
+  );
+  assert.equal(
+    db.queries.some(query => query.sql.startsWith('INSERT INTO rusty_community_action_reservations')),
+    false,
+    'oversized legacy chain payloads must fail before shared JSON aggregation'
+  );
+});
