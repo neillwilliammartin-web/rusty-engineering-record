@@ -47,8 +47,8 @@ export function aggregateD1AccountUsage(rows, primaryDatabaseId = RUSTY_PRIMARY_
   });
 }
 
-async function cloudflareJson(url, token, options = {}) {
-  const response = await fetch(url, {
+async function cloudflareJson(url, token, options = {}, fetchImpl = fetch) {
+  const response = await fetchImpl(url, {
     ...options,
     headers: {
       authorization: 'Bearer ' + token,
@@ -72,7 +72,7 @@ function queryResult(payload, label) {
   return item;
 }
 
-export async function reconcileD1AccountUsage(env = process.env, now = new Date()) {
+export async function reconcileD1AccountUsage(env = process.env, now = new Date(), fetchImpl = fetch) {
   const accountId = env.CLOUDFLARE_ACCOUNT_ID;
   const d1Token = env.CLOUDFLARE_API_TOKEN;
   const analyticsToken = env.CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN;
@@ -86,7 +86,7 @@ export async function reconcileD1AccountUsage(env = process.env, now = new Date(
   const usageUrl = root + '/d1/insights/databases?' + new URLSearchParams({
     order_by: 'rows_read', since, until, limit: '1000'
   }).toString();
-  const usage = await cloudflareJson(usageUrl, analyticsToken);
+  const usage = await cloudflareJson(usageUrl, analyticsToken, {}, fetchImpl);
   const rows = usage.result;
   if (!Array.isArray(rows) || usage.result_info?.count !== rows.length ||
       usage.result_info?.query_window?.from !== since ||
@@ -102,7 +102,7 @@ export async function reconcileD1AccountUsage(env = process.env, now = new Date(
       sql: 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?',
       params: [D1_SNAPSHOT_RECORD_TYPE, D1_SNAPSHOT_RECORD_ID]
     })
-  });
+  }, fetchImpl);
   const previousRow = queryResult(readPayload, 'snapshot read').results[0] ?? null;
   let previous = null;
   if (previousRow?.payload_json) {
@@ -141,7 +141,7 @@ export async function reconcileD1AccountUsage(env = process.env, now = new Date(
         'ON CONFLICT(record_type,record_id) DO UPDATE SET updated_at=excluded.updated_at,payload_json=excluded.payload_json',
       params: [D1_SNAPSHOT_RECORD_TYPE, D1_SNAPSHOT_RECORD_ID, createdAt, now.toISOString(), JSON.stringify(snapshot)]
     })
-  });
+  }, fetchImpl);
   const writeResult = queryResult(writePayload, 'snapshot write');
   const meta = writeResult.meta ?? {};
   if (!Number.isSafeInteger(meta.rows_read) || meta.rows_read > D1_POLLER_ROWS_READ_RESERVE ||
