@@ -36,6 +36,54 @@ const COMMUNITY_BUDGET_SNAPSHOT_SQL = `WITH follow_candidates AS (
            COALESCE(SUM(CASE WHEN status='pending' THEN amount ELSE 0 END),0) AS pending,
            COALESCE(SUM(CASE WHEN status='uncertain' THEN amount ELSE 0 END),0) AS uncertain
          FROM active_reservations GROUP BY bucket`;
+const COMMUNITY_RESERVATION_INSERT_SQL = `INSERT INTO rusty_community_action_reservations
+          (idempotency_key, day_utc, bucket, action_type, amount, status, created_at, updated_at, settled_at)
+         SELECT ?, ?, ?, ?, 1, 'pending', ?, ?, NULL
+         WHERE (
+           SELECT COALESCE(SUM(amount), 0) FROM (
+             SELECT amount FROM rusty_community_action_reservations
+             WHERE day_utc = ? AND bucket = ? AND status = 'pending'
+             UNION ALL
+             SELECT amount FROM rusty_community_action_reservations
+             WHERE day_utc = ? AND bucket = ? AND status = 'uncertain'
+             UNION ALL
+             SELECT amount FROM rusty_community_action_reservations
+             WHERE day_utc = ? AND bucket = ? AND status = 'settled'
+           )
+         ) + 1 <= ?
+         AND NOT EXISTS (
+           SELECT 1 FROM rusty_community_action_reservations WHERE idempotency_key = ?
+         )
+         AND (
+           ? != 'ordinary_comment'
+           OR (
+             COALESCE((
+               SELECT SUM(CASE WHEN status = 'settled' THEN actual
+                 WHEN status IN ('pending', 'unknown') THEN estimate ELSE 0 END)
+               FROM rusty_usage_reservations, json_each(chain_json)
+               WHERE day_utc = ? AND json_each.value = 'commentReplyAttempts'
+             ), 0)
+             +
+             COALESCE((
+               SELECT SUM(amount) FROM (
+                 SELECT amount FROM rusty_community_action_reservations
+                 WHERE day_utc = ? AND bucket = 'ordinary_comment' AND status = 'pending'
+                 UNION ALL
+                 SELECT amount FROM rusty_community_action_reservations
+                 WHERE day_utc = ? AND bucket = 'ordinary_comment' AND status = 'uncertain'
+                 UNION ALL
+                 SELECT amount FROM rusty_community_action_reservations
+                 WHERE day_utc = ? AND bucket = 'ordinary_comment' AND status = 'settled'
+               )
+             ), 0)
+             + 1 <= ?
+           )
+         )
+         RETURNING *`;
+const SHARED_COMMENT_USAGE_TOTAL_SQL = `SELECT COALESCE(SUM(CASE WHEN status = 'settled' THEN actual
+            WHEN status IN ('pending', 'unknown') THEN estimate ELSE 0 END), 0) AS committed
+           FROM rusty_usage_reservations, json_each(chain_json)
+           WHERE day_utc = ? AND json_each.value = 'commentReplyAttempts'`;
 const COMMUNITY_MARK_UNCERTAIN_SQL = `UPDATE rusty_community_action_reservations SET status = 'uncertain', updated_at = ?
          WHERE idempotency_key = ? AND status = 'pending'`;
 const COMMUNITY_RECONCILIATION_UPDATE_SQL = `UPDATE rusty_community_action_reservations
@@ -103,6 +151,29 @@ export function createD1CommunityActionBudgetQueryCatalogueEntries() {
     {
       id: 'daily-usage-reservation-window-read',
       sql: DAILY_USAGE_RESERVATION_WINDOW_SQL,
+      validateBindings: values => values.length === 1 && validUtcDay(values[0])
+    },
+    {
+      id: 'community-reservation-insert',
+      sql: COMMUNITY_RESERVATION_INSERT_SQL,
+      validateBindings: values => values.length === 20 &&
+        typeof values[0] === 'string' && values[0].length > 0 &&
+        validUtcDay(values[1]) &&
+        Object.prototype.hasOwnProperty.call(COMMUNITY_ACTION_LIMITS, values[2]) &&
+        typeof values[3] === 'string' && values[3].length > 0 &&
+        validTimestamp(values[4]) && values[4] === values[5] &&
+        values[6] === values[1] && values[7] === values[2] &&
+        values[8] === values[1] && values[9] === values[2] &&
+        values[10] === values[1] && values[11] === values[2] &&
+        values[12] === COMMUNITY_ACTION_LIMITS[values[2]] &&
+        values[13] === values[0] && values[14] === values[2] &&
+        values[15] === values[1] && values[16] === values[1] &&
+        values[17] === values[1] && values[18] === values[1] &&
+        values[19] === values[12]
+    },
+    {
+      id: 'shared-comment-usage-total-read',
+      sql: SHARED_COMMENT_USAGE_TOTAL_SQL,
       validateBindings: values => values.length === 1 && validUtcDay(values[0])
     },
     {
@@ -192,69 +263,15 @@ export function createD1CommunityActionBudgetRepository(db) {
     const key = `${dayUtc}:${bucket}`;
     if (verifiedCommunityReservationWindows.has(key)) return;
     if (communityReservationWindowPromises.has(key)) return communityReservationWindowPromises.get(key);
-    const validation = (async () => {
-      const dailyLimit = COMMUNITY_ACTION_LIMITS[bucket];
-      const candidates = await prepareAdmitted(
-        'community-reservation-window-read', dayUtc, bucket, dailyLimit + 1
+    const validation = (async () =      const inserted = await prepareAdmitted(
+        'community-reservation-insert',
+        request.idempotencyKey, request.dayUtc, request.bucket, request.actionType,
+        request.createdAt, request.createdAt,
+        request.dayUtc, request.bucket, request.dayUtc, request.bucket, request.dayUtc, request.bucket,
+        request.dailyLimit, request.idempotencyKey,
+        request.bucket, request.dayUtc, request.dayUtc, request.dayUtc, request.dayUtc, request.dailyLimit
       ).all();
-      if ((candidates.results ?? []).length > dailyLimit) {
-        throw new Error(`community-action-${bucket}-history-overflow`);
-      }
-    })();
-    communityReservationWindowPromises.set(key, validation);
-    try {
-      await validation;
-      verifiedCommunityReservationWindows.add(key);
-    } finally {
-      if (communityReservationWindowPromises.get(key) === validation) {
-        communityReservationWindowPromises.delete(key);
-      }
-    }
-  }
-  async function assertDailyUsageReservationWindow(dayUtc) {
-    if (verifiedUsageReservationDay === dayUtc) return;
-    if (usageReservationWindowPromise && usageReservationWindowPromiseDay === dayUtc) {
-      return usageReservationWindowPromise;
-    }
-    const validation = (async () => {
-      const candidates = await prepareAdmitted('daily-usage-reservation-window-read', dayUtc).all();
-      const rows = candidates.results ?? [];
-      if (rows.length > maxDailyUsageReservationAttempts) {
-        throw new Error('daily-usage-reservation-history-overflow');
-      }
-      for (const candidate of rows) {
-        if (typeof candidate.chain_json_prefix !== 'string' || candidate.chain_json_prefix.length > 512) {
-          throw new Error('usage-reservation-chain-size-exceeded');
-        }
-        let chain;
-        try { chain = JSON.parse(candidate.chain_json_prefix); } catch {
-          throw new Error('usage-reservation-chain-invalid');
-        }
-        if (!Array.isArray(chain) || chain.length > maxUsageReservationChainDepth ||
-            chain.some(item => typeof item !== 'string' || !item)) {
-          throw new Error('usage-reservation-chain-depth-exceeded');
-        }
-      }
-    })();
-    usageReservationWindowPromiseDay = dayUtc;
-    usageReservationWindowPromise = validation;
-    try {
-      await validation;
-      verifiedUsageReservationDay = dayUtc;
-    } finally {
-      if (usageReservationWindowPromise === validation) {
-        usageReservationWindowPromiseDay = null;
-        usageReservationWindowPromise = null;
-      }
-    }
-  }
-
-  async function getByKey(key) {
-    return decode(await firstBounded('SELECT * FROM rusty_community_action_reservations WHERE idempotency_key = ?', key));
-  }
-
-  return Object.freeze({
-    getCommunityActionReservation(idempotencyKey) { return getByKey(idempotencyKey); },
+n getByKey(idempotencyKey); },
     async reserveCommunityAction(input) {
       const request = validateCommunityActionReservation(input);
       const existing = await getByKey(request.idempotencyKey);
@@ -324,7 +341,8 @@ export function createD1CommunityActionBudgetRepository(db) {
         request.dailyLimit, request.idempotencyKey,
         request.bucket, request.dayUtc, request.dayUtc, request.dayUtc, request.dayUtc, request.dailyLimit
       );
-      if (inserted) return { ok: true, reservation: decode(inserted), reused: false };
+      const insertedRow = inserted?.results?.[0] ?? null;
+      if (insertedRow) return { ok: true, reservation: decode(insertedRow), reused: false };
 
       // Another concurrent request may have won this idempotency key after our first read.
       const raced = await getByKey(request.idempotencyKey);
@@ -338,13 +356,10 @@ export function createD1CommunityActionBudgetRepository(db) {
       const snapshot = await this.getCommunityActionBudgetSnapshot(request.createdAt);
       const budget = snapshot.buckets[request.bucket];
       if (request.bucket === 'ordinary_comment') {
-        const sharedUsage = await firstBounded(
-          `SELECT COALESCE(SUM(CASE WHEN status = 'settled' THEN actual
-            WHEN status IN ('pending', 'unknown') THEN estimate ELSE 0 END), 0) AS committed
-           FROM rusty_usage_reservations, json_each(chain_json)
-           WHERE day_utc = ? AND json_each.value = 'commentReplyAttempts'`,
-          request.dayUtc
-        );
+        const sharedUsageResult = await prepareAdmitted(
+          'shared-comment-usage-total-read', request.dayUtc
+        ).all();
+        const sharedUsage = sharedUsageResult?.results?.[0] ?? null;
         const combinedCommitted = Number(sharedUsage?.committed ?? 0) + Number(budget.committed ?? 0);
         if (combinedCommitted >= request.dailyLimit) {
           return { ok: false, reason: 'shared-daily-limit-reached', bucket: request.bucket,
