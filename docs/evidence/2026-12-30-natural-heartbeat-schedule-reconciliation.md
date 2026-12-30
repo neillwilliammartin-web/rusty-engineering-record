@@ -31,3 +31,9 @@
 - Run scheduler, governor, repository and Workflow tests on the exact final candidate SHA.
 - Confirm the scheduled poller remains :10/:40 as separately configured and does not conflict with natural Worker launches.
 - No live Cloudflare action, migration, Worker deployment, synthetic heartbeat, manual poller dispatch or public Moltbook action was performed.
+
+## Guarded-release Cron audit and correction — 2026-12-30T12:09:38Z UTC
+
+A full review of `.github/workflows/deploy-live-release.yml` found that the Worker, Workflow and Wrangler configuration had been moved to `:10/:40`, but the guarded release workflow still validated `15,45 * * * *` and calculated the quiet window using minutes 15 and 45. This would reject the intended production schedule and could miscalculate the protected release window.
+
+Updated all four live Cron assertions, both release quiet-window calculations, and the release summary to `10,40 * * * *` / minutes 10 and 40. No live Cloudflare call or production schedule change was performed. The next exact-head CI and release-fixture run must verify the workflow edit.
