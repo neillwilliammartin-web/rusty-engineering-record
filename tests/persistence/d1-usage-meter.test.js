@@ -428,3 +428,101 @@ test('D1 usage meter treats malformed durable-step snapshots as unknown', () => 
   assert.equal(meter.snapshot().status, 'unknown');
   assert.equal(meter.snapshot().unknownMetadataCount, 1);
 });
+
+
+test('catalogue SQL admission validates exact SQL and bindings', () => {
+  const sql = 'SELECT value FROM test_records WHERE record_id=?';
+  const catalogue = createD1QueryCatalogue([{
+    id: 'test-record-read',
+    sql,
+    validateBindings: values => values.length === 1 &&
+      typeof values[0] === 'string' && /^[a-z0-9-]{1,64}$/u.test(values[0])
+  }]);
+
+  assert.equal(catalogue.admitSql(sql, ['record-1']), sql);
+  assert.throws(() => catalogue.admitSql('SELECT 1', []), /d1-sql-not-admitted/u);
+  assert.throws(() => catalogue.admitSql(sql, ['bad id']), /d1-sql-bindings-not-admitted/u);
+});
+
+test('catalogued ordinary prepare defers provider prepare until exact SQL bindings are admitted', async () => {
+  const providerCalls = [];
+  const db = {
+    prepare(sql) {
+      providerCalls.push({ method: 'prepare', sql });
+      return {
+        bind(...values) {
+          providerCalls.push({ method: 'bind', values });
+          return this;
+        },
+        async all() {
+          providerCalls.push({ method: 'all' });
+          return providerResult(1, 0, [{ value: 'ok' }]);
+        },
+        async run() {
+          providerCalls.push({ method: 'run' });
+          return providerResult(0, 1);
+        }
+      };
+    },
+    async batch(statements) {
+      providerCalls.push({ method: 'batch', count: statements.length });
+      return statements.map(() => providerResult(0, 1));
+    }
+  };
+  const sql = 'SELECT value FROM test_records WHERE record_id=?';
+  const catalogue = createD1QueryCatalogue([{
+    id: 'test-record-read',
+    sql,
+    validateBindings: values => values.length === 1 &&
+      typeof values[0] === 'string' && /^[a-z0-9-]{1,64}$/u.test(values[0])
+  }]);
+  const metered = createMeteredD1Database(db, createD1UsageMeter(), { queryCatalogue: catalogue });
+
+  assert.throws(() => metered.prepare(sql).bind('bad id'),
+    /d1-sql-bindings-not-admitted/u);
+  assert.throws(() => metered.prepare('SELECT 1').all(),
+    /d1-sql-not-admitted/u);
+  assert.deepEqual(providerCalls, [],
+    'unknown SQL and invalid bindings must fail before provider prepare');
+
+  const result = await metered.prepare(sql).bind('record-1').all();
+  assert.deepEqual(result.results, [{ value: 'ok' }]);
+  assert.deepEqual(providerCalls.map(call => call.method), ['prepare', 'bind', 'all']);
+  assert.equal(metered.prepare.bind, metered.prepare.bind);
+});
+
+test('catalogued ordinary batch rejects unbound or unadmitted statements before provider batch', async () => {
+  const providerCalls = [];
+  const db = {
+    prepare(sql) {
+      providerCalls.push({ method: 'prepare', sql });
+      return {
+        bind(...values) {
+          providerCalls.push({ method: 'bind', values });
+          return this;
+        }
+      };
+    },
+    async batch(statements) {
+      providerCalls.push({ method: 'batch', count: statements.length });
+      return statements.map(() => providerResult(0, 1));
+    }
+  };
+  const sql = 'UPDATE test_records SET value=? WHERE record_id=?';
+  const catalogue = createD1QueryCatalogue([{
+    id: 'test-record-update',
+    sql,
+    validateBindings: values => values.length === 2 &&
+      typeof values[0] === 'string' && typeof values[1] === 'string'
+  }]);
+  const metered = createMeteredD1Database(db, createD1UsageMeter(), { queryCatalogue: catalogue });
+
+  assert.throws(() => metered.batch([metered.prepare(sql)]),
+    /d1-batch-statement-not-admitted/u);
+  assert.deepEqual(providerCalls, []);
+
+  const statement = metered.prepare(sql).bind('value', 'record-1');
+  const results = await metered.batch([statement]);
+  assert.equal(results.length, 1);
+  assert.deepEqual(providerCalls.map(call => call.method), ['prepare', 'bind', 'batch']);
+});
