@@ -34,8 +34,17 @@ function createD1() {
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   // Keep the local fixture aligned with the production hot-path index even
   // when an isolated test checkout omits or reorders historical migrations.
-  database.exec(`CREATE INDEX IF NOT EXISTS idx_rusty_runtime_type_created_id
-    ON rusty_runtime_records(record_type, created_at DESC, record_id DESC)`);
+  database.exec(`
+    CREATE INDEX IF NOT EXISTS idx_rusty_runtime_type_created_id
+      ON rusty_runtime_records(record_type, created_at DESC, record_id DESC);
+    CREATE INDEX IF NOT EXISTS idx_rusty_runtime_held_jobs_due
+      ON rusty_runtime_records(record_type,state,priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC)
+      WHERE record_type='job' AND state='held';
+    CREATE INDEX IF NOT EXISTS idx_rusty_runtime_pending_action_submissions
+      ON rusty_runtime_records(record_type,state,created_at ASC,record_id ASC)
+      WHERE record_type='action_submission'
+        AND state IN ('prepared','started','receipt-saved');
+  `);
   return {
     prepare(sql) {
       let values = [];
