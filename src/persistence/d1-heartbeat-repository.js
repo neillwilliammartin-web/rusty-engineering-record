@@ -472,13 +472,23 @@ const HEARTBEAT_STALE_COMMUNITY_RESERVATION_CANDIDATES_READ_SQL = `WITH communit
             r.idempotency_key, 1, instr(r.idempotency_key, ':community:') - 1
           )
          ORDER BY r.created_at ASC,r.idempotency_key ASC`;
+// Only the latest intent for a job can be unresolved: savePublicActionIntent
+// permits a retry only after the previous attempt is confirmed not-visible and retryable.
+// Use the parent/created index for one reverse-ordered lookup per owner instead of
+// joining every historical attempt before applying the final result limit.
 const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH owner_candidates(record_id) AS (
            SELECT value FROM json_each(?)
            UNION
            SELECT record_id FROM (
              SELECT job.record_id FROM rusty_runtime_records AS job
-             JOIN rusty_runtime_records AS intent
+             JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_action_parent_created
                ON intent.record_type='action_intent' AND intent.parent_id=job.record_id
+              AND intent.record_id = (
+                SELECT candidate.record_id FROM rusty_runtime_records AS candidate
+                INDEXED BY idx_rusty_runtime_action_parent_created
+                WHERE candidate.record_type='action_intent' AND candidate.parent_id=job.record_id
+                ORDER BY candidate.created_at DESC,candidate.record_id DESC LIMIT 1
+              )
              WHERE job.record_type='job' AND job.state IN ('queued','deferred')
                AND intent.created_at>=?
              ORDER BY intent.created_at ASC,intent.record_id ASC LIMIT 2000
@@ -496,8 +506,14 @@ const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH owner_candidates(rec
              ORDER BY created_at DESC,record_id DESC
              LIMIT 2000
            ) AS job
-           CROSS JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_parent
+           JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_action_parent_created
              ON intent.record_type='action_intent' AND intent.parent_id=job.record_id
+            AND intent.record_id = (
+              SELECT candidate.record_id FROM rusty_runtime_records AS candidate
+              INDEXED BY idx_rusty_runtime_action_parent_created
+              WHERE candidate.record_type='action_intent' AND candidate.parent_id=job.record_id
+              ORDER BY candidate.created_at DESC,candidate.record_id DESC LIMIT 1
+            )
            JOIN rusty_runtime_records AS outcome
              ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
            WHERE json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
@@ -513,13 +529,18 @@ const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH owner_candidates(rec
            SELECT intent.record_id,intent.parent_id,intent.payload_json,
                   owner.state AS owner_state,outcome.payload_json AS outcome_payload_json
            FROM action_owners
-           CROSS JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_parent
+           JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_action_parent_created
+             ON intent.record_type='action_intent' AND intent.parent_id=action_owners.record_id
+            AND intent.record_id = (
+              SELECT candidate.record_id FROM rusty_runtime_records AS candidate
+              INDEXED BY idx_rusty_runtime_action_parent_created
+              WHERE candidate.record_type='action_intent' AND candidate.parent_id=action_owners.record_id
+              ORDER BY candidate.created_at DESC,candidate.record_id DESC LIMIT 1
+            )
            LEFT JOIN rusty_runtime_records AS owner
              ON owner.record_type='job' AND owner.record_id=intent.parent_id
            LEFT JOIN rusty_runtime_records AS outcome
              ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
-           WHERE intent.record_type='action_intent'
-             AND action_owners.record_id=intent.parent_id
            LIMIT 2001
          )
          SELECT owner_counts.owner_count,NULL AS record_id,NULL AS parent_id,

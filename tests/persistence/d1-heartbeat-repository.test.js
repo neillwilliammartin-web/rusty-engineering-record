@@ -3599,49 +3599,55 @@ test('stale recovery fails closed when the combined owner set exceeds 2,000', as
   assert.equal(release.released, false);
 });
 
-test('stale recovery fails closed when one owner has more than 2,000 uncertain action intents', async () => {
+test('stale recovery reads only the latest intent for an owner with a long retry history', async () => {
   const f = fixture();
-  const owner = { ...job('action-intent-result-overflow-owner', 'ordinary-comment', 2), state: 'running' };
+  const owner = { ...job('latest-action-intent-owner', 'ordinary-comment', 2), state: 'running' };
   await f.repository.saveJob(owner);
-  await f.repository.acquireHeartbeatLease(
-    'action-intent-result-overflow-run', '2026-12-07T12:00:00.000Z', 1_000
-  );
+  const at = '2026-12-07T12:01:00.000Z';
   const insertIntent = f.database.prepare(`INSERT INTO rusty_runtime_records
     (record_type,record_id,parent_id,created_at,updated_at,payload_json)
     VALUES ('action_intent',?,?,?, ?,?)`);
   const insertOutcome = f.database.prepare(`INSERT INTO rusty_runtime_records
     (record_type,record_id,created_at,updated_at,payload_json)
     VALUES ('action_outcome',?,?,?,?)`);
-  const at = '2026-12-07T12:01:00.000Z';
-  for (let index = 0; index < 2001; index += 1) {
-    const actionId = `overflow-action-${index}`;
+  for (let index = 1; index <= 1000; index += 1) {
+    const actionId = 'latest-attempt-' + String(index).padStart(4, '0');
     const intent = {
       intent: {
-        id: actionId, idempotencyKey: `overflow-key-${index}`,
+        id: actionId, idempotencyKey: 'latest-attempt-key-' + index,
         kind: 'ordinary-comment', sourceId: owner.id,
-        payload: { commentText: 'bounded overflow fixture' }, createdAt: at
+        payload: { commentText: 'bounded retry history fixture' }, createdAt: at
       },
-      jobId: owner.id, attemptNumber: index + 1, savedAt: at
+      jobId: owner.id, attemptNumber: index, savedAt: at
     };
-    const outcome = {
-      resolution: { state: 'uncertain', retryable: false, reason: 'readback-pending' },
-      publicReadbackEvidence: { staleRecoveryReadback: false }
-    };
+    const outcome = index === 1000
+      ? { resolution: { state: 'uncertain', retryable: false, reason: 'readback-pending' },
+          publicReadbackEvidence: { staleRecoveryReadback: false } }
+      : { resolution: { state: 'not-visible', retryable: true, reason: 'confirmed-not-visible' },
+          publicReadbackEvidence: { staleRecoveryReadback: false } };
     insertIntent.run(actionId, owner.id, at, at, JSON.stringify(intent));
     insertOutcome.run(actionId, at, at, JSON.stringify(outcome));
   }
-
-  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
-  assert.equal(inspection.status, 'overflow');
-  assert.equal(inspection.overflowSource, 'action-intent-results');
-  assert.equal(inspection.safeToReleaseLease, false);
-  assert.deepEqual(inspection.actions, []);
-  const release = await f.repository.releaseStaleLeaseAfterInspection(
-    'action-intent-result-overflow-run', '2026-12-07T12:02:00.000Z'
+  const queries = captureQueries(f.db);
+  await f.repository.acquireHeartbeatLease(
+    'latest-action-intent-recovery-run', '2026-12-07T12:00:00.000Z', 1_000
   );
-  assert.equal(release.released, false);
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+  assert.equal(inspection.status, 'stale');
+  assert.equal(inspection.actions.length, 1);
+  assert.equal(inspection.actions[0].actionId, 'latest-attempt-1000');
+  assert.equal(inspection.actions[0].resolution.state, 'uncertain');
+  assert.equal(inspection.unresolvedActions.length, 1);
+  assert.equal(inspection.safeToReleaseLease, false,
+    'the latest uncertain action must keep the stale lease protected');
+  const query = queries.find(item => item.sql.includes('WITH owner_candidates'));
+  assert.ok(query, 'stale recovery must execute the bounded owner/intent query');
+  assert.match(query.sql, /ORDER BY candidate\.created_at DESC,candidate\.record_id DESC LIMIT 1/u);
+  assert.match(query.sql, /idx_rusty_runtime_action_parent_created/u);
+  const plan = explainPlan(f.database, query);
+  assert.match(plan, /idx_rusty_runtime_action_parent_created/u, plan);
+  assert.doesNotMatch(plan, /SCAN candidate/u, plan);
 });
-
 test('stale-run inspection includes only terminal uncertain intents updated during the expired run', async () => {
   const f = fixture();
   const makeUncertainOwner = async (id, staleRecoveryReadback = false) => {
