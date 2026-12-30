@@ -1885,7 +1885,7 @@ export function selectRunnablePublicActionJob({
       return Math.max(candidate.priority, 4);
     }
     // Preserve priority 1/2 work, but age a waiting notification reply into
-    // the ordinary-comment band after one official :10/:40 interval.
+    // the ordinary-comment band after one official :15/:45 interval.
     if (candidate.kind === 'notification-reply') {
       const createdAt = Date.parse(candidate.createdAt ?? candidate.scheduledAt ?? '');
       if (Number.isFinite(createdAt) && nowMs - createdAt >= NOTIFICATION_REPLY_FAIRNESS_DELAY_MS) {
@@ -2253,7 +2253,7 @@ export async function runHeartbeat(input, ports) {
   }
 
   // Read the inbox once per scheduled wake, even when an original post is due.
-  // Continuation steps in the same wake reuse the saved result; a later :10/:40
+  // Continuation steps in the same wake reuse the saved result; a later :15/:45
   // wake performs a fresh scan so held replies cannot hide new notifications.
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
   const inboxCheckedThisWake = typeof input.wakeSlot === 'string' &&
