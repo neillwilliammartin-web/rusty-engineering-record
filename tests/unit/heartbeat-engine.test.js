@@ -3271,7 +3271,7 @@ test('saved notification replies stay runnable when inbox sync is intentionally 
   // must still be allowed to run without repeating that read.
   const result = await engine.runHeartbeat({
     runId: 'worker-notification-continuation',
-    logicalHeartbeatId: 'rusty-normal-20261209074500000',
+    logicalHeartbeatId: 'rusty-normal-20261209074000000',
     isContinuation: true,
     leaseMs: 60_000,
     jobs: [reply],
@@ -3288,7 +3288,7 @@ test('saved notification replies stay runnable when inbox sync is intentionally 
   await blocked.ports.storage.saveJob(unread);
   const held = await engine.runHeartbeat({
     runId: 'worker-notification-failed-read',
-    logicalHeartbeatId: 'rusty-normal-20261209081500000',
+    logicalHeartbeatId: 'rusty-normal-20261209081000000',
     isContinuation: true,
     notificationSyncSummary: { available: true, notificationInboxReadFailed: true },
     leaseMs: 60_000,
@@ -3323,7 +3323,7 @@ test('durable saved notification replies remain runnable during a live inbox out
 
   const result = await engine.runHeartbeat({
     runId: 'worker-durable-notification-backlog',
-    logicalHeartbeatId: 'rusty-normal-20261209141500000',
+    logicalHeartbeatId: 'rusty-normal-20261209141000000',
     wakeSlot: '2026-12-09T14:10:00.000Z',
     leaseMs: 60_000,
     jobs: [reply],
@@ -4299,7 +4299,7 @@ test('a continuing scheduled wake runs its own research profile after the previo
   const result = await engine.runHeartbeat({
     runId: 'continued-profile-a',
     leaseMs: 60_000,
-    logicalHeartbeatId: 'rusty-normal-20261211034500000',
+    logicalHeartbeatId: 'rusty-normal-20261211034000000',
     scheduledSlot: '2026-12-11T03:40:00.000Z',
     wakeSlot: '2026-12-11T04:10:00.000Z',
     workProfile: 'a',
@@ -4336,7 +4336,7 @@ test('same-wake continuation resumes notification pagination when saved page wor
   };
   const result = await engine.runHeartbeat({
     runId: 'same-wake-inbox-page-continuation',
-    logicalHeartbeatId: 'rusty-normal-20261211031500000',
+    logicalHeartbeatId: 'rusty-normal-20261211031000000',
     isContinuation: true,
     wakeSlot: now,
     notificationSyncSummary: {
@@ -4370,7 +4370,7 @@ test('a new scheduled wake refreshes the profile check even when the logical hea
 
   const result = await engine.runHeartbeat({
     runId: 'profile-check-new-wake',
-    logicalHeartbeatId: 'rusty-normal-20261212091500000',
+    logicalHeartbeatId: 'rusty-normal-20261212091000000',
     isContinuation: true,
     wakeSlot,
     workProfile: 'b',
@@ -4867,7 +4867,7 @@ test('heartbeat fallback preserves retry count when notification sync throws', a
   };
   const result = await engine.runHeartbeat({
     runId: 'persist-notification-fallback-retries',
-    logicalHeartbeatId: 'rusty-online-20261213074500001',
+    logicalHeartbeatId: 'rusty-online-20261213074000001',
     wakeSlot: now,
     leaseMs: 60_000,
     jobs: [],
@@ -4917,7 +4917,7 @@ test('heartbeat persists typed Moltbook profile and notification access diagnost
   };
   const result = await engine.runHeartbeat({
     runId: 'persist-moltbook-diagnostics',
-    logicalHeartbeatId: 'rusty-online-20261213074500000',
+    logicalHeartbeatId: 'rusty-online-20261213074000000',
     wakeSlot: now,
     leaseMs: 60_000,
     jobs: [],
@@ -6440,7 +6440,7 @@ test('same-heartbeat Workflow continuations scope profile and inbox diagnostics 
 test('readback-deferred heartbeat completion finalises as partial and releases only its matching active lease', async () => {
   const now = '2026-12-27T06:16:40.000Z';
   const h = createHarness({ now });
-  const runId = 'rusty-online-20261227061500000';
+  const runId = 'rusty-online-20261227061000000';
   h.heartbeatState.activeRun = {
     runId,
     startedAt: '2026-12-27T06:10:00.000Z',
