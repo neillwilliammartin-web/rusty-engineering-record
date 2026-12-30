@@ -32,6 +32,23 @@ export const D1_DAILY_GOVERNOR_LIMITS = Object.freeze({
   settlementRowsWrittenReserve: 5
 });
 
+export const D1_DAILY_GOVERNOR_ESTIMATION = Object.freeze({
+  version: 1,
+  method: 'post-release-observed-window-rate-x2',
+  multiplier: 2,
+  insightsWindowEndOffsetMs: 5 * 60_000,
+  readBaseline: Object.freeze({
+    from: '2026-12-30T01:15:00.000Z',
+    to: '2026-12-30T01:20:00.000Z',
+    rows: 51_347
+  }),
+  writeBaseline: Object.freeze({
+    from: '2026-12-30T00:00:00.000Z',
+    to: '2026-12-30T19:51:00.000Z',
+    rows: 18_676
+  })
+});
+
 const RECORD_TYPE = 'd1_daily_governor';
 const SNAPSHOT_TYPE = 'd1_account_usage_snapshot';
 const SNAPSHOT_ID = 'latest';
@@ -110,6 +127,84 @@ function safeCount(value) {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
+export function estimateD1AccountUsageUpperBound(snapshot) {
+  const rowsRead = snapshot?.accountWideRowsRead;
+  const rowsWritten = snapshot?.accountWideRowsWritten;
+  const from = Date.parse(snapshot?.queryWindow?.from ?? '');
+  const to = Date.parse(snapshot?.queryWindow?.to ?? '');
+  const retrievedAt = snapshot?.retrievedAt;
+  const elapsedMs = to - from;
+  const tailHorizonMs = D1_DAILY_GOVERNOR_ESTIMATION.insightsWindowEndOffsetMs +
+    D1_DAILY_GOVERNOR_LIMITS.snapshotMaxAgeMs;
+  if (!safeCount(rowsRead) || !safeCount(rowsWritten) ||
+      !Number.isFinite(from) || !Number.isFinite(to) || elapsedMs <= 0 ||
+      typeof retrievedAt !== 'string' || !Number.isFinite(Date.parse(retrievedAt))) {
+    throw new D1DailyGovernorError(
+      'd1-account-usage-snapshot-estimate-invalid',
+      'The account-wide D1 usage cannot be estimated from incomplete counters or a missing UTC window.'
+    );
+  }
+  const readBaselineWindowMs = Date.parse(D1_DAILY_GOVERNOR_ESTIMATION.readBaseline.to) -
+    Date.parse(D1_DAILY_GOVERNOR_ESTIMATION.readBaseline.from);
+  const writeBaselineWindowMs = Date.parse(D1_DAILY_GOVERNOR_ESTIMATION.writeBaseline.to) -
+    Date.parse(D1_DAILY_GOVERNOR_ESTIMATION.writeBaseline.from);
+  const baselineRowsReadPerTailWindow = Math.ceil(
+    D1_DAILY_GOVERNOR_ESTIMATION.readBaseline.rows * tailHorizonMs / readBaselineWindowMs
+  );
+  const baselineRowsWrittenPerTailWindow = Math.ceil(
+    D1_DAILY_GOVERNOR_ESTIMATION.writeBaseline.rows * tailHorizonMs / writeBaselineWindowMs
+  );
+  const currentDayAverageRowsReadPerTailWindow = Math.ceil(rowsRead * tailHorizonMs / elapsedMs);
+  const currentDayAverageRowsWrittenPerTailWindow = Math.ceil(rowsWritten * tailHorizonMs / elapsedMs);
+  const tailAllowanceRowsRead = Math.ceil(
+    Math.max(baselineRowsReadPerTailWindow, currentDayAverageRowsReadPerTailWindow) *
+      D1_DAILY_GOVERNOR_ESTIMATION.multiplier
+  );
+  const tailAllowanceRowsWritten = Math.ceil(
+    Math.max(baselineRowsWrittenPerTailWindow, currentDayAverageRowsWrittenPerTailWindow) *
+      D1_DAILY_GOVERNOR_ESTIMATION.multiplier
+  );
+  const estimatedAccountWideRowsRead = rowsRead + tailAllowanceRowsRead;
+  const estimatedAccountWideRowsWritten = rowsWritten + tailAllowanceRowsWritten;
+  if (![baselineRowsReadPerTailWindow, baselineRowsWrittenPerTailWindow,
+    currentDayAverageRowsReadPerTailWindow, currentDayAverageRowsWrittenPerTailWindow,
+    tailAllowanceRowsRead, tailAllowanceRowsWritten,
+    estimatedAccountWideRowsRead, estimatedAccountWideRowsWritten].every(safeCount)) {
+    throw new D1DailyGovernorError(
+      'd1-account-usage-snapshot-estimate-invalid',
+      'The conservative D1 usage estimate exceeded safe integer bounds.'
+    );
+  }
+  const estimate = Object.freeze({
+    version: D1_DAILY_GOVERNOR_ESTIMATION.version,
+    method: D1_DAILY_GOVERNOR_ESTIMATION.method,
+    calculatedAt: new Date(Date.parse(retrievedAt)).toISOString(),
+    tailHorizonMs,
+    multiplier: D1_DAILY_GOVERNOR_ESTIMATION.multiplier,
+    readBaseline: Object.freeze({
+      ...D1_DAILY_GOVERNOR_ESTIMATION.readBaseline,
+      windowMs: readBaselineWindowMs,
+      rowsPerTailWindow: baselineRowsReadPerTailWindow
+    }),
+    writeBaseline: Object.freeze({
+      ...D1_DAILY_GOVERNOR_ESTIMATION.writeBaseline,
+      windowMs: writeBaselineWindowMs,
+      rowsPerTailWindow: baselineRowsWrittenPerTailWindow
+    }),
+    currentDayAverageRowsReadPerTailWindow,
+    currentDayAverageRowsWrittenPerTailWindow,
+    tailAllowanceRowsRead,
+    tailAllowanceRowsWritten,
+    estimatedAccountWideRowsRead,
+    estimatedAccountWideRowsWritten
+  });
+  return Object.freeze({
+    estimate,
+    estimatedAccountWideRowsRead,
+    estimatedAccountWideRowsWritten
+  });
+}
+
 function parseJson(value, label) {
   if (typeof value !== 'string' || !value) return null;
   try {
@@ -172,9 +267,13 @@ export function createInitialD1DailyGovernorState(dayUtc, now = new Date().toISO
 }
 
 export function validateD1AccountUsageSnapshot(snapshot, { dayUtc, now = new Date().toISOString() } = {}) {
+  const verified = snapshot?.status === 'complete' && snapshot?.completenessStatus === 'verified';
+  const legacyUnverified = snapshot?.status === 'unverified' &&
+    snapshot?.completenessStatus === 'unverified';
+  const explicitlyEstimated = snapshot?.status === 'estimated' &&
+    snapshot?.completenessStatus === 'estimated';
   if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot) ||
-      snapshot.version !== VERSION || snapshot.status !== 'complete' ||
-      snapshot.completenessStatus !== 'verified' ||
+      snapshot.version !== VERSION || (!verified && !legacyUnverified && !explicitlyEstimated) ||
       snapshot.dayUtc !== dayUtc || snapshot.snapshotRegression === true) {
     throw new D1DailyGovernorError('d1-account-usage-snapshot-unavailable', 'The account-wide D1 usage snapshot is missing, unverified or unsafe.');
   }
@@ -188,12 +287,17 @@ export function validateD1AccountUsageSnapshot(snapshot, { dayUtc, now = new Dat
       from !== expectedFrom || to <= from || to > nowMs + 60_000 ||
       nowMs - retrievedAt > D1_DAILY_GOVERNOR_LIMITS.snapshotMaxAgeMs ||
       nowMs - to > D1_DAILY_GOVERNOR_LIMITS.snapshotMaxAgeMs ||
-      retrievedAt > nowMs + 60_000) {
+      retrievedAt > nowMs + 60_000 || retrievedAt < to) {
     throw new D1DailyGovernorError('d1-account-usage-snapshot-stale', 'The account-wide D1 usage snapshot is too old or has an invalid UTC window.');
   }
-  if (!Number.isFinite(completenessWatermark) || completenessWatermark < to ||
-      completenessWatermark > nowMs + 60_000) {
-    throw new D1DailyGovernorError('d1-account-usage-snapshot-unavailable', 'The account-wide D1 usage snapshot has no valid completeness watermark covering its full reporting window.');
+  if (verified) {
+    if (!Number.isFinite(completenessWatermark) || completenessWatermark < to ||
+        completenessWatermark > nowMs + 60_000) {
+      throw new D1DailyGovernorError('d1-account-usage-snapshot-unavailable', 'The account-wide D1 usage snapshot has no valid completeness watermark covering its full reporting window.');
+    }
+  } else if (snapshot.completenessWatermark !== null ||
+      snapshot.completenessReason !== 'provider-completeness-watermark-missing-or-insufficient') {
+    throw new D1DailyGovernorError('d1-account-usage-snapshot-unavailable', 'The account-wide D1 snapshot is not provider-verified and does not carry the recognised estimate-only status.');
   }
   const counters = [
     snapshot.accountWideRowsRead, snapshot.accountWideRowsWritten,
@@ -208,8 +312,45 @@ export function validateD1AccountUsageSnapshot(snapshot, { dayUtc, now = new Dat
       snapshot.otherDbRowsWritten !== snapshot.accountWideRowsWritten - snapshot.primaryRowsWritten) {
     throw new D1DailyGovernorError('d1-account-usage-snapshot-invalid', 'The account-wide D1 usage counters do not reconcile.');
   }
+  let estimate = null;
+  let estimatedAccountWideRowsRead = snapshot.accountWideRowsRead;
+  let estimatedAccountWideRowsWritten = snapshot.accountWideRowsWritten;
+  let completenessStatus = 'verified';
+  let status = 'complete';
+  if (!verified) {
+    const expected = estimateD1AccountUsageUpperBound(snapshot);
+    if (explicitlyEstimated &&
+        (JSON.stringify(snapshot.estimate) !== JSON.stringify(expected.estimate) ||
+         snapshot.estimatedAccountWideRowsRead !== expected.estimatedAccountWideRowsRead ||
+         snapshot.estimatedAccountWideRowsWritten !== expected.estimatedAccountWideRowsWritten)) {
+      throw new D1DailyGovernorError('d1-account-usage-snapshot-estimate-invalid', 'The persisted D1 estimate does not match the documented historical-rate calculation.');
+    }
+    if (legacyUnverified &&
+        (snapshot.estimate !== undefined ||
+         snapshot.estimatedAccountWideRowsRead !== undefined ||
+         snapshot.estimatedAccountWideRowsWritten !== undefined)) {
+      throw new D1DailyGovernorError('d1-account-usage-snapshot-estimate-invalid', 'A legacy unverified snapshot contains unvalidated estimate fields.');
+    }
+    estimate = expected.estimate;
+    estimatedAccountWideRowsRead = expected.estimatedAccountWideRowsRead;
+    estimatedAccountWideRowsWritten = expected.estimatedAccountWideRowsWritten;
+    completenessStatus = 'estimated';
+    status = 'estimated';
+  } else if (
+    (snapshot.estimatedAccountWideRowsRead !== undefined &&
+      snapshot.estimatedAccountWideRowsRead !== snapshot.accountWideRowsRead) ||
+    (snapshot.estimatedAccountWideRowsWritten !== undefined &&
+      snapshot.estimatedAccountWideRowsWritten !== snapshot.accountWideRowsWritten)
+  ) {
+    throw new D1DailyGovernorError('d1-account-usage-snapshot-invalid', 'A provider-verified D1 snapshot must not contain an additional estimated usage allowance.');
+  }
   return Object.freeze({
     ...snapshot,
+    status,
+    completenessStatus,
+    estimate,
+    estimatedAccountWideRowsRead,
+    estimatedAccountWideRowsWritten,
     retrievedAt: new Date(retrievedAt).toISOString(),
     queryWindow: Object.freeze({
       from: new Date(from).toISOString(),
@@ -256,15 +397,19 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
   // Use the larger of local metering and the delayed account-wide observation.
   // This avoids double-counting a lagging feed while never trusting it to be
   // more complete than the Worker-local ledger.
+  const snapshotTailRead = checkedSnapshot.estimatedAccountWideRowsRead -
+    checkedSnapshot.accountWideRowsRead;
+  const snapshotTailWrite = checkedSnapshot.estimatedAccountWideRowsWritten -
+    checkedSnapshot.accountWideRowsWritten;
   const estimatedRead = Math.max(
-    checkedSnapshot.accountWideRowsRead,
+    checkedSnapshot.estimatedAccountWideRowsRead,
     state.primaryRowsRead + pendingRead + checkedSnapshot.otherDbRowsRead +
-      unmeteredPrimaryRead + pollerRead
+      unmeteredPrimaryRead + pollerRead + snapshotTailRead
   );
   const estimatedWrite = Math.max(
-    checkedSnapshot.accountWideRowsWritten,
+    checkedSnapshot.estimatedAccountWideRowsWritten,
     state.primaryRowsWritten + pendingWrite + checkedSnapshot.otherDbRowsWritten +
-      unmeteredPrimaryWrite + pollerWrite
+      unmeteredPrimaryWrite + pollerWrite + snapshotTailWrite
   );
   const remainingRead = D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - estimatedRead;
   const remainingWrite = D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten - estimatedWrite;

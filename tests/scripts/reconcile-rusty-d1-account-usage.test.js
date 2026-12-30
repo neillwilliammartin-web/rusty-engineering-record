@@ -118,10 +118,10 @@ test('D1 reconciler uses the analytics token for Insights and the D1 token only 
   assert.equal(saved.otherDbRowsRead, 7);
   assert.equal(saved.pollerCallsToday, 5);
   assert.equal(saved.snapshotRegression, false);
-  assert.equal(saved.status, 'unverified');
-  assert.equal(saved.completenessStatus, 'unverified');
+  assert.equal(saved.status, 'estimated');
+  assert.equal(saved.completenessStatus, 'estimated');
   assert.equal(saved.completenessWatermark, null);
-  assert.equal(result.snapshotStatus, 'unverified');
+  assert.equal(result.snapshotStatus, 'estimated');
 });
 
 test('D1 reconciler marks a regressed account snapshot unsafe and rejects a truncated Insights response', async () => {
@@ -189,7 +189,7 @@ test('scheduled D1 reconciliation has the non-secret account ID configured direc
 });
 
 
-test('D1 reconciler ignores an undocumented completeness watermark and remains fail-closed', async () => {
+test('D1 reconciler ignores an undocumented completeness watermark and persists an explicit estimate', async () => {
   const undocumentedWatermark = '2026-12-30T01:00:00.000Z';
   const { calls, fetchImpl } = fakeCloudflareFetch({ completenessWatermark: undocumentedWatermark });
   const result = await reconcileD1AccountUsage({
@@ -198,13 +198,17 @@ test('D1 reconciler ignores an undocumented completeness watermark and remains f
     CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN: 'analytics-read-token'
   }, new Date('2026-12-30T01:00:00.000Z'), fetchImpl);
   const saved = JSON.parse(JSON.parse(calls[2].options.body).params[4]);
-  assert.equal(saved.status, 'unverified');
-  assert.equal(saved.completenessStatus, 'unverified');
+  assert.equal(saved.status, 'estimated');
+  assert.equal(saved.completenessStatus, 'estimated');
   assert.equal(saved.completenessWatermark, null);
-  assert.equal(result.snapshotStatus, 'unverified');
+  assert.equal(saved.estimate.method, 'post-release-observed-window-rate-x2');
+  assert.ok(saved.estimatedAccountWideRowsRead > saved.accountWideRowsRead);
+  assert.ok(saved.estimatedAccountWideRowsWritten > saved.accountWideRowsWritten);
+  assert.equal(result.snapshotStatus, 'estimated');
+  assert.equal(result.completenessStatus, 'estimated');
 });
 
-test('an echoed query window without a provider watermark remains unverified', async () => {
+test('an echoed query window without a provider watermark remains explicitly estimated', async () => {
   const { calls, fetchImpl } = fakeCloudflareFetch();
   await reconcileD1AccountUsage({
     CLOUDFLARE_ACCOUNT_ID: 'account-test',

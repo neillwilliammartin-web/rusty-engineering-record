@@ -2347,8 +2347,8 @@ export async function runResearchWorkflowInstance(input = {}) {
           usageSnapshot,
           preflightUsage: payload.preflightD1Usage,
           stepClass: d1StepClassForName(stepName),
-          latestAccountWideRowsRead: latestSnapshot.accountWideRowsRead,
-          latestAccountWideRowsWritten: latestSnapshot.accountWideRowsWritten
+          latestAccountWideRowsRead: latestSnapshot.estimatedAccountWideRowsRead,
+          latestAccountWideRowsWritten: latestSnapshot.estimatedAccountWideRowsWritten
         });
         if (!decision.allowed) {
           throw new D1DailyGovernorError(

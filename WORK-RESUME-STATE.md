@@ -2922,3 +2922,13 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - The new 1,000-attempt latest-intent regression passed. The failure was confined to the older query-plan test's stale index expectations.
 - Updated that test to seed both a running owner and a held owner with their latest intents/outcomes, then assert the new parent/created index is used for latest lookups, no action-intent history scan occurs, and the bounded owner set drives the outer lookup.
 - This is a test-only correction; source SQL is unchanged. New exact-head CI is pending.
+
+
+## 2026-12-30T22:18:32.067Z UTC — D1 estimated account snapshot mode
+
+- The owner-approved rule is now implemented in the candidate: Cloudflare's undocumented completeness watermark is still never trusted, but a fresh, internally consistent account-wide Insights snapshot can be used as an explicitly labelled estimate rather than blocking every natural heartbeat.
+- Estimate horizon is 30 minutes: the poller excludes the latest 5 minutes and the snapshot freshness limit is 25 minutes. Read baseline is 51,347 rows in the observed post-index 01:15–01:20 window, scaled to 30 minutes (308,082) and doubled (616,164). Write baseline is 18,676 rows over 00:00–19:51, scaled to 30 minutes (471) and doubled (942). The current day's measured average over its returned window can raise either allowance; it can never lower the historical baseline.
+- The 25% Free working reserve remains unchanged. Actual counters remain separate from estimated counters. The per-step guard uses the estimated account-wide totals as well as the local measured meter and pending reservations.
+- A fresh legacy snapshot marked unverified is normalised in memory to estimated using the same deterministic formula, so deployment need not wait for another poller write. The poller also persists the new estimated status and formula metadata in its existing snapshot record. No migration or additional D1 request is introduced.
+- Missing, stale, regressed, malformed or internally inconsistent snapshots still fail closed. The estimate is not a provider completeness guarantee or a mathematical upper bound. No comparable retired-version D1 daily series was found; none is invented. The 29 Dec 6.39m spike remains historical evidence of the pre-index failure; the 25% reserve and current-day average escalation remain in force.
+- Source, poller, Workflow per-step handoff and offline tests were updated together. Exact-head CI is pending.

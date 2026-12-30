@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   D1_DAILY_GOVERNOR_LIMITS,
+  D1_DAILY_GOVERNOR_ESTIMATION,
+  estimateD1AccountUsageUpperBound,
   calculateD1DailyReservation,
   createInitialD1DailyGovernorState,
   createD1DailyGovernor,
@@ -98,25 +100,39 @@ test('D1 governor rejects missing, stale, regressed or incomplete account snapsh
   }));
 });
 
-test('D1 governor requires an explicit provider watermark covering the full account snapshot window', () => {
+test('D1 governor estimates a fresh unverified snapshot without inventing a provider watermark', () => {
   const options = { dayUtc: '2026-12-30', now: '2026-12-30T01:00:00.000Z' };
-  assert.throws(
-    () => validateD1AccountUsageSnapshot(snapshot({
-      completenessStatus: undefined,
-      completenessWatermark: undefined
-    }), options),
-    error => error.code === 'd1-account-usage-snapshot-unavailable'
-  );
-  assert.throws(
-    () => validateD1AccountUsageSnapshot(snapshot({ completenessStatus: 'unverified' }), options),
-    error => error.code === 'd1-account-usage-snapshot-unavailable'
-  );
-  assert.throws(
-    () => validateD1AccountUsageSnapshot(snapshot({
-      completenessWatermark: '2026-12-30T00:59:59.999Z'
-    }), options),
-    error => error.code === 'd1-account-usage-snapshot-unavailable'
-  );
+  const legacy = snapshot({
+    status: 'unverified',
+    completenessStatus: 'unverified',
+    completenessWatermark: null,
+    completenessReason: 'provider-completeness-watermark-missing-or-insufficient'
+  });
+  const validated = validateD1AccountUsageSnapshot(legacy, options);
+  assert.equal(validated.status, 'estimated');
+  assert.equal(validated.completenessStatus, 'estimated');
+  assert.equal(validated.completenessWatermark, null);
+  assert.equal(validated.estimate.method, D1_DAILY_GOVERNOR_ESTIMATION.method);
+  assert.equal(validated.estimatedAccountWideRowsRead,
+    legacy.accountWideRowsRead + validated.estimate.tailAllowanceRowsRead);
+  assert.ok(validated.estimate.tailAllowanceRowsRead >= 616_164);
+  assert.ok(validated.estimate.tailAllowanceRowsWritten >= 942);
+
+  const persistedEstimate = {
+    ...legacy,
+    status: 'estimated',
+    completenessStatus: 'estimated',
+    ...estimateD1AccountUsageUpperBound(legacy)
+  };
+  assert.doesNotThrow(() => validateD1AccountUsageSnapshot(persistedEstimate, options));
+  assert.throws(() => validateD1AccountUsageSnapshot({
+    ...persistedEstimate,
+    estimatedAccountWideRowsRead: legacy.accountWideRowsRead
+  }, options), error => error.code === 'd1-account-usage-snapshot-estimate-invalid');
+  assert.throws(() => validateD1AccountUsageSnapshot({
+    ...legacy,
+    completenessReason: null
+  }, options), error => error.code === 'd1-account-usage-snapshot-unavailable');
   assert.doesNotThrow(() => validateD1AccountUsageSnapshot(snapshot(), options));
 });
 

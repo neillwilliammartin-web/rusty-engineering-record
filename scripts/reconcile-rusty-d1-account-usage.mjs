@@ -1,5 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
+import { estimateD1AccountUsageUpperBound } from '../src/persistence/d1-daily-governor.js';
 
 export const RUSTY_PRIMARY_D1_DATABASE_ID = '7d3e71bd-77c5-4840-9e72-f38686a900b6';
 export const D1_SNAPSHOT_RECORD_TYPE = 'd1_account_usage_snapshot';
@@ -135,21 +136,27 @@ export async function reconcileD1AccountUsage(env = process.env, now = new Date(
     aggregate.primaryRowsWritten < previousPrimaryWrite ||
     (Number.isFinite(previousTo) && Date.parse(until) < previousTo)
   );
-  // The published D1 Insights response contract has no completeness watermark
-  // or maximum reporting-delay guarantee. Never promote an undocumented
-  // response extension (or the echoed query window) into proof of completeness.
-  const completenessVerified = false;
+  // Cloudflare's documented response has no completeness watermark or maximum delay.
+  // Persist a clearly labelled historical estimate rather than inventing verification.
   const completenessWatermark = null;
+  const retrievedAt = now.toISOString();
+  const queryWindow = { from: since, to: until };
+  const estimate = estimateD1AccountUsageUpperBound({
+    ...aggregate,
+    retrievedAt,
+    queryWindow
+  });
   const snapshot = {
     version: 1,
-    status: completenessVerified ? 'complete' : 'unverified',
-    completenessStatus: completenessVerified ? 'verified' : 'unverified',
+    status: 'estimated',
+    completenessStatus: 'estimated',
     completenessWatermark,
-    completenessReason: completenessVerified ? null : 'provider-completeness-watermark-missing-or-insufficient',
+    completenessReason: 'provider-completeness-watermark-missing-or-insufficient',
     dayUtc,
-    retrievedAt: now.toISOString(),
-    queryWindow: { from: since, to: until },
+    retrievedAt,
+    queryWindow,
     ...aggregate,
+    ...estimate,
     pollerCallsToday,
     snapshotRegression
   };
@@ -176,6 +183,11 @@ export async function reconcileD1AccountUsage(env = process.env, now = new Date(
     completenessWatermark: snapshot.completenessWatermark,
     accountWideRowsRead: aggregate.accountWideRowsRead,
     accountWideRowsWritten: aggregate.accountWideRowsWritten,
+    estimatedAccountWideRowsRead: estimate.estimatedAccountWideRowsRead,
+    estimatedAccountWideRowsWritten: estimate.estimatedAccountWideRowsWritten,
+    tailAllowanceRowsRead: estimate.estimate.tailAllowanceRowsRead,
+    tailAllowanceRowsWritten: estimate.estimate.tailAllowanceRowsWritten,
+    estimateMethod: estimate.estimate.method,
     otherDbRowsRead: aggregate.otherDbRowsRead,
     otherDbRowsWritten: aggregate.otherDbRowsWritten,
     databaseCountWithUsage: aggregate.databaseCountWithUsage,
