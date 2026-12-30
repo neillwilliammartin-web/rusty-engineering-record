@@ -5003,3 +5003,71 @@ test('open-job candidate query validates fixed recovery reasons and result limit
   assert.equal(providerPrepareCalls, 1,
     'the valid fixed candidate query should prepare exactly once');
 });
+
+
+test('public action submission start claim rejects invalid bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const at = '2026-12-30T19:00:00.000Z';
+  const payload = JSON.stringify({
+    state: 'started', actionId: 'action-1', jobId: 'job-1',
+    startedAt: at, usageReservationId: null
+  });
+  const valid = [
+    'started', at, payload, 'action_submission', 'action-1', 'prepared',
+    'job-1', 'action-1', null, null, 'job-1', null
+  ];
+
+  const invalidAttempts = [
+    ['wrong target state', () => metered.prepareAdmitted(
+      'heartbeat-public-action-submission-start-write',
+      ...valid.map((value,index) => index === 0 ? 'completed' : value)
+    )],
+    ['invalid timestamp', () => metered.prepareAdmitted(
+      'heartbeat-public-action-submission-start-write',
+      ...valid.map((value,index) => index === 1 ? 'not-a-time' : value)
+    )],
+    ['payload identity mismatch', () => metered.prepareAdmitted(
+      'heartbeat-public-action-submission-start-write',
+      ...valid.map((value,index) => index === 2 ? JSON.stringify({ state: 'started', actionId: 'wrong', jobId: 'job-1', startedAt: at }) : value)
+    )],
+    ['wrong record type', () => metered.prepareAdmitted(
+      'heartbeat-public-action-submission-start-write',
+      ...valid.map((value,index) => index === 3 ? 'job' : value)
+    )],
+    ['invalid action ID', () => metered.prepareAdmitted(
+      'heartbeat-public-action-submission-start-write',
+      ...valid.map((value,index) => index === 4 ? 'bad' + String.fromCharCode(0) + 'id' : value)
+    )],
+    ['wrong prior state', () => metered.prepareAdmitted(
+      'heartbeat-public-action-submission-start-write',
+      ...valid.map((value,index) => index === 5 ? 'queued' : value)
+    )],
+    ['reservation and bucket mismatch', () => metered.prepareAdmitted(
+      'heartbeat-public-action-submission-start-write',
+      ...valid.map((value,index) => index === 8 ? 'reservation-1' : value)
+    )]
+  ];
+  for (const [label, attempt] of invalidAttempts) {
+    assert.throws(attempt,
+      /d1-query-bindings-not-admitted:heartbeat-public-action-submission-start-write/u,
+      label);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid action submission start claims must be rejected before provider prepare');
+
+  await metered.prepareAdmitted('heartbeat-public-action-submission-start-write', ...valid).run();
+  assert.equal(providerPrepareCalls, 1,
+    'the valid single-writer start claim should prepare exactly once');
+});
