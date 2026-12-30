@@ -16,6 +16,11 @@ test('live Cron analytics and public activity readback use independent, durable 
   assert.doesNotMatch(publicWorkflow, /- cron: '(?:20|50) \* \* \* \*'/u);
   assert.doesNotMatch(publicWorkflow, /carry-forward-public-state:/u);
   assert.match(publicWorkflow, /collect-public-activity:\s*\n\s+if:.*github\.event\.schedule == '0,30 \* \* \* \*'/su);
+  assert.match(publicWorkflow, /reconcile-d1-account-usage:\s*\n\s+if:.*github\.event\.schedule == '0,30 \* \* \* \*'/su);
+  assert.match(publicWorkflow, /ref: rusty-production-release-20261211/u);
+  assert.match(publicWorkflow, /node rusty-release\/scripts\/reconcile-rusty-d1-account-usage\.mjs/u);
+  assert.match(publicWorkflow, /CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN/u);
+  assert.match(publicWorkflow, /group: rusty-account-wide-d1-usage/u);
   assert.equal((publicWorkflow.match(/gh run list --repo "\$GITHUB_REPOSITORY" --workflow rusty-public-activity-watchdog\.yml/gu) ?? []).length, 1);
   assert.match(publicWorkflow, /gh api "repos\/\$GITHUB_REPOSITORY\/actions\/runs\/\$candidate\/artifacts"/u);
   assert.match(publicWorkflow, /select\(\.name == "rusty-public-activity-state" and \.expired == false\)/u);

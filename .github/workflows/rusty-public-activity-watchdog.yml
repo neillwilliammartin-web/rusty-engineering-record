@@ -36,6 +36,30 @@ jobs:
       - name: Run offline public watchdog tests
         run: node --test tests/rusty-public-activity-watchdog.test.mjs tests/rusty-watchdog-workflow.test.mjs
 
+  reconcile-d1-account-usage:
+    if: ${{ github.event_name == 'schedule' && github.event.schedule == '0,30 * * * *' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    concurrency:
+      group: rusty-account-wide-d1-usage
+      cancel-in-progress: false
+    steps:
+      - name: Check out the current Rusty release-branch reconciler
+        uses: actions/checkout@v4
+        with:
+          ref: rusty-production-release-20261211
+          path: rusty-release
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Reconcile account-wide D1 usage without a Worker heartbeat request
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN }}
+        run: node rusty-release/scripts/reconcile-rusty-d1-account-usage.mjs
+
   collect-public-activity:
     if: ${{ github.event_name == 'schedule' && github.event.schedule == '0,30 * * * *' }}
     runs-on: ubuntu-latest
