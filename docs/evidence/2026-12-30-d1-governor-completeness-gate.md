@@ -93,3 +93,10 @@ Specific scan-risk shapes requiring query-plan and schema evidence before they c
 **Next proof work:** map every SQL call site to its actual caller, SQL fingerprint, parameters, production schema/index, and worst-case examined/changed-row bound. Use offline EXPLAIN/query-plan fixtures and high-cardinality synthetic data only. Any statement without a defensible bound remains disallowed. Do not use production D1 to provoke or measure an overrun.
 
 No source code, production Worker, D1 database, Cloudflare setting, scheduled workflow, heartbeat or public Moltbook activity was changed or triggered by this inventory.
+
+
+## 2026-12-30T04:50:00Z UTC — natural scheduled poller still not evidenced
+
+The latest scheduled-run lookup for main commit `a99696ac4d381ecb3096d4c8bbaa7033aacb1c68` returned only the public-activity watchdog (`52681067482`) and independent Cron wake watchdog (`52680971998`). No `Rusty D1 account usage reconciliation` scheduled run was present in that result. This is evidence that no poller run is visible in the checked commit/event response; it is not proof that no run exists elsewhere in Actions history. Do not manually dispatch it. The first successful corrected natural poller run and a genuinely verified complete account snapshot remain unconfirmed.
+
+The consolidated PR head at this checkpoint is `2a1456ab57a52e5b386791d8f4082a5fda9dc7c6`, still open/draft and unmerged. Its PR description still contains older CPU wording (“strictly below 11 ms”) and must be corrected to the current owner-approved strictly-below-10-ms rule before any release review. The PR's mergeability does not waive the D1 safety gates.
