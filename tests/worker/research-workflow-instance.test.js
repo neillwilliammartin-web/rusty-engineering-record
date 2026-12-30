@@ -15,8 +15,8 @@ import {
 } from '../../src/worker/research-workflow-instance.js';
 import { advanceHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
 
-const scheduledAt = '2026-12-21T20:45:00.000Z';
-const heartbeatId = 'rusty-online-20261221204500000';
+const scheduledAt = '2026-12-21T20:40:00.000Z';
+const heartbeatId = 'rusty-online-20261221204000000';
 
 function budgetSnapshot(scopeId, workProfile = 'b') {
   const profile = workProfile === 'b'
@@ -750,11 +750,11 @@ test('initializes one heartbeat-scoped budget snapshot and completes through dur
 
 
 test('Profile A initialization schedules all five daily original post slots', async () => {
-  const now = '2026-12-25T09:15:00.000Z';
+  const now = '2026-12-25T09:10:00.000Z';
   const runtime = runtimeFactoryCalls({ includePostScheduling: true, now });
   const outcome = await runResearchWorkflowInstance({
     event: { payload: {
-      heartbeatId: 'rusty-online-20261225091500000',
+      heartbeatId: 'rusty-online-20261225091000000',
       scheduledAt: now,
       workProfile: 'a'
     } },
@@ -782,11 +782,11 @@ test('a post-slot scheduling failure is reported as a heartbeat hold', () => {
 });
 
 test('Profile B never schedules original post slots', async () => {
-  const now = '2026-12-25T09:45:00.000Z';
+  const now = '2026-12-25T09:40:00.000Z';
   const runtime = runtimeFactoryCalls({ includePostScheduling: true, now });
   const outcome = await runResearchWorkflowInstance({
     event: { payload: {
-      heartbeatId: 'rusty-online-20261225094500000',
+      heartbeatId: 'rusty-online-20261225094000000',
       scheduledAt: now,
       workProfile: 'b'
     } },
@@ -844,13 +844,13 @@ test('Profile B read-only Workflow persists its durable D1 heartbeat report', as
   assert.equal(outcome.envelope.phase, 'complete');
 });
 
-test('derives a stable Profile B heartbeat from a natural Workflow :45 schedule event', async () => {
+test('derives a stable Profile B heartbeat from a natural Workflow :40 schedule event', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   const event = {
     schedule: {
-      cron: '15,45 * * * *',
-      scheduledTime: Date.parse('2026-12-21T20:45:46.000Z')
+      cron: '10,40 * * * *',
+      scheduledTime: Date.parse('2026-12-21T20:40:46.000Z')
     }
   };
   const outcome = await runResearchWorkflowInstance({
@@ -858,13 +858,13 @@ test('derives a stable Profile B heartbeat from a natural Workflow :45 schedule 
   });
 
   assert.equal(outcome.status, 'complete');
-  assert.equal(outcome.heartbeatId, 'rusty-cron-20261221204500000');
+  assert.equal(outcome.heartbeatId, 'rusty-cron-20261221204000000');
   assert.equal(outcome.workProfile, 'b');
   assert.equal(outcome.envelope.scopeId, outcome.heartbeatId);
-  assert.equal(outcome.envelope.scheduledAt, '2026-12-21T20:45:00.000Z');
+  assert.equal(outcome.envelope.scheduledAt, '2026-12-21T20:40:00.000Z');
   assert.deepEqual(runtime.calls[0], {
     workProfile: 'b',
-    budgetScopeId: 'rusty-cron-20261221204500000'
+    budgetScopeId: 'rusty-cron-20261221204000000'
   });
 
   const replay = await runResearchWorkflowInstance({
@@ -874,14 +874,14 @@ test('derives a stable Profile B heartbeat from a natural Workflow :45 schedule 
   assert.equal(replay.envelope.scopeId, outcome.envelope.scopeId);
 });
 
-test('derives Profile A only for the natural Workflow :15 schedule event', async () => {
+test('derives Profile A only for the natural Workflow :10 schedule event', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   const outcome = await runResearchWorkflowInstance({
     event: {
       schedule: {
-        cron: '15,45 * * * *',
-        scheduledTime: Date.parse('2026-12-21T20:15:46.000Z')
+        cron: '10,40 * * * *',
+        scheduledTime: Date.parse('2026-12-21T20:10:46.000Z')
       }
     },
     step,
@@ -890,18 +890,18 @@ test('derives Profile A only for the natural Workflow :15 schedule event', async
   });
 
   assert.equal(outcome.workProfile, 'a');
-  assert.equal(outcome.heartbeatId, 'rusty-cron-20261221201500000');
+  assert.equal(outcome.heartbeatId, 'rusty-cron-20261221201000000');
   assert.deepEqual(runtime.calls[0], {
     workProfile: 'a',
-    budgetScopeId: 'rusty-cron-20261221201500000'
+    budgetScopeId: 'rusty-cron-20261221201000000'
   });
 });
 
 test('rejects Workflow schedule events outside the approved Cron and UTC minute slots', async () => {
   for (const schedule of [
-    { cron: '0 * * * *', scheduledTime: Date.parse('2026-12-22T03:45:00.000Z') },
-    { cron: '15,45 * * * *', scheduledTime: Date.parse('2026-12-22T03:44:00.000Z') },
-    { cron: '15,45 * * * *', scheduledTime: 'not-a-date' }
+    { cron: '0 * * * *', scheduledTime: Date.parse('2026-12-22T03:40:00.000Z') },
+    { cron: '10,40 * * * *', scheduledTime: Date.parse('2026-12-22T03:44:00.000Z') },
+    { cron: '10,40 * * * *', scheduledTime: 'not-a-date' }
   ]) {
     const step = durableStepStore();
     const runtime = runtimeFactoryCalls();
@@ -1669,7 +1669,7 @@ test('rejects missing, malformed or mismatched Workflow payloads before creating
     { heartbeatId: 'rusty-online-20261221\n204500000', scheduledAt, workProfile: 'b' },
     { heartbeatId, scheduledAt, workProfile: 'a' },
     { heartbeatId: 'rusty-online-20261221204500001', scheduledAt, workProfile: 'b' },
-    { heartbeatId, scheduledAt: '2026-12-21T20:45:01.000Z', workProfile: 'b' },
+    { heartbeatId, scheduledAt: '2026-12-21T20:40:01.000Z', workProfile: 'b' },
     { heartbeatId, scheduledAt: '2026-12-21T20:30:00.000Z', workProfile: 'b' }
   ]) {
     await assert.rejects(
@@ -1736,8 +1736,8 @@ test('main research Workflow keeps Profile B read-only when no community recover
 
 
 test('main research Workflow invokes the durable public-action lane for Profile A', async () => {
-  const profileAScheduledAt = '2026-12-21T20:15:00.000Z';
-  const profileAHeartbeatId = 'rusty-online-20261221201500000';
+  const profileAScheduledAt = '2026-12-21T20:10:00.000Z';
+  const profileAHeartbeatId = 'rusty-online-20261221201000000';
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   const events = [];
@@ -1750,7 +1750,7 @@ test('main research Workflow invokes the durable public-action lane for Profile 
           activeRun: {
             runId: profileAHeartbeatId,
             startedAt: profileAScheduledAt,
-            leaseExpiresAt: '2026-12-21T20:45:00.000Z'
+            leaseExpiresAt: '2026-12-21T20:40:00.000Z'
           },
           lastPublicWriteAt: null
         };
@@ -1843,8 +1843,8 @@ function publicActionReadyRuntimeFactory(runtime, researchCalls) {
 
 test('Workflow heartbeat report preserves safe notification inbox read diagnostics', async () => {
   const step = durableStepStore();
-  const runId = 'rusty-online-20261226224500000';
-  const slot = '2026-12-26T22:45:00.000Z';
+  const runId = 'rusty-online-20261226224000000';
+  const slot = '2026-12-26T22:40:00.000Z';
   const upstreamError = {
     name: 'MoltbookApiError',
     code: 'GEO_BLOCKED',
@@ -1917,10 +1917,10 @@ test('Workflow heartbeat report preserves durable counters and separates complet
       discussionCandidateDeferredReason: 'thread-read-unavailable'
     }
   });
-  const runId = 'rusty-online-20261221201500000';
-  const slot = '2026-12-21T20:15:00.000Z';
-  const publicWriteAt = '2026-12-21T20:15:10.000Z';
-  const actualWorkflowFinish = '2026-12-21T20:15:12.000Z';
+  const runId = 'rusty-online-20261221201000000';
+  const slot = '2026-12-21T20:10:00.000Z';
+  const publicWriteAt = '2026-12-21T20:10:10.000Z';
+  const actualWorkflowFinish = '2026-12-21T20:10:12.000Z';
   const reportUpdatedAt = '2026-12-21T20:16:30.000Z';
   const state = {
     activeRun: {
@@ -1933,7 +1933,7 @@ test('Workflow heartbeat report preserves durable counters and separates complet
     lastPublicWriteAt: null,
     lastPostAttemptAt: null,
     lastCommentLane: {
-      dayUtc: '2026-12-21', lane: 'notification', at: '2026-12-21T20:15:00.000Z'
+      dayUtc: '2026-12-21', lane: 'notification', at: '2026-12-21T20:10:00.000Z'
     },
     notificationReplyDailyLimitHold: {
       status: 'exhausted', dayUtc: '2026-12-20', resetAt: '2026-12-21T00:00:00.000Z'
@@ -1995,7 +1995,7 @@ test('Workflow heartbeat report preserves durable counters and separates complet
   };
   const actionId = 'scheduled-post:2026-12-21:everyday-verdict';
   const pendingHeartbeatCompletion = {
-    finishedAt: '2026-12-21T20:15:05.000Z',
+    finishedAt: '2026-12-21T20:10:05.000Z',
     finalStatus: 'idle',
     completionReason: 'idle',
     deadlineReached: false
@@ -2085,7 +2085,7 @@ test('Workflow heartbeat report preserves durable counters and separates complet
   assert.equal(workflowOutcome.heartbeatCompletionStatus, 'completed');
 // 2026-12-27T07:34:17Z: preserve completion metadata while exposing the post-finalisation lease state; see the incident record.
 // 2026-12-27T07:35:36Z: completion-record time is distinct from the final lease finishedAt; see incident record.
-  assert.equal(workflowOutcome.pendingHeartbeatCompletion?.finishedAt, '2026-12-21T20:15:05.000Z',
+  assert.equal(workflowOutcome.pendingHeartbeatCompletion?.finishedAt, '2026-12-21T20:10:05.000Z',
     'the completion record retains its own original completion timestamp');
 
   assert.equal(workflowOutcome.pendingHeartbeatCompletion?.finalStatus, 'idle');
@@ -2127,8 +2127,8 @@ test('a failed Workflow writes a safe failed D1 report without changing its acti
   const repository = createHeartbeatReportRepository();
   const heartbeatState = {
     activeRun: {
-      runId: 'rusty-online-20261224224500000',
-      startedAt: '2026-12-24T22:45:00.000Z',
+      runId: 'rusty-online-20261224224000000',
+      startedAt: '2026-12-24T22:40:00.000Z',
       leaseExpiresAt: '2026-12-24T23:16:20.830Z'
     },
     recoveryAlarm: {
@@ -2150,10 +2150,10 @@ test('a failed Workflow writes a safe failed D1 report without changing its acti
   await assert.rejects(runResearchWorkflowInstance({
     event: {
       payload: {
-        heartbeatId: 'rusty-online-20261224224500000',
-        scheduledAt: '2026-12-24T22:45:00.000Z',
+        heartbeatId: 'rusty-online-20261224224000000',
+        scheduledAt: '2026-12-24T22:40:00.000Z',
         workProfile: 'b',
-        scopeId: 'rusty-online-20261224224500000'
+        scopeId: 'rusty-online-20261224224000000'
       }
     },
     step,
@@ -2185,8 +2185,8 @@ test('a Workflow exception does not write a failure report after its exact heart
   const repository = createHeartbeatReportRepository();
   const heartbeatState = {
     activeRun: {
-      runId: 'rusty-online-20261224224500000',
-      startedAt: '2026-12-24T22:45:00.000Z',
+      runId: 'rusty-online-20261224224000000',
+      startedAt: '2026-12-24T22:40:00.000Z',
       leaseExpiresAt: '2026-12-24T22:46:20.000Z'
     },
     recoveryAlarm: {
@@ -2208,10 +2208,10 @@ test('a Workflow exception does not write a failure report after its exact heart
   await assert.rejects(runResearchWorkflowInstance({
     event: {
       payload: {
-        heartbeatId: 'rusty-online-20261224224500000',
-        scheduledAt: '2026-12-24T22:45:00.000Z',
+        heartbeatId: 'rusty-online-20261224224000000',
+        scheduledAt: '2026-12-24T22:40:00.000Z',
         workProfile: 'b',
-        scopeId: 'rusty-online-20261224224500000'
+        scopeId: 'rusty-online-20261224224000000'
       }
     },
     step,
@@ -2230,7 +2230,7 @@ test('safe-work-pending public action work does not starve independent research'
   const runtime = runtimeFactoryCalls();
   const researchCalls = { count: 0 };
   const outcome = await runResearchWorkflowInstance({
-    event: { payload: { heartbeatId: 'rusty-online-20261221201500000', scheduledAt: '2026-12-21T20:15:00.000Z', workProfile: 'a' } },
+    event: { payload: { heartbeatId: 'rusty-online-20261221201000000', scheduledAt: '2026-12-21T20:10:00.000Z', workProfile: 'a' } },
     step,
     env: {},
     runtimeFactory: publicActionReadyRuntimeFactory(runtime, researchCalls),
@@ -2257,7 +2257,7 @@ test('a public-action readback lease outage does not starve independent research
   const runtime = runtimeFactoryCalls();
   const researchCalls = { count: 0 };
   const outcome = await runResearchWorkflowInstance({
-    event: { payload: { heartbeatId: 'rusty-online-20261221201500000', scheduledAt: '2026-12-21T20:15:00.000Z', workProfile: 'a' } },
+    event: { payload: { heartbeatId: 'rusty-online-20261221201000000', scheduledAt: '2026-12-21T20:10:00.000Z', workProfile: 'a' } },
     step,
     env: {},
     runtimeFactory: publicActionReadyRuntimeFactory(runtime, researchCalls),
@@ -2322,8 +2322,8 @@ test('Profile B continues after an accepted but unverified write without a compl
   const runtime = runtimeFactoryCalls();
   const completedHeartbeatStates = [];
   const researchCalls = { count: 0 };
-  const runId = 'rusty-online-20261226144500000';
-  const slot = '2026-12-26T14:45:00.000Z';
+  const runId = 'rusty-online-20261226144000000';
+  const slot = '2026-12-26T14:40:00.000Z';
   const leaseExpiresAt = '2099-12-31T23:59:59.000Z';
   const activeRun = { runId, startedAt: slot, leaseExpiresAt };
   const profileCheckSummary = { available: true, checkedAt: slot, wakeSlot: slot };
@@ -2511,9 +2511,9 @@ test('Profile B makes a comment-only continuation after its first public write w
   const runtime = runtimeFactoryCalls();
   const completedHeartbeatStates = [];
   const researchCalls = { count: 0 };
-  const runId = 'rusty-online-20261226134500000';
-  const slot = '2026-12-26T13:45:00.000Z';
-  const leaseExpiresAt = '2026-12-26T14:45:00.000Z';
+  const runId = 'rusty-online-20261226134000000';
+  const slot = '2026-12-26T13:40:00.000Z';
+  const leaseExpiresAt = '2026-12-26T14:40:00.000Z';
   const activeRun = { runId, startedAt: slot, leaseExpiresAt };
   const profileCheckSummary = { available: true, checkedAt: slot, wakeSlot: slot };
   const firstCompletion = {
@@ -2720,13 +2720,13 @@ test('Profile A continues public actions after readback-only thread recovery and
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   const researchCalls = { count: 0 };
-  const runId = 'rusty-online-20261221201500000';
-  const slot = '2026-12-21T20:15:00.000Z';
+  const runId = 'rusty-online-20261221201000000';
+  const slot = '2026-12-21T20:10:00.000Z';
   const leaseExpiresAt = '2026-12-21T21:10:00.000Z';
   const activeRun = { runId, startedAt: slot, leaseExpiresAt };
   const profileCheckSummary = { available: true, checkedAt: slot, wakeSlot: slot };
   const firstCompletion = {
-    finishedAt: '2026-12-21T20:15:20.000Z',
+    finishedAt: '2026-12-21T20:10:20.000Z',
     finalStatus: 'deferred',
     completionReason: 'public-action-readback-recovered',
     deadlineReached: false
@@ -2986,13 +2986,13 @@ test('Profile A continues public actions after readback-only notification-reply 
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   const researchCalls = { count: 0 };
-  const runId = 'rusty-online-20261221201500000';
-  const slot = '2026-12-21T20:15:00.000Z';
+  const runId = 'rusty-online-20261221201000000';
+  const slot = '2026-12-21T20:10:00.000Z';
   const leaseExpiresAt = '2026-12-21T21:10:00.000Z';
   const activeRun = { runId, startedAt: slot, leaseExpiresAt };
   const profileCheckSummary = { available: true, checkedAt: slot, wakeSlot: slot };
   const firstCompletion = {
-    finishedAt: '2026-12-21T20:15:20.000Z',
+    finishedAt: '2026-12-21T20:10:20.000Z',
     finalStatus: 'deferred',
     completionReason: 'public-action-readback-recovered',
     deadlineReached: false
@@ -3255,13 +3255,13 @@ test('Profile B continues public comments after readback-only notification-reply
   step.sleep = async (name, duration) => { sleeps.push({ name, duration }); };
   const runtime = runtimeFactoryCalls();
   const researchCalls = { count: 0 };
-  const runId = 'rusty-online-20261221204500000';
-  const slot = '2026-12-21T20:45:00.000Z';
+  const runId = 'rusty-online-20261221204000000';
+  const slot = '2026-12-21T20:40:00.000Z';
   const leaseExpiresAt = '2026-12-21T21:40:00.000Z';
   const activeRun = { runId, startedAt: slot, leaseExpiresAt };
   const profileCheckSummary = { available: true, checkedAt: slot, wakeSlot: slot };
   const firstCompletion = {
-    finishedAt: '2026-12-21T20:45:20.000Z',
+    finishedAt: '2026-12-21T20:40:20.000Z',
     finalStatus: 'deferred',
     completionReason: 'public-action-readback-recovered',
     deadlineReached: false
@@ -3690,8 +3690,8 @@ test('research job IDs flow into the heartbeat report as bounded safe opaque ide
 
 
 test('partial Profile A comment-draft failures reach the durable report before research checkpoint', async () => {
-  const profileAScheduledAt = '2026-12-21T20:15:00.000Z';
-  const profileAHeartbeatId = 'rusty-online-20261221201500000';
+  const profileAScheduledAt = '2026-12-21T20:10:00.000Z';
+  const profileAHeartbeatId = 'rusty-online-20261221201000000';
   const candidateWorkUnit = {
     id: 'discussion-candidate:eligible',
     kind: 'discussion-candidate',
@@ -4041,7 +4041,7 @@ test('D1 governor reservation cannot be replayed against another heartbeat ID', 
       },
       preflightD1Reservation: {
         version: 1,
-        heartbeatId: 'rusty-online-20261221201500000',
+        heartbeatId: 'rusty-online-20261221201000000',
         dayUtc: '2026-12-21',
         slotIndex: 41,
         reservedRowsRead: 200_000,
@@ -4050,10 +4050,10 @@ test('D1 governor reservation cannot be replayed against another heartbeat ID', 
         estimatedRowsWritten: 100,
         remainingSlots: 7,
         reserveNextDayCarryover: true,
-        snapshotRetrievedAt: '2026-12-21T20:45:00.000Z',
-        snapshotWindowTo: '2026-12-21T20:45:00.000Z',
+        snapshotRetrievedAt: '2026-12-21T20:40:00.000Z',
+        snapshotWindowTo: '2026-12-21T20:40:00.000Z',
         status: 'pending',
-        createdAt: '2026-12-21T20:45:00.000Z'
+        createdAt: '2026-12-21T20:40:00.000Z'
       }
     }
   };
@@ -4095,10 +4095,10 @@ test('valid bounded D1 reservation passes payload validation and reaches the pre
         estimatedRowsWritten: 100,
         remainingSlots: 7,
         reserveNextDayCarryover: true,
-        snapshotRetrievedAt: '2026-12-21T20:45:00.000Z',
-        snapshotWindowTo: '2026-12-21T20:45:00.000Z',
+        snapshotRetrievedAt: '2026-12-21T20:40:00.000Z',
+        snapshotWindowTo: '2026-12-21T20:40:00.000Z',
         status: 'pending',
-        createdAt: '2026-12-21T20:45:00.000Z'
+        createdAt: '2026-12-21T20:40:00.000Z'
       }
     }
   };
