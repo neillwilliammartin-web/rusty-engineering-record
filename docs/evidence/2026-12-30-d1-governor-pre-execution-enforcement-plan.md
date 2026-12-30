@@ -203,3 +203,12 @@ This correction narrows the claims: an existing suitable index can make a query'
 5. Do not treat the daily aggregate output row count, D1 result LIMIT, or a currently small production population as a maximum scan-cost proof.
 
 **Release remains blocked.** PR #1611 is still draft/open, and no production D1 or Cloudflare resource was accessed or changed.
+
+
+## 2026-12-30T05:04:43.648Z UTC — add offline regression for notification retry index
+
+Added a focused test to `tests/persistence/d1-heartbeat-repository.test.js` on the candidate branch. It exercises `listPendingNotificationCommentPageStates(25)`, captures the exact SQL and bound values, and checks the local SQLite query plan uses `idx_rusty_runtime_notification_retry_cursor` rather than scanning `rusty_runtime_records`. The test also checks the requested 25-row limit is passed to the query.
+
+This is a test-only change. The source query and production schema were not changed. The migration definition was reviewed in 0008; the test checks the actual prepared statement against the same in-memory migration fixture.
+
+The test has not yet been executed on the latest candidate head. GitHub currently reports no workflow runs or combined status for the latest audit commits, so the regression must remain **unverified** until a fresh exact-head CI run is available. No workflow was manually dispatched.
