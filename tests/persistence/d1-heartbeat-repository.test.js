@@ -5006,3 +5006,37 @@ test('operation-mode compare-and-set write rejects invalid bindings before provi
   assert.equal(providerPrepareCalls, 1,
     'the valid compare-and-set write should prepare exactly once');
 });
+
+
+test('open-job candidate query validates fixed recovery reasons and result limit before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return { bind() { return this; }, async all() { return { results: [] }; } };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const valid = [...RECOVERABLE_HELD_JOB_REASONS, 200];
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-open-jobs-read',
+      ...valid.map((value, index) => index === 0 ? 'unknown-recovery-reason' : value)),
+    () => metered.prepareAdmitted('heartbeat-open-jobs-read',
+      ...RECOVERABLE_HELD_JOB_REASONS, 0),
+    () => metered.prepareAdmitted('heartbeat-open-jobs-read',
+      ...RECOVERABLE_HELD_JOB_REASONS, 2001),
+    () => metered.prepareAdmitted('heartbeat-open-jobs-read',
+      ...RECOVERABLE_HELD_JOB_REASONS, 1.5)
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:heartbeat-open-jobs-read/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'unknown recovery reasons and invalid limits must be rejected before provider prepare');
+
+  await metered.prepareAdmitted('heartbeat-open-jobs-read', ...valid).all();
+  assert.equal(providerPrepareCalls, 1,
+    'the valid fixed candidate query should prepare exactly once');
+});
