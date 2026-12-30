@@ -1033,7 +1033,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
 });
 
 test('scheduled-post technical retries align to the next official heartbeat after a late Worker start', async () => {
-  const now = '2026-12-08T09:15:30.000Z';
+  const now = '2026-12-08T09:10:30.000Z';
   const aiCalls = [];
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
@@ -1078,8 +1078,8 @@ test('scheduled-post technical retries align to the next official heartbeat afte
   const saved = await runtime.repository.getJob(job.id);
   assert.equal(saved.state, 'deferred');
   assert.equal(saved.reason, 'ai-post-ai-provider-error');
-  assert.equal(saved.nextAttemptAt, '2026-12-08T09:45:00.000Z',
-    'a late :15 start must still target the next :45 wake, not :45:30 and the following hour');
+  assert.equal(saved.nextAttemptAt, '2026-12-08T09:40:00.000Z',
+    'a late :10 start must still target the next :40 wake, not :40:30 and the following hour');
   assert.equal(saved.payload.postDraftTechnicalRetryCount, 1);
   assert.equal(aiCalls.length, 1);
   assert.equal(h.platform.writes.length, 0, 'a drafting failure must never create a public write');
