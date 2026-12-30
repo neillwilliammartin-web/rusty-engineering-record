@@ -1654,8 +1654,10 @@ test('daily usage reservation counter caps released history and zero-neuron sett
   const zeroSettlement = await f.repository.settleUsage(allowed.reservation.id, 0, { usageSource: 'measured' });
   assert.equal(zeroSettlement.actual, 0);
   assert.equal(zeroSettlement.status, 'settled');
-  const denied = await f.repository.reserveUsage('testUsage', 1, 'over-limit-usage', at);
-  assert.deepEqual(denied, { ok: false, reason: 'daily-usage-reservation-attempt-limit' });
+  await assert.rejects(
+    f.repository.reserveUsage('testUsage', 1, 'must-stay-denied', at),
+    /daily-usage-reservation-history-overflow/u
+  );
   const total = f.database.prepare(
     "SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE day_utc='2026-12-07'"
   ).get().count;
@@ -1959,7 +1961,7 @@ test('community budget snapshots use the existing day/bucket/status index and ig
     '2026-12-07','2026-12-07'
   );
   const boundedBucketSeeks = plan.filter(row =>
-    /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \(day_utc=\? AND bucket=\?\)/u.test(row.detail)
+    /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \(day_utc=\? AND bucket=\? AND status=\?\)/u.test(row.detail)
   );
   assert.equal(boundedBucketSeeks.length, 2, plan.map(row => row.detail).join('\\n'));
   assert.match(snapshotSql, /LIMIT 4/u);
