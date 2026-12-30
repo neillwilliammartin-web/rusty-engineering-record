@@ -2526,6 +2526,56 @@ test('heartbeat job-list catalogue accepts bounded valid bindings', () => {
   assert.equal(providerPrepareCalls, 3);
 });
 
+test('public-action recovery reads reject malformed bindings before provider prepare', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not run for malformed public-action recovery bindings');
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const timestamp = '2026-12-30T18:00:00.000Z';
+  const invalid = [
+    ['heartbeat-pending-public-action-submissions-read', 'not-a-timestamp', 9],
+    ['heartbeat-pending-public-action-submissions-read', timestamp, 0],
+    ['heartbeat-pending-public-action-submissions-read', timestamp, 51],
+    ['heartbeat-public-action-states-for-jobs-read', '{bad-json'],
+    ['heartbeat-public-action-states-for-jobs-read',
+      JSON.stringify(Array.from({ length: 91 }, (_, i) => 'job-' + i))],
+    ['heartbeat-public-action-states-for-jobs-read', JSON.stringify(['bad\\u0000id'])]
+  ];
+  for (const [queryId, ...values] of invalid) {
+    assert.throws(
+      () => metered.prepareAdmitted(queryId, ...values),
+      /d1-query-bindings-not-admitted:/u
+    );
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'all invalid public-action recovery query shapes must be denied before provider prepare');
+});
+
+test('public-action recovery catalogue accepts bounded valid bindings', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      const statement = { bind() { return statement; }, async all() { return { results: [] }; } };
+      return statement;
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  assert.ok(metered.prepareAdmitted('heartbeat-pending-public-action-submissions-read',
+    '2026-12-30T18:00:00.000Z', 9));
+  assert.ok(metered.prepareAdmitted('heartbeat-public-action-states-for-jobs-read',
+    JSON.stringify(['job-1', 'job-2'])));
+  assert.equal(providerPrepareCalls, 2);
+});
+
 test('runtime record type lists use one admitted indexed query with a bounded limit', async () => {
   const { repository, db } = fixture();
   const originalPrepare = db.prepare.bind(db);
