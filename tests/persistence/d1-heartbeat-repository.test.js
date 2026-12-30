@@ -2479,6 +2479,53 @@ test('recoverable held-job catalogue prepares only its exact approved query and 
   assert.match(preparedSql, /idx_rusty_runtime_held_jobs_due/u);
   assert.match(preparedSql, /LIMIT 2000/u);
 });
+test('heartbeat job-list reads reject malformed bindings before provider prepare', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not run for malformed job-list bindings');
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const invalid = [
+    ['heartbeat-jobs-by-ids-read', '{bad-json'],
+    ['heartbeat-jobs-by-ids-read', JSON.stringify(Array.from({ length: 91 }, (_, i) => 'job-' + i))],
+    ['heartbeat-jobs-by-ids-read', JSON.stringify(['job-1', 'bad\\u0000id'])],
+    ['heartbeat-outstanding-jobs-read', 0],
+    ['heartbeat-outstanding-jobs-read', 2001],
+    ['heartbeat-held-jobs-read', '200']
+  ];
+  for (const [queryId, value] of invalid) {
+    assert.throws(
+      () => metered.prepareAdmitted(queryId, value),
+      /d1-query-bindings-not-admitted:/u
+    );
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'all invalid job-list query shapes must be denied before provider prepare');
+});
+
+test('heartbeat job-list catalogue accepts bounded valid bindings', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      const statement = { bind() { return statement; }, async all() { return { results: [] }; } };
+      return statement;
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  assert.ok(metered.prepareAdmitted('heartbeat-jobs-by-ids-read', JSON.stringify(['job-1', 'job-2'])));
+  assert.ok(metered.prepareAdmitted('heartbeat-outstanding-jobs-read', 500));
+  assert.ok(metered.prepareAdmitted('heartbeat-held-jobs-read', 200));
+  assert.equal(providerPrepareCalls, 3);
+});
+
 test('runtime record type lists use one admitted indexed query with a bounded limit', async () => {
   const { repository, db } = fixture();
   const originalPrepare = db.prepare.bind(db);
