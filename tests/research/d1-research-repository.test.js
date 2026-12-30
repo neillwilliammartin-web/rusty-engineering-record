@@ -503,6 +503,44 @@ test('claimed research task update uses admitted bindings before provider prepar
   ]);
 });
 
+test('deferred research retry claim uses admitted bindings before provider prepare', async () => {
+  const prepared = [];
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          prepared.push({ sql, values });
+          return { async run() { return { meta: { changes: 1 } }; } };
+        }
+      };
+    }
+  };
+  const repository = createD1ResearchRepository(db, {
+    clock: () => '2026-12-30T17:10:00.000Z'
+  });
+  const invalid = {
+    id: 'retry-admission', kind: 'discussion-discovery-source',
+    createdAt: '2026-12-30T16:00:00.000Z', status: '',
+    requestHeartbeatId: 'heartbeat-new'
+  };
+  await assert.rejects(
+    () => repository.claimDeferredResearchRecordRetry(invalid),
+    /bindings-not-admitted/u
+  );
+  assert.equal(prepared.length, 0,
+    'invalid retry payload must be rejected before provider prepare');
+
+  const valid = { ...invalid, status: 'reserved' };
+  const result = await repository.claimDeferredResearchRecordRetry(valid);
+  assert.equal(result.claimed, true);
+  assert.equal(prepared.length, 1);
+  assert.equal(prepared[0].sql,
+    "UPDATE rusty_research_records SET updated_at = ?, payload_json = ? WHERE id = ? AND json_extract(payload_json, '$.status') = 'deferred' AND COALESCE(json_extract(payload_json, '$.requestHeartbeatId'), '') <> ?");
+  assert.deepEqual(prepared[0].values.slice(2), [
+    valid.id, 'heartbeat-new'
+  ]);
+});
+
 test('discussion checkpoint cleanup uses a bounded primary-key prefix range', async () => {
   const db = createD1();
   const at = '2026-12-30T05:00:00.000Z';
