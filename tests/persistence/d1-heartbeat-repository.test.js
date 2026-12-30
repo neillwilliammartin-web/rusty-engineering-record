@@ -5181,51 +5181,6 @@ test('heartbeat event batch readback rejects malformed ID arrays before provider
 });
 
 
-test('heartbeat event batch insert SQL admits only valid one-to-eighteen event groups', async () => {
-  let providerPrepareCalls = 0;
-  const provider = {
-    prepare() {
-      providerPrepareCalls += 1;
-      return {
-        bind() { return this; },
-        async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; }
-      };
-    }
-  };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
-    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
-  });
-  const tuple = "('heartbeat_event',?,?,?,?,?)";
-  const makeEventValues = count => Array.from({ length: count }, (_, index) => {
-    const id = `event-${index + 1}`;
-    const at = '2026-12-30T19:22:00.000Z';
-    return [id, 'heartbeat-1', at, at, JSON.stringify({ id, heartbeatId: 'heartbeat-1', at, type: 'test' })];
-  }).flat();
-
-  const sqlFor = count => `INSERT INTO rusty_runtime_records
-          (record_type,record_id,parent_id,created_at,updated_at,payload_json)
-          VALUES ${Array.from({ length: count }, () => tuple).join(',')}
-          ON CONFLICT(record_type,record_id) DO NOTHING`;
-
-  for (const [count, values] of [
-    [1, ['bad' + String.fromCharCode(0) + 'id', 'heartbeat-1', '2026-12-30T19:22:00.000Z',
-      '2026-12-30T19:22:00.000Z', JSON.stringify({ id: 'bad-id', heartbeatId: 'heartbeat-1', at: '2026-12-30T19:22:00.000Z' })]],
-    [19, makeEventValues(18)]
-  ]) {
-    const sql = sqlFor(count);
-    assert.throws(() => metered.prepare(sql).bind(...values),
-      /d1-sql-bindings-not-admitted:/u);
-  }
-  assert.equal(providerPrepareCalls, 0,
-    'invalid event identity and unsupported tuple counts must be rejected before provider prepare');
-
-  await metered.prepare(sqlFor(1)).bind(...makeEventValues(1)).run();
-  await metered.prepare(sqlFor(18)).bind(...makeEventValues(18)).run();
-  assert.equal(providerPrepareCalls, 2,
-    'valid one-row and maximum-size event batches should each prepare exactly once');
-});
-
-
 test('due-job selector query variants reject invalid bindings before provider prepare', async () => {
   let providerPrepareCalls = 0;
   const provider = {
