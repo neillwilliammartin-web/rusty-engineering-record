@@ -2,6 +2,7 @@ import { createScheduledHandler } from './scheduled-handler.js';
 import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, isAccountWideD1ReadLock } from '../application/operation-mode.js';
 import { createD1UsageMeter, createMeteredD1Database } from '../persistence/d1-usage-meter.js';
+import { createD1DailyGovernor, D1DailyGovernorError } from '../persistence/d1-daily-governor.js';
 
 export async function createReleaseRuntime(env, { runtimeFactory, workProfile = 'all', d1UsageMeter = null } = {}) {
   const factory = runtimeFactory ??
@@ -115,7 +116,7 @@ function unavailablePreflight(reason, errorCode = 'RST-DB-002', errorDescription
   };
 }
 
-export async function readOperationModePreflight({ env, now = Date.now(), d1UsageMeter = null } = {}) {
+export async function readOperationModePreflight({ env, now = Date.now(), scheduledTime = null, d1UsageMeter = null } = {}) {
   const nowMs = typeof now === 'number' ? now : Date.parse(now);
   if (!Number.isFinite(nowMs)) return null;
   const db = env?.DB;
@@ -129,9 +130,9 @@ export async function readOperationModePreflight({ env, now = Date.now(), d1Usag
     if (!row?.payload_json) return unavailablePreflight('operation-mode-state-not-found');
     const state = JSON.parse(row.payload_json);
     const resourceLock = activeDailyAllowanceLock(state, nowMs);
-    if (!resourceLock) return null;
-    return {
-      skip: true,
+    if (resourceLock) {
+      return {
+        skip: true,
       result: {
         ran: false,
         action: 'stay-off',
@@ -147,10 +148,42 @@ export async function readOperationModePreflight({ env, now = Date.now(), d1Usag
         retryable: resourceLock.retryable,
         resourceLock
       }
-    };
+      };
+    }
+    if (env?.RUSTY_D1_DAILY_GOVERNOR_REQUIRED !== 'true') return null;
+    const scheduledMs = typeof scheduledTime === 'number' ? scheduledTime : Date.parse(scheduledTime ?? '');
+    if (!Number.isFinite(scheduledMs)) {
+      throw new D1DailyGovernorError('d1-governor-slot-invalid', 'The natural heartbeat time is missing from D1 preflight.');
+    }
+    const scheduledAt = new Date(Math.floor(scheduledMs / 60_000) * 60_000).toISOString();
+    const heartbeatId = 'rusty-online-' + scheduledAt.replace(/[-:.TZ]/gu, '');
+    const reservationResult = await createD1DailyGovernor(meteredDb).reserveHeartbeat({
+      heartbeatId,
+      scheduledAt,
+      now: new Date(nowMs).toISOString()
+    });
+    return { d1Reservation: reservationResult.reservation };
   } catch (error) {
     // Only Cloudflare's exact daily row-read or row-write message proves
     // allowance exhaustion. Numeric D1 error 7500 alone is a generic D1 error.
+    if (error instanceof D1DailyGovernorError) {
+      return {
+        skip: true,
+        result: {
+          ran: false,
+          action: 'stay-off',
+          operationMode: 'online',
+          heartbeatStatus: 'd1-budget-deferred',
+          publicWrites: 0,
+          reason: error.code,
+          errorCode: 'RST-D1-GOV-001',
+          errorDescription: 'Rusty held this heartbeat before normal work to protect the account-wide D1 Free allowance.',
+          errorCategory: 'resource',
+          severity: 'warning',
+          retryable: true
+        }
+      };
+    }
     const resourceType = getD1DailyResource(error);
     if (resourceType) {
       const resource = resourceType === 'write'
