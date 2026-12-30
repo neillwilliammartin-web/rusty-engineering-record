@@ -158,51 +158,7 @@ const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH action_owners(record
          WHERE intent.record_type='action_intent'
            AND action_owners.record_id=intent.parent_id
          ORDER BY intent.created_at ASC,intent.record_id ASC`;
-const HEARTBEAT_RECOVERABLE_HELD_JOBS_READ_SQL = `WITH held_candidates AS (
-          SELECT record_type,record_id,payload_json,state,priority,scheduled_at,created_at,next_attempt_at
-          FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_held_jobs_due
-          WHERE record_type='job' AND state='held'
-          ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC
-          LIMIT 2000
-        )
-        SELECT job.payload_json FROM held_candidates AS job
-        WHERE job.record_type='job' AND job.state='held'
-        AND json_extract(job.payload_json,'$.kind') IN (${RECOVERABLE_HELD_JOB_KINDS.map(() => '?').join(',')})
-        AND json_extract(job.payload_json,'$.reason') IN (${RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',')})
-        AND (job.scheduled_at IS NULL OR job.scheduled_at<=?)
-        AND (job.next_attempt_at IS NULL OR job.next_attempt_at<=?)
-        AND (
-          json_extract(job.payload_json,'$.reason')<>'stale-action-public-outcome-could-not-be-confirmed'
-          OR (
-            json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','thread-participation')
-            AND EXISTS (
-              SELECT 1 FROM rusty_runtime_records AS intent
-              JOIN rusty_runtime_records AS submission
-                ON submission.record_type='action_submission'
-                AND submission.record_id=intent.record_id
-                AND submission.parent_id=job.record_id
-                AND submission.state IN ('prepared','started','receipt-saved')
-              JOIN rusty_runtime_records AS outcome
-                ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
-              WHERE intent.record_type='action_intent'
-                AND intent.parent_id=job.record_id
-                AND intent.record_id=job.record_id
-                AND json_extract(intent.payload_json,'$.intent.id')=intent.record_id
-                AND json_extract(intent.payload_json,'$.intent.idempotencyKey')=json_extract(job.payload_json,'$.idempotencyKey')
-                AND json_extract(intent.payload_json,'$.intent.kind')=json_extract(job.payload_json,'$.kind')
-                AND json_extract(submission.payload_json,'$.idempotencyKey')=json_extract(job.payload_json,'$.idempotencyKey')
-                AND json_extract(outcome.payload_json,'$.actionId')=intent.record_id
-                AND json_extract(outcome.payload_json,'$.idempotencyKey')=json_extract(job.payload_json,'$.idempotencyKey')
-                AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
-                AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
-            )
-            -- Exact saved accepted/uncertain actions are verification-only here.
-            -- Their original reply/discussion freshness windows do not block GET readback.
-          )
-        )
-        -- This is a listing for recovery diagnostics. Actual execution is
-        -- gated by listOpenJobs and the heartbeat's saved-intent/outcome check.
-        ORDER BY job.priority ASC,COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`;
+
 const HEARTBEAT_PUBLIC_ACTION_INTENT_HISTORY_SQL = `SELECT payload_json FROM rusty_runtime_records
       INDEXED BY idx_rusty_runtime_parent
       WHERE record_type=? AND parent_id=? ORDER BY attempt_number ASC LIMIT ?`;
@@ -358,6 +314,52 @@ export const RECOVERABLE_HELD_JOB_REASONS = Object.freeze([
   'ai-post-writing-quality-rejected',
   'scheduled-post-slot-expired'
 ]);
+
+const HEARTBEAT_RECOVERABLE_HELD_JOBS_READ_SQL = `WITH held_candidates AS (
+          SELECT record_type,record_id,payload_json,state,priority,scheduled_at,created_at,next_attempt_at
+          FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_held_jobs_due
+          WHERE record_type='job' AND state='held'
+          ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC
+          LIMIT 2000
+        )
+        SELECT job.payload_json FROM held_candidates AS job
+        WHERE job.record_type='job' AND job.state='held'
+        AND json_extract(job.payload_json,'$.kind') IN (${RECOVERABLE_HELD_JOB_KINDS.map(() => '?').join(',')})
+        AND json_extract(job.payload_json,'$.reason') IN (${RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',')})
+        AND (job.scheduled_at IS NULL OR job.scheduled_at<=?)
+        AND (job.next_attempt_at IS NULL OR job.next_attempt_at<=?)
+        AND (
+          json_extract(job.payload_json,'$.reason')<>'stale-action-public-outcome-could-not-be-confirmed'
+          OR (
+            json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','thread-participation')
+            AND EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS intent
+              JOIN rusty_runtime_records AS submission
+                ON submission.record_type='action_submission'
+                AND submission.record_id=intent.record_id
+                AND submission.parent_id=job.record_id
+                AND submission.state IN ('prepared','started','receipt-saved')
+              JOIN rusty_runtime_records AS outcome
+                ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+              WHERE intent.record_type='action_intent'
+                AND intent.parent_id=job.record_id
+                AND intent.record_id=job.record_id
+                AND json_extract(intent.payload_json,'$.intent.id')=intent.record_id
+                AND json_extract(intent.payload_json,'$.intent.idempotencyKey')=json_extract(job.payload_json,'$.idempotencyKey')
+                AND json_extract(intent.payload_json,'$.intent.kind')=json_extract(job.payload_json,'$.kind')
+                AND json_extract(submission.payload_json,'$.idempotencyKey')=json_extract(job.payload_json,'$.idempotencyKey')
+                AND json_extract(outcome.payload_json,'$.actionId')=intent.record_id
+                AND json_extract(outcome.payload_json,'$.idempotencyKey')=json_extract(job.payload_json,'$.idempotencyKey')
+                AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+                AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
+            )
+            -- Exact saved accepted/uncertain actions are verification-only here.
+            -- Their original reply/discussion freshness windows do not block GET readback.
+          )
+        )
+        -- This is a listing for recovery diagnostics. Actual execution is
+        -- gated by listOpenJobs and the heartbeat's saved-intent/outcome check.
+        ORDER BY job.priority ASC,COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`;
 export const READBACK_RECOVERY_HELD_JOB_REASONS = Object.freeze([
   'public-readback-not-confirmed',
   'public-readback-unavailable',
