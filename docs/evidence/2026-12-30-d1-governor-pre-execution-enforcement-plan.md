@@ -292,3 +292,40 @@ The code change has not yet passed exact-head CI. PR #1611 remains draft/open. N
 The owner clarified that all Cloudflare account resources and allowances are now for Rusty only. No capacity is to be reserved for another user or project. This supersedes older assumptions that other projects would continue consuming the account allocation.
 
 Continue to measure actual usage across every account database and workload; the governor must use the full account allowance as Rusty's available allocation, less its safety reserve. Historical inventory observations remain valid only for their recorded timestamps. Do not query or modify the separate Barry Onions project or its resources.
+
+
+## 2026-12-30T05:09:45.612Z UTC — bounded day-window planner proof
+
+A local in-memory SQLite schema matching the existing migration definitions was used to test a candidate-window shape:
+
+```sql
+SELECT id, chain_json, status, estimate, actual, usage_source
+FROM rusty_usage_reservations
+WHERE day_utc = ?
+LIMIT ?;
+```
+
+and:
+
+```sql
+SELECT idempotency_key, bucket, status, amount
+FROM rusty_community_action_reservations
+WHERE day_utc = ?
+LIMIT ?;
+```
+
+With the current indexes, local `EXPLAIN QUERY PLAN` reports:
+- Usage reservations: `SEARCH ... USING INDEX idx_rusty_usage_day_status (day_utc=?)`.
+- Community reservations: `SEARCH ... USING INDEX idx_rusty_community_budget_day_bucket_status (day_utc=?)`.
+
+This shows a `LIMIT MAX+1` candidate window can stop on a day-leading index rather than sorting or scanning the entire table. It is local SQLite planner evidence, not production D1 EXPLAIN.
+
+### Proposed enforcement shape (not yet implemented)
+
+Use a materialized CTE selecting at most `MAX_DAILY_RESERVATION_ROWS + 1` records for each day-ledger table. Compute candidate count before expanding `chain_json` or aggregating. If the sentinel row is present, return explicit `unknown/overflow` and refuse any new reservation whose decision depends on that ledger. If the candidate count is within the cap, aggregate only the materialized candidate set. Use the same bounded candidate CTE for the shared comment guard and legacy-community calculation; do not run a second unbounded aggregate against the base table.
+
+The cap value is deliberately not selected yet. It must be reconciled with real Rusty workload bounds, the 48-slot pacing, all AI reservation purposes, and the 3.75m/75k working ceilings. A cap that is too low could cause unnecessary holds; a cap that is too high could spend excessive reads on every heartbeat. No live row counts were read to choose it.
+
+For community reservation inserts, bound both the community and shared usage candidate sets before evaluating their sums. On overflow, do not return a daily-limit estimate from a truncated set; return an explicit unsafe/unknown result and refuse the reservation.
+
+This is the next major implementation gate after the snapshot fallback fix. No production query or migration was executed.
