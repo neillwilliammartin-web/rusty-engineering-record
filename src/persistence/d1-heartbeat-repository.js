@@ -73,6 +73,13 @@ const HEARTBEAT_PENDING_NOTIFICATIONS_WITH_JOBS_READ_SQL = `SELECT notification.
          AND reply_job.record_id=json_extract(notification.payload_json,'$.replyJobId')
         WHERE notification.record_type='notification' AND notification.state='pending'
         ORDER BY notification.created_at ASC,notification.record_id ASC LIMIT ?`;
+const HEARTBEAT_NOTIFICATIONS_BY_IDS_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
+        WHERE record_type='notification' AND record_id IN (SELECT value FROM json_each(?))`;
+const HEARTBEAT_NOTIFICATION_COMMENT_PAGE_STATES_BY_IDS_READ_SQL = `SELECT record_id,payload_json FROM rusty_runtime_records
+        WHERE record_type=? AND record_id IN (SELECT value FROM json_each(?))`;
+const HEARTBEAT_EVENTS_BY_PARENT_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
+        WHERE record_type='heartbeat_event' AND parent_id=?
+        ORDER BY created_at ASC,record_id ASC LIMIT ?`;
 const HEARTBEAT_RUNTIME_RECORD_INSERT_SQL = `INSERT INTO rusty_runtime_records
        (record_type,record_id,idempotency_key,parent_id,secondary_key,tertiary_key,attempt_number,
         state,priority,scheduled_at,next_attempt_at,day_utc,bucket,amount,created_at,updated_at,payload_json)
@@ -444,6 +451,14 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
     { id: 'heartbeat-pending-notifications-with-jobs-read', sql: HEARTBEAT_PENDING_NOTIFICATIONS_WITH_JOBS_READ_SQL,
       validateBindings: values => values.length === 1 && Number.isSafeInteger(values[0]) &&
         values[0] >= 1 && values[0] <= 500 },
+    { id: 'heartbeat-notifications-by-ids-read', sql: HEARTBEAT_NOTIFICATIONS_BY_IDS_READ_SQL,
+      validateBindings: values => values.length === 1 && validRuntimeRecordIdArrayJson(values[0], 90) },
+    { id: 'heartbeat-notification-comment-page-states-by-ids-read', sql: HEARTBEAT_NOTIFICATION_COMMENT_PAGE_STATES_BY_IDS_READ_SQL,
+      validateBindings: values => values.length === 2 && values[0] === 'notification_comment_page_cursor' &&
+        validRuntimeRecordIdArrayJson(values[1], 90) },
+    { id: 'heartbeat-events-by-parent-read', sql: HEARTBEAT_EVENTS_BY_PARENT_READ_SQL,
+      validateBindings: values => values.length === 2 && validRuntimeRecordId(values[0]) &&
+        Number.isSafeInteger(values[1]) && values[1] >= 1 && values[1] <= 2000 },
     { id: 'heartbeat-runtime-record-by-type-id-read', sql: HEARTBEAT_RUNTIME_RECORD_BY_TYPE_ID_READ_SQL,
       validateBindings: values => values.length === 2 && RUNTIME_RECORD_TYPES.has(values[0]) && validRuntimeRecordId(values[1]) },
     { id: 'heartbeat-runtime-record-insert', sql: HEARTBEAT_RUNTIME_RECORD_INSERT_SQL,
@@ -1990,9 +2005,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const result = [];
       for (let offset = 0; offset < unique.length; offset += 90) {
         const chunk = unique.slice(offset, offset + 90);
-        const placeholders = chunk.map(() => '?').join(',');
-        result.push(...await all(`SELECT payload_json FROM rusty_runtime_records
-          WHERE record_type='notification' AND record_id IN (${placeholders})`, ...chunk));
+        result.push(...await allAdmitted(
+          'heartbeat-notifications-by-ids-read', JSON.stringify(chunk)
+        ));
       }
       return result.map((row) => clone(parse(row)));
     },
@@ -2100,11 +2115,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const positions = new Map(ids.map((id, index) => [id, index]));
       for (let offset = 0; offset < ids.length; offset += 90) {
         const chunk = ids.slice(offset, offset + 90);
-        const placeholders = chunk.map(() => '?').join(',');
-        const rows = await all(
-          `SELECT record_id,payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id IN (${placeholders})`,
-          'notification_comment_page_cursor',
-          ...chunk
+        const rows = await allAdmitted(
+          'heartbeat-notification-comment-page-states-by-ids-read',
+          'notification_comment_page_cursor', JSON.stringify(chunk)
         );
         for (const row of rows) states.push({ ...parse(row), postId: row.record_id });
       }
@@ -2905,10 +2918,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         touchHeartbeatEventCache(parent, cached);
         return cached.events.slice(0, bounded).map(clone);
       }
-      const result = await all(
-        `SELECT payload_json FROM rusty_runtime_records
-         WHERE record_type='heartbeat_event' AND parent_id=?
-         ORDER BY created_at ASC,record_id ASC LIMIT ?`, parent, bounded
+      const result = await allAdmitted(
+        'heartbeat-events-by-parent-read', parent, bounded
       );
       const events = result.map(parse).map(clone);
       heartbeatEventCache.set(parent, {
