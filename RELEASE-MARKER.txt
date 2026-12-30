@@ -1,3 +1,13 @@
+## 2026-12-30T00:45:32.223Z UTC — guarded release retry after Workflow RPC and inventory snapshot repairs
+
+The first natural heartbeat after Phase 1 failed because the Cloudflare Workflow RPC receiver did not support JavaScript `bind`. PR #1594 merged the source repair at `b2fd1087cf9ea1f39157d5012416898bf839838f`; it forwards Workflow RPC methods through their original receiver and includes an RPC-style regression test.
+
+The first guarded release stopped before upload or staging because Cloudflare's aggregate Workflow count disagreed with the status-filtered and current-day instance lists. The bounded stale-count reconciliation was already in the release base. PR #1604 merged at `f2ad5444315e2ab536f7c3762158f99de8450fc6` and fixes the remaining timing race by refreshing the current-day natural-instance list after the complete queued/running/waiting lists. It retains exact identity/status checks and fails closed on incomplete lists or any unmatched active instance. Exact-commit Source CI, offline CPU profile, fast PR feedback and first-pass writing regression all passed for PR #1604.
+
+This marker-only PR is the approved trigger for the existing guarded release workflow to re-run every exact-source, artifact, CPU, resource, reserve, Workflow, idle, binding and production verification gate against the current release head. It makes no Worker code, Cron, Workflow, D1/KV, migration or public-activity change itself. No gate may be bypassed. If any gate fails, production remains on the existing version; no automatic rollback or manual Workflow control is permitted.
+
+D1 boundary: Phase 1 metering is deployed. The Phase 2 account-wide D1 governor remains unresolved because full account-wide consumer attribution and reporting completeness are not proven. The natural 00:15 Cron CPU sample was 9 ms; the failed Workflow CPU sample was 55 ms and is a separate measurement. After release, operational validation still requires the next natural heartbeat; no synthetic heartbeat or replay is permitted.
+
 ## 2026-12-30T00:30:00Z UTC — owner-approved guarded release trigger: RPC hotfix plus stale Workflow inventory reconciliation
 
 PR #1594 was owner-merged at exact release commit `b2fd1087cf9ea1f39157d5012416898bf839838f`. It repairs the first natural 00:15 Workflow failure by forwarding Cloudflare Workflow RPC methods through their original receiver without Function.bind, with RPC-style regression tests. Exact-merge Source CI passed. The controlled release workflow run #785 passed owner authorization, exact-source CI, first-pass writing, immutable artifact/proof, reproducible build, offline CPU profile and dry-run/no-D1-write/no-migration checks. It stopped before any upload or staging at the exact Workflow inventory reconciliation gate.
