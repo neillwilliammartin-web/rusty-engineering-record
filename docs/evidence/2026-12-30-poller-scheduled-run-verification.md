@@ -1,0 +1,31 @@
+# Post-sync poller schedule verification
+
+**Recorded:** 2026-12-30T05:57:27Z UTC  
+**Scope:** Read-only GitHub workflow/run inspection. No manual dispatch and no direct Cloudflare API/D1 call.
+
+## Verified configuration
+
+The default-branch workflow `.github/workflows/rusty-d1-account-usage-reconciliation.yml` on `main` has:
+- Cron: `10,40 * * * *`
+- Checkout ref: `${{ github.sha }}`, so each scheduled execution uses the exact commit that triggered it.
+- Read-only account-wide Insights query and one bounded snapshot write to Rusty's existing D1 record table.
+
+The post-sync default-branch commit is `6901107ea04de741e75127130563d303c07b9ae2`, authored at 2026-12-30T04:53:47Z.
+
+## Scheduled-run evidence
+
+A read-only Actions run lookup for that exact main commit with event `schedule` returned only:
+- Rusty public activity watchdog — success
+- Rusty independent Cron wake watchdog — success
+
+It returned no D1 account-usage reconciliation run. The merge commit `8c5db7ab46823895a3cf56f8ad4ad92b6f241d49` likewise showed no poller schedule event in the lookup.
+
+The run referred to as poller run #2, started at 2026-12-30T04:56:54Z, does not align with either :10 or :40 and is not accepted as proof of a corrected natural scheduled run. Its exact event/triggering SHA was not established by the available run lookup. Do not relabel it as a scheduled success.
+
+## Release decision
+
+The first post-sync natural :10/:40 run is still unverified. Do not manually dispatch the poller to manufacture evidence. Observe the next natural scheduled run and verify its event type, triggering SHA, completion, and persisted snapshot.
+
+Even a successful poller run does not establish account-wide completeness: the provider has not supplied a completeness watermark covering the query window. The governor must continue to reject unverified snapshots.
+
+No production Worker deployment, migration, manual poller dispatch, synthetic heartbeat, challenge replay or public Moltbook action was performed.
