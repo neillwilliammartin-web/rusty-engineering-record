@@ -47,3 +47,16 @@ An independent read-only D1 check immediately afterwards returned all three expe
 The two earlier runner attempts (runs 52675310926 and 52675461734) failed during dependency installation, before migration staging or any Cloudflare D1 API call. They did not change production D1.
 
 **Scope confirmation:** only Rusty's existing production D1 database was targeted. No application rows were rewritten, no other database was touched, and no Worker version or Cron schedule was changed.
+
+
+## Post-migration query-plan verification — 2026-12-30T04:03:12Z UTC
+
+Read-only production `EXPLAIN QUERY PLAN` was run for both affected recovery queries after migration 0010:
+
+- Held-job recovery now starts with `SEARCH job USING INDEX idx_rusty_runtime_held_jobs_due (record_type=? AND state=?)`.
+- Pending public-action submission recovery now starts with `SEARCH submission USING INDEX idx_rusty_runtime_pending_action_submissions (record_type=? AND state=?)`.
+- Their intent, job, outcome and submission owner lookups use the runtime-record primary-key index.
+- Both plans retain a temporary sort for their final ordering; no full runtime-record table scan was shown.
+- Both live EXPLAIN calls reported zero D1 rows read and zero rows written.
+
+This confirms that migration 0010 changed the two intended access paths in production, not merely that the index names exist.
