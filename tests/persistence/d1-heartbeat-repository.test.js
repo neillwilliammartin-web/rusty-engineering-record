@@ -1364,7 +1364,7 @@ test('public action and recent comment history cap their D1 candidate scan at 2,
   assert.equal(statements.length, 2);
   for (const sql of statements) {
     assert.match(sql, /WITH recent_intents AS/u);
-    assert.match(sql, /INDEXED BY idx_rusty_runtime_type_created_id/u);
+    assert.match(sql, /WHERE record_type='action_intent'/u);
     assert.match(sql, /LIMIT 2000/u);
   }
 });

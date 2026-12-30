@@ -504,3 +504,10 @@ The three remaining D1 recovery paths now use indexed candidate windows capped a
 - Pending usage-reservation recovery first selects the newest 2,000 pending/unknown reservations using the existing partial open-reservation index, then matches the exact job and bucket. If a matching reservation falls outside that bounded window, the method returns not-found and the public-action path fails closed rather than risking a duplicate submission.
 
 The three methods retain their existing output limits (200 held jobs, nine public submissions, and at most two reservation matches). A regression test asserts each candidate window is capped at 2,000. This complements the 2,000-row discussion candidate window and the 2,000-row public-action history windows.
+
+
+## 2026-12-30T04:11:30Z UTC — portable history-query regression correction
+
+The first offline CPU profile after adding the 2,000-row history windows failed because the test database fixture does not include the production history index. The SQL had unnecessarily forced that index by name. Removed the `INDEXED BY` clause while retaining the 2,000-row CTE limit and the same indexed ordering. Production's query planner remains free to select the existing `idx_rusty_runtime_type_created_id`; the production EXPLAIN check already confirmed that index is selected for this shape. The regression now checks the CTE predicate and hard limit without requiring a production-only fixture index.
+
+No production database or Worker was changed by this test correction.

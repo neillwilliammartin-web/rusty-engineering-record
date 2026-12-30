@@ -651,7 +651,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
            UNION
            SELECT job.record_id FROM (
              SELECT record_id,created_at,updated_at
-             FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_type_created_id
+             FROM rusty_runtime_records
              WHERE record_type='job' AND state IN ('held','completed','failed')
                AND updated_at>=?
              ORDER BY created_at DESC,record_id DESC
@@ -1410,7 +1410,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // additional D1 lookup per matching action on every history request.
       const result = await all(`WITH recent_intents AS (
           SELECT record_type,record_id,payload_json,created_at
-          FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_type_created_id
+          FROM rusty_runtime_records
           WHERE record_type='action_intent'
           ORDER BY created_at DESC,record_id DESC
           LIMIT 2000
@@ -1480,7 +1480,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const bounded = positive(limit, 'limit', 50);
       const records = await all(`WITH recent_intents AS (
           SELECT record_type,record_id,payload_json,created_at
-          FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_type_created_id
+          FROM rusty_runtime_records
           WHERE record_type='action_intent'
           ORDER BY created_at DESC,record_id DESC
           LIMIT 2000
