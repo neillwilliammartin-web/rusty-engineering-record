@@ -4770,3 +4770,46 @@ test('single heartbeat event and report writes reject invalid bindings before pr
   assert.equal(providerPrepareCalls, 2,
     'each valid single-record write should prepare exactly once');
 });
+
+
+test('heartbeat lease state writes reject invalid payloads and ownership before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const at = '2026-12-30T19:15:00.000Z';
+  const acquirePayload = JSON.stringify({
+    activeRun: { runId: 'heartbeat-1', startedAt: at, leaseExpiresAt: '2026-12-30T19:16:00.000Z' },
+    recoveryAlarm: '2026-12-30T19:16:00.000Z'
+  });
+  const completePayload = JSON.stringify({
+    activeRun: null,
+    lastRun: { runId: 'heartbeat-1', status: 'completed', finishedAt: at }
+  });
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-lease-acquire-write', '{}', at),
+    () => metered.prepareAdmitted('heartbeat-lease-acquire-write', acquirePayload, 'not-a-timestamp'),
+    () => metered.prepareAdmitted('heartbeat-lease-complete-write', completePayload, at, 'different-run'),
+    () => metered.prepareAdmitted('heartbeat-lease-complete-write', '[]', at, 'heartbeat-1'),
+    () => metered.prepareAdmitted('heartbeat-lease-complete-write', completePayload, 'not-a-timestamp', 'heartbeat-1')
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid lease payloads, timestamps and ownership must be rejected before provider prepare');
+
+  await metered.prepareAdmitted('heartbeat-lease-acquire-write', acquirePayload, at).run();
+  await metered.prepareAdmitted('heartbeat-lease-complete-write', completePayload, at, 'heartbeat-1').run();
+  assert.equal(providerPrepareCalls, 2,
+    'each valid fixed lease write should prepare exactly once');
+});
