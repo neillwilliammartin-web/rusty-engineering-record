@@ -3763,6 +3763,7 @@ export function createMoltbookVerificationHandler({
       }
     }));
     attempts.push(settled[0].attempt, settled[1].attempt);
+    const retriedSolverIndices = new Set();
     if (!firstPassOnly) {
       // Retry one transient solver error only when the other independent
       // first-pass parse already produced a locally valid solution. If both
@@ -3776,8 +3777,8 @@ export function createMoltbookVerificationHandler({
       const retryableSolverIndices = rejectedFirstPasses === 1 && hasIndependentValidFirstPass
         ? [0, 1].filter(index => settled[index].status === 'rejected')
         : [];
-      const retriedSolverIndices = new Set(retryableSolverIndices);
       for (const index of retryableSolverIndices) {
+        retriedSolverIndices.add(index);
         if (expiry <= clock() + 5_000) continue;
         const retryPass = index === 0 ? 5 : 6;
         try {
