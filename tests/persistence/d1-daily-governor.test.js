@@ -273,11 +273,19 @@ test('D1 governor CAS reservations do not double-spend when two natural slots ra
   assert.ok(reservedRead <= 3_750_000);
   assert.ok(reservedWrite <= 75_000);
 
+  db.seed('d1_account_usage_snapshot', 'latest', snapshot({
+    retrievedAt: '2026-12-30T01:10:00.000Z',
+    queryWindow: {
+      from: '2026-12-30T00:00:00.000Z',
+      to: '2026-12-30T01:10:00.000Z'
+    },
+    pollerCallsToday: 5
+  }));
   await assert.rejects(
     () => governor.reserveHeartbeat({
-      heartbeatId: 'rusty-online-20261230101500',
-      scheduledAt: '2026-12-30T10:15:00.000Z',
-      now: '2026-12-30T10:16:00.000Z'
+      heartbeatId: 'rusty-online-20261230011500',
+      scheduledAt: '2026-12-30T01:15:00.000Z',
+      now: '2026-12-30T01:16:00.000Z'
     }),
     error => error.code === 'daily-working-budget-exhausted'
   );
