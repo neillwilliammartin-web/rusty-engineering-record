@@ -174,7 +174,7 @@ test('Gate 15 repair-forward accepts only a window fully covered by exact verifi
   }), /failed Workflow event|missing the successful Workflow event/);
 });
 
-test('accepts complete Workflow per-step CPU evidence below the 11 ms ceiling', () => {
+test('accepts complete Workflow per-step CPU evidence below the 10 ms ceiling', () => {
   const workflowCpuStart = '2026-12-21T20:30:00.000Z';
   const cpuUntil = '2026-12-22T02:30:00.000Z';
   const workflowStepEvents = buildWorkflowStepEvents({
@@ -1058,7 +1058,7 @@ test('fails closed when an active Workflow omits its creation timestamp', () => 
   }), /no valid creation timestamp/);
 });
 
-test('accepts an active Workflow when scheduled launcher CPU p95 and max remain below the 11 ms ceiling', () => {
+test('accepts an active Workflow when scheduled launcher CPU p95 and max remain below the 10 ms ceiling', () => {
   const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
@@ -1072,23 +1072,23 @@ test('accepts an active Workflow when scheduled launcher CPU p95 and max remain 
   assert.equal(result.scheduledCpuTargetMet, true);
 });
 
-test('accepts the 10.780 ms natural Cron reading under the below-11-ms threshold', () => {
+test('accepts the 9.780 ms natural Cron reading under the below-10-ms threshold', () => {
   const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({
-      cpuSamples: Array.from({ length: 96 }, () => 10_780),
+      cpuSamples: Array.from({ length: 96 }, () => 9_780),
       workflowCpuRequestsPerGroup: 45, workflowCpuEventType: 'worker_rpc'
     })
   });
-  assert.equal(result.scheduledCpuP95Ms, 10.78);
-  assert.equal(result.scheduledCpuMaxMs, 10.78);
+  assert.equal(result.scheduledCpuP95Ms, 9.78);
+  assert.equal(result.scheduledCpuMaxMs, 9.78);
   assert.equal(result.scheduledCpuTargetMet, true);
   assert.equal(result.scheduledCpuEvidenceStatus, 'measured');
 });
 
-test('fails closed when an active Workflow launcher CPU sample reaches the 11 ms acceptance ceiling', () => {
-  const samples = [...Array.from({ length: 95 }, () => 1_000), 11_000];
+test('fails closed when an active Workflow launcher CPU sample reaches the 10 ms acceptance ceiling', () => {
+  const samples = [...Array.from({ length: 95 }, () => 1_000), 10_000];
   assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
@@ -1268,7 +1268,7 @@ test('sampled Workflow aggregate CPU remains diagnostic while unsampled per-step
   assert.equal(result.workflowStepCpuEvidenceStatus, 'complete-unsampled-step-success');
 });
 
-test('fails closed when any successful Workflow step reaches the 11 ms acceptance ceiling', () => {
+test('fails closed when any successful Workflow step reaches the 10 ms acceptance ceiling', () => {
   assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
@@ -1277,7 +1277,7 @@ test('fails closed when any successful Workflow step reaches the 11 ms acceptanc
         workflowCpuStart: '2026-12-21T20:30:00.000Z',
         cpuUntil: '2026-12-22T02:30:00.000Z',
         activationTimestamp: '2026-12-20T02:30:00.000Z',
-        stepCpuMs: 11,
+        stepCpuMs: 10,
         includePerStepCpu: true
       })
     })
@@ -2355,13 +2355,13 @@ test('partitions scheduled Cron CPU history and recovers one missing slot from e
     'non-success status must fail closed'
   );
   await assertAdaptiveRejects(
-    adaptiveCronFixture(scheduledAt, { cronOverrides: { cpuTimeP95: 11_000, cpuTimeP999: 11_000 } }),
-    /matching p95\/p99\.9 CPU below 11 ms/u,
+    adaptiveCronFixture(scheduledAt, { cronOverrides: { cpuTimeP95: 10_000, cpuTimeP999: 10_000 } }),
+    /matching p95\/p99\.9 CPU below 10 ms/u,
     'CPU at the 11 ms ceiling must fail closed'
   );
   await assertAdaptiveRejects(
     adaptiveCronFixture(scheduledAt, { cronOverrides: { cpuTimeP95: 4_576, cpuTimeP999: 5_000 } }),
-    /matching p95\/p99\.9 CPU below 11 ms/u,
+    /matching p95\/p99\.9 CPU below 10 ms/u,
     'ambiguous p95/p99.9 CPU must fail closed'
   );
   await assertAdaptiveRejects(
