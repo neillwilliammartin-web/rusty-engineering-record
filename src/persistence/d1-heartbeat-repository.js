@@ -216,6 +216,59 @@ const HEARTBEAT_LEASE_COMPLETE_SQL = `UPDATE rusty_runtime_records SET payload_j
         AND json_extract(payload_json,'$.activeRun.runId')=?`;
 const HEARTBEAT_NOTIFICATION_DRAFT_PACING_RELEASE_SQL = "DELETE FROM rusty_runtime_records WHERE record_type=? AND record_id=? AND json_extract(payload_json, '$.lastDraftAt')=?";
 const HEARTBEAT_NOTIFICATION_COMMENT_PAGE_STATE_DELETE_SQL = "DELETE FROM rusty_runtime_records WHERE record_type=? AND record_id=?";
+const HEARTBEAT_SHARED_COMMENT_REPLY_BUDGET_SNAPSHOT_READ_SQL = `WITH comment_rows AS (
+        SELECT 'shared' AS ledger,
+          COALESCE((SELECT CASE WHEN json_extract(intent.payload_json, '$.intent.workProfile') IN ('a','b')
+            THEN json_extract(intent.payload_json, '$.intent.workProfile') ELSE 'unknown' END
+            FROM rusty_runtime_records AS intent WHERE intent.record_type='action_intent' AND intent.parent_id=r.job_id
+            ORDER BY intent.attempt_number DESC,intent.record_id DESC LIMIT 1),'unknown') AS profile,
+          CASE WHEN r.status='settled' THEN r.actual WHEN r.status IN ('pending','unknown') THEN r.estimate ELSE 0 END AS committed,
+          CASE WHEN r.status='settled' THEN r.actual ELSE 0 END AS used,
+          CASE WHEN r.status='pending' THEN r.estimate ELSE 0 END AS pending,
+          CASE WHEN r.status='unknown' THEN r.estimate ELSE 0 END AS uncertain
+        FROM rusty_usage_reservations AS r
+        WHERE r.day_utc=? AND EXISTS (SELECT 1 FROM json_each(r.chain_json) AS parent WHERE parent.value='commentReplyAttempts')
+        UNION ALL
+        SELECT 'joined' AS ledger,
+          COALESCE((SELECT CASE WHEN json_extract(intent.payload_json, '$.intent.workProfile') IN ('a','b')
+            THEN json_extract(intent.payload_json, '$.intent.workProfile') ELSE 'unknown' END
+            FROM rusty_runtime_records AS job
+            JOIN rusty_runtime_records AS intent ON intent.record_type='action_intent' AND intent.parent_id=job.record_id
+            WHERE job.record_type='job'
+              AND job.idempotency_key=substr(c.idempotency_key,1,instr(c.idempotency_key,':community:')-1)
+              AND instr(c.idempotency_key,':community:')>0
+            ORDER BY intent.attempt_number DESC,intent.record_id DESC LIMIT 1),'unknown') AS profile,
+          CASE WHEN c.status IN ('pending','uncertain','settled') THEN c.amount ELSE 0 END AS committed,
+          CASE WHEN c.status='settled' THEN c.amount ELSE 0 END AS used,
+          CASE WHEN c.status='pending' THEN c.amount ELSE 0 END AS pending,
+          CASE WHEN c.status='uncertain' THEN c.amount ELSE 0 END AS uncertain
+        FROM (
+          SELECT idempotency_key,day_utc,bucket,status,amount
+          FROM rusty_community_action_reservations
+          WHERE day_utc=? AND bucket='ordinary_comment' AND status='settled'
+          UNION ALL
+          SELECT idempotency_key,day_utc,bucket,status,amount
+          FROM rusty_community_action_reservations
+          WHERE day_utc=? AND bucket='ordinary_comment' AND status='pending'
+          UNION ALL
+          SELECT idempotency_key,day_utc,bucket,status,amount
+          FROM rusty_community_action_reservations
+          WHERE day_utc=? AND bucket='ordinary_comment' AND status='uncertain'
+        ) AS c
+      )
+      SELECT
+        COALESCE(SUM(CASE WHEN ledger='shared' THEN committed ELSE 0 END),0) AS shared_committed,
+        COALESCE(SUM(CASE WHEN ledger='joined' THEN committed ELSE 0 END),0) AS joined_committed,
+        COALESCE(SUM(CASE WHEN ledger='shared' THEN used ELSE 0 END),0) AS shared_used,
+        COALESCE(SUM(CASE WHEN ledger='shared' THEN pending ELSE 0 END),0) AS shared_pending,
+        COALESCE(SUM(CASE WHEN ledger='shared' THEN uncertain ELSE 0 END),0) AS shared_uncertain,
+        COALESCE(SUM(CASE WHEN ledger='joined' THEN used ELSE 0 END),0) AS joined_used,
+        COALESCE(SUM(CASE WHEN ledger='joined' THEN pending ELSE 0 END),0) AS joined_pending,
+        COALESCE(SUM(CASE WHEN ledger='joined' THEN uncertain ELSE 0 END),0) AS joined_uncertain,
+        COALESCE(SUM(CASE WHEN profile IN ('a','unknown') THEN committed ELSE 0 END),0) AS profile_a_committed,
+        COALESCE(SUM(CASE WHEN profile IN ('b','unknown') THEN committed ELSE 0 END),0) AS profile_b_committed,
+        COALESCE(SUM(CASE WHEN profile='unknown' THEN committed ELSE 0 END),0) AS profile_unknown_committed
+      FROM comment_rows`;
 const HEARTBEAT_OPERATION_MODE_VERSIONED_UPDATE_SQL = `UPDATE rusty_runtime_records
         SET payload_json=?,updated_at=?
         WHERE record_type='operation_mode' AND record_id='singleton'
@@ -819,6 +872,9 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
     { id: 'heartbeat-notification-draft-pacing-release-write', sql: HEARTBEAT_NOTIFICATION_DRAFT_PACING_RELEASE_SQL,
       validateBindings: values => values.length === 3 && values[0] === 'notification_draft_pacing' &&
         values[1] === 'singleton' && validTimestamp(values[2]) },
+    { id: 'heartbeat-shared-comment-reply-budget-snapshot-read', sql: HEARTBEAT_SHARED_COMMENT_REPLY_BUDGET_SNAPSHOT_READ_SQL,
+      validateBindings: values => values.length === 4 && validUtcDay(values[0]) &&
+        values[1] === values[0] && values[2] === values[0] && values[3] === values[0] },
     { id: 'heartbeat-operation-mode-versioned-update-write', sql: HEARTBEAT_OPERATION_MODE_VERSIONED_UPDATE_SQL,
       validateBindings: validOperationModeVersionedUpdateBindings },
     { id: 'heartbeat-notification-comment-page-state-delete-write', sql: HEARTBEAT_NOTIFICATION_COMMENT_PAGE_STATE_DELETE_SQL,
@@ -3252,59 +3308,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // Read both durable ledgers in one D1 statement. Separate snapshots can
       // straddle a reservation settlement and produce contradictory 35/55
       // versus 50/50 reports for the same heartbeat.
-      const row = await firstBounded(`WITH comment_rows AS (
-        SELECT 'shared' AS ledger,
-          COALESCE((SELECT CASE WHEN json_extract(intent.payload_json, '$.intent.workProfile') IN ('a','b')
-            THEN json_extract(intent.payload_json, '$.intent.workProfile') ELSE 'unknown' END
-            FROM rusty_runtime_records AS intent WHERE intent.record_type='action_intent' AND intent.parent_id=r.job_id
-            ORDER BY intent.attempt_number DESC,intent.record_id DESC LIMIT 1),'unknown') AS profile,
-          CASE WHEN r.status='settled' THEN r.actual WHEN r.status IN ('pending','unknown') THEN r.estimate ELSE 0 END AS committed,
-          CASE WHEN r.status='settled' THEN r.actual ELSE 0 END AS used,
-          CASE WHEN r.status='pending' THEN r.estimate ELSE 0 END AS pending,
-          CASE WHEN r.status='unknown' THEN r.estimate ELSE 0 END AS uncertain
-        FROM rusty_usage_reservations AS r
-        WHERE r.day_utc=? AND EXISTS (SELECT 1 FROM json_each(r.chain_json) AS parent WHERE parent.value='commentReplyAttempts')
-        UNION ALL
-        SELECT 'joined' AS ledger,
-          COALESCE((SELECT CASE WHEN json_extract(intent.payload_json, '$.intent.workProfile') IN ('a','b')
-            THEN json_extract(intent.payload_json, '$.intent.workProfile') ELSE 'unknown' END
-            FROM rusty_runtime_records AS job
-            JOIN rusty_runtime_records AS intent ON intent.record_type='action_intent' AND intent.parent_id=job.record_id
-            WHERE job.record_type='job'
-              AND job.idempotency_key=substr(c.idempotency_key,1,instr(c.idempotency_key,':community:')-1)
-              AND instr(c.idempotency_key,':community:')>0
-            ORDER BY intent.attempt_number DESC,intent.record_id DESC LIMIT 1),'unknown') AS profile,
-          CASE WHEN c.status IN ('pending','uncertain','settled') THEN c.amount ELSE 0 END AS committed,
-          CASE WHEN c.status='settled' THEN c.amount ELSE 0 END AS used,
-          CASE WHEN c.status='pending' THEN c.amount ELSE 0 END AS pending,
-          CASE WHEN c.status='uncertain' THEN c.amount ELSE 0 END AS uncertain
-        FROM (
-          SELECT idempotency_key,day_utc,bucket,status,amount
-          FROM rusty_community_action_reservations
-          WHERE day_utc=? AND bucket='ordinary_comment' AND status='settled'
-          UNION ALL
-          SELECT idempotency_key,day_utc,bucket,status,amount
-          FROM rusty_community_action_reservations
-          WHERE day_utc=? AND bucket='ordinary_comment' AND status='pending'
-          UNION ALL
-          SELECT idempotency_key,day_utc,bucket,status,amount
-          FROM rusty_community_action_reservations
-          WHERE day_utc=? AND bucket='ordinary_comment' AND status='uncertain'
-        ) AS c
-      )
-      SELECT
-        COALESCE(SUM(CASE WHEN ledger='shared' THEN committed ELSE 0 END),0) AS shared_committed,
-        COALESCE(SUM(CASE WHEN ledger='joined' THEN committed ELSE 0 END),0) AS joined_committed,
-        COALESCE(SUM(CASE WHEN ledger='shared' THEN used ELSE 0 END),0) AS shared_used,
-        COALESCE(SUM(CASE WHEN ledger='shared' THEN pending ELSE 0 END),0) AS shared_pending,
-        COALESCE(SUM(CASE WHEN ledger='shared' THEN uncertain ELSE 0 END),0) AS shared_uncertain,
-        COALESCE(SUM(CASE WHEN ledger='joined' THEN used ELSE 0 END),0) AS joined_used,
-        COALESCE(SUM(CASE WHEN ledger='joined' THEN pending ELSE 0 END),0) AS joined_pending,
-        COALESCE(SUM(CASE WHEN ledger='joined' THEN uncertain ELSE 0 END),0) AS joined_uncertain,
-        COALESCE(SUM(CASE WHEN profile IN ('a','unknown') THEN committed ELSE 0 END),0) AS profile_a_committed,
-        COALESCE(SUM(CASE WHEN profile IN ('b','unknown') THEN committed ELSE 0 END),0) AS profile_b_committed,
-        COALESCE(SUM(CASE WHEN profile='unknown' THEN committed ELSE 0 END),0) AS profile_unknown_committed
-      FROM comment_rows`,day,day,day,day);
+      const row = await firstAdmitted(
+        'heartbeat-shared-comment-reply-budget-snapshot-read', day, day, day, day
+      );
       const sharedCommitted = Number(row?.shared_committed ?? 0);
       const joinedCommitted = Number(row?.joined_committed ?? 0);
       const limit = Number(limits.commentReplyAttempts?.workingLimit ?? 50);
