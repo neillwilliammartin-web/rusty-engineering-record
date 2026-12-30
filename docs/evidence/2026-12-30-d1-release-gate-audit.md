@@ -328,3 +328,13 @@ The latest schedule alignment exposed two stale release/test references:
 - Workflow launcher tests still expected the old deterministic 09:15 instance ID after changing the fixture timestamp to 09:10:46. Updated the expected ID to the normalised 09:10 slot. The 17:10 fixture was already aligned.
 
 The first CI run also exposed this stale deterministic-ID assertion; no production state was touched. Exact-head source CI, fast feedback and offline CPU profile must pass again after these corrections. The schedule is a code/config candidate change only; the live Worker Cron has not been changed.
+
+## Job-candidate bounds and migration separation — 2026-12-30T12:12:50Z UTC
+
+Reviewed the latest job-list source and test fixtures. `listOpenJobs()` and `listDueJobs()` now call `assertBoundedJobCandidateSet()` before their compound filters. It uses `idx_rusty_runtime_job_candidates_order` and a 2,001-row sentinel; the subsequent candidate CTE is limited to the same MAX+1 window. Overflow fails closed with `job-candidate-history-overflow`. The partial index includes queued/deferred/running/held jobs and completed thread-participation recovery jobs.
+
+**Schema separation correction:** migrations 0012 and 0013, plus their dedicated offline migration tests, now live in supporting PR #1633. They were removed from PR #1611 because the guarded Worker release workflow rejects migration files. The D1 SQLite fixtures in PR #1611 create equivalent index DDL inline only for offline test simulation; they do not apply production migrations. PR #1633 remains draft/unmerged/unapplied. Production table-size/build-cost review, separately authorised migration application, and read-only production EXPLAIN remain release gates.
+
+Also corrected remaining schedule-specific Worker and D1 governor fixtures to use :10/:40 rather than :15/:45. Other timestamps in repository tests that are not natural schedule slots were left unchanged.
+
+No live D1 call, migration, Worker deployment, manual poller dispatch, synthetic heartbeat, challenge replay or public Moltbook action was performed.
