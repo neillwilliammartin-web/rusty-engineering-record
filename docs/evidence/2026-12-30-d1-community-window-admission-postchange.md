@@ -25,3 +25,10 @@ The candidate workflows are being polled. No test or full-CI pass is claimed for
 ## Safety
 
 No live Cloudflare, production D1, migration, Worker deployment, synthetic heartbeat, challenge replay or public Moltbook operation was performed. PR #1611 remains draft and unmerged. Universal D1 admission remains a hard release blocker.
+
+
+## Later CI checkpoint
+
+The full source CI run `52764434438` completed successfully on earlier head `e82e7fcf2953ca0e499b4e9295472f01f42ef1ed`. It includes the heartbeat research-record admission and regression test, but predates the community-window catalogue changes recorded above. First-pass writing regression `52764434427`, independent watchdog `52764434450`, and offline CPU profile `52764434379` also succeeded on that earlier head. Fast PR feedback `52764434345` was cancelled and is not counted as a pass.
+
+The current PR head is `031c43990e1d2012fb3e0f7587496b0615edbd1b`; no workflow run or combined status has yet been returned for that exact head. Therefore the community-window change remains unvalidated by CI.
