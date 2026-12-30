@@ -35,3 +35,10 @@ This is an offline test-fixture correction only. No production Worker, D1, Cloud
 - Commit: `57f37a2c84da3bd74435a1db733d89594f07fe63`.
 - New exact-head CI has not yet appeared in the GitHub run listing. The failed profile is not claimed fixed until the full fake-D1 regression passes on the new head.
 - No production change or live action.
+
+
+## Follow-up failure from first fixture patch — 2026-12-30T05:46:18Z
+
+The first patch inserted a batch forwarder at the top of each wrapper but also left a duplicate batch declaration after the prepare method in each of the six wrappers. Exact-head offline CPU run #52689178219 therefore reached the full test step and failed to parse `tests/persistence/d1-heartbeat-runtime.test.js` with `SyntaxError: Unexpected token 'async'`. The preceding 1,000+ tests in the profile job passed; the file-level parse failure prevented the runtime test file from running.
+
+Corrective action: remove only the duplicate trailing declarations, retain the single leading batch forwarder in each wrapper, then rerun all exact-head checks. No production code change.
