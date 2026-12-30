@@ -1713,6 +1713,7 @@ test('community action budgets remain separate from notification and ordinary us
   assert.equal((await repository.getBudgetSnapshot('notificationReplies', '2026-12-07T12:00:00.000Z')).used, 0);
 });
 
+// The fixture mirrors migration 0013 separately; the Worker PR deliberately contains no migration file.
 test('community budget snapshots use the active-only index and ignore released history', async () => {
   const f = fixture();
   await f.repository.reserveCommunityAction({
