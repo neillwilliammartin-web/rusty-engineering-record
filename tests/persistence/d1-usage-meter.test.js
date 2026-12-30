@@ -58,6 +58,38 @@ function fakeD1({ all = [], run = [], first = [], batch = null } = {}) {
   };
 }
 
+test('metered D1 denies raw, exec and withSession before reaching provider methods', async () => {
+  const providerCalls = [];
+  const db = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async raw() { providerCalls.push('raw'); return []; }
+      };
+    },
+    async exec() { providerCalls.push('exec'); return { count: 1 }; },
+    withSession() { providerCalls.push('withSession'); return this; }
+  };
+  const meter = createD1UsageMeter();
+  const metered = createMeteredD1Database(db, meter);
+
+  await assert.rejects(
+    metered.prepare('SELECT 1').raw(),
+    /d1-operation-not-admitted:raw/u
+  );
+  await assert.rejects(metered.exec('DELETE FROM items'), /d1-operation-not-admitted:exec/u);
+  assert.throws(() => metered.withSession('first-primary'), /d1-operation-not-admitted:withSession/u);
+  assert.deepEqual(providerCalls, []);
+  assert.deepEqual(meter.snapshot(), {
+    version: 1,
+    rowsRead: 0,
+    rowsWritten: 0,
+    queryCount: 0,
+    unknownMetadataCount: 0,
+    status: 'complete'
+  });
+});
+
 test('D1 usage meter adds provider row counters without conflating reads and writes', () => {
   const meter = createD1UsageMeter();
   meter.recordResult(providerResult(17, 4));
