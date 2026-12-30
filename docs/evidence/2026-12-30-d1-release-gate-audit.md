@@ -244,3 +244,7 @@ Implemented the independent daily AI invocation counter in `createD1HeartbeatRep
 - A 200-way concurrent D1 repository test verifies exactly 179 reservations succeed, 21 fail with `daily-ai-invocation-limit`, and settling all successful reservations at zero does not allow another call.
 
 The first CI pass exposed test coupling: two existing generic daily-reservation tests populated the AI bucket, which correctly caused the new independent AI cap to deny them before their intended generic-cap assertion. Those fixtures have been changed to a dedicated non-AI test bucket. The workload-cap test also needed its shared constant import. This was test-only correction; no production action or migration was performed. Re-run exact-head CI is required before accepting the change.
+
+### Counter seed-read optimisation — 2026-12-30T11:59:48Z UTC
+
+Review found that the first draft's `INSERT OR IGNORE` counter initialisers still evaluated their bounded historical-count subqueries on every reservation attempt, even after the counter row existed. Added an explicit primary-key `NOT EXISTS` check around each seed query, so the 1,001-row generic usage scan and 180-row AI scan happen only once per UTC day. The per-invocation path thereafter performs only the atomic counter update. Regression tests are being rerun on the new exact head.
