@@ -343,6 +343,7 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
   const latestHeartbeatSummary = heartbeatSummaries.at(-1) ?? null;
   const previousHeartbeatSummary = heartbeatSummaries.at(-2) ?? null;
   const summaryFieldsComplete = summary => summary?.status === 'checked' &&
+    Boolean(summary.heartbeatId) && timestamp(summary.observedAt) !== null &&
     ['interactions', 'repeatActors', 'repeatedDisplayNamesUnverified',
       'newFollowerNotifications', 'pendingNotificationsLoaded', 'unclassifiedNotificationsHeld']
       .every(field => Number.isSafeInteger(summary[field]) && summary[field] >= 0) &&
