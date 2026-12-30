@@ -1118,8 +1118,8 @@ test('a publicly visible comment without a green badge stays quarantined and con
   assert.equal(result.resolution.state, 'uncertain');
   assert.equal(result.job.state, 'held');
   const budget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', now);
-  assert.equal(budget.used, 1, 'public visibility counts as use even while verification remains pending');
-  assert.equal(budget.uncertain, 1);
+  assert.equal(budget.used, 1, 'a confirmed public write consumes the allowance even while the badge is pending');
+  assert.equal(budget.uncertain, 0, 'visibility is known; missing badge is a verification hold, not an uncertain write');
 });
 
 test('a rejected and publicly absent comment releases its reservation instead of consuming daily usage', async () => {
