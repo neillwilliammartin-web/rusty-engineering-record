@@ -5,11 +5,56 @@ import {
   calculateD1DailyReservation,
   createInitialD1DailyGovernorState,
   createD1DailyGovernor,
+  createD1DailyGovernorQueryCatalogueEntries,
   d1GovernorSlotIndex,
   d1StepClassForName,
   evaluateD1StepBudget,
   validateD1AccountUsageSnapshot
 } from '../../src/persistence/d1-daily-governor.js';
+import { createD1QueryCatalogue, createD1UsageMeter, createMeteredD1Database } from '../../src/persistence/d1-usage-meter.js';
+
+
+test('D1 daily governor catalogue admits only bounded record keys and matching state payloads', () => {
+  const catalogue = createD1QueryCatalogue(createD1DailyGovernorQueryCatalogueEntries());
+  const day = '2026-12-30';
+  const next = '2026-12-31';
+  const state = createInitialD1DailyGovernorState(day, '2026-12-30T00:00:00.000Z');
+  const payload = JSON.stringify(state);
+  assert.equal(catalogue.admit('daily-governor-read-records', [
+    'd1_account_usage_snapshot', 'latest', 'd1_daily_governor', day,
+    'd1_daily_governor', next
+  ]).includes('LIMIT'), false);
+  assert.throws(() => catalogue.admit('daily-governor-read-records', [
+    'd1_account_usage_snapshot', 'latest', 'd1_daily_governor', day,
+    'other_record_type', next
+  ]), /d1-query-bindings-not-admitted/u);
+  assert.throws(() => catalogue.admit('daily-governor-insert-state', [
+    'd1_daily_governor', day, state.createdAt, state.updatedAt,
+    JSON.stringify({ ...state, dayUtc: next })
+  ]), /d1-query-bindings-not-admitted/u);
+  assert.doesNotThrow(() => catalogue.admit('daily-governor-insert-state', [
+    'd1_daily_governor', day, state.createdAt, state.updatedAt, payload
+  ]));
+  assert.throws(() => catalogue.admit('daily-governor-update-state-cas', [
+    state.updatedAt, payload, 'd1_daily_governor', day, '{invalid'
+  ]), /d1-query-bindings-not-admitted/u);
+});
+
+test('D1 daily governor rejects an unadmitted query before provider prepare is called', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not be reached');
+    }
+  };
+  const catalogue = createD1QueryCatalogue(createD1DailyGovernorQueryCatalogueEntries());
+  const db = createMeteredD1Database(provider, createD1UsageMeter(), { queryCatalogue: catalogue });
+  assert.throws(() => db.prepareAdmitted('not-in-catalogue', 'x'), /d1-query-not-admitted/u);
+  assert.throws(() => db.prepareAdmitted('daily-governor-read-latest-snapshot', 'wrong', 'key'),
+    /d1-query-bindings-not-admitted/u);
+  assert.equal(providerPrepareCalls, 0);
+});
 
 function snapshot(overrides = {}) {
   return {
