@@ -360,3 +360,7 @@ Migration files 0012/0013 are source artifacts only. They have not been applied 
 ### Watchdog schedule alignment — 2026-12-30T12:14:30Z UTC
 
 The offline CPU-profile workflow exposed stale :15/:45 assumptions in the scheduled-invocation watchdog. Its source constant and watchdog test fixtures still expected `15,45 * * * *`, even though the Worker, Workflow, Wrangler configs and release preflight had moved to :10/:40. Updated `scripts/rusty-cron-watchdog.mjs` and `tests/rusty-cron-watchdog.test.mjs` to :10/:40, including expected slot timestamps and query assertions. This corrects the monitor to the declared natural schedule; it does not change production resources. Re-run watchdog tests, offline CPU profile and exact-head CI.
+
+### Watchdog regression correction — 2026-12-30T12:15:30Z UTC
+
+The first watchdog run after the :10/:40 alignment passed 64 tests and failed 2 stale expectations: the GraphQL query assertion still expected `15,45`, and a pending-slot age fixture remained 84 minutes although the shifted :40 slot was 89 minutes old at the fixture's fixed check time. Updated those assertions to :10/:40 and 89 minutes. No production code or resources changed in this correction. Exact-head watchdog and full CI reruns remain required.
