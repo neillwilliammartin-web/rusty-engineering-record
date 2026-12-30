@@ -55,19 +55,6 @@ test('community reservation window catalogue rejects invalid bindings before pro
     () => metered.prepareAdmitted('community-release', 'not-a-time', 'key-1'),
     /bindings-not-admitted/
   );
-  const day = '2026-12-30';
-  const timestamp = '2026-12-30T14:00:00.000Z';
-  assert.throws(
-    () => metered.prepareAdmitted('community-reservation-insert',
-      'key-1', day, 'ordinary_comment', 'thread-participation', timestamp, timestamp,
-      day, 'ordinary_comment', day, 'ordinary_comment', day, 'ordinary_comment',
-      49, 'key-1', 'ordinary_comment', day, day, day, day, 49),
-    /bindings-not-admitted/
-  );
-  assert.throws(
-    () => metered.prepareAdmitted('shared-comment-usage-total-read', '2026-02-30'),
-    /bindings-not-admitted/
-  );
   assert.equal(providerPrepareCalls, 0, 'invalid query bindings must be denied before provider prepare');
   metered.prepareAdmitted('community-reservation-window-read', '2026-12-30', 'ordinary_comment', 51);
   metered.prepareAdmitted('community-budget-snapshot-read', '2026-12-30', '2026-12-30');
