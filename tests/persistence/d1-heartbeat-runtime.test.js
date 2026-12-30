@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { createD1HeartbeatRuntime } from '../../src/persistence/d1-heartbeat-runtime.js';
+import { createD1HeartbeatRuntime, readHeartbeatResourceSnapshot } from '../../src/persistence/d1-heartbeat-runtime.js';
 import { createD1CommunityActionBudgetRepository } from '../../src/research/d1-community-action-budget.js';
 import { saveHeartbeatProgress, readHeartbeatReport } from '../../src/application/heartbeat-reporting.js';
 import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
@@ -4320,35 +4320,44 @@ test('runtime exposes one shared D1 usage snapshot across heartbeat, research an
 
 
 test('a failed combined budget snapshot does not fan out into repeated per-bucket D1 scans', async () => {
-  const db = createD1();
-  const originalPrepare = db.prepare.bind(db);
-  let combinedSnapshotAttempts = 0;
-  let perBucketSnapshotAttempts = 0;
-  db.prepare = sql => {
-    if (sql.includes('SELECT bucket,status,SUM(amount) AS amount')) {
-      combinedSnapshotAttempts += 1;
-      return {
-        bind() { return this; },
-        async all() { throw new Error('combined budget snapshot unavailable'); }
-      };
-    }
-    if (sql.includes('SELECT status,SUM(amount) AS amount FROM (')) {
-      perBucketSnapshotAttempts += 1;
-    }
-    return originalPrepare(sql);
+  const bucketReads = [];
+  const repository = {
+    async getBudgetSnapshots() { throw new Error('combined budget snapshot unavailable'); },
+    async getBudgetSnapshot(bucket) {
+      bucketReads.push(bucket);
+      return { status: 'available', used: 0, remaining: 10 };
+    },
+    async getAiUsageReport() { return { status: 'available', calls: 0 }; }
   };
 
-  const clock = createFakeClock('2026-12-30T05:15:05.000Z');
-  const runtime = createD1HeartbeatRuntime({
-    db, limits: limits(), clock, platform: createFakePlatform()
-  });
-  const result = await runtime.runScheduledStep({
-    runId: 'combined-budget-snapshot-failure',
-    scheduledTime: Date.parse('2026-12-30T05:15:00.000Z')
-  });
+  const snapshot = await readHeartbeatResourceSnapshot(
+    repository, limits(), '2026-12-30T05:15:00.000Z'
+  );
 
-  assert.equal(result.ran, true, JSON.stringify(result));
-  assert.equal(combinedSnapshotAttempts, 1);
-  assert.equal(perBucketSnapshotAttempts, 0,
+  assert.deepEqual(bucketReads, [],
     'one failed combined day-wide aggregate must not trigger a separate scan for every bucket');
+  for (const bucket of Object.keys(limits())) {
+    assert.equal(snapshot[bucket].status, 'unknown');
+    assert.equal(snapshot[bucket].used, null);
+  }
+  assert.deepEqual(snapshot.aiUsage, { status: 'available', calls: 0 });
+});
+
+test('resource snapshot reader retains per-bucket compatibility only when combined reader is absent', async () => {
+  const bucketReads = [];
+  const repository = {
+    async getBudgetSnapshot(bucket) {
+      bucketReads.push(bucket);
+      return { bucket, status: 'available', used: 0, remaining: 10 };
+    }
+  };
+
+  const snapshot = await readHeartbeatResourceSnapshot(
+    repository, limits(), '2026-12-30T05:15:00.000Z'
+  );
+
+  assert.deepEqual(bucketReads, Object.keys(limits()));
+  for (const bucket of Object.keys(limits())) {
+    assert.equal(snapshot[bucket].status, 'available');
+  }
 });
