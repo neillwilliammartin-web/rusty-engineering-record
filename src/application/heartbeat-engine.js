@@ -1123,7 +1123,7 @@ async function runResearchCycleOnce(input, ports, now) {
   const slotMinute = Number.isFinite(Date.parse(input.scheduledSlot ?? ''))
     ? new Date(input.scheduledSlot).getUTCMinutes() : null;
   const workProfile = ['a', 'b', 'all'].includes(input.workProfile)
-    ? input.workProfile : slotMinute === 10 ? 'a' : slotMinute === 40 ? 'b' : 'all';
+    ? input.workProfile : slotMinute === 15 ? 'a' : slotMinute === 45 ? 'b' : 'all';
   const completedProfiles = Array.isArray(input.researchProfilesCompleted)
     ? input.researchProfilesCompleted : [];
   const attemptedProfiles = [
