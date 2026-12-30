@@ -338,7 +338,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         createdAt: row.created_at
       };
     },
-    async getNextDiscussionCandidateWorkUnit({ now, maxAgeHours = 72, completedWorkUnitKeys = [], recentCommunityHistory = [] } = {}) {
+    async getNextDiscussionCandidateWorkUnit({ now, maxAgeHours = 72, limit = 2000, completedWorkUnitKeys = [], recentCommunityHistory = [] } = {}) {
       const nowMs = Date.parse(now ?? '');
       if (!Number.isFinite(nowMs)) throw new TypeError('candidate selection requires a valid timestamp');
       if (!Array.isArray(completedWorkUnitKeys) || completedWorkUnitKeys.length > MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS ||
@@ -347,13 +347,23 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         throw new TypeError('completed candidate keys and recent community history must be bounded arrays');
       }
       const completedKeysJson = JSON.stringify(completedWorkUnitKeys);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 2000) {
+        throw new TypeError('candidate selection limit must be between 1 and 2000');
+      }
       if (!Number.isFinite(maxAgeHours) || maxAgeHours <= 0 || maxAgeHours > 720) {
         throw new TypeError('candidate selection requires a bounded freshness window');
       }
       const nowIso = new Date(nowMs).toISOString();
       const freshnessCutoffIso = new Date(nowMs - maxAgeHours * 60 * 60_000).toISOString();
       const candidateRows = await all(
-        `SELECT id,
+        `WITH candidate_window AS (
+           SELECT id, created_at, payload_json
+           FROM rusty_research_records
+           WHERE kind = 'discussion-candidate' AND created_at >= ?
+           ORDER BY created_at DESC, id DESC
+           LIMIT ?
+         )
+         SELECT id,
            json_extract(payload_json, '$.score') AS score,
            json_extract(payload_json, '$.submolt') AS submolt,
            json_extract(payload_json, '$.firstDiscoveredAt') AS first_discovered_at,
@@ -367,13 +377,8 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
            json_extract(payload_json, '$.nextAttemptAt') AS next_attempt_at,
            json_extract(payload_json, '$.lastDraftAttemptAt') AS last_draft_attempt_at,
            created_at
-         FROM rusty_research_records
-         WHERE kind = 'discussion-candidate'
-           -- Candidate rows are saved at or after their source/first-discovered time.
-           -- This indexed necessary condition bounds the history scan to the freshness window;
-           -- the JSON timestamp check below remains the authoritative eligibility rule.
-           AND created_at >= ?
-           AND julianday(CASE
+         FROM candidate_window
+         WHERE julianday(CASE
              WHEN julianday(json_extract(payload_json, '$.sourceCreatedAt')) IS NOT NULL
                THEN json_extract(payload_json, '$.sourceCreatedAt')
              WHEN julianday(json_extract(payload_json, '$.firstDiscoveredAt')) IS NOT NULL
@@ -446,7 +451,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
              ELSE COALESCE(julianday(created_at), 0) END ASC,
            id COLLATE BINARY ASC
          LIMIT ?`,
-        freshnessCutoffIso, freshnessCutoffIso, INITIAL_DISCUSSION_PROMPT_VERSION,
+        freshnessCutoffIso, limit, freshnessCutoffIso, INITIAL_DISCUSSION_PROMPT_VERSION,
         nowIso, nowIso, nowIso, completedKeysJson, recentCommunityHistory.length > 0 ? 12 : 1
       );
       if (!candidateRows.length) return null;

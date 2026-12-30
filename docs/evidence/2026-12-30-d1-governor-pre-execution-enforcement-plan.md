@@ -47,3 +47,16 @@ A read-only production query-plan review was completed at 2026-12-30 01:56 UTC. 
 ## Safety decision
 
 The governor is implemented in the consolidated candidate PR #1611 but is not yet deployed. The production config enables it only when that candidate is released. The poller schedule is merged to `main` in PR #1615; its first scheduled run and token permissions still need verification. No production D1 migration or schema change is required. The existing Worker remains unchanged until the exact candidate checks pass and the poller snapshot is confirmed. A pending reservation after an abrupt Workflow crash remains a known fail-closed availability limitation; do not release it without reliable evidence that the Workflow did not execute.
+
+
+## 2026-12-30T03:56:00Z UTC — bound the dynamic discussion-candidate input scan
+
+A fresh source review found that `getNextDiscussionCandidateWorkUnit` used the indexed 72-hour creation-time range but sorted every matching row by JSON score before returning only one or twelve. The result count was small, but the index range itself had no hard row ceiling. The current production window contained 338 candidate rows; that observation is not a future maximum.
+
+The consolidated candidate now limits the ordered source window before applying JSON eligibility and ranking:
+- Profile A: at most 2,000 newest candidate rows.
+- Profile B: at most 24 newest candidate rows, matching its existing fallback selection limit.
+- The existing 72-hour source-time eligibility check, prompt-revision retry rules, completed-work-unit exclusions, score ordering and community-diversity ranking still apply within that bounded window.
+- This aligns the primary D1 selector with the already-existing fallback policy (2,000 for A / 24 for B) while ensuring the SQL cannot sort an unbounded 72-hour candidate range.
+
+Offline regression coverage uses a high-volume fixture with 3,000 stale candidates and 1,000 fresh candidates, and asserts that the indexed source window is capped before JSON filtering/ranking. The change is candidate-only; it has not been deployed.

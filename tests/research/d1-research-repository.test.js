@@ -264,6 +264,7 @@ test('high-volume discussion candidate selection uses the indexed freshness rang
     VALUES (?,?,?,?,?,?,?)`);
   const now = '2026-12-29T22:00:00.000Z';
   const createdAt = '2026-12-29T21:00:00.000Z';
+  const freshCreatedAt = '2026-12-29T21:01:00.000Z';
   const expectedId = 'candidate-fresh-999';
 
   for (let index = 0; index < 3000; index += 1) {
@@ -272,10 +273,10 @@ test('high-volume discussion candidate selection uses the indexed freshness rang
       id, status: 'ready', score: 10000 + index, submolt: 'general',
       sourceCreatedAt: '2026-12-20T00:00:00.000Z',
       firstDiscoveredAt: '2026-12-20T00:00:00.000Z',
-      createdAt, terminalSkip: false, draftQaAttemptCount: 0,
+      createdAt: freshCreatedAt, terminalSkip: false, draftQaAttemptCount: 0,
       draftAttemptCount: 0, nextAttemptAt: null, skipUntil: null
     };
-    await insert.bind(id, 'discussion-candidate', 'moltbook', id, createdAt, createdAt,
+    await insert.bind(id, 'discussion-candidate', 'moltbook', id, freshCreatedAt, freshCreatedAt,
       JSON.stringify(payload)).run();
   }
   for (let index = 0; index < 1000; index += 1) {
@@ -305,17 +306,31 @@ test('high-volume discussion candidate selection uses the indexed freshness rang
     'high-scoring rows with stale source timestamps must not outrank eligible fresh candidates');
   assert.equal(selected.score, 999);
   assert.equal(selected.status, 'ready');
-  assert.equal(selected.createdAt, createdAt);
+  assert.equal(selected.createdAt, freshCreatedAt);
   assert.equal(selected.firstDiscoveredAt, '2026-12-29T20:00:00.000Z',
     'the selected result must retain its authoritative fresh discovery timestamp');
 
   const query = captured.queries.find(item =>
     item.sql.includes("kind = 'discussion-candidate'") && item.sql.includes('created_at >= ?'));
   assert.ok(query, 'candidate selection should use its indexed creation-time freshness range');
+  assert.equal(query.values[1], 2000, 'candidate source rows are capped before JSON eligibility and ranking');
   assert.equal(query.values.at(-1), 1, 'without community history only one candidate is returned');
+  assert.match(query.sql, /WITH candidate_window AS \([\s\S]+ORDER BY created_at DESC, id DESC\s+LIMIT \?\s+\)[\s\S]+FROM candidate_window/u);
   const plan = await captured.explain(query);
   assert.match(plan, /idx_rusty_research_kind_created_id/u);
   assert.match(plan, /created_at>\?/u);
   assert.doesNotMatch(plan, /SCAN rusty_research_records(?! USING INDEX)/u);
 });
 
+
+
+test('D1 discussion candidate selector rejects an unbounded candidate-window limit', async () => {
+  const repository = createD1ResearchRepository(createD1());
+  await assert.rejects(
+    () => repository.getNextDiscussionCandidateWorkUnit({
+      now: '2026-12-29T22:00:00.000Z',
+      limit: 2001
+    }),
+    /between 1 and 2000/u
+  );
+});

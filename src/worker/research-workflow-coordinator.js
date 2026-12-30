@@ -313,7 +313,9 @@ async function loadResearchSelectionContext({ repository, envelope, now, maxAgeH
     }
     if (typeof repository.getNextDiscussionCandidateWorkUnit === 'function') {
       const candidate = await repository.getNextDiscussionCandidateWorkUnit({
-        now, maxAgeHours, completedWorkUnitKeys: envelope.completedWorkUnitKeys, recentCommunityHistory
+        now, maxAgeHours,
+        limit: envelope.workProfile === 'b' ? 24 : 2000,
+        completedWorkUnitKeys: envelope.completedWorkUnitKeys, recentCommunityHistory
       });
       if (candidate) candidates = [candidate];
     } else if (typeof repository.listDiscussionCandidateWorkUnits === 'function') {
