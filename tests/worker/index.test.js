@@ -41,13 +41,13 @@ test('the scheduled entrypoint passes the actual environment to one runtime step
     },
     logger: { info() {} }
   });
-  const result = await app.scheduled({ cron: OFFICIAL_CRON, scheduledTime: Date.parse('2026-12-15T15:10:00.000Z') }, environment);
+  const result = await app.scheduled({ cron: OFFICIAL_CRON, scheduledTime: Date.parse('2026-12-15T15:15:00.000Z') }, environment);
   assert.equal(result.action, 'wait-for-normal-slot');
   assert.equal(calls[0], 'runtime-created');
   assert.equal(calls[1].stepIndex, 0);
 });
 
-test('the scheduled :40 wake selects Profile B before research budgets are created', async () => {
+test('the scheduled :45 wake selects Profile B before research budgets are created', async () => {
   const environment = { DB: { binding: 'test' } };
   let selectedProfile = null;
   const app = createWorker({
@@ -61,7 +61,7 @@ test('the scheduled :40 wake selects Profile B before research budgets are creat
   });
   await app.scheduled({
     cron: OFFICIAL_CRON,
-    scheduledTime: Date.parse('2026-12-15T15:40:00.000Z')
+    scheduledTime: Date.parse('2026-12-15T15:45:00.000Z')
   }, environment);
   assert.equal(selectedProfile, 'b');
 });
@@ -349,7 +349,7 @@ test('legacy scheduled path lazily sends exactly one best-effort PostHog summary
     const pending = [];
     await app.scheduled({
       cron: OFFICIAL_CRON,
-      scheduledTime: Date.parse('2026-12-23T17:10:00.000Z')
+      scheduledTime: Date.parse('2026-12-23T17:15:00.000Z')
     }, { POSTHOG_PROJECT_API_KEY: 'test-project-token' }, {
       waitUntil(promise) { pending.push(promise); }
     });
