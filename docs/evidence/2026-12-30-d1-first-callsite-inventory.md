@@ -30,3 +30,13 @@ The generic metered statement wrapper implements `.first()` by calling provider 
 ## Current disposition
 
 No code change has been made for this finding yet. The existing test codifies the substitution, and a blanket switch to native `.first()` would mark ordinary heartbeat metering unknown until internal callers are converted. Do not apply a partial wrapper-only change that would silently disable the governor. Continue with complete caller/schema classification and exact-head tests. PR #1611 remains draft, unmerged and undeployed. No production D1 query, migration, Worker deployment, synthetic heartbeat, challenge replay, or public Moltbook action was performed.
+
+## Schema and selector follow-up
+
+**Recorded:** 2026-12-30T13:15:11.555Z UTC
+
+- Migration 0003 defines `rusty_runtime_records` with primary key `(record_type, record_id)` and a partial unique index on `(record_type, idempotency_key)` when the key is non-null. Therefore the heartbeat repository's record-ID and idempotency-key lookups are provably single-row from the deployed schema.
+- Migration 0002 defines `rusty_community_action_reservations.idempotency_key` as the primary key. The community budget's `getByKey` lookup is therefore single-row.
+- Migration 0001 defines `rusty_research_records.id` and `rusty_research_schedules.name` as primary keys.
+- The discussion-candidate selector does not use `.first()`; it already uses `.all()` over an explicit candidate window. The joined-conversation selector uses an explicit final `LIMIT 1`.
+- The remaining first-row classes in the reviewed repositories are therefore bounded by a declared primary/unique key, an explicit `LIMIT 1`, an aggregate returning one row, or a single-row write with `RETURNING`. This supports conversion to a specifically named bounded-row helper, provided each SQL call is kept in the reviewed inventory and the helper's tests assert the bound.
