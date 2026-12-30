@@ -1560,6 +1560,7 @@ test('stale recovery bounds readbacks and reconciles many community reservations
   const baseDb = createD1();
   const queryCounts = { communityUpdates: 0, bulkReadbacks: 0, jobBatchReads: 0, jobSingleReads: 0 };
   const db = {
+    async batch(statements) { return baseDb.batch(statements); },
     prepare(sql) {
       const statement = baseDb.prepare(sql);
       return {
@@ -1674,6 +1675,7 @@ test('mixed-resource recovery resumes after a crash between AI settlement and co
   const baseDb = createD1();
   let failCommunitySettlement = true;
   const db = {
+    async batch(statements) { return baseDb.batch(statements); },
     prepare(sql) {
       const statement = baseDb.prepare(sql);
       return {
@@ -1754,6 +1756,7 @@ test('mixed-resource recovery resumes after a crash after both reservations sett
   let failJobHold = true;
   const jobId = 'mixed-resource-before-job-hold';
   const db = {
+    async batch(statements) { return baseDb.batch(statements); },
     prepare(sql) {
       const statement = baseDb.prepare(sql);
       let values = [];
@@ -1878,6 +1881,7 @@ test('stale recovery resumes after a crash halfway through settling multiple AI 
   let settlementWrites = 0;
   let failSecondSettlement = true;
   const db = {
+    async batch(statements) { return baseDb.batch(statements); },
     prepare(sql) {
       const statement = baseDb.prepare(sql);
       return {
@@ -3418,6 +3422,7 @@ test('stale recovery releases the lease on retry after the job is already held',
   const baseDb = createD1();
   let failLeaseRelease = true;
   const db = {
+    async batch(statements) { return baseDb.batch(statements); },
     prepare(sql) {
       const statement = baseDb.prepare(sql);
       let values = [];
@@ -3499,6 +3504,7 @@ test('lost completion acknowledgement after atomic lease release does not repeat
   const baseDb = createD1();
   let loseAcknowledgement = true;
   const db = {
+    async batch(statements) { return baseDb.batch(statements); },
     prepare(sql) {
       const statement = baseDb.prepare(sql);
       let values = [];
