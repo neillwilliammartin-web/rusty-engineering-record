@@ -1541,6 +1541,7 @@ test('stale lease cannot release while a held job still owns a pending community
 });
 
 // The counter is monotonic: released/failed rows still consume the per-day candidate ceiling.
+// Each read-only aggregate must pass the bounded day-ledger check before its JSON or SUM query.
 test('daily usage aggregates stop at the 1,001-row sentinel before executing unbounded ledger SQL', async () => {
   const f = fixture();
   const at = '2026-12-07T12:00:00.000Z';
