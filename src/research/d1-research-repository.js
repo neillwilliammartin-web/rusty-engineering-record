@@ -1161,7 +1161,7 @@ export function createD1ResearchRepository(db, {
         restartCount,
         retryAt: null
       });
-      const readBestCandidates = async (version, generations) => {
+      const readBestCandidates = async version => {
         const result = await prepareAdmitted(
           'research-scan-best-candidates-read', RESEARCH_SCAN_CURSOR_ID, version
         ).all();
@@ -1178,7 +1178,7 @@ export function createD1ResearchRepository(db, {
         status: record.status ?? 'active'
       });
       const selectCompletedCursor = async (cursor, state) => {
-        const rows = await readBestCandidates(cursor.version, state.generationSnapshot);
+        const rows = await readBestCandidates(cursor.version);
         const completed = new Set(completedWorkUnitKeys);
         for (const item of rows) {
           const conversation = toConversation(item);
@@ -1273,8 +1273,8 @@ export function createD1ResearchRepository(db, {
               conversation: await selectCompletedCursor(completedCursor, state)
             };
           }
-          const saved = await release('scanning', state);
-          return { status: saved ? 'pending' : 'busy', conversation: null };
+          // Keep the initial boundary in memory under this claim and process
+          // the first bounded page now; the checkpoint below makes it durable.
         }
 
         const generations = await readGenerations();
