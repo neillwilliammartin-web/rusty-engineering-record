@@ -2418,7 +2418,7 @@ test('stale recovery query catalogue rejects malformed owner arrays before provi
     ),
     () => metered.prepareAdmitted(
       'heartbeat-stale-action-intent-owners-read',
-      JSON.stringify(['bad\\u0000id']), timestamp, '[]', '[]', timestamp
+      JSON.stringify(['bad\u0000id']), timestamp, '[]', '[]', timestamp
     ),
     () => metered.prepareAdmitted(
       'heartbeat-stale-action-intent-owners-read', '[]', 'not-a-timestamp', '[]', '[]', timestamp
