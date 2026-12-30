@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { classifyErrorDetails } from '../../src/application/heartbeat-reporting.js';
 import {
   ERROR_CODE_CATALOGUE,
   safeErrorSourceCode,
@@ -28,4 +29,41 @@ test('safe source-frame extraction returns only a filename and numeric frame', (
   const error = new Error('safe frame');
   error.stack = ['Error: safe frame', '    at scheduled (scheduled-handler.js:42:7)'].join('\n');
   assert.equal(safeErrorSourceFrameFromError(error), 'scheduled-handler.js:42:7');
+});
+
+
+test('every canonical error code resolves to one stable plain-English catalogue entry', () => {
+  const byCode = new Map();
+  for (const entry of Object.values(ERROR_CODE_CATALOGUE)) {
+    const existing = byCode.get(entry.errorCode);
+    if (!existing) byCode.set(entry.errorCode, entry);
+  }
+  assert.ok(byCode.size >= 20, 'the catalogue should cover the established error families');
+  for (const [code, expected] of byCode) {
+    const classified = classifyErrorDetails('error-detected', {
+      error: true,
+      errorCode: code
+    });
+    assert.equal(classified.errorCode, code, code);
+    assert.equal(classified.errorDescription, expected.errorDescription, code);
+    assert.equal(classified.errorCategory, expected.errorCategory, code);
+    assert.ok(classified.errorDescription.trim(), code);
+  }
+});
+
+test('canonical direct resource and unknown codes retain their own owner-facing descriptions', () => {
+  const cases = [
+    ['RST-RES-001', 'resource'],
+    ['RST-RES-004', 'resource'],
+    ['RST-RUN-004', 'runtime'],
+    ['RST-RUN-005', 'runtime'],
+    ['RST-PUB-002', 'public-readback'],
+    ['RST-UNK-001', 'unknown']
+  ];
+  for (const [code, category] of cases) {
+    const classified = classifyErrorDetails('error-detected', { error: true, errorCode: code });
+    assert.equal(classified.errorCode, code);
+    assert.equal(classified.errorCategory, category);
+    assert.ok(classified.errorDescription.length > 10);
+  }
 });
