@@ -36,7 +36,7 @@ const interaction = (id, actorId = 'actor-1') => ({
   parentCommentId: 'parent-' + id, replyStatus: 'Reply pending',
   contentPreview: 'A public comment ' + id
 });
-const row = (id, heartbeatId = HEARTBEAT_ID, at = EVENT_MS, interactions = []) => ({
+const row = (id, heartbeatId = HEARTBEAT_ID, at = EVENT_MS, interactions = [], summary = {}) => ({
   timestamp: at,
   $metadata: { id: 'row-' + id },
   source: {
@@ -47,8 +47,16 @@ const row = (id, heartbeatId = HEARTBEAT_ID, at = EVENT_MS, interactions = []) =
     stepSummaries: [{
       socialPulse: {
         status: 'checked',
+        interactions: interactions.length,
+        repeatActors: 0,
+        repeatedDisplayNamesUnverified: 0,
+        newFollowers: 0,
+        pendingCount: 0,
+        unclassifiedNotificationsHeld: 0,
+        unclassifiedNotificationTypes: [],
         recentInteractions: interactions,
-        recentInteractionsOmitted: 0
+        recentInteractionsOmitted: 0,
+        ...summary
       }
     }]
   }
@@ -241,13 +249,22 @@ test('the exact query path cannot paginate or expand beyond one event', () => {
 test('summary reports the actual scan cost and exact heartbeat reference', async () => {
   const result = await runObservabilitySocialPulseWatchdog({
     env: ENV, now: NOW, previousState: restoredState, historyStatus: 'restored',
-    fetchImpl: async () => response([row('summary', HEARTBEAT_ID, EVENT_MS, [])], 1, {
+    fetchImpl: async () => response([row('summary', HEARTBEAT_ID, EVENT_MS, [], {
+      newFollowers: 2, pendingCount: 3, unclassifiedNotificationsHeld: 1,
+      unclassifiedNotificationTypes: ['reaction']
+    })], 1, {
       rows_read: 1_234, bytes_read: 56_789, elapsed: 0.025
     })
   });
   assert.match(result.summary, /RUSTY SOCIAL PULSE/);
   assert.match(result.summary, /1,234/u);
   assert.match(result.summary, /56,789/u);
+  assert.match(result.summary, /Identified new follower notifications: 2/u);
+  assert.match(result.summary, /Pending notifications loaded: 3/u);
+  assert.match(result.summary, /Unclassified notifications held: 1/u);
+  assert.match(result.summary, /Unclassified notification types: reaction/u);
+  assert.match(result.summary, /NOT AVAILABLE — two consecutive complete observations were not available/u);
+  assert.equal(result.aggregate.latestHeartbeatSummary.heartbeatId, HEARTBEAT_ID);
   assert.equal(result.query.exactHeartbeatId, HEARTBEAT_ID);
   assert.equal(result.query.queryWindowMs, 1_000);
 });
