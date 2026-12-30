@@ -756,17 +756,23 @@ export function createD1HeartbeatRuntime({
       );
       const resourceSnapshot = async (at) => {
         const result = {};
+        const hasBatchedReader = typeof repository.getBudgetSnapshots === 'function';
         let batched = null;
-        if (typeof repository.getBudgetSnapshots === 'function') {
+        if (hasBatchedReader) {
           try { batched = await repository.getBudgetSnapshots(at); }
           catch (error) {
             if (isD1DailyResourceLimitError(error)) throw error;
+            // Do not fan one failed day-wide aggregate out into one repeated
+            // day-wide scan per bucket. A failed combined read makes the
+            // snapshot unknown for this heartbeat; the report must not
+            // manufacture certainty by retrying the same ledger separately.
             batched = null;
           }
         }
         for (const bucket of Object.keys(limits)) {
-          if (batched?.[bucket]) {
-            result[bucket] = batched[bucket];
+          if (hasBatchedReader) {
+            result[bucket] = batched?.[bucket] ??
+              { status: 'unknown', used: null, remaining: null };
             continue;
           }
           try { result[bucket] = await repository.getBudgetSnapshot(bucket, at); }
