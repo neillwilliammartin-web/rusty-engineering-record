@@ -63,6 +63,39 @@ function compareCandidatesForCommunityDiversity(a, b, recentCommunityHistory) {
   return compareCandidates(a, b);
 }
 
+/**
+ * Apply the same eligibility, score and community-rotation rules to a bounded
+ * candidate page. The D1 cursor uses this helper so paging cannot drift from
+ * the normal Workflow selector's policy.
+ */
+export function rankDiscussionCandidates({
+  candidates = [],
+  nowMs,
+  maxCandidateAgeHours = DISCUSSION_MAX_AGE_HOURS,
+  recentCommunityHistory = [],
+  completedWorkUnitKeys = []
+} = {}) {
+  if (!Array.isArray(candidates) || !Number.isFinite(nowMs) ||
+      !Number.isFinite(maxCandidateAgeHours) || maxCandidateAgeHours <= 0 ||
+      !Array.isArray(recentCommunityHistory) || !Array.isArray(completedWorkUnitKeys)) {
+    throw new TypeError('discussion candidate ranking inputs are invalid');
+  }
+  const completed = new Set(completedWorkUnitKeys.filter(key => typeof key === 'string'));
+  return candidates
+    .filter(item => recordId(item, 'discussion-candidate') &&
+      item.kind === 'discussion-candidate' &&
+      !isDiscussionCandidateTemporarilySkipped(item, nowMs) &&
+      candidateWithinAgeWindow(item, nowMs, maxCandidateAgeHours) &&
+      (!item.nextAttemptAt || !Number.isFinite(Date.parse(item.nextAttemptAt)) ||
+        Date.parse(item.nextAttemptAt) <= nowMs))
+    .sort(compareCandidates)
+    .slice(0, 12)
+    .sort((a, b) => compareCandidatesForCommunityDiversity(a, b, recentCommunityHistory))
+    .filter(item => !completed.has(workUnitKey({
+      kind: 'discussion-candidate', recordId: item.id
+    })));
+}
+
 function selectDiscoveryWorkUnit({ heartbeatId, discoveryDue, discoverySources, discoveryScanId, completed }) {
   if (discoveryDue !== true) return null;
   if (typeof discoveryScanId !== 'string' || !discoveryScanId.trim() ||
@@ -128,18 +161,10 @@ export function selectNextResearchWorkUnit({
         !item.nextCheckAt || !Number.isFinite(Date.parse(item.nextCheckAt)) ||
         Date.parse(item.nextCheckAt) <= nowMs))
     .sort(compareDueConversations);
-  const eligibleCandidates = candidates
-    .filter(item => recordId(item, 'discussion-candidate') &&
-      item.kind === 'discussion-candidate' &&
-      !isDiscussionCandidateTemporarilySkipped(item, nowMs) &&
-      candidateWithinAgeWindow(item, nowMs, maxCandidateAgeHours) &&
-      (!item.nextAttemptAt || !Number.isFinite(Date.parse(item.nextAttemptAt)) ||
-        Date.parse(item.nextAttemptAt) <= nowMs))
-    .sort(compareCandidates);
-  const candidateShortlist = eligibleCandidates.slice(0, 12)
-    .sort((a, b) => compareCandidatesForCommunityDiversity(a, b, recentCommunityHistory));
-  const firstCandidate = candidateShortlist.find(item =>
-    !completed.has(workUnitKey({ kind: 'discussion-candidate', recordId: item.id })));
+  const candidateShortlist = rankDiscussionCandidates({
+    candidates, nowMs, maxCandidateAgeHours, recentCommunityHistory, completedWorkUnitKeys
+  });
+  const firstCandidate = candidateShortlist[0] ?? null;
   const firstConversation = eligibleConversations.find(item =>
     !completed.has(workUnitKey({ kind: 'conversation', recordId: item.id })));
 
