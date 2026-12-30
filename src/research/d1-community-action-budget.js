@@ -261,8 +261,17 @@ export function createD1CommunityActionBudgetRepository(db) {
           COALESCE(SUM(CASE WHEN status = 'settled' THEN amount ELSE 0 END), 0) AS used,
           COALESCE(SUM(CASE WHEN status = 'pending' THEN amount ELSE 0 END), 0) AS pending,
           COALESCE(SUM(CASE WHEN status = 'uncertain' THEN amount ELSE 0 END), 0) AS uncertain
-         FROM rusty_community_action_reservations WHERE day_utc = ? AND status IN ('settled', 'pending', 'uncertain') GROUP BY bucket`
-      ).bind(dayUtc).all();
+         FROM (
+           SELECT 'follow' AS bucket,amount,status
+           FROM rusty_community_action_reservations
+           WHERE day_utc=? AND bucket='follow' AND status IN ('settled','pending','uncertain')
+           UNION ALL
+           SELECT 'ordinary_comment' AS bucket,amount,status
+           FROM rusty_community_action_reservations
+           WHERE day_utc=? AND bucket='ordinary_comment' AND status IN ('settled','pending','uncertain')
+         ) AS active_reservations
+         GROUP BY bucket`
+      ).bind(dayUtc,dayUtc).all();
       const buckets = {};
       for (const bucket of Object.keys(COMMUNITY_ACTION_LIMITS)) {
         const row = (rows.results ?? []).find(item => item.bucket === bucket) ?? {};
