@@ -198,3 +198,26 @@ test('durable D1 step wrapper calls Cloudflare RPC methods without Function.bind
     status: 'complete'
   });
 });
+
+test('durable D1 step wrapper forwards other RPC receiver methods without binding', async () => {
+  const calls = [];
+  const rpcMethod = new Proxy(async function (...args) {
+    calls.push(args);
+    return 'forwarded';
+  }, {
+    get(target, property, receiver) {
+      if (property === 'bind') {
+        throw new TypeError('The RPC receiver does not implement the method "bind".');
+      }
+      return Reflect.get(target, property, receiver);
+    }
+  });
+  const step = {
+    async do(_name, callback) { return callback(); },
+    sleep: rpcMethod
+  };
+  const wrapped = createD1MeteredWorkflowStep(step, createD1UsageMeter(), createD1UsageMeter());
+
+  assert.equal(await wrapped.sleep('pause', 'duration'), 'forwarded');
+  assert.deepEqual(calls, [['pause', 'duration']]);
+});
