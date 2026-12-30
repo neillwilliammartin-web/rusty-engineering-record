@@ -81,6 +81,46 @@ const HEARTBEAT_OUTSTANDING_JOBS_READ_SQL = `SELECT payload_json FROM rusty_runt
 const HEARTBEAT_HELD_JOBS_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
         WHERE record_type='job' AND state='held'
         ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`;
+const HEARTBEAT_PENDING_PUBLIC_ACTION_SUBMISSIONS_READ_SQL = `WITH pending_candidates AS (
+          SELECT record_type,record_id,parent_id,payload_json,created_at,state
+          FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_pending_action_submissions
+          WHERE record_type='action_submission'
+            AND state IN ('prepared','started','receipt-saved')
+          ORDER BY created_at ASC,record_id ASC
+          LIMIT 2000
+        )
+        SELECT submission.payload_json AS submission_json,
+          intent.payload_json AS intent_json,
+          job.payload_json AS job_json,
+          outcome.payload_json AS outcome_json
+        FROM pending_candidates AS submission
+        JOIN rusty_runtime_records AS intent
+          ON intent.record_type='action_intent' AND intent.record_id=submission.record_id
+        JOIN rusty_runtime_records AS job
+          ON job.record_type='job' AND job.record_id=submission.parent_id
+        LEFT JOIN rusty_runtime_records AS outcome
+          ON outcome.record_type='action_outcome' AND outcome.record_id=submission.record_id
+        WHERE (
+
+            (job.state IN ('running','deferred') AND
+              (job.next_attempt_at IS NULL OR job.next_attempt_at<=?))
+            OR
+            (job.state IN ('completed','held','failed') AND
+              json_extract(outcome.payload_json,'$.resolution.state') IN ('visible','not-visible'))
+          )
+          AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','thread-participation')
+        ORDER BY COALESCE(CAST(json_extract(job.payload_json,'$.priority') AS INTEGER), 999) ASC,
+          submission.created_at ASC,submission.record_id ASC
+        LIMIT ?`;
+const HEARTBEAT_PUBLIC_ACTION_STATES_FOR_JOBS_READ_SQL = `SELECT intent.parent_id AS job_id,
+            intent.payload_json AS intent_payload_json,
+            outcome.payload_json AS outcome_payload_json
+          FROM rusty_runtime_records AS intent
+          LEFT JOIN rusty_runtime_records AS outcome
+            ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+          WHERE intent.record_type='action_intent'
+            AND intent.parent_id IN (SELECT value FROM json_each(?))
+          ORDER BY intent.created_at DESC,intent.record_id DESC`;
 const HEARTBEAT_JOB_CANDIDATE_WINDOW_SQL = `SELECT record_id FROM rusty_runtime_records
       INDEXED BY idx_rusty_runtime_jobs_priority_due
       WHERE record_type='job' LIMIT ?`;
@@ -255,6 +295,11 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
     { id: 'heartbeat-held-jobs-read', sql: HEARTBEAT_HELD_JOBS_READ_SQL,
       validateBindings: values => values.length === 1 && Number.isSafeInteger(values[0]) &&
         values[0] >= 1 && values[0] <= 2000 },
+    { id: 'heartbeat-pending-public-action-submissions-read', sql: HEARTBEAT_PENDING_PUBLIC_ACTION_SUBMISSIONS_READ_SQL,
+      validateBindings: values => values.length === 2 && validTimestamp(values[0]) &&
+        Number.isSafeInteger(values[1]) && values[1] >= 1 && values[1] <= 50 },
+    { id: 'heartbeat-public-action-states-for-jobs-read', sql: HEARTBEAT_PUBLIC_ACTION_STATES_FOR_JOBS_READ_SQL,
+      validateBindings: values => values.length === 1 && validRuntimeRecordIdArrayJson(values[0], 90) },
     { id: 'heartbeat-job-candidate-window-read', sql: HEARTBEAT_JOB_CANDIDATE_WINDOW_SQL,
       validateBindings: values => values.length === 1 && values[0] === 5001 },
     { id: 'heartbeat-stale-running-jobs-read', sql: HEARTBEAT_STALE_RUNNING_JOBS_READ_SQL,
@@ -1667,37 +1712,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async listPendingPublicActionSubmissions(limit = 9, at = now()) {
       const bounded = positive(limit, 'limit', 50);
       const timestamp = iso(at, 'now');
-      const rows = await all(`WITH pending_candidates AS (
-          SELECT record_type,record_id,parent_id,payload_json,created_at,state
-          FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_pending_action_submissions
-          WHERE record_type='action_submission'
-            AND state IN ('prepared','started','receipt-saved')
-          ORDER BY created_at ASC,record_id ASC
-          LIMIT 2000
-        )
-        SELECT submission.payload_json AS submission_json,
-          intent.payload_json AS intent_json,
-          job.payload_json AS job_json,
-          outcome.payload_json AS outcome_json
-        FROM pending_candidates AS submission
-        JOIN rusty_runtime_records AS intent
-          ON intent.record_type='action_intent' AND intent.record_id=submission.record_id
-        JOIN rusty_runtime_records AS job
-          ON job.record_type='job' AND job.record_id=submission.parent_id
-        LEFT JOIN rusty_runtime_records AS outcome
-          ON outcome.record_type='action_outcome' AND outcome.record_id=submission.record_id
-        WHERE (
-
-            (job.state IN ('running','deferred') AND
-              (job.next_attempt_at IS NULL OR job.next_attempt_at<=?))
-            OR
-            (job.state IN ('completed','held','failed') AND
-              json_extract(outcome.payload_json,'$.resolution.state') IN ('visible','not-visible'))
-          )
-          AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','thread-participation')
-        ORDER BY COALESCE(CAST(json_extract(job.payload_json,'$.priority') AS INTEGER), 999) ASC,
-          submission.created_at ASC,submission.record_id ASC
-        LIMIT ?`, timestamp, bounded);
+      const rows = await allAdmitted('heartbeat-pending-public-action-submissions-read', timestamp, bounded);
       return rows.map(row => ({
         submission: parse({ payload_json: row.submission_json }),
         intent: parse({ payload_json: row.intent_json })?.intent ?? null,
@@ -1726,16 +1741,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const states = [];
       for (let offset = 0; offset < ids.length; offset += 90) {
         const chunk = ids.slice(offset, offset + 90);
-        const placeholders = chunk.map(() => '?').join(',');
-        const rows = await all(`SELECT intent.parent_id AS job_id,
-            intent.payload_json AS intent_payload_json,
-            outcome.payload_json AS outcome_payload_json
-          FROM rusty_runtime_records AS intent
-          LEFT JOIN rusty_runtime_records AS outcome
-            ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
-          WHERE intent.record_type='action_intent'
-            AND intent.parent_id IN (${placeholders})
-          ORDER BY intent.created_at DESC,intent.record_id DESC`, ...chunk);
+        const rows = await allAdmitted('heartbeat-public-action-states-for-jobs-read', JSON.stringify(chunk));
         const seen = new Set();
         for (const row of rows) {
           if (seen.has(row.job_id)) continue;
