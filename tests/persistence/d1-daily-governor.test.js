@@ -619,3 +619,38 @@ test('D1 step guard uses the latest account-wide total and preserves the daily w
   assert.equal(decision.reason, 'd1-governor-step-read-budget-exhausted');
   assert.ok(decision.projectedRowsRead > D1_DAILY_GOVERNOR_LIMITS.workingRowsRead);
 });
+
+
+test('metered Workflow governor wrapper requires exact daily-governor SQL admission', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async all() { return { results: [], meta: { rows_read: 1, rows_written: 0 } }; }
+      };
+    }
+  };
+  const entries = createD1DailyGovernorQueryCatalogueEntries();
+  const catalogue = createD1QueryCatalogue(entries);
+  const sql = entries.find(entry => entry.id === 'daily-governor-read-latest-snapshot').sql;
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: catalogue
+  });
+
+  assert.throws(
+    () => metered.prepare(sql).bind('wrong', 'key'),
+    /d1-sql-bindings-not-admitted/u
+  );
+  assert.throws(
+    () => metered.prepare(sql + ' ').bind('d1_account_usage_snapshot', 'latest'),
+    /d1-sql-not-admitted/u
+  );
+  assert.equal(providerPrepareCalls, 0,
+    'invalid governor SQL and bindings must be rejected before provider prepare');
+
+  await metered.prepare(sql).bind('d1_account_usage_snapshot', 'latest').all();
+  assert.equal(providerPrepareCalls, 1,
+    'the exact fixed governor query should prepare once after admission');
+});
