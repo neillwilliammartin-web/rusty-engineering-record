@@ -164,7 +164,7 @@ export function formatSocialPulseSummary(result) {
   lines.push('LATEST HEARTBEAT NOTIFICATION SUMMARY');
   if (latest) {
     const display = value => Number.isSafeInteger(value) && value >= 0
-      ? String(value).replace(/\\B(?=(\\d{3})+(?!\\d))/gu, ',') : 'NOT SUPPLIED';
+      ? String(value) : 'NOT SUPPLIED';
     lines.push('- Heartbeat: ' + (latest.heartbeatId ?? 'not supplied') +
       ' at ' + (latest.observedAt ?? 'time not supplied'));
     lines.push('- Inbox status: ' + (latest.status ?? 'not supplied'));
