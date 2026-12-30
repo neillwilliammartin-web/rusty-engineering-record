@@ -1033,7 +1033,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
 });
 
 test('scheduled-post technical retries align to the next official heartbeat after a late Worker start', async () => {
-  const now = '2026-12-08T09:10:30.000Z';
+  const now = '2026-12-08T09:15:30.000Z';
   const aiCalls = [];
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
@@ -1078,7 +1078,7 @@ test('scheduled-post technical retries align to the next official heartbeat afte
   const saved = await runtime.repository.getJob(job.id);
   assert.equal(saved.state, 'deferred');
   assert.equal(saved.reason, 'ai-post-ai-provider-error');
-  assert.equal(saved.nextAttemptAt, '2026-12-08T09:40:00.000Z',
+  assert.equal(saved.nextAttemptAt, '2026-12-08T09:45:00.000Z',
     'a late :10 start must still target the next :40 wake, not :40:30 and the following hour');
   assert.equal(saved.payload.postDraftTechnicalRetryCount, 1);
   assert.equal(aiCalls.length, 1);
@@ -1572,7 +1572,7 @@ test('notification output-limit failure is terminal after one first-pass draft',
 
 test('first-run launch time survives heartbeats and a runtime restart so a missed 09:00 post is not discarded', async () => {
   const db = createD1();
-  let currentTime = '2026-12-09T00:10:00.000Z';
+  let currentTime = '2026-12-09T00:15:00.000Z';
   const clock = { now: () => currentTime };
   const aiCalls = [];
   const ai = { async run(model, input) {
@@ -1597,7 +1597,7 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
   const firstWake = await firstRuntime.runScheduledStep({ runId: 'live-first-wake-0010' });
   assert.equal(firstWake.heartbeatStatus, 'completed');
   const savedLaunch = await firstRuntime.repository.getOperationModeState();
-  assert.equal(savedLaunch.liveStartedAt, '2026-12-09T00:10:00.000Z');
+  assert.equal(savedLaunch.liveStartedAt, '2026-12-09T00:15:00.000Z');
   const postId = 'scheduled-post:2026-12-09:participation';
   const queued = await firstRuntime.repository.getJob(postId);
   assert.equal(queued.state, 'queued');
@@ -1605,7 +1605,7 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
 
   // A fresh runtime instance uses the same persisted D1 state, just like a
   // stateless Worker starting on the next natural Cron wake.
-  currentTime = '2026-12-09T09:10:00.000Z';
+  currentTime = '2026-12-09T09:15:00.000Z';
   const restartedRuntime = createTestRuntime(env({ DB: db, AI: ai, RUSTY_PUBLIC_ACTIONS_ENABLED: 'true', RUSTY_AI_WRITING_ENABLED: 'true' }), {
     clock, fetchImpl: async () => { throw new Error('offline replay must not reach Moltbook'); },
     ...offlinePorts
@@ -1630,7 +1630,7 @@ test('first-run launch time survives heartbeats and a runtime restart so a misse
   assert.match(postPrompt, /writingFeedbackRules/u);
   assert.equal((await restartedRuntime.repository.getAiUsageReport(clock.now())).measured, 23);
   const finalMode = await restartedRuntime.repository.getOperationModeState();
-  assert.equal(finalMode.liveStartedAt, '2026-12-09T00:10:00.000Z');
+  assert.equal(finalMode.liveStartedAt, '2026-12-09T00:15:00.000Z');
 });
 
 
@@ -1644,12 +1644,12 @@ test('isolated no-network mode blocks every runtime outbound reader before fetch
       injectedFetchCalls += 1;
       throw new Error('the injected network must never be reached');
     },
-    clock: { now: () => '2026-12-09T00:10:00.000Z' }
+    clock: { now: () => '2026-12-09T00:15:00.000Z' }
   });
 
   const profile = await runtime.ports.platform.checkPublicProfile();
   const inbox = await runtime.ports.notifications.sync();
-  const research = await runtime.ports.research.runCycle({ now: '2026-12-09T00:10:00.000Z' });
+  const research = await runtime.ports.research.runCycle({ now: '2026-12-09T00:15:00.000Z' });
 
   assert.equal(runtime.publicWritesEnabled, false);
   assert.equal(runtime.networkGuard.enabled, true);
