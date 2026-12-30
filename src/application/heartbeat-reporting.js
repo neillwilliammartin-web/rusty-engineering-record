@@ -237,9 +237,10 @@ function countHeldItems(events, status) {
       (key !== null && visibleActionKeys.has(key));
     const kind = details.actionKind ?? details.jobKind;
     const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation'].includes(kind);
-    const visibleButUnverified = publiclyVisible && badgeRequired &&
-      !hasCompleteRenderedPublicProof(details, kind);
-    const isHeld = visibleButUnverified || (!publiclyVisible && (
+    const missingRequiredBadge = badgeRequired &&
+      !hasCompleteRenderedPublicProof(details, kind) &&
+      (publiclyVisible || details.attempted === true || details.readbackOnlyRecovery === true);
+    const isHeld = missingRequiredBadge || (!publiclyVisible && (
       ['public-action-held', 'public-action-readback-updated', 'work-item-held'].includes(event.type) ||
       details.held === true ||
       details.status === 'held' ||
@@ -668,8 +669,7 @@ function buildScheduledWakeSummaries(events) {
       evidence.confirmed ||= confirmed(event);
       evidence.requiresVerification ||= requiresPublicVerification(event);
       evidence.verificationConfirmed ||= verificationConfirmed(event);
-      evidence.held ||= ['public-action-held', 'public-action-readback-updated'].includes(event.type) &&
-        !publicVisible(event);
+      evidence.held ||= requiresPublicVerification(event) && !verificationConfirmed(event);
       wake.publicActionEvidence.set(actionKey, evidence);
     }
     if ((event.type === 'error-detected' || event.details?.error === true) &&
@@ -1726,8 +1726,9 @@ export function buildHeartbeatReport({
       resolution: cleanLine(resolutionState(event))
     }));
   const heldPublicActions = [...new Map(actionEvents
-    .filter(event => ['public-action-held', 'public-action-readback-updated'].includes(event.type) &&
-      (!isPubliclyVisibleAction(event) ||
+    .filter(event => isPublicActionEvent(event) &&
+      ((!isPubliclyVisibleAction(event) &&
+        ['public-action-held', 'public-action-readback-updated'].includes(event.type)) ||
         (requiresPublicVerification(event) && !verificationConfirmed(event))))
     .map(event => [publicActionKey(event) ?? 'event:' + String(event.id), event])).values()]
     .map(event => ({
