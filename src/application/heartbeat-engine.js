@@ -1516,9 +1516,9 @@ export async function submitPublicActionWorkUnit({
 
 /**
  * Perform one GET-only public readback for a previously submitted intent.
- * Rendered badge details are optional challenge metadata; exact public
- * listing/card evidence determines publication. This never submits or retries
- * the public action and is safe to checkpoint independently.
+ * Exact public listing/card evidence establishes visibility; the rendered
+ * green Verified badge is additionally required before confirmation. This
+ * never submits or retries the public action and is safe to checkpoint independently.
  */
 export async function readPublicActionWorkUnit({
   platform,
@@ -3893,9 +3893,13 @@ export async function runHeartbeat(input, ports) {
     // The durable submission marker is terminal for this intent. A safe retry
     // needs a fresh intent/idempotency key; never defer and replay this marker.
     state = 'held';
+  } else if (resolution.state === 'uncertain' && publicReadback === 'visible-unverified') {
+    // Visibility is confirmed but the green badge is absent. Quarantine the
+    // action permanently; do not queue another submission or automatic retry.
+    state = 'held';
   } else if (resolution.state === 'uncertain') {
-    // A readback outage or ambiguous transport must never hold up fresh comments.
-    // Defer this one idempotent action to GET-only reconciliation; never resend it.
+    // A readback outage or ambiguous transport may be checked again by GET only.
+    // Defer this one idempotent action; never resend it.
     state = 'deferred';
     nextAttemptAt = new Date(nowMs + PUBLIC_READBACK_RECOVERY_INTERVAL_MS).toISOString();
   }
