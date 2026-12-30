@@ -172,7 +172,7 @@ test('a :45 normal slot closes the prior heartbeat and starts its own bounded pr
   assert.equal(seen.workProfile, 'b');
   assert.equal(seen.requireCommentPerHeartbeat, undefined);
   assert.equal(seen.commentConfirmedThisWake, undefined);
-  assert.equal(seen.logicalHeartbeatId, 'rusty-online-20261207151500000');
+  assert.equal(seen.logicalHeartbeatId, 'rusty-online-20261207154500000');
   assert.deepEqual(store.state.pendingNormalSlots, []);
   const closedReport = store.reports.find(report => report.heartbeatId === oldHeartbeat.id);
   assert.equal(closedReport.status, 'completed-with-holds');
