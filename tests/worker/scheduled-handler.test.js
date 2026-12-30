@@ -1269,6 +1269,22 @@ test('scheduled batch telemetry drops unallow-listed source frames', async () =>
 
 test('workflow launch carries the measured D1 preflight usage into the durable payload', async () => {
   let created = null;
+  const reservation = {
+    version: 1,
+    heartbeatId: 'rusty-online-20261209091500000',
+    dayUtc: '2026-12-09',
+    slotIndex: 18,
+    reservedRowsRead: 2_000_000,
+    reservedRowsWritten: 20_000,
+    estimatedRowsRead: 1000,
+    estimatedRowsWritten: 10,
+    remainingSlots: 30,
+    crossMidnight: false,
+    snapshotRetrievedAt: '2026-12-09T09:00:00.000Z',
+    snapshotWindowTo: '2026-12-09T09:00:00.000Z',
+    status: 'pending',
+    createdAt: '2026-12-09T09:15:00.000Z'
+  };
   const handler = createScheduledHandler({
     createRuntime: async () => { throw new Error('Workflow mode must not construct the legacy runtime'); },
     preflight: async ({ d1UsageMeter }) => {
@@ -1277,7 +1293,7 @@ test('workflow launch carries the measured D1 preflight usage into the durable p
         results: [],
         meta: { rows_read: 7, rows_written: 1 }
       });
-      return null;
+      return { d1Reservation: reservation };
     },
     logger: null
   });
@@ -1290,6 +1306,7 @@ test('workflow launch carries the measured D1 preflight usage into the durable p
     }
   });
 
+  assert.deepEqual(created.params.preflightD1Reservation, reservation);
   assert.deepEqual(created.params.preflightD1Usage, {
     version: 1,
     rowsRead: 7,
