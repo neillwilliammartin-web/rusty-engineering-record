@@ -1,4 +1,5 @@
 import { createD1CommunityActionBudgetRepository } from '../research/d1-community-action-budget.js';
+import { createD1ResearchQueryCatalogueEntries } from '../research/d1-research-repository.js';
 import { createPublicActionSubmissionReceipt } from '../domain/public-action-submission.js';
 import { REPOSITORY_METHODS, assertRepositoryContract } from '../ports/repository.js';
 import { isD1DailyResourceLimitError } from './d1-resource-errors.js';
@@ -244,7 +245,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   };
   const all = async (sql, ...values) => (await db.prepare(sql).bind(...values).all()).results ?? [];
   const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
-  const localQueryCatalogue = createD1HeartbeatReservationQueryCatalogue();
+  const localQueryCatalogue = createD1HeartbeatReservationQueryCatalogue(createD1ResearchQueryCatalogueEntries());
   const allAdmitted = async (queryId, ...values) => {
     const statement = typeof db.prepareAdmitted === 'function'
       ? db.prepareAdmitted(queryId, ...values)
@@ -506,7 +507,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
 
   async function getResearchRecord(id) {
     const recordId = text(id, 'researchRecordId');
-    const row = await firstBounded('SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1', recordId);
+    const row = await firstAdmitted('research-record-by-id-read', recordId);
     return clone(parse(row));
   }
 
