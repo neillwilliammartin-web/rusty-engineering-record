@@ -55,3 +55,12 @@ Therefore the 30,000/500 initialization bound, 15,000/250 work-unit bound and 9,
 **Release blocker:** do not describe the candidate's per-step reservation as hard pre-execution enforcement. Either prove and enforce a conservative maximum for every SQL operation/callback before execution (using audited query shapes, indexes, cardinality/scan bounds and fail-closed unknown handling), or redesign the work so each admitted unit has a genuinely bounded maximum cost. A post-query meter and a pre-callback reservation alone are insufficient. Tests must include one query whose actual scan cost exceeds the remaining reservation and prove it cannot be admitted, without issuing live D1 work.
 
 This is independent of the reporting-watermark and scheduled-poller synchronization blockers. No live D1 query, Cloudflare API call, Worker action, public Moltbook action or production change was performed.
+
+
+## 2026-12-30T04:46:00Z UTC — exact-head adaptive Cron CPU comparison still used 11 ms
+
+A fresh exact-head fast-feedback run (`52680978464`, job `163034789544`) failed because the adaptive Cron recovery path compared measured CPU against `11_000` microseconds even though the owner-approved acceptance limit and diagnostic require strictly below 10 ms. The current constants were already 10 ms, so the discrepancy was in the comparison itself, not merely stale test expectations. The same run also exposed a stale unit test that still expected the old 11 ms constants.
+
+**Candidate-only correction planned:** change the adaptive Cron comparison to `< 10_000` microseconds and align the stale unit-test assertions with the existing 10 ms constants. Exactly 10,000 microseconds must fail. Re-run affected tests and exact-head CI after the correction. This is a release-safety fix; do not relax the acceptance threshold.
+
+No production Worker, D1 database, Cloudflare setting, scheduled workflow, heartbeat or public Moltbook activity was changed or triggered.
