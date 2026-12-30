@@ -34,3 +34,20 @@ A scan of all 91 JavaScript source files found native `.first()` use remaining o
 - Build/reproducibility/isolated runtime checks: pending.
 - No production D1 calls, migration, Worker deployment, heartbeat, or public Moltbook action was performed.
 - PR #1611 remains draft and unmerged.
+
+## Final exact-head verification
+
+**Recorded:** 2026-12-30T13:30:18.385Z UTC  
+**Exact head:** `8ae7d4911d27b243b882a9999bff33a53d41b571`
+
+- Source CI `52759957937`: PASS. Full offline suite **2,700 passed, 0 failed**; targeted research/editorial regressions **192/192**; release-validator fixtures **11/11**.
+- Exact-commit offline proof generation: PASS.
+- Production build dry-run: PASS.
+- Repeat build reproducibility: PASS.
+- Deployable archive and exact prebuilt candidate dry-run: PASS.
+- Isolated build and isolated D1/KV runtime dry-run: PASS.
+- First-pass writing regression `52759957934`: PASS.
+- Independent Cron wake watchdog `52759957912`: PASS.
+- Fast PR feedback `52759957872`: PASS.
+- Offline CPU profile `52759957911`: PASS. It remains local Node diagnostic evidence, not Cloudflare Worker CPU evidence.
+- The source and test changes in this record are verified on the exact head above. No production D1 call, migration, Worker deployment, heartbeat, or public Moltbook action was performed. PR #1611 remains draft and unmerged.
