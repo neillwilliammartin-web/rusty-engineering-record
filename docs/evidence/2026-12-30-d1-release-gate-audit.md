@@ -23,7 +23,7 @@
 - The only production insertion path found in the community repository is a single conditional INSERT that admits a row only while the corresponding active-status SUM remains within the cap. The insert is atomic; pending, uncertain and settled rows all consume the cap; released rows do not.
 - `getCommunityActionBudgetSnapshot` aggregates only active statuses and the day/bucket/status index `idx_rusty_community_budget_day_bucket_status` supports that filter. Its candidate set is therefore bounded by the enforced 3+50 active reservations, assuming no alternate writer bypasses the repository.
 - Shared comment aggregates expand `rusty_usage_reservations.chain_json`. The durable usage reservation counter caps that table at 1,000 new rows/day and counts released rows too. Each accepted chain is separately limited to three entries. Thus normal in-version shared aggregate expansion is bounded by 3,000 JSON entries, plus at most 53 active community rows. The initial counter backfill uses a 1,001-row sentinel and fails closed for further reservations if pre-existing history is already above the cap.
-- The candidate has index-plan tests for community reservation/snapshot paths and tests for the monotonic usage counter. However, the shared snapshot/aggregate SQL still lacks an explicit MAX+1 overflow guard at its own query boundary. Existing over-cap legacy history could therefore make a read-only aggregate scan more than the intended 1,000 usage rows. Treat this as an outstanding query-bound proof/test requirement until the read itself fails closed on overflow.
+- The candidate now runs an indexed 1,001-row sentinel before each daily usage aggregate in the heartbeat repository and fails before the aggregate SQL when legacy history exceeds 1,000. The ordinary-comment reservation repository now runs the same sentinel before its shared `json_each(chain_json)` admission/fallback aggregate. This covers the identified read-only and write-admission aggregate paths; exact-head tests must still prove the guard runs first and that the index is used.
 
 ## Remaining D1 release gates
 
@@ -33,9 +33,9 @@
 
 A release-grade guard must sit at the actual D1 method boundary, cover every statement and batch/session path, reject unknown SQL before invoking the raw D1 method, and have fake-D1 tests proving denied queries make zero raw calls.
 
-### Legacy aggregate overflow — OPEN
+### Legacy aggregate overflow — candidate fix added; exact-head validation pending
 
-The 1,000/day usage-reservation counter bounds normal new writes, but aggregate readers do not independently use MAX+1 overflow sentinels. They must fail closed if pre-existing/current-day rows exceed the proved bound. Preserve active-status index use and the existing per-chain maximum of three.
+The 1,000/day usage-reservation counter bounds new writes. The heartbeat repository now checks an indexed MAX+1 day window before its daily aggregate readers; the ordinary-comment community reservation repository performs the same check before expanding shared usage JSON. Each guard fails closed on the 1,001st row. Preserve the active community status filters and three-entry maximum chain. Do not mark this gate closed until exact-head source CI and the new community overflow regression pass.
 
 ### Account-wide usage completeness — OPEN
 
@@ -99,3 +99,16 @@ The current branch contains the missing daily usage-ledger overflow guard. The h
 - The SQL pre-execution allowlist/cost guard is still absent. The D1 meter continues to record actual row counts after D1 operations complete.
 - The active-only community index is a separate migration prerequisite and has not been applied as part of this Worker candidate.
 - PR #1611 remains draft. Exact-head workflow runs/statuses have not yet appeared for the latest commit; no passing CI is claimed.
+
+## Community reservation shared-ledger guard — 2026-12-30T05:43:47Z UTC
+
+A source review found that the heartbeat repository's new day-ledger sentinel did not cover the separate `src/research/d1-community-action-budget.js` writer. Its ordinary-comment admission INSERT and fallback read still expanded same-day usage reservations through `json_each(chain_json)` without checking the 1,000-row ceiling first.
+
+Candidate-only correction:
+- Added the same indexed `LIMIT 1001` day-window preflight before new ordinary-comment reservation admission.
+- Fail closed with `daily-usage-reservation-history-overflow` when the sentinel row exists.
+- Cache the successful day check within the repository instance; the monotonic shared reservation counter prevents the day from exceeding 1,000 after that check.
+- Added an SQLite regression with 1,001 released legacy usage rows. It asserts the community INSERT/shared aggregate is never reached and only the indexed sentinel query runs.
+- Source commit: `6b0a41e866c3ffbe12e64975639f3fb50c93a0d2`; test commit: `f637516b608002a63fa130abef08aa4535f13310`.
+
+This closes the previously identified ordinary-comment shared-usage overflow path at source level, pending exact-head CI. It does not implement the separate universal per-SQL pre-execution cost guard and does not solve Cloudflare Insights completeness.
