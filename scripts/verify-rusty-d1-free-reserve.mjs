@@ -953,6 +953,22 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
   }),
 
+  // Exact first natural heartbeat failure after the Phase 1 metering release.
+  // Keep this identity-specific; PR #1594 fixes the Workflow RPC forwarding path and
+  // must still pass all release gates plus the next natural-heartbeat acceptance check.
+  Object.freeze({
+    id: 'rusty-online-20261230001500000',
+    versionId: '5e7d55d4-aac9-4cc3-be39-485006ffea09',
+    scheduledAt: '2026-12-30T00:15:00.000Z',
+    workProfile: 'a',
+    startedAt: '2026-12-30T00:15:49.275Z',
+    endedAt: '2026-12-30T00:15:50.362Z',
+    errorName: 'TypeError',
+    errorMessage: 'The RPC receiver does not implement the method "bind".',
+    stepCount: 1,
+    resolution: 'Exact first post-release natural-heartbeat regression on the Phase 1 metering release. Hotfix PR #1594 removes Function.bind from Workflow RPC method forwarding and adds regression coverage; this exact historical record is retained only so the repaired candidate can pass the existing fail-closed inventory check. Next natural heartbeat must confirm the repair.'
+  }),
+
 ]);
 
 export function verifyHistoricalWorkflowInstance(instance, expected, until) {
