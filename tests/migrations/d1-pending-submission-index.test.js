@@ -31,7 +31,7 @@ test('migration 0011 makes pending public-action candidates use an ordered parti
   const plan = db.prepare(`EXPLAIN QUERY PLAN
     WITH pending_candidates AS (
       SELECT record_type,record_id,parent_id,payload_json,created_at,state
-      FROM rusty_runtime_records
+      FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_pending_action_submissions
       WHERE record_type='action_submission'
         AND state IN ('prepared','started','receipt-saved')
       ORDER BY created_at ASC,record_id ASC
@@ -48,5 +48,7 @@ test('migration 0011 makes pending public-action candidates use an ordered parti
     ORDER BY submission.created_at ASC,submission.record_id ASC
     LIMIT 9`).all();
   assert.ok(plan.some(row => String(row.detail).includes('idx_rusty_runtime_pending_action_submissions')));
+  assert.equal(plan.filter(row => String(row.detail).includes('USE TEMP B-TREE FOR ORDER BY')).length, 1,
+    'only the bounded outer job-priority sort should remain; the pending CTE must not sort the full pending history');
   db.close();
 });
