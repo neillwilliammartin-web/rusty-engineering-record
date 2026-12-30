@@ -57,7 +57,7 @@ test('all returned usage rows are counted, including deleted or no-longer-listed
 
 test('a required Rusty database absent from the account database list fails closed', () => {
   assert.throws(() => evaluateD1FreeReserve({
-    databaseList: { ...databaseList, result: databaseList.result.slice(1), result_info: { total_count: 2 } },
+    databaseList: { ...databaseList, result: databaseList.result.slice(1), result_info: { total_count: databaseList.result.length - 1 } },
     usage: usage([]), since, until
   }), /does not contain required Rusty database/);
 });
