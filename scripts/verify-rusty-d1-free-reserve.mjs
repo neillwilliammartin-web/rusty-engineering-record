@@ -2550,7 +2550,17 @@ export async function runCloudflareFreeReserveCheck({
           );
         }
         const verifiedActiveInstances = Object.values(activeByStatus).flat();
-        const currentDayActiveInstances = (currentWorkflowInstancesResponse?.result ?? [])
+        // The initial current-day list was fetched before the status-filtered
+        // lists. A natural Cron can start or finish between those separate GETs.
+        // Take a fresh current-day snapshot after the status lists so the
+        // identity comparison is made against the latest available view.
+        const reconciledCurrentDayInstancesResponse = await requestCloudflareJson(fetchImpl,
+          CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
+            '/workflows/' + encodeURIComponent(EXPECTED_WORKFLOW_NAME) + '/instances?per_page=100' +
+            '&date_start=' + encodeURIComponent(since) + '&date_end=' + encodeURIComponent(until),
+          { method: 'GET', headers },
+          'reconciled current-day Workflow instances after active-status lists');
+        const currentDayActiveInstances = (reconciledCurrentDayInstancesResponse?.result ?? [])
           .filter(instance => ['queued', 'running', 'waiting'].includes(instance?.status));
         const sameInstances = verifiedActiveInstances.length === currentDayActiveInstances.length &&
           verifiedActiveInstances.every(instance => currentDayActiveInstances.some(current =>
@@ -2580,8 +2590,8 @@ export async function runCloudflareFreeReserveCheck({
               : workflow
           )
         };
-        return evaluateSnapshot(reconciledWorkflowResponse, currentWorkflowInstancesResponse, {
-          source: 'complete-status-filtered-instance-lists',
+        return evaluateSnapshot(reconciledWorkflowResponse, reconciledCurrentDayInstancesResponse, {
+          source: 'complete-status-filtered-instance-lists-after-current-day-refresh',
           aggregateReportedCounts: reportedCounts,
           verifiedCounts
         });
