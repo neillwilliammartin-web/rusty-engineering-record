@@ -63,7 +63,10 @@ function fakeD1() {
           async first() {
             if (sql.startsWith('SELECT *')) return rows.get(values[0]) ?? null;
             if (sql.startsWith('INSERT INTO rusty_community_action_reservations')) {
-              const [key, dayUtc, bucket, actionType, createdAt, updatedAt, checkDay, checkBucket, limit, checkKey, sharedBucket, sharedDay, communityDay, sharedLimit] = values;
+              const [key, dayUtc, bucket, actionType, createdAt, updatedAt,
+                checkDay, checkBucket, _checkDay2, _checkBucket2, _checkDay3, _checkBucket3,
+                limit, checkKey, sharedBucket, sharedUsageDay, communityDay, _communityDay2,
+                _communityDay3, sharedLimit] = values;
               const sharedWouldOverflow = sharedBucket === 'ordinary_comment' && sharedCommitted + committed(communityDay, 'ordinary_comment') + 1 > sharedLimit;
               if (rows.has(checkKey) || committed(checkDay, checkBucket) + 1 > limit || sharedWouldOverflow) return null;
               const row = { idempotency_key: key, day_utc: dayUtc, bucket, action_type: actionType, amount: 1, status: 'pending', created_at: createdAt, updated_at: updatedAt, settled_at: null };
@@ -101,7 +104,10 @@ function fakeD1() {
               return { results: row ? [row] : [], meta: { rows_read: row ? 1 : 0, rows_written: 0 } };
             }
             if (sql.startsWith('INSERT INTO rusty_community_action_reservations')) {
-              const [key, dayUtc, bucket, actionType, createdAt, updatedAt, checkDay, checkBucket, limit, checkKey, sharedBucket, sharedDay, communityDay, sharedLimit] = values;
+              const [key, dayUtc, bucket, actionType, createdAt, updatedAt,
+                checkDay, checkBucket, _checkDay2, _checkBucket2, _checkDay3, _checkBucket3,
+                limit, checkKey, sharedBucket, sharedUsageDay, communityDay, _communityDay2,
+                _communityDay3, sharedLimit] = values;
               const sharedWouldOverflow = sharedBucket === 'ordinary_comment' &&
                 sharedCommitted + committed(communityDay, 'ordinary_comment') + 1 > sharedLimit;
               if (rows.has(checkKey) || committed(checkDay, checkBucket) + 1 > limit || sharedWouldOverflow) {
@@ -336,8 +342,13 @@ test('community budget snapshot and reservation use existing composite indexes o
   const activeBucketIndexSeeks = snapshotPlan.match(
     /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \(day_utc=\? AND bucket=\? AND status=\?\)/gu
   ) ?? [];
-  assert.equal(activeBucketIndexSeeks.length, 2,
-    'both bucket branches must constrain day, bucket and active status so released history is not scanned');
+  assert.equal(activeBucketIndexSeeks.length, 6,
+    'all six bucket/status branches must seek by day, bucket and exact active status');
+  const insertBucketIndexSeeks = insertPlan.match(
+    /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \(day_utc=\? AND bucket=\? AND status=\?\)/gu
+  ) ?? [];
+  assert.equal(insertBucketIndexSeeks.length, 6,
+    'both conditional reservation aggregates must seek by day, bucket and exact active status');
   assert.doesNotMatch(insertPlan, /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
   assert.doesNotMatch(snapshotPlan, /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
 
