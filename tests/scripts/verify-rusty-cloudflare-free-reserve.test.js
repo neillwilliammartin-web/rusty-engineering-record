@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { getCloudflareAccountAnalyticsToken, withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
+import { getCloudflareAccountAnalyticsToken, getCpuAcceptanceMode, withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
 import { readWorkflowStepCpu } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
 import {
   evaluateCloudflareFreeReserve,
@@ -20,6 +20,16 @@ const releaseReserveHelperSource = readFileSync(
 const releaseReserveCliSource = readFileSync(
   new URL('../../scripts/verify-rusty-cloudflare-free-reserve.mjs', import.meta.url), 'utf8'
 );
+
+test('CPU acceptance mode defaults to strict and permits explicit observe-only preflight', () => {
+  assert.equal(getCpuAcceptanceMode({}), 'strict');
+  assert.equal(getCpuAcceptanceMode({ RUSTY_CPU_ACCEPTANCE_MODE: 'strict' }), 'strict');
+  assert.equal(getCpuAcceptanceMode({ RUSTY_CPU_ACCEPTANCE_MODE: 'observe' }), 'observe');
+  assert.throws(
+    () => getCpuAcceptanceMode({ RUSTY_CPU_ACCEPTANCE_MODE: 'skip' }),
+    /RUSTY_CPU_ACCEPTANCE_MODE must be strict or observe/u
+  );
+});
 
 test('release reserve diagnostics stay off machine-readable JSON stdout', () => {
   assert.equal(releaseReserveHelperSource.includes('console.info('), false,
@@ -1056,6 +1066,29 @@ test('fails closed when an active Workflow omits its creation timestamp', () => 
     workflowResponse: activeRustyWorkflow({ created_on: undefined }),
     workflowInstancesResponse: workflowInstancesResponse([])
   }), /no valid creation timestamp/);
+});
+
+test('observe-only release preflight records over-target Cron and per-step CPU without blocking repair-forward deployment', () => {
+  const result = evaluate({
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({
+      cpuSamples: Array.from({ length: 96 }, () => 650_000),
+      workflowCpuRequestsPerGroup: 45,
+      workflowCpuEventType: 'worker_rpc',
+      stepCpuMs: 10
+    }),
+    enforceCpuAcceptance: false
+  });
+
+  assert.equal(result.scheduledCpuEvidenceStatus, 'measured');
+  assert.equal(result.scheduledCpuP95Ms, 650);
+  assert.equal(result.scheduledCpuMaxMs, 650);
+  assert.equal(result.scheduledCpuTargetMet, false);
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'complete-unsampled-step-success');
+  assert.equal(result.workflowStepCpuP95Ms, 10);
+  assert.equal(result.workflowStepCpuMaxMs, 10);
+  assert.equal(result.workflowStepCpuTargetMet, false);
 });
 
 test('accepts an active Workflow when scheduled launcher CPU p95 and max remain below the 10 ms ceiling', () => {
