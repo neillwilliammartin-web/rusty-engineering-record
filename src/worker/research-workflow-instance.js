@@ -2311,12 +2311,33 @@ export async function runResearchWorkflowInstance(input = {}) {
   if (payload.preflightD1Usage) heartbeatUsageMeter.addSnapshot(payload.preflightD1Usage);
   else heartbeatUsageMeter.recordUnknown();
   const beforeStep = payload.preflightD1Reservation
-    ? ({ stepName }) => {
+    ? async ({ stepName, stepMeter, aggregateMeter }) => {
+        if (!input.env?.DB) {
+          throw new D1DailyGovernorError(
+            'd1-governor-usage-unknown',
+            'Rusty cannot refresh account-wide D1 usage before this Workflow step.'
+          );
+        }
+        const latestSnapshot = await createD1DailyGovernor(
+          createMeteredD1Database(input.env.DB, stepMeter)
+        ).readLatestSnapshot({ reservation: payload.preflightD1Reservation });
+        const aggregateUsage = aggregateMeter.snapshot();
+        const guardUsage = stepMeter.snapshot();
+        const usageSnapshot = {
+          status: aggregateUsage.status === 'complete' && guardUsage.status === 'complete'
+            ? 'complete' : 'unknown',
+          rowsRead: aggregateUsage.rowsRead + guardUsage.rowsRead,
+          rowsWritten: aggregateUsage.rowsWritten + guardUsage.rowsWritten,
+          queryCount: aggregateUsage.queryCount + guardUsage.queryCount,
+          unknownMetadataCount: aggregateUsage.unknownMetadataCount + guardUsage.unknownMetadataCount
+        };
         const decision = evaluateD1StepBudget({
           reservation: payload.preflightD1Reservation,
-          usageSnapshot: heartbeatUsageMeter.snapshot(),
+          usageSnapshot,
           preflightUsage: payload.preflightD1Usage,
-          stepClass: d1StepClassForName(stepName)
+          stepClass: d1StepClassForName(stepName),
+          latestAccountWideRowsRead: latestSnapshot.accountWideRowsRead,
+          latestAccountWideRowsWritten: latestSnapshot.accountWideRowsWritten
         });
         if (!decision.allowed) {
           throw new D1DailyGovernorError(
