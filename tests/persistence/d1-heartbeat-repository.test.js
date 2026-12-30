@@ -3703,22 +3703,43 @@ test('notification page and post cursors commit as one durable checkpoint across
 });
 
 
-test('bulk public action state lookup joins saved intents and outcomes for the requested jobs', async () => {
-  const { repository } = fixture();
+test('bulk public action state lookup returns only the latest indexed intent and outcome per job', async () => {
+  const { repository, db, setNow } = fixture();
+  const queries = captureQueries(db);
   const owner = job('bulk-public-state-owner', 'ordinary-comment', 2);
   await repository.saveJob(owner);
-  const intent = createPublicActionIntent({
-    id: owner.id,
-    idempotencyKey: owner.idempotencyKey,
+
+  setNow('2026-12-07T12:00:00.000Z');
+  const olderIntent = createPublicActionIntent({
+    id: owner.id + ':attempt-1',
+    idempotencyKey: owner.idempotencyKey + ':attempt-1',
     kind: 'ordinary-comment',
     sourceId: 'bulk-public-state-thread',
     payload: owner.payload,
     createdAt: '2026-12-07T12:00:00.000Z'
   });
-  await repository.savePublicActionIntent(intent, owner.id, 1);
+  await repository.savePublicActionIntent(olderIntent, owner.id, 1);
   await repository.recordOutcome({
-    actionId: intent.id,
-    idempotencyKey: intent.idempotencyKey,
+    actionId: olderIntent.id,
+    idempotencyKey: olderIntent.idempotencyKey,
+    transportOutcome: 'timeout',
+    publicReadback: 'not-visible',
+    resolution: { state: 'not-visible', retryable: true, reason: 'first-attempt-not-visible' }
+  });
+
+  setNow('2026-12-07T12:01:00.000Z');
+  const latestIntent = createPublicActionIntent({
+    id: owner.id + ':attempt-2',
+    idempotencyKey: owner.idempotencyKey + ':attempt-2',
+    kind: 'ordinary-comment',
+    sourceId: 'bulk-public-state-thread',
+    payload: owner.payload,
+    createdAt: '2026-12-07T12:01:00.000Z'
+  });
+  await repository.savePublicActionIntent(latestIntent, owner.id, 2);
+  await repository.recordOutcome({
+    actionId: latestIntent.id,
+    idempotencyKey: latestIntent.idempotencyKey,
     transportOutcome: 'timeout',
     publicReadback: 'unavailable',
     resolution: { state: 'uncertain', retryable: false, reason: 'readback-pending' }
@@ -3727,10 +3748,17 @@ test('bulk public action state lookup joins saved intents and outcomes for the r
   const states = await repository.listPublicActionStatesForJobs([owner.id, 'job-without-intent']);
   assert.equal(states.length, 1);
   assert.equal(states[0].jobId, owner.id);
-  assert.deepEqual(states[0].intent, intent);
+  assert.deepEqual(states[0].intent, latestIntent);
   assert.equal(states[0].outcome.transportOutcome, 'timeout');
   assert.equal(states[0].outcome.resolution.state, 'uncertain');
   assert.equal(Object.hasOwn(states[0].outcome, '_history'), false);
+
+  const query = queries.find(item => item.sql.includes('idx_rusty_runtime_action_parent_created'));
+  assert.ok(query, 'public action state lookup must use the parent/created index');
+  assert.deepEqual(JSON.parse(query.values[0]), [owner.id, 'job-without-intent']);
+  const plan = explainPlan(db.database, query);
+  assert.match(plan, /idx_rusty_runtime_action_parent_created/u);
+  assert.doesNotMatch(plan, /SCAN candidate/u);
 });
 
 test('pending usage reservation can be recovered by exact job, bucket and UTC day', async () => {
