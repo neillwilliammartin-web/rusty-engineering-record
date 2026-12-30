@@ -24,3 +24,15 @@ Restore the Worker Cron and logical heartbeat slots to `:15/:45`; keep the separ
 ## Safety
 
 This is a source/config correction inside the draft PR only. No production Cron setting or scheduled workflow was changed.
+
+
+## Post-change evidence — 2026-12-30T05:38:53Z UTC
+
+- Restored `OFFICIAL_CRON` and logical slot validation/profile mapping to :15/:45.
+- Restored `wrangler.production-live.jsonc` to :15/:45; staging was already :15/:45.
+- Updated scheduled-handler fixtures and tests to use :15/:45 delivery times and deterministic IDs.
+- Candidate source commit: `b6da6d40fcdfd7a8d5efe3dd0637c5216e8b0e0a`.
+- Candidate config commit: `f460b797abdea4ad99cc24e1c8c473490eb72a74`.
+- Candidate test commit: `e27d2523f58015eafe3c6da01a4b90148cf8f4df`.
+- The separate account-wide poller remains on :10/:40; no poller or production schedule was changed.
+- Exact-head CI rerun is pending. No live Worker Cron or Cloudflare configuration was modified.
