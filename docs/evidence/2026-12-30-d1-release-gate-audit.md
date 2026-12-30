@@ -278,3 +278,11 @@ All four GitHub checks completed successfully on this exact SHA:
 The daily AI invocation test confirms the configured workload sums to 179, and the 200-concurrent-reservation test permits exactly 179. The independent 1,000/day reservation-history tests also pass after separating their non-AI fixture bucket. The natural Worker schedule is :10/:40 and the PR description now distinguishes the separate poller's same nominal slots without assuming same-slot completion.
 
 **This does not clear the remaining release blockers:** universal D1 pre-execution SQL cost/identity guard; bounded query-plan proof for the remaining compound job selectors; provider-backed account-wide D1 completeness (poller snapshots remain unverified with null watermark); and separate migration 0012 production table-size/index-build review and live authorization. PR #1611 remains draft and unmerged. No live Cloudflare API call, migration, Worker deployment, manual heartbeat, synthetic test or public Moltbook action was performed.
+
+## Exact-head CI pass and PR record cleanup — 2026-12-30T12:03:59Z UTC
+
+The current code-bearing candidate passed all checks in source CI run [#52745760487](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52745760487): 2,688/2,688 full offline tests, 192/192 targeted regressions, 11/11 release-approval fixtures, reproducible production build, and isolated/prebuilt dry-runs. The daily AI invocation counter tests passed, including 200 concurrent attempts, exactly 179 allowed, and no reopening after zero settlements. First-pass writing regression, fast PR feedback and offline CPU profile also passed on the same code-bearing candidate.
+
+Offline production-default fake-D1 CPU measurements were wall p95 0.0075 ms, mean Node process CPU 6.95 µs/call and p95 batch-average CPU 21.35 µs. These remain offline proxy values, not Cloudflare Worker CPU evidence.
+
+Rewrote PR #1611's description to remove stale/contradictory historical status paragraphs and list only current scope, evidence and hard release blockers. PR remains draft/unmerged. No live migration, production deployment or live Cloudflare call was performed.
