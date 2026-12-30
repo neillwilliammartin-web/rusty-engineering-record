@@ -311,3 +311,12 @@ Updated PR #1611's validation links and metrics to these exact-head runs. PR rem
 Re-reviewed `listOpenJobs()` and `listDueJobs()` in `src/persistence/d1-heartbeat-repository.js`. Both order through the existing `idx_rusty_runtime_jobs_priority_due`, whose partial predicate is only `record_type='job'`. Their result `LIMIT` bounds returned rows but does not prove a finite number of job records examined: completed/irrelevant jobs can be scanned and filtered before the result limit. The current source still lacks a preflight MAX+1 candidate sentinel and an index restricted to the candidate state set. This is now an explicit additional release blocker; no claim of a bounded job-list scan is made.
 
 No production Worker deployment, live D1 migration, manual poller dispatch, synthetic heartbeat, challenge replay or public Moltbook action was performed.
+
+## Cloudflare Insights completeness contract re-check — 2026-12-30T12:06:44Z UTC
+
+Re-checked the current official Cloudflare D1 Insights documentation:
+- The account-wide databases endpoint describes totals computed from the same data as D1 billing and GraphQL Analytics, and its response exposes `result_info.count`, `order_by`, and `query_window.from/to`; no completeness watermark or maximum reporting-delay field is documented: https://developers.cloudflare.com/api/d1/insights/methods/databases/
+- Cloudflare's D1 CLI documentation says account-wide totals include every batch in the requested window (including queries, imports and exports), and that usage becomes available a few minutes after a batch completes. It gives no upper bound for that delay: https://developers.cloudflare.com/d1/cli-commands/
+- The per-query Insights endpoint is sampled and explicitly says its values can be lower than account-wide billing totals; it cannot replace the databases endpoint for the account governor: https://developers.cloudflare.com/api/d1/insights/methods/queries/
+
+**Decision unchanged:** the account-wide poller uses the databases endpoint, but an echoed `query_window.to` plus an unspecified "few minutes" availability statement is not proof that all batches have landed. Persist the snapshot as unverified and fail closed until Cloudflare documents a completeness watermark or a maximum reporting delay that can be safely covered.
