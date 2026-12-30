@@ -176,3 +176,33 @@ Discussion-discovery checkpoint cleanup now checks a 2,001-row sentinel over a p
 4. **Production Worker CPU remains unmeasured.** The offline Node p95 is not a substitute for natural Cloudflare Cron/Workflow CPU evidence. The owner-approved acceptance remains strictly below 10 ms for measured Cron p95/max and direct Workflow-step p95/max; no manual production experiment was run.
 
 PR #1611 remains draft and unmerged. No production Worker deployment, live D1 migration, manual poller dispatch, synthetic heartbeat, challenge replay, or public Moltbook action was performed.
+
+
+## Exact candidate validation and remaining gates — 2026-12-30T06:07:02Z
+
+**Validated code SHA:** `3974dbce3a012b4b1f5f3f93ee459d439c5a99ed` (documentation-only commits after this SHA do not change the tested source tree).
+
+### Passing exact-code checks
+
+- Full offline source suite: 2,686 tests passed, 0 failed. Run #52691650573 was rerun after its first attempt was cancelled during the full-suite step; the rerun completed successfully.
+- First-pass writing regression: run #52691650589 passed.
+- Fast PR feedback: run #52691650592 passed.
+- Offline candidate CPU/profile: run #52691650626 passed. Production-default fake-D1 profile: wall p95 0.0087 ms; mean Node process CPU 7.83 µs/launch; p95 batch-average Node process CPU 15.90 µs.
+- Production build, reproducibility, artifact hash, exact-prebuilt dry-run upload and isolated D1/KV build steps all completed in the source CI job. These are offline/dry-run checks only; no Worker deployment or production upload was performed.
+
+### Corrections covered by the passing suite
+
+- The daily reservation cap rejects over-cap legacy history through its own atomic MAX+1 initialization before reservation aggregation; read-only aggregate readers retain their separate forced-index MAX+1 guard.
+- Offline SQLite batches now serialize on the shared fake connection, preserving transactional rollback semantics under concurrent tests.
+- The 3,000-row cross-day fixture now respects the 1,000/day usage-ledger cap.
+- Community reservation and shared-comment SQL use one exact day/bucket/status branch per active status. The conditional INSERT binds all 20 placeholders; its fake-D1 binding fixture and EXPLAIN tests cover the six reservation seeks and the three shared-comment snapshot seeks.
+- SQLite EXPLAIN assertions accept both `USING INDEX` and `USING COVERING INDEX`, and match literal parentheses/placeholders correctly.
+- The community budget uses the existing `idx_rusty_community_budget_day_bucket_status` index with exact status predicates. Migration 0013 is not required and was removed from PR #1633; PR #1633 now contains only the separate research/learning ordering migration 0012.
+
+### Still blocking release
+
+1. **No universal D1 pre-execution cost/allowlist guard.** The meter still observes row counts after execution. The additional `listOpenJobs()` and `listDueJobs()` selectors apply result limits after compound state/JSON/EXISTS qualification; their maximum examined-row bounds and exact index plans remain unproven.
+2. **No provider-backed account-wide completeness guarantee.** Natural poller runs #2 and #3 succeeded, but both snapshots remain `unverified`, with null watermark. Cloudflare's published Insights contract has no documented completeness watermark or maximum reporting delay.
+3. **Research/learning ordering migration 0012** remains a separate schema PR #1633 and has not been applied. Do not merge it into this Worker release or apply it without the separate live migration authorization.
+
+PR #1611 remains draft/open/unmerged. No live Cloudflare API call, production D1 query, migration, Worker deployment, synthetic heartbeat, manual poller dispatch, challenge replay or public Moltbook action was performed.
