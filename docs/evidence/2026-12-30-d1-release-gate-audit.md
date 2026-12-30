@@ -225,3 +225,11 @@ Exact-head offline CPU profile [#52692300916](https://github.com/neillwilliammar
 Documentation-only commit `2dfc3ec011c55a6756f74f5488a9f6acb66e1a7f` is the current PR head. Exact-head source CI [#52692585911](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52692585911) and offline CPU profile [#52692585904](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52692585904) both passed. The full suite remains 2,686 passed / 0 failed, and all production/isolated build dry-runs passed.
 
 The exact-head scheduled-launcher benchmark measured wall p95 0.0066 ms, mean Node process CPU 6.50 µs/call, and p95 batch-average process CPU 19.55 µs/call (100 batches × 20 calls). This is offline Node/fake-D1 evidence only. No Cloudflare CPU measurement was performed.
+
+## Decision record — daily AI invocation hard ceiling — 2026-12-30T11:56:26Z UTC
+
+The configured `AI_DAILY_WORKLOAD` contains a maximum of 179 planned provider calls/day when all first drafts, repairs, follow-ups, notification replies, verification attempts, research roles and independent writing critiques are summed. Neuron reservations are not a sufficient invocation ceiling because zero-neuron settlements can release their resource allowance.
+
+**Implementation decision:** enforce a separate monotonic 179/day counter inside the existing D1 `reserveUsage` path for every `ai*` bucket, before the reservation is returned to the caller and therefore before its provider call. Store the counter in the existing `rusty_runtime_records` table, atomically increment it with D1 batch, and seed a missing counter from a bounded 180-row sentinel of same-day AI usage reservations. The counter never decrements on settlement, release, or zero usage. This avoids a schema migration and counts every AI reservation attempt conservatively, including attempts later denied by neuron budgets.
+
+The counter will fail closed on its 180th invocation attempt. Regression coverage will prove zero settlement cannot reset it and concurrent callers cannot exceed the ceiling. No production D1 or Cloudflare operation is authorised or performed by this code change.
