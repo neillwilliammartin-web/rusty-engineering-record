@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { aggregateD1AccountUsage, reconcileD1AccountUsage } from '../../scripts/reconcile-rusty-d1-account-usage.mjs';
 
 test('account usage aggregation includes every database and separates only the Rusty live database', () => {
@@ -160,4 +161,11 @@ test('D1 reconciler rejects a snapshot write that exceeds its reserved row budge
     }, new Date('2026-12-30T01:00:00.000Z'), fetchImpl),
     /exceeded its reserved resource budget/u
   );
+});
+
+
+test('scheduled D1 reconciliation has the non-secret account ID configured directly', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/rusty-d1-account-usage-reconciliation.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /CLOUDFLARE_ACCOUNT_ID:\s*'48715944d273f5e3af3b714c0004de1f'/u);
+  assert.doesNotMatch(workflow, /CLOUDFLARE_ACCOUNT_ID:\s*\$\{\{\s*secrets\.CLOUDFLARE_ACCOUNT_ID\s*\}\}/u);
 });
