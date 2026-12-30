@@ -446,3 +446,9 @@ Raised the finite job-history ceiling to 5,000 and updated the overflow regressi
 The conservative total-job-history sentinel and CTE bound are now **5,000 rows plus one overflow sentinel**, using migration 0007's priority/due index. The regression inserts 5,001 queued jobs and proves both `listOpenJobs()` and `listDueJobs()` reject before filtering. This avoids a new job-index migration. The production presence of the migration 0007 index remains unverified until a read-only production EXPLAIN is authorised; if absent, the forced-index preflight fails closed rather than scanning without a bound.
 
 Migration 0012 is the only new migration in the candidate. It adds the missing research kind+lane composite and learning-history ordering index; the duplicate migration PR remains closed. Exact-head CI is still required after the latest 5,000-row bound and test changes.
+
+### Job-history bound revised to 5,000 — 2026-12-30T12:23:02Z UTC
+
+The initial 2,000-row total-job-history ceiling was raised to **5,000** after checking the per-heartbeat and daily D1 governor envelopes. The sentinel and candidate CTE now stop at 5,001 rows using the already-deployed migration-0007 ordered index; the 5,001st row triggers `job-candidate-history-overflow`. The regression fixture proves exactly 5,000 rows are admitted and 5,001 fail closed. This remains a conservative total-history cap, not merely an active-job cap.
+
+The live production job-row count is still unknown. A separately authorised read-only count must confirm it is at or below 5,000 before release; no live D1 call was made. PR #1633 remains limited to migration 0012 for research/learning ordering; migration 0013 is removed as redundant.
