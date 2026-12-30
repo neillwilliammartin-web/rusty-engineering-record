@@ -158,3 +158,16 @@ The PR #1616 evidence supports five specific hot-path plan conclusions, includin
 A fresh Actions lookup for scheduled runs associated with poller merge commit `6901107ea04de741e75127130563d303c07b9ae2` returned no natural scheduled run. No manual dispatch was made.
 
 **Decision unchanged:** all candidate CI is green, but PR #1611 remains draft/open and must not be merged or deployed. Query-level pre-execution enforcement and account-wide completeness remain unsatisfied. No live D1 call, production deployment, synthetic heartbeat, or public Moltbook action was performed during this checkpoint.
+
+
+## 2026-12-30T04:56:56Z UTC — concrete research index gaps found
+
+A caller-to-schema cross-check narrowed two additional query-cost risks:
+
+1. `listResearchRecords({ kind: 'rss-item', lane: 'rusty_self', limit: 100 })` is used by the research cycle. The SQL filters on both `kind` and `lane`, then orders by `created_at DESC, id DESC`. Migration 0007 supplies `idx_rusty_research_kind_created_id(kind, created_at DESC, id DESC)`, which preserves order for the kind but leaves `lane` as a residual predicate. If many records of that kind belong to other lanes, the engine may examine substantially more than 100 index entries before finding 100 matches. The older lane index is only `(lane, created_at DESC)` and does not provide the combined kind+lane range plus stable ID ordering. A dedicated `(kind, lane, created_at DESC, id DESC)` index is a candidate remedy, subject to storage/write-cost review and offline query-plan proof.
+
+2. `listLearningRecords({ limit })` orders by `observed_at DESC, id DESC` with a 2,000-row result cap. Migration 0001 creates only `idx_rusty_learning_observed(observed_at DESC)`; it does not explicitly include the ID tie-breaker. The planner may need a temporary sort for equal timestamps, and the LIMIT alone is not a complete scan bound. A composite `(observed_at DESC, id DESC)` index is a candidate remedy, subject to offline plan proof and schema-cost review.
+
+These are specific missing/insufficient index shapes in the checked-in schema, not proof that either query currently consumes a large number of rows. No production EXPLAIN or D1 query was run in this checkpoint. Do not apply a migration or add schema changes to the Worker release PR. The candidate remains blocked until the query plans and upper bounds are demonstrated and any required schema operation is separately reviewed.
+
+The full offline test suite and offline CPU profile were still running on the latest audit-only candidate head at the time of this entry; writing regression had passed. No production or public activity was performed.
