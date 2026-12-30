@@ -83,6 +83,23 @@ export function normalizeObservabilitySocialPulseRows(rows) {
         recentInteractionsOmitted += pulse.recentInteractionsOmitted;
       }
     }
+    // Step summaries are cumulative snapshots of the same heartbeat. Keep the
+    // final one rather than summing counts that would double-count prior steps.
+    const latestPulse = socialSteps[socialSteps.length - 1].socialPulse;
+    const safeCount = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+    const socialSummary = {
+      status: ['checked', 'partial', 'unavailable', 'not-checked'].includes(latestPulse.status)
+        ? latestPulse.status : null,
+      interactions: safeCount(latestPulse.interactions),
+      repeatActors: safeCount(latestPulse.repeatActors),
+      repeatedDisplayNamesUnverified: safeCount(latestPulse.repeatedDisplayNamesUnverified),
+      newFollowerNotifications: safeCount(latestPulse.newFollowers),
+      pendingNotificationsLoaded: safeCount(latestPulse.pendingCount),
+      unclassifiedNotificationsHeld: safeCount(latestPulse.unclassifiedNotificationsHeld),
+      unclassifiedNotificationTypes: Array.isArray(latestPulse.unclassifiedNotificationTypes)
+        ? [...new Set(latestPulse.unclassifiedNotificationTypes.map(text).filter(Boolean))].slice(0, 10)
+        : null
+    };
     const observedAt = Number.isFinite(row.timestamp) ? new Date(row.timestamp).toISOString() : null;
     heartbeats.push({
       eventId: text(source.eventId) ?? text(row?.$metadata?.id),
@@ -91,7 +108,8 @@ export function normalizeObservabilitySocialPulseRows(rows) {
       hasSocialPulse: true,
       truncated: rowTruncated,
       recentInteractions,
-      recentInteractionsOmitted
+      recentInteractionsOmitted,
+      socialSummary
     });
   }
   return {
@@ -126,6 +144,7 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
     throw new RangeError('Observability relationship history is limited to a seven-day window');
   }
   const deduplicated = new Map();
+  const summariesByHeartbeat = new Map();
   let nonDeduplicableRecords = 0;
   let observedRecordCount = 0;
   let omittedInteractions = 0;
@@ -133,6 +152,20 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
   let truncatedHeartbeats = 0;
 
   for (const heartbeat of heartbeats) {
+    if (heartbeat?.socialSummary && typeof heartbeat.socialSummary === 'object') {
+      const summaryKey = text(heartbeat.heartbeatId) ?? text(heartbeat.eventId) ?? text(heartbeat.observedAt);
+      if (summaryKey) {
+        const candidate = {
+          heartbeatId: text(heartbeat.heartbeatId),
+          observedAt: timestamp(heartbeat.observedAt),
+          ...heartbeat.socialSummary
+        };
+        const existing = summariesByHeartbeat.get(summaryKey);
+        if (!existing || dateOrder(candidate.observedAt) >= dateOrder(existing.observedAt)) {
+          summariesByHeartbeat.set(summaryKey, candidate);
+        }
+      }
+    }
     if (!heartbeat || typeof heartbeat !== 'object') continue;
     const heartbeatId = text(heartbeat.heartbeatId);
     const observedAt = timestamp(heartbeat.observedAt);
@@ -304,6 +337,30 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
   const coverageStatus = !fromMs || !toMs || queryTruncated || historyLimitReached || historyGap || normalizationIncomplete || truncatedHeartbeats > 0 || omittedActors > 0 || omittedInteractions > 0 ||
     nonDeduplicableRecords > 0 || identityUnverifiedInteractions.some(item => item.identityStatus === 'conflicting_actor_ids')
     ? 'partial' : 'bounded-query-complete';
+  const heartbeatSummaries = [...summariesByHeartbeat.values()].sort((a, b) =>
+    dateOrder(a.observedAt) - dateOrder(b.observedAt) ||
+    String(a.heartbeatId ?? '').localeCompare(String(b.heartbeatId ?? '')));
+  const latestHeartbeatSummary = heartbeatSummaries.at(-1) ?? null;
+  const previousHeartbeatSummary = heartbeatSummaries.at(-2) ?? null;
+  const summaryFieldsComplete = summary => summary?.status === 'checked' &&
+    Boolean(summary.heartbeatId) && timestamp(summary.observedAt) !== null &&
+    ['interactions', 'repeatActors', 'repeatedDisplayNamesUnverified',
+      'newFollowerNotifications', 'pendingNotificationsLoaded', 'unclassifiedNotificationsHeld']
+      .every(field => Number.isSafeInteger(summary[field]) && summary[field] >= 0) &&
+    Array.isArray(summary.unclassifiedNotificationTypes);
+  const summaryCoverageStatus = heartbeatSummaries.length === 0 ? 'unavailable'
+    : heartbeatSummaries.every(summary => summaryFieldsComplete(summary)) &&
+      !queryTruncated && !historyLimitReached && !historyGap && !normalizationIncomplete &&
+      truncatedHeartbeats === 0 ? 'bounded-query-complete' : 'partial';
+  const summaryGapMs = latestHeartbeatSummary && previousHeartbeatSummary
+    ? dateOrder(latestHeartbeatSummary.observedAt) - dateOrder(previousHeartbeatSummary.observedAt)
+    : Number.POSITIVE_INFINITY;
+  const pendingNotificationsLoadedDelta = summaryFieldsComplete(latestHeartbeatSummary) &&
+    summaryFieldsComplete(previousHeartbeatSummary) &&
+    !queryTruncated && !historyLimitReached && !historyGap && !normalizationIncomplete &&
+    truncatedHeartbeats === 0 && summaryGapMs > 0 && summaryGapMs <= 45 * 60 * 1_000
+    ? latestHeartbeatSummary.pendingNotificationsLoaded - previousHeartbeatSummary.pendingNotificationsLoaded
+    : null;
 
   return {
     source: 'cloudflare-workers-observability',
@@ -311,6 +368,10 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
     coverageStatus,
     queriedHeartbeats: heartbeats.length,
     heartbeatsWithSocialPulse,
+    heartbeatSummaries,
+    latestHeartbeatSummary,
+    summaryCoverageStatus,
+    pendingNotificationsLoadedDelta,
     observedRecordCount,
     uniqueInteractionCount: interactions.length,
     duplicateObservationsSuppressed: observedRecordCount - nonDeduplicableRecords - interactions.length,
