@@ -106,3 +106,7 @@ Candidate-only fix:
 - Added regressions in both repositories proving a four-entry legacy chain is rejected before the shared aggregate runs. The existing 1,001-row overflow sentinel remains in place.
 
 This bounds JSON expansion to at most 3,000 elements per day after the 1,000-row sentinel, assuming the existing index and monotonic daily counter invariants hold. It does not solve the separate universal pre-execution SQL cost guard: non-ledger SQL paths and query scan costs still require a complete audit and enforcement policy. Await exact-head CI. No live D1 or Cloudflare calls, migrations, deployment, heartbeat, or public action were performed.
+
+## Community repository validates shared usage-chain bounds too — 2026-12-30T12:49:31Z UTC
+
+The community-budget repository owns its own pre-admission shared-comment aggregate, separate from the heartbeat repository's usage snapshots. Its MAX+1 same-day preflight now validates the same constraints before that aggregate: no more than 1,000 usage rows, no chain JSON prefix above 512 characters, valid JSON arrays, and no chain deeper than three entries. The preflight returns only a 513-character prefix per row and fails closed before the conditional community INSERT. Regression coverage checks both four-entry and 600-character legacy chains. No live D1 call or migration occurred; exact-head CI is pending.
