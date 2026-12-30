@@ -394,6 +394,14 @@ function erroredWorkflowInstancesResponse(instances = []) {
   };
 }
 
+function activeWorkflowInstancesResponse(instances = []) {
+  return {
+    success: true,
+    result: instances,
+    result_info: { count: instances.length, total_count: instances.length, per_page: 100, cursor: null }
+  };
+}
+
 function completeInstance(index = 0, createdOn = '2026-12-22T00:15:00.000Z', overrides = {}) {
   return {
     id: 'rusty-online-20261222003000' + String(index).padStart(3, '0'),
@@ -2946,7 +2954,7 @@ test('reads current-day instances only for the expected active Rusty Workflow', 
   assert.equal(result.workflowStepCpuEvidenceStatus, 'not-activated');
 });
 
-test('reconciles a natural Workflow completion between aggregate inventory and detailed instance GET snapshots', async () => {
+test('reconciles status-filtered active Workflow and current-day instance snapshots', async () => {
   const calls = [];
   const retryDelays = [];
   const analytics = graphqlResponse({
@@ -2956,6 +2964,7 @@ test('reconciles a natural Workflow completion between aggregate inventory and d
   let scheduledQueryIndex = 0;
   let inventoryCalls = 0;
   let instanceCalls = 0;
+  let activeStatusCalls = 0;
   const runningInventory = activeRustyWorkflow({
     instances: {
       queued: 0, running: 1, paused: 0, waiting: 0, errored: 0,
@@ -2963,6 +2972,8 @@ test('reconciles a natural Workflow completion between aggregate inventory and d
     }
   });
   const completedInventory = activeRustyWorkflow();
+  const runningInstance = completeInstance(1, '2026-12-22T00:45:00.000Z', { status: 'running' });
+  const completedInstance = completeInstance(1, '2026-12-22T00:45:00.000Z');
   const fetchImpl = async (url, options) => {
     const urlText = String(url);
     calls.push({ url: urlText, method: options?.method });
@@ -2987,9 +2998,14 @@ test('reconciles a natural Workflow completion between aggregate inventory and d
     } else if (urlText.endsWith('/workflows?per_page=100')) {
       inventoryCalls += 1;
       body = workflowResponse([inventoryCalls === 1 ? runningInventory.result[0] : completedInventory.result[0]]);
+    } else if (urlText.includes('/instances?status=')) {
+      activeStatusCalls += 1;
+      const snapshot = Math.floor((activeStatusCalls - 1) / 3);
+      const status = new URL(urlText).searchParams.get('status');
+      body = activeWorkflowInstancesResponse(status === 'running' && snapshot === 0 ? [runningInstance] : []);
     } else if (urlText.includes('/instances?')) {
       instanceCalls += 1;
-      body = workflowInstancesResponse([completeInstance(1)]);
+      body = workflowInstancesResponse([instanceCalls === 1 ? runningInstance : completedInstance]);
     } else {
       throw new Error('Unexpected read-only Cloudflare request: ' + urlText);
     }
@@ -3008,10 +3024,11 @@ test('reconciles a natural Workflow completion between aggregate inventory and d
   });
   assert.equal(inventoryCalls, 2);
   assert.equal(instanceCalls, 2);
+  assert.equal(activeStatusCalls, 6);
   const snapshotReads = calls.filter(call =>
     call.url.endsWith('/workflows?per_page=100') || call.url.includes('/workflows/rusty-research-workflow/instances?')
   );
-  assert.equal(snapshotReads.length, 4);
+  assert.equal(snapshotReads.length, 10);
   assert.ok(snapshotReads.every(call => call.method === 'GET'));
   assert.deepEqual(retryDelays, [1_000]);
   assert.equal(result.accountWideWorkflowInstancesToday, 1);
@@ -3019,10 +3036,13 @@ test('reconciles a natural Workflow completion between aggregate inventory and d
   assert.ok(calls.every(call => call.method === 'GET' || call.method === 'POST'));
   assert.equal(calls.some(call => call.method === 'POST' && !call.url.endsWith('/graphql')), false);
 
-  // Start a fresh pair of 48-row scheduled-CPU fixtures for this independent run.
+  // Persistent mismatch: Cloudflare's status-filtered endpoint says an instance
+  // is running while the current-day detailed list says it is complete.
+  // The verifier must retry the exact read-only snapshots, then fail closed.
   scheduledQueryIndex = 0;
   let persistentInventoryCalls = 0;
   let persistentInstanceCalls = 0;
+  let persistentActiveCalls = 0;
   const persistentMismatchFetch = async (url, options) => {
     const urlText = String(url);
     if (urlText.endsWith('/workflows?per_page=100')) {
@@ -3031,18 +3051,21 @@ test('reconciles a natural Workflow completion between aggregate inventory and d
         status: 200, headers: { 'content-type': 'application/json' }
       });
     }
+    if (urlText.includes('/instances?status=')) {
+      persistentActiveCalls += 1;
+      const status = new URL(urlText).searchParams.get('status');
+      return new Response(JSON.stringify(activeWorkflowInstancesResponse(status === 'running' ? [runningInstance] : [])), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
     if (urlText.includes('/instances?')) {
       persistentInstanceCalls += 1;
-      return new Response(JSON.stringify(workflowInstancesResponse([completeInstance(1)])), {
+      return new Response(JSON.stringify(workflowInstancesResponse([completedInstance])), {
         status: 200, headers: { 'content-type': 'application/json' }
       });
     }
     return fetchImpl(url, options);
   };
-  // The successful scenario consumed both scheduled-CPU fixture windows.
-  // Reset that fixture cursor so this second scenario reaches the intended
-  // persistent Workflow inventory mismatch rather than failing on empty CPU rows.
-  scheduledQueryIndex = 0;
   const persistentDelays = [];
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
@@ -3051,9 +3074,10 @@ test('reconciles a natural Workflow completion between aggregate inventory and d
     now: new Date(until),
     workflowActivatedOn: '2026-12-20T02:30:00.000Z',
     sleep: async milliseconds => persistentDelays.push(milliseconds)
-  }), /active Rusty Workflow inventory counts do not match/u);
+  }), /status-filtered active Rusty Workflow instances do not match/u);
   assert.equal(persistentInventoryCalls, 3);
   assert.equal(persistentInstanceCalls, 3);
+  assert.equal(persistentActiveCalls, 9);
   assert.deepEqual(persistentDelays, [1_000, 1_000]);
 });
 
