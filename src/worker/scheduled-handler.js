@@ -248,7 +248,7 @@ function validateController(controller) {
   return controller.scheduledTime;
 }
 
-function createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Usage = null) {
+function createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Usage = null, preflightD1Reservation = null) {
   if (controller?.cron !== OFFICIAL_CRON) throw new TypeError('Workflow launcher Cron does not match the approved natural schedule');
   const scheduledDate = new Date(scheduledTime);
   const minute = scheduledDate.getUTCMinutes();
@@ -265,7 +265,9 @@ function createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Us
     scheduledAt,
     workProfile: minute === 15 ? 'a' : 'b',
     ...(preflightD1Usage && typeof preflightD1Usage === 'object'
-      ? { preflightD1Usage } : {})
+      ? { preflightD1Usage } : {}),
+    ...(preflightD1Reservation && typeof preflightD1Reservation === 'object'
+      ? { preflightD1Reservation } : {})
   });
 }
 
@@ -291,7 +293,7 @@ function scheduledWorkflowResult({ payload, instance, duplicate, workflowStatus 
   };
 }
 
-async function startScheduledWorkflow({ controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs, preflightD1Usage }) {
+async function startScheduledWorkflow({ controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs, preflightD1Usage, preflightD1Reservation }) {
   const binding = env?.RUSTY_RESEARCH_WORKFLOW;
   if (!binding || typeof binding.create !== 'function' || typeof binding.get !== 'function') {
     const details = recordScheduledError(logger,
@@ -301,7 +303,7 @@ async function startScheduledWorkflow({ controller, env, scheduledTime, logger, 
   }
   let payload;
   try {
-    payload = createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Usage);
+    payload = createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Usage, preflightD1Reservation);
   } catch (error) {
     const details = recordScheduledError(logger, error, 'workflow-schedule');
     return failedWakeResult(details, 'workflow-schedule-invalid');
@@ -848,7 +850,8 @@ export function createScheduledHandler({
     if (env.RUSTY_WORKFLOW_REQUIRED === 'true') {
       return startScheduledWorkflow({
         controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs,
-        preflightD1Usage: preflightD1UsageMeter.snapshot()
+        preflightD1Usage: preflightD1UsageMeter.snapshot(),
+        preflightD1Reservation: early?.d1Reservation ?? null
       }).then(result => ({ ...result, d1Usage: preflightD1UsageMeter.snapshot() }));
     }
 
