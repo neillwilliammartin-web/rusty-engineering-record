@@ -722,7 +722,7 @@ test('research finalisation batch rejects a malformed member before any provider
     { queryId: 'research-finalization-schedule-upsert', values: ['discussions', '2026-12-30T06:00:00.000Z'] },
     {
       queryId: 'research-finalization-source-cleanup',
-      values: ['discussion-source:hb-admit:', 'discussion-source:hb-admit:\\uffff']
+      values: ['discussion-source:hb-admit:', 'discussion-source:hb-admit:' + String.fromCharCode(65535)]
     },
     {
       queryId: 'research-finalization-plan-cleanup',
