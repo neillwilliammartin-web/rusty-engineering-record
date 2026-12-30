@@ -2431,6 +2431,25 @@ test('stale recovery query catalogue rejects malformed owner arrays before provi
     'all invalid stale-recovery query shapes must be denied before provider prepare');
 });
 
+test('recoverable held-job read requires its exact approved binding set before provider prepare', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not run for malformed held-job bindings');
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  assert.throws(
+    () => metered.prepareAdmitted('heartbeat-recoverable-held-jobs-read', 'unexpected'),
+    /d1-query-bindings-not-admitted:heartbeat-recoverable-held-jobs-read/u
+  );
+  assert.equal(providerPrepareCalls, 0,
+    'a malformed held-job binding set must be denied before provider prepare');
+});
+
 test('runtime record type lists use one admitted indexed query with a bounded limit', async () => {
   const { repository, db } = fixture();
   const originalPrepare = db.prepare.bind(db);
