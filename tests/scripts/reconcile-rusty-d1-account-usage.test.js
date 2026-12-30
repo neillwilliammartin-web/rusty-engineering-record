@@ -29,7 +29,7 @@ test('account usage aggregation rejects missing IDs, malformed counters and pote
 });
 
 
-function fakeCloudflareFetch({ previous = null, rows = null, count = null, writeMeta = { rows_read: 1, rows_written: 1 } } = {}) {
+function fakeCloudflareFetch({ previous = null, rows = null, count = null, completenessWatermark = null, readMeta = { rows_read: 1, rows_written: 0 }, writeMeta = { rows_read: 1, rows_written: 1 } } = {}) {
   const calls = [];
   const fetchImpl = async (url, options = {}) => {
     calls.push({ url: String(url), options });
@@ -49,7 +49,8 @@ function fakeCloudflareFetch({ previous = null, rows = null, count = null, write
           result: resultRows,
           result_info: {
             count: count ?? resultRows.length,
-            query_window: { from: since, to: until }
+            query_window: { from: since, to: until },
+            ...(completenessWatermark ? { completeness_watermark: completenessWatermark } : {})
           }
         })
       };
@@ -64,7 +65,7 @@ function fakeCloudflareFetch({ previous = null, rows = null, count = null, write
           result: [{
             success: true,
             results: previous ? [{ payload_json: JSON.stringify(previous) }] : [],
-            meta: { rows_read: 1, rows_written: 0 }
+            meta: readMeta
           }]
         })
       };
@@ -117,6 +118,10 @@ test('D1 reconciler uses the analytics token for Insights and the D1 token only 
   assert.equal(saved.otherDbRowsRead, 7);
   assert.equal(saved.pollerCallsToday, 5);
   assert.equal(saved.snapshotRegression, false);
+  assert.equal(saved.status, 'unverified');
+  assert.equal(saved.completenessStatus, 'unverified');
+  assert.equal(saved.completenessWatermark, null);
+  assert.equal(result.snapshotStatus, 'unverified');
 });
 
 test('D1 reconciler marks a regressed account snapshot unsafe and rejects a truncated Insights response', async () => {
@@ -164,8 +169,54 @@ test('D1 reconciler rejects a snapshot write that exceeds its reserved row budge
 });
 
 
+test('D1 reconciler rejects a snapshot read that exceeds its reserved row budget', async () => {
+  const { fetchImpl, calls } = fakeCloudflareFetch({ readMeta: { rows_read: 101, rows_written: 0 } });
+  await assert.rejects(
+    () => reconcileD1AccountUsage({
+      CLOUDFLARE_ACCOUNT_ID: 'account-test',
+      CLOUDFLARE_API_TOKEN: 'd1-write-token',
+      CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN: 'analytics-read-token'
+    }, new Date('2026-12-30T01:00:00.000Z'), fetchImpl),
+    /snapshot read exceeded its reserved resource budget/u
+  );
+  assert.equal(calls.length, 2, 'the reconciler stops before writing an unsafe snapshot');
+});
+
 test('scheduled D1 reconciliation has the non-secret account ID configured directly', () => {
   const workflow = readFileSync(new URL('../../.github/workflows/rusty-d1-account-usage-reconciliation.yml', import.meta.url), 'utf8');
   assert.match(workflow, /CLOUDFLARE_ACCOUNT_ID:\s*'48715944d273f5e3af3b714c0004de1f'/u);
   assert.doesNotMatch(workflow, /CLOUDFLARE_ACCOUNT_ID:\s*\$\{\{\s*secrets\.CLOUDFLARE_ACCOUNT_ID\s*\}\}/u);
+});
+
+
+test('D1 reconciler marks a snapshot complete only when Insights supplies a watermark covering the requested window', async () => {
+  const watermark = '2026-12-30T01:00:00.000Z';
+  const { calls, fetchImpl } = fakeCloudflareFetch({ completenessWatermark: watermark });
+  const result = await reconcileD1AccountUsage({
+    CLOUDFLARE_ACCOUNT_ID: 'account-test',
+    CLOUDFLARE_API_TOKEN: 'd1-write-token',
+    CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN: 'analytics-read-token'
+  }, new Date('2026-12-30T01:00:00.000Z'), fetchImpl);
+  const snapshot = JSON.parse(calls[2].options.body).params[4];
+  const saved = JSON.parse(snapshot);
+  assert.equal(saved.status, 'complete');
+  assert.equal(saved.completenessStatus, 'verified');
+  assert.equal(saved.completenessWatermark, watermark);
+  assert.equal(result.snapshotStatus, 'complete');
+});
+
+test('an echoed query window without a provider watermark remains unverified', async () => {
+  const { calls, fetchImpl } = fakeCloudflareFetch();
+  await reconcileD1AccountUsage({
+    CLOUDFLARE_ACCOUNT_ID: 'account-test',
+    CLOUDFLARE_API_TOKEN: 'd1-write-token',
+    CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN: 'analytics-read-token'
+  }, new Date('2026-12-30T01:00:00.000Z'), fetchImpl);
+  const saved = JSON.parse(JSON.parse(calls[2].options.body).params[4]);
+  assert.deepEqual(saved.queryWindow, {
+    from: '2026-12-30T00:00:00.000Z',
+    to: '2026-12-30T00:55:00.000Z'
+  });
+  assert.equal(saved.status, 'unverified');
+  assert.equal(saved.completenessWatermark, null);
 });
