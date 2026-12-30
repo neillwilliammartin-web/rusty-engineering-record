@@ -240,9 +240,6 @@ const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH owner_candidates(rec
              ORDER BY created_at DESC,record_id DESC
              LIMIT 2000
            ) AS job
-           -- This owner set is capped at 2,000 terminal jobs. Keep it as the
-           -- outer loop so each job probes the parent index instead of scanning
-           -- the entire historical action_intent index.
            CROSS JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_parent
              ON intent.record_type='action_intent' AND intent.parent_id=job.record_id
            JOIN rusty_runtime_records AS outcome
@@ -278,19 +275,7 @@ const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH owner_candidates(rec
          SELECT owner_counts.owner_count,action_rows.record_id,action_rows.parent_id,
                 action_rows.payload_json,action_rows.owner_state,action_rows.outcome_payload_json
          FROM owner_counts CROSS JOIN action_rows
-         LIMIT 2002
-         -- The owner CTE is the bounded side of this join. Force owner-first
-         -- iteration and use the existing (record_type,parent_id,attempt_number)
-         -- index; scanning all historical intents here burns the daily D1 reserve.
-         FROM action_owners
-         CROSS JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_parent
-         LEFT JOIN rusty_runtime_records AS owner
-           ON owner.record_type='job' AND owner.record_id=intent.parent_id
-         LEFT JOIN rusty_runtime_records AS outcome
-           ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
-         WHERE intent.record_type='action_intent'
-           AND action_owners.record_id=intent.parent_id
-         ORDER BY intent.created_at ASC,intent.record_id ASC`;
+         LIMIT 2002`;
 
 const HEARTBEAT_PUBLIC_ACTION_INTENT_HISTORY_SQL = `SELECT payload_json FROM rusty_runtime_records
       INDEXED BY idx_rusty_runtime_parent
