@@ -687,7 +687,7 @@ function buildScheduledWakeSummaries(events) {
         publicActionsAttempted: actionEvidence.filter(item => item.attempted).length,
         publicActionsVisible: actionEvidence.filter(item => item.visible).length,
         publicActionsConfirmed: actionEvidence.filter(item => item.confirmed).length,
-        publicActionsHeld: actionEvidence.filter(item => item.held && !item.visible).length,
+        publicActionsHeld: actionEvidence.filter(item => item.held).length,
         publicActionsPendingVerification: actionEvidence.filter(item =>
           item.visible && item.requiresVerification && !item.verificationConfirmed).length,
         publicActionsReadbackOnly: actionEvidence.filter(item => item.readbackOnlyRecovery).length,
