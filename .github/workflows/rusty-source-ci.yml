@@ -414,7 +414,7 @@ jobs:
               "class_name": "RustyResearchWorkflow"
           }]:
               raise SystemExit("Final production config must bind the exact RustyResearchWorkflow class and resource.")
-          if stage_config.get("triggers", {}).get("crons") != ["10,40 * * * *"] or live_config.get("triggers", {}).get("crons") != ["10,40 * * * *"]:
+          if stage_config.get("triggers", {}).get("crons") != ["15,45 * * * *"] or live_config.get("triggers", {}).get("crons") != ["15,45 * * * *"]:
               raise SystemExit("Both release stages must preserve the existing natural Cron schedule.")
 
           stage_verify_script = release_steps[positions[stage_verify_step]].get("run", "")
@@ -424,7 +424,7 @@ jobs:
               'secret_text" and .name == "POSTHOG_PROJECT_API_KEY"',
               'RUSTY_PUBLIC_ACTIONS_ENABLED" and .text == "true"',
               'RUSTY_LIVE_TEST_MODE" and .text == "false"',
-              'cron == "10,40 * * * *"'
+              'cron == "15,45 * * * *"'
           ]:
               if required_text not in stage_verify_script:
                   raise SystemExit(f"Legacy-safe staging read-back is missing required assertion: {required_text}")
@@ -532,7 +532,7 @@ jobs:
               "versions/$TARGET_VERSION_ID",
               'wrangler rollback "$TARGET_VERSION_ID"',
               "--env production",
-              "10,40 * * * *",
+              "15,45 * * * *",
               "rusty-research-workflow",
               "No Workflow instances were terminated",
               "No Workflow resource was deleted or recreated"
