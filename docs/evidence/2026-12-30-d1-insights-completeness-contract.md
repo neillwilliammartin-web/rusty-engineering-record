@@ -26,3 +26,12 @@ Treat every account-wide Insights snapshot as unverified unless Cloudflare publi
 - Replace the synthetic “watermark makes it complete” test with a regression proving an undocumented extra field is ignored.
 - Keep the governor and release reserve verifier fail-closed.
 - Keep PR #1611 draft. No live action or production change.
+
+
+## Candidate change — 2026-12-30T05:42:24Z
+
+- `scripts/reconcile-rusty-d1-account-usage.mjs` no longer trusts `result_info.completeness_watermark`; it explicitly stores unverified status and a null watermark.
+- The previous test that promoted a synthetic undocumented watermark to complete was replaced with a regression proving the extra property is ignored.
+- Candidate commits: `1c0b1105ea7cbf7761b3fc9cec433a21331f35a2` (poller) and `620a2a6188a603e57f4e2c7d2faced9425318551` (test).
+- This intentionally keeps the governor closed. It does not create a completeness guarantee; it prevents a fabricated/uncontracted one.
+- Exact-head CI is still required. No live API call, D1 operation, poller dispatch, migration or production deployment was performed.
