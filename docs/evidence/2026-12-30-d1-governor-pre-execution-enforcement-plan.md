@@ -26,6 +26,10 @@
 
 The historical largest half-hour window was 1.61m, and the old recovery query was subsequently changed. A 2.4m step bound gives margin over that observed incident and, together with the 1.25m account headroom, would leave 500k below the Free read cap if the bound holds. However, the first post-release day has only a small number of completed windows. The bound must be supported by current SQL/query-plan evidence and regression tests before production enforcement is enabled. It is not a guarantee against an unrelated or newly introduced unbounded query.
 
+## Hot-path query review
+
+A read-only production query-plan review was completed at 2026-12-30 01:56 UTC. Public-comment history, the dynamic 72-hour discussion selection and pending usage-reservation recovery already use their intended indexes. Held-job recovery and pending public-action submission selection still begin from broad indexes, so two partial-index improvements are proposed separately in PR #1616. That PR is deliberately not part of this Worker release because the guarded release workflow rejects D1 migration files. No production schema change has been applied.
+
 ## Validation and remaining release gates
 
 - No Workflow instance is created before a successful atomic reservation.
