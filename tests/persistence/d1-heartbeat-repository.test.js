@@ -5311,7 +5311,7 @@ test('usage reservation insert catalogue admits bounded chain and guard variants
   const at = day + 'T19:23:00.000Z';
   const makeValues = (depth, legacy, shared) => {
     const chain = shared
-      ? ['ordinaryComments', 'commentReplyAttempts', 'commentReplyAttempts'].slice(0, depth)
+      ? ['ordinaryComments', 'commentReplyAttempts', 'sharedRoot'].slice(0, depth)
       : Array.from({ length: depth }, (_, index) => `bucket${index + 1}`);
     if (shared && depth === 1) chain[0] = 'commentReplyAttempts';
     if (shared && depth === 2) chain[1] = 'commentReplyAttempts';
