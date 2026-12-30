@@ -1,3 +1,11 @@
+## 2026-12-30T13:15:11.555Z UTC — D1 first-call-site schema bounds confirmed
+
+- Schema review confirms runtime-record primary key `(record_type, record_id)`, partial unique `(record_type, idempotency_key)`, community reservation primary key `idempotency_key`, research record primary key `id`, and research schedule primary key `name`.
+- The discussion-candidate selector does not call `.first()`; it uses `.all()` over an explicit candidate window. Joined-conversation selection has a final `LIMIT 1`.
+- Updated `docs/evidence/2026-12-30-d1-first-callsite-inventory.md` with this schema evidence. This supports conversion of the reviewed single-row internal call sites to a named bounded-row `.all()` helper.
+- Next source fix: make generic metered `.first()` call provider-native `.first()` and mark metadata unknown; convert every internal caller to a bounded helper, with explicit bounds for all queries, then update fake-D1 and regression tests. Verify no other source `.first()` callers before patch.
+- PR #1611 remains draft/open/unmerged/undeployed. No production calls or actions.
+
 ## 2026-12-30T13:14:23.423Z UTC — D1 first-call-site inventory; safe conversion required
 
 - Re-read the current branch's generic D1 metering wrapper and tests, heartbeat repository, research repository, community-action budget repository and operation-mode preflight.
