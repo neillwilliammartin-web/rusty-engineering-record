@@ -233,6 +233,37 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
 }
 
 
+
+const D1_HEARTBEAT_WORKFLOW_PHASES = new Set([
+  'preflight', 'profile', 'research-discovery', 'discussion-discovery',
+  'conversation', 'discussion-candidate', 'feed', 'agent-discovery',
+  'follow-planning', 'recommendation', 'notification-home', 'notification-page',
+  'notification-item', 'notification-comment', 'notification-reply',
+  'notification-cursor-commit', 'writing', 'challenge', 'public-write',
+  'public-submit', 'public-readback', 'posthog-summary'
+]);
+
+export function d1StepClassForName(stepName) {
+  if (stepName === 'rusty-heartbeat-initialize-v1') return 'initialization';
+  if (stepName === 'rusty-heartbeat-finalize-v1' ||
+      stepName === 'rusty-d1-governor-settle-v1' ||
+      (typeof stepName === 'string' && stepName.startsWith('rusty-research:') &&
+       stepName.endsWith(':failure-report'))) {
+    return stepName === 'rusty-d1-governor-settle-v1' ? 'settlement' : 'finalization';
+  }
+  if (typeof stepName !== 'string') return null;
+  const parts = stepName.split(':');
+  if (parts.length !== 4) return null;
+  let phase;
+  try {
+    phase = decodeURIComponent(parts[2]);
+  } catch {
+    return null;
+  }
+  if (phase === 'report' || phase === 'complete') return 'finalization';
+  return D1_HEARTBEAT_WORKFLOW_PHASES.has(phase) ? 'work-unit' : null;
+}
+
 export function evaluateD1StepBudget({
   reservation,
   usageSnapshot,
