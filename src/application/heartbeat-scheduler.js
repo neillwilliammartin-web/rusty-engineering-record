@@ -270,7 +270,7 @@ export async function runScheduledHeartbeatStep({
   if (logicalHeartbeatClosed &&
       logicalHeartbeatCloseReason === 'logical-heartbeat-slot-window-ended' &&
       original.mode === 'online' && decisionAt === wakeSlot &&
-      (wakeMinute === 10 || wakeMinute === 40) &&
+      (wakeMinute === 15 || wakeMinute === 45) &&
       wakeSlot !== original.lastStartedSlot) {
     decision = {
       action: 'start-normal-heartbeat',
