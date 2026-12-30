@@ -171,3 +171,8 @@ A caller-to-schema cross-check narrowed two additional query-cost risks:
 These are specific missing/insufficient index shapes in the checked-in schema, not proof that either query currently consumes a large number of rows. No production EXPLAIN or D1 query was run in this checkpoint. Do not apply a migration or add schema changes to the Worker release PR. The candidate remains blocked until the query plans and upper bounds are demonstrated and any required schema operation is separately reviewed.
 
 The full offline test suite and offline CPU profile were still running on the latest audit-only candidate head at the time of this entry; writing regression had passed. No production or public activity was performed.
+
+
+## Owner allocation clarification — 2026-12-30T12:43:03Z UTC
+
+The owner has clarified that the full Cloudflare account allocation is available to Rusty; do not reserve a separate allowance for any other user, project or workload. Continue measuring every database and D1-bound Worker in the account in the actual account-wide consumption total, and do not modify the separate Barry Onions project. This supersedes any interpretation of the earlier inventory as requiring a reserved quota for those other workloads. It does **not** waive the account-wide measurement requirement or create a provider completeness guarantee: the Insights API still exposes no documented maximum reporting delay or completeness watermark. The governor must continue to reject snapshots marked unverified; the missing provider completeness proof remains a release blocker.
