@@ -421,3 +421,28 @@ No live Cloudflare/D1 request, snapshot write, migration, Worker configuration c
 The launch code already accepts and serializes an optional preflight reservation, but the existing scheduled-handler test only asserts the D1 usage meter payload. Add a regression assertion that a reservation returned by the preflight is passed unchanged into the durable Workflow payload. This tests the existing plumbing without inventing or acquiring a live reservation.
 
 The test uses a deterministic in-memory reservation for the fixed test slot. It does not exercise Cloudflare, the production account snapshot, or the real governor acquisition path. This is test coverage only; the default production preflight still does not create the reservation.
+
+
+## 2026-12-30T04:04:00Z UTC — exact-head reservation validator defect and carryover correction
+
+Reviewed the current consolidated PR #1611 head `eb657f9a2010b2c8fca7f43baf62f6b78b58ab61` against its production payload and reservation producer.
+
+### Defects found
+
+1. The reservation producer caps values using `maxRowsReadPerHeartbeat` and `maxRowsWrittenPerHeartbeat`, but the Workflow payload validator compared against nonexistent `maxHeartbeatRowsRead` and `maxHeartbeatRowsWritten` properties. Any real reservation would therefore be rejected before normal Workflow work.
+2. The reservation ledger created next-day carryover only for slot 47 (:45). A longer-running earlier heartbeat could cross UTC midnight without a next-day reservation protecting its usage.
+3. Existing carryover records were treated as valid solely by heartbeat ID, even if their status was not pending. An inconsistent or already-released record could be accepted during reservation replay.
+
+### Candidate-only correction
+
+- Validate the reserved row counts against the actual configured per-heartbeat maximums and minimum preflight/settlement/work reserves. This permits legitimate dynamically paced reservations below the burst ceiling.
+- Require the explicit `reserveNextDayCarryover: true` marker and create a next-day reservation for every natural heartbeat slot.
+- Fail closed when an existing carryover record for the same heartbeat is not pending.
+- Add assertions that an ordinary early-day reservation creates a pending next-day carryover and that a 23:15 heartbeat releases its carryover when it settles before midnight.
+- Add a Workflow payload regression proving a valid dynamically sized reservation passes validation and reaches the pre-step guard.
+
+This change is candidate-only. It does not alter the live Worker or D1 database. Fresh exact-head CI and CPU checks are required before any merge or deployment.
+
+### Safety
+
+No live Cloudflare API/D1 calls, schema changes, Worker configuration changes, deployments, synthetic heartbeats, manual Workflow triggers or Moltbook public actions were performed for this correction.
