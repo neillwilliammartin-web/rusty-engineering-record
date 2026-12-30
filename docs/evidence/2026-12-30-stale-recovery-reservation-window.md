@@ -36,3 +36,14 @@ This bounds the number of candidate rows and owner lookups; the exact live query
 - The CTEs use the existing migration-0008 partial indexes; no migration was added. Exact live EXPLAIN remains unverified and no live query was run.
 - Validation is pending on the latest PR head. This fixes the stale-reservation candidate-set gap only; it does not complete universal per-query pre-execution enforcement, AI invocation ceilings, community daily aggregate bounds or the account completeness gate.
 - No production resources or public Moltbook activity were changed.
+
+
+## Post-change evidence — 2026-12-30T05:30:18Z UTC
+
+- Added a SQLite-backed offline regression that creates 2,001 pending usage reservations, confirms stale inspection returns `status: overflow`, confirms no partial reservation list is exposed, and confirms no reservation is removed.
+- The test also calls the lease-release inspection path and confirms overflow does not release the lease (the inspection is not classified as a releasable stale run).
+- Test commit: `10e371248044ba030c6525b78fad611048d17de3`.
+- The repository implementation at the candidate head already used the 2,001-row sentinel window and returned overflow before owner/action reconciliation; the runtime already stopped recovery on that status. This commit adds the missing direct regression for the usage-reservation overflow path.
+- Exact-head CI is not yet verified for this new commit.
+- This does not prove live D1 query plans or account-level row-read ceilings. It does not resolve the SQL pre-execution guard, community aggregate boundedness/indexing, AI invocation ceiling, or provider completeness/account-wide consumer-control gates.
+- No live Cloudflare/D1 call, migration, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed.
