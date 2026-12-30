@@ -82,6 +82,8 @@ const HEARTBEAT_PUBLIC_ACTION_INTENT_HISTORY_SQL = `SELECT payload_json FROM rus
 const HEARTBEAT_USAGE_RESERVATION_BY_ID_SQL = 'SELECT * FROM rusty_usage_reservations WHERE id=? LIMIT 1';
 const HEARTBEAT_USAGE_RESERVATION_FOR_ACTION_SQL = 'SELECT id,bucket,job_id,status FROM rusty_usage_reservations WHERE id=? LIMIT 1';
 const HEARTBEAT_PENDING_USAGE_RESERVATION_FOR_ACTION_SQL = 'SELECT id FROM rusty_usage_reservations WHERE id=? AND job_id=? AND bucket=? AND status=? LIMIT 1';
+const HEARTBEAT_USAGE_RESERVATION_SETTLE_SQL = "UPDATE rusty_usage_reservations SET status='settled',actual=?,usage_source=?,updated_at=? WHERE id=? AND status IN ('pending','unknown')";
+const HEARTBEAT_USAGE_RESERVATION_MARK_UNKNOWN_SQL = "UPDATE rusty_usage_reservations SET status='unknown',updated_at=? WHERE id=? AND status='pending'";
 const HEARTBEAT_RESEARCH_RECORD_SAVE_SQL = `INSERT INTO rusty_research_records
       (id, kind, lane, subject_id, created_at, updated_at, payload_json)
       VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -160,6 +162,12 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
       validateBindings: values => values.length === 4 && validRuntimeRecordId(values[0]) &&
         validRuntimeRecordId(values[1]) && ['ordinaryComments', 'notificationReplies'].includes(values[2]) &&
         values[3] === 'pending' },
+    { id: 'heartbeat-usage-reservation-settle-write', sql: HEARTBEAT_USAGE_RESERVATION_SETTLE_SQL,
+      validateBindings: values => values.length === 4 && typeof values[0] === 'number' &&
+        Number.isFinite(values[0]) && values[0] >= 0 && (values[1] === null || ['measured', 'estimated'].includes(values[1])) &&
+        validTimestamp(values[2]) && validRuntimeRecordId(values[3]) },
+    { id: 'heartbeat-usage-reservation-mark-unknown-write', sql: HEARTBEAT_USAGE_RESERVATION_MARK_UNKNOWN_SQL,
+      validateBindings: values => values.length === 2 && validTimestamp(values[0]) && validRuntimeRecordId(values[1]) },
     { id: 'heartbeat-runtime-record-by-type-id-read', sql: HEARTBEAT_RUNTIME_RECORD_BY_TYPE_ID_READ_SQL,
       validateBindings: values => values.length === 2 && RUNTIME_RECORD_TYPES.has(values[0]) && validRuntimeRecordId(values[1]) },
     { id: 'heartbeat-research-record-save', sql: HEARTBEAT_RESEARCH_RECORD_SAVE_SQL,
@@ -284,6 +292,12 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     return result.results;
   };
   const firstAdmitted = async (queryId, ...values) => (await allAdmitted(queryId, ...values))[0] ?? null;
+  const runAdmitted = async (queryId, ...values) => {
+    const statement = typeof db.prepareAdmitted === 'function'
+      ? db.prepareAdmitted(queryId, ...values)
+      : db.prepare(localQueryCatalogue.admit(queryId, values)).bind(...values);
+    return statement.run();
+  };
   const maxJobCandidates = 5000;
   const jobCandidatePredicate = `record_type='job' AND (
     state IN ('queued','deferred','running','held')
@@ -2498,8 +2512,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       }
       if(!['pending','unknown'].includes(row.status)) throw new Error('reservation not open');
       const timestamp=now();
-      const result=await run(`UPDATE rusty_usage_reservations SET status='settled',actual=?,usage_source=?,updated_at=?
-        WHERE id=? AND status IN ('pending','unknown')`,actual,usageSource,timestamp,id);
+      const result=await runAdmitted('heartbeat-usage-reservation-settle-write',actual,usageSource,timestamp,id);
       if(!(result.meta?.changes??result.changes??0)) throw new Error('reservation state changed');
       return {id:row.id,bucket:row.bucket,chain:JSON.parse(row.chain_json),estimate:row.estimate,
         actual,jobId:row.job_id,dayUtc:row.day_utc,status:'settled',usageSource};
@@ -2545,7 +2558,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         estimate:row.estimate,actual:row.actual,jobId:row.job_id,dayUtc:row.day_utc,status:'unknown'};
       if(row.status!=='pending') throw new Error('reservation is not pending');
       const timestamp=now();
-      const result=await run("UPDATE rusty_usage_reservations SET status='unknown',updated_at=? WHERE id=? AND status='pending'",timestamp,id);
+      const result=await runAdmitted('heartbeat-usage-reservation-mark-unknown-write',timestamp,id);
       if(!(result.meta?.changes??result.changes??0)) throw new Error('reservation state changed');
       return {id:row.id,bucket:row.bucket,chain:JSON.parse(row.chain_json),estimate:row.estimate,
         actual:row.actual,jobId:row.job_id,dayUtc:row.day_utc,status:'unknown'};
