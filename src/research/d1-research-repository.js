@@ -382,8 +382,8 @@ const RESEARCH_SCAN_PAGE_READ_SQL = `SELECT id, created_at, updated_at, payload_
   LIMIT ?`;
 const RESEARCH_SCAN_BEST_CANDIDATES_READ_SQL = `SELECT r.id, r.payload_json
   FROM rusty_research_scan_cursors c
-  JOIN json_each(json_extract(c.state_json, '$.bestCandidateIds')) AS best
-  JOIN rusty_research_records r ON r.id = best.value
+  JOIN json_each(json_extract(c.state_json, '$.bestCandidates')) AS best
+  JOIN rusty_research_records r ON r.id = json_extract(best.value, '$.id')
   WHERE c.cursor_id = ? AND c.status = 'complete' AND c.version = ?
     AND EXISTS (SELECT 1 FROM rusty_research_history_generations g
       WHERE g.kind = 'joined-discussion'
@@ -866,8 +866,11 @@ function validResearchScanCursorStateJson(value) {
         !state.generationSnapshot || typeof state.generationSnapshot !== 'object' ||
         !['joinedDiscussion', 'joinedConversation', 'mutedDiscussion', 'discussionCandidate']
           .every(key => Number.isSafeInteger(state.generationSnapshot[key]) && state.generationSnapshot[key] >= 0) ||
-        !Array.isArray(state.bestCandidateIds) || state.bestCandidateIds.length > RESEARCH_SCAN_BEST_LIMIT ||
-        !state.bestCandidateIds.every(id => typeof id === 'string' && id.length > 0 && id.length <= 160) ||
+        !Array.isArray(state.bestCandidates) || state.bestCandidates.length > RESEARCH_SCAN_BEST_LIMIT ||
+        !state.bestCandidates.every(candidate => candidate && typeof candidate.id === 'string' &&
+          candidate.id.length > 0 && candidate.id.length <= 160 &&
+          Number.isSafeInteger(candidate.dueSort) && Number.isSafeInteger(candidate.lastActivitySort) &&
+          typeof candidate.threadKey === 'string' && candidate.threadKey.length <= 200) ||
         !Number.isSafeInteger(state.pageCount) || state.pageCount < 0 ||
         !Number.isSafeInteger(state.scannedRows) || state.scannedRows < 0 ||
         !Number.isSafeInteger(state.restartCount) || state.restartCount < 0 ||
@@ -1076,6 +1079,291 @@ export function createD1ResearchRepository(db, {
         2000, boundedFollowUps, boundedFollowUps, nowIso, boundedLimit).all();
       const rows = rowsResult.results ?? [];
       return rows.map(decode).filter(Boolean);
+    },
+    async scanJoinedConversationWorkUnit({ now, completedWorkUnitKeys = [], maxFollowUps = 3 } = {}) {
+      const nowMs = Date.parse(now ?? '');
+      if (!Number.isFinite(nowMs)) throw new TypeError('conversation scan requires a valid timestamp');
+      if (!Array.isArray(completedWorkUnitKeys) ||
+          completedWorkUnitKeys.length > MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS ||
+          !validCompletedWorkUnitKeysJson(JSON.stringify(completedWorkUnitKeys))) {
+        throw new TypeError('completed conversation work-unit keys must be a bounded array');
+      }
+      const followUpLimit = Math.max(1, Math.min(20, Math.floor(Number(maxFollowUps) || 3)));
+      const nowIso = new Date(nowMs).toISOString();
+      const generationKeys = ['joinedDiscussion', 'joinedConversation', 'mutedDiscussion', 'discussionCandidate'];
+      const sameGenerations = (left, right) => generationKeys.every(key => left?.[key] === right?.[key]);
+      const readGenerations = async () => {
+        const result = await prepareAdmitted('research-scan-generations-read').all();
+        if (!Array.isArray(result?.results)) throw new Error('research-scan-generation-read-unavailable');
+        const values = Object.fromEntries(result.results.map(row => [({
+          'joined-discussion': 'joinedDiscussion',
+          'joined-conversation': 'joinedConversation',
+          'muted-discussion': 'mutedDiscussion',
+          'discussion-candidate': 'discussionCandidate'
+        })[row.kind], Number(row.generation)]));
+        if (result.results.length !== 4 ||
+            generationKeys.some(key => !Number.isSafeInteger(values[key]) || values[key] < 0)) {
+          throw new Error('research-scan-generation-snapshot-incomplete');
+        }
+        return values;
+      };
+      const readCursor = async () => {
+        const result = await prepareAdmitted('research-scan-cursor-read', RESEARCH_SCAN_CURSOR_ID).all();
+        if (!Array.isArray(result?.results)) throw new Error('research-scan-cursor-read-unavailable');
+        return result.results[0] ?? null;
+      };
+      const readAnchor = async () => {
+        const result = await prepareAdmitted('research-scan-anchor-read').all();
+        if (!Array.isArray(result?.results)) throw new Error('research-scan-anchor-read-unavailable');
+        return result.results[0] ?? null;
+      };
+      const dueCandidate = (record, row, evaluationAt) => {
+        if (!record || typeof record !== 'object' || Array.isArray(record)) {
+          throw new Error('research-scan-record-json-is-invalid');
+        }
+        const status = record.status ?? 'active';
+        if (status === 'closed' || status === 'muted') return null;
+        const count = typeof record.followUpCount === 'number' && Number.isInteger(record.followUpCount)
+          ? record.followUpCount : 0;
+        const nextCheckMs = Date.parse(record.nextCheckAt ?? '');
+        if (count < followUpLimit && record.nextCheckAt != null &&
+            Number.isFinite(nextCheckMs) && nextCheckMs > evaluationAt) return null;
+        const dueValue = record.nextCheckAt != null ? record.nextCheckAt
+          : record.lastCheckedAt != null ? record.lastCheckedAt
+            : record.joinedAt != null ? record.joinedAt : record.createdAt ?? row.created_at;
+        const activityValue = record.lastCheckedAt != null ? record.lastCheckedAt
+          : record.joinedAt != null ? record.joinedAt : record.createdAt ?? row.created_at;
+        const dueParsed = Date.parse(dueValue ?? '');
+        const activityParsed = Date.parse(activityValue ?? '');
+        return {
+          id: row.id,
+          dueSort: Number.isFinite(dueParsed) ? dueParsed : 0,
+          lastActivitySort: Number.isFinite(activityParsed) ? activityParsed : 0,
+          threadKey: String(record.threadId ?? record.subjectId ?? '')
+        };
+      };
+      const compareRank = (left, right) =>
+        left.dueSort - right.dueSort ||
+        left.lastActivitySort - right.lastActivitySort ||
+        (left.threadKey < right.threadKey ? -1 : left.threadKey > right.threadKey ? 1 : 0) ||
+        (left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
+      const createState = (generations, anchor, evaluationAt, restartCount = 0) => ({
+        scanDefinitionVersion: 1,
+        evaluationAt,
+        generationSnapshot: generations,
+        upperCreatedAt: anchor?.created_at ?? null,
+        upperId: anchor?.id ?? null,
+        afterCreatedAt: null,
+        afterId: null,
+        bestCandidates: [],
+        pageCount: 0,
+        scannedRows: 0,
+        restartCount,
+        retryAt: null
+      });
+      const readBestCandidates = async (version, generations) => {
+        const result = await prepareAdmitted(
+          'research-scan-best-candidates-read', RESEARCH_SCAN_CURSOR_ID, version
+        ).all();
+        if (!Array.isArray(result?.results)) throw new Error('research-scan-best-candidates-read-unavailable');
+        return result.results.map(row => {
+          const record = decode(row);
+          return { row, record };
+        });
+      };
+      const toConversation = ({ row, record }) => ({
+        ...record,
+        id: row.id,
+        kind: 'joined-conversation',
+        status: record.status ?? 'active'
+      });
+      const selectCompletedCursor = async (cursor, state) => {
+        const rows = await readBestCandidates(cursor.version, state.generationSnapshot);
+        const completed = new Set(completedWorkUnitKeys);
+        for (const item of rows) {
+          const conversation = toConversation(item);
+          if (completed.has('conversation:' + conversation.id)) continue;
+          const candidate = dueCandidate(conversation, item.row, Date.parse(nowIso));
+          if (candidate) return conversation;
+        }
+        return null;
+      };
+      const checkpoint = async (status, state, version, token) => {
+        const result = await prepareAdmitted(
+          'research-scan-cursor-checkpoint', status, JSON.stringify(state),
+          new Date(clock()).toISOString(), RESEARCH_SCAN_CURSOR_ID, version, token, nowIso
+        ).run();
+        return (result?.meta?.changes ?? result?.changes ?? 0) === 1;
+      };
+      const complete = async (state, version, token) => {
+        const generations = state.generationSnapshot;
+        const result = await prepareAdmitted(
+          'research-scan-cursor-complete', JSON.stringify(state),
+          new Date(clock()).toISOString(), RESEARCH_SCAN_CURSOR_ID, version, token, nowIso,
+          generations.joinedDiscussion, generations.joinedConversation,
+          generations.mutedDiscussion, generations.discussionCandidate
+        ).run();
+        return (result?.meta?.changes ?? result?.changes ?? 0) === 1;
+      };
+      const resetAfterMutation = async (state, version, token) => {
+        const restartCount = (state?.restartCount ?? 0) + 1;
+        if (restartCount > RESEARCH_SCAN_MAX_RESTARTS) {
+          const deferred = {
+            ...(state ?? createState(await readGenerations(), null, nowIso)),
+            restartCount: RESEARCH_SCAN_MAX_RESTARTS,
+            retryAt: new Date(nowMs + 60_000).toISOString()
+          };
+          const saved = await checkpoint('deferred', deferred, version, token);
+          return { status: saved ? 'pending' : 'busy' };
+        }
+        const generations = await readGenerations();
+        const anchor = await readAnchor();
+        const restarted = createState(generations, anchor, nowIso, restartCount);
+        if (!anchor) {
+          const saved = await complete(restarted, version, token);
+          return { status: saved ? 'complete' : 'pending', conversation: null };
+        }
+        const saved = await checkpoint('scanning', restarted, version, token);
+        return { status: saved ? 'pending' : 'busy' };
+      };
+
+      try {
+        const createdAt = nowIso;
+        await prepareAdmitted(
+          'research-scan-cursor-create', RESEARCH_SCAN_CURSOR_ID,
+          'joined-conversation', '{}', createdAt, createdAt
+        ).run();
+        let cursor = await readCursor();
+        if (!cursor || cursor.scan_type !== 'joined-conversation' ||
+            !Number.isSafeInteger(Number(cursor.version)) || Number(cursor.version) < 0) {
+          throw new Error('research-scan-cursor-state-invalid');
+        }
+        let state = null;
+        try { state = JSON.parse(cursor.state_json); } catch { state = null; }
+        if (cursor.status === 'deferred' && state?.retryAt &&
+            Date.parse(state.retryAt) > nowMs) return { status: 'pending', conversation: null };
+
+        const claimToken = crypto.randomUUID();
+        const claimExpiry = new Date(nowMs + RESEARCH_SCAN_LEASE_MS).toISOString();
+        const claimed = await prepareAdmitted(
+          'research-scan-cursor-claim', claimToken, claimExpiry, nowIso,
+          RESEARCH_SCAN_CURSOR_ID, Number(cursor.version), nowIso
+        ).run();
+        if ((claimed?.meta?.changes ?? claimed?.changes ?? 0) !== 1) {
+          return { status: 'busy', conversation: null };
+        }
+        const claimedVersion = Number(cursor.version) + 1;
+        const release = async (status, nextState) => {
+          const saved = await checkpoint(status, nextState, claimedVersion, claimToken);
+          return saved;
+        };
+
+        const stateValid = validResearchScanCursorStateJson(cursor.state_json) &&
+          state?.scanDefinitionVersion === 1;
+        if (!stateValid || cursor.status === 'deferred') {
+          const generations = await readGenerations();
+          const anchor = await readAnchor();
+          state = createState(generations, anchor, nowIso, 0);
+          if (!anchor) {
+            const saved = await complete(state, claimedVersion, claimToken);
+            if (!saved) return await resetAfterMutation(state, claimedVersion, claimToken);
+            const completedCursor = { version: claimedVersion + 1 };
+            return {
+              status: 'complete',
+              conversation: await selectCompletedCursor(completedCursor, state)
+            };
+          }
+          const saved = await release('scanning', state);
+          return { status: saved ? 'pending' : 'busy', conversation: null };
+        }
+
+        const generations = await readGenerations();
+        if (!sameGenerations(generations, state.generationSnapshot)) {
+          return await resetAfterMutation(state, claimedVersion, claimToken);
+        }
+
+        if (cursor.status === 'complete') {
+          const conversation = await selectCompletedCursor({ version: claimedVersion }, state);
+          const currentGenerations = await readGenerations();
+          if (!sameGenerations(currentGenerations, state.generationSnapshot)) {
+            return await resetAfterMutation(state, claimedVersion, claimToken);
+          }
+          const saved = await release('complete', state);
+          return { status: saved ? 'complete' : 'busy', conversation };
+        }
+
+        if (cursor.status !== 'scanning') {
+          return { status: 'pending', conversation: null };
+        }
+        if (!state.upperCreatedAt || !state.upperId) {
+          const anchor = await readAnchor();
+          state = createState(generations, anchor, state.evaluationAt ?? nowIso, state.restartCount ?? 0);
+          if (!anchor) {
+            const saved = await complete(state, claimedVersion, claimToken);
+            if (!saved) return await resetAfterMutation(state, claimedVersion, claimToken);
+            return {
+              status: 'complete',
+              conversation: await selectCompletedCursor({ version: claimedVersion + 1 }, state)
+            };
+          }
+        }
+
+        const pageResult = await prepareAdmitted(
+          'research-scan-page-read',
+          state.upperCreatedAt, state.upperCreatedAt, state.upperId,
+          state.afterCreatedAt, state.afterCreatedAt, state.afterCreatedAt, state.afterId,
+          RESEARCH_SCAN_PAGE_SIZE
+        ).all();
+        if (!Array.isArray(pageResult?.results)) throw new Error('research-scan-page-read-unavailable');
+        const pageRows = pageResult.results;
+        const bestById = new Map((state.bestCandidates ?? []).map(candidate => [candidate.id, candidate]));
+        for (const row of pageRows) {
+          const record = decode(row);
+          const candidate = dueCandidate(record, row, Date.parse(state.evaluationAt));
+          if (candidate) bestById.set(candidate.id, candidate);
+        }
+        const bestCandidates = [...bestById.values()].sort(compareRank).slice(0, RESEARCH_SCAN_BEST_LIMIT);
+        const lastRow = pageRows.at(-1);
+        const nextState = {
+          ...state,
+          afterCreatedAt: lastRow?.created_at ?? state.afterCreatedAt,
+          afterId: lastRow?.id ?? state.afterId,
+          bestCandidates,
+          pageCount: state.pageCount + 1,
+          scannedRows: state.scannedRows + pageRows.length
+        };
+        const currentGenerations = await readGenerations();
+        if (!sameGenerations(currentGenerations, state.generationSnapshot)) {
+          return await resetAfterMutation(state, claimedVersion, claimToken);
+        }
+        if (pageRows.length === RESEARCH_SCAN_PAGE_SIZE) {
+          const saved = await release('scanning', nextState);
+          return { status: saved ? 'pending' : 'busy', conversation: null };
+        }
+        const completed = await complete(nextState, claimedVersion, claimToken);
+        if (!completed) return await resetAfterMutation(state, claimedVersion, claimToken);
+        const selected = await selectCompletedCursor({ version: claimedVersion + 1 }, nextState);
+        return { status: 'complete', conversation: selected };
+      } catch (error) {
+        const message = String(error?.message ?? error);
+        if (/no such table: rusty_research_scan_cursors|no such table: rusty_research_history_generations/iu.test(message)) {
+          const conversation = await prepareAdmitted(
+            'research-next-joined-conversation-work-unit-read',
+            followUpLimit, followUpLimit, nowIso, JSON.stringify(completedWorkUnitKeys)
+          ).all();
+          if (!Array.isArray(conversation?.results)) throw error;
+          const row = conversation.results[0] ?? null;
+          return {
+            status: 'legacy',
+            conversation: row ? {
+              id: row.id, kind: 'joined-conversation', status: row.status ?? 'active',
+              followUpCount: row.follow_up_count, nextCheckAt: row.next_check_at,
+              lastCheckedAt: row.last_checked_at, joinedAt: row.joined_at, createdAt: row.created_at
+            } : null
+          };
+        }
+        throw error;
+      }
     },
     async getNextJoinedConversationWorkUnit({ now, completedWorkUnitKeys = [], maxFollowUps = 3 } = {}) {
       const nowMs = Date.parse(now ?? '');
