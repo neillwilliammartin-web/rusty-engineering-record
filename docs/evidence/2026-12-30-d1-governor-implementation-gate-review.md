@@ -563,3 +563,19 @@ All four EXPLAIN query-plan checks reported zero D1 rows read and zero written. 
 The release candidate had retained an 11 ms measured CPU acceptance threshold even though the owner's current requirement is strictly below 10 ms; the former below-5-ms p95 target is retired. Updated the production release verifier, Cron p95/max checks, direct Workflow-step p95/max checks, release workflow messages and regression fixtures. The fixtures now accept 9.780 ms and reject 10.000 ms.
 
 The protected `.github/workflows/deploy-live-release.yml` change is limited to reflecting this owner-approved threshold. The first CI attempt completed the 2,661-test suite successfully but stopped at the protected-workflow parity gate because the PR title did not yet carry the required owner-approval marker. The owner has explicitly authorized the change; PR #1611 now carries the required `[Owner-approved release lifecycle]` title prefix. No production resource or deployment was changed by the failed CI attempt.
+
+
+## 2026-12-30T04:32:23Z UTC — offline scheduled-launcher CPU p95
+
+Exact candidate commit: `74b8be4d89c646250b4f669dfe01dd6bbf026cf2`  
+CI run: [52679642804](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52679642804)
+
+The offline benchmark ran 250 warm-up calls followed by 2,000 fake-D1 launches, grouped into 100 batches of 20. No Cloudflare Worker, D1 production binding, network request, heartbeat, or public Moltbook action was invoked.
+
+| Path | Wall p95 per launch | Mean Node process CPU per launch | p95 of batch-average Node process CPU |
+|---|---:|---:|---:|
+| D1 operation-mode preflight only | 0.0031 ms | 4.14 µs | 17.05 µs |
+| Controller + Workflow launch (preflight disabled) | 0.0049 ms | 5.06 µs | 18.55 µs |
+| Production-default path (controller + fake-D1 preflight + stub Workflow create) | 0.0073 ms | 7.68 µs | 25.80 µs |
+
+The CPU p95 is explicitly the p95 of 100 batch-average process-CPU samples to limit timer overhead; it is not presented as individual-call CPU p95 or Cloudflare Worker CPU. Wall p95 is measured per launch. These are offline Node diagnostics only and do not replace natural production telemetry or the owner-approved below-11-ms Cloudflare acceptance rule.
