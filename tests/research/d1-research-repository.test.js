@@ -731,7 +731,7 @@ test('research finalisation batch rejects a malformed member before any provider
   ];
 
   const invalid = specifications.map(item => ({ ...item, values: [...item.values] }));
-  invalid[3].values[1] = 'discussion-discovery-plan:other-heartbeat';
+  invalid[3].values[1] = 'not-a-discovery-plan:hb-admit';
   await assert.rejects(metered.batchAdmitted(invalid), /bindings-not-admitted/u);
   assert.equal(providerPrepareCalls, 0,
     'one invalid batch member must reject the whole batch before provider prepare');
