@@ -114,13 +114,15 @@ export function createInitialD1DailyGovernorState(dayUtc, now = new Date().toISO
 export function validateD1AccountUsageSnapshot(snapshot, { dayUtc, now = new Date().toISOString() } = {}) {
   if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot) ||
       snapshot.version !== VERSION || snapshot.status !== 'complete' ||
+      snapshot.completenessStatus !== 'verified' ||
       snapshot.dayUtc !== dayUtc || snapshot.snapshotRegression === true) {
-    throw new D1DailyGovernorError('d1-account-usage-snapshot-unavailable', 'The account-wide D1 usage snapshot is missing or unsafe.');
+    throw new D1DailyGovernorError('d1-account-usage-snapshot-unavailable', 'The account-wide D1 usage snapshot is missing, unverified or unsafe.');
   }
   const retrievedAt = Date.parse(snapshot.retrievedAt ?? '');
   const nowMs = Date.parse(iso(now, 'current time'));
   const from = Date.parse(snapshot.queryWindow?.from ?? '');
   const to = Date.parse(snapshot.queryWindow?.to ?? '');
+  const completenessWatermark = Date.parse(snapshot.completenessWatermark ?? '');
   const expectedFrom = Date.parse(dayUtc + 'T00:00:00.000Z');
   if (![retrievedAt, from, to].every(Number.isFinite) ||
       from !== expectedFrom || to <= from || to > nowMs + 60_000 ||
@@ -128,6 +130,10 @@ export function validateD1AccountUsageSnapshot(snapshot, { dayUtc, now = new Dat
       nowMs - to > D1_DAILY_GOVERNOR_LIMITS.snapshotMaxAgeMs ||
       retrievedAt > nowMs + 60_000) {
     throw new D1DailyGovernorError('d1-account-usage-snapshot-stale', 'The account-wide D1 usage snapshot is too old or has an invalid UTC window.');
+  }
+  if (!Number.isFinite(completenessWatermark) || completenessWatermark < to ||
+      completenessWatermark > nowMs + 60_000) {
+    throw new D1DailyGovernorError('d1-account-usage-snapshot-unavailable', 'The account-wide D1 usage snapshot has no valid completeness watermark covering its full reporting window.');
   }
   const counters = [
     snapshot.accountWideRowsRead, snapshot.accountWideRowsWritten,
