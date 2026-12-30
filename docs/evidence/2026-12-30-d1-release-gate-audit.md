@@ -452,3 +452,7 @@ Migration 0012 is the only new migration in the candidate. It adds the missing r
 The initial 2,000-row total-job-history ceiling was raised to **5,000** after checking the per-heartbeat and daily D1 governor envelopes. The sentinel and candidate CTE now stop at 5,001 rows using the already-deployed migration-0007 ordered index; the 5,001st row triggers `job-candidate-history-overflow`. The regression fixture proves exactly 5,000 rows are admitted and 5,001 fail closed. This remains a conservative total-history cap, not merely an active-job cap.
 
 The live production job-row count is still unknown. A separately authorised read-only count must confirm it is at or below 5,000 before release; no live D1 call was made. PR #1633 remains limited to migration 0012 for research/learning ordering; migration 0013 is removed as redundant.
+
+### Runtime natural-slot start-baseline fixtures — 2026-12-30T12:23:57Z UTC
+
+The latest offline profile reduced the remaining failures in the runtime suite to three first-slot tests. Their fake runtime's `liveStartedAt` was initialised 5–10 seconds after the scheduled :10 slot, so the scheduler correctly returned `wait-for-normal-slot` rather than running a heartbeat scheduled before the Worker was live. Set each test's live-start baseline to one second before its first natural slot; the second :40 slot remains unchanged. This preserves the production rule that a slot before the live deployment start cannot be replayed.
