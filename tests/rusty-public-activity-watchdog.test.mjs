@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PROFILE_ENDPOINT, COMMENTS_ENDPOINT, THREAD_COMMENTS_ENDPOINT, MAX_THREAD_READBACKS_PER_RUN, WATCHDOG_ERRORS, buildScheduledPostSlots, candidateHeartbeatSlot, extractPublicActivity, extractAgentComments, formatSummary, mergeHistory, runPublicWatchdog } from '../scripts/rusty-public-activity-watchdog.mjs';
+import { PROFILE_ENDPOINT, COMMENTS_ENDPOINT, THREAD_COMMENTS_ENDPOINT, MAX_THREAD_READBACKS_PER_RUN, THREAD_READBACK_INTERVAL_MS, MIN_THREAD_READBACK_REMAINING, WATCHDOG_ERRORS, buildScheduledPostSlots, candidateHeartbeatSlot, extractPublicActivity, extractAgentComments, formatSummary, mergeHistory, runPublicWatchdog } from '../scripts/rusty-public-activity-watchdog.mjs';
 const NOW = '2026-12-18T00:15:00.000Z';
 const FIXTURE = {
   success: true,
@@ -11,9 +11,14 @@ const FIXTURE = {
   recentComments: [{ id: 'comment-1', content: 'That is a fair point.', url: 'https://www.moltbook.com/post/post-1#comment-1',
     created_at: '2026-12-18T00:12:00.000Z', author: { name: 'rustybollocks' }, parent_id: null, post_id: 'post-1', verification_status: 'verified' }]
 };
-function response(payload, status = 200) {
+function response(payload, status = 200, remaining = '55') {
   return { ok: status >= 200 && status < 300, status,
-    headers: { get: name => name.toLowerCase() === 'x-ratelimit-remaining' ? '55' : null }, json: async () => payload };
+    headers: { get: name => {
+      const key = name.toLowerCase();
+      if (key === 'x-ratelimit-limit') return '60';
+      if (key === 'x-ratelimit-remaining') return remaining == null ? null : String(remaining);
+      return null;
+    } }, json: async () => payload };
 }
 test('extracts full post/comment text, timestamps, IDs and metadata', () => {
   const result = extractPublicActivity(FIXTURE, NOW);
@@ -68,7 +73,7 @@ test('profile-only verified badges are not counted without exact public thread c
   }});
   assert.equal(report.verificationSummary.verified, MAX_THREAD_READBACKS_PER_RUN);
   assert.equal(report.verificationSummary.profileOnlyVerified, 1);
-  assert.equal(report.comments.find(item => item.id === 'profile-only-10').threadReadbackStatus, 'skipped_limit');
+  assert.equal(report.comments.find(item => item.id === 'profile-only-15').threadReadbackStatus, 'skipped_limit');
   assert.equal(report.status, 'partial');
   assert.equal(report.coverage.complete, false);
   assert.ok(report.errors.some(error => error.code === WATCHDOG_ERRORS.THREAD_READBACK_UNAVAILABLE.code));
@@ -123,6 +128,73 @@ test('thread HTTP 429 stops later thread requests without retrying', async () =>
   assert.equal(report.status, 'partial');
   assert.ok(report.errors.some(error => error.code === WATCHDOG_ERRORS.RATE_LIMITED.code));
   assert.equal(report.threadReadbacks[0].status, 'rate_limited');
+  assert.equal(report.coverage.threadReadbacksRequested, 1, 'count actual GETs, not the selected cap');
+  assert.equal(report.coverage.threadReadbacksSkipped, 1, 'the second selected thread was never requested');
+});
+
+test('thread readbacks are paced and prefer higher-yield threads within fair rotation', async () => {
+  const comments = [
+    { ...FIXTURE.recentComments[0], id: 'high-1', post_id: 'post-high', created_at: NOW },
+    { ...FIXTURE.recentComments[0], id: 'high-2', post_id: 'post-high', created_at: NOW },
+    { ...FIXTURE.recentComments[0], id: 'low-1', post_id: 'post-low', created_at: NOW }
+  ];
+  const calls = [], sleeps = [];
+  const report = await runPublicWatchdog({
+    now: new Date(NOW),
+    sleepImpl: async ms => sleeps.push(ms),
+    fetchImpl: async url => {
+      if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+      if (url === COMMENTS_ENDPOINT) return response({ success: true, comments });
+      const match = url.match(/\/api\/v1\/posts\/([^/]+)\/comments/u);
+      if (match) {
+        const postId = decodeURIComponent(match[1]);
+        calls.push(postId);
+        return response({ success: true, comments: comments.filter(item => item.post_id === postId) });
+      }
+      throw new Error('Unexpected URL ' + url);
+    }
+  });
+  assert.deepEqual(calls, ['post-high', 'post-low']);
+  assert.deepEqual(sleeps, [THREAD_READBACK_INTERVAL_MS]);
+  assert.equal(report.coverage.threadReadbacksRequested, 2);
+  assert.equal(THREAD_READBACK_INTERVAL_MS, 1500);
+});
+
+test('low remaining rate-limit budget stops further thread reads without marking them attempted', async () => {
+  const comments = Array.from({ length: 3 }, (_, index) => ({
+    ...FIXTURE.recentComments[0], id: 'low-water-' + index, post_id: 'post-' + index,
+    created_at: new Date(Date.parse(NOW) - index * 1000).toISOString(), verification_status: undefined
+  }));
+  let threadCalls = 0;
+  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
+    if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments });
+    if (url.startsWith('https://www.moltbook.com/api/v1/posts/')) {
+      threadCalls += 1;
+      return response({ success: true, comments: [comments[threadCalls - 1]] }, 200, threadCalls === 1 ? '6' : '5');
+    }
+    throw new Error('Unexpected URL ' + url);
+  }});
+  assert.equal(threadCalls, 2);
+  assert.equal(report.coverage.threadReadbacksRequested, 2);
+  assert.equal(report.coverage.threadReadbacksSkipped, 1);
+  assert.equal(report.threadReadbacks[1].rateLimit.remaining, '5');
+  assert.equal(report.comments.find(item => item.id === 'low-water-2').threadReadbackStatus, 'not_checked_rate_limited');
+  assert.ok(report.errors.some(error => error.code === WATCHDOG_ERRORS.RATE_LIMITED.code));
+  assert.equal(MIN_THREAD_READBACK_REMAINING, 5);
+});
+
+test('missing thread rate-limit headers do not masquerade as zero remaining', async () => {
+  const comment = { ...FIXTURE.recentComments[0], verification_status: undefined };
+  const report = await runPublicWatchdog({ now: new Date(NOW), fetchImpl: async url => {
+    if (url === PROFILE_ENDPOINT) return response(FIXTURE);
+    if (url === COMMENTS_ENDPOINT) return response({ success: true, comments: [comment] });
+    if (url === THREAD_COMMENTS_ENDPOINT('post-1')) return response({ success: true, comments: [comment] }, 200, null);
+    throw new Error('Unexpected URL ' + url);
+  }});
+  assert.equal(report.threadReadbacks[0].rateLimit.remaining, null);
+  assert.equal(report.coverage.threadReadbacksRequested, 1);
+  assert.equal(report.errors.some(error => error.code === WATCHDOG_ERRORS.RATE_LIMITED.code), false);
 });
 
 test('exact thread readbacks are capped and skipped comments remain unknown', async () => {
