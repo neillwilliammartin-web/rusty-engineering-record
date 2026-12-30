@@ -1,3 +1,13 @@
+## 2026-12-30T13:45:49.422Z UTC — notification checkpoint batch catalogue slice implemented
+
+- Added two fixed query IDs for the page and scan singleton checkpoint UPSERTs; validators constrain exact record type, binding count, matching timestamps and JSON payload shape.
+- `setNotificationContinuationCheckpoint` now calls `batchAdmitted()`; statement order, atomic result checks and readback verification remain unchanged.
+- Added catalogue tests for valid page/scan bindings and rejection of wrong record type and mismatched timestamps. Existing repository integration test exercises the two-row checkpoint path.
+- The prior fixture correction was covered by successful Source CI run `52762519431` at `6cdbad21b5f147a259b6d8130915e80be0464b49`; this predates the new notification checkpoint changes.
+- Post-change evidence: `docs/evidence/2026-12-30-d1-notification-checkpoint-postchange.md` (commit `3651be21833f65697a6df0baecf537f54e95b9d5`).
+- No workflow runs visible yet for the new head. Do not claim this slice passed.
+- Next: verify exact-head CI. Then inspect/migrate the notification-expiry batch in a separate slice, including variable 1/2 statements per entry and 200-entry chunk ceiling. Legacy D1 paths remain; universal default-deny is still blocked.
+
 ## 2026-12-30T13:44:06.349Z UTC — reservation batch CI fixture correction
 
 - Source CI on exact head `4c085d1febdd55ebdf9e20bcaf5790e7e7e7b37c` failed: 2,703 passed, one failed. The direct-DB setup in the combined comment budget snapshot test had not attached `batchAdmitted`.
