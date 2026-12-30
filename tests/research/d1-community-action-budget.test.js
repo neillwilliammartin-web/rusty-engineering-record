@@ -14,10 +14,6 @@ function sqliteD1WithMigrations() {
   ]) {
     database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   }
-  // Mirror separate migration 0013 in this offline plan fixture only.
-  database.exec(`CREATE INDEX IF NOT EXISTS idx_rusty_community_active_day_bucket_status
-    ON rusty_community_action_reservations(day_utc,bucket,status)
-    WHERE status IN ('settled','pending','uncertain')`);
   const queries = [];
   return {
     database,
