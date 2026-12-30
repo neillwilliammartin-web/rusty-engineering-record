@@ -70,6 +70,9 @@ const HEARTBEAT_RUNTIME_RECORDS_BY_TYPE_LIST_SQL = `SELECT payload_json FROM rus
 const HEARTBEAT_JOB_CANDIDATE_WINDOW_SQL = `SELECT record_id FROM rusty_runtime_records
       INDEXED BY idx_rusty_runtime_jobs_priority_due
       WHERE record_type='job' LIMIT ?`;
+const HEARTBEAT_PUBLIC_ACTION_INTENT_HISTORY_SQL = `SELECT payload_json FROM rusty_runtime_records
+      INDEXED BY idx_rusty_runtime_parent
+      WHERE record_type=? AND parent_id=? ORDER BY attempt_number ASC LIMIT ?`;
 const HEARTBEAT_RESEARCH_RECORD_SAVE_SQL = `INSERT INTO rusty_research_records
       (id, kind, lane, subject_id, created_at, updated_at, payload_json)
       VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -131,6 +134,9 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
         Number.isSafeInteger(values[1]) && values[1] >= 1 && values[1] <= 2000 },
     { id: 'heartbeat-job-candidate-window-read', sql: HEARTBEAT_JOB_CANDIDATE_WINDOW_SQL,
       validateBindings: values => values.length === 1 && values[0] === 5001 },
+    { id: 'heartbeat-public-action-intent-history-read', sql: HEARTBEAT_PUBLIC_ACTION_INTENT_HISTORY_SQL,
+      validateBindings: values => values.length === 3 && values[0] === 'action_intent' &&
+        validRuntimeRecordId(values[1]) && values[2] === 1001 },
     { id: 'heartbeat-runtime-record-by-type-id-read', sql: HEARTBEAT_RUNTIME_RECORD_BY_TYPE_ID_READ_SQL,
       validateBindings: values => values.length === 2 && RUNTIME_RECORD_TYPES.has(values[0]) && validRuntimeRecordId(values[1]) },
     { id: 'heartbeat-research-record-save', sql: HEARTBEAT_RESEARCH_RECORD_SAVE_SQL,
@@ -468,7 +474,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (previous.jobId===owner && previous.attemptNumber===attemptNumber && same(previous.intent,intent)) return clone(previous);
       throw new Error('public action intent idempotency conflict');
     }
-    const previousRows=await all('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND parent_id=? ORDER BY attempt_number ASC LIMIT 1001','action_intent',owner);
+    const previousRows=await allAdmitted('heartbeat-public-action-intent-history-read','action_intent',owner,1001);
     // The attempt number is capped at 1,000, but persisted duplicate rows can
     // still exceed that count. Fetch one sentinel and fail closed on overflow;
     // never truncate unresolved history and proceed with a new public intent.
