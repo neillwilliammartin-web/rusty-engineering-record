@@ -61,9 +61,17 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
     const wrappedCallback = async (...callbackArgs) => {
       // This runs only for a new durable step, never for a replayed result.
       // A denied guard throws before any business callback or public action.
-      if (beforeStep) await beforeStep({ stepName, stepMeter, aggregateMeter });
+      if (beforeStep) {
+        try {
+          await beforeStep({ stepName, stepMeter, aggregateMeter });
+        } catch (error) {
+          // Guard reads are real D1 usage too. Preserve them even when the
+          // guard denies the business callback before it starts.
+          aggregateMeter.addSnapshot(stepMeter.snapshot());
+          throw error;
+        }
+      }
       callbackExecuted = true;
-      stepMeter.reset();
       try {
         const value = await callback(...callbackArgs);
         const usage = stepMeter.snapshot();
