@@ -359,6 +359,7 @@ const RESEARCH_SCAN_PAGE_SIZE = 2000;
 const RESEARCH_SCAN_BEST_LIMIT = MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS + 1;
 const RESEARCH_SCAN_MAX_RESTARTS = 2;
 const RESEARCH_SCAN_LEASE_MS = 120_000;
+let joinedConversationCursorSchemaMissing = false;
 const RESEARCH_SCAN_CURSOR_READ_SQL =
   'SELECT cursor_id, scan_type, version, status, claim_token, claim_expires_at, state_json, created_at, updated_at FROM rusty_research_scan_cursors WHERE cursor_id = ? LIMIT 1';
 const RESEARCH_SCAN_CURSOR_CREATE_SQL =
@@ -1090,6 +1091,23 @@ export function createD1ResearchRepository(db, {
       }
       const followUpLimit = Math.max(1, Math.min(20, Math.floor(Number(maxFollowUps) || 3)));
       const nowIso = new Date(nowMs).toISOString();
+      const legacyFallback = async () => {
+        const result = await prepareAdmitted(
+          'research-next-joined-conversation-work-unit-read',
+          followUpLimit, followUpLimit, nowIso, JSON.stringify(completedWorkUnitKeys)
+        ).all();
+        if (!Array.isArray(result?.results)) throw new Error('research-legacy-conversation-selector-unavailable');
+        const row = result.results[0] ?? null;
+        return {
+          status: 'legacy',
+          conversation: row ? {
+            id: row.id, kind: 'joined-conversation', status: row.status ?? 'active',
+            followUpCount: row.follow_up_count, nextCheckAt: row.next_check_at,
+            lastCheckedAt: row.last_checked_at, joinedAt: row.joined_at, createdAt: row.created_at
+          } : null
+        };
+      };
+      if (joinedConversationCursorSchemaMissing) return legacyFallback();
       const generationKeys = ['joinedDiscussion', 'joinedConversation', 'mutedDiscussion', 'discussionCandidate'];
       const sameGenerations = (left, right) => generationKeys.every(key => left?.[key] === right?.[key]);
       const readGenerations = async () => {
@@ -1349,20 +1367,11 @@ export function createD1ResearchRepository(db, {
       } catch (error) {
         const message = String(error?.message ?? error);
         if (/no such table: rusty_research_scan_cursors|no such table: rusty_research_history_generations/iu.test(message)) {
-          const conversation = await prepareAdmitted(
-            'research-next-joined-conversation-work-unit-read',
-            followUpLimit, followUpLimit, nowIso, JSON.stringify(completedWorkUnitKeys)
-          ).all();
-          if (!Array.isArray(conversation?.results)) throw error;
-          const row = conversation.results[0] ?? null;
-          return {
-            status: 'legacy',
-            conversation: row ? {
-              id: row.id, kind: 'joined-conversation', status: row.status ?? 'active',
-              followUpCount: row.follow_up_count, nextCheckAt: row.next_check_at,
-              lastCheckedAt: row.last_checked_at, joinedAt: row.joined_at, createdAt: row.created_at
-            } : null
-          };
+          // Avoid repeating a known-missing-table request on every heartbeat in
+          // this isolate. A deployment after the separately authorised migration
+          // starts fresh isolates and enables the cursor path.
+          joinedConversationCursorSchemaMissing = true;
+          return legacyFallback();
         }
         throw error;
       }
