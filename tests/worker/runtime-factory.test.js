@@ -43,12 +43,6 @@ function createD1() {
       ON rusty_research_records(kind,lane,created_at DESC,id DESC);
     CREATE INDEX IF NOT EXISTS idx_rusty_learning_observed_id
       ON rusty_learning_records(observed_at DESC,id DESC);
-    CREATE INDEX IF NOT EXISTS idx_rusty_runtime_job_candidates_order
-      ON rusty_runtime_records(priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC)
-      WHERE record_type='job' AND (
-        state IN ('queued','deferred','running','held')
-        OR (state='completed' AND json_extract(payload_json,'$.kind')='thread-participation')
-      );
     CREATE INDEX IF NOT EXISTS idx_rusty_runtime_held_jobs_due
       ON rusty_runtime_records(record_type, state, priority ASC, COALESCE(scheduled_at, created_at) ASC, record_id ASC)
       WHERE record_type = 'job' AND state = 'held';
