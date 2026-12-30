@@ -357,7 +357,7 @@ test('discussion checkpoint cleanup uses a bounded primary-key prefix range', as
     'discussion-source-plan:hb-range'
   ]) {
     const kind = id.includes('source-plan') ? 'discussion-discovery-plan' : 'discussion-discovery-source';
-    insert.bind(id, kind, 'owner_other', 'hb-range', at, at, JSON.stringify({ id, kind })).run();
+    await insert.bind(id, kind, 'owner_other', 'hb-range', at, at, JSON.stringify({ id, kind })).run();
   }
 
   const captured = captureQueries(db);
@@ -384,10 +384,10 @@ test('discussion checkpoint cleanup fails closed at the 2,001-row sentinel', asy
     VALUES (?,?,?,?,?,?,?)`);
   for (let index = 0; index < 2001; index += 1) {
     const id = `discussion-source:hb-overflow:thread-${index}`;
-    insert.bind(id, 'discussion-discovery-source', 'owner_other', 'hb-overflow', at, at,
+    await insert.bind(id, 'discussion-discovery-source', 'owner_other', 'hb-overflow', at, at,
       JSON.stringify({ id })).run();
   }
-  insert.bind('discussion-source-plan:hb-overflow', 'discussion-discovery-plan', 'owner_other',
+  await insert.bind('discussion-source-plan:hb-overflow', 'discussion-discovery-plan', 'owner_other',
     'hb-overflow', at, at, JSON.stringify({ id: 'discussion-source-plan:hb-overflow' })).run();
 
   const repository = createD1ResearchRepository(db);
@@ -423,7 +423,7 @@ test('discussion discovery finalization atomically cleans bounded source and pla
     'discussion-source-plan:hb-finalize'
   ]) {
     const kind = id.includes('source-plan') ? 'discussion-discovery-plan' : 'discussion-discovery-source';
-    insert.bind(id, kind, 'owner_other', 'hb-finalize', at, at, JSON.stringify({ id, kind })).run();
+    await insert.bind(id, kind, 'owner_other', 'hb-finalize', at, at, JSON.stringify({ id, kind })).run();
   }
   const repository = createD1ResearchRepository(db, { clock: () => at });
   const record = await repository.completeDiscussionDiscovery({
