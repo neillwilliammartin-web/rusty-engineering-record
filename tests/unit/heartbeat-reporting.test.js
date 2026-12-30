@@ -1109,7 +1109,8 @@ test('public action events with the same stable action ID are counted once', () 
   assert.equal(report.counts.publicActionsVisible, 1);
   assert.equal(report.counts.commentActionsAttempted, 1);
   assert.equal(report.counts.commentActionsVisible, 1);
-  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.equal(report.counts.commentActionsNotVerified, 2,
+    'both the failed challenge and the separate unverified comment remain unverified');
   assert.equal(report.counts.commentsConfirmed, 0);
   assert.equal(report.counts.heldItems, 1);
   assert.equal(report.heldPublicActions.length, 0,
@@ -1576,8 +1577,9 @@ test('heartbeat report expands up to three per-action readbacks from one durable
   assert.deepEqual(report.visibleButUnverifiedActions.map(item => item.actionId), ['recovery-unverified-three']);
   assert.match(formatHeartbeatReport(report), /verified-one/u);
   assert.match(formatHeartbeatReport(report), /recovery-unverified-three/u);
-  assert.equal(report.heldPublicActions.length, 2);
-  assert.deepEqual(report.heldPublicActions.map(item => item.actionId), ['recovery-unverified-three', 'recovery-pending-four']);
+  assert.equal(report.heldPublicActions.length, 1);
+  assert.deepEqual(report.heldPublicActions.map(item => item.actionId), ['recovery-pending-four'],
+    'only the action without exact public readback is in the readback-hold section');
   assert.match(formatHeartbeatReport(report), /recovery-pending-four/u);
 });
 
@@ -1611,7 +1613,7 @@ test('a publicly visible comment without a green badge stays quarantined and fai
   assert.equal(report.counts.heldItems, 1);
   assert.equal(report.counts.verificationChallengeFailures, 0);
   assert.equal(report.counts.challengeCandidatesAbandoned, 1);
-  assert.equal(report.heldPublicActions.length, 1, 'visible badge-pending comments appear in the separate quarantine section');
+  assert.equal(report.heldPublicActions.length, 0, 'visible badge-pending comments appear in the separate quarantine section');
   assert.equal(report.visibleButUnverifiedActions.length, 1);
   assert.equal(report.visibleButUnverifiedActions[0].actionId, 'thread-comment-1');
   assert.match(formatHeartbeatReport(report), /PUBLIC ACTIONS VISIBLE — VERIFIED BADGE REQUIRED/u);
@@ -2018,8 +2020,8 @@ test('notification replies require the green badge before they are confirmed', (
     'both the visible badge-pending reply and the unlisted reply lack complete badge proof; only exact public listing counts as publication');
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 3);
   assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 1);
-  assert.equal(report.scheduledWakes[0].publicActionsHeld, 1,
-    'only the reply without exact public listing evidence remains a readback hold');
+  assert.equal(report.scheduledWakes[0].publicActionsHeld, 2,
+    'both badge-pending and unlisted replies remain held, with only one awaiting public readback');
   assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 1);
   assert.equal(report.heldPublicActions.length, 0);
 });
@@ -2220,7 +2222,8 @@ test('Workflow public action history drives exact report counts and corrects a s
   assert.equal(report.counts.commentsVisible, 2);
   assert.equal(report.counts.commentsVerified, 0);
   assert.equal(report.counts.commentsConfirmed, 0);
-  assert.equal(report.counts.commentActionsNotVerified, 2);
+  assert.equal(report.counts.commentActionsNotVerified, 1,
+    'the readback-only historical action is not a new comment attempt in this heartbeat');
   assert.equal(report.workflowSummary.publicActionJobId, 'thread-real-public-write',
     'the report points to the last action actually attempted, not a later held job');
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 1);
