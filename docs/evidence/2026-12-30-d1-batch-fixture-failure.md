@@ -1,0 +1,28 @@
+# Offline CPU profile failure — D1 batch fake parity
+
+**Recorded:** 2026-12-30T05:45:06Z  
+**Run:** #52689008643, candidate code head `dfc023de8269a33f6b4d5dbc0e9e25fb25be0b00`  
+**Scope:** Offline-only failure diagnosis. No live credentials or production resources were available to the run.
+
+## Failure evidence
+
+The full offline heartbeat/fake-D1 profile step ran 90 tests: 85 passed and 5 failed. Four stale-recovery tests failed while creating usage reservations; one completion-acknowledgement test failed for the same upstream reason. All failures surfaced:
+
+`TypeError: D1 database batch() is unavailable`
+
+Stack path:
+- `src/persistence/d1-usage-meter.js:176`
+- `reserveDailyUsageReservationSlot()` in `src/persistence/d1-heartbeat-repository.js`
+- `reserveUsage()`
+
+## Cause
+
+The test's `createD1()` base fake correctly implements transactional `batch(statements)`. Six test-local wrapper objects around that base fake override `prepare()` to inject simulated failures but do not forward `batch()`. The metered D1 wrapper correctly refuses to emulate a production atomic batch when its underlying binding has no batch method. The production Cloudflare D1 binding supports batch.
+
+## Planned fix
+
+Forward `batch(statements)` from each wrapper to `baseDb.batch(statements)`. This retains the base fake's BEGIN/COMMIT/ROLLBACK behavior and still executes each wrapped statement's `run()`, preserving the tests' simulated failure injection. Do not add a non-atomic production fallback.
+
+## Safety
+
+This is an offline test-fixture correction only. No production Worker, D1, Cloudflare API, Moltbook state, or public activity was touched.
