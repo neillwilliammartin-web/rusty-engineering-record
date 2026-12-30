@@ -106,6 +106,10 @@ function createMockD1() {
         },
         async all() {
           if (!sql.startsWith('SELECT')) throw new Error('Unexpected mock D1 all() SQL');
+          if (!sql.includes(' OR ')) {
+            const row = records.get(key(values[0], values[1]));
+            return { results: row ? [{ payload_json: row.payload_json }] : [] };
+          }
           const ids = [
             key(values[0], values[1]),
             key(values[2], values[3]),
@@ -443,4 +447,72 @@ test('D1 governor enforces a total per-heartbeat execution ceiling across repeat
   assert.equal(decision.allowed, false);
   assert.equal(decision.reason, 'd1-governor-heartbeat-read-budget-exhausted');
   assert.ok(decision.projectedHeartbeatRowsRead > D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsRead);
+});
+
+
+test('D1 governor refreshes the account snapshot before a step and rejects a lower or older snapshot', async () => {
+  const db = createMockD1();
+  db.seed('d1_account_usage_snapshot', 'latest', snapshot({
+    retrievedAt: '2026-12-30T01:00:00.000Z',
+    queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T01:00:00.000Z' },
+    accountWideRowsRead: 40000,
+    accountWideRowsWritten: 500
+  }));
+  const governor = createD1DailyGovernor(db);
+  const reservation = (await governor.reserveHeartbeat({
+    heartbeatId: 'rusty-online-20261230011500000',
+    scheduledAt: '2026-12-30T01:15:00.000Z',
+    now: '2026-12-30T01:15:00.000Z'
+  })).reservation;
+
+  db.seed('d1_account_usage_snapshot', 'latest', snapshot({
+    retrievedAt: '2026-12-30T01:15:00.000Z',
+    queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T01:15:00.000Z' },
+    accountWideRowsRead: 45000,
+    accountWideRowsWritten: 520
+  }));
+  const latest = await governor.readLatestSnapshot({
+    reservation,
+    now: '2026-12-30T01:20:00.000Z'
+  });
+  assert.equal(latest.accountWideRowsRead, 45000);
+
+  db.seed('d1_account_usage_snapshot', 'latest', snapshot({
+    retrievedAt: '2026-12-30T01:10:00.000Z',
+    queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T01:10:00.000Z' },
+    accountWideRowsRead: 44000,
+    accountWideRowsWritten: 510
+  }));
+  await assert.rejects(
+    () => governor.readLatestSnapshot({ reservation, now: '2026-12-30T01:20:00.000Z' }),
+    error => error.code === 'account-snapshot-regressed'
+  );
+});
+
+test('D1 step guard uses the latest account-wide total and preserves the daily working reserve', () => {
+  const decision = evaluateD1StepBudget({
+    reservation: {
+      version: 1,
+      estimatedRowsRead: 1_000_000,
+      estimatedRowsWritten: 10_000
+    },
+    preflightUsage: {
+      status: 'complete',
+      rowsRead: 50,
+      rowsWritten: 2,
+      unknownMetadataCount: 0
+    },
+    usageSnapshot: {
+      status: 'complete',
+      rowsRead: 60,
+      rowsWritten: 10,
+      unknownMetadataCount: 0
+    },
+    latestAccountWideRowsRead: 3_500_000,
+    latestAccountWideRowsWritten: 70_000,
+    stepClass: 'work-unit'
+  });
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.reason, 'd1-governor-step-read-budget-exhausted');
+  assert.ok(decision.projectedRowsRead > D1_DAILY_GOVERNOR_LIMITS.workingRowsRead);
 });
