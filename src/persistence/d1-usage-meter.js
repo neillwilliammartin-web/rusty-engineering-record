@@ -1,6 +1,5 @@
-// Phase 1 records D1 usage made through this Worker binding only.
-// It is not an account-wide governor: delayed D1 Insights and activity outside this binding
-// must be reconciled separately before account-wide reserve enforcement can be claimed.
+// This meter tracks Worker-local D1 work and enforces each heartbeat's reserved share.
+// The daily governor combines it with delayed account-wide D1 Insights snapshots.
 const VERSION = 1;
 
 export class D1UsageBudgetExceededError extends Error {
@@ -94,7 +93,8 @@ export function createD1UsageMeter({ budgetMeter = null, limits = null } = {}) {
     queryCount = nextQueryCount;
     unknownMetadataCount = nextUnknownCount;
     if (value.status !== expectedStatus) {
-      recordUnknown();
+      queryCount += 1;
+      unknownMetadataCount += 1;
     }
     return snapshot();
   }
