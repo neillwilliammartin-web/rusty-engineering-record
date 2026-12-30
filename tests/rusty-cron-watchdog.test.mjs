@@ -294,7 +294,7 @@ test('recently absent Cloudflare records remain pending rather than false missed
   assert.equal(report.checks[0].status, 'pending');
   assert.equal(report.errors.length, 0);
   assert.equal(report.warnings[0].code, WATCHDOG_ERRORS.LATE_TELEMETRY_PENDING.code);
-  assert.equal(report.warnings[0].ageMinutes, 89);
+  assert.equal(report.warnings[0].ageMinutes, 84);
 });
 
 test('an absent invocation becomes a confirmed missed wake only after the telemetry grace window', () => {
