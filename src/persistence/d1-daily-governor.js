@@ -330,13 +330,13 @@ export function evaluateD1StepBudget({
     return Object.freeze({ allowed: false, reason: 'd1-governor-usage-unknown' });
   }
   const projectedRowsRead = Math.max(
-    reservation.estimatedRowsRead + projectedHeartbeatRowsRead,
+    reservation.estimatedRowsRead + currentWorkRead,
     latestAccountWideRowsRead ?? 0
-  );
+  ) + bound.rowsRead + finalizationTailRead;
   const projectedRowsWritten = Math.max(
-    reservation.estimatedRowsWritten + projectedHeartbeatRowsWritten,
+    reservation.estimatedRowsWritten + currentWorkWrite,
     latestAccountWideRowsWritten ?? 0
-  );
+  ) + bound.rowsWritten + finalizationTailWrite;
   const safeRowsRead = Math.min(
     D1_DAILY_GOVERNOR_LIMITS.workingRowsRead,
     D1_DAILY_GOVERNOR_LIMITS.providerRowsRead - D1_DAILY_GOVERNOR_LIMITS.providerGuardRowsReadReserve
