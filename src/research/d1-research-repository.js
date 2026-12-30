@@ -79,8 +79,8 @@ export function createD1ResearchQueryCatalogueEntries() {
     sql: RESEARCH_FINALIZATION_PLAN_CLEANUP_SQL,
     validateBindings: values => values.length === 2 &&
       values[0] === 'discussion-discovery-plan' &&
-      typeof values[1] === 'string' && values[1].startsWith('discussion-discovery-plan:') &&
-      validFinalizationHeartbeatId(values[1].slice('discussion-discovery-plan:'.length))
+      typeof values[1] === 'string' && values[1].startsWith('discussion-source-plan:') &&
+      validFinalizationHeartbeatId(values[1].slice('discussion-source-plan:'.length))
   }, {
     id: 'research-discussion-checkpoint-window',
     sql: DISCUSSION_CHECKPOINT_WINDOW_SQL,
