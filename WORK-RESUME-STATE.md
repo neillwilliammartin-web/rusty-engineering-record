@@ -1,3 +1,11 @@
+## 2026-12-30T13:40:04.275Z UTC — atomic D1 catalogue batch admission added
+
+- Added `batchAdmitted(specifications)`: it validates every query ID and binding set before the first provider prepare/batch call; mixed safe/unknown batches fail atomically.
+- Added a regression test proving a valid first statement plus an unlisted second statement results in zero provider calls. Successful two-member batch call sequence and metering are also asserted.
+- Evidence: `docs/evidence/2026-12-30-d1-query-catalogue-atomic-batch-slice.md` (commit `bcf116f89b8faf5bb31c5f66d133fe81c6c655cb`).
+- No CI runs are exposed for the latest PR head yet; do not count these tests as passed.
+- Production repositories have not yet migrated to `batchAdmitted()`; legacy `batch()` remains available. Universal D1 admission remains a release blocker.
+
 ## 2026-12-30T13:39:31.293Z UTC — first D1 query catalogue slice implemented
 
 - Added `createD1QueryCatalogue()` and `prepareAdmitted()` to the metered D1 wrapper. Query ID and binding validation occur before provider `prepare()`; admitted statements cannot be rebound through the wrapper.
