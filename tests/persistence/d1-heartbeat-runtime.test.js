@@ -4317,3 +4317,38 @@ test('runtime exposes one shared D1 usage snapshot across heartbeat, research an
   assert.equal(after.unknownMetadataCount, 0);
   assert.equal(after.status, 'complete');
 });
+
+
+test('a failed combined budget snapshot does not fan out into repeated per-bucket D1 scans', async () => {
+  const db = createD1();
+  const originalPrepare = db.prepare.bind(db);
+  let combinedSnapshotAttempts = 0;
+  let perBucketSnapshotAttempts = 0;
+  db.prepare = sql => {
+    if (sql.includes('SELECT bucket,status,SUM(amount) AS amount')) {
+      combinedSnapshotAttempts += 1;
+      return {
+        bind() { return this; },
+        async all() { throw new Error('combined budget snapshot unavailable'); }
+      };
+    }
+    if (sql.includes('SELECT status,SUM(amount) AS amount FROM (')) {
+      perBucketSnapshotAttempts += 1;
+    }
+    return originalPrepare(sql);
+  };
+
+  const clock = createFakeClock('2026-12-30T05:15:05.000Z');
+  const runtime = createD1HeartbeatRuntime({
+    db, limits: limits(), clock, platform: createFakePlatform()
+  });
+  const result = await runtime.runScheduledStep({
+    runId: 'combined-budget-snapshot-failure',
+    scheduledTime: Date.parse('2026-12-30T05:15:00.000Z')
+  });
+
+  assert.equal(result.ran, true, JSON.stringify(result));
+  assert.equal(combinedSnapshotAttempts, 1);
+  assert.equal(perBucketSnapshotAttempts, 0,
+    'one failed combined day-wide aggregate must not trigger a separate scan for every bucket');
+});
