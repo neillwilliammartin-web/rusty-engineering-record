@@ -699,7 +699,7 @@ const validUsageReservationInsertBindings = (values, chainDepth, includeLegacyCo
     (includeSharedCommentGuard ? 6 : 0);
   if (values.length !== expectedLength || !validRuntimeRecordId(values[0]) ||
       typeof values[1] !== 'string' || !/^[a-z][A-Za-z0-9]{0,63}$/u.test(values[1]) ||
-      !validCheckpointPayload(values[2]) || typeof values[3] !== 'number' ||
+      typeof values[2] !== 'string' || values[2].length > 512 || typeof values[3] !== 'number' ||
       !Number.isFinite(values[3]) || values[3] <= 0 || !validRuntimeRecordId(values[4]) ||
       !validUtcDay(values[5]) || !validTimestamp(values[6]) || values[6] !== values[7] ||
       values[6].slice(0, 10) !== values[5]) return false;
