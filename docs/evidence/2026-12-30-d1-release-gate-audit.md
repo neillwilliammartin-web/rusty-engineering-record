@@ -456,3 +456,7 @@ The live production job-row count is still unknown. A separately authorised read
 ### Runtime natural-slot start-baseline fixtures — 2026-12-30T12:23:57Z UTC
 
 The latest offline profile reduced the remaining failures in the runtime suite to three first-slot tests. Their fake runtime's `liveStartedAt` was initialised 5–10 seconds after the scheduled :10 slot, so the scheduler correctly returned `wait-for-normal-slot` rather than running a heartbeat scheduled before the Worker was live. Set each test's live-start baseline to one second before its first natural slot; the second :40 slot remains unchanged. This preserves the production rule that a slot before the live deployment start cannot be replayed.
+
+### Core operation-mode schedule enforcement — 2026-12-30T12:23:00Z UTC
+
+The offline integration profile showed that the lower-level operation-mode scheduler still accepted only quarter-hour (:00/:15/:30/:45) slots. Updating Worker and Workflow entrypoints alone was insufficient: the runtime correctly rejected the new :10/:40 wake as `wait-for-normal-slot`. Updated `src/application/operation-mode.js` so only :10 and :40 are normal heartbeat slots, the next-slot calculation advances between those exact times, and the first official daily wake is 00:10 UTC. Updated operation-mode unit expectations accordingly. The separate shared-comment pacing grid remains unchanged. This is required for actual end-to-end schedule alignment, not just test-fixture consistency.
