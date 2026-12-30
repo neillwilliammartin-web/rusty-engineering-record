@@ -107,17 +107,21 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     OR (state='completed' AND json_extract(payload_json,'$.kind')='thread-participation')
   )`;
   async function assertBoundedJobCandidateSet() {
+    // Bound the entire job history using the already-deployed 0007 index.
+    // This is deliberately stricter than counting only eligible states: it
+    // avoids relying on an unapplied candidate-only partial index or scanning
+    // arbitrarily many completed/non-candidate jobs before finding 2,001 hits.
     const candidates = await all(`SELECT record_id FROM rusty_runtime_records
-      INDEXED BY idx_rusty_runtime_job_candidates_order
-      WHERE ${jobCandidatePredicate} LIMIT ?`, maxJobCandidates + 1);
+      INDEXED BY idx_rusty_runtime_jobs_priority_due
+      WHERE record_type='job' LIMIT ?`, maxJobCandidates + 1);
     if (candidates.length > maxJobCandidates) {
       throw new Error('job-candidate-history-overflow');
     }
   }
   const jobCandidateCte = `WITH candidate_jobs AS (
     SELECT * FROM rusty_runtime_records
-    INDEXED BY idx_rusty_runtime_job_candidates_order
-    WHERE ${jobCandidatePredicate}
+    INDEXED BY idx_rusty_runtime_jobs_priority_due
+    WHERE record_type='job'
     LIMIT ${maxJobCandidates + 1}
   )`;
   const community = createD1CommunityActionBudgetRepository(db);
