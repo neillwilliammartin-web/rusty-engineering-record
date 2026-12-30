@@ -44,3 +44,14 @@ The existing kind-only index is retained because the new kind/lane index cannot 
 - Before any live application, inspect the production table sizes and current account-wide usage, estimate index build read/write/storage cost, and confirm sufficient Cloudflare Free headroom.
 - Run read-only production EXPLAIN after application to confirm both exact query shapes select the new indexes. Do not use synthetic workload or a production heartbeat for validation.
 - The candidate still requires an exact production schema inventory and full SQL pre-execution cost gate. These two indexes close two specific query-plan gaps; they do not resolve the remaining aggregate/recovery query bounds or Insights completeness issue.
+
+## Call-site audit — 2026-12-30T11:54:37Z UTC
+
+Reviewed every `listResearchRecords` call in `src/research/research-cycle.js` on candidate SHA `3974dbce3a012b4b1f5f3f93ee459d439c5a99ed`, plus the D1 repository implementation.
+
+- Kind-only listing calls use the existing `idx_rusty_research_kind_created_id(kind,created_at DESC,id DESC)` created in migration 0007.
+- The one explicit kind+lane listing (`rss-item`, lane `rusty_self`) needs the new `idx_rusty_research_kind_lane_created_id(kind,lane,created_at DESC,id DESC)` to avoid scanning all rows for that kind and filtering lane after the seek.
+- The unfiltered 2,000-row history call uses the existing `idx_rusty_research_created_id(created_at DESC,id DESC)`, also created in migration 0007. No duplicate global index is added by migration 0012.
+- Learning history uses the new `idx_rusty_learning_observed_id(observed_at DESC,id DESC)`.
+
+A proposed duplicate global index was removed before merge. Migration 0012 now contains only the missing kind+lane composite and the learning-order replacement. The migration remains separate, unmerged/unapplied, and still requires production size/cost review plus fresh explicit authorization before any live application.
