@@ -227,7 +227,7 @@ test('exact mixed-state due-job selector uses the composite due index without a 
   assert.equal(dueJobs.some(item => historicalIds.includes(item.id)), false);
 
   const dueQueries = statements.filter(item => item.sql.includes('job.next_attempt_at') &&
-    item.sql.includes('FROM rusty_runtime_records AS job'));
+    item.sql.includes('FROM candidate_jobs AS job'));
   assert.equal(dueQueries.length, 2, 'mixed fresh and recovery work should use two bounded lanes');
   assert.ok(dueQueries[0].sql.includes('AND NOT ('), 'the first bounded query must select only fresh work');
   assert.ok(dueQueries[1].sql.includes('AND ('), 'the second bounded query must select only recovery work');
@@ -302,7 +302,7 @@ test('due-job underfilled fresh lane cannot hide higher-priority recovery backlo
   const due = await repository.listDueJobs('2026-12-07T12:00:00.000Z', 3);
   assert.deepEqual(due.map(item => item.id), recoveries.map(item => item.id),
     'three higher-priority recoveries must fill the limit before lower-priority fresh work');
-  const dueQueries = queries.filter(item => item.sql.includes('FROM rusty_runtime_records AS job') &&
+  const dueQueries = queries.filter(item => item.sql.includes('FROM candidate_jobs AS job') &&
     item.sql.includes('job.next_attempt_at'));
   assert.equal(dueQueries.length, 2);
   assert.equal(dueQueries[0].values.at(-1), 3);
@@ -335,7 +335,7 @@ test('due-job fresh-first lanes retain higher-priority recovery work', async () 
   const due = await repository.listDueJobs('2026-12-07T12:00:00.000Z', 1);
   assert.deepEqual(due.map(item => item.id), [highPriorityRecovery.id],
     'priority must remain the primary ordering key across the fresh and recovery lanes');
-  const dueQueries = queries.filter(item => item.sql.includes('FROM rusty_runtime_records AS job') &&
+  const dueQueries = queries.filter(item => item.sql.includes('FROM candidate_jobs AS job') &&
     item.sql.includes('job.next_attempt_at'));
   assert.equal(dueQueries.length, 2);
   assert.equal(dueQueries[0].values.at(-1), 1, 'fresh lane is bounded by the requested limit');
