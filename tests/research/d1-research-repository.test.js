@@ -782,3 +782,45 @@ test('discussion finalisation repository uses the four admitted batch statements
   assert.equal(preparedSql[3], 'DELETE FROM rusty_research_records WHERE id >= ? AND id < ?');
   assert.equal(preparedSql[4], 'DELETE FROM rusty_research_records WHERE kind = ? AND id = ?');
 });
+
+
+test('research learning history read admission rejects invalid limits before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const sql = 'SELECT payload_json FROM rusty_learning_records ORDER BY observed_at DESC, id DESC LIMIT ?';
+  const db = {
+    prepare(statement) {
+      providerPrepareCalls += 1;
+      assert.equal(statement, sql);
+      return { bind(limit) { return { async all() { return { results: [{ payload_json: JSON.stringify({ limit }) }] }; } }; } };
+    }
+  };
+  const metered = createMeteredD1Database(
+    db, createD1UsageMeter(),
+    { queryCatalogue: createD1QueryCatalogue(createD1ResearchQueryCatalogueEntries()) }
+  );
+  for (const limit of [-1, 1.5, 2001, '10', NaN]) {
+    assert.throws(
+      () => metered.prepareAdmitted('research-learning-records-read', limit),
+      /bindings-not-admitted/u
+    );
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid learning history limits must be rejected before provider prepare');
+  const result = await metered.prepareAdmitted('research-learning-records-read', 2000).all();
+  assert.equal(JSON.parse(result.results[0].payload_json).limit, 2000);
+  assert.equal(providerPrepareCalls, 1);
+});
+
+test('learning history read retains the deployed observed-at index and stable ordering', async () => {
+  const db = createD1();
+  const captured = captureQueries(db);
+  const repository = createD1ResearchRepository(db);
+  const rows = await repository.listLearningRecords({ limit: 20 });
+  assert.deepEqual(rows, []);
+  const query = captured.queries[0];
+  assert.equal(query.sql,
+    'SELECT payload_json FROM rusty_learning_records ORDER BY observed_at DESC, id DESC LIMIT ?');
+  assert.deepEqual(query.values, [20]);
+  const plan = await captured.explain(query);
+  assert.match(plan, /idx_rusty_learning_observed/u);
+});
