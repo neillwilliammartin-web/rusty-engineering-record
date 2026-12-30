@@ -76,6 +76,9 @@ export function evaluateD1FreeReserve({
   requireCondition(Number.isFinite(from) && Number.isFinite(to) &&
     from === Date.parse(since) && to === Date.parse(until) && to > from,
     'Cloudflare returned a D1 usage window that does not match today’s allowance check.');
+  const completenessWatermark = Date.parse(usage.result_info.completeness_watermark ?? '');
+  requireCondition(Number.isFinite(completenessWatermark) && completenessWatermark >= to,
+    'Cloudflare D1 Insights did not provide a completeness watermark covering the requested window; refusing to claim Free-plan headroom.');
   requireCondition(count(usage.result_info.count, 'usage result count', 'D1 Insights') === usage.result.length,
     'Cloudflare returned an incomplete D1 usage result count.');
   requireCondition(usage.result.length < 1000,
@@ -104,6 +107,7 @@ export function evaluateD1FreeReserve({
 
   return {
     queryWindow: usage.result_info.query_window,
+    completenessWatermark: new Date(completenessWatermark).toISOString(),
     accountDatabaseCount: totalDatabases,
     accountDatabaseCountReserve: databaseCountLimit - totalDatabases,
     accountStorageBytes,

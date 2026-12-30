@@ -28,7 +28,8 @@ const usage = rows => ({
   result: rows,
   result_info: {
     count: rows.length,
-    query_window: { from: since, to: until }
+    query_window: { from: since, to: until },
+    completeness_watermark: until
   }
 });
 

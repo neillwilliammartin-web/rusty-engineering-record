@@ -23,6 +23,7 @@ function usage(rows = [
     result: rows,
     result_info: {
       query_window: { from: since, to: until },
+      completeness_watermark: until,
       count: rows.length
     }
   };
@@ -196,4 +197,13 @@ test('fails closed when Cloudflare omits a database file size', () => {
       result_info: { total_count: 1 }
     }
   }), /invalid database file size/);
+});
+
+
+test('fails closed when D1 Insights echoes the requested window without a completeness watermark', () => {
+  const response = usage();
+  delete response.result_info.completeness_watermark;
+  assert.throws(() => evaluate({
+    usage: response
+  }), /did not provide a completeness watermark/u);
 });
