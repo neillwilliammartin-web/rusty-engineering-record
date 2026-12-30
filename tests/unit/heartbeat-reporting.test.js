@@ -1610,7 +1610,7 @@ test('a publicly visible comment without a green badge stays quarantined and fai
   assert.equal(report.counts.heldItems, 1);
   assert.equal(report.counts.verificationChallengeFailures, 0);
   assert.equal(report.counts.challengeCandidatesAbandoned, 1);
-  assert.equal(report.heldPublicActions.length, 1, 'visible comments without the green badge remain held');
+  assert.equal(report.heldPublicActions.length, 0, 'visible badge-pending comments appear in the separate quarantine section');
   assert.equal(report.visibleButUnverifiedActions.length, 1);
   assert.equal(report.visibleButUnverifiedActions[0].actionId, 'thread-comment-1');
   assert.match(formatHeartbeatReport(report), /PUBLIC ACTIONS VISIBLE — VERIFIED BADGE REQUIRED/u);
