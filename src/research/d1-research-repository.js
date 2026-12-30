@@ -11,6 +11,8 @@ const RESEARCH_VOTE_DECISION_CLAIM_SQL =
   'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING';
 const RESEARCH_TASK_CLAIM_SQL =
   "UPDATE rusty_research_records SET updated_at = ?, payload_json = ? WHERE id = ? AND updated_at = ? AND kind = ? AND (json_extract(payload_json, '$.status') = 'queued' OR (json_extract(payload_json, '$.status') = 'in_progress' AND json_extract(payload_json, '$.claimExpiresAt') <= ?))";
+const RESEARCH_TASK_UPDATE_CLAIMED_SQL =
+  "UPDATE rusty_research_records SET updated_at = ?, payload_json = ? WHERE id = ? AND kind = ? AND json_extract(payload_json, '$.status') = 'in_progress' AND json_extract(payload_json, '$.claimToken') = ? AND json_extract(payload_json, '$.claimExpiresAt') > ?";
 const RESEARCH_SCHEDULE_BY_NAME_SQL =
   'SELECT next_at FROM rusty_research_schedules WHERE name = ? LIMIT 1';
 const RESEARCH_LEARNING_RECORDS_READ_SQL =
@@ -159,6 +161,28 @@ export function createD1ResearchQueryCatalogueEntries() {
           payload.status === 'in_progress' && payload.updatedAt === values[0] &&
           payload.claimedAt === values[5] &&
           typeof payload.claimToken === 'string' && payload.claimToken.length > 0 &&
+          validResearchTimestamp(payload.claimExpiresAt);
+      } catch { return false; }
+    }
+  }, {
+    id: 'research-task-update-claimed',
+    sql: RESEARCH_TASK_UPDATE_CLAIMED_SQL,
+    validateBindings: values => {
+      if (values.length !== 6 ||
+          !validResearchTimestamp(values[0]) ||
+          typeof values[1] !== 'string' ||
+          typeof values[2] !== 'string' || values[2].length === 0 ||
+          values[2].length > 160 || /[\u0000-\u001f]/u.test(values[2]) ||
+          values[3] !== 'research-task' ||
+          typeof values[4] !== 'string' || values[4].length === 0 ||
+          values[4].length > 200 ||
+          !validResearchTimestamp(values[5])) return false;
+      try {
+        const payload = JSON.parse(values[1]);
+        return payload && !Array.isArray(payload) &&
+          payload.id === values[2] && payload.kind === values[3] &&
+          payload.status === 'in_progress' && payload.updatedAt === values[0] &&
+          payload.claimToken === values[4] &&
           validResearchTimestamp(payload.claimExpiresAt);
       } catch { return false; }
     }
@@ -975,10 +999,11 @@ export function createD1ResearchRepository(db, {
     async updateClaimedResearchRecord(id, claimToken, updatedRecord) {
       if (!id || !claimToken || updatedRecord?.id !== id) throw new TypeError('valid claimed research task update is required');
       const updatedAt = clock();
-      const result = await run(
-        "UPDATE rusty_research_records SET updated_at = ?, payload_json = ? WHERE id = ? AND kind = ? AND json_extract(payload_json, '$.status') = 'in_progress' AND json_extract(payload_json, '$.claimToken') = ? AND json_extract(payload_json, '$.claimExpiresAt') > ?",
-        updatedAt, JSON.stringify({ ...updatedRecord, updatedAt }), id, 'research-task', claimToken, updatedRecord.updatedAt
-      );
+      const result = await prepareAdmitted(
+        'research-task-update-claimed',
+        updatedAt, JSON.stringify({ ...updatedRecord, updatedAt }), id,
+        'research-task', claimToken, updatedRecord.updatedAt
+      ).run();
       const changes = result?.meta?.changes ?? result?.changes ?? 0;
       const saved = { ...updatedRecord, updatedAt };
       if (changes === 1) updateRecordCache(saved);
