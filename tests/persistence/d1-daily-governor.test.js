@@ -466,7 +466,7 @@ test('D1 governor enforces a total per-heartbeat execution ceiling across repeat
   });
   assert.equal(decision.allowed, false);
   assert.equal(decision.reason, 'd1-governor-heartbeat-read-budget-exhausted');
-  assert.ok(decision.projectedHeartbeatRowsRead > decision.reservedRowsRead);
+  assert.ok(decision.projectedHeartbeatRowsRead > D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsRead);
 });
 
 
