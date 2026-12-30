@@ -219,3 +219,14 @@ A subsequent candidate change replaces equal-per-slot reservation with a fixed `
 **Decision:** retain these values as provisional test parameters only. Do not present them as proven maximum-cost guarantees or wire them into production until every step has a source-derived bound, the per-step and per-heartbeat budgets are mathematically consistent, and the reporting-tail proof is closed.
 
 **Safety:** no production calls, writes, migrations, deployments, Workflow triggers, synthetic heartbeats or public Moltbook actions.
+
+
+## 2026-12-30T01:50:00Z UTC — reservation constants changed again; consistency still fails
+
+The latest candidate source changed `maxHeartbeatRowsRead` from 1,750,000 to 2,000,000. The other declared maxima remain 2,400,000 rows read and 30,000 rows written per step, while the whole-heartbeat reservation remains 2,000,000 reads and 20,000 writes.
+
+The same dimensional inconsistency therefore remains for both counters: the proposed single-step maximum is greater than the whole-heartbeat reservation. A single allowed step could exceed the reservation before settlement. The constants must satisfy, at minimum, each step's maximum plus all other permitted work and finalization reserves being no greater than the whole-heartbeat maximum; this must be proven for every step sequence, not merely asserted in tests.
+
+The current PR source CI attempts for the rapidly changing candidate were cancelled by later commits before the full offline suite completed. First-pass writing has passed on the latest observed run; offline CPU profiling is still in progress. Do not describe the latest full source suite as passed until a non-cancelled run completes on an exact stable head.
+
+**Decision:** no additional numeric adjustment is accepted on historical observations alone. Keep the module isolated; establish a source-derived upper bound and one internally consistent budget model before integration.
