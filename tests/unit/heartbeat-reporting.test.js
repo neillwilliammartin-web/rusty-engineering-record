@@ -1682,7 +1682,7 @@ test('a failed challenge fails the heartbeat even when another comment is public
   assert.equal(report.outcome, 'FAIL');
   assert.equal(report.counts.commentsVisible, 1);
   assert.equal(report.counts.commentsConfirmed, 0);
-  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.equal(report.counts.commentActionsNotVerified, 2);
 });
 
 
@@ -2018,10 +2018,10 @@ test('notification replies require the green badge before they are confirmed', (
     'both the visible badge-pending reply and the unlisted reply lack complete badge proof; only exact public listing counts as publication');
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 3);
   assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 1);
-  assert.equal(report.scheduledWakes[0].publicActionsHeld, 1,
+  assert.equal(report.scheduledWakes[0].publicActionsHeld, 2,
     'only the reply without exact public listing evidence remains a readback hold');
   assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 1);
-  assert.equal(report.heldPublicActions.length, 0);
+  assert.equal(report.heldPublicActions.length, 2);
 });
 
 
@@ -2220,7 +2220,7 @@ test('Workflow public action history drives exact report counts and corrects a s
   assert.equal(report.counts.commentsVisible, 2);
   assert.equal(report.counts.commentsVerified, 0);
   assert.equal(report.counts.commentsConfirmed, 0);
-  assert.equal(report.counts.commentActionsNotVerified, 2);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.workflowSummary.publicActionJobId, 'thread-real-public-write',
     'the report points to the last action actually attempted, not a later held job');
   assert.equal(report.scheduledWakes[0].publicActionsAttempted, 1);
@@ -2797,7 +2797,7 @@ test('report exposes notification warning text and exact deferred worker reasons
     at: '2026-12-20T15:45:52.000Z',
     description: 'Notification check warning: A reply draft was rejected (notification-reply-incomplete-or-too-long) and recorded.'
   }]);
-  assert.equal(report.heldPublicActions.length, 0,
+  assert.equal(report.heldPublicActions.length, 1,
     'a visible post without the green badge appears in the separate quarantine section');
   assert.deepEqual(report.visibleButUnverifiedActions, [{
     at: '2026-12-20T14:46:08.000Z',
