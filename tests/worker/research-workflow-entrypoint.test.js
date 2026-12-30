@@ -69,7 +69,7 @@ test('Workflow adapter reports one failure summary then preserves the original f
   const step = { async do(_name, _options, callback) { return callback(); } };
   const WorkflowClass = createRustyResearchWorkflowClass(WorkflowEntrypointStub, async () => { throw error; }, async input => { reports.push(input); return false; });
   const instance = new WorkflowClass({}, { POSTHOG_PROJECT_API_KEY: 'test' });
-  await assert.rejects(instance.run({ payload: { heartbeatId: 'rusty-online-failure', scheduledAt: '2026-12-22T12:15:00.000Z' } }, step), /private failure/u);
+  await assert.rejects(instance.run({ payload: { heartbeatId: 'rusty-online-failure', scheduledAt: '2026-12-22T12:10:00.000Z' } }, step), /private failure/u);
   assert.equal(reports.length, 1);
   assert.equal(reports[0].error, error);
   assert.equal(reports[0].result, null);
@@ -127,7 +127,7 @@ test('default PostHog reporter is lazy-loaded inside the Workflow runtime', asyn
     await instance.run({
       payload: {
         heartbeatId: 'lazy-posthog-workflow-test',
-        scheduledAt: '2026-12-23T17:15:00.000Z'
+        scheduledAt: '2026-12-23T17:10:00.000Z'
       }
     }, step);
 
