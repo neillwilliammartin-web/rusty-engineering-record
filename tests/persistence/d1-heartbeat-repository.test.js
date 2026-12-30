@@ -1540,6 +1540,66 @@ test('stale lease cannot release while a held job still owns a pending community
   )).status, 'pending');
 });
 
+test('daily usage reservation counter caps all rows including released history', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  const insert = f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,'aiVerificationChecks','[]',1,NULL,?,'2026-12-07','released',?,?,NULL)`);
+  for (let index = 0; index < 999; index += 1) {
+    insert.run(`released-usage-${index}`, `released-job-${index}`, at, at);
+  }
+  const allowed = await f.repository.reserveUsage('aiVerificationChecks', 1, 'last-allowed-usage', at);
+  assert.equal(allowed.ok, true);
+  const denied = await f.repository.reserveUsage('aiVerificationChecks', 1, 'over-limit-usage', at);
+  assert.deepEqual(denied, { ok: false, reason: 'daily-usage-reservation-attempt-limit' });
+  const total = f.database.prepare(
+    "SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE day_utc='2026-12-07'"
+  ).get().count;
+  const counter = f.database.prepare(
+    "SELECT amount FROM rusty_runtime_records WHERE record_type='usage_reservation_daily_count' AND record_id='2026-12-07'"
+  ).get().amount;
+  assert.equal(Number(total), 1000);
+  assert.equal(Number(counter), 1000);
+});
+
+test('daily usage reservation counter initialises above the cap and fails closed', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  const insert = f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,'aiVerificationChecks','[]',1,NULL,?,'2026-12-07','released',?,?,NULL)`);
+  for (let index = 0; index < 1001; index += 1) {
+    insert.run(`over-cap-released-usage-${index}`, `over-cap-job-${index}`, at, at);
+  }
+  const denied = await f.repository.reserveUsage('aiVerificationChecks', 1, 'must-stay-denied', at);
+  assert.deepEqual(denied, { ok: false, reason: 'daily-usage-reservation-attempt-limit' });
+  const total = f.database.prepare(
+    "SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE day_utc='2026-12-07'"
+  ).get().count;
+  const counter = f.database.prepare(
+    "SELECT amount FROM rusty_runtime_records WHERE record_type='usage_reservation_daily_count' AND record_id='2026-12-07'"
+  ).get().amount;
+  assert.equal(Number(total), 1001);
+  assert.equal(Number(counter), 1001, 'the +1 sentinel must not truncate or reset existing history');
+});
+
+test('usage reservation rejects a resource chain deeper than the bounded JSON expansion', async () => {
+  const db = sqliteD1();
+  const limits = createLimitTable({
+    root: { dailyLimit: 100, workingLimit: 100 },
+    level1: { dailyLimit: 100, parent: 'root' },
+    level2: { dailyLimit: 100, parent: 'level1' },
+    level3: { dailyLimit: 100, parent: 'level2' },
+    level4: { dailyLimit: 100, parent: 'level3' }
+  });
+  const repository = createD1HeartbeatRepository(db, { limits, clock: () => '2026-12-07T12:00:00.000Z' });
+  await assert.rejects(
+    repository.reserveUsage('level4', 1, 'deep-chain-job', '2026-12-07T12:00:00.000Z'),
+    /usage-reservation-chain-depth-exceeded/
+  );
+});
+
 test('resource reservations enforce parent buckets and settle once', async () => {
   const { repository } = fixture();
   const a = await repository.reserveUsage('ordinaryComments', 30, 'comment-job-1', '2026-12-07T12:00:00.000Z');
