@@ -433,3 +433,40 @@ test('required D1 governor holds preflight when the account-wide snapshot is mis
   assert.equal(result.result.errorCode, 'RST-RES-006');
   assert.equal(result.result.reason, 'd1-account-usage-snapshot-unavailable');
 });
+
+
+test('D1 governor does not reserve capacity when the required Workflow binding is unavailable', async () => {
+  const env = d1GovernorPreflightDb({
+    snapshotPayload: {
+      version: 1,
+      status: 'complete',
+      dayUtc: '2026-12-30',
+      retrievedAt: '2026-12-30T00:40:00.000Z',
+      queryWindow: {
+        from: '2026-12-30T00:00:00.000Z',
+        to: '2026-12-30T00:40:00.000Z'
+      },
+      databaseCountWithUsage: 2,
+      accountWideRowsRead: 1000,
+      accountWideRowsWritten: 100,
+      primaryRowsRead: 900,
+      primaryRowsWritten: 90,
+      otherDbRowsRead: 100,
+      otherDbRowsWritten: 10,
+      pollerCallsToday: 2,
+      snapshotRegression: false
+    }
+  });
+  const result = await readOperationModePreflight({
+    env: {
+      ...env,
+      RUSTY_WORKFLOW_REQUIRED: 'true',
+      RUSTY_D1_DAILY_GOVERNOR_REQUIRED: 'true'
+    },
+    now: Date.parse('2026-12-30T00:45:00.000Z'),
+    scheduledTime: Date.parse('2026-12-30T00:45:00.000Z')
+  });
+  assert.equal(result.skip, true);
+  assert.equal(result.result.reason, 'workflow-binding-unavailable');
+  assert.equal(env.calls.some(call => call.values[0] === 'd1_account_usage_snapshot'), false);
+});
