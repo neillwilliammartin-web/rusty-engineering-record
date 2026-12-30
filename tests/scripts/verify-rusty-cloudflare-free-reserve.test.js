@@ -2998,7 +2998,7 @@ test('reconciles status-filtered active Workflow and current-day instance snapsh
     } else if (urlText.endsWith('/workflows?per_page=100')) {
       inventoryCalls += 1;
       body = workflowResponse([inventoryCalls === 1 ? runningInventory.result[0] : completedInventory.result[0]]);
-    } else if (urlText.includes('/instances?status=')) {
+    } else if (urlText.includes('status=')) {
       activeStatusCalls += 1;
       const snapshot = Math.floor((activeStatusCalls - 1) / 3);
       const status = new URL(urlText).searchParams.get('status');
