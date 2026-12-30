@@ -2,7 +2,7 @@
 
 **Recorded at:** 2026-12-30T13:11:22.170Z UTC  
 **PR #1611 branch head:** `faf82310ad1e577d498792faacbe735dd4efbc2f`  
-**Evidence:** `docs/evidence/2026-12-30-natural-cron-schedule-conflict.md` (PR branch; read-back pending).
+**Evidence:** `docs/evidence/2026-12-30-natural-cron-schedule-conflict.md` (PR branch; read-back verified).
 
 - Candidate `wrangler.production-live.jsonc` and `src/worker/scheduled-handler.js` use `10,40 * * * *`.
 - The production release branch and canonical `main` Wrangler config both use `15,45 * * * *`; `main/AGENTS.md` also says the production Cron is :15/:45 and ordinary work must not change it.
