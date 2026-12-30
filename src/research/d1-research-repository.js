@@ -132,7 +132,7 @@ export function createD1ResearchQueryCatalogueEntries() {
         const payload = JSON.parse(values[6]);
         return payload && !Array.isArray(payload) &&
           payload.id === values[0] && payload.kind === values[1] &&
-          payload.lane === values[2] && payload.subjectId === values[3] &&
+          payload.subjectId === values[3] &&
           payload.createdAt === values[4] && payload.updatedAt === values[5] &&
           payload.status === 'pending' &&
           ['up', 'down'].includes(payload.direction) &&
