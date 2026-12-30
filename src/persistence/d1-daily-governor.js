@@ -454,7 +454,7 @@ export function createD1DailyGovernor(db) {
   }
 
   async function readLatestSnapshot({ reservation, now = new Date().toISOString() } = {}) {
-    if (!reservation || !/^\\d{4}-\\d{2}-\\d{2}$/u.test(reservation.dayUtc) ||
+    if (!reservation || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(reservation.dayUtc) ||
         !safeCount(reservation.snapshotAccountWideRowsRead) ||
         !safeCount(reservation.snapshotAccountWideRowsWritten) ||
         typeof reservation.snapshotWindowTo !== 'string') {
