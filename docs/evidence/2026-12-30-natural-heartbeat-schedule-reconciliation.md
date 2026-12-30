@@ -2,7 +2,7 @@
 
 **Recorded:** 2026-12-30T05:36:08Z UTC  
 **Candidate:** PR #1611  
-**Change:** source schedule moved from :15/:45 UTC to :10/:40 UTC.  
+**Correction:** the natural Worker schedule remains :15/:45 UTC. The separate account-wide poller remains :10/:40 UTC. An earlier partial edit to :10/:40 was reverted and reconciled.  
 **Status:** source edits committed to the draft candidate; exact-head CI and full repository-wide schedule audit still pending. This is not deployment approval.
 
 ## Pre-change evidence reviewed
@@ -15,7 +15,7 @@
 - Scheduled-handler and Workflow-instance regression tests.
 - Existing D1 governor pre-execution enforcement plan.
 
-## Change applied
+## Superseded partial change\n\nAn earlier edit changed some scheduler, repository, governor and Workflow files to :10/:40. This conflicted with production-live/stage Wrangler configuration and the guarded release workflow, which require :15/:45, and it overlapped the separate :10/:40 account-wide poller. That partial change was not a production change and must not be treated as the intended schedule.\n\n## Corrected natural schedule
 
 - Official Cron is now `10,40 * * * *`.
 - Scheduler accepts only minute 10 or 40 and maps :10 to Profile A, :40 to Profile B.
