@@ -1,7 +1,27 @@
 import { MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS } from '../domain/research-work-unit-limits.js';
+import { createD1QueryCatalogue } from '../persistence/d1-usage-meter.js';
 import { INITIAL_DISCUSSION_PROMPT_VERSION } from './discussion-candidate-policy.js';
 
 const MAX_DISCUSSION_CHECKPOINT_CANDIDATES = 2000;
+const DISCUSSION_CHECKPOINT_WINDOW_SQL = `SELECT id FROM rusty_research_records
+      WHERE id >= ? AND id < ?
+      LIMIT ${MAX_DISCUSSION_CHECKPOINT_CANDIDATES + 1}`;
+
+export function createD1ResearchQueryCatalogueEntries() {
+  return [{
+    id: 'research-discussion-checkpoint-window',
+    sql: DISCUSSION_CHECKPOINT_WINDOW_SQL,
+    validateBindings: values => {
+      if (values.length !== 2 || typeof values[0] !== 'string' ||
+          typeof values[1] !== 'string' || values[0].length < 20 ||
+          values[0].length > 160 || !values[0].startsWith('discussion-source:') ||
+          /[\\u0000-\\u001f]/u.test(values[0])) return false;
+      const heartbeatId = values[0].slice('discussion-source:'.length, -1);
+      return heartbeatId.length > 0 && !heartbeatId.includes(':') &&
+        values[1] === values[0] + '\\uffff';
+    }
+  }];
+}
 function assertDatabase(db) {
   if (!db || typeof db.prepare !== 'function') throw new TypeError('Cloudflare D1 binding is required');
 }
@@ -20,8 +40,20 @@ function decode(row) {
   try { return JSON.parse(row.payload_json); } catch { throw new Error('research-record-json-is-invalid'); }
 }
 
-export function createD1ResearchRepository(db, { clock = () => new Date().toISOString() } = {}) {
+export function createD1ResearchRepository(db, {
+  clock = () => new Date().toISOString(), queryCatalogue = null
+} = {}) {
   assertDatabase(db);
+  const localQueryCatalogue = createD1QueryCatalogue(
+    createD1ResearchQueryCatalogueEntries()
+  );
+  const prepareAdmitted = (queryId, ...values) => {
+    if (typeof db.prepareAdmitted === 'function') {
+      return db.prepareAdmitted(queryId, ...values);
+    }
+    const admitted = (queryCatalogue ?? localQueryCatalogue).admit(queryId, values);
+    return db.prepare(admitted.sql).bind(...admitted.values);
+  };
   const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
   const all = async (sql, ...values) => {
     const result = await db.prepare(sql).bind(...values).all();
@@ -34,9 +66,11 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
   };
   // Keep the source-ID range on the primary key; do not wrap id in substr().
   async function assertDiscussionCheckpointCandidateWindow(prefix, upperBound) {
-    const candidates = await all(`SELECT id FROM rusty_research_records
-      WHERE id >= ? AND id < ?
-      LIMIT ${MAX_DISCUSSION_CHECKPOINT_CANDIDATES + 1}`, prefix, upperBound);
+    const result = await prepareAdmitted(
+      'research-discussion-checkpoint-window', prefix, upperBound
+    ).all();
+    if (!Array.isArray(result?.results)) throw new Error('d1-bounded-first-result-unavailable');
+    const candidates = result.results;
     if (candidates.length > MAX_DISCUSSION_CHECKPOINT_CANDIDATES) {
       throw new RangeError('discussion-discovery-checkpoint-overflow');
     }
