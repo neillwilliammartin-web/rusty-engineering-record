@@ -127,6 +127,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     const changes = results?.[1]?.meta?.changes ?? results?.[1]?.changes ?? 0;
     return changes === 1;
   }
+  // Keep this bounded sentinel ahead of every same-day reservation aggregate below.
   let verifiedUsageReservationDay = null;
   async function assertDailyUsageReservationWindow(dayUtc) {
     if (verifiedUsageReservationDay === dayUtc) return;
