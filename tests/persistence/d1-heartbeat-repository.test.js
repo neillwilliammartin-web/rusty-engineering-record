@@ -2545,7 +2545,7 @@ test('public-action recovery reads reject malformed bindings before provider pre
     ['heartbeat-public-action-states-for-jobs-read', '{bad-json'],
     ['heartbeat-public-action-states-for-jobs-read',
       JSON.stringify(Array.from({ length: 91 }, (_, i) => 'job-' + i))],
-    ['heartbeat-public-action-states-for-jobs-read', JSON.stringify(['bad\\u0000id'])]
+    ['heartbeat-public-action-states-for-jobs-read', JSON.stringify(['bad\u0000id'])]
   ];
   for (const [queryId, ...values] of invalid) {
     assert.throws(
