@@ -58,7 +58,7 @@ The ledger must not become a second source of truth for public actions. It only 
 6. Settle the reservation after finalization. Return unused reservation only when complete metadata proves the unused amount. On failure or incomplete metadata, retain a conservative unknown reservation.
 7. On replay, use the stored envelope and reservation identity. Do not rerun the D1 callback or create a second reservation.
 
-The provisional maximum single-step exposure is 2,400,000 rows read and 30,000 rows written for initialization/recovery; ordinary work-unit steps are provisionally bounded at 250,000 reads and 5,000 writes; finalization/reporting has a separate 100,000-read / 5,000-write reserve. These bounds must be validated against the current SQL and query plans before the guard is enabled. An unknown debit cannot be treated as a small average.
+The provisional total heartbeat execution ceiling is 2,400,000 rows read and 30,000 rows written. Initialization/recovery is bounded at 1,800,000 reads and 20,000 writes; ordinary work-unit steps at 250,000 reads and 5,000 writes; finalization/reporting at 99,900 reads and 4,995 writes; and governor settlement at 100 reads and 5 writes. These bounds must be validated against the current SQL and query plans before the guard is enabled. An unknown debit cannot be treated as a small average.
 
 ### C. Pace across 48 natural slots
 
