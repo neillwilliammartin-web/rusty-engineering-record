@@ -42,6 +42,7 @@ export function createD1CommunityActionBudgetRepository(db) {
   const first = (sql, ...values) => db.prepare(sql).bind(...values).first();
   const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
   const maxDailyUsageReservationAttempts = 1000;
+  const maxUsageReservationChainDepth = 3;
   let verifiedUsageReservationDay = null;
   const verifiedCommunityReservationWindows = new Set();
   async function assertCommunityReservationWindow(dayUtc, bucket) {
