@@ -6,7 +6,6 @@ import { createRustyWorkerRuntime, createSubrequestBudgetFetch, createResearchSu
 import { createMoltbookCommentDraftAdapter } from '../../src/content/moltbook-performance-guidance.js';
 import { COMMENT_OUTPUT_TOKEN_LIMIT } from '../../src/content/ai-writing-service.js';
 import { AI_DAILY_INVOCATION_LIMIT } from '../../src/domain/ai-invocation-limits.js';
-import { AI_DAILY_INVOCATION_LIMIT } from '../../src/domain/ai-invocation-limits.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
 import { runHeartbeat } from '../../src/application/heartbeat-engine.js';
