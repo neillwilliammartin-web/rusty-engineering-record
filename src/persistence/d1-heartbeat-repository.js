@@ -148,6 +148,19 @@ const HEARTBEAT_RETIRE_NOTIFICATION_SQL = `UPDATE rusty_runtime_records SET payl
 const HEARTBEAT_ACKNOWLEDGE_NOTIFICATION_SQL = `UPDATE rusty_runtime_records SET payload_json=?,state='acknowledged',updated_at=?
         WHERE record_type='notification' AND record_id=?
         AND json_extract(payload_json,'$.acknowledgedAt') IS NULL`;
+const HEARTBEAT_EVENT_INSERT_RETURNING_SQL = `INSERT INTO rusty_runtime_records
+        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
+        VALUES ('heartbeat_event',?,?,?,?,?)
+        ON CONFLICT(record_type,record_id) DO NOTHING
+        RETURNING payload_json`;
+const HEARTBEAT_REPORT_UPSERT_RETURNING_SQL = `INSERT INTO rusty_runtime_records
+        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
+        VALUES ('heartbeat_report',?,?,?,?,?)
+        ON CONFLICT(record_type,record_id) DO UPDATE SET
+          parent_id=excluded.parent_id,
+          updated_at=excluded.updated_at,
+          payload_json=excluded.payload_json
+        RETURNING payload_json`;
 const HEARTBEAT_RUNTIME_RECORD_INSERT_SQL = `INSERT INTO rusty_runtime_records
        (record_type,record_id,idempotency_key,parent_id,secondary_key,tertiary_key,attempt_number,
         state,priority,scheduled_at,next_attempt_at,day_utc,bucket,amount,created_at,updated_at,payload_json)
@@ -385,6 +398,25 @@ const validCheckpointPayload = value => {
     return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
   } catch { return false; }
 };
+const validHeartbeatEventWriteBindings = values => {
+  if (values.length !== 5 || !validRuntimeRecordId(values[0]) ||
+      !validRuntimeRecordId(values[1]) || !validTimestamp(values[2]) ||
+      values[2] !== values[3] || !validCheckpointPayload(values[4])) return false;
+  try {
+    const payload = JSON.parse(values[4]);
+    return payload.id === values[0] && payload.heartbeatId === values[1] && payload.at === values[2];
+  } catch { return false; }
+};
+const validHeartbeatReportWriteBindings = values => {
+  if (values.length !== 5 || !validRuntimeRecordId(values[0]) ||
+      values[1] !== values[0] || !validTimestamp(values[2]) ||
+      !validTimestamp(values[3]) || !validCheckpointPayload(values[4])) return false;
+  try {
+    const payload = JSON.parse(values[4]);
+    return payload.heartbeatId === values[0] &&
+      payload.startedAt === values[2] && payload.updatedAt === values[3];
+  } catch { return false; }
+};
 const validUtcDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(value) && Number.isFinite(Date.parse(`${value}T00:00:00.000Z`)) && new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value;
 const validTimestamp = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
 const RUNTIME_RECORD_TYPES = new Set([
@@ -552,6 +584,10 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
     { id: 'heartbeat-acknowledge-notification-write', sql: HEARTBEAT_ACKNOWLEDGE_NOTIFICATION_SQL,
       validateBindings: values => values.length === 3 && validCheckpointPayload(values[0]) &&
         validTimestamp(values[1]) && validRuntimeRecordId(values[2]) },
+    { id: 'heartbeat-event-insert-returning', sql: HEARTBEAT_EVENT_INSERT_RETURNING_SQL,
+      validateBindings: validHeartbeatEventWriteBindings },
+    { id: 'heartbeat-report-upsert-returning', sql: HEARTBEAT_REPORT_UPSERT_RETURNING_SQL,
+      validateBindings: validHeartbeatReportWriteBindings },
     { id: 'heartbeat-runtime-record-by-type-id-read', sql: HEARTBEAT_RUNTIME_RECORD_BY_TYPE_ID_READ_SQL,
       validateBindings: values => values.length === 2 && RUNTIME_RECORD_TYPES.has(values[0]) && validRuntimeRecordId(values[1]) },
     { id: 'heartbeat-runtime-record-insert', sql: HEARTBEAT_RUNTIME_RECORD_INSERT_SQL,
@@ -2937,11 +2973,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const at = iso(event.at, 'event.at');
       if (typeof event.type !== 'string' || !event.type.trim()) throw new TypeError('event.type is required');
       const value = { ...clone(event), id, heartbeatId, at };
-      const inserted = parse(await firstBounded(`INSERT INTO rusty_runtime_records
-        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
-        VALUES ('heartbeat_event',?,?,?,?,?)
-        ON CONFLICT(record_type,record_id) DO NOTHING
-        RETURNING payload_json`, id, heartbeatId, at, at, JSON.stringify(value)));
+      const inserted = parse(await firstAdmitted(
+        'heartbeat-event-insert-returning', id, heartbeatId, at, at, JSON.stringify(value)
+      ));
       if (inserted) {
         if (!same(inserted, value)) throw new Error('heartbeat event save not confirmed');
         rememberHeartbeatEvent(inserted);
@@ -2985,14 +3019,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const updatedAt = iso(report.updatedAt, 'report.updatedAt');
       const startedAt = iso(report.startedAt, 'report.startedAt');
       const value = clone(report);
-      const saved = parse(await firstBounded(`INSERT INTO rusty_runtime_records
-        (record_type,record_id,parent_id,created_at,updated_at,payload_json)
-        VALUES ('heartbeat_report',?,?,?,?,?)
-        ON CONFLICT(record_type,record_id) DO UPDATE SET
-          parent_id=excluded.parent_id,
-          updated_at=excluded.updated_at,
-          payload_json=excluded.payload_json
-        RETURNING payload_json`, id, id, startedAt, updatedAt, JSON.stringify(value)));
+      const saved = parse(await firstAdmitted(
+        'heartbeat-report-upsert-returning', id, id, startedAt, updatedAt, JSON.stringify(value)
+      ));
       if (!saved || !same(saved, value)) throw new Error('heartbeat report save not confirmed');
       return { saved: true, report: clone(saved) };
     },
