@@ -386,6 +386,7 @@ test('required D1 governor reserves account-wide capacity before launching a nat
   const env = d1GovernorPreflightDb({
     snapshotPayload: {
       version: 1,
+      status: 'complete',
       dayUtc: '2026-12-30',
       retrievedAt: '2026-12-30T00:40:00.000Z',
       queryWindow: {
@@ -430,5 +431,5 @@ test('required D1 governor holds preflight when the account-wide snapshot is mis
   assert.equal(result.skip, true);
   assert.equal(result.result.heartbeatStatus, 'd1-budget-deferred');
   assert.equal(result.result.errorCode, 'RST-D1-GOV-001');
-  assert.equal(result.result.reason, 'd1-account-usage-snapshot-missing');
+  assert.equal(result.result.reason, 'd1-account-usage-snapshot-unavailable');
 });
