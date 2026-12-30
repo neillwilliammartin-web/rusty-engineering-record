@@ -231,7 +231,7 @@ export function lockOperationModeUntilMidnight(state, at, reason = 'allowance-ex
     stopReason: 'allowance-exhausted',
     resource: resource.trim(),
     offUntil,
-    firstOfficialHeartbeatAt: new Date(Date.parse(offUntil) + 15 * 60_000).toISOString(),
+    firstOfficialHeartbeatAt: new Date(Date.parse(offUntil) + 10 * 60_000).toISOString(),
     lastStartedSlot: null,
     pendingNormalSlots: [],
     activeLogicalHeartbeat: null,
