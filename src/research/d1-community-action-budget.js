@@ -14,6 +14,28 @@ const COMMUNITY_RESERVATION_WINDOW_SQL = `SELECT idempotency_key FROM rusty_comm
 const DAILY_USAGE_RESERVATION_WINDOW_SQL = `SELECT id,substr(chain_json,1,513) AS chain_json_prefix FROM rusty_usage_reservations
          INDEXED BY idx_rusty_usage_day_status WHERE day_utc = ?
          LIMIT 1001`;
+const COMMUNITY_RECONCILIATION_READ_SQL = `SELECT * FROM rusty_community_action_reservations
+         WHERE idempotency_key IN (SELECT value FROM json_each(?))`;
+const COMMUNITY_BUDGET_SNAPSHOT_SQL = `WITH follow_candidates AS (
+           SELECT 'follow' AS bucket,amount,status
+           FROM rusty_community_action_reservations
+           WHERE day_utc=? AND bucket='follow' AND status IN ('settled','pending','uncertain')
+           LIMIT 4
+         ), comment_candidates AS (
+           SELECT 'ordinary_comment' AS bucket,amount,status
+           FROM rusty_community_action_reservations
+           WHERE day_utc=? AND bucket='ordinary_comment' AND status IN ('settled','pending','uncertain')
+           LIMIT 51
+         ), active_reservations AS (
+           SELECT * FROM follow_candidates
+           UNION ALL
+           SELECT * FROM comment_candidates
+         )
+         SELECT bucket,COUNT(*) AS candidate_count,
+           COALESCE(SUM(CASE WHEN status='settled' THEN amount ELSE 0 END),0) AS used,
+           COALESCE(SUM(CASE WHEN status='pending' THEN amount ELSE 0 END),0) AS pending,
+           COALESCE(SUM(CASE WHEN status='uncertain' THEN amount ELSE 0 END),0) AS uncertain
+         FROM active_reservations GROUP BY bucket`;
 const validUtcDay = value => typeof value === 'string' &&
   /^\d{4}-\d{2}-\d{2}$/u.test(value) &&
   Number.isFinite(Date.parse(`${value}T00:00:00.000Z`)) &&
@@ -27,6 +49,24 @@ export function createD1CommunityActionBudgetQueryCatalogueEntries() {
       validateBindings: values => values.length === 3 && validUtcDay(values[0]) &&
         Object.prototype.hasOwnProperty.call(COMMUNITY_ACTION_LIMITS, values[1]) &&
         values[2] === COMMUNITY_ACTION_LIMITS[values[1]] + 1
+    },
+    {
+      id: 'community-reconciliation-read',
+      sql: COMMUNITY_RECONCILIATION_READ_SQL,
+      validateBindings: values => {
+        if (values.length !== 1 || typeof values[0] !== 'string') return false;
+        try {
+          const keys = JSON.parse(values[0]);
+          return Array.isArray(keys) && keys.length > 0 && keys.length <= 2_000 &&
+            keys.every(key => typeof key === 'string' && key.length > 0);
+        } catch { return false; }
+      }
+    },
+    {
+      id: 'community-budget-snapshot-read',
+      sql: COMMUNITY_BUDGET_SNAPSHOT_SQL,
+      validateBindings: values => values.length === 2 &&
+        validUtcDay(values[0]) && values[0] === values[1]
     },
     {
       id: 'daily-usage-reservation-window-read',
@@ -308,10 +348,9 @@ export function createD1CommunityActionBudgetRepository(db) {
            (idempotency_key IN (SELECT value FROM json_each(?)) AND status IN ('pending', 'uncertain'))`,
         uncertainJson, settledJson, timestamp, settledJson, timestamp, uncertainJson, settledJson
       );
-      const result = await db.prepare(
-        `SELECT * FROM rusty_community_action_reservations
-         WHERE idempotency_key IN (SELECT value FROM json_each(?))`
-      ).bind(JSON.stringify(allKeys)).all();
+      const result = await prepareAdmitted(
+        'community-reconciliation-read', JSON.stringify(allKeys)
+      ).all();
       const rows = result?.results ?? [];
       const byKey = new Map(rows.map(row => [row.idempotency_key, decode(row)]));
       const uncertainRecords = uncertain.map(key => {
@@ -367,28 +406,9 @@ export function createD1CommunityActionBudgetRepository(db) {
       const milliseconds = Date.parse(now);
       if (!Number.isFinite(milliseconds)) throw new TypeError('now must be a valid timestamp');
       const dayUtc = new Date(milliseconds).toISOString().slice(0, 10);
-      const rows = await db.prepare(
-        `WITH follow_candidates AS (
-           SELECT 'follow' AS bucket,amount,status
-           FROM rusty_community_action_reservations
-           WHERE day_utc=? AND bucket='follow' AND status IN ('settled','pending','uncertain')
-           LIMIT 4
-         ), comment_candidates AS (
-           SELECT 'ordinary_comment' AS bucket,amount,status
-           FROM rusty_community_action_reservations
-           WHERE day_utc=? AND bucket='ordinary_comment' AND status IN ('settled','pending','uncertain')
-           LIMIT 51
-         ), active_reservations AS (
-           SELECT * FROM follow_candidates
-           UNION ALL
-           SELECT * FROM comment_candidates
-         )
-         SELECT bucket,COUNT(*) AS candidate_count,
-           COALESCE(SUM(CASE WHEN status='settled' THEN amount ELSE 0 END),0) AS used,
-           COALESCE(SUM(CASE WHEN status='pending' THEN amount ELSE 0 END),0) AS pending,
-           COALESCE(SUM(CASE WHEN status='uncertain' THEN amount ELSE 0 END),0) AS uncertain
-         FROM active_reservations GROUP BY bucket`
-      ).bind(dayUtc,dayUtc).all();
+      const rows = await prepareAdmitted(
+        'community-budget-snapshot-read', dayUtc, dayUtc
+      ).all();
       const buckets = {};
       for (const bucket of Object.keys(COMMUNITY_ACTION_LIMITS)) {
         const row = (rows.results ?? []).find(item => item.bucket === bucket) ?? {};
