@@ -401,7 +401,554 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     stepCount: 33,
     resolvedByCommit: 'd845f7857515ebb43724c7630492950a0a6f4eda',
     resolution: 'PR #1559 marks a protected readback rejected with notSent: true as not performed, so the Workflow envelope does not charge a request that never reached the network. The recovery lane remains capped at eight; this exact historical instance is still charged at the full 49-step reserve ceiling.'
-  })
+  }),
+
+  Object.freeze({
+    id: 'rusty-online-20261229044500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T04:45:00.000Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229044500000:failure-report-1',
+      'rusty-online-20261229044500000:01:preflight:no-unit-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229051500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T05:15:00.000Z',
+    workProfile: 'a',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229051500000:failure-report-1',
+      'rusty-online-20261229051500000:01:notification-page:notification-page:b38f307b-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229054500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T05:45:00.000Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229054500000:failure-report-1',
+      'rusty-online-20261229054500000:01:preflight:no-unit-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229061500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T06:15:00.000Z',
+    workProfile: 'a',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229061500000:failure-report-1',
+      'rusty-online-20261229061500000:01:notification-page:notification-page:b38f307b-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229064500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T06:45:00.000Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229064500000:failure-report-1',
+      'rusty-online-20261229064500000:01:preflight:no-unit-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229071500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T07:15:00.000Z',
+    workProfile: 'a',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229071500000:failure-report-1',
+      'rusty-online-20261229071500000:01:notification-page:notification-page:b38f307b-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229074500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T07:45:00.000Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229074500000:failure-report-1',
+      'rusty-online-20261229074500000:01:preflight:no-unit-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229081500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T08:15:00.000Z',
+    workProfile: 'a',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229081500000:failure-report-1',
+      'rusty-online-20261229081500000:01:notification-page:notification-page:b38f307b-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229084500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T08:45:00.000Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229084500000:failure-report-1',
+      'rusty-online-20261229084500000:01:preflight:no-unit-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229091500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T09:15:00.000Z',
+    workProfile: 'a',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229091500000:failure-report-1',
+      'rusty-online-20261229091500000:01:notification-page:notification-page:b38f307b-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229094500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T09:45:00.000Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229094500000:failure-report-1',
+      'rusty-online-20261229094500000:01:preflight:no-unit-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229101500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T10:15:00.000Z',
+    workProfile: 'a',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229101500000:failure-report-1',
+      'rusty-online-20261229101500000:01:notification-page:notification-page:b38f307b-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229104500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T10:45:00.000Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229104500000:failure-report-1',
+      'rusty-online-20261229104500000:01:preflight:no-unit-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229111500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T11:15:00.000Z',
+    workProfile: 'a',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229111500000:failure-report-1',
+      'rusty-online-20261229111500000:01:notification-page:notification-page:b38f307b-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229114500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T11:45:00.000Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229114500000:failure-report-1',
+      'rusty-online-20261229114500000:01:preflight:no-unit-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229121500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T12:15:00.000Z',
+    workProfile: 'a',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229121500000:failure-report-1',
+      'rusty-online-20261229121500000:01:notification-page:notification-page:b38f307b-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229124500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T12:45:00.000Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229124500000:failure-report-1',
+      'rusty-online-20261229124500000:01:preflight:no-unit-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229131500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T13:15:00.000Z',
+    workProfile: 'a',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229131500000:failure-report-1',
+      'rusty-online-20261229131500000:01:notification-page:notification-page:b38f307b-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229134500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T13:45:00.000Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229134500000:failure-report-1',
+      'rusty-online-20261229134500000:01:preflight:no-unit-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229141500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T14:15:00.000Z',
+    workProfile: 'a',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229141500000:failure-report-1',
+      'rusty-online-20261229141500000:01:notification-page:notification-page:b38f307b-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229144500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T14:45:00.000Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229144500000:failure-report-1',
+      'rusty-online-20261229144500000:01:preflight:no-unit-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229151500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T15:15:00.000Z',
+    workProfile: 'a',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229151500000:failure-report-1',
+      'rusty-online-20261229151500000:01:notification-page:notification-page:b38f307b-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229154500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T15:45:00.000Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229154500000:failure-report-1',
+      'rusty-online-20261229154500000:01:preflight:no-unit-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229161500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T16:15:00.000Z',
+    workProfile: 'a',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229161500000:failure-report-1',
+      'rusty-online-20261229161500000:01:notification-page:notification-page:b38f307b-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229164500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T16:45:00.000Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229164500000:failure-report-1',
+      'rusty-online-20261229164500000:01:preflight:no-unit-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229171500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T17:15:00.000Z',
+    workProfile: 'a',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229171500000:failure-report-1',
+      'rusty-online-20261229171500000:01:notification-page:notification-page:b38f307b-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229174500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T17:45:00.000Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229174500000:failure-report-1',
+      'rusty-online-20261229174500000:01:preflight:no-unit-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229181500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T18:15:00.000Z',
+    workProfile: 'a',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229181500000:failure-report-1',
+      'rusty-online-20261229181500000:01:notification-page:notification-page:b38f307b-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229184500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T18:45:00.000Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229184500000:failure-report-1',
+      'rusty-online-20261229184500000:01:preflight:no-unit-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229191500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T19:15:00.000Z',
+    workProfile: 'a',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229191500000:failure-report-1',
+      'rusty-online-20261229191500000:01:notification-page:notification-page:b38f307b-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229194500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T19:45:00.000Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229194500000:failure-report-1',
+      'rusty-online-20261229194500000:01:preflight:no-unit-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229201500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T20:15:00.000Z',
+    workProfile: 'a',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229201500000:failure-report-1',
+      'rusty-online-20261229201500000:01:notification-page:notification-page:b38f307b-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229204500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T20:45:00.000Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229204500000:failure-report-1',
+      'rusty-online-20261229204500000:01:preflight:no-unit-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229211500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T21:15:00.000Z',
+    workProfile: 'a',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229211500000:failure-report-1',
+      'rusty-online-20261229211500000:01:notification-page:notification-page:b38f307b-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229214500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T21:45:00.000Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229214500000:failure-report-1',
+      'rusty-online-20261229214500000:01:preflight:no-unit-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229221500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T22:15:00.000Z',
+    workProfile: 'a',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229221500000:failure-report-1',
+      'rusty-online-20261229221500000:01:notification-page:notification-page:b38f307b-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229224500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T22:45:00.000Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229224500000:failure-report-1',
+      'rusty-online-20261229224500000:01:preflight:no-unit-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229231500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T23:15:00.000Z',
+    workProfile: 'a',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229231500000:failure-report-1',
+      'rusty-online-20261229231500000:01:notification-page:notification-page:b38f307b-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261229234500000',
+    versionId: '33ca2c2e-e20f-4de2-ac64-d3ed6efe4078',
+    scheduledAt: '2026-12-29T23:45:00.000Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: "D1_ERROR: Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue. See https://developers.cloudflare.com/d1/platform/limits/ for more details.",
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261229234500000:failure-report-1',
+      'rusty-online-20261229234500000:01:preflight:no-unit-1'
+    ],
+    resolution: 'Exact Cloudflare-read-back D1 daily row-read quota exhaustion on 29 December 2026; this is a historical pre-governor failure, not an application regression. The account-wide governor remains a separate required fix.'
+  }),
 
 ]);
 
