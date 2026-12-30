@@ -473,7 +473,7 @@ test('a failed provider retry cannot trigger a second correction for the same in
     'an incomplete independent parse prevents the one-use public answer');
 });
 
-test('production first-pass-only mode never retries a failed challenge parse or submits a one-use answer', async () => {
+test('explicit challenge first-pass-only override never retries a failed parse or submits a one-use answer', async () => {
   const modelCalls = [];
   let verificationPosts = 0;
   const solver = createWorkersAiChallengeSolver({
