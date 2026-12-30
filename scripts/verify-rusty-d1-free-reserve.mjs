@@ -401,7 +401,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     stepCount: 33,
     resolvedByCommit: 'd845f7857515ebb43724c7630492950a0a6f4eda',
     resolution: 'PR #1559 marks a protected readback rejected with notSent: true as not performed, so the Workflow envelope does not charge a request that never reached the network. The recovery lane remains capped at eight; this exact historical instance is still charged at the full 49-step reserve ceiling.'
-  })
+  }),
 
   Object.freeze({
     id: 'rusty-online-20261229044500000',
