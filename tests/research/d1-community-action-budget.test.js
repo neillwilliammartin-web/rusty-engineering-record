@@ -96,7 +96,8 @@ function fakeD1() {
             return { meta: { changes: 0 } };
           },
           async all() {
-            if (sql.includes('INDEXED BY idx_rusty_usage_day_status')) {
+            if (sql.includes('INDEXED BY idx_rusty_usage_day_status') ||
+                sql.includes('INDEXED BY idx_rusty_community_budget_day_bucket_status')) {
               return { results: [], meta: { rows_read: 0, rows_written: 0 } };
             }
             if (sql.startsWith('SELECT * FROM rusty_community_action_reservations')) {
