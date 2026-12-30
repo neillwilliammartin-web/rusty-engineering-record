@@ -137,6 +137,7 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
     let statement = initialStatement;
     const wrapped = {
       bind(...values) {
+        if (alreadyBound) throw new Error('d1-admitted-statement-already-bound');
         statement = statement.bind(...values);
         rawStatements.set(wrapped, statement);
         return wrapped;
@@ -184,6 +185,14 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
   const metered = {
     prepare(sql) {
       return wrapStatement(db.prepare(sql));
+    },
+    prepareAdmitted(queryId, ...values) {
+      if (!queryCatalogue || typeof queryCatalogue.admit !== 'function') {
+        throw new Error('d1-query-catalogue-unavailable');
+      }
+      const sql = queryCatalogue.admit(queryId, values);
+      const statement = db.prepare(sql).bind(...values);
+      return wrapStatement(statement, { alreadyBound: true });
     },
     async batch(statements) {
       if (typeof db.batch !== 'function') {
