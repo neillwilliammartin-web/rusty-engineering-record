@@ -152,6 +152,8 @@ const HEARTBEAT_PENDING_USAGE_RESERVATION_FOR_JOB_READ_SQL = `WITH open_candidat
          FROM open_candidates
          WHERE job_id=? AND bucket=?
          ORDER BY created_at DESC,id DESC LIMIT 2`;
+const HEARTBEAT_EVENTS_BY_IDS_READ_SQL = `SELECT record_id,payload_json FROM rusty_runtime_records
+      WHERE record_type='heartbeat_event' AND record_id IN (SELECT value FROM json_each(?))`;
 const HEARTBEAT_EVENTS_BY_PARENT_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
         WHERE record_type='heartbeat_event' AND parent_id=?
         ORDER BY created_at ASC,record_id ASC LIMIT ?`;
@@ -860,6 +862,8 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
     { id: 'heartbeat-pending-notification-comment-page-states-read', sql: HEARTBEAT_PENDING_NOTIFICATION_COMMENT_PAGE_STATES_READ_SQL,
       validateBindings: values => values.length === 2 && values[0] === 'notification_comment_page_cursor' &&
         Number.isSafeInteger(values[1]) && values[1] >= 1 && values[1] <= 500 },
+    { id: 'heartbeat-events-by-ids-read', sql: HEARTBEAT_EVENTS_BY_IDS_READ_SQL,
+      validateBindings: values => values.length === 1 && validRuntimeRecordIdArrayJson(values[0], 90) },
     { id: 'heartbeat-events-by-parent-read', sql: HEARTBEAT_EVENTS_BY_PARENT_READ_SQL,
       validateBindings: values => values.length === 2 && validRuntimeRecordId(values[0]) &&
         Number.isSafeInteger(values[1]) && values[1] >= 1 && values[1] <= 2000 },
@@ -3113,10 +3117,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const savedRows = [];
       for (let offset = 0; offset < values.length; offset += 90) {
         const chunk = values.slice(offset, offset + 90);
-        const placeholders = chunk.map(() => '?').join(',');
-        savedRows.push(...await all(`SELECT record_id,payload_json FROM rusty_runtime_records
-          WHERE record_type='heartbeat_event' AND record_id IN (${placeholders})`,
-          ...chunk.map((event) => event.id)));
+        savedRows.push(...await allAdmitted(
+          'heartbeat-events-by-ids-read', JSON.stringify(chunk.map(event => event.id))
+        ));
       }
       const savedById = new Map(savedRows.map((row) => [row.record_id, parse(row)]));
       const confirmed = values.map((event) => {
