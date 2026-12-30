@@ -344,6 +344,21 @@ test('community budget snapshot and reservation use day and idempotency indexes 
     'both bucket branches must constrain day, bucket and active status so released history is not scanned');
   assert.doesNotMatch(insertPlan, /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
   assert.doesNotMatch(snapshotPlan, /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
+
+  // Migration 0013 is optional. Prove the current Worker SQL still uses the
+  // already-applied day/bucket/status index when the partial index is absent.
+  db.database.exec('DROP INDEX idx_rusty_community_active_day_bucket_status');
+  const insertPlanWithoutPartial = explainPlan(db.database, reservationInsert);
+  const snapshotPlanWithoutPartial = explainPlan(db.database, snapshotQuery);
+  assert.match(insertPlanWithoutPartial, /idx_rusty_community_budget_day_bucket_status/u);
+  assert.match(snapshotPlanWithoutPartial, /idx_rusty_community_budget_day_bucket_status/u);
+  const baselineBucketSeeks = snapshotPlanWithoutPartial.match(
+    /SEARCH rusty_community_action_reservations USING INDEX idx_rusty_community_budget_day_bucket_status \\(day_utc=\\? AND bucket=\\? AND status=\\?\\)/gu
+  ) ?? [];
+  assert.equal(baselineBucketSeeks.length, 2,
+    'without migration 0013, both branches must still seek by day, bucket and active status');
+  assert.doesNotMatch(insertPlanWithoutPartial, /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
+  assert.doesNotMatch(snapshotPlanWithoutPartial, /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
 });
 
 
