@@ -126,6 +126,12 @@ test('daily AI workload stays below the protected Cloudflare Free working ceilin
     `planned AI workload must preserve at least 3,179 of the 10,000 daily Neuron allowance; got ${budget.safetyReserve}`);
 });
 
+test('daily AI invocation ceiling exactly covers the configured maximum workload', () => {
+  const plannedInvocations = AI_DAILY_WORKLOAD.reduce((total, lane) => total + lane.calls, 0);
+  assert.equal(plannedInvocations, AI_DAILY_INVOCATION_LIMIT,
+    'update the durable D1 invocation ceiling whenever the configured maximum AI workload changes');
+});
+
 test('daily AI reservations match the actual production comment output cap', () => {
   const commentLanes = new Set([
     'communityComments',
