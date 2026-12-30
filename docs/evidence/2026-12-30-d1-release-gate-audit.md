@@ -338,3 +338,21 @@ Reviewed the latest job-list source and test fixtures. `listOpenJobs()` and `lis
 Also corrected remaining schedule-specific Worker and D1 governor fixtures to use :10/:40 rather than :15/:45. Other timestamps in repository tests that are not natural schedule slots were left unchanged.
 
 No live D1 call, migration, Worker deployment, manual poller dispatch, synthetic heartbeat, challenge replay or public Moltbook action was performed.
+
+## Schedule reconciliation and job-list candidate guard — 2026-12-30T12:12:58Z UTC
+
+A fresh source audit contradicted the earlier schedule status: the live Worker source still had :15/:45 validation even though the PR description claimed :10/:40. Corrected the actual candidate sources and fixtures:
+
+- `src/worker/scheduled-handler.js`: official Cron, minute validation, Profile A/B mapping and legacy path now use :10/:40.
+- `src/worker/research-workflow-instance.js`: scheduled-event and durable-payload validation now use :10/:40.
+- `src/persistence/d1-daily-governor.js`: accepts only :10/:40 and retains 48 slots/day.
+- `src/persistence/d1-heartbeat-repository.js`: post-count readback slot normalisation now uses :10/:40.
+- `wrangler.production-stage.jsonc` and `wrangler.production-live.jsonc`: both Cron triggers now `10,40 * * * *`.
+- Release workflow assertions and staging tests were updated to validate the approved schedule.
+- Worker, Workflow, D1 governor and scheduled-launcher fixtures were aligned; a follow-up grep across those exact source/config/test files found no remaining old `15,45` schedule declarations.
+
+Added migration 0013, `idx_rusty_runtime_job_candidates_order`, a partial ordered index over the finite open/due job candidate state set (queued, deferred, running, held, plus completed thread-participation). `listOpenJobs()` and `listDueJobs()` now perform an indexed 2,001-row sentinel before filtering, fail closed above 2,000, and filter through an index-backed candidate CTE. Added an in-memory 10,000-row EXPLAIN regression and a repository regression proving both methods reject 2,001 candidates before filtering. The D1 test fixture now applies migrations 0012/0013.
+
+The first CI attempt caught two stale Workflow-launcher test IDs and the release workflow's hard-coded old Cron expectation. Updated those tests, both Wrangler stage/live configs, the release workflow validator and its release workflow test. Latest candidate head at the time of this record is `281c989aa4587ea4d0c071f89745f25d5904fc23`; its CI is pending. No test failure is being concealed or counted as passing.
+
+Migration files 0012/0013 are source artifacts only. They have not been applied to production. No live D1 migration, Worker deployment, manual poller dispatch, synthetic heartbeat, challenge replay or public Moltbook action was performed.
