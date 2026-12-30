@@ -590,41 +590,65 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // reservations, but build the owner set inside D1 and join outcomes/owners
       // in one bounded round trip rather than materialising IDs and issuing N+1
       // reads for every intent.
-      const reservations=await all(
-        `SELECT reservation.id,reservation.bucket,reservation.estimate,reservation.actual,
+      // Read a bounded status-indexed candidate window first. The +1 row is
+      // an overflow sentinel: never qualify a truncated reservation set.
+      const reservationCandidates=await all(
+        `WITH reservation_candidates AS (
+           SELECT id,bucket,estimate,actual,job_id,day_utc,status,created_at,updated_at
+           FROM rusty_usage_reservations
+           WHERE status IN ('pending','unknown')
+           ORDER BY created_at ASC,id ASC LIMIT 2001
+         )
+         SELECT reservation.id,reservation.bucket,reservation.estimate,reservation.actual,
                 reservation.job_id,reservation.day_utc,reservation.status,
                 reservation.created_at,reservation.updated_at,
-                owner.created_at AS owner_created_at,owner.updated_at AS owner_updated_at
-         FROM rusty_usage_reservations AS reservation
+                owner.created_at AS owner_created_at,owner.updated_at AS owner_updated_at,
+                owner.state AS owner_state
+         FROM reservation_candidates AS reservation
          LEFT JOIN rusty_runtime_records AS owner
            ON owner.record_type='job' AND owner.record_id=reservation.job_id
-         WHERE reservation.status IN ('pending','unknown')
-           AND (
-             reservation.created_at>=? OR reservation.updated_at>=? OR
-             owner.created_at>=? OR owner.updated_at>=? OR owner.state='running'
-           )
-         ORDER BY reservation.created_at ASC,reservation.id ASC`,
-        runStartedAt,runStartedAt,runStartedAt,runStartedAt
+         ORDER BY reservation.created_at ASC,reservation.id ASC`
       );
-      const communityReservations=await all(
-        `SELECT r.idempotency_key,r.day_utc,r.bucket,r.action_type,r.status,r.created_at,r.updated_at,
+      const communityCandidates=await all(
+        `WITH community_candidates AS (
+           SELECT idempotency_key,day_utc,bucket,action_type,status,created_at,updated_at
+           FROM rusty_community_action_reservations
+           WHERE status IN ('pending','uncertain')
+           ORDER BY created_at ASC,idempotency_key ASC LIMIT 2001
+         )
+         SELECT r.idempotency_key,r.day_utc,r.bucket,r.action_type,r.status,r.created_at,r.updated_at,
                 j.record_id AS owner_job_id,j.state AS owner_job_state,
                 j.created_at AS owner_created_at,j.updated_at AS owner_updated_at
-         FROM rusty_community_action_reservations r
+         FROM community_candidates AS r
          LEFT JOIN rusty_runtime_records j
            ON j.record_type='job'
           AND instr(r.idempotency_key, ':community:') > 0
           AND j.idempotency_key = substr(
             r.idempotency_key, 1, instr(r.idempotency_key, ':community:') - 1
           )
-         WHERE r.status IN ('pending','uncertain')
-           AND (
-             r.created_at>=? OR r.updated_at>=? OR
-             j.created_at>=? OR j.updated_at>=? OR j.state='running'
-           )
-         ORDER BY r.created_at ASC,r.idempotency_key ASC`,
-        runStartedAt,runStartedAt,runStartedAt,runStartedAt
+         ORDER BY r.created_at ASC,r.idempotency_key ASC`
       );
+      const overflowSource = reservationCandidates.length > 2000
+        ? 'usage-reservations'
+        : communityCandidates.length > 2000 ? 'community-reservations' : null;
+      if (overflowSource) {
+        return {
+          status:'overflow',runId:state.activeRun.runId,startedAt:state.activeRun.startedAt,
+          leaseExpiresAt:expiresAt,inspectedAt:timestamp,overflowSource,
+          runningJobs:[],actions:[],unresolvedActions:[],pendingReservations:[],
+          pendingCommunityReservations:[],orphanedCommunityReservations:[],
+          safeToReleaseLease:false
+        };
+      }
+      const runStartedMs=Date.parse(runStartedAt);
+      const relevantToRun = item =>
+        Date.parse(item.created_at) >= runStartedMs ||
+        Date.parse(item.updated_at) >= runStartedMs ||
+        Date.parse(item.owner_created_at ?? '') >= runStartedMs ||
+        Date.parse(item.owner_updated_at ?? '') >= runStartedMs ||
+        item.owner_state === 'running' || item.owner_job_state === 'running';
+      const reservations=reservationCandidates.filter(relevantToRun);
+      const communityReservations=communityCandidates.filter(relevantToRun);
       // Reuse the running-job and reservation rows already read above.
       // Re-reading those tables inside the owner CTE doubled their daily D1
       // row-read cost on every stale-run inspection.
