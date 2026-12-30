@@ -1165,10 +1165,24 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const intentRows=await allAdmitted('heartbeat-stale-action-intent-owners-read',
         JSON.stringify(runningIds),runStartedAt,
         JSON.stringify(reservationJobIds),JSON.stringify(communityOwnerJobIds),runStartedAt);
+      const ownerCount = Number(intentRows.find(row => row.record_id === null)?.owner_count);
+      const actionRows = intentRows.filter(row => row.record_id !== null);
+      const actionOverflow = !Number.isSafeInteger(ownerCount) || ownerCount > 2000 ||
+        actionRows.length > 2000;
+      if (actionOverflow) {
+        return {
+          status:'overflow',runId:state.activeRun.runId,startedAt:state.activeRun.startedAt,
+          leaseExpiresAt:expiresAt,inspectedAt:timestamp,
+          overflowSource: ownerCount > 2000 ? 'action-intent-owners' : 'action-intent-results',
+          runningJobs:[],actions:[],unresolvedActions:[],pendingReservations:[],
+          pendingCommunityReservations:[],orphanedCommunityReservations:[],
+          safeToReleaseLease:false
+        };
+      }
       // Terminal uncertain community owners are excluded by the owner-ID
       // query above. Current-run terminal actions are still selected by the
       // updated_at fence and must receive their bounded readback.
-      const actions=intentRows.map((row)=>{
+      const actions=actionRows.map((row)=>{
         const record=parse({payload_json:row.payload_json});
         const outcome=row.outcome_payload_json ? parse({payload_json:row.outcome_payload_json}) : null;
         const { _history, ...latestOutcome } = outcome ?? {};
