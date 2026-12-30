@@ -1232,7 +1232,7 @@ export function createD1ResearchRepository(db, {
             retryAt: new Date(nowMs + 60_000).toISOString()
           };
           const saved = await checkpoint('deferred', deferred, version, token);
-          return { status: saved ? 'pending' : 'busy' };
+          return { status: saved ? 'pending' : 'busy', conversation: null };
         }
         const generations = await readGenerations();
         const anchor = await readAnchor();
@@ -1242,7 +1242,7 @@ export function createD1ResearchRepository(db, {
           return { status: saved ? 'complete' : 'pending', conversation: null };
         }
         const saved = await checkpoint('scanning', restarted, version, token);
-        return { status: saved ? 'pending' : 'busy' };
+        return { status: saved ? 'pending' : 'busy', conversation: null };
       };
 
       try {
