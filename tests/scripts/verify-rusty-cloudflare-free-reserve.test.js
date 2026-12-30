@@ -3023,11 +3023,18 @@ test('reconciles a natural Workflow completion between aggregate inventory and d
   scheduledQueryIndex = 0;
   let persistentInventoryCalls = 0;
   let persistentInstanceCalls = 0;
+  let activeStatusCalls = 0;
   const persistentMismatchFetch = async (url, options) => {
     const urlText = String(url);
     if (urlText.endsWith('/workflows?per_page=100')) {
       persistentInventoryCalls += 1;
       return new Response(JSON.stringify(runningInventory), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    if (urlText.includes('/instances?per_page=100&status=')) {
+      activeStatusCalls += 1;
+      return new Response(JSON.stringify({ success: true, result: [], result_info: { count: 0, total_count: 0 } }), {
         status: 200, headers: { 'content-type': 'application/json' }
       });
     }
@@ -3044,17 +3051,50 @@ test('reconciles a natural Workflow completion between aggregate inventory and d
   // persistent Workflow inventory mismatch rather than failing on empty CPU rows.
   scheduledQueryIndex = 0;
   const persistentDelays = [];
-  await assert.rejects(() => runCloudflareFreeReserveCheck({
+  const reconciled = await runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
     fetchImpl: persistentMismatchFetch,
     now: new Date(until),
     workflowActivatedOn: '2026-12-20T02:30:00.000Z',
     sleep: async milliseconds => persistentDelays.push(milliseconds)
-  }), /active Rusty Workflow inventory counts do not match/u);
+  });
+  assert.equal(reconciled.workflowActiveCountReconciliation.source, 'complete-status-filtered-instance-lists');
+  assert.deepEqual(reconciled.workflowActiveCountReconciliation.aggregateReportedCounts, {
+    queued: 0, running: 1, waiting: 0
+  });
+  assert.deepEqual(reconciled.workflowActiveCountReconciliation.verifiedCounts, {
+    queued: 0, running: 0, waiting: 0
+  });
   assert.equal(persistentInventoryCalls, 3);
   assert.equal(persistentInstanceCalls, 3);
+  assert.equal(activeStatusCalls, 3);
   assert.deepEqual(persistentDelays, [1_000, 1_000]);
+
+  // A real running instance absent from the current-day natural list must
+  // still block promotion; status-filtered reconciliation is not a bypass.
+  scheduledQueryIndex = 0;
+  const unsafeActiveFetch = async (url, options) => {
+    if (String(url).includes('/instances?per_page=100&status=running')) {
+      const running = { ...completeInstance(1), status: 'running' };
+      return new Response(JSON.stringify({ success: true, result: [running], result_info: { count: 1, total_count: 1 } }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    if (String(url).includes('/instances?per_page=100&status=')) {
+      return new Response(JSON.stringify({ success: true, result: [], result_info: { count: 0, total_count: 0 } }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    return persistentMismatchFetch(url, options);
+  };
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: unsafeActiveFetch,
+    now: new Date(until),
+    workflowActivatedOn: '2026-12-20T02:30:00.000Z'
+  }), /status-filtered active Workflow instances do not match/u);
 });
 
 test('does not make requests when required credentials are missing', async () => {
