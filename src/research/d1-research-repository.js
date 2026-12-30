@@ -369,9 +369,9 @@ const RESEARCH_SCAN_CURSOR_CLAIM_SQL =
 const RESEARCH_SCAN_CURSOR_CHECKPOINT_SQL =
   'UPDATE rusty_research_scan_cursors SET version = version + 1, status = ?, state_json = ?, claim_token = NULL, claim_expires_at = NULL, updated_at = ? WHERE cursor_id = ? AND version = ? AND claim_token = ? AND claim_expires_at > ?';
 const RESEARCH_SCAN_CURSOR_COMPLETE_SQL =
-  "UPDATE rusty_research_scan_cursors SET version = version + 1, status = 'complete', state_json = ?, claim_token = NULL, claim_expires_at = NULL, updated_at = ? WHERE cursor_id = ? AND version = ? AND claim_token = ? AND claim_expires_at > ? AND (SELECT generation FROM rusty_research_history_generations WHERE kind = 'joined-discussion') = ? AND (SELECT generation FROM rusty_research_history_generations WHERE kind = 'joined-conversation') = ? AND (SELECT generation FROM rusty_research_history_generations WHERE kind = 'muted-discussion') = ? AND (SELECT generation FROM rusty_research_history_generations WHERE kind = 'discussion-candidate') = ?";
+  "UPDATE rusty_research_scan_cursors SET version = version + 1, status = 'complete', state_json = ?, claim_token = NULL, claim_expires_at = NULL, updated_at = ? WHERE cursor_id = ? AND version = ? AND claim_token = ? AND claim_expires_at > ? AND (SELECT generation FROM rusty_research_history_generations WHERE kind = 'joined-conversation') = ?";
 const RESEARCH_SCAN_GENERATIONS_READ_SQL =
-  "SELECT kind, generation FROM rusty_research_history_generations WHERE kind IN ('joined-discussion', 'joined-conversation', 'muted-discussion', 'discussion-candidate') ORDER BY kind";
+  "SELECT kind, generation FROM rusty_research_history_generations WHERE kind = 'joined-conversation'";
 const RESEARCH_SCAN_ANCHOR_READ_SQL =
   "SELECT id, created_at FROM rusty_research_records INDEXED BY idx_rusty_research_kind_created_id WHERE kind = 'joined-conversation' ORDER BY created_at DESC, id DESC LIMIT 1";
 const RESEARCH_SCAN_PAGE_READ_SQL = `SELECT id, created_at, updated_at, payload_json
@@ -387,17 +387,8 @@ const RESEARCH_SCAN_BEST_CANDIDATES_READ_SQL = `SELECT r.id, r.payload_json
   JOIN rusty_research_records r ON r.id = json_extract(best.value, '$.id')
   WHERE c.cursor_id = ? AND c.status = 'complete' AND c.version = ?
     AND EXISTS (SELECT 1 FROM rusty_research_history_generations g
-      WHERE g.kind = 'joined-discussion'
-        AND g.generation = CAST(json_extract(c.state_json, '$.generationSnapshot.joinedDiscussion') AS INTEGER))
-    AND EXISTS (SELECT 1 FROM rusty_research_history_generations g
       WHERE g.kind = 'joined-conversation'
         AND g.generation = CAST(json_extract(c.state_json, '$.generationSnapshot.joinedConversation') AS INTEGER))
-    AND EXISTS (SELECT 1 FROM rusty_research_history_generations g
-      WHERE g.kind = 'muted-discussion'
-        AND g.generation = CAST(json_extract(c.state_json, '$.generationSnapshot.mutedDiscussion') AS INTEGER))
-    AND EXISTS (SELECT 1 FROM rusty_research_history_generations g
-      WHERE g.kind = 'discussion-candidate'
-        AND g.generation = CAST(json_extract(c.state_json, '$.generationSnapshot.discussionCandidate') AS INTEGER))
   ORDER BY CAST(best.key AS INTEGER)
   LIMIT 51`;
 const RESEARCH_NEXT_DISCUSSION_CANDIDATE_WORK_UNIT_SQL = `WITH candidate_window AS (
@@ -815,12 +806,11 @@ export function createD1ResearchQueryCatalogueEntries() {
   }, {
     id: 'research-scan-cursor-complete',
     sql: RESEARCH_SCAN_CURSOR_COMPLETE_SQL,
-    validateBindings: values => values.length === 10 &&
+    validateBindings: values => values.length === 7 &&
       validResearchScanCursorStateJson(values[0]) && validResearchTimestamp(values[1]) &&
       values[2] === RESEARCH_SCAN_CURSOR_ID && Number.isSafeInteger(values[3]) && values[3] >= 1 &&
       typeof values[4] === 'string' && /^[A-Za-z0-9:_-]{16,100}$/u.test(values[4]) &&
-      validResearchTimestamp(values[5]) &&
-      values.slice(6).every(value => Number.isSafeInteger(value) && value >= 0)
+      validResearchTimestamp(values[5]) && Number.isSafeInteger(values[6]) && values[6] >= 0
   }, {
     id: 'research-scan-generations-read',
     sql: RESEARCH_SCAN_GENERATIONS_READ_SQL,
@@ -865,8 +855,7 @@ function validResearchScanCursorStateJson(value) {
     if (!state || typeof state !== 'object' || Array.isArray(state) ||
         state.scanDefinitionVersion !== 1 ||
         !state.generationSnapshot || typeof state.generationSnapshot !== 'object' ||
-        !['joinedDiscussion', 'joinedConversation', 'mutedDiscussion', 'discussionCandidate']
-          .every(key => Number.isSafeInteger(state.generationSnapshot[key]) && state.generationSnapshot[key] >= 0) ||
+        !Number.isSafeInteger(state.generationSnapshot.joinedConversation) || state.generationSnapshot.joinedConversation < 0 ||
         !Array.isArray(state.bestCandidates) || state.bestCandidates.length > RESEARCH_SCAN_BEST_LIMIT ||
         !state.bestCandidates.every(candidate => candidate && typeof candidate.id === 'string' &&
           candidate.id.length > 0 && candidate.id.length <= 160 &&
@@ -1108,19 +1097,16 @@ export function createD1ResearchRepository(db, {
         };
       };
       if (joinedConversationCursorSchemaMissing) return legacyFallback();
-      const generationKeys = ['joinedDiscussion', 'joinedConversation', 'mutedDiscussion', 'discussionCandidate'];
+      const generationKeys = ['joinedConversation'];
       const sameGenerations = (left, right) => generationKeys.every(key => left?.[key] === right?.[key]);
       const readGenerations = async () => {
         const result = await prepareAdmitted('research-scan-generations-read').all();
         if (!Array.isArray(result?.results)) throw new Error('research-scan-generation-read-unavailable');
         const values = Object.fromEntries(result.results.map(row => [({
-          'joined-discussion': 'joinedDiscussion',
-          'joined-conversation': 'joinedConversation',
-          'muted-discussion': 'mutedDiscussion',
-          'discussion-candidate': 'discussionCandidate'
+          'joined-conversation': 'joinedConversation'
         })[row.kind], Number(row.generation)]));
-        if (result.results.length !== 4 ||
-            generationKeys.some(key => !Number.isSafeInteger(values[key]) || values[key] < 0)) {
+        if (result.results.length !== 1 ||
+            !Number.isSafeInteger(values.joinedConversation) || values.joinedConversation < 0) {
           throw new Error('research-scan-generation-snapshot-incomplete');
         }
         return values;
@@ -1218,8 +1204,7 @@ export function createD1ResearchRepository(db, {
         const result = await prepareAdmitted(
           'research-scan-cursor-complete', JSON.stringify(state),
           new Date(clock()).toISOString(), RESEARCH_SCAN_CURSOR_ID, version, token, nowIso,
-          generations.joinedDiscussion, generations.joinedConversation,
-          generations.mutedDiscussion, generations.discussionCandidate
+          generations.joinedConversation
         ).run();
         return (result?.meta?.changes ?? result?.changes ?? 0) === 1;
       };
