@@ -120,3 +120,22 @@ The corrected candidate head `51a080bd7d71e0a6a4cdb0a281de24646b67db6c` complete
 - Rusty fast PR feedback run `52681985117` — success.
 
 This validates the current candidate source/build/test state only. It does not clear the two D1 governor release blockers: (1) there is no demonstrated per-statement pre-execution maximum-cost enforcement; the current D1 wrapper records `rows_read`/`rows_written` after D1 returns, and the durable-step guard only runs before a callback, and (2) the account-wide Cloudflare Insights endpoint has no documented completeness watermark or maximum reporting delay. The corrected scheduled poller’s first natural successful run also remains unconfirmed. Do not merge or deploy based on green CI alone. No live D1 query, migration, Cloudflare setting change, Worker deployment, synthetic heartbeat, manual poller dispatch or public Moltbook action was performed.
+
+
+## 2026-12-30T05:07:00Z UTC — exact-head checks green; poller fail-closed sync merged; query-level gate remains
+
+The current consolidated Worker candidate head at this checkpoint, `355a3c5175435f52a6aa83031020469d579a3d93`, completed all four required exact-head checks:
+- Rusty source CI `52682159810` — success.
+- First-pass writing regression `52682159841` — success.
+- Offline CPU profile `52682159811` — success.
+- Fast PR feedback `52682159789` — success.
+
+These checks establish offline source/test/build evidence for this exact candidate head; they do not establish production D1 safety.
+
+The default-branch poller synchronization PR #1632 passed its exact-head regression/workflow validation run `52682207753` on `9d665f8da97d86efb942eb1cd1605152acfa4bad` and was squash-merged at `6901107ea04de741e75127130563d303c07b9ae2`. The merge updates only the scheduled poller and its offline tests: it checks out the triggering commit, runs poller tests before Cloudflare access, and marks an Insights snapshot unverified unless a provider completeness watermark covers the requested window. The :10/:40 schedule is unchanged. No manual dispatch or live Cloudflare/D1 operation was performed during review. The next natural scheduled run remains unobserved; do not dispatch manually.
+
+A fresh source review of the candidate repositories confirms the query-level pre-execution guard is still absent. `createMeteredD1Database()` invokes the underlying D1 `.all()`, `.run()`, `.first()`, `.batch()` or `.exec()` first and records row metadata only after completion. The Workflow guard is at durable-callback boundaries, not individual SQL statement boundaries. The current PR therefore cannot guarantee that one statement or batch will stay within the remaining account budget.
+
+The first-pass call-site inventory also confirms that several statements cannot be certified by their returned-row LIMIT alone: dynamic `rows()` ordering in the heartbeat repository; research and learning history ordering; multi-CTE candidate windows with joins and JSON predicates; and research cleanup using `substr(id,...)` with an `OR` branch. A complete transitive inventory and per-query schema/index/cardinality proof have not yet been completed. No query has been experimentally run against production to measure an overrun.
+
+**Decision:** PR #1611 remains open/draft and must not be merged or deployed. The remaining release blockers are (1) defensible pre-execution maximum-cost enforcement for every live SQL operation, and (2) a genuinely complete account-wide usage proof or a separately authorized hard bound for every account D1 consumer. The merged poller correction prevents an echoed query window from being misrepresented as provider completeness; it does not itself create a completeness watermark.
