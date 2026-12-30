@@ -2275,17 +2275,59 @@ async function runWorkflowHeartbeatFailureReportStep({
   );
 }
 
+async function settleD1GovernorReservation({ step, env, reservation, usageSnapshot, stepMeter } = {}) {
+  if (!reservation) return null;
+  if (!env?.DB || !step || typeof step.do !== 'function') {
+    throw new D1DailyGovernorError('d1-governor-settlement-unavailable', 'The D1 governor settlement binding is unavailable.');
+  }
+  const result = await step.do(
+    'rusty-d1-governor-settle-v1',
+    getHeartbeatWorkflowStepOptions(),
+    async () => {
+      const meteredDb = createMeteredD1Database(env.DB, stepMeter);
+      return createD1DailyGovernor(meteredDb).settleHeartbeat({
+        reservation,
+        usageSnapshot,
+        settledAt: new Date().toISOString()
+      });
+    }
+  );
+  if (result?.status !== 'settled') {
+    throw new D1DailyGovernorError('d1-governor-settlement-unknown', 'D1 usage could not be fully settled; the reservation remains protected.');
+  }
+  return result;
+}
+
 export async function runResearchWorkflowInstance(input = {}) {
   const runtimeFactory = input.runtimeFactory ?? createRustyWorkerRuntime;
   // Invalid or mismatched events are rejected before any runtime construction
   // or best-effort failure-reporting work is attempted.
   const payload = validateWorkflowPayload(input.event);
+  if (input.env?.RUSTY_D1_DAILY_GOVERNOR_REQUIRED === 'true' && !payload.preflightD1Reservation) {
+    throw new D1DailyGovernorError('d1-governor-reservation-missing', 'A confirmed daily D1 reservation is required before this Workflow can run.');
+  }
   const stepUsageMeter = createD1UsageMeter();
   const heartbeatUsageMeter = createD1UsageMeter();
   if (payload.preflightD1Usage) heartbeatUsageMeter.addSnapshot(payload.preflightD1Usage);
   else heartbeatUsageMeter.recordUnknown();
+  const beforeStep = payload.preflightD1Reservation
+    ? ({ stepName }) => {
+        const decision = evaluateD1StepBudget({
+          reservation: payload.preflightD1Reservation,
+          usageSnapshot: heartbeatUsageMeter.snapshot(),
+          preflightUsage: payload.preflightD1Usage,
+          stepClass: d1StepClassForName(stepName)
+        });
+        if (!decision.allowed) {
+          throw new D1DailyGovernorError(
+            decision.reason,
+            'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.'
+          );
+        }
+      }
+    : null;
   const meteredStep = input.step && typeof input.step.do === 'function'
-    ? createD1MeteredWorkflowStep(input.step, stepUsageMeter, heartbeatUsageMeter)
+    ? createD1MeteredWorkflowStep(input.step, stepUsageMeter, heartbeatUsageMeter, { beforeStep })
     : input.step;
   const meteredRuntimeFactory = typeof runtimeFactory === 'function'
     ? (env, options = {}) => {
@@ -2316,16 +2358,24 @@ export async function runResearchWorkflowInstance(input = {}) {
     if (finalization.heartbeatCompletionStatus === 'failed') {
       throw new Error('heartbeat-completion-not-confirmed');
     }
+    const d1GovernorSettlement = await settleD1GovernorReservation({
+      step: meteredStep,
+      env: input.env,
+      reservation: payload.preflightD1Reservation,
+      usageSnapshot: heartbeatUsageMeter.snapshot(),
+      stepMeter: stepUsageMeter
+    });
     return Object.freeze({
       ...result,
       d1Usage: heartbeatUsageMeter.snapshot(),
+      d1GovernorStatus: d1GovernorSettlement?.status ?? 'not-required',
       heartbeatReportStatus: finalization.reportStatus,
       heartbeatCompletionStatus: finalization.heartbeatCompletionStatus,
       heartbeatState: finalization.heartbeatState ?? result.heartbeatState ?? null,
       pendingHeartbeatCompletion: result.pendingHeartbeatCompletion ?? null,
       heartbeatReport: finalization.heartbeatReport,
       envelope: finalization.envelope,
-      executedSteps: result.executedSteps + 1
+      executedSteps: result.executedSteps + 2
     });
   } catch (error) {
     try {
@@ -2338,6 +2388,19 @@ export async function runResearchWorkflowInstance(input = {}) {
       });
     } catch {
       // Failure reporting is best-effort; preserve the original Workflow error.
+    }
+    if (payload.preflightD1Reservation) {
+      try {
+        await settleD1GovernorReservation({
+          step: meteredStep,
+          env: input.env,
+          reservation: payload.preflightD1Reservation,
+          usageSnapshot: heartbeatUsageMeter.snapshot(),
+          stepMeter: stepUsageMeter
+        });
+      } catch {
+        // Keep the reservation fail-closed when settlement cannot be confirmed.
+      }
     }
     if (error !== null && (typeof error === 'object' || typeof error === 'function')) {
       try {
