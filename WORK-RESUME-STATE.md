@@ -1,3 +1,12 @@
+## 2026-12-30T13:39:31.293Z UTC — first D1 query catalogue slice implemented
+
+- Added `createD1QueryCatalogue()` and `prepareAdmitted()` to the metered D1 wrapper. Query ID and binding validation occur before provider `prepare()`; admitted statements cannot be rebound through the wrapper.
+- Migrated Worker operation-mode preflight to catalogue ID `operation-mode-preflight` with exact SQL and fixed binding validation.
+- Added tests for unknown query IDs, invalid bindings, zero provider calls on denial, and post-admission rebinding denial.
+- Evidence: `docs/evidence/2026-12-30-d1-query-catalogue-first-slice.md` (commit `1f5aa05fdd49cb6350053601aa2b064384d971aa`).
+- New-head CI was not visible at checkpoint (no workflow runs/combined status returned). Do not count this slice as verified until checks run and pass.
+- This does not yet close the universal guard: legacy `prepare(sql)` remains for unmigrated repository families; all/run/first/batch are not globally default-denied. Continue converting the remaining repositories and add atomic batch admission before release.
+
 ## 2026-12-30T13:37:34.440Z UTC — current-head D1 catalogue boundary rechecked
 
 - Re-read the current PR #1611 source at head `59e21a3dd2b7353217e383111b46d8d469ff6682`; the provider wrapper still invokes `db.prepare(sql)` before any admission check. `.raw()`, `.exec()` and `.withSession()` are denied, but `.all()`, `.run()`, native `.first()` and `.batch()` remain post-execution metered and are not universally admitted.
