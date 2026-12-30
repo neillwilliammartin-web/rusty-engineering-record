@@ -372,3 +372,17 @@ The independent offline Cron watchdog caught two stale test expectations after t
 - The pending-telemetry age fixture expected 84 minutes, which was based on the retired :45 slot. The same fixed timestamp is 89 minutes after the :40 slot, so both the direct assertion and report fixture now expect 89.
 
 The production watchdog query already used :10/:40; these were stale test expectations only. No live watchdog query or Cloudflare operation was run. Re-run exact-head CI and offline CPU profile.
+
+## Full heartbeat and watchdog schedule alignment — 2026-12-30T12:16:45Z UTC
+
+A wider call-path audit found additional :15/:45 assumptions beyond the Worker Cron wrapper. Corrected these production source paths and their regression fixtures:
+
+- `src/application/heartbeat-scheduler.js`: Profile A/B selection, slot-boundary closure and continuation wording now follow :10/:40.
+- `src/application/heartbeat-engine.js`: scheduled-profile selection, default profile resolution and next-heartbeat calculation now advance :10 → :40 → next-hour :10.
+- `scripts/rusty-cron-watchdog.mjs`: expected Cron expression and slot minute list now monitor :10/:40.
+- `scripts/rusty-observability-social-pulse-watchdog.mjs`: expected Cron expression and checkpoint-gap description now match :10/:40.
+- Updated heartbeat scheduler/engine, Workflow heartbeat-state, Cron watchdog and social-pulse watchdog tests, including deterministic heartbeat IDs.
+
+The previous CI attempt exposed a benchmark still using a :15 timestamp; that fixture is now :10. Another attempt exposed the watchdog's old schedule; that source and its tests are now corrected. The release validator and stage/live Wrangler configs were already corrected in the previous audit entry. Current candidate CI has been re-triggered and is still running; none of these newer changes are counted as passing yet.
+
+The candidate now carries migrations 0012 and 0013 plus their SQLite EXPLAIN tests. The duplicate supporting PR #1633 was closed unmerged after its migration files/tests were copied into PR #1611. No migration was applied. No production Worker deployment, manual poller dispatch, synthetic heartbeat, challenge replay or public Moltbook action was performed.
