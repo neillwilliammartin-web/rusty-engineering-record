@@ -1,28 +1,22 @@
-# Community reservation admission INSERT — post-change record
+# Community reservation admission INSERT — correction record
 
-**Recorded:** 2026-12-30T14:06:46.841Z UTC  
+**Recorded:** 2026-12-30T14:07:21.504Z UTC  
 **Branch:** `fix/rusty-d1-governor-20261230`  
 **PR:** #1611
 
-## Changes made
+## Correction
 
-- Added exact catalogue entries for the conditional community reservation INSERT and shared-comment usage aggregate read.
-- The INSERT validator checks all 20 bindings: reservation identity, canonical UTC day, configured bucket, non-empty action type, canonical timestamp equality, repeated day/bucket identities, and exact configured daily limit.
-- Both statements now use `prepareAdmitted`; production D1 validates the query ID and binds before provider prepare. Direct test adapters locally admit the exact SQL before preparing.
-- Extended the provider-call-counter regression to reject a mismatched daily limit and invalid UTC day before provider prepare.
+The attempted catalogue migration for the conditional reservation INSERT and shared-usage aggregate was malformed during source transformation. A subsequent source inspection caught the damaged function before any test or CI pass was claimed. The source file was restored to the last known-good transition-admission version from commit `f3d600114411143aac3b3ab85e66138b035cf96e`, preserving the already-admitted status-transition statements and removing the unvalidated INSERT/shared-aggregate changes.
 
-## Preserved behaviour
+The earlier proposed 20-binding INSERT validator and shared aggregate catalogue entry are **not present** in the restored source and must not be treated as completed work. No production code was affected.
 
-The conditional INSERT SQL and its 20 binding positions are preserved. The INSERT still returns the first inserted row and keeps the same result shape. The shared usage aggregate retains its original SQL and is read only on the existing limit-reached fallback path. Existing concurrency, idempotency, overflow and public-action budget semantics are intended unchanged.
+## Current state
 
-## Validation
-
-Changes and regression assertions are committed. CI for the exact current head has not yet been polled; no test or CI pass is claimed.
-
-## Remaining community repository gaps
-
-Generic `firstBounded` and any remaining unconverted query paths are still not universally admitted. This work is partial hardening, not proof of a closed D1 boundary.
+- Community status-transition query admission remains in source.
+- Reservation INSERT and shared-usage aggregate admission remain outstanding.
+- Community idempotency lookup remains on the generic helper.
+- The PR head must pass fresh CI before any validation claim is made.
 
 ## Safety
 
-No live Cloudflare, production D1, migration, Worker deployment, synthetic heartbeat, challenge replay or public Moltbook operation was performed. PR #1611 remains draft and unmerged.
+The malformed edit was detected by source inspection and reverted on the candidate branch. No live Cloudflare, production D1, migration, Worker deployment, synthetic heartbeat, challenge replay or public Moltbook operation was performed. PR #1611 remains draft and unmerged.
