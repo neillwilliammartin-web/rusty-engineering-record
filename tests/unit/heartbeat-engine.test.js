@@ -364,7 +364,7 @@ test('API-only profile data does not prove a post is publicly visible', async ()
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.found, false);
 });
 
-test('an exact rendered public profile listing proves post visibility without a green badge', async () => {
+test('an exact rendered public profile listing without a green badge remains unverified', async () => {
   const intent = {
     id: 'workflow-api-only-post',
     idempotencyKey: 'moltbook:workflow-api-only-post',
@@ -391,7 +391,7 @@ test('an exact rendered public profile listing proves post visibility without a 
     platform, intent, submissionResult: { remoteId: 'api-only-remote-post' },
     transportOutcome: 'accepted', nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
-  assert.equal(observed.publicReadback, 'visible');
+  assert.equal(observed.publicReadback, 'visible-unverified');
   assert.equal(observed.publicReadbackEvidence.visible, true);
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.found, false);
   assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, false);
@@ -1212,7 +1212,7 @@ test('closes a queued action with an already-confirmed public outcome without re
   assert.equal(h.events.includes('readback'), false);
 });
 
-test('legacy exact rendered comment card outcome is completed without requiring its green badge', async () => {
+test('legacy exact rendered comment card without green badge stays quarantined', async () => {
   const now = '2026-12-13T21:45:00.000Z';
   const id = 'legacy-rendered-card-comment-outcome';
   const remoteId = 'legacy-rendered-card-comment';
@@ -1247,17 +1247,16 @@ test('legacy exact rendered comment card outcome is completed without requiring 
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.job.state, 'completed');
-  assert.equal(result.publicReadback, 'visible');
-  assert.equal(result.resolution.state, 'visible');
-  assert.equal(h.events.includes('readback'), false,
-    'exact rendered comment card tied to its remote ID is sufficient for publication');
+  assert.notEqual(result.job.state, 'completed');
+  assert.notEqual(result.resolution.state, 'visible');
+  assert.equal(h.events.includes('submit'), false,
+    'legacy recovery must never repeat the public submission');
   assert.equal(h.events.includes('submit'), false,
     'legacy recovery must never repeat the public submission');
   assert.equal(h.platform.writes.length, 0);
 });
 
-test('legacy publicly listed comment outcome is completed without requiring a rendered green badge', async () => {
+test('legacy publicly listed comment without green badge stays quarantined', async () => {
   const now = '2026-12-13T21:45:00.000Z';
   const id = 'legacy-api-only-comment-outcome';
   const h = createHarness({ now, visibleIds: [id] });
@@ -1288,10 +1287,10 @@ test('legacy publicly listed comment outcome is completed without requiring a re
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.job.state, 'completed');
-  assert.equal(result.publicReadback, 'visible');
-  assert.equal(h.events.includes('readback'), false,
-    'exact saved public thread listing is sufficient for publication success');
+  assert.notEqual(result.job.state, 'completed');
+  assert.notEqual(result.publicReadback, 'visible');
+  assert.equal(h.events.includes('submit'), false,
+    'legacy recovery must never repeat the public submission');
   assert.equal(h.events.includes('submit'), false,
     'legacy recovery must never repeat the public submission');
   assert.equal(h.platform.writes.length, 0);
@@ -3060,7 +3059,7 @@ test('a recent community comment never delays a due original post', async () => 
   assert.equal(h.platform.writes.length, 1);
 });
 
-test('a public post visible without a green badge is completed and never resubmitted', async () => {
+test('a public post visible without a green badge stays quarantined and is never resubmitted', async () => {
   const now = '2026-12-09T09:00:00.000Z';
   const h = createHarness({ now });
   h.ports.platform.submit = async intent => ({
@@ -3082,10 +3081,10 @@ test('a public post visible without a green badge is completed and never resubmi
     utcDateCount: 0,
     logicalHeartbeatId: 'heartbeat-visible-unverified'
   }, h.ports);
-  assert.equal(result.job.state, 'completed');
-  assert.equal(result.resolution.state, 'visible');
-  assert.equal(result.resolution.reason, 'public-readback-confirmed');
-  assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.resolution.reason, 'public-readback-confirmed-verification-pending');
+  assert.equal(result.publicReadback, 'visible-unverified');
   assert.equal(result.publicReadbackEvidence.visible, true);
   assert.equal(result.publicReadbackEvidence.verificationStatus, 'pending');
   assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible');
@@ -3097,7 +3096,7 @@ test('a public post visible without a green badge is completed and never resubmi
 });
 
 
-test('a public comment without a green badge still counts as published', async () => {
+test('a public comment without a green badge stays quarantined', async () => {
   const now = '2026-12-09T09:00:00.000Z';
   const h = createHarness({ now });
   h.ports.platform.submit = async intent => ({
@@ -3116,11 +3115,11 @@ test('a public comment without a green badge still counts as published', async (
     jobs: [job('comment-no-green', 'ordinary-comment', 2, now)],
     heartbeatState: h.heartbeatState
   }, h.ports);
-  assert.equal(result.publicReadback, 'visible');
+  assert.equal(result.publicReadback, 'visible-unverified');
   assert.equal(h.ports.storage.outcomes[0].publicReadbackEvidence.verificationStatus, 'not-required');
-  assert.equal(result.resolution.state, 'visible');
-  assert.equal(result.job.state, 'completed');
-  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.job.state, 'held');
+  assert.equal(h.ports.storage.outcomes[0].publicReadback, 'visible-unverified');
 });
 
 test('a visible comment completes and does not block the next heartbeat post', async () => {
