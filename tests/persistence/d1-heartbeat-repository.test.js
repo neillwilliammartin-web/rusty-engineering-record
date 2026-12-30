@@ -1540,6 +1540,7 @@ test('stale lease cannot release while a held job still owns a pending community
   )).status, 'pending');
 });
 
+// The counter is monotonic: released/failed rows still consume the per-day candidate ceiling.
 test('daily usage reservation counter caps all rows including released history', async () => {
   const f = fixture();
   const at = '2026-12-07T12:00:00.000Z';
