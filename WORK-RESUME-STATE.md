@@ -1,3 +1,13 @@
+## 2026-12-30T13:24:19.130Z UTC — Native D1 first semantics fix committed; CI running
+
+- Generic metered `.first(columnName)` now delegates to the provider-native method. Since native D1 first results omit row counters, it records usage as unknown; it does not fetch all rows or fabricate usage. Provider failures are rethrown and marked unknown.
+- Reviewed production single-row repository calls now use a `firstBounded` helper backed by `.all()`, limited to primary/unique-key lookups, explicit `LIMIT 1`, scalar aggregates and single-row INSERT RETURNING. Runtime idempotency and reservation ID lookups now state `LIMIT 1`; Worker operation-mode preflight is also explicitly bounded.
+- Added native-provider regression tests for row, optional-column, null, no-`.all()`, unknown metadata and provider-error behaviour.
+- Full source inventory scanned 91 JavaScript source files. Remaining native `.first()` uses outside the wrapper are in isolated/local workflow test-entry modules that use raw D1 and are not part of the metered scheduled path.
+- Audit: `docs/evidence/2026-12-30-d1-first-native-semantics-fix.md`.
+- Exact code head under test: `46725ae9100d72f6e7c60f243e1bddb882ff7e88`. GitHub Actions run `52759078415`: targeted research/editorial regressions, release workflow YAML validation and release approval validator fixtures passed; full offline suite was still running at audit time.
+- No production actions. PR #1611 remains draft/unmerged; release gates remain open.
+
 ## 2026-12-30T13:15:11.555Z UTC — D1 first-call-site schema bounds confirmed
 
 - Schema review confirms runtime-record primary key `(record_type, record_id)`, partial unique `(record_type, idempotency_key)`, community reservation primary key `idempotency_key`, research record primary key `id`, and research schedule primary key `name`.
