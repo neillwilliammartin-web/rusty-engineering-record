@@ -959,8 +959,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
   }),
 
   // Exact first natural heartbeat failure after the Phase 1 metering release.
-  // Keep this identity-specific; PR #1594 contains a candidate change to the Workflow RPC forwarding path and
-  // must still pass all release gates plus the next natural-heartbeat acceptance check.
+  // PR #1594 is merged and included in the 01:00 UTC production release; the 01:15 natural heartbeat confirmed the RPC repair.
   Object.freeze({
     id: 'rusty-online-20261230001500000',
     versionId: '5e7d55d4-aac9-4cc3-be39-485006ffea09',
@@ -971,7 +970,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     errorName: 'TypeError',
     errorMessage: 'The RPC receiver does not implement the method "bind".',
     stepCount: 1,
-    resolution: 'Exact first post-release natural-heartbeat regression on the Phase 1 metering release. Hotfix PR #1594 proposes removing Function.bind from Workflow RPC method forwarding and adds regression coverage; this exact historical record is retained only so the candidate can be evaluated by the existing fail-closed inventory check. No resolution is claimed until the next natural heartbeat confirms the repair.'
+    resolution: 'Exact first post-release natural-heartbeat regression on the Phase 1 metering release. Hotfix PR #1594 merged as b2fd1087cf9ea1f39157d5012416898bf839838f and is included in deployed release commit b5e0248095ff46fc4933b48b5b759b023c206d50 (Worker version 8f5275e9-20aa-4721-89b1-2a339e3a837c; Workflow version 48986623-1e17-47c2-87a5-c4cc902e58e3). The next natural heartbeat at 01:15 completed successfully with 36 steps. The exact 00:15 failure remains in the historical allowlist solely to reconcile retained Cloudflare history; the repair is confirmed.'
   }),
 
 ]);
