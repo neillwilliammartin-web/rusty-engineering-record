@@ -230,3 +230,43 @@ The notification retry index regression was added to the Worker candidate test s
 - Supporting schema PR #1633 is open as draft against `main`, head `0783eb2c1783ed9cc244c96021ea87e5470820cc`. Its Rusty source CI run `52683939987` is queued; no result is claimed yet.
 - Consolidated Worker PR #1611 remains open/draft at head `64e71ae4ab7d572d3050fd0c89b6efacf5a50fc6`. GitHub currently reports it mergeable, but there are no workflow runs or combined status checks attached to this latest head. The earlier passing checks apply only to earlier candidate commits.
 - No production migration or Cloudflare API call was made. Fresh explicit authorization and a resource-cost review remain required before applying migration 0012.
+
+
+## 2026-12-30T05:08:04.620Z UTC — reservation-ledger call-frequency and failure-amplification trace
+
+The current call graph was traced from the production Workflow report path and the legacy scheduled-runtime path.
+
+### Normal report path
+
+For one completed Workflow heartbeat, `runResearchWorkflowInstance` calls:
+- `getBudgetSnapshots(reportAt)` once.
+- `getAiUsageReport(reportAt)` once.
+- `getCommunityActionBudgetSnapshot(reportAt)` once.
+
+The first two each scan the day's usage-reservation range; the community snapshot scans the day's community-reservation range. These are separate queries, so one report can perform three day-wide aggregate scans. The Workflow report uses one combined budget query; it does not fan out per bucket.
+
+### Legacy scheduled-runtime path
+
+The legacy runtime's `resourceSnapshot(at)` calls `getBudgetSnapshots(at)` once. If that method throws a non-D1-quota error, it currently falls back to `getBudgetSnapshot(bucket,at)` once for each missing bucket. This can repeat the same usage-ledger scan for every bucket, turning one failed aggregate into up to one scan per bucket, plus the AI usage report. This is avoidable amplification.
+
+If the combined snapshot succeeds, there is no per-bucket fallback. If the method is absent, per-bucket fallback is a compatibility path and must be considered separately from the production D1 repository, which implements the combined method.
+
+### Reservation write path
+
+`runHeartbeat` calls `reserveUsage(bucket,1,job.id,now)` for each AI-backed public action that reaches the reservation stage. The number of calls therefore follows eligible AI-backed jobs selected in the heartbeat, not the number of SQL statements in a fixed single batch. The user-facing public-comment cap of three per heartbeat bounds ordinary comment submissions, but it does not by itself bound all post, notification, repair, verification, or research-writing reservation attempts.
+
+Each reservation insert currently contains:
+- A daily usage-ledger aggregate over every `rusty_usage_reservations` row for that day, expanded by `json_each(chain_json)`.
+- For comment-reply reservations, a second daily community-reservation aggregate.
+- For the AI-community parent bucket, a legacy-community union and anti-join.
+The statement can be executed once per eligible action, so the same day-wide ledger can be re-read repeatedly within one heartbeat.
+
+The community reservation insert similarly includes one daily community aggregate and, for ordinary comments, two shared-ledger aggregates. If the initial conditional insert fails, the code then performs a reservation readback, a community snapshot, and (for ordinary comments) another shared-usage aggregate. This failure/limit path can repeat scans.
+
+### Consequence and safe next change
+
+The next code change should remove the legacy runtime's per-bucket fallback when the combined snapshot method exists but fails. It should return explicit unknown snapshots for all buckets and retain the existing fail-closed reporting behaviour. Per-bucket fallback should only run when the combined method is genuinely unavailable. Add an offline test proving one failed combined read results in zero per-bucket reads.
+
+Separately, the usage/community reservation aggregates need a bounded candidate-window design. A fixed `MAX_DAILY_RESERVATION_ROWS + 1` index-backed window should return an explicit overflow signal; all budget totals and any new reservation must be refused on overflow. The extra sentinel row distinguishes a complete bounded day from a truncated one. Do not silently aggregate a partial window. The maximum must be chosen from documented workload bounds and tested against the actual day-leading indexes, not guessed from the current small table population.
+
+No code behaviour was changed in this pass. PR #1611 exact-head checks are now all green on `1cc5ed889b214159d3896fa62c76495eb7612f48`; this does not clear the query-cost blocker. No live Cloudflare/D1 calls, migrations, deployment or public Moltbook activity occurred.
