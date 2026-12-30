@@ -1586,7 +1586,7 @@ test('open and due job selectors fail closed before filtering an oversized candi
   const insert = f.database.prepare(`INSERT INTO rusty_runtime_records
     (record_type,record_id,payload_json,state,priority,scheduled_at,created_at,updated_at)
     VALUES ('job',?,?, 'queued',1,?,?,?)`);
-  for (let index = 0; index < 2_001; index += 1) {
+  for (let index = 0; index < 5_001; index += 1) {
     insert.run(`candidate-job-${index}`, JSON.stringify({
       id: `candidate-job-${index}`, kind: 'ordinary-comment', state: 'queued',
       priority: 1, createdAt: at, scheduledAt: at
