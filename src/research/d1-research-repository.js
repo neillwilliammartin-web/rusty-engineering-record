@@ -182,7 +182,7 @@ export function createD1ResearchQueryCatalogueEntries() {
         const payload = JSON.parse(values[1]);
         return payload && !Array.isArray(payload) &&
           payload.id === values[2] && typeof payload.kind === 'string' &&
-          payload.kind.length > 0 && payload.status === 'deferred' &&
+          payload.kind.length > 0 && typeof payload.status === 'string' && payload.status.length > 0 &&
           payload.updatedAt === values[0] &&
           payload.requestHeartbeatId === values[3];
       } catch { return false; }
