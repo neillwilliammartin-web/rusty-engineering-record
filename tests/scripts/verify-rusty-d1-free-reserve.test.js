@@ -39,6 +39,33 @@ function evaluate(overrides = {}) {
   });
 }
 
+test('default reserve check requires every Rusty database in the account inventory', () => {
+  const allRustyIds = [
+    'f0761149-f919-4995-9636-4a679c22bcda',
+    'beef045c-1d5a-416d-b76b-0468a1065167',
+    'a36759d9-e4ec-4fd2-b564-a40ee51e6dcb',
+    '7d3e71bd-77c5-4840-9e72-f38686a900b6',
+    '01038e90-c6ad-45eb-bc08-f59260d156c4'
+  ];
+  const result = evaluateD1FreeReserve({
+    databaseList: databaseList([...allRustyIds, 'another-account-db']),
+    usage: usage(),
+    since,
+    until
+  });
+
+  assert.deepEqual(result.requiredDatabaseUsage.map(item => item.databaseId), allRustyIds);
+  assert.equal(result.requiredDatabaseUsage.length, 5);
+  assert.equal(result.accountWideTotals.rows_read, 500);
+
+  assert.throws(() => evaluateD1FreeReserve({
+    databaseList: databaseList([...allRustyIds.slice(1), 'another-account-db']),
+    usage: usage(),
+    since,
+    until
+  }), /does not contain required Rusty database f0761149-f919-4995-9636-4a679c22bcda/);
+});
+
 test('sums every account database and treats an omitted but confirmed Rusty database as zero usage', () => {
   const result = evaluate();
   assert.deepEqual(result.accountWideTotals, { rows_read: 500, rows_written: 10 });
