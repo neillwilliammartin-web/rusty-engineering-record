@@ -55,6 +55,22 @@ function fakeD1() {
             return { success: true, meta: { changes } };
           },
           async all() {
+            if (sql.includes('candidate_window AS MATERIALIZED')) {
+              const [kindValue, laneValue, fetchLimit] = values;
+              const candidates = [...records.values()]
+                .filter(record => record.kind === kindValue)
+                .sort((a,b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
+                .slice(0, 2001);
+              const matching = candidates.filter(record => record.lane === laneValue)
+                .slice(0, Number(fetchLimit));
+              if (!matching.length) {
+                return { results: [{ candidate_count: candidates.length, payload_json: null }] };
+              }
+              return { results: matching.map(record => ({
+                candidate_count: candidates.length,
+                payload_json: record.payload_json
+              })) };
+            }
             if (sql.includes("json_extract(payload_json, '$.score')")) {
               return { results: [...records.values()]
                 .filter(x => x.kind === 'discussion-candidate')
