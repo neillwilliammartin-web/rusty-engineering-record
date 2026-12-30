@@ -264,3 +264,51 @@ test('D1 usage meter treats malformed durable-step snapshots as unknown', () => 
   assert.equal(meter.snapshot().status, 'unknown');
   assert.equal(meter.snapshot().unknownMetadataCount, 1);
 });
+
+
+test('heartbeat D1 budget blocks the next query before it can exceed the reserved allowance', async () => {
+  const { D1UsageBudgetExceededError, createD1UsageMeter, createMeteredD1Database } = await import('../../src/persistence/d1-usage-meter.js');
+  const budget = createD1UsageMeter({ limits: { rowsRead: 10, rowsWritten: 5 } });
+  const stepMeter = createD1UsageMeter({ budgetMeter: budget });
+  let executed = 0;
+  const db = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async all() {
+          executed += 1;
+          return { results: [], meta: { rows_read: 10, rows_written: 0 } };
+        }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(db, stepMeter);
+  await metered.prepare('SELECT 1').all();
+  assert.equal(executed, 1);
+  await assert.rejects(() => metered.prepare('SELECT 2').all(), D1UsageBudgetExceededError);
+  assert.equal(executed, 1);
+  assert.equal(budget.snapshot().rowsRead, 10);
+});
+
+test('settlement budget bypass permits only the reserved accounting step and does not spend work budget', async () => {
+  const { createD1UsageMeter, createMeteredD1Database } = await import('../../src/persistence/d1-usage-meter.js');
+  const budget = createD1UsageMeter({ limits: { rowsRead: 10, rowsWritten: 5 } });
+  const stepMeter = createD1UsageMeter({ budgetMeter: budget });
+  const db = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async all() { return { results: [], meta: { rows_read: 1, rows_written: 0 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(db, stepMeter);
+  const previous = stepMeter.setBudgetBypass(true);
+  try {
+    await metered.prepare('SELECT settlement').all();
+  } finally {
+    stepMeter.setBudgetBypass(previous);
+  }
+  assert.equal(stepMeter.snapshot().rowsRead, 1);
+  assert.equal(budget.snapshot().rowsRead, 0);
+});

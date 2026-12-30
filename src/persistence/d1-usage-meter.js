@@ -3,11 +3,33 @@
 // must be reconciled separately before account-wide reserve enforcement can be claimed.
 const VERSION = 1;
 
+export class D1UsageBudgetExceededError extends Error {
+  constructor(resource, limit = null, observed = null) {
+    super('Rusty has reached the reserved D1 allowance for this heartbeat. Further database work is paused.');
+    this.name = 'D1UsageBudgetExceededError';
+    this.code = 'RST-RES-006';
+    this.errorCode = 'RST-RES-006';
+    this.resource = resource;
+    this.limit = limit;
+    this.observed = observed;
+  }
+}
+
 function validCounter(value) {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
-export function createD1UsageMeter() {
+export function createD1UsageMeter({ budgetMeter = null, limits = null } = {}) {
+  if (budgetMeter && (typeof budgetMeter.recordResult !== 'function' ||
+      typeof budgetMeter.recordUnknown !== 'function' ||
+      typeof budgetMeter.addSnapshot !== 'function' ||
+      typeof budgetMeter.assertWithinBudget !== 'function')) {
+    throw new TypeError('D1 budget meter is invalid');
+  }
+  if (limits && (!validCounter(limits.rowsRead) || !validCounter(limits.rowsWritten))) {
+    throw new TypeError('D1 usage limits must be non-negative safe integers');
+  }
+  let budgetBypass = false;
   let rowsRead = 0;
   let rowsWritten = 0;
   let queryCount = 0;
@@ -17,6 +39,7 @@ export function createD1UsageMeter() {
     const increment = Number.isSafeInteger(count) && count > 0 ? count : 1;
     queryCount += increment;
     unknownMetadataCount += increment;
+    if (budgetMeter && !budgetBypass) budgetMeter.recordUnknown(increment);
   }
 
   function recordResult(result) {
@@ -24,6 +47,7 @@ export function createD1UsageMeter() {
     const meta = result?.meta;
     if (!meta || !validCounter(meta.rows_read) || !validCounter(meta.rows_written)) {
       unknownMetadataCount += 1;
+      if (budgetMeter && !budgetBypass) budgetMeter.recordUnknown();
       return snapshot();
     }
 
@@ -31,11 +55,13 @@ export function createD1UsageMeter() {
     const nextRowsWritten = rowsWritten + meta.rows_written;
     if (!Number.isSafeInteger(nextRowsRead) || !Number.isSafeInteger(nextRowsWritten)) {
       unknownMetadataCount += 1;
+      if (budgetMeter && !budgetBypass) budgetMeter.recordUnknown();
       return snapshot();
     }
 
     rowsRead = nextRowsRead;
     rowsWritten = nextRowsWritten;
+    if (budgetMeter && !budgetBypass) budgetMeter.recordResult(result);
     return snapshot();
   }
 
@@ -64,6 +90,7 @@ export function createD1UsageMeter() {
 
     rowsRead = nextRowsRead;
     rowsWritten = nextRowsWritten;
+    if (budgetMeter && !budgetBypass) budgetMeter.addSnapshot(value);
     queryCount = nextQueryCount;
     unknownMetadataCount = nextUnknownCount;
     if (value.status !== expectedStatus) {
@@ -83,6 +110,27 @@ export function createD1UsageMeter() {
     });
   }
 
+  function assertWithinBudget() {
+    if (budgetBypass) return;
+    if (budgetMeter) budgetMeter.assertWithinBudget();
+    if (!limits) return;
+    if (unknownMetadataCount > 0) {
+      throw new D1UsageBudgetExceededError('unknown-metadata');
+    }
+    if (rowsRead >= limits.rowsRead) {
+      throw new D1UsageBudgetExceededError('rows_read', limits.rowsRead, rowsRead);
+    }
+    if (rowsWritten >= limits.rowsWritten) {
+      throw new D1UsageBudgetExceededError('rows_written', limits.rowsWritten, rowsWritten);
+    }
+  }
+
+  function setBudgetBypass(value) {
+    const previous = budgetBypass;
+    budgetBypass = value === true;
+    return previous;
+  }
+
   function reset() {
     rowsRead = 0;
     rowsWritten = 0;
@@ -91,7 +139,7 @@ export function createD1UsageMeter() {
     return snapshot();
   }
 
-  return Object.freeze({ recordResult, recordUnknown, addSnapshot, snapshot, reset });
+  return Object.freeze({ recordResult, recordUnknown, addSnapshot, snapshot, reset, assertWithinBudget, setBudgetBypass });
 }
 
 export function createMeteredD1Database(db, meter) {
@@ -114,6 +162,7 @@ export function createMeteredD1Database(db, meter) {
         return wrapped;
       },
       async all(...args) {
+        meter.assertWithinBudget?.();
         try {
           const result = await statement.all(...args);
           meter.recordResult(result);
@@ -124,6 +173,7 @@ export function createMeteredD1Database(db, meter) {
         }
       },
       async run(...args) {
+        meter.assertWithinBudget?.();
         try {
           const result = await statement.run(...args);
           meter.recordResult(result);
@@ -134,6 +184,7 @@ export function createMeteredD1Database(db, meter) {
         }
       },
       async first(columnName) {
+        meter.assertWithinBudget?.();
         try {
           // D1 first() returns only a row and drops meta. all() provides the
           // same selected row plus the metadata required for exact accounting.
@@ -148,6 +199,7 @@ export function createMeteredD1Database(db, meter) {
         }
       },
       async raw(...args) {
+        meter.assertWithinBudget?.();
         if (typeof statement.raw !== 'function') {
           throw new TypeError('D1 prepared statement raw() is unavailable');
         }
@@ -172,6 +224,7 @@ export function createMeteredD1Database(db, meter) {
       return wrapStatement(db.prepare(sql));
     },
     async batch(statements) {
+      meter.assertWithinBudget?.();
       if (typeof db.batch !== 'function') {
         throw new TypeError('D1 database batch() is unavailable');
       }
@@ -196,6 +249,7 @@ export function createMeteredD1Database(db, meter) {
       }
     },
     async exec(query) {
+      meter.assertWithinBudget?.();
       if (typeof db.exec !== 'function') {
         throw new TypeError('D1 database exec() is unavailable');
       }
