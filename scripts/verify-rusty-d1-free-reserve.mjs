@@ -954,7 +954,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
   }),
 
   // Exact first natural heartbeat failure after the Phase 1 metering release.
-  // Keep this identity-specific; PR #1594 fixes the Workflow RPC forwarding path and
+  // Keep this identity-specific; PR #1594 contains a candidate change to the Workflow RPC forwarding path and
   // must still pass all release gates plus the next natural-heartbeat acceptance check.
   Object.freeze({
     id: 'rusty-online-20261230001500000',
@@ -966,7 +966,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     errorName: 'TypeError',
     errorMessage: 'The RPC receiver does not implement the method "bind".',
     stepCount: 1,
-    resolution: 'Exact first post-release natural-heartbeat regression on the Phase 1 metering release. Hotfix PR #1594 removes Function.bind from Workflow RPC method forwarding and adds regression coverage; this exact historical record is retained only so the repaired candidate can pass the existing fail-closed inventory check. Next natural heartbeat must confirm the repair.'
+    resolution: 'Exact first post-release natural-heartbeat regression on the Phase 1 metering release. Hotfix PR #1594 proposes removing Function.bind from Workflow RPC method forwarding and adds regression coverage; this exact historical record is retained only so the candidate can be evaluated by the existing fail-closed inventory check. No resolution is claimed until the next natural heartbeat confirms the repair.'
   }),
 
 ]);
