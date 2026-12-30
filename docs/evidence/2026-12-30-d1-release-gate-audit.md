@@ -1,48 +1,50 @@
 # D1 release-gate audit — 2026-12-30
 
-**Recorded:** 2026-12-30T05:36:08Z  
-**Candidate:** PR #1611 branch `fix/rusty-d1-governor-20261230`  
-**Purpose:** distinguish existing controls from proven release gates. No live D1/Cloudflare calls were made.
+**Recorded:** 2026-12-30T05:39:16Z  
+**Candidate:** PR #1611, branch `fix/rusty-d1-governor-20261230`  
+**Head at audit:** `eaa8b47aaba3ef0cf0a35ce45a6e7cfff48d2e0e`  
+**Purpose:** record verified bounds and remaining release gates. No live D1/Cloudflare calls were made.
 
-## Confirmed existing controls
+## Verified controls
 
-### Durable daily usage-reservation attempt counter
+### Daily AI invocation ceiling
 
-`src/persistence/d1-heartbeat-repository.js` already contains `reserveDailyUsageReservationSlot`:
+- `src/content/ai-writing-service.js` contains the only direct `ai.run(model, input)` call, inside `runAiWithTimeout`.
+- Both provider entry points are accounted: `createAccountedAiWritingService` for writing/critic inference and `createAccountedAiRunner` for challenge inference.
+- `src/worker/runtime-factory.js` passes `env.AI` only into those two accounted services; challenge solving uses the accounted runner.
+- Both paths call `repository.reserveUsage` before invoking Workers AI.
+- `reserveUsage` first consumes a durable, atomic daily reservation slot. The UTC-day counter caps all usage-reservation attempts at 1,000, including released history; settlement amount cannot reset it.
+- Existing regression tests prove the 1,000th daily reservation is admitted, the next is denied, and a day already above the cap remains denied. AI calls are a subset of those reservations, so the hard AI invocation ceiling is at most 1,000/day, independent of Neuron usage. This is a shared ceiling across AI and other usage reservations, not a separate 1,000-call AI allowance.
+- Existing accounted-runner tests prove provider inference is not called when reservation is denied and lost responses are conservatively settled. Zero-Neuron settlement does not modify the monotonic daily counter.
 
-- Durable counter row: `rusty_runtime_records`, record type `usage_reservation_daily_count`, keyed by UTC day.
-- Initial count uses a day-indexed D1 query with `LIMIT 1001`.
-- An atomic conditional UPDATE increments only while amount is below 1000.
-- `reserveUsage` calls this before inserting a usage reservation and denies when it fails.
-- This is a hard daily ceiling of 1000 usage-reservation attempts, independent of Neuron settlement amounts. It is not yet proven to be an AI-only invocation ceiling: all call paths must be audited to prove every Workers AI call goes through `reserveUsage`, and no direct AI binding call bypasses the accounted wrappers.
-- The counter is durable but its initial backfill query uses `LIMIT 1001` and must fail closed on overflow. The current implementation counts rows returned by a subquery capped at 1001; inspect and test the exact initialization semantics and batch atomicity before claiming a complete AI ceiling.
+### Community and shared comment aggregates
 
-### Post-query meter
+- `COMMUNITY_ACTION_LIMITS` fixes the active community reservation caps at 3 follows and 50 ordinary comments per UTC day.
+- The only production insertion path found in the community repository is a single conditional INSERT that admits a row only while the corresponding active-status SUM remains within the cap. The insert is atomic; pending, uncertain and settled rows all consume the cap; released rows do not.
+- `getCommunityActionBudgetSnapshot` aggregates only active statuses and the day/bucket/status index `idx_rusty_community_budget_day_bucket_status` supports that filter. Its candidate set is therefore bounded by the enforced 3+50 active reservations, assuming no alternate writer bypasses the repository.
+- Shared comment aggregates expand `rusty_usage_reservations.chain_json`. The durable usage reservation counter caps that table at 1,000 new rows/day and counts released rows too. Each accepted chain is separately limited to three entries. Thus normal in-version shared aggregate expansion is bounded by 3,000 JSON entries, plus at most 53 active community rows. The initial counter backfill uses a 1,001-row sentinel and fails closed for further reservations if pre-existing history is already above the cap.
+- The candidate has index-plan tests for community reservation/snapshot paths and tests for the monotonic usage counter. However, the shared snapshot/aggregate SQL still lacks an explicit MAX+1 overflow guard at its own query boundary. Existing over-cap legacy history could therefore make a read-only aggregate scan more than the intended 1,000 usage rows. Treat this as an outstanding query-bound proof/test requirement until the read itself fails closed on overflow.
 
-`src/persistence/d1-usage-meter.js` wraps D1 `prepare`, `all`, `run`, `first`, `raw`, `batch`, `exec`, and `withSession`. It records row metadata after execution and marks missing metadata unknown. It has no SQL fingerprint or pre-execution cost gate. Therefore it does not prevent a costly query from executing.
+## Remaining D1 release gates
 
-## Unresolved database bounds
+### SQL pre-execution cost guard — OPEN
 
-### Stale recovery
+`src/persistence/d1-usage-meter.js` wraps D1 `prepare`, `all`, `run`, `first`, `raw`, `batch`, `exec`, and `withSession`, but it meters only after execution. It has no audited SQL fingerprint, candidate maximum, parameter-bound validation or pre-execution rejection. The Workflow `beforeStep` check is also not a per-query guard. Unknown or unbounded SQL can therefore execute before the governor can react.
 
-`inspectStaleRun` now uses 2,001-row candidate windows for unresolved usage and community reservations, with an overflow sentinel. Verify both candidate queries have the intended status-leading partial indexes in the deployed schema before relying on the bound. A result count of 2,001 must hold recovery and must not be truncated into a falsely complete reconciliation set.
+A release-grade guard must sit at the actual D1 method boundary, cover every statement and batch/session path, reject unknown SQL before invoking the raw D1 method, and have fake-D1 tests proving denied queries make zero raw calls.
 
-### Community action aggregate
+### Legacy aggregate overflow — OPEN
 
-`getCommunityActionBudgetSnapshot` filters active statuses (`settled`, `pending`, `uncertain`) but performs an aggregate over all matching rows for the day without an explicit candidate cap/overflow sentinel. The domain daily limits are follow=3 and ordinary_comment=50. A total of 53 active reservations is only a valid proof if every writer is shown to pass through the atomic reservation method and cannot bypass those per-bucket limits. The current aggregate does not itself enforce or test that proof.
+The 1,000/day usage-reservation counter bounds normal new writes, but aggregate readers do not independently use MAX+1 overflow sentinels. They must fail closed if pre-existing/current-day rows exceed the proved bound. Preserve active-status index use and the existing per-chain maximum of three.
 
-### Shared comment / usage aggregates
+### Account-wide usage completeness — OPEN
 
-`reserveUsage` and `getSharedCommentReplyBudgetSnapshot` use day-scoped `json_each(chain_json)` expansion and correlated lookups. These queries have no explicit candidate cap or overflow sentinel. The three-entry maximum chain depth limits expansion per row, not the number of rows. A daily row-count ceiling must be enforced before these aggregates execute or the aggregates must be rewritten to use a separately bounded candidate ledger.
+The governor's account-wide snapshot must carry a provider-backed completeness watermark covering the query window. A poller timestamp or assumed ingestion delay is not a completeness guarantee. Until the upstream API exposes an authoritative watermark or a separately validated reconciliation method establishes completeness, account-wide headroom remains unproven and deployment must remain blocked.
 
-## Pre-execution guard requirement
+### Schedule audit — OPEN
 
-The guard must sit at the actual D1 boundary, not only in Workflow `beforeStep`. It must cover every D1 call path, including repository-local direct `db.prepare` calls, `batch`, `exec`, sessions, and all service-specific repositories. Each operation needs a stable audited identity, validated parameter bounds, proven index/candidate bound, and finite read/write budget. Unknown SQL must throw before the underlying D1 method is invoked. Fake-D1 regression tests must assert the raw method call count remains zero for denied statements.
+The natural Worker schedule was changed to :10/:40 in source and production configuration. Exact-head CI and a complete stale-reference audit across all source, tests, workflows, documentation and independent poller timing are still required. Do not change a separate poller cadence unless it is explicitly intended to follow natural heartbeat slots.
 
-## Account-wide completeness
+## Release decision
 
-The governor's account-wide snapshot must carry a provider-backed completeness watermark covering the query window. A poller timestamp or assumed few-minute ingestion delay is not a completeness guarantee. Until the upstream API exposes an authoritative watermark or a separately validated reconciliation method establishes completeness, account-wide headroom remains unproven and deployment must remain blocked.
-
-## Schedule
-
-The natural Worker schedule was changed to :10/:40 in source and configuration in the same candidate. Full-repository stale-reference search and exact-head test evidence remain required.
+PR #1611 remains draft and unmerged. No production Worker deployment, live Cloudflare API operation, migration, synthetic heartbeat, challenge replay or public Moltbook action was performed. The unresolved gates above prevent release approval.
