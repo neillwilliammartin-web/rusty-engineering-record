@@ -439,3 +439,63 @@ test('discussion discovery finalization atomically cleans bounded source and pla
   assert.equal((await db.prepare("SELECT COUNT(*) AS count FROM rusty_research_records WHERE id='discussion-source:hb-finalize:thread-1' OR id='discussion-source:hb-finalize:thread-2' OR id='discussion-source-plan:hb-finalize'").first()).count, 0);
   assert.equal((await db.prepare("SELECT next_at FROM rusty_research_schedules WHERE name='discussions'").first()).next_at, '2026-12-30T06:00:00.000Z');
 });
+
+test('kind-and-lane research listing uses a bounded source window and the deployed kind index', async () => {
+  const db = createD1();
+  const at = Date.parse('2026-12-30T06:00:00.000Z');
+  const insert = db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`);
+  for (let index = 0; index < 1000; index += 1) {
+    const id = `rss-item:${String(index).padStart(4, '0')}`;
+    const createdAt = new Date(at - index * 1000).toISOString();
+    const lane = index % 2 === 0 ? 'rusty_self' : 'external';
+    await insert.bind(id, 'rss-item', lane, id, createdAt, createdAt,
+      JSON.stringify({ id, lane, createdAt })).run();
+  }
+
+  const captured = captureQueries(db);
+  const repository = createD1ResearchRepository(db);
+  const records = await repository.listResearchRecords({
+    kind: 'rss-item', lane: 'rusty_self', limit: 100
+  });
+
+  assert.equal(records.length, 100);
+  assert.deepEqual(records.slice(0, 3).map(record => record.id), [
+    'rss-item:0000', 'rss-item:0002', 'rss-item:0004'
+  ]);
+  const query = captured.queries[0];
+  assert.ok(query);
+  assert.match(query.sql, /candidate_window AS MATERIALIZED/u);
+  assert.match(query.sql, /LIMIT 2001/u);
+  const plan = await captured.explain(query);
+  assert.match(plan, /idx_rusty_research_kind_created_id/u);
+  assert.doesNotMatch(plan, /SCAN rusty_research_records(?! USING INDEX)/u);
+});
+
+test('kind-and-lane research listing rejects an overlarge source window even with no lane matches', async () => {
+  const db = createD1();
+  const at = '2026-12-30T06:00:00.000Z';
+  const insert = db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`);
+  for (let index = 0; index < 2001; index += 1) {
+    const id = `rss-overflow:${String(index).padStart(4, '0')}`;
+    await insert.bind(id, 'rss-item', 'external', id, at, at,
+      JSON.stringify({ id })).run();
+  }
+
+  const captured = captureQueries(db);
+  const repository = createD1ResearchRepository(db);
+  await assert.rejects(
+    repository.listResearchRecords({ kind: 'rss-item', lane: 'rusty_self', limit: 100 }),
+    /research-record-kind-history-overflow/u
+  );
+
+  const query = captured.queries[0];
+  assert.ok(query);
+  assert.match(query.sql, /LIMIT 2001/u);
+  const plan = await captured.explain(query);
+  assert.match(plan, /idx_rusty_research_kind_created_id/u);
+  assert.doesNotMatch(plan, /SCAN rusty_research_records(?! USING INDEX)/u);
+});
