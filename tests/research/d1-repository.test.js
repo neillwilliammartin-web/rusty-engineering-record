@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createD1ResearchRepository } from '../../src/research/d1-research-repository.js';
+import {
+  createD1ResearchQueryCatalogueEntries,
+  createD1ResearchRepository
+} from '../../src/research/d1-research-repository.js';
+import {
+  createD1QueryCatalogue,
+  createD1UsageMeter,
+  createMeteredD1Database
+} from '../../src/persistence/d1-usage-meter.js';
 import { INITIAL_DISCUSSION_PROMPT_VERSION } from '../../src/research/discussion-candidate-policy.js';
 
 function fakeD1() {
@@ -670,4 +678,34 @@ test('discussion discovery finalization atomically stores its marker and next sc
     call.sql.includes('INSERT INTO rusty_research_records') ||
     call.sql.includes('INSERT INTO rusty_research_schedules')
   ).length >= 2, true);
+});
+test('research selection query catalogue rejects malformed bindings before provider prepare', () => {
+  const providerCalls = [];
+  const provider = {
+    prepare(sql) {
+      providerCalls.push({ method: 'prepare', sql });
+      throw new Error('provider prepare must not run for invalid research bindings');
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1QueryCatalogue(createD1ResearchQueryCatalogueEntries())
+  });
+  const timestamp = '2026-12-30T18:00:00.000Z';
+  const rejected = [
+    ['research-discussion-discovery-context-with-candidates-read', 2001, 10, 10, 10],
+    ['research-discussion-discovery-context-without-candidates-read', 10, 10, 2001],
+    ['research-due-joined-conversations-read', 2000, 3, 4, timestamp, 10],
+    ['research-next-joined-conversation-work-unit-read', 3, 3, timestamp, '{bad-json'],
+    ['research-next-discussion-candidate-work-unit-read',
+      timestamp, 10, timestamp, 'wrong-prompt-version', timestamp, timestamp, timestamp, '[]', 1],
+    ['research-discussion-candidate-work-units-read', 2001]
+  ];
+  for (const [queryId, ...values] of rejected) {
+    assert.throws(
+      () => metered.prepareAdmitted(queryId, ...values),
+      /d1-query-bindings-not-admitted/u
+    );
+  }
+  assert.deepEqual(providerCalls, [],
+    'all six malformed research query shapes must be rejected before provider prepare');
 });
