@@ -21,3 +21,11 @@ Updated `scripts/benchmark-scheduled-launcher.mjs` to accept the exact operation
 - The benchmark itself failed because its fixture did not match the new bounded SQL.
 - A fresh exact-head offline CPU-profile run is required after this correction. Do not claim a benchmark pass until the new run succeeds.
 - PR #1611 remains draft, open, unmerged and undeployed. No live Cloudflare/D1 operation, Worker deployment, synthetic heartbeat, or public Moltbook action occurred.
+
+## Follow-up: duplicate SQL suffix caught and removed
+
+**Recorded:** 2026-12-30T13:27:05.565Z UTC
+
+A concurrent branch update left the benchmark fixture with `LIMIT 1 LIMIT 1` instead of exactly one `LIMIT 1`. This was caught by fetching the exact latest branch head and reading the actual file; it was not accepted as a valid correction. Replaced the duplicate suffix with the single bounded clause in commit `1e322842dc9481210a0d6c3fa059107307124b9e`.
+
+The benchmark fixture now needs a fresh exact-head run. No production source or production resource was touched.
