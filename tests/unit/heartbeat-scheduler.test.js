@@ -128,7 +128,7 @@ test('online heartbeat spans Worker runs and waits for the next official slot af
 
 test('a :45 normal slot closes the prior heartbeat and starts its own bounded profile run', async () => {
   const oldHeartbeat = {
-    id: 'rusty-online-20261207151500000',
+    id: 'rusty-online-20261207154500000',
     scheduledSlot: '2026-12-07T15:15:00.000Z',
     startedAt: '2026-12-07T15:15:00.000Z',
     mode: 'online'
