@@ -4430,3 +4430,37 @@ test('runtime-record write catalogue rejects invalid bindings before provider pr
   assert.equal(providerPrepareCalls, 0,
     'invalid record types and non-object payloads must be rejected before provider prepare');
 });
+
+
+test('post-slot and pending-notification reads reject invalid day and limits before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-post-slots-by-day-read', '2026-02-30'),
+    () => metered.prepareAdmitted('heartbeat-pending-notifications-read', 0),
+    () => metered.prepareAdmitted('heartbeat-pending-notifications-read', 501),
+    () => metered.prepareAdmitted('heartbeat-pending-notifications-with-jobs-read', 501)
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid UTC days and pending-notification windows must be rejected before provider prepare');
+
+  await metered.prepareAdmitted('heartbeat-post-slots-by-day-read', '2026-02-28').all();
+  await metered.prepareAdmitted('heartbeat-pending-notifications-read', 500).all();
+  await metered.prepareAdmitted('heartbeat-pending-notifications-with-jobs-read', 500).all();
+  assert.equal(providerPrepareCalls, 3,
+    'each valid bounded read shape should prepare exactly once');
+});
