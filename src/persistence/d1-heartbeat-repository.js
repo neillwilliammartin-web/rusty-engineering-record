@@ -987,41 +987,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       let cachedNextCount = null;
       let cachedNextStatus = 'unavailable';
       try {
-        const row = await firstBounded(
-          "SELECT COUNT(*) AS submitted_count, " +
-            "COALESCE(SUM(CASE WHEN " +
-              "COALESCE(json_type(submission.payload_json,'$.startedAt'),'missing') <> 'text' " +
-              "OR strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) IS NULL " +
-              "OR strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) <> " +
-                "json_extract(submission.payload_json,'$.startedAt') " +
-              "OR substr(submission.created_at,1,10) <> " +
-                "substr(json_extract(submission.payload_json,'$.startedAt'),1,10) " +
-              "OR (submission.day_utc IS NOT NULL AND submission.day_utc <> " +
-                "substr(json_extract(submission.payload_json,'$.startedAt'),1,10)) " +
-              "THEN 1 ELSE 0 END),0) AS invalid_started_at_count, " +
-            "COALESCE(SUM(CASE WHEN " +
-              "strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) = " +
-                "json_extract(submission.payload_json,'$.startedAt') " +
-              "AND substr(json_extract(submission.payload_json,'$.startedAt'),1,10)=? " +
-              "THEN 1 ELSE 0 END),0) AS utc_day_count, " +
-            "COALESCE(SUM(CASE WHEN " +
-              "strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) = " +
-                "json_extract(submission.payload_json,'$.startedAt') " +
-              "AND substr(json_extract(submission.payload_json,'$.startedAt'),1,10)=? " +
-              "THEN 1 ELSE 0 END),0) AS next_utc_day_count " +
-          "FROM (" +
-            "SELECT * FROM rusty_runtime_records " +
-              "WHERE record_type='action_submission' AND day_utc IN (?,?) " +
-                "AND bucket IS NULL AND state IN ('started','receipt-saved','readback-saved') " +
-            "UNION ALL " +
-            "SELECT * FROM rusty_runtime_records " +
-              "WHERE record_type='action_submission' AND day_utc IS NULL " +
-                "AND created_at >= ? AND created_at < ? " +
-                "AND bucket IS NULL AND state IN ('started','receipt-saved','readback-saved')" +
-          ") AS submission " +
-          "JOIN rusty_runtime_records AS intent " +
-            "ON intent.record_type='action_intent' AND intent.record_id=submission.record_id " +
-          "WHERE json_extract(intent.payload_json,'$.intent.kind')='post'",
+        const row = await firstAdmitted(
+          'heartbeat-submitted-post-attempt-count-read',
           utcDate, nextUtcDate, utcDate, nextUtcDate, start, afterNextDayStart
         );
         const submitted = Number(row?.submitted_count ?? 0);
