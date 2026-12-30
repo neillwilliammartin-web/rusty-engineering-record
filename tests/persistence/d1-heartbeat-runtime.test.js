@@ -600,7 +600,7 @@ test('stale lease is released automatically only when no job or reservation is i
 });
 
 test('scheduled steps recover stale queued public actions before acquiring a new heartbeat lease', async () => {
-  const clock = createFakeClock('2026-12-07T18:00:00.000Z');
+  const clock = createFakeClock('2026-12-07T18:10:00.000Z');
   const readbacks = [];
   const recoveryFlags = [];
   const platform = createFakePlatform();
@@ -3611,7 +3611,7 @@ test('an exhausted shared AI pool holds AI-dependent work without switching off 
 
 test('safe-work-pending closes the heartbeat report with holds instead of leaving it in progress', async () => {
   const db = createD1();
-  const clock = createFakeClock('2026-12-09T17:15:00.000Z');
+  const clock = createFakeClock('2026-12-09T17:10:00.000Z');
   const platform = createFakePlatform();
   const runtime = createD1HeartbeatRuntime({
     db,
@@ -3633,7 +3633,7 @@ test('safe-work-pending closes the heartbeat report with holds instead of leavin
   const result = await runtime.run({
     runId: 'worker-safe-work-pending-report',
     logicalHeartbeatId: 'logical-safe-work-pending-report',
-    scheduledSlot: '2026-12-09T17:15:00.000Z'
+    scheduledSlot: '2026-12-09T17:10:00.000Z'
   });
 
   assert.equal(result.status, 'safe-work-pending');
