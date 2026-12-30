@@ -384,6 +384,9 @@ export function createD1HeartbeatRuntime({
       if (inspection.action !== 'inspect-stale-run') {
         return { released:false,reason:'stale-run-not-ready-for-inspection',inspection };
       }
+      if (inspection.staleRun?.status === 'overflow') {
+        return { released:false,reason:'stale-run-reservation-overflow',inspection };
+      }
 
       const reconciledActions = [];
       const heldActions = [];
