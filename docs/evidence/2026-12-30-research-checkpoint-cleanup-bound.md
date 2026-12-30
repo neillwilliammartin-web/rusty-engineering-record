@@ -28,3 +28,8 @@ No schema migration is needed. The 2,000-row maximum is a conservative cap above
 - Added offline tests for adjacent-prefix preservation, primary-key EXPLAIN, 2,001-row fail-closed behavior, and atomic finalization.
 - Source commit: `1b030878216cfbe353851acf060505a207e74472`; tests: `2a8be4e1965105889ebae9a55946c7f7c411eb84` and `63155ebb1b1a9c9aa76813de559b01365fadbad7`.
 - Exact-head CI is pending. No production D1 operation or migration occurred.
+
+
+## Query-plan refinement — 2026-12-30T05:52:55Z UTC
+
+The first offline EXPLAIN showed SQLite preferring the existing `(kind, created_at, id)` index when the redundant `kind` predicate was present, so it did not prove the ID range was used. The source ID prefix is exclusive to `discussion-source:${heartbeatId}:${sourceId}` records; the plan ID uses a separate `discussion-source-plan:` prefix. Removed the redundant kind predicate from the bounded candidate read and source-range deletes. A local SQLite check then selected `sqlite_autoindex_rusty_research_records_1 (id>? AND id<?)`. Updated the regression to require a covering/primary-key index and explicit ID range. Commits: `b837ef2192e9f7d2af5366d60c1a5526cf289259`, `bfe5d87e473474d401272c4744b0a0ced5c832ea`, binding correction `ce9ecc7f888de3fc885b39aaa08ae36acb30049b`. Exact-head CI remains pending.
