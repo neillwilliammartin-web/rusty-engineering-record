@@ -1,3 +1,12 @@
+## 2026-12-30T13:24:53.865Z UTC — native D1 first semantics CI fixture corrected
+
+- Rechecked current PR #1611 source head `46725ae9100d72f6e7c60f243e1bddb882ff7e88`: generic metered `.first()` delegates to provider-native `.first(columnName)` and records unknown metadata; internal production repositories use `firstBounded` over metered `.all()` for reviewed one-row query shapes; Worker operation-mode preflight now uses explicit `LIMIT 1`.
+- The offline CPU-profile workflow `52759078361` failed only in the isolated scheduled-launch test group: 79/80 passed. The failing assertion expected the old unbounded operation-mode SQL, but the implementation correctly emitted `LIMIT 1`. The fixture's event label also incorrectly said `d1-first`.
+- Corrected `tests/worker/workflow-scheduled-launcher.test.js` to assert the bounded SQL and `d1-all` event. Commit `49dfe63226c7551934c8c80ccc220b8160671873`.
+- Added `docs/evidence/2026-12-30-d1-first-native-semantics-validation.md` at `01f5bf9f07c922d4057ccfd4041356703c79c81d`.
+- Fresh exact-head CI is required; the old failed run is not a pass. No production action occurred. PR #1611 remains draft/open/unmerged/undeployed.
+- Next: wait for and inspect exact-head source CI, fast PR feedback, independent Cron watchdog and offline CPU profile; fix any genuine failures with a new audit entry. Keep universal D1 pre-execution SQL admission, production job-history count, account-wide Insights completeness and natural production CPU as hard release blockers.
+
 ## 2026-12-30T13:24:19.130Z UTC — Native D1 first semantics fix committed; CI running
 
 - Generic metered `.first(columnName)` now delegates to the provider-native method. Since native D1 first results omit row counters, it records usage as unknown; it does not fetch all rows or fabricate usage. Provider failures are rethrown and marked unknown.
