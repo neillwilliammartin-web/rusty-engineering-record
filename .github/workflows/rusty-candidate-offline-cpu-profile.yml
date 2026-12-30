@@ -148,6 +148,7 @@ jobs:
             node --cpu-prof --cpu-prof-dir="profile/verification-baseline/run-$run" --test --test-concurrency=1 tests/platform/moltbook-verification.test.js
           done
           cp "$candidate_file" src/platform/moltbook-verification.js
+          cp "$candidate_test_file" tests/platform/moltbook-verification.test.js
           for run in 1 2 3; do
             mkdir -p "profile/verification-candidate/run-$run"
             node --cpu-prof --cpu-prof-dir="profile/verification-candidate/run-$run" --test --test-concurrency=1 tests/platform/moltbook-verification.test.js
