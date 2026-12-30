@@ -3776,6 +3776,7 @@ export function createMoltbookVerificationHandler({
       const retryableSolverIndices = rejectedFirstPasses === 1 && hasIndependentValidFirstPass
         ? [0, 1].filter(index => settled[index].status === 'rejected')
         : [];
+      const retriedSolverIndices = new Set(retryableSolverIndices);
       for (const index of retryableSolverIndices) {
         if (expiry <= clock() + 5_000) continue;
         const retryPass = index === 0 ? 5 : 6;
@@ -3890,7 +3891,9 @@ export function createMoltbookVerificationHandler({
       // failures are not retried here, and this loop cannot repeat.
       for (const index of [0, 1]) {
         const current = index === 0 ? first : second;
-        if (repeatedGroundedUnitConflict || repeatedGroundedOperationFailure || current || settled[index].status !== 'fulfilled' || expiry <= clock() + 5000) continue;
+        if (repeatedGroundedUnitConflict || repeatedGroundedOperationFailure || current ||
+            retriedSolverIndices.has(index) || settled[index].status !== 'fulfilled' ||
+            expiry <= clock() + 5000) continue;
         const failedAttempt = settled[index].attempt;
         const repairPass = index === 0 ? 3 : 4;
         const repairLearning = [{
