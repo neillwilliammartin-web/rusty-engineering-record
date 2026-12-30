@@ -2,9 +2,36 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { createD1CommunityActionBudgetRepository } from '../../src/research/d1-community-action-budget.js';
-import { createD1UsageMeter, createMeteredD1Database } from '../../src/persistence/d1-usage-meter.js';
+import { createD1CommunityActionBudgetRepository, createD1CommunityActionBudgetQueryCatalogueEntries } from '../../src/research/d1-community-action-budget.js';
+import { createD1QueryCatalogue, createD1UsageMeter, createMeteredD1Database } from '../../src/persistence/d1-usage-meter.js';
 
+
+test('community reservation window catalogue rejects invalid bindings before provider prepare', () => {
+  const queryCatalogue = createD1QueryCatalogue(createD1CommunityActionBudgetQueryCatalogueEntries());
+  let providerPrepareCalls = 0;
+  const db = {
+    prepare(sql) {
+      providerPrepareCalls += 1;
+      return { bind() { return this; }, async all() { return { results: [] }; } };
+    }
+  };
+  const metered = createMeteredD1Database(db, createD1UsageMeter(), { queryCatalogue });
+  assert.throws(
+    () => metered.prepareAdmitted('community-reservation-window-read', '2026-12-30', 'unknown-bucket', 2),
+    /bindings-not-admitted/
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('community-reservation-window-read', '2026-02-30', 'ordinary_comment', 51),
+    /bindings-not-admitted/
+  );
+  assert.throws(
+    () => metered.prepareAdmitted('daily-usage-reservation-window-read', '2026-12-30', 'unexpected'),
+    /bindings-not-admitted/
+  );
+  assert.equal(providerPrepareCalls, 0, 'invalid query bindings must be denied before provider prepare');
+  metered.prepareAdmitted('community-reservation-window-read', '2026-12-30', 'ordinary_comment', 51);
+  assert.equal(providerPrepareCalls, 1, 'valid query bindings should prepare the exact catalogue statement');
+});
 
 function sqliteD1WithMigrations() {
   const database = new DatabaseSync(':memory:');
