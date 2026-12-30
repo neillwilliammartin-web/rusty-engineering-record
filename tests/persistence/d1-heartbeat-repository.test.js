@@ -4697,3 +4697,30 @@ test('notification lifecycle writes reject invalid bindings before provider prep
   assert.equal(providerPrepareCalls, 3,
     'each valid notification lifecycle update should prepare exactly once');
 });
+
+
+test('pending usage reservation lookup validates job and bucket bindings before provider prepare', async () => {
+  const { repository, db } = fixture();
+  const originalPrepare = db.prepare.bind(db);
+  let providerPrepareCalls = 0;
+  db.prepare = sql => {
+    providerPrepareCalls += 1;
+    return originalPrepare(sql);
+  };
+
+  await assert.rejects(
+    repository.getPendingUsageReservationForJob('bad\\u0000job', 'ordinaryComments'),
+    /d1-query-bindings-not-admitted:heartbeat-pending-usage-reservation-for-job-read/u
+  );
+  await assert.rejects(
+    repository.getPendingUsageReservationForJob('valid-job', 'bad bucket'),
+    /d1-query-bindings-not-admitted:heartbeat-pending-usage-reservation-for-job-read/u
+  );
+  assert.equal(providerPrepareCalls, 0,
+    'invalid job IDs and bucket names must be rejected before provider prepare');
+
+  const result = await repository.getPendingUsageReservationForJob('valid-job', 'ordinaryComments');
+  assert.equal(result.status, 'not-found');
+  assert.equal(providerPrepareCalls, 1,
+    'the valid bounded reservation lookup should prepare exactly once');
+});
