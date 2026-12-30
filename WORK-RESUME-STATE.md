@@ -2940,3 +2940,13 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Updated the echoed-window/no-watermark test to expect `estimated`, null watermark, estimate method metadata and an estimated total above the measured total.
 - Added governor tests proving the tail allowance is included in reservations without altering the measured snapshot total, and that an estimate crossing the working ceiling blocks new D1 work.
 - Re-run exact-head CI before acceptance.
+
+
+## 2026-12-30T22:30:24.298Z UTC — discovery-history overflow safety guard
+
+- Read the four discovery-history SQL windows, query catalogue validators, the research-cycle candidate path and high-volume tests at exact base `56d14928f0c27d5df619e76df1880fcc6e9fd5bc`.
+- Found that joined-discussion, joined-conversation, muted-discussion and discussion-candidate histories were each capped at 2,000 without an overflow signal. A truncated joined/muted history could omit a blocker and let a thread reach a new public-action path; this was a potential safety issue, not a confirmed duplicate publication.
+- Changed the D1 query to read a 2,001st sentinel row for each relevant source window and expose `historyComplete` plus exact overflow kinds. Candidate history has a separate CTE count because its output JSON filters statuses after the bounded source window.
+- The research cycle now saves discovered candidate records but defers any new thread read/draft when the required history is incomplete. A selected candidate is persisted as `read-deferred` with reason `discussion-history-window-overflow`; no public submission occurs. Existing due-conversation work remains on its separate bounded path.
+- Added high-volume repository assertions and a Workflow work-unit regression proving no thread read, draft or job creation occurs with incomplete history. This is a fail-safe guard until the durable keyset cursor work is implemented; it is not a substitute for cursor paging.
+- No migration or production operation is included. Exact-head CI is pending.

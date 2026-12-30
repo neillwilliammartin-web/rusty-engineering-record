@@ -1664,6 +1664,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       let conversations;
       let mutedThreadIds;
       let candidates;
+      let discussionHistoryComplete = true;
+      let discussionHistoryOverflowKinds = [];
       if (typeof repository.listDiscussionDiscoveryContext === 'function') {
         const context = await repository.listDiscussionDiscoveryContext({
           limit: 2000,
@@ -1675,6 +1677,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         candidates = candidateWorkUnit
           ? (selectedCandidateRecord ? [selectedCandidateRecord] : [])
           : context.candidates;
+        discussionHistoryComplete = context.historyComplete !== false;
+        discussionHistoryOverflowKinds = Array.isArray(context.historyOverflowKinds)
+          ? context.historyOverflowKinds : [];
       } else {
         const joined = await repository.listResearchRecords({ kind: 'joined-discussion', limit: 2000 });
         conversations = await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 });
@@ -1684,6 +1689,16 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           : await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 2000 });
         joinedThreadIds = joined.map(item => item.subjectId);
         mutedThreadIds = muted.map(item => item.subjectId);
+        if (joined.length >= 2000) discussionHistoryOverflowKinds.push('joined-discussion');
+        if (conversations.length >= 2000) discussionHistoryOverflowKinds.push('joined-conversation');
+        if (muted.length >= 2000) discussionHistoryOverflowKinds.push('muted-discussion');
+        if (!candidateWorkUnit && candidates.length >= 2000) discussionHistoryOverflowKinds.push('discussion-candidate');
+        discussionHistoryComplete = discussionHistoryOverflowKinds.length === 0;
+      }
+      if (!discussionHistoryComplete) {
+        summary.warnings.push('discussion-discovery-history-overflow:' +
+          (discussionHistoryOverflowKinds.join(',') || 'unknown') +
+          '; new thread actions safely held until the history can be scanned completely');
       }
       const nowMs = Date.parse(observedAt);
       const temporarilySkipped = candidates
@@ -1815,6 +1830,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         }
         if (discussionDiscoveryWorkUnit) {
           summary.discussionCandidatesSaved += 1;
+          continue;
+        }
+        if (!discussionHistoryComplete) {
+          discussionCandidateDeferredReason = 'discussion-history-window-overflow';
+          summary.initialThreadsDeferredForSafety = (summary.initialThreadsDeferredForSafety ?? 0) + 1;
           continue;
         }
         const commentsOnlyReader = typeof sources.getFreshDiscussionComments === 'function' ||

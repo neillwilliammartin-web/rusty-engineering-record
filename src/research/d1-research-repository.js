@@ -152,7 +152,8 @@ const RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITH_CANDIDATES_SQL = `WITH joined_d
                   OR json_type(payload_json, '$.terminalSkip') = 'true'
                ORDER BY created_at DESC, id DESC
              )
-           ), '[]') AS candidates`;
+           ), '[]') AS candidates,
+           (SELECT COUNT(*) FROM discussion_candidate_window) AS discussion_candidate_window_count`;
 const RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITHOUT_CANDIDATES_SQL = `WITH joined_discussion_window AS (
            SELECT id, created_at, subject_id
            FROM rusty_research_records
@@ -717,11 +718,11 @@ export function createD1ResearchQueryCatalogueEntries() {
   }, {
     id: 'research-discussion-discovery-context-with-candidates-read',
     sql: RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITH_CANDIDATES_SQL,
-    validateBindings: values => values.length === 4 && values.every(value => Number.isInteger(value) && value >= 1 && value <= 2000)
+    validateBindings: values => values.length === 4 && values.every(value => Number.isInteger(value) && value >= 1 && value <= 2001)
   }, {
     id: 'research-discussion-discovery-context-without-candidates-read',
     sql: RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITHOUT_CANDIDATES_SQL,
-    validateBindings: values => values.length === 3 && values.every(value => Number.isInteger(value) && value >= 1 && value <= 2000)
+    validateBindings: values => values.length === 3 && values.every(value => Number.isInteger(value) && value >= 1 && value <= 2001)
   }, {
     id: 'research-due-joined-conversations-read',
     sql: RESEARCH_DUE_JOINED_CONVERSATIONS_SQL,
@@ -882,11 +883,19 @@ export function createD1ResearchRepository(db, {
     async listDiscussionDiscoveryContext({ limit = 2000, includeCandidates = true } = {}) {
       const bounded = Math.max(0, Math.min(2000, Math.floor(Number(limit) || 0)));
       if (bounded === 0) {
-        return { joinedDiscussionIds: [], conversations: [], mutedDiscussionIds: [], candidates: [] };
+        return {
+          joinedDiscussionIds: [], conversations: [], mutedDiscussionIds: [], candidates: [],
+          historyComplete: true, historyOverflowKinds: []
+        };
       }
+      // Read one extra row from each source window. A capped list must never be
+      // mistaken for complete history when it is used to block duplicate or muted threads.
+      const windowLimit = bounded + 1;
       const rowResult = await (includeCandidates
-        ? prepareAdmitted('research-discussion-discovery-context-with-candidates-read', bounded, bounded, bounded, bounded)
-        : prepareAdmitted('research-discussion-discovery-context-without-candidates-read', bounded, bounded, bounded)).all();
+        ? prepareAdmitted('research-discussion-discovery-context-with-candidates-read',
+          windowLimit, windowLimit, windowLimit, windowLimit)
+        : prepareAdmitted('research-discussion-discovery-context-without-candidates-read',
+          windowLimit, windowLimit, windowLimit)).all();
       if (!Array.isArray(rowResult?.results)) throw new Error('d1-bounded-first-result-unavailable');
       const row = rowResult.results[0] ?? null;
       const parseArray = (value, field) => {
@@ -895,14 +904,27 @@ export function createD1ResearchRepository(db, {
         if (!Array.isArray(parsed)) throw new Error(`discussion-discovery-${field}-not-array`);
         return parsed;
       };
+      const joinedDiscussionIds = parseArray(row?.joined_discussion_ids, 'joined-ids');
+      const conversations = parseArray(row?.conversations, 'conversations');
+      const mutedDiscussionIds = parseArray(row?.muted_discussion_ids, 'muted-ids');
+      const candidates = parseArray(row?.candidates, 'candidates');
+      const historyOverflowKinds = [];
+      if (joinedDiscussionIds.length > bounded) historyOverflowKinds.push('joined-discussion');
+      if (conversations.length > bounded) historyOverflowKinds.push('joined-conversation');
+      if (mutedDiscussionIds.length > bounded) historyOverflowKinds.push('muted-discussion');
+      if (includeCandidates && Number(row?.discussion_candidate_window_count ?? 0) > bounded) {
+        historyOverflowKinds.push('discussion-candidate');
+      }
       return {
-        joinedDiscussionIds: parseArray(row?.joined_discussion_ids, 'joined-ids'),
-        conversations: parseArray(row?.conversations, 'conversations'),
-        mutedDiscussionIds: parseArray(row?.muted_discussion_ids, 'muted-ids'),
-        candidates: parseArray(row?.candidates, 'candidates').map(candidate => ({
+        joinedDiscussionIds: joinedDiscussionIds.slice(0, bounded),
+        conversations: conversations.slice(0, bounded),
+        mutedDiscussionIds: mutedDiscussionIds.slice(0, bounded),
+        candidates: candidates.slice(0, bounded).map(candidate => ({
           ...candidate,
           terminalSkip: candidate.terminalSkip === 1
-        }))
+        })),
+        historyComplete: historyOverflowKinds.length === 0,
+        historyOverflowKinds
       };
     },
     // Keep the existing 2,000-row candidate universe, but filter and order due

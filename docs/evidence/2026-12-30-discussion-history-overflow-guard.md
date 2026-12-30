@@ -1,0 +1,26 @@
+# Discussion discovery history overflow guard
+
+**Recorded:** 2026-12-30T22:30:24.298Z UTC  
+**PR:** #1611  
+**Base head:** `56d14928f0c27d5df619e76df1880fcc6e9fd5bc`
+
+## Before
+
+The D1 discovery context query read up to 2,000 rows from each of four histories: joined discussions, joined conversations, muted discussions and discussion candidates. The arrays were returned as if complete. There was no 2,001st-row sentinel. A truncated joined/muted history could omit a blocker and allow a thread to reach a new public-action path. No duplicate publication was confirmed; this was a potential safety defect.
+
+The candidate window is filtered by status after its 2,000-row source window, so output-array length alone cannot detect truncation. A separate count of the bounded candidate source window is required.
+
+## Change
+
+- Every required history source window now reads at most 2,001 rows. The repository returns at most the requested 2,000 rows plus `historyComplete` and exact `historyOverflowKinds` metadata.
+- The candidate source CTE exposes its source-window count before status filtering.
+- The research cycle still persists discovered candidate records, but it does not perform fresh thread reads, drafts or create public-action jobs while required history is incomplete.
+- A selected candidate is saved as `read-deferred` with `discussion-history-window-overflow`; it can be reconsidered after complete history is available.
+- The fallback repository path treats exactly 2,000 returned rows as potentially truncated and holds new thread actions.
+- The guard is deliberately conservative until fixed-boundary keyset cursors and mutation-generation checks are implemented. It restores safety but may reduce discovery throughput if history remains above 2,000.
+
+## Validation
+
+High-volume repository test now checks the sentinel and overflow flags. Research-cycle regression verifies no fresh thread read, draft or job is created with incomplete history. Exact-head CI pending.
+
+No production D1 query/migration, Cloudflare API call, Worker deployment, Workflow dispatch, synthetic heartbeat, challenge replay or public Moltbook action was performed. Barry Onions was not touched.

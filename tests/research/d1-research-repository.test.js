@@ -234,6 +234,10 @@ test('research discovery and due-work history windows use the kind/created compo
   assert.equal(discovery.conversations.length, 2000);
   assert.equal(discovery.mutedDiscussionIds.length, 2000);
   assert.equal(discovery.candidates.length, 2000);
+  assert.equal(discovery.historyComplete, false);
+  assert.deepEqual(discovery.historyOverflowKinds, [
+    'joined-discussion', 'joined-conversation', 'muted-discussion', 'discussion-candidate'
+  ]);
   assert.equal(dueConversations.length, 100);
   assert.ok(candidate, 'fresh discussion candidate should remain eligible');
 
@@ -244,7 +248,7 @@ test('research discovery and due-work history windows use the kind/created compo
   assert.ok(discoveryQuery);
   assert.ok(dueQuery);
   assert.ok(candidateQuery);
-  assert.ok(discoveryQuery.values.filter(value => value === 2000).length >= 3);
+  assert.ok(discoveryQuery.values.filter(value => value === 2001).length >= 3, 'discovery source windows request one overflow sentinel row');
   assert.ok(dueQuery.values.includes(2000), 'joined-conversation history is capped before due filtering');
 
   const [discoveryPlan, duePlan, candidatePlan] = await Promise.all([

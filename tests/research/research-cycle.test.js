@@ -555,6 +555,77 @@ test('candidate work units persist a retry checkpoint when a fresh read succeeds
     'a read-only pass without a draft must save a bounded retry time before checkpointing');
 });
 
+
+
+test('discussion-candidate work units defer thread reads when discovery history is incomplete', async t => {
+  const { repository: store } = await temporaryRepository(t);
+  const queued = [];
+  let threadReads = 0;
+  const repository = {
+    ...store,
+    async listDiscussionDiscoveryContext({ includeCandidates }) {
+      assert.equal(includeCandidates, false);
+      return {
+        joinedDiscussionIds: [],
+        conversations: [],
+        mutedDiscussionIds: [],
+        candidates: [],
+        historyComplete: false,
+        historyOverflowKinds: ['joined-discussion']
+      };
+    },
+    async saveJob(job) { queued.push(job); return job; }
+  };
+  const candidateId = 'discussion-candidate:history-overflow-thread';
+  await repository.saveResearchRecord({
+    id: candidateId,
+    kind: 'discussion-candidate',
+    lane: 'moltbook',
+    subjectId: 'history-overflow-thread',
+    title: 'A discussion about safe memory',
+    summary: 'A detailed discussion about how agents should avoid repeating actions when their history is incomplete.',
+    sourceUrl: 'https://www.moltbook.com/post/history-overflow-thread',
+    sourceAuthorId: 'human-agent',
+    sourceAuthorName: 'HumanAgent',
+    sourceCreatedAt: '2026-12-21T20:00:00.000Z',
+    firstDiscoveredAt: '2026-12-21T20:00:00.000Z',
+    createdAt: '2026-12-21T20:00:00.000Z',
+    status: 'discovered',
+    evidence: { tags: ['AI'], matchedInterests: ['AI'], activityScore: 9, upvotes: 8, commentCount: 2, ageHours: 0.5 }
+  });
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-21T20:30:00.000Z',
+    workProfile: 'b',
+    settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 1 },
+    sources: {
+      getDiscussionDiscoveryBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 7, remaining: 0 }),
+      getDiscussionThreadBudgetSnapshot: () => ({ name: 'research-thread-reads', limit: 3, used: 0, remaining: 3 }),
+      async listDiscussions() { throw new Error('candidate continuation must not repeat broad discovery'); },
+      async getFreshDiscussionComments() {
+        threadReads += 1;
+        return { available: true, comments: [] };
+      },
+      async vote() { throw new Error('candidate continuation must not vote'); }
+    },
+    writing: {
+      async draftComment() {
+        throw new Error('no draft may be generated from incomplete discussion history');
+      }
+    },
+    repository,
+    workUnit: { kind: 'discussion-candidate', recordId: candidateId }
+  });
+  const saved = await repository.getResearchRecord(candidateId);
+  assert.equal(threadReads, 0);
+  assert.equal(queued.length, 0);
+  assert.equal(saved.status, 'read-deferred');
+  assert.equal(saved.lastReadFailureCategory, 'discussion-history-window-overflow');
+  assert.equal(result.workUnit.completed, true);
+  assert.equal(result.workUnit.deferred, true);
+  assert.equal(result.workUnit.deferredReason, 'discussion-history-window-overflow');
+  assert.ok(result.warnings.some(item => item.includes('discussion-discovery-history-overflow')));
+});
+
 test('legacy prompt-revision candidates outside the freshness window are retired and complete their work unit', async t => {
   const { repository } = await temporaryRepository(t);
   const candidateId = 'discussion-candidate:legacy-expired';
