@@ -290,3 +290,22 @@ test('discussion ranking admits only fresh, low-crowd broad human-interest searc
   assert.deepEqual(ranked.map(item => item.id), ['fresh-food-story']);
   assert.ok(ranked[0].selectionReasons.includes('fresh broad human-interest search result'));
 });
+
+
+test('discussion ranking never returns more than ten candidates per discovery cycle', () => {
+  const now = '2026-12-30T04:00:00.000Z';
+  const discussions = Array.from({ length: 25 }, (_, index) => ({
+    id: 'bounded-discussion-' + index,
+    authorId: 'author-' + index,
+    title: 'A practical question about AI agents and reliable systems ' + index,
+    summary: 'I am looking for concrete examples, trade-offs and lessons from people building useful tools.',
+    createdAt: now,
+    commentCount: index % 4
+  }));
+  const ranked = rankDiscussions(discussions, {
+    interests: ['AI', 'agents'],
+    maxPerHeartbeat: 25,
+    now
+  });
+  assert.equal(ranked.length, 10);
+});

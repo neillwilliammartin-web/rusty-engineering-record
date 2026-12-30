@@ -446,3 +446,31 @@ This change is candidate-only. It does not alter the live Worker or D1 database.
 ### Safety
 
 No live Cloudflare API/D1 calls, schema changes, Worker configuration changes, deployments, synthetic heartbeats, manual Workflow triggers or Moltbook public actions were performed for this correction.
+
+
+## 2026-12-30T04:06:00Z UTC — dynamic discussion scan bound established from production source
+
+The live query plan uses the existing `idx_rusty_research_kind_created_id` index for `kind='discussion-candidate' AND created_at>=cutoff`. A read-only count found 338 candidate rows in the current 72-hour window; the count query read 339 rows. The query plan also reports a temporary sort for score/freshness ordering.
+
+The source-level upper bound is now documented:
+- The production Worker has 48 natural :15/:45 slots per UTC day.
+- The coordinator schedules one discussion discovery cycle at a time and moves the next scan at least 15 minutes forward after finalization.
+- `rankDiscussions` clamps `maxPerHeartbeat` to 10, and the research cycle saves only that ranked shortlist as candidate records.
+- Therefore the 72-hour candidate set is bounded by 48 × 3 × 10 = 1,440 distinct candidate records under the natural production schedule. The current 338-row set is below that bound and well below the 15,000-row work-unit reservation.
+- Added a regression test proving a caller cannot raise the ranked candidate shortlist above ten.
+
+This resolves the dynamic 72-hour candidate scan as a bounded indexed range for the approved natural schedule. The remaining pre-execution review must still verify the other D1 work-unit paths and preserve the no-synthetic-heartbeat rule; the 1,440 figure is a source-derived ceiling, not an observed count.
+
+## 2026-12-30T04:02:10Z UTC — production D1 recovery migration applied
+
+The separate controlled GitHub Actions migration run `52675610715` completed successfully against only Rusty's production database using the exact reviewed migration commit `43050f803f7639f5cb6d918b2866274b2ad2ecdb` and the exact deployed Wrangler toolchain. The corrected workflow runner installed the lockfile from the toolchain checkout, then applied only `0010_d1_recovery_path_indexes.sql`.
+
+The runner verified the migration record and both partial indexes. A separate read-only D1 Studio check at 04:02:38Z confirmed the migration record and both index names; that verification read 56 rows and wrote zero.
+
+The preceding runner attempt `52675461734` failed during `npm ci` because it ran in the migration-source checkout, which has no package lock. It stopped before staging or applying the migration. The workflow was corrected to install the exact lockfile from the deployed toolchain commit; the successful run above confirms the corrected path.
+
+## 2026-12-30T04:02:53Z UTC — account-wide resource checkpoint
+
+Read-only Cloudflare account inventory confirmed all 10 D1 database slots remain occupied; no database was created. Account-wide D1 Insights for 00:00–04:02:53Z reported 388,261 rows read and 3,942 rows written, with 3,451 queries. The only database returned with usage was `rusty-balls-v1-live`; the API's account-wide result included the other databases in the inventory with no reported usage in this window. No other database was queried or modified.
+
+The reported totals remain below Rusty's 3.75m-read / 75k-write working ceilings. Insights reporting delay remains a separate uncertainty; these totals are a checkpoint, not a completeness guarantee.
