@@ -44,3 +44,14 @@ The first complete source-suite run after the watermark validation changes faile
 **Candidate-only correction:** restored both measured CPU acceptance constants to 10 ms and corrected the diagnostic to say strictly below 10 ms. The configured Cloudflare Free CPU override remains 10 ms; acceptance is not “at or below 10” but strictly less than 10. No threshold was relaxed. Awaiting a complete rerun on the new exact candidate head.
 
 No production Worker, Cloudflare setting, D1 resource, poller schedule, heartbeat or public Moltbook activity was changed.
+
+
+## 2026-12-30T04:43:00Z UTC — per-step budget is not a hard per-query execution cap
+
+A further source audit compared the governor's pre-step guard with the actual D1 meter. `createD1MeteredWorkflowStep()` invokes `beforeStep` once before the durable callback. Inside the callback, `createMeteredD1Database()` calls the real D1 `.all()`, `.run()`, `.first()`, `.batch()` or `.exec()` operation first and only then records `result.meta.rows_read/rows_written`. The step aggregate is checked before the next durable step, not between individual SQL statements inside the current callback.
+
+Therefore the 30,000/500 initialization bound, 15,000/250 work-unit bound and 9,900/145 finalization bound currently act as admission reservations/after-query detection thresholds, not hard caps on actual D1 consumption by a single SQL statement or callback. One expensive query can exceed the remaining account headroom before the meter can observe the overrun. This is particularly material given the documented historical 1.52–1.61 million rows-read half-hour windows.
+
+**Release blocker:** do not describe the candidate's per-step reservation as hard pre-execution enforcement. Either prove and enforce a conservative maximum for every SQL operation/callback before execution (using audited query shapes, indexes, cardinality/scan bounds and fail-closed unknown handling), or redesign the work so each admitted unit has a genuinely bounded maximum cost. A post-query meter and a pre-callback reservation alone are insufficient. Tests must include one query whose actual scan cost exceeds the remaining reservation and prove it cannot be admitted, without issuing live D1 work.
+
+This is independent of the reporting-watermark and scheduled-poller synchronization blockers. No live D1 query, Cloudflare API call, Worker action, public Moltbook action or production change was performed.
