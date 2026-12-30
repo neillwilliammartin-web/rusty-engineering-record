@@ -2814,7 +2814,7 @@ test('report exposes notification warning text and exact deferred worker reasons
   assert.match(formatted, /NOTIFICATION CHECK WARNINGS[\s\S]*notification-reply-incomplete-or-too-long/u);
   const heldSection = formatted.split('PUBLIC ACTIONS HELD FOR VERIFICATION')[1]
     ?.split('PUBLIC ACTIONS VISIBLE — VERIFIED BADGE REQUIRED')[0] ?? '';
-  assert.match(heldSection, /visible-unverified/u);
+  assert.match(heldSection, /action remains quarantined/u);
 });
 
 test('notification route diagnostics show platform hints, saved backlog and cursor state', () => {
