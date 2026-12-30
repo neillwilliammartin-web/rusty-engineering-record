@@ -5143,3 +5143,39 @@ test('shared comment-reply budget snapshot validates all UTC-day bindings before
   assert.equal(providerPrepareCalls, 1,
     'the valid four-binding aggregate read should prepare exactly once');
 });
+
+
+test('heartbeat event batch readback rejects malformed ID arrays before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+
+  for (const ids of [
+    'not-json',
+    JSON.stringify(['bad' + String.fromCharCode(0) + 'id']),
+    JSON.stringify(Array.from({ length: 91 }, (_, index) => `event-${index}`))
+  ]) {
+    assert.throws(
+      () => metered.prepareAdmitted('heartbeat-events-by-ids-read', ids),
+      /d1-query-bindings-not-admitted:heartbeat-events-by-ids-read/u
+    );
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'malformed, unsafe and oversized event ID arrays must be rejected before provider prepare');
+
+  await metered.prepareAdmitted(
+    'heartbeat-events-by-ids-read', JSON.stringify(['event-1', 'event-2'])
+  ).all();
+  assert.equal(providerPrepareCalls, 1,
+    'a valid bounded event ID array should prepare exactly once');
+});
