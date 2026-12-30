@@ -532,6 +532,21 @@ export function createD1DailyGovernor(db) {
       if (currentState.unknown || currentState.overdrawn || currentState.status !== 'active') {
         throw new D1DailyGovernorError('d1-governor-state-unknown', 'The daily D1 governor is not in a safe state.');
       }
+      const currentInFlight = [
+        ...recordArray(currentState, 'reservations'),
+        ...recordArray(currentState, 'carryoverReservations')
+      ].find(item => item.heartbeatId !== heartbeatId && ['pending', 'unknown'].includes(item.status));
+      if (currentInFlight) {
+        throw new D1DailyGovernorError('d1-governor-heartbeat-in-flight', 'A previous natural heartbeat still has an unsettled D1 reservation.');
+      }
+      if (nextDayUtc && rows.nextRaw) {
+        const nextState = parseJson(rows.nextRaw, 'D1 next-day governor state');
+        const nextInFlight = recordArray(nextState, 'carryoverReservations')
+          .find(item => item.heartbeatId !== heartbeatId && ['pending', 'unknown'].includes(item.status));
+        if (nextInFlight) {
+          throw new D1DailyGovernorError('d1-governor-heartbeat-in-flight', 'A cross-midnight heartbeat still has an unsettled D1 reservation.');
+        }
+      }
       const snapshot = validateD1AccountUsageSnapshot(
         parseJson(rows.snapshotRaw, 'D1 account usage snapshot'),
         { dayUtc, now }
