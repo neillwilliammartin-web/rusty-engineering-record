@@ -518,3 +518,10 @@ No production database or Worker was changed by this test correction.
 The latest offline CPU profile run `52676804607` failed one fake-D1 regression because `tests/worker/runtime-factory.test.js` built its in-memory schema using only migrations 0001–0006. The candidate's bounded public-action history query now explicitly uses the production index `idx_rusty_runtime_type_created_id`, which is created by migration 0007. Production has that index; the test fixture did not.
 
 **Correction:** extend the in-memory runtime-factory fixture to apply the repository's existing migrations 0007–0009 as well. This is a test-schema parity fix only; no production schema or runtime query is changed. The exact source CI and offline CPU profile must pass again on the new candidate head.
+
+
+## 2026-12-30T04:12:30Z UTC — enforce the two production partial indexes in recovery CTEs
+
+The production EXPLAIN plan initially chose the broad type/created index for the pending-submission CTE, despite the exact pending query having previously used the dedicated partial index. The held-job CTE already selected its partial index. Both CTEs now explicitly use their reviewed production partial indexes. The offline SQLite fixture mirrors the exact 0010 index definitions as test setup only; no migration file is included in the Worker release candidate.
+
+The production plan check reported zero rows read/written and now verifies both held and pending candidate windows can use the intended partial indexes. The public-history and usage-reservation CTEs continue to use their existing type/created and pending-reservation indexes respectively.

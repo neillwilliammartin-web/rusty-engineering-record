@@ -23,6 +23,17 @@ function sqliteD1() {
     'migrations/0008_remaining_heartbeat_read_paths.sql',
     'migrations/0009_error_classification_public_readback_fix.sql',
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
+  // Mirror the separately reviewed production migration 0010 without adding
+  // that migration to the Worker release candidate.
+  database.exec(`
+    CREATE INDEX IF NOT EXISTS idx_rusty_runtime_held_jobs_due
+      ON rusty_runtime_records(record_type,state,priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC)
+      WHERE record_type='job' AND state='held';
+    CREATE INDEX IF NOT EXISTS idx_rusty_runtime_pending_action_submissions
+      ON rusty_runtime_records(record_type,state,created_at ASC,record_id ASC)
+      WHERE record_type='action_submission'
+        AND state IN ('prepared','started','receipt-saved');
+  `);
   return {
     database,
     prepare(sql) {

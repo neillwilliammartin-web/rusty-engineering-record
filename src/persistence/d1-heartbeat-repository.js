@@ -386,7 +386,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const reasonPlaceholders = RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',');
       const result = await all(`WITH held_candidates AS (
           SELECT record_type,record_id,payload_json,state,priority,scheduled_at,created_at,next_attempt_at
-          FROM rusty_runtime_records
+          FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_held_jobs_due
           WHERE record_type='job' AND state='held'
           ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC
           LIMIT 2000
@@ -1317,7 +1317,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const timestamp = iso(at, 'now');
       const rows = await all(`WITH pending_candidates AS (
           SELECT record_type,record_id,parent_id,payload_json,created_at,state
-          FROM rusty_runtime_records
+          FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_pending_action_submissions
           WHERE record_type='action_submission'
             AND state IN ('prepared','started','receipt-saved')
           ORDER BY created_at ASC,record_id ASC
