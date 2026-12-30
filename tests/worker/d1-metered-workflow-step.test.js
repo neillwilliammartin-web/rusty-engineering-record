@@ -221,3 +221,54 @@ test('durable D1 step wrapper forwards other RPC receiver methods without bindin
   assert.equal(await wrapped.sleep('pause', 'duration'), 'forwarded');
   assert.deepEqual(calls, [['pause', 'duration']]);
 });
+
+
+test('durable D1 step guard runs before the business callback and can defer it safely', async () => {
+  const stepMeter = createD1UsageMeter();
+  const heartbeatMeter = createD1UsageMeter();
+  const step = storedStep();
+  const guardError = new Error('D1 budget would be exceeded');
+  let guardCalls = 0;
+  let businessCallbackCalled = false;
+  const wrapped = createD1MeteredWorkflowStep(step, stepMeter, heartbeatMeter, {
+    beforeStep: ({ stepName }) => {
+      guardCalls += 1;
+      assert.equal(stepName, 'guarded-step');
+      throw guardError;
+    }
+  });
+
+  await assert.rejects(wrapped.do('guarded-step', { retries: 0 }, async () => {
+    businessCallbackCalled = true;
+    stepMeter.recordResult(providerResult(100, 1));
+  }), error => error === guardError);
+
+  assert.equal(guardCalls, 1);
+  assert.equal(businessCallbackCalled, false);
+  assert.equal(heartbeatMeter.snapshot().queryCount, 0);
+  assert.equal(heartbeatMeter.snapshot().status, 'complete');
+});
+
+test('durable D1 step guard is not called for a stored Workflow replay', async () => {
+  const firstMeter = createD1UsageMeter();
+  const firstHeartbeat = createD1UsageMeter();
+  const first = storedStep();
+  const firstWrapped = createD1MeteredWorkflowStep(first, firstMeter, firstHeartbeat, {
+    beforeStep: () => {}
+  });
+  await firstWrapped.do('guard-replay', { retries: 0 }, async () => {
+    firstMeter.recordResult(providerResult(12, 1));
+    return 'persisted';
+  });
+
+  let replayGuardCalls = 0;
+  const replayMeter = createD1UsageMeter();
+  const replayHeartbeat = createD1UsageMeter();
+  const replay = storedStep(first.storedValue);
+  const replayWrapped = createD1MeteredWorkflowStep(replay, replayMeter, replayHeartbeat, {
+    beforeStep: () => { replayGuardCalls += 1; }
+  });
+  assert.equal(await replayWrapped.do('guard-replay', { retries: 0 }, async () => 'wrong'), 'persisted');
+  assert.equal(replayGuardCalls, 0);
+  assert.equal(replayHeartbeat.snapshot().rowsRead, 12);
+});
