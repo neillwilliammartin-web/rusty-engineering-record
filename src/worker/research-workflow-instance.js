@@ -21,7 +21,7 @@ import {
   d1StepClassForName,
   evaluateD1StepBudget
 } from '../persistence/d1-daily-governor.js';
-const createMeteredD1GovernorDatabase = (db, meter) =>
+export const createMeteredD1GovernorDatabase = (db, meter) =>
   createMeteredD1Database(db, meter, {
     queryCatalogue: createD1QueryCatalogue(createD1DailyGovernorQueryCatalogueEntries())
   });
