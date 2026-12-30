@@ -102,8 +102,8 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
   return { ports: { ...h.ports, storage, communityActions }, repository, calls, conversationRecords };
 }
 
-test('legacy :45 Profile B blocks follows but can publish joined-thread comments', async () => {
-  const scheduledAt = '2026-12-22T00:45:00.000Z';
+test('natural :40 Profile B blocks follows but can publish joined-thread comments', async () => {
+  const scheduledAt = '2026-12-22T00:40:00.000Z';
   for (const kind of ['follow-agent']) {
     const h = createHarness({ now: scheduledAt });
     const { ports, calls } = communityPorts(h);
