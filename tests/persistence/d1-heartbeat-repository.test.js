@@ -1911,12 +1911,14 @@ test('community budget snapshots use the existing day/bucket/status index and ig
   assert.equal(snapshot.buckets.follow.uncertain, 0);
   assert.ok(snapshotSql);
   const plan = f.database.prepare(`EXPLAIN QUERY PLAN ${snapshotSql}`).all(
-    '2026-12-07','2026-12-07','2026-12-07','2026-12-07','2026-12-07','2026-12-07'
+    '2026-12-07','2026-12-07'
   );
   const exactStatusSeeks = plan.filter(row =>
-    /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \(day_utc=\? AND bucket=\? AND status=\?\)/u.test(row.detail)
+    /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \(day_utc=\? AND bucket=\?\)/u.test(row.detail)
   );
-  assert.equal(exactStatusSeeks.length, 6, plan.map(row => row.detail).join('\\n'));
+  assert.equal(exactStatusSeeks.length, 2, plan.map(row => row.detail).join('\\n'));
+  assert.match(snapshotSql, /LIMIT 4/u);
+  assert.match(snapshotSql, /LIMIT 51/u);
 });
 
 test('shared comment snapshot uses the existing day/bucket/status index', async () => {
