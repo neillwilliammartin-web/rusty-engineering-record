@@ -1442,7 +1442,7 @@ test('the solver prompt warns against repeating an answer from a recorded failur
   assert.equal(prompt.includes('99.00'), false);
 });
 
-test('verification parses use distinct A/B providers and switch provider for correction passes', async () => {
+test('verification parses keep distinct A/B providers during bounded correction passes', async () => {
   const calls = [];
   const solver = createWorkersAiChallengeSolver({
     async run(model, request) {
@@ -1453,6 +1453,7 @@ test('verification parses use distinct A/B providers and switch provider for cor
   await solver(c.challenge_text, { pass: 1 });
   await solver(c.challenge_text, { pass: 2 });
   await solver(c.challenge_text, { pass: 3, repairAttempt: 1 });
+  await solver(c.challenge_text, { pass: 4, repairAttempt: 1 });
   await solver(c.challenge_text, { pass: 5 });
   assert.match(calls[0].prompt, /Independent parse A:/u);
   assert.doesNotMatch(calls[0].prompt, /Independent parse B:/u);
@@ -1467,10 +1468,30 @@ test('verification parses use distinct A/B providers and switch provider for cor
     'Gemma 4 26B is the first challenge-reading model');
   assert.equal(calls[1].model, '@cf/zai-org/glm-4.7-flash',
     'the independent second parse uses the other free provider');
-  assert.equal(calls[2].model, '@cf/zai-org/glm-4.7-flash',
-    'a corrected first parse switches away from its failed primary provider');
+  assert.equal(calls[2].model, '@cf/google/gemma-4-26b-a4b-it',
+    'a corrected first parse keeps Gemma as its independent provider');
   assert.equal(calls[3].model, '@cf/zai-org/glm-4.7-flash',
-    'a retry of the first parse also switches away from its failed primary provider');
+    'a corrected second parse keeps GLM as its independent provider');
+  assert.equal(calls[4].model, '@cf/google/gemma-4-26b-a4b-it',
+    'a retry of the first parse keeps its original provider');
+});
+
+test('production challenge solver can disable nested provider fallback so the handler owns the bounded retry budget', async () => {
+  const calls = [];
+  const solver = createWorkersAiChallengeSolver({
+    async run(model) {
+      calls.push(model);
+      throw new Error('temporary Workers AI provider failure');
+    }
+  }, {
+    model: '@cf/google/gemma-4-26b-a4b-it',
+    fallbackModel: '@cf/zai-org/glm-4.7-flash',
+    allowProviderFallback: false
+  });
+  await assert.rejects(() => solver(c.challenge_text, { pass: 1 }),
+    /temporary Workers AI provider failure/u);
+  assert.deepEqual(calls, ['@cf/google/gemma-4-26b-a4b-it'],
+    'the handler, not a nested solver fallback, owns the single bounded retry');
 });
 
 test('challenge solver verifies only an explicitly repeated identical force source and records its 99 percent SLO', async () => {
