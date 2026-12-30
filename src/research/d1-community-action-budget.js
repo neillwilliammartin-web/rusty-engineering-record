@@ -128,7 +128,7 @@ export function createD1CommunityActionBudgetRepository(db) {
         request.createdAt, request.createdAt,
         request.dayUtc, request.bucket, request.dayUtc, request.bucket, request.dayUtc, request.bucket,
         request.dailyLimit, request.idempotencyKey,
-        request.bucket, request.dayUtc, request.dayUtc, request.dayUtc, request.dailyLimit
+        request.bucket, request.dayUtc, request.dayUtc, request.dayUtc, request.dayUtc, request.dailyLimit
       );
       if (inserted) return { ok: true, reservation: decode(inserted), reused: false };
 
