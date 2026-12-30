@@ -73,6 +73,14 @@ const HEARTBEAT_RUNTIME_RECORD_BY_TYPE_TERTIARY_KEY_READ_SQL = `SELECT payload_j
 const HEARTBEAT_RUNTIME_RECORDS_BY_TYPE_LIST_SQL = `SELECT payload_json FROM rusty_runtime_records
       INDEXED BY idx_rusty_runtime_type_created_id WHERE record_type=?
       ORDER BY created_at DESC,record_id DESC LIMIT ?`;
+const HEARTBEAT_JOBS_BY_IDS_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
+      WHERE record_type='job' AND record_id IN (SELECT value FROM json_each(?))`;
+const HEARTBEAT_OUTSTANDING_JOBS_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
+        WHERE record_type='job' AND state IN ('queued','deferred','running','held')
+        ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`;
+const HEARTBEAT_HELD_JOBS_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
+        WHERE record_type='job' AND state='held'
+        ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`;
 const HEARTBEAT_JOB_CANDIDATE_WINDOW_SQL = `SELECT record_id FROM rusty_runtime_records
       INDEXED BY idx_rusty_runtime_jobs_priority_due
       WHERE record_type='job' LIMIT ?`;
@@ -190,11 +198,11 @@ const RUNTIME_RECORD_TYPES = new Set([
   'heartbeat_report', 'ai_quota_lock', 'operation_mode'
 ]);
 const validRuntimeRecordId = value => typeof value === 'string' && value.length > 0 && value.length <= 512 && !/[\u0000-\u001f]/u.test(value);
-const validRuntimeRecordIdArrayJson = value => {
+const validRuntimeRecordIdArrayJson = (value, maximum = 2000) => {
   if (typeof value !== 'string' || value.length > 1_100_000) return false;
   try {
     const ids = JSON.parse(value);
-    return Array.isArray(ids) && ids.length <= 2000 && ids.every(validRuntimeRecordId);
+    return Array.isArray(ids) && ids.length <= maximum && ids.every(validRuntimeRecordId);
   } catch { return false; }
 };
 const RUNTIME_RECORD_LIST_TYPES = new Set(['idea_use', 'post_draft', 'heartbeat_report']);
@@ -239,6 +247,14 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
     { id: 'heartbeat-runtime-records-by-type-list', sql: HEARTBEAT_RUNTIME_RECORDS_BY_TYPE_LIST_SQL,
       validateBindings: values => values.length === 2 && RUNTIME_RECORD_LIST_TYPES.has(values[0]) &&
         Number.isSafeInteger(values[1]) && values[1] >= 1 && values[1] <= 2000 },
+    { id: 'heartbeat-jobs-by-ids-read', sql: HEARTBEAT_JOBS_BY_IDS_READ_SQL,
+      validateBindings: values => values.length === 1 && validRuntimeRecordIdArrayJson(values[0], 90) },
+    { id: 'heartbeat-outstanding-jobs-read', sql: HEARTBEAT_OUTSTANDING_JOBS_READ_SQL,
+      validateBindings: values => values.length === 1 && Number.isSafeInteger(values[0]) &&
+        values[0] >= 1 && values[0] <= 2000 },
+    { id: 'heartbeat-held-jobs-read', sql: HEARTBEAT_HELD_JOBS_READ_SQL,
+      validateBindings: values => values.length === 1 && Number.isSafeInteger(values[0]) &&
+        values[0] >= 1 && values[0] <= 2000 },
     { id: 'heartbeat-job-candidate-window-read', sql: HEARTBEAT_JOB_CANDIDATE_WINDOW_SQL,
       validateBindings: values => values.length === 1 && values[0] === 5001 },
     { id: 'heartbeat-stale-running-jobs-read', sql: HEARTBEAT_STALE_RUNNING_JOBS_READ_SQL,
@@ -741,9 +757,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const result = [];
       for (let offset = 0; offset < unique.length; offset += 90) {
         const chunk = unique.slice(offset, offset + 90);
-        const placeholders = chunk.map(() => '?').join(',');
-        result.push(...await all(`SELECT payload_json FROM rusty_runtime_records
-          WHERE record_type='job' AND record_id IN (${placeholders})`, ...chunk));
+        result.push(...await allAdmitted('heartbeat-jobs-by-ids-read', JSON.stringify(chunk)));
       }
       return result.map(parse);
     },
@@ -819,16 +833,12 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async listOutstandingJobs(limit=500) {
       const bounded=positive(limit,'limit',2000);
-      const result=await all(`SELECT payload_json FROM rusty_runtime_records
-        WHERE record_type='job' AND state IN ('queued','deferred','running','held')
-        ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`,bounded);
+      const result=await allAdmitted('heartbeat-outstanding-jobs-read', bounded);
       return result.map(parse);
     },
     async listHeldJobs(limit = 200) {
       const bounded = positive(limit, 'limit', 2000);
-      const result = await all(`SELECT payload_json FROM rusty_runtime_records
-        WHERE record_type='job' AND state='held'
-        ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`, bounded);
+      const result = await allAdmitted('heartbeat-held-jobs-read', bounded);
       return result.map(parse);
     },
     async listRecoverableHeldJobs(limit = 200, at = now()) {
