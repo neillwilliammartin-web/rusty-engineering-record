@@ -386,3 +386,7 @@ A wider call-path audit found additional :15/:45 assumptions beyond the Worker C
 The previous CI attempt exposed a benchmark still using a :15 timestamp; that fixture is now :10. Another attempt exposed the watchdog's old schedule; that source and its tests are now corrected. The release validator and stage/live Wrangler configs were already corrected in the previous audit entry. Current candidate CI has been re-triggered and is still running; none of these newer changes are counted as passing yet.
 
 The candidate now carries migrations 0012 and 0013 plus their SQLite EXPLAIN tests. The duplicate supporting PR #1633 was closed unmerged after its migration files/tests were copied into PR #1611. No migration was applied. No production Worker deployment, manual poller dispatch, synthetic heartbeat, challenge replay or public Moltbook action was performed.
+
+### Heartbeat-engine slot fixture corrections — 2026-12-30T12:17:17Z UTC
+
+The offline CPU profile exercises the full heartbeat-engine test file, which exposed seven stale slot fixtures that still used :15/:45 and therefore mapped to the wrong profile or were no longer natural slots. Updated the affected scheduled-slot timestamps to :10/:40, adjusted the paired finish time, and renamed the Profile B test to :40. These are fixture-only changes; the production slot mapping remains :10 → Profile A and :40 → Profile B.
