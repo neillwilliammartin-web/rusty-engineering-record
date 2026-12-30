@@ -364,8 +364,8 @@ test('discussion checkpoint cleanup uses a bounded primary-key prefix range', as
   const repository = createD1ResearchRepository(db);
   const deleted = await repository.deleteDiscussionDiscoveryCheckpoints('hb-range');
   assert.equal(deleted, 3);
-  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM rusty_research_records WHERE id='discussion-source:hb-rangeX:thread-3'").get().count, 1);
-  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM rusty_research_records WHERE id='discussion-source:hb-range:thread-1' OR id='discussion-source:hb-range:thread-2' OR id='discussion-source-plan:hb-range'").get().count, 0);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS count FROM rusty_research_records WHERE id='discussion-source:hb-rangeX:thread-3'").first()).count, 1);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS count FROM rusty_research_records WHERE id='discussion-source:hb-range:thread-1' OR id='discussion-source:hb-range:thread-2' OR id='discussion-source-plan:hb-range'").first()).count, 0);
 
   const candidateQuery = captured.queries.find(query => query.sql.includes('LIMIT 2001'));
   assert.ok(candidateQuery);
@@ -406,9 +406,9 @@ test('discussion checkpoint cleanup fails closed at the 2,001-row sentinel', asy
     }),
     /discussion-discovery-checkpoint-overflow/u
   );
-  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM rusty_research_records WHERE kind='discussion-discovery-source' AND id >= 'discussion-source:hb-overflow:' AND id < 'discussion-source:hb-overflow:' || char(65535)").get().count, 2001);
-  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM rusty_research_records WHERE id='discussion-discovery-finalized:hb-overflow'").get().count, 0);
-  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM rusty_research_schedules WHERE name='discussions'").get().count, 0);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS count FROM rusty_research_records WHERE kind='discussion-discovery-source' AND id >= 'discussion-source:hb-overflow:' AND id < 'discussion-source:hb-overflow:' || char(65535)").first()).count, 2001);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS count FROM rusty_research_records WHERE id='discussion-discovery-finalized:hb-overflow'").first()).count, 0);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS count FROM rusty_research_schedules WHERE name='discussions'").first()).count, 0);
 });
 
 test('discussion discovery finalization atomically cleans bounded source and plan records', async () => {
@@ -435,7 +435,7 @@ test('discussion discovery finalization atomically cleans bounded source and pla
     sourceDiagnostics: []
   });
   assert.equal(record.id, 'discussion-discovery-finalized:hb-finalize');
-  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM rusty_research_records WHERE id='discussion-discovery-finalized:hb-finalize'").get().count, 1);
-  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM rusty_research_records WHERE id='discussion-source:hb-finalize:thread-1' OR id='discussion-source:hb-finalize:thread-2' OR id='discussion-source-plan:hb-finalize'").get().count, 0);
-  assert.equal(db.prepare("SELECT next_at FROM rusty_research_schedules WHERE name='discussions'").get().next_at, '2026-12-30T06:00:00.000Z');
+  assert.equal((await db.prepare("SELECT COUNT(*) AS count FROM rusty_research_records WHERE id='discussion-discovery-finalized:hb-finalize'").first()).count, 1);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS count FROM rusty_research_records WHERE id='discussion-source:hb-finalize:thread-1' OR id='discussion-source:hb-finalize:thread-2' OR id='discussion-source-plan:hb-finalize'").first()).count, 0);
+  assert.equal((await db.prepare("SELECT next_at FROM rusty_research_schedules WHERE name='discussions'").first()).next_at, '2026-12-30T06:00:00.000Z');
 });
