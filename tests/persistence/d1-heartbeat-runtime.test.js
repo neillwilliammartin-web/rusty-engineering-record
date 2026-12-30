@@ -3745,7 +3745,7 @@ test('a disabled public action is saved as a hold, not a public attempt, in the 
 });
 
 test('an uncertain reused reservation is reported as awaiting authoritative readback, not as disabled writes', async () => {
-  const clock = createFakeClock('2026-12-10T20:15:00.000Z');
+  const clock = createFakeClock('2026-12-10T20:10:00.000Z');
   const platform = createFakePlatform();
   let submitCalls = 0;
   let readbackCalls = 0;
