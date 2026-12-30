@@ -233,7 +233,7 @@ function validateWorkflowPayload(event) {
   const schedule = event?.schedule;
   let payload = event?.payload;
   if (schedule !== null && typeof schedule === 'object' && !Array.isArray(schedule)) {
-    if (schedule.cron !== '15,45 * * * *') {
+    if (schedule.cron !== '10,40 * * * *') {
       throw new TypeError('research Workflow schedule does not match the approved natural Cron');
     }
     const rawScheduledTime = schedule.scheduledTime;
@@ -245,8 +245,8 @@ function validateWorkflowPayload(event) {
     }
     const scheduledDate = new Date(timestamp);
     const scheduledMinute = scheduledDate.getUTCMinutes();
-    if (![15, 45].includes(scheduledMinute)) {
-      throw new TypeError('research Workflow scheduled time is outside the approved :15/:45 slots');
+    if (![10, 40].includes(scheduledMinute)) {
+      throw new TypeError('research Workflow scheduled time is outside the approved :10/:40 slots');
     }
     // Cloudflare may deliver a scheduled event several seconds after its Cron
     // minute. Normalize to the UTC minute slot so a delayed delivery still
@@ -266,7 +266,7 @@ function validateWorkflowPayload(event) {
       heartbeatId,
       scopeId: heartbeatId,
       scheduledAt,
-      workProfile: scheduledDate.getUTCMinutes() === 15 ? 'a' : 'b'
+      workProfile: scheduledDate.getUTCMinutes() === 10 ? 'a' : 'b'
     });
   }
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
@@ -284,11 +284,11 @@ function validateWorkflowPayload(event) {
   }
   const scheduledDate = new Date(timestamp);
   const minute = scheduledDate.getUTCMinutes();
-  if (![15, 45].includes(minute) || scheduledDate.getUTCSeconds() !== 0 ||
+  if (![10, 40].includes(minute) || scheduledDate.getUTCSeconds() !== 0 ||
       scheduledDate.getUTCMilliseconds() !== 0) {
-    throw new TypeError('research Workflow payload must identify a natural :15/:45 UTC minute slot');
+    throw new TypeError('research Workflow payload must identify a natural :10/:40 UTC minute slot');
   }
-  const expectedProfile = minute === 15 ? 'a' : 'b';
+  const expectedProfile = minute === 10 ? 'a' : 'b';
   if (workProfile !== expectedProfile) {
     throw new TypeError('research Workflow work profile does not match its natural UTC schedule slot');
   }
