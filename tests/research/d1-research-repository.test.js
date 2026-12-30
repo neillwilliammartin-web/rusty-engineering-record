@@ -386,7 +386,7 @@ test('standalone discussion checkpoint cleanup uses admitted statements in fixed
   ]);
   assert.throws(
     () => metered.prepareAdmitted(
-      'research-finalization-source-cleanup', 'discussion-source:bad\\u0000id:', 'bad'
+      'research-finalization-source-cleanup', 'discussion-source:bad\u0000id:', 'bad'
     ),
     /bindings-not-admitted/u
   );
@@ -1094,10 +1094,10 @@ test('research record upsert admission rejects unsafe bindings before provider p
     subjectId: null, createdAt, updatedAt
   });
   const invalid = [
-    ['bad\\u0000id', 'research-note', 'owner_other', null, createdAt, updatedAt, payload],
-    ['research:one', 'bad\\u0000kind', 'owner_other', null, createdAt, updatedAt, payload],
-    ['research:one', 'research-note', 'bad\\u0000lane', null, createdAt, updatedAt, payload],
-    ['research:one', 'research-note', 'owner_other', 'bad\\u0000subject', createdAt, updatedAt, payload],
+    ['bad\u0000id', 'research-note', 'owner_other', null, createdAt, updatedAt, payload],
+    ['research:one', 'bad\u0000kind', 'owner_other', null, createdAt, updatedAt, payload],
+    ['research:one', 'research-note', 'bad\u0000lane', null, createdAt, updatedAt, payload],
+    ['research:one', 'research-note', 'owner_other', 'bad\u0000subject', createdAt, updatedAt, payload],
     ['research:one', 'research-note', 'owner_other', null, 'not-a-date', updatedAt, payload],
     ['research:one', 'research-note', 'owner_other', null, createdAt, updatedAt, '{'],
     ['research:one', 'research-note', 'owner_other', null, createdAt, updatedAt,
