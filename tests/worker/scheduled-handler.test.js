@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createScheduledHandler, classifyScheduledError } from '../../src/worker/scheduled-handler.js';
 
-function tick(scheduledTime = Date.parse('2026-12-09T09:15:00.000Z')) {
-  return { cron: '15,45 * * * *', scheduledTime };
+function tick(scheduledTime = Date.parse('2026-12-09T09:10:00.000Z')) {
+  return { cron: '10,40 * * * *', scheduledTime };
 }
 
 test('workflow-required Cron wake creates one deterministic durable instance without constructing the legacy runtime', async () => {
@@ -14,7 +14,7 @@ test('workflow-required Cron wake creates one deterministic durable instance wit
     async create(options) { created.push(options); return { id: options.id }; },
     async get() { throw new Error('get must not run after a successful create'); }
   };
-  const scheduledTime = Date.parse('2026-12-22T04:15:00.000Z');
+  const scheduledTime = Date.parse('2026-12-22T04:10:00.000Z');
   const handler = createScheduledHandler({
     createRuntime: async () => { runtimeCreated = true; throw new Error('legacy runtime must not be constructed'); },
     preflight: null,
@@ -24,7 +24,7 @@ test('workflow-required Cron wake creates one deterministic durable instance wit
   const expectedId = 'rusty-online-20261222041500000';
   assert.equal(runtimeCreated, false);
   assert.equal(created.length, 1);
-  assert.deepEqual(created[0], { id: expectedId, params: { heartbeatId: expectedId, scheduledAt: '2026-12-22T04:15:00.000Z', workProfile: 'a', preflightD1Usage: { version: 1, rowsRead: 0, rowsWritten: 0, queryCount: 0, unknownMetadataCount: 0, status: 'complete' } } });
+  assert.deepEqual(created[0], { id: expectedId, params: { heartbeatId: expectedId, scheduledAt: '2026-12-22T04:10:00.000Z', workProfile: 'a', preflightD1Usage: { version: 1, rowsRead: 0, rowsWritten: 0, queryCount: 0, unknownMetadataCount: 0, status: 'complete' } } });
   assert.equal(result.action, 'workflow-started');
   assert.equal(result.heartbeatStatus, 'workflow-started');
   assert.equal(result.logicalHeartbeatId, expectedId);
@@ -37,10 +37,10 @@ test('workflow-required Cron wake creates one deterministic durable instance wit
   assert.equal(events[0].workflowInstanceId, expectedId);
 });
 
-test('workflow-required Cron wake normalises second-level delivery delay to the natural :15 and :45 slots', async () => {
+test('workflow-required Cron wake normalises second-level delivery delay to the natural :10 and :40 slots', async () => {
   for (const [scheduledTime, expectedAt, expectedId, profile] of [
-    [Date.parse('2026-12-22T04:15:46.000Z'), '2026-12-22T04:15:00.000Z', 'rusty-online-20261222041500000', 'a'],
-    [Date.parse('2026-12-22T04:45:46.000Z'), '2026-12-22T04:45:00.000Z', 'rusty-online-20261222044500000', 'b']
+    [Date.parse('2026-12-22T04:10:46.000Z'), '2026-12-22T04:10:00.000Z', 'rusty-online-20261222041500000', 'a'],
+    [Date.parse('2026-12-22T04:40:46.000Z'), '2026-12-22T04:40:00.000Z', 'rusty-online-20261222044500000', 'b']
   ]) {
     let created = null;
     const handler = createScheduledHandler({
@@ -62,9 +62,9 @@ test('workflow-required Cron wake normalises second-level delivery delay to the 
   }
 });
 
-test('workflow-required Cron wake maps the :45 slot to Profile B', async () => {
+test('workflow-required Cron wake maps the :40 slot to Profile B', async () => {
   let params;
-  const scheduledTime = Date.parse('2026-12-22T04:45:00.000Z');
+  const scheduledTime = Date.parse('2026-12-22T04:40:00.000Z');
   const handler = createScheduledHandler({ createRuntime: async () => { throw new Error('legacy runtime must not run'); }, preflight: null, logger: null });
   const result = await handler(tick(scheduledTime), {
     RUSTY_WORKFLOW_REQUIRED: 'true',
@@ -82,7 +82,7 @@ test('a replayed workflow-required Cron delivery reuses the existing determinist
   let createCalls = 0;
   let getCalls = 0;
   const events = [];
-  const scheduledTime = Date.parse('2026-12-22T04:15:00.000Z');
+  const scheduledTime = Date.parse('2026-12-22T04:10:00.000Z');
   const id = 'rusty-online-20261222041500000';
   const handler = createScheduledHandler({ createRuntime: async () => { throw new Error('legacy runtime must not run'); }, preflight: null, logger: { info(entry) { events.push(entry); }, error(entry) { events.push(entry); } } });
   const result = await handler(tick(scheduledTime), {
@@ -106,7 +106,7 @@ test('a replayed workflow-required Cron delivery reuses the existing determinist
 test('workflow-required Cron wake fails closed when its binding is missing and never falls back to the legacy runtime', async () => {
   let runtimeCreated = false;
   const handler = createScheduledHandler({ createRuntime: async () => { runtimeCreated = true; return { async runScheduledStep() { return { ran: true }; } }; }, preflight: null, logger: null });
-  const result = await handler(tick(Date.parse('2026-12-22T04:15:00.000Z')), { RUSTY_WORKFLOW_REQUIRED: 'true' });
+  const result = await handler(tick(Date.parse('2026-12-22T04:10:00.000Z')), { RUSTY_WORKFLOW_REQUIRED: 'true' });
   assert.equal(runtimeCreated, false);
   assert.equal(result.heartbeatStatus, 'failed');
   assert.equal(result.reason, 'workflow-binding-unavailable');
@@ -132,7 +132,7 @@ test('workflow-required Cron preflight holds do not create a Workflow instance',
     preflight: async () => ({ skip: true, result: { ran: false, action: 'stay-off', operationMode: 'off', heartbeatStatus: 'stay-off', publicWrites: 0 } }),
     logger: null
   });
-  const result = await handler(tick(Date.parse('2026-12-22T04:15:00.000Z')), {
+  const result = await handler(tick(Date.parse('2026-12-22T04:10:00.000Z')), {
     RUSTY_WORKFLOW_REQUIRED: 'true',
     RUSTY_RESEARCH_WORKFLOW: { async create() { createCalls += 1; return { id: 'unexpected' }; }, async get() { throw new Error('unexpected get'); } }
   });
@@ -145,7 +145,7 @@ test('non-duplicate Workflow creation errors stop the wake without falling back 
   let runtimeCreated = false;
   let getCalls = 0;
   const handler = createScheduledHandler({ createRuntime: async () => { runtimeCreated = true; return { async runScheduledStep() { return { ran: true }; } }; }, preflight: null, logger: null });
-  const result = await handler(tick(Date.parse('2026-12-22T04:15:00.000Z')), {
+  const result = await handler(tick(Date.parse('2026-12-22T04:10:00.000Z')), {
     RUSTY_WORKFLOW_REQUIRED: 'true',
     RUSTY_RESEARCH_WORKFLOW: { async create() { throw new Error('Cloudflare network unavailable'); }, async get() { getCalls += 1; throw new Error('must not look up'); } }
   });
@@ -201,7 +201,7 @@ test('replayed Cron deliveries at the same scheduled time get distinct worker ru
     }),
     logger: null
   });
-  const controller = tick(Date.parse('2026-12-10T10:15:00.000Z'));
+  const controller = tick(Date.parse('2026-12-10T10:10:00.000Z'));
   await handler(controller, {});
   await handler(controller, {});
   assert.equal(runIds.length, 2);
@@ -312,7 +312,7 @@ test('a safe preflight can skip runtime creation while the operation mode is off
     },
     preflight: async ({ env, controller, maxStepsPerCron }) => {
       assert.equal(env.off, true);
-      assert.equal(controller.cron, '15,45 * * * *');
+      assert.equal(controller.cron, '10,40 * * * *');
       assert.equal(maxStepsPerCron, 2);
       return {
         skip: true,
@@ -329,7 +329,7 @@ test('a safe preflight can skip runtime creation while the operation mode is off
   });
 
   const result = await handler(
-    { cron: '15,45 * * * *', scheduledTime: 1_797_000_000_000 },
+    { cron: '10,40 * * * *', scheduledTime: 1_797_000_000_000 },
     { off: true }
   );
 
@@ -364,7 +364,7 @@ test('a failed preflight fails open and still runs the normal runtime', async ()
   });
 
   const result = await handler(
-    { cron: '15,45 * * * *', scheduledTime: 1_797_000_000_000 },
+    { cron: '10,40 * * * *', scheduledTime: 1_797_000_000_000 },
     { DB: {} }
   );
 
@@ -432,7 +432,7 @@ test('a confirmed D1 daily row-read limit thrown by preflight returns OFFLINE be
     },
     logger: null
   });
-  const result = await handler(tick(Date.parse('2026-12-15T16:15:46.000Z')), {});
+  const result = await handler(tick(Date.parse('2026-12-15T16:10:46.000Z')), {});
   assert.equal(runtimeCreations, 0);
   assert.equal(result.action, 'stay-off');
   assert.equal(result.operationMode, 'offline');
@@ -459,7 +459,7 @@ test('a confirmed D1 daily row-read limit during a runtime step becomes OFFLINE 
     maxStepsPerCron: 4,
     sleep: async () => { throw new Error('no further step or wait is allowed'); }
   });
-  const result = await handler(tick(Date.parse('2026-12-15T16:15:46.000Z')), {});
+  const result = await handler(tick(Date.parse('2026-12-15T16:10:46.000Z')), {});
   assert.equal(calls, 1);
   assert.equal(result.action, 'stay-off');
   assert.equal(result.operationMode, 'offline');
@@ -482,7 +482,7 @@ test('a confirmed D1 daily row-read limit during runtime construction becomes OF
     },
     logger: null
   });
-  const result = await handler(tick(Date.parse('2026-12-15T16:15:46.000Z')), {});
+  const result = await handler(tick(Date.parse('2026-12-15T16:10:46.000Z')), {});
   assert.equal(stepCalls, 0);
   assert.equal(result.operationMode, 'offline');
   assert.equal(result.heartbeatStatus, 'allowance-exhausted');
@@ -591,7 +591,7 @@ test('a confirmed D1 daily row-write limit stops the current wake but keeps Rust
     },
     logger: null
   });
-  const result = await handler(tick(Date.parse('2026-12-15T16:15:46.000Z')), {});
+  const result = await handler(tick(Date.parse('2026-12-15T16:10:46.000Z')), {});
   assert.equal(result.action, 'stop-current-wake');
   assert.equal(result.operationMode, 'online');
   assert.equal(result.heartbeatStatus, 'failed');
@@ -745,7 +745,7 @@ test('scheduled telemetry labels internal notification caps separately from Clou
             socialPulse: {
               status: 'checked',
               events: [{
-                eventId: 'hb-1:notification-seen:notification-1', heartbeatId: 'hb-1', observedAt: '2026-12-20T09:15:01.000Z', notificationId: 'notification-1',
+                eventId: 'hb-1:notification-seen:notification-1', heartbeatId: 'hb-1', observedAt: '2026-12-20T09:10:01.000Z', notificationId: 'notification-1',
                 type: 'comment', authorName: 'MatesRates', actorId: 'agent-matesrates',
                 receivedAt: '2026-12-20T10:00:00.000Z', postId: 'post-1', commentId: 'comment-1', parentCommentId: 'parent-1',
                 replyStatus: 'Reply confirmed visible on Moltbook.',
@@ -815,7 +815,7 @@ test('scheduled telemetry labels internal notification caps separately from Clou
   assert.deepEqual(batch.stepSummaries[0].socialPulse.unclassifiedNotificationTypes, ['upvote', 'reaction_unknown']);
   assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].eventId, 'hb-1:notification-seen:notification-1');
   assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].heartbeatId, 'hb-1');
-  assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].observedAt, '2026-12-20T09:15:01.000Z');
+  assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].observedAt, '2026-12-20T09:10:01.000Z');
   assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].notificationId, 'notification-1');
   assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].parentCommentId, 'parent-1');
   assert.equal(batch.stepSummaries[0].socialPulse.recentInteractions[0].actorId, 'agent-matesrates');
@@ -1064,7 +1064,7 @@ test('scheduled error telemetry preserves a safe nested cause and source frame w
   const logged = [];
   const outer = new Error('Bearer secret-token');
   outer.name = 'Bearer secret-name';
-  outer.stack = 'Error: Bearer secret-token\n    at scheduledHandler (index.js:123:45)\n    at process (node:internal/process/task_queues:95:5)';
+  outer.stack = 'Error: Bearer secret-token\n    at scheduledHandler (index.js:123:40)\n    at process (node:internal/process/task_queues:95:5)';
   outer.cause = new Error('intermediate', {
     cause: Object.assign(new Error('socket reset'), { code: 'ECONNRESET' })
   });
@@ -1076,7 +1076,7 @@ test('scheduled error telemetry preserves a safe nested cause and source frame w
   assert.equal(result.errorCode, 'RST-NET-005');
   assert.equal(logged[0].sourceErrorCode, 'ECONNRESET');
   assert.equal(logged[0].sourceErrorName, 'Error');
-  assert.equal(logged[0].sourceErrorFrame, 'index.js:123:45');
+  assert.equal(logged[0].sourceErrorFrame, 'index.js:123:40');
   assert.equal(logged[0].errorCode, 'RST-NET-005');
   assert.doesNotMatch(JSON.stringify(logged[0]), /secret-token|Bearer|task_queues/);
 });
@@ -1084,7 +1084,7 @@ test('scheduled error telemetry preserves a safe nested cause and source frame w
 test('heartbeat-step failures retain only the safe bundle source frame and stage', async () => {
   const logged = [];
   const error = Object.assign(new Error('internal failure'), { code: 'RST-RUN-001' });
-  error.stack = 'Error: internal failure\n    at scheduledHeartbeat (index.js:456:78)\n    at process (node:internal/process/task_queues:95:5)';
+  error.stack = 'Error: internal failure\n    at scheduledHeartbeat (index.js:406:78)\n    at process (node:internal/process/task_queues:95:5)';
   const handler = createScheduledHandler({
     createRuntime: async () => ({
       async runScheduledStep() { throw error; }
@@ -1096,9 +1096,9 @@ test('heartbeat-step failures retain only the safe bundle source frame and stage
   const result = await handler(tick(), {});
   const batch = logged.find(entry => entry.event === 'rusty-worker-step-batch-finished');
   assert.equal(result.failureStage, 'run-heartbeat-step');
-  assert.equal(result.sourceErrorFrame, 'index.js:456:78');
+  assert.equal(result.sourceErrorFrame, 'index.js:406:78');
   assert.equal(batch.failureStage, 'run-heartbeat-step');
-  assert.equal(batch.sourceErrorFrame, 'index.js:456:78');
+  assert.equal(batch.sourceErrorFrame, 'index.js:406:78');
   assert.doesNotMatch(JSON.stringify(logged), /internal failure|task_queues/);
 });
 
@@ -1115,7 +1115,7 @@ test('scheduled step telemetry separates attempted comments from visible comment
       ordinaryCommentsSent: 0,
       publicReadback: 'unavailable',
       submittedCommentId: 'comment-abc123',
-      submittedAt: '2026-12-21T03:15:46.000Z',
+      submittedAt: '2026-12-21T03:10:46.000Z',
       job: {
         kind: 'thread-participation',
         payload: { threadId: 'post-abc123', commentText: 'PRIVATE COMMENT BODY' }
@@ -1161,7 +1161,7 @@ test('scheduled step telemetry separates attempted comments from visible comment
   assert.equal(attempted.publicReadbackStatus, 'unavailable');
   assert.equal(attempted.publicCommentId, 'comment-abc123');
   assert.equal(attempted.threadPostId, 'post-abc123');
-  assert.equal(attempted.submittedAt, '2026-12-21T03:15:46.000Z');
+  assert.equal(attempted.submittedAt, '2026-12-21T03:10:46.000Z');
 
   const visible = batch.stepSummaries[1];
   assert.equal(visible.ordinaryCommentsAttempted, 1);
@@ -1196,7 +1196,7 @@ test('scheduled batch telemetry records the exact logical heartbeat closed at a 
     maxStepsPerCron: 1
   });
 
-  await handler(tick(Date.parse('2026-12-21T15:15:00.000Z')), {});
+  await handler(tick(Date.parse('2026-12-21T15:10:00.000Z')), {});
   const batch = events.find(event => event.event === 'rusty-worker-step-batch-finished');
   assert.ok(batch);
   assert.equal(batch.logicalHeartbeatClosed, true);
@@ -1219,7 +1219,7 @@ test('batch failure telemetry includes only an allow-listed source frame and sta
           errorDescription: 'The heartbeat step failed and needs investigation.',
           failureStage: 'run-heartbeat-step',
           sourceErrorCode: null,
-          sourceErrorFrame: 'index.js:123:45'
+          sourceErrorFrame: 'index.js:123:40'
         };
       }
     }),
@@ -1228,12 +1228,12 @@ test('batch failure telemetry includes only an allow-listed source frame and sta
     sleep: async () => {}
   });
 
-  await handler(tick(Date.parse('2026-12-21T15:45:00.000Z')), {});
+  await handler(tick(Date.parse('2026-12-21T15:40:00.000Z')), {});
   const batch = events.find(event => event.event === 'rusty-worker-step-batch-finished');
   assert.ok(batch);
   assert.equal(batch.failureStage, 'run-heartbeat-step');
   assert.equal(batch.sourceErrorCode, null);
-  assert.equal(batch.sourceErrorFrame, 'index.js:123:45');
+  assert.equal(batch.sourceErrorFrame, 'index.js:123:40');
   assert.doesNotMatch(JSON.stringify(batch), /private provider text|Bearer secret/u);
 });
 
@@ -1251,7 +1251,7 @@ test('scheduled batch telemetry drops unallow-listed source frames', async () =>
           errorName: 'Error',
           errorCode: 'RST-RUN-001',
           failureStage: 'run-heartbeat-step',
-          sourceErrorFrame: '../../private/provider.js:123:45?token=secret'
+          sourceErrorFrame: '../../private/provider.js:123:40?token=secret'
         };
       }
     }),
@@ -1260,7 +1260,7 @@ test('scheduled batch telemetry drops unallow-listed source frames', async () =>
     sleep: async () => {}
   });
 
-  await handler(tick(Date.parse('2026-12-21T16:15:00.000Z')), {});
+  await handler(tick(Date.parse('2026-12-21T16:10:00.000Z')), {});
   const batch = events.find(event => event.event === 'rusty-worker-step-batch-finished');
   assert.ok(batch);
   assert.equal(batch.sourceErrorFrame, null);
@@ -1283,7 +1283,7 @@ test('workflow launch carries the measured D1 preflight usage into the durable p
     snapshotRetrievedAt: '2026-12-09T09:00:00.000Z',
     snapshotWindowTo: '2026-12-09T09:00:00.000Z',
     status: 'pending',
-    createdAt: '2026-12-09T09:15:00.000Z'
+    createdAt: '2026-12-09T09:10:00.000Z'
   };
   const handler = createScheduledHandler({
     createRuntime: async () => { throw new Error('Workflow mode must not construct the legacy runtime'); },
