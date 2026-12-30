@@ -1019,3 +1019,61 @@ test('research learning record save uses the admitted INSERT and preserves saved
   const rows = await repository.listLearningRecords({ limit: 10 });
   assert.deepEqual(rows, [record]);
 });
+
+
+test('vote decision claim admission rejects unsafe bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  let runCalls = 0;
+  let preparedSql = null;
+  let preparedValues = null;
+  const db = {
+    prepare(sql) {
+      providerPrepareCalls += 1;
+      preparedSql = sql;
+      return {
+        bind(...values) {
+          preparedValues = values;
+          return {
+            async run() {
+              runCalls += 1;
+              return { meta: { changes: 1 } };
+            }
+          };
+        }
+      };
+    }
+  };
+  const repository = createD1ResearchRepository(db, {
+    clock: () => '2026-12-30T15:16:00.000Z'
+  });
+  const valid = {
+    id: 'vote-decision:post-1',
+    kind: 'vote-decision',
+    subjectId: 'post-1',
+    createdAt: '2026-12-30T15:00:00.000Z',
+    direction: 'up',
+    targetType: 'post'
+  };
+
+  await assert.rejects(
+    () => repository.claimVoteDecision({ ...valid, id: 'x'.repeat(161) }),
+    /bindings-not-admitted/u
+  );
+  assert.equal(providerPrepareCalls, 0,
+    'invalid vote-decision IDs must be rejected before provider prepare');
+
+  assert.equal(await repository.claimVoteDecision(valid), true);
+  assert.equal(providerPrepareCalls, 1);
+  assert.equal(runCalls, 1);
+  assert.equal(preparedSql,
+    'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING');
+  assert.deepEqual(preparedValues.slice(0, 6), [
+    valid.id, 'vote-decision', 'moltbook', valid.subjectId,
+    valid.createdAt, '2026-12-30T15:16:00.000Z'
+  ]);
+  const payload = JSON.parse(preparedValues[6]);
+  assert.equal(payload.id, valid.id);
+  assert.equal(payload.status, 'pending');
+  assert.equal(payload.direction, 'up');
+  assert.equal(payload.targetType, 'post');
+});
