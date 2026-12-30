@@ -422,3 +422,7 @@ The initial job-bound patch proposed a new partial candidate index (migration 00
 Migration 0013 and its test are not part of the candidate. Migration 0012 (research/learning ordered indexes) and its 10,000-row SQLite EXPLAIN test have been copied into PR #1611. The D1 repository fixture applies migration 0012. The former supporting PR #1633 remains closed unmerged; there is now one consolidated candidate and one migration file (0012) in it.
 
 The schedule/profile pacing path was also corrected to :10/:40 in `src/domain/profile-comment-pacing.js`; this module controls Profile A/B opportunity counts and the shared 50-action pacing wake, so it must use the same natural slot times as the Worker, Workflow, scheduler, governor and watchdogs. The initial test run exposed the remaining old pacing times and some unrelated test timestamps that were shifted too broadly. Those were corrected selectively. Latest exact-head CI must still pass before these fixes are accepted.
+
+### D1 runtime slot-fixture correction — 2026-12-30T12:21:00Z UTC
+
+The full offline profile found two additional D1 runtime integration fixtures still scheduled at :15/:45. Updated the alternating-profile test to :10/:40 and the first-pass metrics persistence test to the :10 slot. These are fixture-only schedule corrections; no production behaviour changed. The same run verified the watchdog at 66/66 and surfaced the now-addressed heartbeat-engine fixture issues. Exact-head full suite and offline profile must be rerun after this change.
