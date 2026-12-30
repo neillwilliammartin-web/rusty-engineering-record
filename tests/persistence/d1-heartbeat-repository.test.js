@@ -2268,13 +2268,22 @@ test('daily AI usage report separates scheduled posts, comments, notifications a
 });
 
 
-test('joined conversation research-record writes validate bindings before provider prepare', async () => {
+test('joined conversation research-record writes validate bindings and prepare the exact admitted SQL', async () => {
   const { repository, db } = fixture();
   const originalPrepare = db.prepare.bind(db);
   let providerPrepareCalls = 0;
+  let providerSql = null;
+  let providerBindings = null;
   db.prepare = sql => {
     providerPrepareCalls += 1;
-    return originalPrepare(sql);
+    providerSql = sql;
+    const statement = originalPrepare(sql);
+    return {
+      bind(...values) {
+        providerBindings = values;
+        return statement.bind(...values);
+      }
+    };
   };
   const invalid = {
     id: 'conversation:invalid', kind: 'joined-conversation', lane: 'moltbook',
@@ -2288,6 +2297,11 @@ test('joined conversation research-record writes validate bindings before provid
   assert.equal(saved.kind, 'joined-conversation');
   assert.ok(saved.updatedAt);
   assert.equal(providerPrepareCalls, 1);
+  const admittedSql = createD1HeartbeatReservationQueryCatalogue().admit(
+    'heartbeat-research-record-save', providerBindings
+  );
+  assert.equal(providerSql, admittedSql,
+    'the fallback provider must receive the exact SQL string returned by catalogue admission');
 });
 
 
