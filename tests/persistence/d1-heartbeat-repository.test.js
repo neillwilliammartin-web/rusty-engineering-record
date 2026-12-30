@@ -986,6 +986,51 @@ test('job idempotency prevents a second conflicting job', async () => {
   await assert.rejects(repository.saveJob({ ...original, id: 'job-two', reason: 'different' }), /idempotency conflict/);
 });
 
+test('public action intent history admission rejects an invalid MAX+1 limit before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not run for an invalid history limit');
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+
+  assert.throws(
+    () => metered.prepareAdmitted(
+      'heartbeat-public-action-intent-history-read', 'action_intent', 'job-one', 1002
+    ),
+    /d1-query-bindings-not-admitted:heartbeat-public-action-intent-history-read/u
+  );
+  assert.equal(providerPrepareCalls, 0,
+    'an invalid history window must be denied before provider prepare');
+});
+
+
+test('public action intent history uses the deployed parent-attempt index', async () => {
+  const { repository, db } = fixture();
+  const queries = captureQueries(db);
+  const owner = job('indexed-intent-history-job', 'post', 1);
+  await repository.saveJob(owner);
+  await repository.savePublicActionIntent({
+    id: 'indexed-intent-history-action',
+    idempotencyKey: 'indexed-intent-history-key',
+    kind: 'post',
+    sourceId: owner.sourceId,
+    payload: { text: 'bounded intent history' }
+  }, owner.id, 1);
+
+  const query = queries.find(item => item.sql.includes('idx_rusty_runtime_parent'));
+  assert.ok(query, 'the bounded intent-history query must be captured');
+  assert.deepEqual(query.values, ['action_intent', owner.id, 1001]);
+  assert.match(query.sql, /ORDER BY attempt_number ASC LIMIT \?/u);
+  const plan = explainPlan(db.database, query);
+  assert.match(plan, /idx_rusty_runtime_parent/u);
+  assert.doesNotMatch(plan, /USE TEMP B-TREE FOR ORDER BY/u);
+});
+
 test('public action intent history fails closed when the bounded parent window overflows', async () => {
   const { db, repository } = fixture();
   const owner = job('overflow-post-job', 'post', 1);
