@@ -24,3 +24,11 @@ There is a separate project-history/memory indication that :10/:40 was intended 
 Do not merge or deploy this candidate while the schedule sources disagree. Resolve the owner-approved intended schedule in the canonical decision/handover records first. If the approved schedule is :15/:45, restore the candidate Worker schedule, Wrangler config, Workflow payload expectations, release verifiers, tests and poller relationship consistently. If the approved schedule is :10/:40, update the canonical main decision/handover and production release base under an explicit, separately validated schedule-change decision, then revalidate the controlled release workflow against live Cron before promotion. Never silently treat a changed schedule as “unchanged.”
 
 No live Cloudflare schedule read or mutation was performed in this audit. No production Worker/Workflow/Cron action occurred.
+
+## Owner-approved resolution and candidate restoration — 2026-12-30T18:03:31.690Z UTC
+
+The source-of-truth conflict is resolved: retain the existing natural Worker/Workflow schedule at :15/:45 UTC. The separate account-wide D1 Insights poller remains at :10/:40 UTC. No production schedule change is approved or required.
+
+Candidate-only restoration is recorded in `docs/evidence/2026-12-30-natural-worker-schedule-restoration-prechange.md` and `docs/evidence/2026-12-30-natural-worker-schedule-restoration-postchange.md`. The Worker handler, Workflow payload validation, operation-mode timetable, heartbeat profile selection, D1 governor, persisted heartbeat-slot normalisation, profile comment pacing, watchdog filters, Wrangler configs, guarded release checks and schedule-specific fixtures now use :15/:45. The independent poller workflow remains :10/:40.
+
+The earlier statement that the owner-approved schedule was unresolved is superseded by this resolution. Exact-head CI and offline profile validation remain pending. This is candidate-only; no live Cloudflare schedule read/mutation, Worker deployment, Workflow dispatch or poller dispatch was performed.
