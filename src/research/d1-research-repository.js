@@ -28,6 +28,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
     return result.results ?? [];
   };
   const first = (sql, ...values) => db.prepare(sql).bind(...values).first();
+  // Keep the source-ID range on the primary key; do not wrap id in substr().
   async function assertDiscussionCheckpointCandidateWindow(prefix, upperBound) {
     const candidates = await all(`SELECT id FROM rusty_research_records
       WHERE id >= ? AND id < ?
