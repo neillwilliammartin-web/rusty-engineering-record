@@ -3115,6 +3115,23 @@ test('AI Neuron reservations start a fresh UTC-day allowance at midnight and ret
 });
 
 
+test('notification checkpoint catalogue admits only its two fixed singleton record types', () => {
+  const catalogue = createD1HeartbeatReservationQueryCatalogue();
+  const timestamp = '2026-12-07T12:00:00.000Z';
+  assert.doesNotThrow(() => catalogue.admit('heartbeat-notification-page-checkpoint', [
+    'notification_page_cursor', timestamp, timestamp, JSON.stringify({ cursor: 'page-1', updatedAt: timestamp })
+  ]));
+  assert.doesNotThrow(() => catalogue.admit('heartbeat-notification-scan-checkpoint', [
+    'notification_scan_cursor', timestamp, timestamp, JSON.stringify({ postId: null, updatedAt: timestamp })
+  ]));
+  assert.throws(() => catalogue.admit('heartbeat-notification-page-checkpoint', [
+    'notification_scan_cursor', timestamp, timestamp, JSON.stringify({ cursor: 'wrong-lane' })
+  ]), /d1-query-bindings-not-admitted/u);
+  assert.throws(() => catalogue.admit('heartbeat-notification-scan-checkpoint', [
+    'notification_scan_cursor', timestamp, '2026-12-07T12:00:01.000Z', JSON.stringify({ postId: null })
+  ]), /d1-query-bindings-not-admitted/u);
+});
+
 test('notification page and post cursors commit as one durable checkpoint across repository restart', async () => {
   const f = fixture();
   await f.repository.setNotificationPageCursor('page-before');
