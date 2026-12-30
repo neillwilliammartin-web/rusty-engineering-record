@@ -324,3 +324,83 @@ test('D1 governor keeps an unknown settlement fail-closed for later natural slot
     error => error.code === 'd1-governor-state-unknown'
   );
 });
+
+
+test('D1 governor allows a bounded initialization step while preserving the account guard reserve', () => {
+  const decision = evaluateD1StepBudget({
+    reservation: {
+      version: 1,
+      estimatedRowsRead: 1_750_000,
+      estimatedRowsWritten: 10_000
+    },
+    preflightUsage: {
+      status: 'complete',
+      rowsRead: 50,
+      rowsWritten: 2,
+      unknownMetadataCount: 0
+    },
+    usageSnapshot: {
+      status: 'complete',
+      rowsRead: 51_400,
+      rowsWritten: 500,
+      unknownMetadataCount: 0
+    },
+    stepClass: 'initialization'
+  });
+  assert.equal(decision.allowed, true);
+  assert.ok(decision.projectedRowsRead <= decision.safeRowsRead);
+  assert.ok(decision.projectedRowsWritten <= decision.safeRowsWritten);
+});
+
+test('D1 governor blocks a work unit before it can cross the protected account ceiling', () => {
+  const decision = evaluateD1StepBudget({
+    reservation: {
+      version: 1,
+      estimatedRowsRead: 4_300_000,
+      estimatedRowsWritten: 80_000
+    },
+    preflightUsage: {
+      status: 'complete',
+      rowsRead: 100,
+      rowsWritten: 1,
+      unknownMetadataCount: 0
+    },
+    usageSnapshot: {
+      status: 'complete',
+      rowsRead: 100,
+      rowsWritten: 1,
+      unknownMetadataCount: 0
+    },
+    stepClass: 'work-unit'
+  });
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.reason, 'd1-governor-step-read-budget-exhausted');
+});
+
+test('D1 governor fails closed for unknown step classes or incomplete usage metadata', () => {
+  const base = {
+    reservation: {
+      version: 1,
+      estimatedRowsRead: 1000,
+      estimatedRowsWritten: 100
+    },
+    preflightUsage: {
+      status: 'complete',
+      rowsRead: 1,
+      rowsWritten: 1,
+      unknownMetadataCount: 0
+    },
+    usageSnapshot: {
+      status: 'complete',
+      rowsRead: 10,
+      rowsWritten: 2,
+      unknownMetadataCount: 0
+    }
+  };
+  assert.equal(evaluateD1StepBudget({ ...base, stepClass: 'unreviewed' }).reason,
+    'd1-governor-step-class-unknown');
+  assert.equal(evaluateD1StepBudget({
+    ...base,
+    usageSnapshot: { ...base.usageSnapshot, status: 'unknown', unknownMetadataCount: 1 }
+  }).reason, 'd1-governor-usage-unknown');
+});
