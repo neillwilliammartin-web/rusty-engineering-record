@@ -1614,6 +1614,16 @@ test('new usage reservations reject oversized legacy JSON chains before the aggr
   assert.equal(rows.count, 0);
 });
 
+test('daily usage validation bounds legacy chain JSON bytes before parsing', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,'aiVerificationChecks',?,1,NULL,?,'2026-12-07','released',?,?,NULL)`)
+    .run('legacy-oversized-json', JSON.stringify(['x'.repeat(600)]), 'legacy-job', at, at);
+  await assert.rejects(f.repository.getBudgetSnapshots(at), /usage-reservation-chain-size-exceeded/);
+});
+
 test('open and due job selectors fail closed before filtering an oversized candidate set', async () => {
   const f = fixture();
   const at = '2026-12-07T12:00:00.000Z';
