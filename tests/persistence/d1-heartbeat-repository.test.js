@@ -2550,6 +2550,7 @@ test('stale recovery batches action-intent lookups for more than 100 running job
     'unresolved public intents must remain protected after batched lookup');
 });
 
+// Keep the query-plan check beside the overflow regressions: the limit is only useful when the partial indexes drive the candidate windows.
 test('stale recovery candidate windows use the existing pending partial indexes', async () => {
   const f = fixture();
   const captured = {};
