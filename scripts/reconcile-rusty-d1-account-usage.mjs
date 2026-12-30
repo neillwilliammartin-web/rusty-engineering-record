@@ -6,6 +6,7 @@ export const D1_SNAPSHOT_RECORD_TYPE = 'd1_account_usage_snapshot';
 export const D1_SNAPSHOT_RECORD_ID = 'latest';
 export const D1_POLLER_ROWS_READ_RESERVE = 100;
 export const D1_POLLER_ROWS_WRITTEN_RESERVE = 5;
+export const D1_INSIGHTS_REPORTING_LAG_MS = 5 * 60_000;
 
 function count(value, label) {
   if (!Number.isSafeInteger(value) || value < 0) throw new Error('Invalid D1 usage ' + label + '.');
@@ -81,7 +82,12 @@ export async function reconcileD1AccountUsage(env = process.env, now = new Date(
   }
   const dayUtc = now.toISOString().slice(0, 10);
   const since = dayUtc + 'T00:00:00.000Z';
-  const until = now.toISOString();
+  // Insights data trails completed batches. Exclude the most recent five
+  // minutes rather than treating the requested end time as a live counter.
+  const until = new Date(now.getTime() - D1_INSIGHTS_REPORTING_LAG_MS).toISOString();
+  if (Date.parse(until) <= Date.parse(since)) {
+    throw new Error('The first account-wide D1 snapshot must run after the five-minute reporting lag has elapsed.');
+  }
   const root = 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(accountId);
   const usageUrl = root + '/d1/insights/databases?' + new URLSearchParams({
     order_by: 'rows_read', since, until, limit: '1000'
