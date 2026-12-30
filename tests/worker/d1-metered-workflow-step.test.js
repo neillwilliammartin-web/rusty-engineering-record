@@ -165,7 +165,7 @@ test('durable D1 step wrapper supports both Cloudflare step.do call signatures',
 
 test('durable D1 step wrapper forwards RPC methods without calling bind', async () => {
   const sleeps = [];
-  const rpcSleep = new Proxy(async (...args) => { sleeps.push(args); }, {
+  const rpcMethod = implementation => new Proxy(implementation, {
     get(target, property, receiver) {
       if (property === 'bind') {
         throw new Error('RPC receiver does not implement the method "bind".');
@@ -173,13 +173,9 @@ test('durable D1 step wrapper forwards RPC methods without calling bind', async 
       return Reflect.get(target, property, receiver);
     }
   });
-  const step = {
-    async do(...args) {
-      const callback = args.at(-1);
-      return callback();
-    },
-    sleep: rpcSleep
-  };
+  const rpcDo = rpcMethod(async (...args) => args.at(-1)());
+  const rpcSleep = rpcMethod(async (...args) => { sleeps.push(args); });
+  const step = { do: rpcDo, sleep: rpcSleep };
   const stepMeter = createD1UsageMeter();
   const heartbeatMeter = createD1UsageMeter();
   const wrapped = createD1MeteredWorkflowStep(step, stepMeter, heartbeatMeter);
