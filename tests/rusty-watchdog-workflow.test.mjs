@@ -16,7 +16,7 @@ test('live Cron analytics and public activity readback use independent, durable 
   assert.doesNotMatch(publicWorkflow, /- cron: '(?:20|50) \* \* \* \*'/u);
   assert.doesNotMatch(publicWorkflow, /carry-forward-public-state:/u);
   assert.match(publicWorkflow, /collect-public-activity:\s*\n\s+if:.*github\.event\.schedule == '0,30 \* \* \* \*'/su);
-  assert.match(publicWorkflow, /reconcile-d1-account-usage:\s*\n\s+if:.*github\.event\.name == 'workflow_dispatch'/su);
+  assert.match(publicWorkflow, /reconcile-d1-account-usage:\s*\n\s+if:.*github\.event_name == 'workflow_dispatch'/su);
   assert.match(publicWorkflow, /ref: rusty-production-release-20261211/u);
   assert.match(publicWorkflow, /node rusty-release\/scripts\/reconcile-rusty-d1-account-usage\.mjs/u);
   assert.match(publicWorkflow, /CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN/u);
