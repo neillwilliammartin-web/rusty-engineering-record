@@ -3300,17 +3300,12 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       response_format: { type: 'json_object' },
       chat_template_kwargs: { enable_thinking: false }
     });
-    // Use both free providers for the two independent first-pass parses.
-    // A correction pass switches to the other provider for that same parse,
-    // so a valid-but-wrong-shaped first interpretation gets a genuinely
-    // independent model rather than the same model repeating itself.
+    // Gemma and GLM provide the two independent first-pass parses.
+    // A bounded correction re-reads the same parse with targeted feedback
+    // using its originally assigned provider. Switching providers can make
+    // both final interpretations come from the same model (A: Gemma -> GLM
+    // while B is already GLM), defeating the independent cross-check.
     const parseB = pass % 2 === 0;
-    const correctionPass = repairAttempt > 0 || pass >= 3;
-    // Keep the original provider assigned to each independent parse when
-    // retrying/correcting it. Switching providers here can make both final
-    // interpretations come from the same model (A: Gemma -> GLM while B: GLM).
-    // A/B must remain independent; correction changes the prompt, not the
-    // provider identity.
     let activeModel = providerModel || (parseB ? fallbackModel : model);
     const alternateModel = activeModel === model ? fallbackModel : model;
     let usedFallback = fallbackAttempted;
@@ -3319,9 +3314,9 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       r = await ai.run(activeModel, solverInput(activeModel));
     } catch (error) {
       const failureCode = String(error?.code ?? error?.message ?? '');
-      // Provider/network failures may use one separately-accounted fallback.
-      // Never spend a second reservation when the actual problem is our own
-      // daily budget or quota lock.
+      // An alternate-provider fallback is available only when explicitly
+      // enabled. Production disables this nested path so the handler owns the
+      // bounded retry budget. Never retry a daily budget or quota lock.
       if (firstPassOnly || !allowProviderFallback || usedFallback ||
           /budget|quota|reservation/iu.test(failureCode)) throw error;
       activeModel = alternateModel;
@@ -3386,9 +3381,10 @@ export function createWorkersAiChallengeSolver(ai, { model = DEFAULT_CHALLENGE_S
       !hasUsableOperator || !hasUsableConfidence || !hasGroundedEvidence;
     if (!firstPassOnly && allowProviderFallback && !usedFallback &&
         (modelReturnedError || parsedIncomplete || ['length', 'max_tokens', 'max_output_tokens'].includes(finishReason))) {
-      // Truncated JSON, malformed operands, missing confidence or ungrounded
-      // evidence get one independent, separately-accounted fallback parse.
-      // Well-formed but semantically ambiguous challenges remain fail-closed.
+      // When enabled, malformed or incomplete output gets one alternate-
+      // provider fallback. Production leaves this off and uses the handler's
+      // single bounded correction path instead. Semantically ambiguous
+      // challenges remain fail-closed.
       const fallbackSolver = createWorkersAiChallengeSolver(ai, {
         model, fallbackModel, providerModel: alternateModel, fallbackAttempted: true,
         firstPassOnly, allowProviderFallback
