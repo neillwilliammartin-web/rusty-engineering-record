@@ -102,6 +102,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
   const community = createD1CommunityActionBudgetRepository(db);
   const maxDailyUsageReservationAttempts = 1000;
+  const maxUsageReservationChainDepth = 3;
   async function reserveDailyUsageReservationSlot(dayUtc, timestamp) {
     if (typeof db.batch !== 'function') throw new TypeError('D1 batch is required for the usage reservation counter');
     const initialise = db.prepare(`INSERT OR IGNORE INTO rusty_runtime_records
@@ -113,14 +114,14 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         ) THEN (
           SELECT COUNT(*) FROM (
             SELECT id FROM rusty_usage_reservations INDEXED BY idx_rusty_usage_day_status
-            WHERE day_utc=? LIMIT 1001
+            WHERE day_utc=? LIMIT ${maxDailyUsageReservationAttempts + 1}
           )
         ) ELSE 0 END,
         json_object('dayUtc',?))`).bind(dayUtc,timestamp,timestamp,dayUtc,dayUtc,dayUtc);
     const increment = db.prepare(`UPDATE rusty_runtime_records
       SET amount=amount+1,updated_at=?
       WHERE record_type='usage_reservation_daily_count' AND record_id=?
-        AND amount>=0 AND amount=CAST(amount AS INTEGER) AND amount<1000`)
+        AND amount>=0 AND amount=CAST(amount AS INTEGER) AND amount<${maxDailyUsageReservationAttempts}`)
       .bind(timestamp,dayUtc);
     const results = await db.batch([initialise,increment]);
     const changes = results?.[1]?.meta?.changes ?? results?.[1]?.changes ?? 0;
@@ -2178,7 +2179,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // All daily JSON-ledger aggregates expand at most three chain entries
       // per reservation. Refuse a deeper future hierarchy rather than silently
       // multiplying the bounded daily candidate set.
-      if (chain.length > 3) throw new Error('usage-reservation-chain-depth-exceeded');
+      if (chain.length > maxUsageReservationChainDepth) throw new Error('usage-reservation-chain-depth-exceeded');
       if (!(await reserveDailyUsageReservationSlot(day,timestamp))) {
         return {ok:false,reason:'daily-usage-reservation-attempt-limit'};
       }
