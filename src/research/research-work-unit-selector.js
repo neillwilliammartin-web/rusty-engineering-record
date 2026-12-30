@@ -147,7 +147,8 @@ export function selectNextResearchWorkUnit({
   }
   if (!Array.isArray(conversations) || !Array.isArray(candidates) ||
       !Array.isArray(discoverySources) || !Array.isArray(completedWorkUnitKeys) ||
-      !Array.isArray(recentCommunityHistory) || typeof conversationScanPending !== 'boolean' || !Number.isInteger(freshThreadReadsRemaining) ||
+      !Array.isArray(recentCommunityHistory) || typeof conversationScanPending !== 'boolean' ||
+      typeof candidateScanPending !== 'boolean' || !Number.isInteger(freshThreadReadsRemaining) ||
       freshThreadReadsRemaining < 0 || freshThreadReadsRemaining > 3) {
     throw new TypeError('research work-unit inventory and completed keys must be arrays');
   }
