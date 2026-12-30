@@ -4993,7 +4993,9 @@ test('operation-mode compare-and-set write rejects invalid bindings before provi
     () => metered.prepareAdmitted('heartbeat-operation-mode-versioned-update-write', '[]', at, 1),
     () => metered.prepareAdmitted('heartbeat-operation-mode-versioned-update-write', payload, 'not-a-time', 1),
     () => metered.prepareAdmitted('heartbeat-operation-mode-versioned-update-write', payload, at, -1),
-    () => metered.prepareAdmitted('heartbeat-operation-mode-versioned-update-write', payload, at, 1.5)
+    () => metered.prepareAdmitted('heartbeat-operation-mode-versioned-update-write', payload, at, 1.5),
+    () => metered.prepareAdmitted('heartbeat-operation-mode-versioned-update-write',
+      JSON.stringify({ mode: 'offline', version: 3 }), at, 1)
   ]) {
     assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
   }
