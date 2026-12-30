@@ -400,6 +400,51 @@ test('standalone discussion checkpoint cleanup uses admitted statements in fixed
     'malformed delete bindings must be rejected before provider prepare');
 });
 
+test('research task claim uses admitted bindings before provider prepare', async () => {
+  const prepared = [];
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          prepared.push({ sql, values });
+          return { async run() { return { meta: { changes: 1 } }; } };
+        }
+      };
+    }
+  };
+  const repository = createD1ResearchRepository(db, {
+    clock: () => '2026-12-30T16:45:00.000Z'
+  });
+  const invalid = {
+    id: 'task-admission', kind: 'research-task', status: 'in_progress',
+    claimedAt: '2026-12-30T16:45:00.000Z',
+    claimExpiresAt: '2026-12-30T16:50:00.000Z'
+  };
+  await assert.rejects(
+    () => repository.claimResearchRecord(
+      'task-admission', '2026-12-30T16:40:00.000Z', invalid
+    ),
+    /bindings-not-admitted/u
+  );
+  assert.equal(prepared.length, 0,
+    'invalid claim payload must be rejected before provider prepare');
+
+  const valid = {
+    ...invalid, claimToken: 'claim-admission'
+  };
+  const claimed = await repository.claimResearchRecord(
+    'task-admission', '2026-12-30T16:40:00.000Z', valid
+  );
+  assert.equal(claimed.status, 'in_progress');
+  assert.equal(prepared.length, 1);
+  assert.equal(prepared[0].sql,
+    "UPDATE rusty_research_records SET updated_at = ?, payload_json = ? WHERE id = ? AND updated_at = ? AND kind = ? AND (json_extract(payload_json, '$.status') = 'queued' OR (json_extract(payload_json, '$.status') = 'in_progress' AND json_extract(payload_json, '$.claimExpiresAt') <= ?))");
+  assert.deepEqual(prepared[0].values.slice(2), [
+    'task-admission', '2026-12-30T16:40:00.000Z',
+    'research-task', '2026-12-30T16:45:00.000Z'
+  ]);
+});
+
 test('discussion checkpoint cleanup uses a bounded primary-key prefix range', async () => {
   const db = createD1();
   const at = '2026-12-30T05:00:00.000Z';
