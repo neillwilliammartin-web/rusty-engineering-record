@@ -523,3 +523,9 @@ Candidate-only test corrections:
 - Updated the meter expectation to three operations, reflecting the additional pre-admission indexed MAX+1 guard.
 
 The same run passed the independent Cron watchdog, offline CPU profile, and first-pass writing regression. The source CI test failures were fixture drift, not a production runtime failure. Await exact-head source CI after these corrections. No live Cloudflare request, production D1 operation, Worker deployment, migration, heartbeat, or Moltbook public action was performed.
+
+### Community reservation admission overflow precheck and test alignment — 2026-12-30T12:42:36Z UTC
+
+Added an indexed MAX+1 check before the community reservation conditional aggregate: four follow candidates and 51 ordinary-comment candidates are read at most; the repository fails closed above the enforced 3/50 daily caps. The snapshot reader uses the same two bounded bucket windows. The 1,001-row usage sentinel and three-entry chain bound remain in place before shared JSON expansion.
+
+The first CI pass caught test harness drift from the new precheck: the metered fake D1 had not reported metadata for the additional indexed lookup, and a SQLite query-plan fixture still supplied six bind values to the new two-parameter snapshot CTE. The planner and bind fixtures were already corrected in the branch; added the missing fake-D1 meter response so the extra bounded precheck is counted as a measured query with zero rows read. No production operation was performed.
