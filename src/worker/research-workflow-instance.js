@@ -7,15 +7,25 @@ import {
   safeErrorSourceFrameFromError
 } from '../application/heartbeat-reporting.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
-import { createD1UsageMeter, createMeteredD1Database } from '../persistence/d1-usage-meter.js';
+import {
+  createD1QueryCatalogue,
+  createD1UsageMeter,
+  createMeteredD1Database
+} from '../persistence/d1-usage-meter.js';
 import {
   D1_DAILY_GOVERNOR_LIMITS,
   D1DailyGovernorError,
   createD1DailyGovernor,
+  createD1DailyGovernorQueryCatalogueEntries,
   d1GovernorSlotIndex,
   d1StepClassForName,
   evaluateD1StepBudget
 } from '../persistence/d1-daily-governor.js';
+const createMeteredD1GovernorDatabase = (db, meter) =>
+  createMeteredD1Database(db, meter, {
+    queryCatalogue: createD1QueryCatalogue(createD1DailyGovernorQueryCatalogueEntries())
+  });
+
 import { createD1MeteredWorkflowStep } from './d1-metered-workflow-step.js';
 import { mergeWorkflowPublicActionHeartbeatState } from '../domain/workflow-heartbeat-state.js';
 import {
@@ -2287,7 +2297,7 @@ async function settleD1GovernorReservation({ step, env, reservation, usageSnapsh
     'rusty-d1-governor-settle-v1',
     getHeartbeatWorkflowStepOptions(),
     async () => {
-      const meteredDb = createMeteredD1Database(env.DB, stepMeter);
+      const meteredDb = createMeteredD1GovernorDatabase(env.DB, stepMeter);
       return createD1DailyGovernor(meteredDb).settleHeartbeat({
         reservation,
         usageSnapshot,
@@ -2321,9 +2331,7 @@ export async function runResearchWorkflowInstance(input = {}) {
             'Rusty cannot refresh account-wide D1 usage before this Workflow step.'
           );
         }
-        const latestSnapshot = await createD1DailyGovernor(
-          createMeteredD1Database(input.env.DB, stepMeter)
-        ).readLatestSnapshot({ reservation: payload.preflightD1Reservation });
+        const latestSnapshot = await createD1DailyGovernor(createMeteredD1GovernorDatabase(input.env.DB, stepMeter)).readLatestSnapshot({ reservation: payload.preflightD1Reservation });
         const aggregateUsage = aggregateMeter.snapshot();
         const guardUsage = stepMeter.snapshot();
         const usageSnapshot = {
