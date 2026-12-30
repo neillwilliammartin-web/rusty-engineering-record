@@ -50,7 +50,7 @@ test('next wake stays on the owning profile schedule across midnight', () => {
 
 test('saved work cannot be submitted by the other profile', () => {
   assert.deepEqual(getProfileCommentPacingHold({
-    now: '2026-12-25T09:45:00Z', actionProfile: 'a', currentWorkProfile: 'b', sharedCommitted: 4
+    now: '2026-12-25T09:40:00Z', actionProfile: 'a', currentWorkProfile: 'b', sharedCommitted: 4
   }), { reason: 'comment-profile-mismatch', nextAttemptAt: '2026-12-25T10:10:00.000Z' });
 });
 
