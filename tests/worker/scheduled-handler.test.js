@@ -1260,7 +1260,7 @@ test('scheduled batch telemetry drops unallow-listed source frames', async () =>
     sleep: async () => {}
   });
 
-  await handler(tick(Date.parse('2026-12-21T16:10:00.000Z')), {});
+  await handler(tick(Date.parse('2026-12-21T16:15:00.000Z')), {});
   const batch = events.find(event => event.event === 'rusty-worker-step-batch-finished');
   assert.ok(batch);
   assert.equal(batch.sourceErrorFrame, null);
