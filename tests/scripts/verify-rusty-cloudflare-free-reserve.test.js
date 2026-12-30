@@ -3067,7 +3067,8 @@ test('reconciles a natural Workflow completion between aggregate inventory and d
     queued: 0, running: 0, waiting: 0
   });
   assert.equal(persistentInventoryCalls, 3);
-  assert.equal(persistentInstanceCalls, 3);
+  assert.equal(persistentInstanceCalls, 4,
+    'the current-day natural list is refreshed after the three status-filtered lists');
   assert.equal(activeStatusCalls, 3);
   assert.deepEqual(persistentDelays, [1_000, 1_000]);
 
@@ -3095,6 +3096,86 @@ test('reconciles a natural Workflow completion between aggregate inventory and d
     now: new Date(until),
     workflowActivatedOn: '2026-12-20T02:30:00.000Z'
   }), /status-filtered active Workflow instances do not match/u);
+});
+
+test('re-reads the natural current-day list after status lists when a Cron starts between GET snapshots', async () => {
+  const analytics = graphqlResponse({
+    workflowCpuRequestsPerGroup: 45,
+    workflowCpuEventType: 'worker_rpc'
+  });
+  let scheduledQueryIndex = 0;
+  let instanceCalls = 0;
+  const runningInventory = activeRustyWorkflow({
+    instances: {
+      queued: 0, running: 1, paused: 0, waiting: 0, errored: 0,
+      complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+    }
+  });
+  const runningInstance = completeInstance(2, '2026-12-22T00:45:00.000Z', { status: 'running' });
+  const fetchImpl = async (url, options) => {
+    const urlText = String(url);
+    if (urlText.endsWith('/graphql')) {
+      const request = JSON.parse(options.body);
+      if (request.query.includes('workersInvocationsScheduled')) {
+        const allGroups = analytics.data.viewer.accounts[0].workersInvocationsScheduled;
+        const groups = allGroups.slice(scheduledQueryIndex * 48, (scheduledQueryIndex + 1) * 48);
+        scheduledQueryIndex += 1;
+        return new Response(JSON.stringify({
+          errors: null,
+          data: { viewer: { accounts: [{ workersInvocationsScheduled: groups }] } }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify(analytics), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    if (urlText.endsWith('/settings')) {
+      return new Response(JSON.stringify(workerSettingsResponse()), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    if (urlText.endsWith('/workflows?per_page=100')) {
+      return new Response(JSON.stringify(runningInventory), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    if (urlText.includes('/instances?per_page=100&status=')) {
+      const status = new URL(urlText).searchParams.get('status');
+      const result = status === 'running' ? [runningInstance] : [];
+      return new Response(JSON.stringify({
+        success: true, result, result_info: { count: result.length, total_count: result.length }
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (urlText.includes('/instances?')) {
+      instanceCalls += 1;
+      // The natural Cron starts after the third current-day snapshot but before
+      // the final read. The status-filtered running list sees it first.
+      const instances = instanceCalls <= 3
+        ? [completeInstance(1)]
+        : [completeInstance(1), runningInstance];
+      return new Response(JSON.stringify(workflowInstancesResponse(instances)), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    throw new Error('Unexpected read-only Cloudflare request: ' + urlText);
+  };
+
+  const result = await runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl,
+    now: new Date(until),
+    workflowActivatedOn: '2026-12-20T02:30:00.000Z',
+    sleep: async () => {}
+  });
+  assert.equal(instanceCalls, 4);
+  assert.equal(result.workflowActiveCountReconciliation.source,
+    'complete-status-filtered-instance-lists-after-current-day-refresh');
+  assert.deepEqual(result.workflowActiveCountReconciliation.verifiedCounts, {
+    queued: 0, running: 1, waiting: 0
+  });
+  assert.equal(result.accountWideWorkflowInstancesToday, 2);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 98);
 });
 
 test('does not make requests when required credentials are missing', async () => {
