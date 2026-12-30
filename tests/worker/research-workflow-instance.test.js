@@ -14,6 +14,8 @@ import {
   workflowHeartbeatReportStatus
 } from '../../src/worker/research-workflow-instance.js';
 import { advanceHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
+import { createD1UsageMeter } from '../../src/persistence/d1-usage-meter.js';
+import { createMeteredD1GovernorDatabase } from '../../src/worker/research-workflow-instance.js';
 
 const scheduledAt = '2026-12-21T20:45:00.000Z';
 const heartbeatId = 'rusty-online-20261221204500000';
@@ -3995,6 +3997,34 @@ test('Workflow instance carries measured D1 usage across durable step replay wit
   assert.equal(runtime.calls.length, callsAfterFirst);
 });
 
+
+
+test('Workflow governor metered wrapper rejects altered SQL before provider prepare', () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; }
+      };
+    }
+  };
+  const db = createMeteredD1GovernorDatabase(provider, createD1UsageMeter());
+  const exactSql = 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1';
+  const alteredSql = 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 2';
+
+  assert.throws(
+    () => db.prepare(alteredSql).bind('d1_account_usage_snapshot', 'latest'),
+    /d1-sql-not-admitted/u
+  );
+  assert.equal(providerPrepareCalls, 0,
+    'altered Workflow governor SQL must be rejected before provider prepare');
+
+  db.prepare(exactSql).bind('d1_account_usage_snapshot', 'latest');
+  assert.equal(providerPrepareCalls, 1,
+    'the exact daily-governor SQL with valid bindings should prepare once');
+});
 
 test('required D1 governor reservation is validated before Workflow runtime construction', async () => {
   let runtimeFactoryCalls = 0;
