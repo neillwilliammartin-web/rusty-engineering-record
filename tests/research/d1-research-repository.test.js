@@ -1072,6 +1072,52 @@ test('research record create-if-absent admission rejects unsafe bindings before 
   assert.equal(providerRunCalls, 1);
 });
 
+test('research record upsert admission rejects unsafe bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  let providerRunCalls = 0;
+  const sql = 'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, lane=excluded.lane, subject_id=excluded.subject_id, updated_at=excluded.updated_at, payload_json=excluded.payload_json';
+  const db = {
+    prepare(statement) {
+      providerPrepareCalls += 1;
+      assert.equal(statement, sql);
+      return { bind() { return { async run() { providerRunCalls += 1; return { meta: { changes: 1 } }; } }; } };
+    }
+  };
+  const metered = createMeteredD1Database(
+    db, createD1UsageMeter(),
+    { queryCatalogue: createD1QueryCatalogue(createD1ResearchQueryCatalogueEntries()) }
+  );
+  const createdAt = '2026-12-30T14:00:00.000Z';
+  const updatedAt = '2026-12-30T15:00:00.000Z';
+  const payload = JSON.stringify({
+    id: 'research:one', kind: 'research-note', lane: 'owner_other',
+    subjectId: null, createdAt, updatedAt
+  });
+  const invalid = [
+    ['bad\\u0000id', 'research-note', 'owner_other', null, createdAt, updatedAt, payload],
+    ['research:one', 'bad\\u0000kind', 'owner_other', null, createdAt, updatedAt, payload],
+    ['research:one', 'research-note', 'bad\\u0000lane', null, createdAt, updatedAt, payload],
+    ['research:one', 'research-note', 'owner_other', 'bad\\u0000subject', createdAt, updatedAt, payload],
+    ['research:one', 'research-note', 'owner_other', null, 'not-a-date', updatedAt, payload],
+    ['research:one', 'research-note', 'owner_other', null, createdAt, updatedAt, '{'],
+    ['research:one', 'research-note', 'owner_other', null, createdAt, updatedAt,
+      JSON.stringify({ id: 'different', kind: 'research-note', createdAt, updatedAt })]
+  ];
+  for (const values of invalid) {
+    assert.throws(
+      () => metered.prepareAdmitted('research-record-upsert', ...values),
+      /bindings-not-admitted/u
+    );
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid research-record upserts must be rejected before provider prepare');
+  await metered.prepareAdmitted('research-record-upsert',
+    'research:one', 'research-note', 'owner_other', null, createdAt, updatedAt, payload
+  ).run();
+  assert.equal(providerPrepareCalls, 1);
+  assert.equal(providerRunCalls, 1);
+});
+
 test('research record create-if-absent uses the admitted INSERT and preserves conflict semantics', async () => {
   const db = createD1();
   const clock = () => '2026-12-30T15:00:00.000Z';
