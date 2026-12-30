@@ -29,3 +29,24 @@ The enforced daily limits constrain active reservation amounts (3 follows and 50
 ## Safety
 
 No code, migration, production database, Worker, scheduled workflow or public Moltbook activity was changed during this review.
+
+
+## Source-level refinement and candidate fix — 2026-12-30T05:33:11Z UTC
+
+A closer proof shows the active community set does have a hard maximum once released rows are excluded:
+
+- `validateCommunityActionReservation()` sets `amount: 1` and derives the daily cap from `COMMUNITY_ACTION_LIMITS`.
+- The table CHECK also enforces `amount = 1`.
+- The only production insert path is the atomic `reserveCommunityAction()` INSERT ... SELECT, which admits only when the active `pending/uncertain/settled` sum plus one is within the daily cap.
+- The limits are 3 follows and 50 ordinary comments per UTC day.
+
+Therefore the active-only partial index plus explicit active-status predicates is a stronger and simpler bound than an arbitrary 2,001-row sentinel for this community table. It limits the daily aggregate to at most 53 active rows. This correction supersedes item 3 above for the community reservation table only.
+
+Worker-candidate changes:
+- `getCommunityActionBudgetSnapshot()` now filters to settled/pending/uncertain.
+- `getSharedCommentReplyBudgetSnapshot()` now filters community rows to the same active statuses.
+- The in-memory fixture mirrors migration 0013 and tests released-versus-pending values plus EXPLAIN use of the active-only index for both query shapes.
+
+Schema change is in separate draft PR #1633, migration 0013. It is not applied to production. The separate shared AI/comment usage aggregation over `rusty_usage_reservations` + `json_each(chain_json)` remains unbounded and is still a release blocker.
+
+No live D1 query, migration, Cloudflare action, Worker deployment, synthetic heartbeat, Workflow trigger or Moltbook action was performed.
