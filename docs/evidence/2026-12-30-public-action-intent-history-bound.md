@@ -15,3 +15,14 @@ Bound this specific parent-history read to 1,001 rows (the 1,000 permitted attem
 ## Expected safety effect
 
 The SQL result and returned candidate set are bounded at 1,001 rows. The overflow path preserves all existing records and refuses a new intent; it does not delete, release, or rewrite any reservation or public-action history.
+
+
+## Post-change evidence — 2026-12-30T05:27:50Z UTC
+
+- Updated `savePublicActionIntent()` to request at most 1,001 parent intent rows and reject with `public-action-intent-history-overflow` when the extra sentinel is present.
+- Added an offline regression that seeds 1,001 parent rows, calls the save path, expects the overflow rejection, and confirms the row count remains 1,001.
+- Source commit: `1cb2c9e068419efd93b79663976f8f21f8a0ac5c`.
+- Regression commit: `7a0e907c862e940bfbc8f7a2d91d0349cb7f6ce8`.
+- Validation status at this audit point: source and test changes are committed; CI has not yet been checked.
+- This is a bounded local fix only. PR #1611 remains draft and not deploy-ready; all other blockers remain open.
+- No live Cloudflare/D1 call, production migration, Worker deployment, synthetic heartbeat, Workflow trigger or Moltbook action was performed.
