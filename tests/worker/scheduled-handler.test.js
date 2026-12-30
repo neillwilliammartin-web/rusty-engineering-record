@@ -750,7 +750,7 @@ test('scheduled telemetry labels internal notification caps separately from Clou
                 type: 'comment', authorName: 'MatesRates', actorId: 'agent-matesrates',
                 receivedAt: '2026-12-20T10:00:00.000Z', postId: 'post-1', commentId: 'comment-1', parentCommentId: 'parent-1',
                 replyStatus: 'Reply confirmed visible on Moltbook.',
-                content: 'Hello Bearer supersecret123 api_key=topsecret password:foo secret=bar and moltbook_12345678901234567890'
+                content: 'Hello Bearer supersecret123 api_key=topsecret password:foo secret=bar and moltbook_12345678901234067890'
               }, {
                 eventId: 'hb-1:retired:notification-2', notificationId: 'notification-2',
                 type: 'new follower', authorName: 'NewAgent', actorId: 'agent-new-agent',
@@ -985,7 +985,7 @@ test('a completed-with-holds heartbeat is marked finished without being called a
           status: 'completed-with-holds',
           heartbeatStatus: 'completed-with-holds',
           heartbeatReport: { status: 'completed-with-holds' },
-          logicalHeartbeatId: 'rusty-online-20261220174500000',
+          logicalHeartbeatId: 'rusty-online-20261220174000000',
           publicWrites: 0
         };
       }
@@ -1000,7 +1000,7 @@ test('a completed-with-holds heartbeat is marked finished without being called a
   const batch = logs.find(entry => entry.event === 'rusty-worker-step-batch-finished');
   assert.equal(batch.finished, true);
   assert.equal(batch.status, 'completed-with-holds');
-  assert.equal(batch.heartbeatId, 'rusty-online-20261220174500000');
+  assert.equal(batch.heartbeatId, 'rusty-online-20261220174000000');
   assert.equal(result.heartbeatId, batch.heartbeatId);
   assert.ok(Number.isSafeInteger(batch.observabilityEventTimestampMs));
   assert.equal(result.observabilityEventTimestampMs, batch.observabilityEventTimestampMs);
