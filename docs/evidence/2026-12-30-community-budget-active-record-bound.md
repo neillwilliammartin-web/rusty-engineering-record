@@ -1,0 +1,31 @@
+# Community budget active-record scan bound
+
+**Recorded:** 2026-12-30T05:31:09Z UTC  
+**Candidate:** PR #1611, source review at `c95ae1668bcbdcb1ab317226b959a7ff90bc4c4d`  
+**Decision:** Keep this query family as a release blocker until an active-only index and a hard candidate bound are available.
+
+## Evidence read
+
+- `src/research/d1-community-action-budget.js`: `getCommunityActionBudgetSnapshot()`, reservation admission and reconciliation.
+- `src/domain/community-action-budget.js`: daily limits are 3 follows and 50 ordinary comments.
+- `migrations/0002_community_action_budgets.sql`: index `idx_rusty_community_budget_day_bucket_status(day_utc,bucket,status)`.
+- `migrations/0008_remaining_heartbeat_read_paths.sql`: partial index for pending/uncertain community reservations, used by stale recovery.
+
+## Finding
+
+The daily snapshot query filters only `day_utc` and groups all rows by bucket. It calculates settled, pending and uncertain totals, but released rows are still visited. The ordinary-comment shared-usage aggregate also expands `rusty_usage_reservations.chain_json` through `json_each` for every matching day row. The admission INSERT repeats both aggregate checks, so this work can occur more than once per reservation attempt.
+
+The enforced daily limits constrain active reservation amounts (3 follows and 50 ordinary comments), but do not cap released historical rows. The current community index includes all statuses and is not an active-only partial index. The stale-recovery pending/uncertain partial index cannot support the settled-row snapshot aggregation.
+
+## Required fix before release
+
+1. Add a migration with an active-status partial index for `day_utc,bucket,status` covering `pending`, `uncertain` and `settled`.
+2. Change snapshot predicates to those active statuses, so released rows are excluded.
+3. Add an explicit `MAX+1` candidate sentinel and fail closed on overflow; do not truncate totals.
+4. Prove with SQLite EXPLAIN that the aggregate uses the active partial index and add fixtures with a large released history plus a small active set.
+5. Bound the `json_each(chain_json)` shared-usage scan independently; a parent-table index and result aggregate alone do not prove the JSON expansion is bounded.
+6. Keep the migration separate from the Worker PR because the guarded release workflow rejects migration changes bundled with a Worker release.
+
+## Safety
+
+No code, migration, production database, Worker, scheduled workflow or public Moltbook activity was changed during this review.
