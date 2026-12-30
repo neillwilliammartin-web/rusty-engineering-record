@@ -60,6 +60,13 @@ const NOTIFICATION_EXPIRY_RECORD_SQL = `UPDATE rusty_runtime_records
         AND json_extract(payload_json,'$.expiredAt') IS NULL
         AND json_extract(payload_json,'$.retiredAt') IS NULL`;
 
+const HEARTBEAT_RUNTIME_RECORD_INSERT_SQL = `INSERT INTO rusty_runtime_records
+       (record_type,record_id,idempotency_key,parent_id,secondary_key,tertiary_key,attempt_number,
+        state,priority,scheduled_at,next_attempt_at,day_utc,bucket,amount,created_at,updated_at,payload_json)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(record_type,record_id) DO NOTHING`;
+const HEARTBEAT_RUNTIME_RECORD_REPLACE_SQL = `UPDATE rusty_runtime_records SET idempotency_key=?,parent_id=?,secondary_key=?,tertiary_key=?,
+       attempt_number=?,state=?,priority=?,scheduled_at=?,next_attempt_at=?,day_utc=?,bucket=?,amount=?,
+       updated_at=?,payload_json=? WHERE record_type=? AND record_id=?`;
 const HEARTBEAT_RUNTIME_RECORD_BY_TYPE_ID_READ_SQL = 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1';
 const HEARTBEAT_RUNTIME_RECORD_BY_TYPE_IDEMPOTENCY_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
       INDEXED BY idx_rusty_runtime_idempotency WHERE record_type=? AND idempotency_key=?
@@ -406,6 +413,30 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
       validateBindings: values => values.length === 2 && validTimestamp(values[0]) && validRuntimeRecordId(values[1]) },
     { id: 'heartbeat-runtime-record-by-type-id-read', sql: HEARTBEAT_RUNTIME_RECORD_BY_TYPE_ID_READ_SQL,
       validateBindings: values => values.length === 2 && RUNTIME_RECORD_TYPES.has(values[0]) && validRuntimeRecordId(values[1]) },
+    { id: 'heartbeat-runtime-record-insert', sql: HEARTBEAT_RUNTIME_RECORD_INSERT_SQL,
+      validateBindings: values => values.length === 17 && RUNTIME_RECORD_TYPES.has(values[0]) &&
+        validRuntimeRecordId(values[1]) && nullableString(values[2]) && nullableString(values[3]) &&
+        nullableString(values[4]) && nullableString(values[5]) &&
+        (values[6] === null || Number.isSafeInteger(values[6]) && values[6] >= 0) &&
+        nullableString(values[7]) && nullableNumber(values[8]) &&
+        (values[9] === null || validTimestamp(values[9])) &&
+        (values[10] === null || validTimestamp(values[10])) &&
+        (values[11] === null || validUtcDay(values[11])) &&
+        nullableString(values[12]) &&
+        (values[13] === null || Number.isFinite(values[13]) && values[13] >= 0) &&
+        validTimestamp(values[14]) && validTimestamp(values[15]) && validCheckpointPayload(values[16]) },
+    { id: 'heartbeat-runtime-record-replace', sql: HEARTBEAT_RUNTIME_RECORD_REPLACE_SQL,
+      validateBindings: values => values.length === 16 && nullableString(values[0]) &&
+        nullableString(values[1]) && nullableString(values[2]) && nullableString(values[3]) &&
+        (values[4] === null || Number.isSafeInteger(values[4]) && values[4] >= 0) &&
+        nullableString(values[5]) && nullableNumber(values[6]) &&
+        (values[7] === null || validTimestamp(values[7])) &&
+        (values[8] === null || validTimestamp(values[8])) &&
+        (values[9] === null || validUtcDay(values[9])) &&
+        nullableString(values[10]) &&
+        (values[11] === null || Number.isFinite(values[11]) && values[11] >= 0) &&
+        validTimestamp(values[12]) && validCheckpointPayload(values[13]) &&
+        RUNTIME_RECORD_TYPES.has(values[14]) && validRuntimeRecordId(values[15]) },
     { id: 'heartbeat-research-record-save', sql: HEARTBEAT_RESEARCH_RECORD_SAVE_SQL,
       validateBindings: values => values.length === 7 &&
         typeof values[0] === 'string' && values[0].length > 0 &&
@@ -726,11 +757,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   }
   async function insert(type, id, payload, columns = {}) {
     const createdAt = columns.createdAt ?? now();
-    const result = await run(
-      `INSERT INTO rusty_runtime_records
-       (record_type,record_id,idempotency_key,parent_id,secondary_key,tertiary_key,attempt_number,
-        state,priority,scheduled_at,next_attempt_at,day_utc,bucket,amount,created_at,updated_at,payload_json)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(record_type,record_id) DO NOTHING`,
+    const result = await runAdmitted(
+      'heartbeat-runtime-record-insert',
       type,id,columns.idempotencyKey??null,columns.parentId??null,columns.secondaryKey??null,
       columns.tertiaryKey??null,columns.attemptNumber??null,columns.state??null,columns.priority??null,
       columns.scheduledAt??null,columns.nextAttemptAt??null,columns.dayUtc??null,columns.bucket??null,
@@ -739,10 +767,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     return result.meta?.changes ?? result.changes ?? 0;
   }
   async function replace(type, id, payload, columns = {}) {
-    const result = await run(
-      `UPDATE rusty_runtime_records SET idempotency_key=?,parent_id=?,secondary_key=?,tertiary_key=?,
-       attempt_number=?,state=?,priority=?,scheduled_at=?,next_attempt_at=?,day_utc=?,bucket=?,amount=?,
-       updated_at=?,payload_json=? WHERE record_type=? AND record_id=?`,
+    const result = await runAdmitted(
+      'heartbeat-runtime-record-replace',
       columns.idempotencyKey??null,columns.parentId??null,columns.secondaryKey??null,columns.tertiaryKey??null,
       columns.attemptNumber??null,columns.state??null,columns.priority??null,columns.scheduledAt??null,
       columns.nextAttemptAt??null,columns.dayUtc??null,columns.bucket??null,columns.amount??null,
