@@ -2266,6 +2266,45 @@ test('runtime record point lookups validate bindings before provider prepare', a
 });
 
 
+test('job candidate sentinel is admitted before provider prepare with its fixed MAX+1 bound', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      throw new Error('provider prepare must not run for an invalid candidate limit');
+    }
+  };
+  const catalogue = createD1HeartbeatReservationQueryCatalogue();
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: catalogue
+  });
+
+  assert.throws(
+    () => metered.prepareAdmitted('heartbeat-job-candidate-window-read', 5002),
+    /d1-query-bindings-not-admitted:heartbeat-job-candidate-window-read/u
+  );
+  assert.equal(providerPrepareCalls, 0,
+    'an invalid job candidate window must be denied before provider prepare');
+
+  const { repository, db } = fixture();
+  const originalPrepare = db.prepare.bind(db);
+  const prepared = [];
+  db.prepare = sql => {
+    const statement = originalPrepare(sql);
+    return {
+      bind(...values) {
+        prepared.push({ sql, values: [...values] });
+        return statement.bind(...values);
+      }
+    };
+  };
+
+  await repository.listOpenJobs(10);
+  assert.equal(prepared[0].sql,
+    "SELECT record_id FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_jobs_priority_due WHERE record_type='job' LIMIT ?");
+  assert.deepEqual(prepared[0].values, [5001]);
+});
+
 test('runtime record type lists use one admitted indexed query with a bounded limit', async () => {
   const { repository, db } = fixture();
   const originalPrepare = db.prepare.bind(db);
