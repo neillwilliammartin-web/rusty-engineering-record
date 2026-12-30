@@ -85,7 +85,7 @@ test('live V1 release keeps free Cloudflare monitoring enabled on every future d
 test('live V1 release keeps the deployed twice-hourly online schedule', () => {
   assert.equal(liveConfig.name, 'rusty-moltbook-live');
   assert.equal(liveConfig.main, 'src/worker/workflow/index.js');
-  assert.deepEqual(liveConfig.triggers.crons, ['10,40 * * * *']);
+  assert.deepEqual(liveConfig.triggers.crons, ['15,45 * * * *']);
   assert.deepEqual(liveConfig.workflows, [{
     name: 'rusty-research-workflow',
     binding: 'RUSTY_RESEARCH_WORKFLOW',
