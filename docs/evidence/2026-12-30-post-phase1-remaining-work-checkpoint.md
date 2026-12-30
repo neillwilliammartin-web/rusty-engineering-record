@@ -105,3 +105,13 @@ Do not add extra inbox polling, D1/KV reads, Workers AI calls, public actions, D
 4. Complete Social Pulse evidence-contract and report tests without adding production reads.
 5. Prepare bounded watchdog schedule changes behind an explicit disabled-by-default opt-in; do not activate live reads as part of ordinary CI.
 6. Run all exact-head CI, offline regressions, reproducible build and release checks on this one candidate before any merge/deploy decision.
+
+## 2026-12-30T00:51:17Z UTC — latest release and D1 source inventory
+
+The latest production release is commit `e636d003f3150a20d87ce43f9a6ab65af2207f00`, Worker version `b03da82c-47c4-4219-b75d-0446c703272a` at 100% traffic, Workflow version `c6e6a3b4-ea06-4dcc-aa00-b38bab486e53`, with Cron unchanged. It includes the Workflow RPC forwarding repair and status-filtered Workflow inventory reconciliation.
+
+The owner clarification in issue #679 at 00:40 UTC supersedes older badge-required wording: exact rendered public visibility to the owner is publication success; a green Verified badge is not required for PASS or daily capacity. Challenge reliability remains a separate metric. Exact item/thread identity and one-shot submission remain mandatory.
+
+The repository-only D1 source/config audit is in `docs/evidence/2026-12-30-account-d1-source-consumer-inventory.md`. It found the production live/stage configs bind only the primary DB and the second DB appears only in a permanently disabled isolated-runtime config; the active offline harness has no resource bindings. All repository production D1 query paths route through Phase 1 metering. External Cloudflare account consumers remain unverified, so Phase 2 cannot yet claim account-wide coverage.
+
+No live Cloudflare D1 inventory or current-day D1 Insights read was made. No D1 SQL, D1/KV write, migration, Worker/Workflow mutation, synthetic heartbeat, public action or observer schedule was triggered.
