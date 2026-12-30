@@ -143,6 +143,36 @@ test('conversation cursor restarts when any tracked history record mutates durin
   assert.deepEqual(finished, { status: 'complete', conversation: null });
 });
 
+test('non-conversation history mutations do not restart the joined-conversation cursor', async () => {
+  const db = createD1();
+  const now = '2026-12-21T22:00:00.000Z';
+  const createdAt = '2026-12-21T20:00:00.000Z';
+  const id = 'conversation:stable';
+  const payload = {
+    id, threadId: 'thread-stable', status: 'active', followUpCount: 0,
+    joinedAt: createdAt, createdAt, nextCheckAt: createdAt
+  };
+  await db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`).bind(
+      id, 'joined-conversation', 'moltbook', id, createdAt, createdAt, JSON.stringify(payload)
+    ).run();
+  const repository = createD1ResearchRepository(db);
+  const first = await repository.scanJoinedConversationWorkUnit({ now });
+  assert.equal(first.status, 'complete');
+  await db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`).bind(
+      'discussion-candidate:unrelated', 'discussion-candidate', 'moltbook',
+      'discussion-candidate:unrelated', createdAt, createdAt,
+      JSON.stringify({ id: 'discussion-candidate:unrelated', status: 'discovered' })
+    ).run();
+  const second = await repository.scanJoinedConversationWorkUnit({ now });
+  assert.equal(second.status, 'complete',
+    'candidate-history generations do not invalidate the conversation-only scan');
+  assert.equal(second.conversation.id, id);
+});
+
 test('completed conversation cursor restarts when a scheduled follow-up reaches its due time', async () => {
   const db = createD1();
   const createdAt = '2026-12-21T20:00:00.000Z';

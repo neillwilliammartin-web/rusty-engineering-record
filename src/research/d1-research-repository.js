@@ -1148,6 +1148,7 @@ export function createD1ResearchRepository(db, {
         };
       };
       const futureConversationDueAt = (record, evaluationAt) => {
+        if (record.status === 'closed' || record.status === 'muted') return null;
         const count = typeof record.followUpCount === 'number' && Number.isInteger(record.followUpCount)
           ? record.followUpCount : 0;
         const nextCheckMs = Date.parse(record.nextCheckAt ?? '');
