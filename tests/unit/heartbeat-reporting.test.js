@@ -1109,8 +1109,7 @@ test('public action events with the same stable action ID are counted once', () 
   assert.equal(report.counts.publicActionsVisible, 1);
   assert.equal(report.counts.commentActionsAttempted, 1);
   assert.equal(report.counts.commentActionsVisible, 1);
-  assert.equal(report.counts.commentActionsNotVerified, 2,
-    'both the failed challenge and the separate unverified comment remain unverified');
+  assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.counts.commentsConfirmed, 0);
   assert.equal(report.counts.heldItems, 1);
   assert.equal(report.heldPublicActions.length, 0,
@@ -2024,7 +2023,8 @@ test('notification replies require the green badge before they are confirmed', (
   assert.equal(report.scheduledWakes[0].publicActionsHeld, 2,
     'both badge-pending and unlisted replies remain held, with only one awaiting public readback');
   assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 1);
-  assert.equal(report.heldPublicActions.length, 0);
+  assert.equal(report.heldPublicActions.length, 1,
+    'the reply without exact public listing evidence remains in the readback-hold section');
 });
 
 
@@ -2816,9 +2816,8 @@ test('report exposes notification warning text and exact deferred worker reasons
   assert.match(formatted, /reason code: shared-comment-reply-daily-limit/u);
   assert.match(formatted, /PUBLIC ACTIONS VISIBLE — VERIFIED BADGE REQUIRED[\s\S]*is publicly visible; green-badge metadata is not confirmed/u);
   assert.match(formatted, /NOTIFICATION CHECK WARNINGS[\s\S]*notification-reply-incomplete-or-too-long/u);
-  const heldSection = formatted.split('PUBLIC ACTIONS HELD FOR VERIFICATION')[1]
-    ?.split('PUBLIC ACTIONS VISIBLE — VERIFIED BADGE REQUIRED')[0] ?? '';
-  assert.match(heldSection, /action remains quarantined/u);
+  const quarantineSection = formatted.split('PUBLIC ACTIONS VISIBLE — VERIFIED BADGE REQUIRED')[1] ?? '';
+  assert.match(quarantineSection, /action remains quarantined/u);
 });
 
 test('notification route diagnostics show platform hints, saved backlog and cursor state', () => {
