@@ -36,3 +36,6 @@ This is a source/config correction inside the draft PR only. No production Cron 
 - Candidate test commit: `e27d2523f58015eafe3c6da01a4b90148cf8f4df`.
 - The separate account-wide poller remains on :10/:40; no poller or production schedule was changed.
 - Exact-head CI rerun is pending. No live Worker Cron or Cloudflare configuration was modified.
+
+
+Final fixture sweep — 2026-12-30T05:39:08Z UTC: one remaining `tick()` fixture at :10 was found after the first pass and corrected to :15. Test commit: `c6399bcdebbec5a75469810f75030df9e33c06ad`. Timestamp strings representing unrelated event data were intentionally left unchanged.
