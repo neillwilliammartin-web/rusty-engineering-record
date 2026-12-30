@@ -2388,7 +2388,7 @@ test('job candidate sentinel is admitted before provider prepare with its fixed 
   };
 
   await repository.listOpenJobs(10);
-  assert.equal(prepared[0].sql.replace(/\\s+/gu, ' ').trim(),
+  assert.equal(prepared[0].sql.replace(/\s+/gu, ' ').trim(),
     "SELECT record_id FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_jobs_priority_due WHERE record_type='job' LIMIT ?");
   assert.deepEqual(prepared[0].values, [5001]);
 });
