@@ -3,7 +3,7 @@ name: Rusty account-wide D1 usage reconciliation
 on:
   workflow_dispatch:
   schedule:
-    - cron: '5,20,35,50 * * * *'
+    - cron: '0,30 * * * *'
 
 permissions:
   contents: read
