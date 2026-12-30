@@ -1,3 +1,16 @@
+## 2026-12-30T13:10:55.623Z UTC — D1 SQL execution paths inventoried; no raw binding bypass found in reviewed standard paths
+
+**Recorded at:** 2026-12-30T13:10:55.623Z UTC  
+**PR #1611 branch head:** `e9c4ef0288cc8b7a04f6e131847a6e582f20d57e`  
+**Evidence:** `docs/evidence/2026-12-30-d1-sql-entrypoint-inventory.md` (PR branch; read-back verified).
+
+- Inspected 15 D1/persistence/research/Worker modules from the exact PR branch tree. In the standard scheduled Worker path, preflight wraps the DB and shares the same meter with runtime construction; `createD1HeartbeatRuntime` wraps the raw binding before repository use. Durable Workflow steps also construct metered wrappers. No separate unwrapped `env.DB` execution path was found in this inspected set.
+- This narrows the issue: **metering coverage is present in the inspected standard paths, but there is still no universal pre-execution admission guard.** The wrapper executes D1 operations before collecting metadata; unknown SQL/metadata cannot be rejected before work begins.
+- Next offline task: inventory exact SQL shapes and finite variants; classify point lookups versus range scans; prove candidate bounds/index semantics; then design fail-closed execution admission with deny-before-underlying-call tests for all methods and mixed batches. LIMIT alone is not a scan proof.
+- No runtime code/schema change or live production operation was made in this inventory.
+
+---
+
 ## 2026-12-30T13:10:16.381Z UTC — PR #1611 exact-head CI complete; D1 admission guard still open
 
 **Recorded at:** 2026-12-30T13:10:16.381Z UTC  
