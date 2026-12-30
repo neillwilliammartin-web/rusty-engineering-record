@@ -312,7 +312,8 @@ function graphqlResponse({
   workflowCpuRequestsPerGroup = 1,
   workflowCpuEventType = 'cron',
   workflowCpuStatus = 'success',
-  workflowCpuErrors = 0
+  workflowCpuErrors = 0,
+  stepCpuMs = 1
 } = {}) {
   let firstSlot = Date.parse(cpuStart);
   while (firstSlot < Date.parse(cpuStart) ||
@@ -326,7 +327,8 @@ function graphqlResponse({
     activationTimestamp: workflowCpuStart,
     // Active Workflow fixtures need exact, unsampled STEP_SUCCESS rows by
     // default. Tests for absent/partial/sampled evidence pass explicit events.
-    includePerStepCpu: workflowCpuRequestsPerGroup === 45 && workflowCpuEventType === 'worker_rpc'
+    includePerStepCpu: workflowCpuRequestsPerGroup === 45 && workflowCpuEventType === 'worker_rpc',
+    stepCpuMs
   });
   return {
     errors: null,
