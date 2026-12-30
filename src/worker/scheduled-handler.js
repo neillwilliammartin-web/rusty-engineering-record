@@ -2,7 +2,7 @@ import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
 import { ERROR_CODE_CATALOGUE, safeErrorSourceCodeFromError, safeErrorSourceFrameFromError } from '../application/error-catalogue.js';
 import { createD1UsageMeter } from '../persistence/d1-usage-meter.js';
 
-export const OFFICIAL_CRON = '10,40 * * * *';
+export const OFFICIAL_CRON = '15,45 * * * *';
 
 const DEFAULT_MAX_STEPS_PER_CRON = 2;
 const DEFAULT_PUBLIC_WRITE_GAP_MS = 21_000;
@@ -252,8 +252,8 @@ function createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Us
   if (controller?.cron !== OFFICIAL_CRON) throw new TypeError('Workflow launcher Cron does not match the approved natural schedule');
   const scheduledDate = new Date(scheduledTime);
   const minute = scheduledDate.getUTCMinutes();
-  if (!Number.isFinite(scheduledDate.getTime()) || ![10, 40].includes(minute)) {
-    throw new TypeError('Workflow launcher time is outside the approved natural :10/:40 slots');
+  if (!Number.isFinite(scheduledDate.getTime()) || ![15, 45].includes(minute)) {
+    throw new TypeError('Workflow launcher time is outside the approved natural :15/:45 slots');
   }
   // Cloudflare can deliver a scheduled event several seconds after the
   // nominal Cron minute. Keep the deterministic logical slot, not delivery
@@ -263,7 +263,7 @@ function createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Us
   return Object.freeze({
     heartbeatId,
     scheduledAt,
-    workProfile: minute === 10 ? 'a' : 'b',
+    workProfile: minute === 15 ? 'a' : 'b',
     ...(preflightD1Usage && typeof preflightD1Usage === 'object'
       ? { preflightD1Usage } : {}),
     ...(preflightD1Reservation && typeof preflightD1Reservation === 'object'
