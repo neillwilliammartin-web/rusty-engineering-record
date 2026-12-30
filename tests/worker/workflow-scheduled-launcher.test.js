@@ -43,7 +43,7 @@ test('Workflow-required Cron path starts the Workflow without a second PostHog r
     };
     const result = await app.scheduled({
       cron: OFFICIAL_CRON,
-      scheduledTime: Date.parse('2026-12-23T17:10:00.000Z')
+      scheduledTime: Date.parse('2026-12-23T17:15:00.000Z')
     }, env, { waitUntil(promise) { pending.push(promise); } });
 
     assert.equal(result.action, 'workflow-started');
@@ -84,7 +84,7 @@ test('Workflow-required Cron path exercises the production-default D1 preflight 
     RUSTY_RESEARCH_WORKFLOW: {
       async create({ id, params }) {
         order.push('workflow-create');
-        assert.equal(id, 'rusty-online-20261223091000000');
+        assert.equal(id, 'rusty-online-20261223091500000');
         assert.equal(params.workProfile, 'a');
         return { id };
       },
@@ -94,7 +94,7 @@ test('Workflow-required Cron path exercises the production-default D1 preflight 
 
   const result = await app.scheduled({
     cron: OFFICIAL_CRON,
-    scheduledTime: Date.parse('2026-12-23T09:10:46.000Z')
+    scheduledTime: Date.parse('2026-12-23T09:15:46.000Z')
   }, env);
 
   assert.equal(result.action, 'workflow-started');
