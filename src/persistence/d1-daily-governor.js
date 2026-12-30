@@ -498,8 +498,25 @@ function resultChanges(result) {
   return Number.isSafeInteger(value) ? value : 0;
 }
 
-export function createD1DailyGovernor(db) {
-  if (!db || typeof db.prepare !== 'function') throw new TypeError('D1 database binding is required');
+export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
+  if (!db || (typeof db.prepare !== 'function' && typeof db.prepareAdmitted !== 'function')) {
+    throw new TypeError('D1 database binding is required');
+  }
+  const catalogue = queryCatalogue ?? {
+    admit(id, values) {
+      const entry = createD1DailyGovernorQueryCatalogueEntries().find(item => item.id === id);
+      if (!entry) throw new Error('d1-query-not-admitted:' + String(id));
+      if (!Array.isArray(values) || entry.validateBindings(values) !== true) {
+        throw new Error('d1-query-bindings-not-admitted:' + id);
+      }
+      return entry.sql;
+    }
+  };
+  function prepareAdmitted(queryId, ...values) {
+    if (typeof db.prepareAdmitted === 'function') return db.prepareAdmitted(queryId, ...values);
+    const sql = catalogue.admit(queryId, values);
+    return db.prepare(sql).bind(...values);
+  }
 
   async function readRecords(dayUtc, nextDayUtc = null) {
     const result = await prepareAdmitted(
