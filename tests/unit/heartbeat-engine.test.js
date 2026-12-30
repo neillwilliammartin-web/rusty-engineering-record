@@ -4121,7 +4121,7 @@ test('technical empty AI post response is persisted and deferred without editori
   assert.equal(Object.hasOwn(records[0], 'text'), false);
 });
 test('research runs once for a new logical heartbeat after a queued action, using its scheduled-slot profile', async () => {
-  const now = '2026-12-11T03:45:00.000Z';
+  const now = '2026-12-11T03:15:00.000Z';
   const h = createHarness({ now, visibleIds: ['profiled-post'] });
   const profiles = [];
   h.ports.research = { async runCycle(input) { profiles.push(input.workProfile); return { discussionsFound: 0 }; } };
