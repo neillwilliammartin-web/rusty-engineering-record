@@ -966,8 +966,12 @@ function validResearchCandidateScanCursorStateJson(value) {
       validResearchTimestamp(state.freshnessCutoff) &&
       (state.upperCreatedAt === null || validResearchTimestamp(state.upperCreatedAt)) &&
       (state.upperId === null || (typeof state.upperId === 'string' && state.upperId.length > 0 && state.upperId.length <= 160)) &&
+      ((state.upperCreatedAt === null) === (state.upperId === null)) &&
       (state.afterCreatedAt === null || validResearchTimestamp(state.afterCreatedAt)) &&
       (state.afterId === null || (typeof state.afterId === 'string' && state.afterId.length > 0 && state.afterId.length <= 160)) &&
+      ((state.afterCreatedAt === null) === (state.afterId === null)) &&
+      Array.isArray(state.completedCandidateKeys) &&
+      state.completedCandidateKeys.every(key => typeof key === 'string' && key.startsWith('discussion-candidate:')) &&
       validCompletedWorkUnitKeysJson(JSON.stringify(state.completedCandidateKeys)) &&
       Array.isArray(state.recentCommunityHistory) && state.recentCommunityHistory.length <= 10 &&
       state.recentCommunityHistory.every(item => typeof item === 'string' && item.length > 0 && item.length <= 80) &&
@@ -1713,7 +1717,7 @@ export function createD1ResearchRepository(db, {
           RESEARCH_CANDIDATE_SCAN_CURSOR_ID, 'discussion-candidate-profile-b',
           '{}', nowIso, nowIso
         ).run();
-        const cursor = await readCursor();
+        let cursor = await readCursor();
         if (!cursor || cursor.scan_type !== 'discussion-candidate-profile-b' ||
             !Number.isSafeInteger(Number(cursor.version)) || Number(cursor.version) < 0) {
           throw new Error('research-candidate-scan-cursor-state-invalid');
@@ -1769,9 +1773,9 @@ export function createD1ResearchRepository(db, {
             if (!saved) return await resetForMutation(state, claimedVersion, claimToken);
             return { status: 'complete', candidate: null };
           }
-          const saved = await release('scanning', state);
-          if (!saved) return { status: 'busy', candidate: null };
-          return { status: 'pending', candidate: null };
+          // Process the first page in this invocation. The page checkpoint or
+          // completion update below makes the new scan boundary durable.
+          cursor = { ...cursor, status: 'scanning' };
         }
 
         if (cursor.status === 'complete') {
