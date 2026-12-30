@@ -387,10 +387,10 @@ jobs:
                 .scheduledCpuPostActivationSampleCount > 0 and
                 .scheduledCpuTargetMet == true
               ' <<< "$reserve_report" >/dev/null || {
-                echo "::error::Measured current-version Cron CPU did not satisfy the strict below-11-ms p95 and maximum gates."
+                echo "::error::Measured current-version Cron CPU did not satisfy the strict below-10-ms p95 and maximum gates."
                 exit 1
               }
-              echo "Measured current-version Cron CPU p95 and maximum are strictly below 11 ms. Workflow per-step CPU evidence status: $workflow_step_cpu_evidence_status."
+              echo "Measured current-version Cron CPU p95 and maximum are strictly below 10 ms. Workflow per-step CPU evidence status: $workflow_step_cpu_evidence_status."
               ;;
             *)
               echo "::error::Unknown current-version CPU evidence status '$scheduled_cpu_evidence_status'; refusing promotion."
