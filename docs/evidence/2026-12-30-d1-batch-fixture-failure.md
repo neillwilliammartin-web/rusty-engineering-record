@@ -47,3 +47,12 @@ Corrective action: remove only the duplicate trailing declarations, retain the s
 ## Wrapper separator correction and duplicate-method cleanup — 2026-12-30T05:46:44Z
 
 A branch comparison found a concurrent correction commit `85f5aa665e1ca874bd325f0e0a3b71345ff079ea` that added the missing commas between the wrapper `prepare()` and `batch()` methods. This fixed the syntax error. The earlier patch had also inserted a second, identical `batch()` method at the start of each wrapper while the original bottom-of-object forwarder was already present. The next cleanup removes only the redundant leading copies and retains the single bottom-of-object transactional forwarder in all six wrappers.
+
+
+## Final fixture shape — 2026-12-30T05:47:01Z
+
+- Removed the six redundant leading batch declarations.
+- Each failure-injection wrapper now retains exactly one bottom-of-object `async batch(statements) { return baseDb.batch(statements); }` forwarder, after its `prepare()` method.
+- The comma separator correction remains in place. The final diff only removes duplicate method declarations; it does not change the transaction implementation or failure hooks.
+- Candidate commit: `8b3d4d3775a826b8df180ea2282a343c1e2702ff`.
+- Exact-head CI is pending; no passing result is claimed yet.
