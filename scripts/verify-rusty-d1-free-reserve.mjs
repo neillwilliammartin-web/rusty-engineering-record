@@ -404,6 +404,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
   }),
 
   // Exact 29 Dec 2026 D1 daily-read-limit incidents below were independently read back from Cloudflare.
+  // This evidence file is a guarded-release trigger input; its edits still require all release gates.
   // Keep each record identity-specific; never replace this evidence with a broad error-message exception.
   Object.freeze({
     id: 'rusty-online-20261229044500000',
