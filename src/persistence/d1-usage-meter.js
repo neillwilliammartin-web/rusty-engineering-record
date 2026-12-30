@@ -194,6 +194,28 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
       const statement = db.prepare(sql).bind(...values);
       return wrapStatement(statement, { alreadyBound: true });
     },
+    async batchAdmitted(specifications) {
+      if (!queryCatalogue || typeof queryCatalogue.admit !== 'function') {
+        throw new Error('d1-query-catalogue-unavailable');
+      }
+      if (!Array.isArray(specifications) || specifications.length === 0) {
+        throw new TypeError('D1 admitted batch requires a non-empty statement list');
+      }
+      // Validate every member before preparing even the first provider statement.
+      const admitted = specifications.map(specification => {
+        if (!specification || typeof specification.queryId !== 'string' ||
+            !Array.isArray(specification.values)) {
+          throw new Error('d1-batch-member-not-admitted');
+        }
+        return {
+          sql: queryCatalogue.admit(specification.queryId, specification.values),
+          values: specification.values
+        };
+      });
+      const statements = admitted.map(({ sql, values }) =>
+        wrapStatement(db.prepare(sql).bind(...values), { alreadyBound: true }));
+      return metered.batch(statements);
+    },
     async batch(statements) {
       if (typeof db.batch !== 'function') {
         throw new TypeError('D1 database batch() is unavailable');
