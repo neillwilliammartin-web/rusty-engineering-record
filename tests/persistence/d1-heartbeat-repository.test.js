@@ -2324,7 +2324,7 @@ test('usage reservation key reads reject unsafe IDs and action bindings before p
   });
 
   const rejected = [
-    () => metered.prepareAdmitted('heartbeat-usage-reservation-by-id-read', 'bad\\u0000id'),
+    () => metered.prepareAdmitted('heartbeat-usage-reservation-by-id-read', 'bad\u0000id'),
     () => metered.prepareAdmitted('heartbeat-usage-reservation-for-action-read', ''),
     () => metered.prepareAdmitted(
       'heartbeat-pending-usage-reservation-for-action-read',
