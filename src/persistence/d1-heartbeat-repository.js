@@ -76,6 +76,88 @@ const HEARTBEAT_RUNTIME_RECORDS_BY_TYPE_LIST_SQL = `SELECT payload_json FROM rus
 const HEARTBEAT_JOB_CANDIDATE_WINDOW_SQL = `SELECT record_id FROM rusty_runtime_records
       INDEXED BY idx_rusty_runtime_jobs_priority_due
       WHERE record_type='job' LIMIT ?`;
+const HEARTBEAT_STALE_RUNNING_JOBS_READ_SQL = `SELECT record_id,payload_json FROM rusty_runtime_records
+         WHERE record_type='job' AND state='running' ORDER BY created_at ASC,record_id ASC LIMIT 2000`;
+const HEARTBEAT_STALE_USAGE_RESERVATION_CANDIDATES_READ_SQL = `WITH reservation_candidates AS (
+           SELECT id,bucket,estimate,actual,job_id,day_utc,status,created_at,updated_at
+           FROM rusty_usage_reservations
+           WHERE status IN ('pending','unknown')
+           ORDER BY created_at ASC,id ASC LIMIT 2001
+         )
+         SELECT reservation.id,reservation.bucket,reservation.estimate,reservation.actual,
+                reservation.job_id,reservation.day_utc,reservation.status,
+                reservation.created_at,reservation.updated_at,
+                owner.created_at AS owner_created_at,owner.updated_at AS owner_updated_at,
+                owner.state AS owner_state
+         FROM reservation_candidates AS reservation
+         LEFT JOIN rusty_runtime_records AS owner
+           ON owner.record_type='job' AND owner.record_id=reservation.job_id
+         ORDER BY reservation.created_at ASC,reservation.id ASC`;
+const HEARTBEAT_STALE_COMMUNITY_RESERVATION_CANDIDATES_READ_SQL = `WITH community_candidates AS (
+           SELECT idempotency_key,day_utc,bucket,action_type,status,created_at,updated_at
+           FROM rusty_community_action_reservations
+           WHERE status IN ('pending','uncertain')
+           ORDER BY created_at ASC,idempotency_key ASC LIMIT 2001
+         )
+         SELECT r.idempotency_key,r.day_utc,r.bucket,r.action_type,r.status,r.created_at,r.updated_at,
+                j.record_id AS owner_job_id,j.state AS owner_job_state,
+                j.created_at AS owner_created_at,j.updated_at AS owner_updated_at
+         FROM community_candidates AS r
+         LEFT JOIN rusty_runtime_records j
+           ON j.record_type='job'
+          AND instr(r.idempotency_key, ':community:') > 0
+          AND j.idempotency_key = substr(
+            r.idempotency_key, 1, instr(r.idempotency_key, ':community:') - 1
+          )
+         ORDER BY r.created_at ASC,r.idempotency_key ASC`;
+const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH action_owners(record_id) AS (
+           SELECT value FROM json_each(?)
+           UNION
+           SELECT record_id FROM (
+             SELECT job.record_id FROM rusty_runtime_records AS job
+             JOIN rusty_runtime_records AS intent
+               ON intent.record_type='action_intent' AND intent.parent_id=job.record_id
+             WHERE job.record_type='job' AND job.state IN ('queued','deferred')
+               AND intent.created_at>=?
+             ORDER BY intent.created_at ASC,intent.record_id ASC LIMIT 2000
+           )
+           UNION
+           SELECT value FROM json_each(?)
+           UNION
+           SELECT value FROM json_each(?)
+           UNION
+           SELECT job.record_id FROM (
+             SELECT record_id,created_at,updated_at
+             FROM rusty_runtime_records
+             WHERE record_type='job' AND state IN ('held','completed','failed')
+               AND updated_at>=?
+             ORDER BY created_at DESC,record_id DESC
+             LIMIT 2000
+           ) AS job
+           -- This owner set is capped at 2,000 terminal jobs. Keep it as the
+           -- outer loop so each job probes the parent index instead of scanning
+           -- the entire historical action_intent index.
+           CROSS JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_parent
+             ON intent.record_type='action_intent' AND intent.parent_id=job.record_id
+           JOIN rusty_runtime_records AS outcome
+             ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+           WHERE json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+             AND COALESCE(json_extract(outcome.payload_json,'$.publicReadbackEvidence.staleRecoveryReadback'),0) != 1
+         )
+         SELECT intent.record_id,intent.parent_id,intent.payload_json,
+                owner.state AS owner_state,outcome.payload_json AS outcome_payload_json
+         -- The owner CTE is the bounded side of this join. Force owner-first
+         -- iteration and use the existing (record_type,parent_id,attempt_number)
+         -- index; scanning all historical intents here burns the daily D1 reserve.
+         FROM action_owners
+         CROSS JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_parent
+         LEFT JOIN rusty_runtime_records AS owner
+           ON owner.record_type='job' AND owner.record_id=intent.parent_id
+         LEFT JOIN rusty_runtime_records AS outcome
+           ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+         WHERE intent.record_type='action_intent'
+           AND action_owners.record_id=intent.parent_id
+         ORDER BY intent.created_at ASC,intent.record_id ASC`;
 const HEARTBEAT_PUBLIC_ACTION_INTENT_HISTORY_SQL = `SELECT payload_json FROM rusty_runtime_records
       INDEXED BY idx_rusty_runtime_parent
       WHERE record_type=? AND parent_id=? ORDER BY attempt_number ASC LIMIT ?`;
@@ -107,6 +189,13 @@ const RUNTIME_RECORD_TYPES = new Set([
   'heartbeat_report', 'ai_quota_lock', 'operation_mode'
 ]);
 const validRuntimeRecordId = value => typeof value === 'string' && value.length > 0 && value.length <= 512 && !/[\u0000-\u001f]/u.test(value);
+const validRuntimeRecordIdArrayJson = value => {
+  if (typeof value !== 'string' || value.length > 1_100_000) return false;
+  try {
+    const ids = JSON.parse(value);
+    return Array.isArray(ids) && ids.length <= 2000 && ids.every(validRuntimeRecordId);
+  } catch { return false; }
+};
 const RUNTIME_RECORD_LIST_TYPES = new Set(['idea_use', 'post_draft', 'heartbeat_report']);
 const RUNTIME_RECORD_IDEMPOTENCY_TYPES = new Set(['job', 'action_intent']);
 const RUNTIME_RECORD_SECONDARY_KEY_TYPES = new Set(['idea_use', 'post_draft']);
@@ -151,6 +240,17 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
         Number.isSafeInteger(values[1]) && values[1] >= 1 && values[1] <= 2000 },
     { id: 'heartbeat-job-candidate-window-read', sql: HEARTBEAT_JOB_CANDIDATE_WINDOW_SQL,
       validateBindings: values => values.length === 1 && values[0] === 5001 },
+    { id: 'heartbeat-stale-running-jobs-read', sql: HEARTBEAT_STALE_RUNNING_JOBS_READ_SQL,
+      validateBindings: values => values.length === 0 },
+    { id: 'heartbeat-stale-usage-reservation-candidates-read', sql: HEARTBEAT_STALE_USAGE_RESERVATION_CANDIDATES_READ_SQL,
+      validateBindings: values => values.length === 0 },
+    { id: 'heartbeat-stale-community-reservation-candidates-read', sql: HEARTBEAT_STALE_COMMUNITY_RESERVATION_CANDIDATES_READ_SQL,
+      validateBindings: values => values.length === 0 },
+    { id: 'heartbeat-stale-action-intent-owners-read', sql: HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL,
+      validateBindings: values => values.length === 5 &&
+        validRuntimeRecordIdArrayJson(values[0]) && validTimestamp(values[1]) &&
+        validRuntimeRecordIdArrayJson(values[2]) && validRuntimeRecordIdArrayJson(values[3]) &&
+        values[4] === values[1] },
     { id: 'heartbeat-public-action-intent-history-read', sql: HEARTBEAT_PUBLIC_ACTION_INTENT_HISTORY_SQL,
       validateBindings: values => values.length === 3 && values[0] === 'action_intent' &&
         validRuntimeRecordId(values[1]) && values[2] === 1001 },
@@ -870,10 +970,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // Recover running jobs in bounded batches. If the result reaches the
       // cap, safeToReleaseLease remains false and the next recovery pass picks
       // up the next oldest batch after these jobs are reconciled.
-      const runningRows=await all(
-        `SELECT record_id,payload_json FROM rusty_runtime_records
-         WHERE record_type='job' AND state='running' ORDER BY created_at ASC,record_id ASC LIMIT 2000`
-      );
+      const runningRows=await allAdmitted('heartbeat-stale-running-jobs-read');
       const runningJobs=runningRows.map((row)=>parse(row));
       const runningIds=runningJobs.map((job)=>job.id);
       // An interrupted action can be left with its job queued after an earlier
@@ -883,42 +980,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // reads for every intent.
       // Read a bounded status-indexed candidate window first. The +1 row is
       // an overflow sentinel: never qualify a truncated reservation set.
-      const reservationCandidates=await all(
-        `WITH reservation_candidates AS (
-           SELECT id,bucket,estimate,actual,job_id,day_utc,status,created_at,updated_at
-           FROM rusty_usage_reservations
-           WHERE status IN ('pending','unknown')
-           ORDER BY created_at ASC,id ASC LIMIT 2001
-         )
-         SELECT reservation.id,reservation.bucket,reservation.estimate,reservation.actual,
-                reservation.job_id,reservation.day_utc,reservation.status,
-                reservation.created_at,reservation.updated_at,
-                owner.created_at AS owner_created_at,owner.updated_at AS owner_updated_at,
-                owner.state AS owner_state
-         FROM reservation_candidates AS reservation
-         LEFT JOIN rusty_runtime_records AS owner
-           ON owner.record_type='job' AND owner.record_id=reservation.job_id
-         ORDER BY reservation.created_at ASC,reservation.id ASC`
-      );
-      const communityCandidates=await all(
-        `WITH community_candidates AS (
-           SELECT idempotency_key,day_utc,bucket,action_type,status,created_at,updated_at
-           FROM rusty_community_action_reservations
-           WHERE status IN ('pending','uncertain')
-           ORDER BY created_at ASC,idempotency_key ASC LIMIT 2001
-         )
-         SELECT r.idempotency_key,r.day_utc,r.bucket,r.action_type,r.status,r.created_at,r.updated_at,
-                j.record_id AS owner_job_id,j.state AS owner_job_state,
-                j.created_at AS owner_created_at,j.updated_at AS owner_updated_at
-         FROM community_candidates AS r
-         LEFT JOIN rusty_runtime_records j
-           ON j.record_type='job'
-          AND instr(r.idempotency_key, ':community:') > 0
-          AND j.idempotency_key = substr(
-            r.idempotency_key, 1, instr(r.idempotency_key, ':community:') - 1
-          )
-         ORDER BY r.created_at ASC,r.idempotency_key ASC`
-      );
+      const reservationCandidates=await allAdmitted('heartbeat-stale-usage-reservation-candidates-read');
+      const communityCandidates=await allAdmitted('heartbeat-stale-community-reservation-candidates-read');
       const overflowSource = reservationCandidates.length > 2000
         ? 'usage-reservations'
         : communityCandidates.length > 2000 ? 'community-reservations' : null;
@@ -951,58 +1014,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // for normal GET-only recovery; they must not consume this run's bounded
       // allowance or pin its lease. Terminal uncertain community reservations
       // remain conservatively charged but are not in-flight work.
-      const intentRows=await all(
-        `WITH action_owners(record_id) AS (
-           SELECT value FROM json_each(?)
-           UNION
-           SELECT record_id FROM (
-             SELECT job.record_id FROM rusty_runtime_records AS job
-             JOIN rusty_runtime_records AS intent
-               ON intent.record_type='action_intent' AND intent.parent_id=job.record_id
-             WHERE job.record_type='job' AND job.state IN ('queued','deferred')
-               AND intent.created_at>=?
-             ORDER BY intent.created_at ASC,intent.record_id ASC LIMIT 2000
-           )
-           UNION
-           SELECT value FROM json_each(?)
-           UNION
-           SELECT value FROM json_each(?)
-           UNION
-           SELECT job.record_id FROM (
-             SELECT record_id,created_at,updated_at
-             FROM rusty_runtime_records
-             WHERE record_type='job' AND state IN ('held','completed','failed')
-               AND updated_at>=?
-             ORDER BY created_at DESC,record_id DESC
-             LIMIT 2000
-           ) AS job
-           -- This owner set is capped at 2,000 terminal jobs. Keep it as the
-           -- outer loop so each job probes the parent index instead of scanning
-           -- the entire historical action_intent index.
-           CROSS JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_parent
-             ON intent.record_type='action_intent' AND intent.parent_id=job.record_id
-           JOIN rusty_runtime_records AS outcome
-             ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
-           WHERE json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
-             AND COALESCE(json_extract(outcome.payload_json,'$.publicReadbackEvidence.staleRecoveryReadback'),0) != 1
-         )
-         SELECT intent.record_id,intent.parent_id,intent.payload_json,
-                owner.state AS owner_state,outcome.payload_json AS outcome_payload_json
-         -- The owner CTE is the bounded side of this join. Force owner-first
-         -- iteration and use the existing (record_type,parent_id,attempt_number)
-         -- index; scanning all historical intents here burns the daily D1 reserve.
-         FROM action_owners
-         CROSS JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_parent
-         LEFT JOIN rusty_runtime_records AS owner
-           ON owner.record_type='job' AND owner.record_id=intent.parent_id
-         LEFT JOIN rusty_runtime_records AS outcome
-           ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
-         WHERE intent.record_type='action_intent'
-           AND action_owners.record_id=intent.parent_id
-         ORDER BY intent.created_at ASC,intent.record_id ASC`,
+      const intentRows=await allAdmitted('heartbeat-stale-action-intent-owners-read',
         JSON.stringify(runningIds),runStartedAt,
-         JSON.stringify(reservationJobIds),JSON.stringify(communityOwnerJobIds),runStartedAt
-      );
+        JSON.stringify(reservationJobIds),JSON.stringify(communityOwnerJobIds),runStartedAt);
       // Terminal uncertain community owners are excluded by the owner-ID
       // query above. Current-run terminal actions are still selected by the
       // updated_at fence and must receive their bounded readback.
