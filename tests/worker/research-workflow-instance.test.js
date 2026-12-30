@@ -2726,7 +2726,7 @@ test('Profile A continues public actions after readback-only thread recovery and
   const activeRun = { runId, startedAt: slot, leaseExpiresAt };
   const profileCheckSummary = { available: true, checkedAt: slot, wakeSlot: slot };
   const firstCompletion = {
-    finishedAt: '2026-12-21T20:10:20.000Z',
+    finishedAt: '2026-12-21T20:15:20.000Z',
     finalStatus: 'deferred',
     completionReason: 'public-action-readback-recovered',
     deadlineReached: false
@@ -2992,7 +2992,7 @@ test('Profile A continues public actions after readback-only notification-reply 
   const activeRun = { runId, startedAt: slot, leaseExpiresAt };
   const profileCheckSummary = { available: true, checkedAt: slot, wakeSlot: slot };
   const firstCompletion = {
-    finishedAt: '2026-12-21T20:10:20.000Z',
+    finishedAt: '2026-12-21T20:15:20.000Z',
     finalStatus: 'deferred',
     completionReason: 'public-action-readback-recovered',
     deadlineReached: false
@@ -3261,7 +3261,7 @@ test('Profile B continues public comments after readback-only notification-reply
   const activeRun = { runId, startedAt: slot, leaseExpiresAt };
   const profileCheckSummary = { available: true, checkedAt: slot, wakeSlot: slot };
   const firstCompletion = {
-    finishedAt: '2026-12-21T20:40:20.000Z',
+    finishedAt: '2026-12-21T20:45:20.000Z',
     finalStatus: 'deferred',
     completionReason: 'public-action-readback-recovered',
     deadlineReached: false
