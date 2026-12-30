@@ -3252,3 +3252,25 @@ test('daily budget snapshot uses the day-scoped usage-reservation index', async 
 });
 
 
+
+
+test('pending notification comment-page retry lookup uses its exact partial index before LIMIT', async () => {
+  const f = fixture();
+  await f.repository.setNotificationCommentPageState('retry-plan-post', {
+    cursor: 'page-2',
+    processedCommentIds: ['comment-1'],
+    retry: true
+  });
+
+  const captured = captureQueries(f.db);
+  const rows = await f.repository.listPendingNotificationCommentPageStates(25);
+  assert.deepEqual(rows.map(item => item.postId), ['retry-plan-post']);
+  assert.equal(captured.length, 1);
+  assert.equal(captured[0].values.at(-1), 25);
+
+  const plan = explainPlan(f.db.database, captured[0]);
+  assert.match(plan, /idx_rusty_runtime_notification_retry_cursor/u,
+    `retry lookup must use its exact partial index before applying LIMIT:\\n${plan}`);
+  assert.doesNotMatch(plan, /SCAN rusty_runtime_records(?! USING INDEX)/u,
+    `retry lookup must not scan the runtime table:\\n${plan}`);
+});
