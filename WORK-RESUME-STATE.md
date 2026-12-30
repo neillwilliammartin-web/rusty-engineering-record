@@ -1,3 +1,12 @@
+## 2026-12-30T13:14:23.423Z UTC — D1 first-call-site inventory; safe conversion required
+
+- Re-read the current branch's generic D1 metering wrapper and tests, heartbeat repository, research repository, community-action budget repository and operation-mode preflight.
+- Confirmed the generic wrapper's `.first()` still calls provider `.all()`, which may materialise every matching row. The existing test codifies this behaviour.
+- Added `docs/evidence/2026-12-30-d1-first-callsite-inventory.md` at commit `c68fe5281a3bec7e8845a4fb2221b082520132d9`.
+- Reviewed call-site classes: heartbeat repository includes primary-key and explicit-LIMIT lookups, aggregates and single-row RETURNING; two idempotency lookups need explicit LIMIT 1. Research repository includes aggregate and LIMIT 1 queries; the discussion-candidate selector's SQL tail still needs inspection. Community repository's idempotency-key lookup needs schema uniqueness proof or LIMIT 1; its insert-returning and SUM queries are single-row shapes. Operation-mode preflight uses the runtime-record composite key but should state LIMIT 1 explicitly.
+- No source change yet. A blanket native-provider-first change would mark metering unknown for normal internal callers until they are converted. Next: inspect schema uniqueness and every selector SQL tail, then convert only proven one-row internal queries to a named bounded `.all()` helper; generic `.first()` must call provider `.first()` and mark metadata unknown.
+- PR #1611 remains draft, open, unmerged and undeployed. No production D1 call/migration, Worker deployment, heartbeat, or public Moltbook action.
+
 
 
 ## 2026-12-29T22:45:20Z UTC — next task: validate due-job LIMIT-before-reorder risk
