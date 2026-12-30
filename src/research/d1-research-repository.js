@@ -18,7 +18,7 @@ const RESEARCH_FINALIZATION_PLAN_CLEANUP_SQL =
 const validResearchTimestamp = value => typeof value === 'string' &&
   Number.isFinite(Date.parse(value)) && new Date(Date.parse(value)).toISOString() === value;
 const validFinalizationHeartbeatId = value => typeof value === 'string' &&
-  value.length > 0 && value.length <= 128 && !/[\\u0000-\\u001f]/u.test(value);
+  value.length > 0 && value.length <= 128 && !/[\u0000-\u001f]/u.test(value);
 const validFinalizationRecordBindings = values => {
   if (values.length !== 7 || typeof values[0] !== 'string' ||
       typeof values[3] !== 'string' || !validFinalizationHeartbeatId(values[3]) ||
@@ -73,7 +73,7 @@ export function createD1ResearchQueryCatalogueEntries() {
     validateBindings: values => values.length === 2 &&
       typeof values[0] === 'string' && values[0].startsWith('discussion-source:') &&
       values[0].endsWith(':') && validFinalizationHeartbeatId(values[0].slice(18, -1)) &&
-      values[1] === values[0] + '\\uffff'
+      values[1] === values[0] + '\uffff'
   }, {
     id: 'research-finalization-plan-cleanup',
     sql: RESEARCH_FINALIZATION_PLAN_CLEANUP_SQL,
