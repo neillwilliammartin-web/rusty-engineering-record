@@ -15,3 +15,8 @@ The production guard is correct: an action completion timestamp before the lease
 ## Safety
 
 Test-only correction. No production workflow, lease, heartbeat, public submission, Worker or Cloudflare resource changed.
+
+
+## Current branch verification — 2026-12-30T05:48:17Z UTC
+
+The latest PR branch file now contains the corrected completion timestamps: 20:15:20 for both :15-slot fixtures and 20:45:20 for the :45-slot fixture. The branch had already received this test-only correction from the parallel workstream before a duplicate patch could be applied, so no second edit was made. Exact-head CPU profile rerun remains pending.
