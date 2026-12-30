@@ -60,6 +60,9 @@ const NOTIFICATION_EXPIRY_RECORD_SQL = `UPDATE rusty_runtime_records
         AND json_extract(payload_json,'$.retiredAt') IS NULL`;
 
 const HEARTBEAT_RUNTIME_RECORD_BY_TYPE_ID_READ_SQL = 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1';
+const HEARTBEAT_RUNTIME_RECORDS_BY_TYPE_LIST_SQL = `SELECT payload_json FROM rusty_runtime_records
+      INDEXED BY idx_rusty_runtime_type_created_id WHERE record_type=?
+      ORDER BY created_at DESC,record_id DESC LIMIT ?`;
 const HEARTBEAT_RESEARCH_RECORD_SAVE_SQL = `INSERT INTO rusty_research_records
       (id, kind, lane, subject_id, created_at, updated_at, payload_json)
       VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -83,6 +86,7 @@ const RUNTIME_RECORD_TYPES = new Set([
   'heartbeat_report', 'ai_quota_lock', 'operation_mode'
 ]);
 const validRuntimeRecordId = value => typeof value === 'string' && value.length > 0 && value.length <= 512 && !/[\u0000-\u001f]/u.test(value);
+const RUNTIME_RECORD_LIST_TYPES = new Set(['idea_use', 'post_draft', 'heartbeat_report']);
 
 export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
   return createD1QueryCatalogue([
@@ -112,6 +116,9 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
     { id: 'heartbeat-notification-expiry-record', sql: NOTIFICATION_EXPIRY_RECORD_SQL,
       validateBindings: values => values.length === 3 && validTimestamp(values[0]) &&
         validCheckpointPayload(values[1]) && typeof values[2] === 'string' && values[2].length > 0 },
+    { id: 'heartbeat-runtime-records-by-type-list', sql: HEARTBEAT_RUNTIME_RECORDS_BY_TYPE_LIST_SQL,
+      validateBindings: values => values.length === 2 && RUNTIME_RECORD_LIST_TYPES.has(values[0]) &&
+        Number.isSafeInteger(values[1]) && values[1] >= 1 && values[1] <= 2000 },
     { id: 'heartbeat-runtime-record-by-type-id-read', sql: HEARTBEAT_RUNTIME_RECORD_BY_TYPE_ID_READ_SQL,
       validateBindings: values => values.length === 2 && RUNTIME_RECORD_TYPES.has(values[0]) && validRuntimeRecordId(values[1]) },
     { id: 'heartbeat-research-record-save', sql: HEARTBEAT_RESEARCH_RECORD_SAVE_SQL,
@@ -227,14 +234,15 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   const all = async (sql, ...values) => (await db.prepare(sql).bind(...values).all()).results ?? [];
   const run = (sql, ...values) => db.prepare(sql).bind(...values).run();
   const localQueryCatalogue = createD1HeartbeatReservationQueryCatalogue();
-  const firstAdmitted = async (queryId, ...values) => {
+  const allAdmitted = async (queryId, ...values) => {
     const statement = typeof db.prepareAdmitted === 'function'
       ? db.prepareAdmitted(queryId, ...values)
       : db.prepare(localQueryCatalogue.admit(queryId, values)).bind(...values);
     const result = await statement.all();
-    if (!Array.isArray(result?.results)) throw new Error('d1-admitted-first-result-unavailable');
-    return result.results[0] ?? null;
+    if (!Array.isArray(result?.results)) throw new Error('d1-admitted-query-result-unavailable');
+    return result.results;
   };
+  const firstAdmitted = async (queryId, ...values) => (await allAdmitted(queryId, ...values))[0] ?? null;
   const maxJobCandidates = 5000;
   const jobCandidatePredicate = `record_type='job' AND (
     state IN ('queued','deferred','running','held')
@@ -379,9 +387,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   async function get(type, id) {
     return parse(await firstAdmitted('heartbeat-runtime-record-by-type-id-read', type, id));
   }
-  async function rows(type, order = 'created_at DESC, record_id DESC', limit = 500) {
-    const bounded = Math.max(0, Math.min(2000, Math.floor(limit)));
-    return (await all(`SELECT payload_json FROM rusty_runtime_records WHERE record_type=? ORDER BY ${order} LIMIT ?`, type, bounded)).map(parse);
+  async function rows(type, limit = 500) {
+    const bounded = Math.max(1, Math.min(2000, Math.floor(limit)));
+    return (await allAdmitted('heartbeat-runtime-records-by-type-list', type, bounded)).map(parse);
   }
   async function insert(type, id, payload, columns = {}) {
     const createdAt = columns.createdAt ?? now();
@@ -2252,7 +2260,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if(!saved) throw new Error('idea-use-save-not-confirmed');
       return clone(saved);
     },
-    async listIdeaHistory(limit=500) { return rows('idea_use','created_at DESC,record_id DESC',positive(limit,'limit',5000)); },
+    async listIdeaHistory(limit=500) { return rows('idea_use',positive(limit,'limit',5000)); },
     async recordIdeaPerformance(performance) {
       const cardId=text(performance?.cardId,'performance.cardId');
       const postId=text(performance?.postId,'performance.postId');
@@ -2312,7 +2320,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const row=await firstBounded('SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND secondary_key=? LIMIT 1','post_draft',slot);
       return clone(parse(row));
     },
-    async listPostDraftHistory(limit=100) { return rows('post_draft','created_at DESC,record_id DESC',positive(limit,'limit',5000)); },
+    async listPostDraftHistory(limit=100) { return rows('post_draft',positive(limit,'limit',5000)); },
 
     async acquireHeartbeatLease(runId,at,leaseMs) {
       const id=text(runId,'runId'), timestamp=iso(at,'now');
@@ -2784,8 +2792,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       return { saved: true, report: clone(saved) };
     },
     async listHeartbeatReports(limit = 100) {
-      return (await rows('heartbeat_report', 'created_at DESC,record_id DESC',
-        positive(limit, 'limit', 2000))).map(clone);
+      return (await rows('heartbeat_report', positive(limit, 'limit', 2000))).map(clone);
     },
     async getAiQuotaLock(dayUtc) {
       const day = text(dayUtc, 'dayUtc');
