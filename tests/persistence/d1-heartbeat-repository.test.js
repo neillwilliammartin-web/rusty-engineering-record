@@ -2333,6 +2333,17 @@ test('usage reservation key reads reject unsafe IDs and action bindings before p
     () => metered.prepareAdmitted(
       'heartbeat-pending-usage-reservation-for-action-read',
       'reservation-1', 'job-1', 'ordinaryComments', 'settled'
+    ),
+    () => metered.prepareAdmitted(
+      'heartbeat-usage-reservation-settle-write', -1, 'measured',
+      '2026-12-30T18:00:00.000Z', 'reservation-1'
+    ),
+    () => metered.prepareAdmitted(
+      'heartbeat-usage-reservation-settle-write', 1, 'unverified',
+      '2026-12-30T18:00:00.000Z', 'reservation-1'
+    ),
+    () => metered.prepareAdmitted(
+      'heartbeat-usage-reservation-mark-unknown-write', 'not-a-timestamp', 'reservation-1'
     )
   ];
 
