@@ -1054,7 +1054,7 @@ jobs:
             echo "- Exact source commit: \`${GITHUB_SHA}\`"
             echo "- Worker version: \`${CANDIDATE_VERSION_ID}\`"
             echo "- Traffic: **100%**"
-            echo "- Cron: **unchanged** (\`15,45 * * * *\`)"
+            echo "- Cron: **unchanged** (\`10,40 * * * *\`)"
             echo "- Operational validation: **VALIDATION PENDING** — the next natural heartbeat and live CPU reports provide post-release evidence; they do not block release completion or subsequent safe promotions."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "RELEASED: exact candidate version is at 100% traffic and the existing Cron is unchanged. Operational validation remains pending."
