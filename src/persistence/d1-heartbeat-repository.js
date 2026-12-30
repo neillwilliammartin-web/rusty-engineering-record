@@ -112,11 +112,16 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     const initialise = db.prepare(`INSERT OR IGNORE INTO rusty_runtime_records
       (record_type,record_id,created_at,updated_at,amount,payload_json)
       VALUES ('usage_reservation_daily_count',?,?,?,
-        (SELECT COUNT(*) FROM (
-          SELECT id FROM rusty_usage_reservations INDEXED BY idx_rusty_usage_day_status
-          WHERE day_utc=? LIMIT ${maxDailyUsageReservationAttempts + 1}
-        )),
-        json_object('dayUtc',?))`).bind(dayUtc,timestamp,timestamp,dayUtc,dayUtc);
+        CASE WHEN NOT EXISTS (
+          SELECT 1 FROM rusty_runtime_records
+          WHERE record_type='usage_reservation_daily_count' AND record_id=?
+        ) THEN (
+          SELECT COUNT(*) FROM (
+            SELECT id FROM rusty_usage_reservations INDEXED BY idx_rusty_usage_day_status
+            WHERE day_utc=? LIMIT ${maxDailyUsageReservationAttempts + 1}
+          )
+        ) ELSE 0 END,
+        json_object('dayUtc',?))`).bind(dayUtc,timestamp,timestamp,dayUtc,dayUtc,dayUtc);
     const increment = db.prepare(`UPDATE rusty_runtime_records
       SET amount=amount+1,updated_at=?
       WHERE record_type='usage_reservation_daily_count' AND record_id=?
@@ -126,14 +131,17 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     if (isAiInvocation) {
       const initialiseAi = db.prepare(`INSERT OR IGNORE INTO rusty_runtime_records
         (record_type,record_id,day_utc,bucket,created_at,updated_at,amount,payload_json)
-        VALUES ('ai_invocation_daily_count',? ,?,'all',?,?,(
+        VALUES ('ai_invocation_daily_count',? ,?,'all',?,?,CASE WHEN NOT EXISTS (
+          SELECT 1 FROM rusty_runtime_records
+          WHERE record_type='ai_invocation_daily_count' AND record_id=?
+        ) THEN (
           SELECT COUNT(*) FROM (
             SELECT id FROM rusty_usage_reservations INDEXED BY idx_rusty_usage_day_bucket_status
             WHERE day_utc=? AND bucket >= 'ai' AND bucket < 'aj'
             LIMIT ${maxDailyAiInvocations + 1}
           )
-        ),json_object('dayUtc',?))`)
-        .bind(dayUtc,dayUtc,timestamp,timestamp,dayUtc,dayUtc);
+        ) ELSE 0 END,json_object('dayUtc',?))`)
+        .bind(dayUtc,dayUtc,timestamp,timestamp,dayUtc,dayUtc,dayUtc);
       const incrementAi = db.prepare(`UPDATE rusty_runtime_records
         SET amount=amount+1,updated_at=?
         WHERE record_type='ai_invocation_daily_count' AND record_id=?
