@@ -511,3 +511,10 @@ The three methods retain their existing output limits (200 held jobs, nine publi
 The first offline CPU profile after adding the 2,000-row history windows failed because the test database fixture does not include the production history index. The SQL had unnecessarily forced that index by name. Removed the `INDEXED BY` clause while retaining the 2,000-row CTE limit and the same indexed ordering. Production's query planner remains free to select the existing `idx_rusty_runtime_type_created_id`; the production EXPLAIN check already confirmed that index is selected for this shape. The regression now checks the CTE predicate and hard limit without requiring a production-only fixture index.
 
 No production database or Worker was changed by this test correction.
+
+
+## 2026-12-30T04:12:00Z UTC — offline profile fixture correction
+
+The latest offline CPU profile run `52676804607` failed one fake-D1 regression because `tests/worker/runtime-factory.test.js` built its in-memory schema using only migrations 0001–0006. The candidate's bounded public-action history query now explicitly uses the production index `idx_rusty_runtime_type_created_id`, which is created by migration 0007. Production has that index; the test fixture did not.
+
+**Correction:** extend the in-memory runtime-factory fixture to apply the repository's existing migrations 0007–0009 as well. This is a test-schema parity fix only; no production schema or runtime query is changed. The exact source CI and offline CPU profile must pass again on the new candidate head.
