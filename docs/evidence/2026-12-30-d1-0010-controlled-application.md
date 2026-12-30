@@ -29,3 +29,21 @@ The temporary Wrangler config names only the existing Rusty production database 
 The migration is a separate schema operation and is not part of the Worker release PR. After the workflow completes, read-only verification must confirm both indexes and migration 0010 are present. The D1 governor Worker candidate must remain unreleased until the account-usage poller has also completed a natural scheduled run successfully and all exact candidate checks pass.
 
 No production D1 write is performed by this plan file itself.
+
+
+## Application result — 2026-12-30T04:02:10Z UTC
+
+**Status: applied and independently verified.**
+
+The guarded migration workflow run [52675610715](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52675610715) completed successfully at 04:02:10Z. It:
+1. Checked out the exact reviewed migration commit `43050f803f7639f5cb6d918b2866274b2ad2ecdb`.
+2. Installed the exact deployed Wrangler toolchain from release commit `b5e0248095ff46fc4933b48b5b759b023c206d50` (Wrangler 4.172.1).
+3. Staged only `0010_d1_recovery_path_indexes.sql`.
+4. Applied migration 0010 to `rusty-balls-v1-live`.
+5. Verified the migration ledger entry and both partial index names.
+
+An independent read-only D1 check immediately afterwards returned all three expected records: migration `0010_d1_recovery_path_indexes.sql`, `idx_rusty_runtime_held_jobs_due`, and `idx_rusty_runtime_pending_action_submissions`. That verification read 56 rows and wrote zero.
+
+The two earlier runner attempts (runs 52675310926 and 52675461734) failed during dependency installation, before migration staging or any Cloudflare D1 API call. They did not change production D1.
+
+**Scope confirmation:** only Rusty's existing production D1 database was targeted. No application rows were rewritten, no other database was touched, and no Worker version or Cron schedule was changed.
