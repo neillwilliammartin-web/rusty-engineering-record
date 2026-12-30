@@ -2493,7 +2493,7 @@ test('heartbeat job-list reads reject malformed bindings before provider prepare
   const invalid = [
     ['heartbeat-jobs-by-ids-read', '{bad-json'],
     ['heartbeat-jobs-by-ids-read', JSON.stringify(Array.from({ length: 91 }, (_, i) => 'job-' + i))],
-    ['heartbeat-jobs-by-ids-read', JSON.stringify(['job-1', 'bad\\u0000id'])],
+    ['heartbeat-jobs-by-ids-read', JSON.stringify(['job-1', 'bad\u0000id'])],
     ['heartbeat-outstanding-jobs-read', 0],
     ['heartbeat-outstanding-jobs-read', 2001],
     ['heartbeat-held-jobs-read', '200']
