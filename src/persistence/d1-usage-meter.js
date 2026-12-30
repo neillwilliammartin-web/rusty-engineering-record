@@ -99,16 +99,22 @@ export function createD1QueryCatalogue(entries) {
     throw new TypeError('D1 query catalogue entries are required');
   }
   const byId = new Map();
+  const bySql = new Map();
   for (const entry of entries) {
     if (!entry || typeof entry.id !== 'string' || !entry.id.trim() ||
         typeof entry.sql !== 'string' || !entry.sql.trim() ||
         typeof entry.validateBindings !== 'function' || byId.has(entry.id)) {
       throw new TypeError('D1 query catalogue entry is invalid or duplicated');
     }
-    byId.set(entry.id, Object.freeze({
+    const admittedEntry = Object.freeze({
+      id: entry.id,
       sql: entry.sql,
       validateBindings: entry.validateBindings
-    }));
+    });
+    byId.set(entry.id, admittedEntry);
+    const sqlEntries = bySql.get(entry.sql) ?? [];
+    sqlEntries.push(admittedEntry);
+    bySql.set(entry.sql, sqlEntries);
   }
   return Object.freeze({
     admit(id, values) {
@@ -118,6 +124,21 @@ export function createD1QueryCatalogue(entries) {
         throw new Error('d1-query-bindings-not-admitted:' + id);
       }
       return entry.sql;
+    },
+    admitSql(sql, values) {
+      if (typeof sql !== 'string' || !Array.isArray(values)) {
+        throw new Error('d1-sql-bindings-not-admitted');
+      }
+      const candidates = bySql.get(sql);
+      if (!candidates) throw new Error('d1-sql-not-admitted');
+      for (const entry of candidates) {
+        try {
+          if (entry.validateBindings(values) === true) return entry.sql;
+        } catch {
+          // A validator must not make another same-SQL catalogue entry unusable.
+        }
+      }
+      throw new Error('d1-sql-bindings-not-admitted');
     }
   });
 }
@@ -184,7 +205,36 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
 
   const metered = {
     prepare(sql) {
-      return wrapStatement(db.prepare(sql));
+      if (!queryCatalogue) return wrapStatement(db.prepare(sql));
+      if (typeof queryCatalogue.admitSql !== 'function') {
+        throw new Error('d1-query-catalogue-sql-admission-unavailable');
+      }
+      // Defer the provider prepare until the complete binding set is available.
+      // This prevents ordinary prepare(sql).bind(...) calls from bypassing the
+      // same pre-provider catalogue checks used by prepareAdmitted().
+      const prepareBound = values => {
+        const admittedSql = queryCatalogue.admitSql(sql, values);
+        const statement = db.prepare(admittedSql);
+        const bound = values.length > 0 ? statement.bind(...values) : statement;
+        return wrapStatement(bound, { alreadyBound: true });
+      };
+      return {
+        bind(...values) {
+          return prepareBound(values);
+        },
+        async all(...args) {
+          return prepareBound([]).all(...args);
+        },
+        async run(...args) {
+          return prepareBound([]).run(...args);
+        },
+        async first(columnName) {
+          return prepareBound([]).first(columnName);
+        },
+        async raw() {
+          throw new Error('d1-operation-not-admitted:raw');
+        }
+      };
     },
     prepareAdmitted(queryId, ...values) {
       if (!queryCatalogue || typeof queryCatalogue.admit !== 'function') {
@@ -222,6 +272,9 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
       }
       if (!Array.isArray(statements)) {
         throw new TypeError('D1 batch requires a statement array');
+      }
+      if (queryCatalogue && statements.some(statement => !rawStatements.has(statement))) {
+        throw new Error('d1-batch-statement-not-admitted');
       }
       const raw = statements.map(statement => rawStatements.get(statement) ?? statement);
       try {
