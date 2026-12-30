@@ -24,12 +24,19 @@ function fakeD1() {
               else records.set(id, { id, kind, lane, subject_id: subjectId, created_at: createdAt, updated_at: updatedAt, payload_json: payload });
             } else if (sql.startsWith('DELETE FROM rusty_research_records')) {
               changes = 0;
-              const [prefixLength, prefix, planId] = values;
-              for (const [id, record] of records) {
-                if ((record.kind === 'discussion-discovery-source' && id.slice(0, prefixLength) === prefix) ||
-                    (record.kind === 'discussion-discovery-plan' && id === planId)) {
+              if (sql.includes('id >= ? AND id < ?')) {
+                const [lowerBound, upperBound] = values;
+                for (const [id] of records) {
+                  if (id >= lowerBound && id < upperBound) {
+                    records.delete(id);
+                    changes += 1;
+                  }
+                }
+              } else if (sql.includes('kind = ? AND id = ?')) {
+                const [kind, id] = values;
+                if (records.get(id)?.kind === kind) {
                   records.delete(id);
-                  changes += 1;
+                  changes = 1;
                 }
               }
             } else if (sql.startsWith('UPDATE rusty_research_records')) {
