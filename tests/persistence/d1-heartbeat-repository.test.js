@@ -3535,6 +3535,39 @@ test('stale-run intent recovery probes the parent index from bounded owners inst
   ), 'the separate recent queued/deferred-intent path should retain its selective time-range lookup');
 });
 
+test('stale recovery fails closed when the combined owner set exceeds 2,000', async () => {
+  const f = fixture();
+  await f.repository.acquireHeartbeatLease(
+    'action-owner-overflow-run', '2026-12-07T12:00:00.000Z', 1_000
+  );
+  const at = '2026-12-07T12:01:00.000Z';
+  const insertJob = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,state,priority,created_at,updated_at,payload_json)
+    VALUES ('job',?,'running',2,?,?,?)`);
+  for (let index = 0; index < 2000; index += 1) {
+    const id = `owner-overflow-running-${index}`;
+    const payload = {
+      id, idempotencyKey: `owner-overflow-key-${index}`,
+      kind: 'ordinary-comment', priority: 2, state: 'running',
+      createdAt: at, updatedAt: at, reason: 'owner overflow fixture'
+    };
+    insertJob.run(id, at, at, JSON.stringify(payload));
+  }
+  f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at)
+    VALUES ('owner-overflow-reservation','ordinaryComments','[]',1,NULL,
+      'additional-reservation-owner','2026-12-07','pending',?,?)`).run(at, at);
+
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+  assert.equal(inspection.status, 'overflow');
+  assert.equal(inspection.overflowSource, 'action-intent-owners');
+  assert.equal(inspection.safeToReleaseLease, false);
+  const release = await f.repository.releaseStaleLeaseAfterInspection(
+    'action-owner-overflow-run', '2026-12-07T12:02:00.000Z'
+  );
+  assert.equal(release.released, false);
+});
+
 test('stale recovery fails closed when one owner has more than 2,000 uncertain action intents', async () => {
   const f = fixture();
   const owner = { ...job('action-intent-result-overflow-owner', 'ordinary-comment', 2), state: 'running' };
