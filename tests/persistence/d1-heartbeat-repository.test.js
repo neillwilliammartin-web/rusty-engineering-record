@@ -1573,6 +1573,22 @@ test('daily usage aggregates stop at the 1,001-row sentinel before executing unb
   assert.equal(unboundedAggregateQueries, 0, 'the sentinel must reject before any full-day aggregate executes');
 });
 
+test('open and due job selectors fail closed before filtering an oversized candidate set', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  const insert = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,payload_json,state,priority,scheduled_at,created_at,updated_at)
+    VALUES ('job',?,?, 'queued',1,?,?,?)`);
+  for (let index = 0; index < 2_001; index += 1) {
+    insert.run(`candidate-job-${index}`, JSON.stringify({
+      id: `candidate-job-${index}`, kind: 'ordinary-comment', state: 'queued',
+      priority: 1, createdAt: at, scheduledAt: at
+    }), at, at, at);
+  }
+  await assert.rejects(f.repository.listOpenJobs(10), /job-candidate-history-overflow/);
+  await assert.rejects(f.repository.listDueJobs(at, 10), /job-candidate-history-overflow/);
+});
+
 test('daily usage reservation counter caps released history and zero-neuron settlements', async () => {
   const f = fixture();
   const at = '2026-12-07T12:00:00.000Z';
