@@ -612,7 +612,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       const planId = 'discussion-source-plan:' + heartbeatId.trim();
       await assertDiscussionCheckpointCandidateWindow(prefix, upperBound);
       const sourceResult = await run(
-        "DELETE FROM rusty_research_records WHERE kind = ? AND id >= ? AND id < ?",
+        "DELETE FROM rusty_research_records WHERE id >= ? AND id < ?",
         prefix, upperBound
       );
       const planResult = await run(
