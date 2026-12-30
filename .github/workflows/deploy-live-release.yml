@@ -569,9 +569,9 @@ jobs:
             second=$((10#$(date -u +%S)))
             minute_of_hour=$((minute * 60 + second))
             if (( minute_of_hour < 15 * 60 )); then
-              next_slot=$((hour_start + 10 * 60))
+              next_slot=$((hour_start + 15 * 60))
             elif (( minute_of_hour < 45 * 60 )); then
-              next_slot=$((hour_start + 40 * 60))
+              next_slot=$((hour_start + 45 * 60))
             else
               next_slot=$((hour_start + 75 * 60))
             fi
@@ -889,9 +889,9 @@ jobs:
             second=$((10#$(date -u +%S)))
             minute_of_hour=$((minute * 60 + second))
             if (( minute_of_hour < 15 * 60 )); then
-              next_slot=$((hour_start + 10 * 60))
+              next_slot=$((hour_start + 15 * 60))
             elif (( minute_of_hour < 45 * 60 )); then
-              next_slot=$((hour_start + 40 * 60))
+              next_slot=$((hour_start + 45 * 60))
             else
               next_slot=$((hour_start + 75 * 60))
             fi
