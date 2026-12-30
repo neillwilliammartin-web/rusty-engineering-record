@@ -600,7 +600,7 @@ test('stale lease is released automatically only when no job or reservation is i
 });
 
 test('scheduled steps recover stale queued public actions before acquiring a new heartbeat lease', async () => {
-  const clock = createFakeClock('2026-12-07T18:10:00.000Z');
+  const clock = createFakeClock('2026-12-07T18:00:00.000Z');
   const readbacks = [];
   const recoveryFlags = [];
   const platform = createFakePlatform();
