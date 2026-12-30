@@ -176,7 +176,7 @@ export async function readOperationModePreflight({ env, now = Date.now(), schedu
           heartbeatStatus: 'd1-budget-deferred',
           publicWrites: 0,
           reason: error.code,
-          errorCode: 'RST-D1-GOV-001',
+          errorCode: 'RST-RES-006',
           errorDescription: 'Rusty held this heartbeat before normal work to protect the account-wide D1 Free allowance.',
           errorCategory: 'resource',
           severity: 'warning',
