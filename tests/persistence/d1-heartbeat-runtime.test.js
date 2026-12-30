@@ -151,7 +151,7 @@ test('scheduled runtime recognises nested D1 daily read exhaustion before heartb
 
 test('scheduled runtime checks and records the notification inbox once on each Cron wake', async () => {
   const db = createD1();
-  const clock = createFakeClock('2026-12-11T03:09:55.000Z');
+  const clock = createFakeClock('2026-12-11T03:10:05.000Z');
   const scans = [];
   const runtime = createD1HeartbeatRuntime({
     db,
@@ -247,7 +247,7 @@ test('scheduled heartbeat slots select the correct alternating research profile 
     ['2026-12-11T03:10:00.000Z', 'a'],
     ['2026-12-11T03:40:00.000Z', 'b']
   ]) {
-    const clock = createFakeClock(new Date(Date.parse(slot) - 10_000).toISOString());
+    const clock = createFakeClock(new Date(Date.parse(slot) + 10_000).toISOString());
     const profiles = [];
     const runtime = createD1HeartbeatRuntime({
       db: createD1(),
@@ -4123,7 +4123,7 @@ test('scheduled runtime keeps Rusty online when D1 daily row-write allowance is 
 
 test('first-pass discussion metrics survive heartbeat runtime recreation against the same SQLite test database', async () => {
   const db = createD1();
-  const clock = createFakeClock('2026-12-19T12:09:50.000Z');
+  const clock = createFakeClock('2026-12-19T12:10:10.000Z');
   const options = {
     db,
     limits: limits(),
