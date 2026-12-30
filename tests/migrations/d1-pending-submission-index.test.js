@@ -54,7 +54,7 @@ test('migration 0011 makes pending public-action candidates use an ordered parti
 
 test('guarded migration workflow uses real unescaped GitHub expressions', () => {
   const workflow = readFileSync(new URL('../../.github/workflows/apply-reviewed-rusty-d1-0011.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /ref:\\s*\$\\{\\{\\s*github\\.sha\\s*\\}\\}/u);
-  assert.match(workflow, /CLOUDFLARE_API_TOKEN:\\s*\$\\{\\{\\s*secrets\\.CLOUDFLARE_API_TOKEN\\s*\\}\\}/u);
-  assert.doesNotMatch(workflow, /\\\\\$\\{\\{/u);
+  assert.match(workflow, /ref:\s*\$\{\{\s*github\.sha\s*\}\}/u);
+  assert.match(workflow, /CLOUDFLARE_API_TOKEN:\s*\$\{\{\s*secrets\.CLOUDFLARE_API_TOKEN\s*\}\}/u);
+  assert.equal(workflow.includes('\\${{'), false);
 });
