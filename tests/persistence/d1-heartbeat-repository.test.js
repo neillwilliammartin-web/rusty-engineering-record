@@ -4612,3 +4612,42 @@ test('public action history reads reject invalid result limits before provider p
   assert.equal(providerPrepareCalls, 2,
     'each valid bounded public history query should prepare exactly once');
 });
+
+
+test('notification cursor delete writes reject invalid bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-notification-draft-pacing-release-write',
+      'notification_draft_pacing', 'wrong-singleton', '2026-12-30T19:00:00.000Z'),
+    () => metered.prepareAdmitted('heartbeat-notification-draft-pacing-release-write',
+      'notification_draft_pacing', 'singleton', 'not-a-timestamp'),
+    () => metered.prepareAdmitted('heartbeat-notification-comment-page-state-delete-write',
+      'notification_page_cursor', 'post-1'),
+    () => metered.prepareAdmitted('heartbeat-notification-comment-page-state-delete-write',
+      'notification_comment_page_cursor', 'bad\\u0000id')
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid notification cursor delete bindings must be rejected before provider prepare');
+
+  await metered.prepareAdmitted('heartbeat-notification-draft-pacing-release-write',
+    'notification_draft_pacing', 'singleton', '2026-12-30T19:00:00.000Z').run();
+  await metered.prepareAdmitted('heartbeat-notification-comment-page-state-delete-write',
+    'notification_comment_page_cursor', 'post-1').run();
+  assert.equal(providerPrepareCalls, 2,
+    'each valid notification cursor delete should prepare exactly once');
+});
