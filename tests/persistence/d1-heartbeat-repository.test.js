@@ -22,12 +22,24 @@ function sqliteD1() {
     'migrations/0007_daily_read_efficiency.sql',
     'migrations/0008_remaining_heartbeat_read_paths.sql',
     'migrations/0009_error_classification_public_readback_fix.sql',
-    'migrations/0012_research_list_order_indexes.sql',
-    'migrations/0013_bounded_job_candidate_order_index.sql',
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   // Mirror the separately reviewed production migration 0010 without adding
   // that migration to the Worker release candidate.
+  // Mirror the separately reviewed production 0010/0011 indexes and the
+  // pending PR #1633 indexes in this offline fixture only. The Worker release
+  // candidate must not contain or apply migration files.
   database.exec(`
+    CREATE INDEX IF NOT EXISTS idx_rusty_research_kind_lane_created_id
+      ON rusty_research_records(kind,lane,created_at DESC,id DESC);
+    CREATE INDEX IF NOT EXISTS idx_rusty_learning_observed_id
+      ON rusty_learning_records(observed_at DESC,id DESC);
+    DROP INDEX IF EXISTS idx_rusty_learning_observed;
+    CREATE INDEX IF NOT EXISTS idx_rusty_runtime_job_candidates_order
+      ON rusty_runtime_records(priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC)
+      WHERE record_type='job' AND (
+        state IN ('queued','deferred','running','held')
+        OR (state='completed' AND json_extract(payload_json,'$.kind')='thread-participation')
+      );
     CREATE INDEX IF NOT EXISTS idx_rusty_runtime_held_jobs_due
       ON rusty_runtime_records(record_type,state,priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC)
       WHERE record_type='job' AND state='held';
