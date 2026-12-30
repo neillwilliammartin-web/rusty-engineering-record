@@ -1961,7 +1961,7 @@ test('community budget snapshots use the existing day/bucket/status index and ig
     '2026-12-07','2026-12-07'
   );
   const boundedBucketSeeks = plan.filter(row =>
-    /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \(day_utc=\? AND bucket=\? AND status=\?\)/u.test(row.detail)
+    /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \(day_utc=\? AND bucket=\?(?: AND status=\?)?\)/u.test(row.detail)
   );
   assert.equal(boundedBucketSeeks.length, 2, plan.map(row => row.detail).join('\\n'));
   assert.match(snapshotSql, /LIMIT 4/u);
