@@ -1589,6 +1589,31 @@ test('daily usage aggregates reject oversized JSON chains before expanding the l
   await assert.rejects(f.repository.getBudgetSnapshots(at), /usage-reservation-chain-depth-exceeded/);
 });
 
+test('new usage reservations reject oversized legacy JSON chains before the aggregate INSERT', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  f.database.prepare(`INSERT INTO rusty_usage_reservations
+    (id,bucket,chain_json,estimate,actual,job_id,day_utc,status,created_at,updated_at,usage_source)
+    VALUES (?,'aiVerificationChecks',?,1,NULL,?,'2026-12-07','released',?,?,NULL)`)
+    .run('legacy-oversized-reservation-chain', JSON.stringify(['a','b','c','d']), 'legacy-job', at, at);
+  let aggregateStatements = 0;
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    if (sql.includes('json_each(chain_json)') || sql.startsWith('INSERT INTO rusty_usage_reservations')) {
+      aggregateStatements += 1;
+    }
+    return originalPrepare(sql);
+  };
+  await assert.rejects(
+    f.repository.reserveUsage('aiVerificationChecks', 1, 'must-not-aggregate', at),
+    /usage-reservation-chain-depth-exceeded/
+  );
+  assert.equal(aggregateStatements, 0, 'legacy chain validation must run before reservation JSON aggregation or INSERT');
+  const rows = f.database.prepare('SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE job_id=?')
+    .get('must-not-aggregate');
+  assert.equal(rows.count, 0);
+});
+
 test('open and due job selectors fail closed before filtering an oversized candidate set', async () => {
   const f = fixture();
   const at = '2026-12-07T12:00:00.000Z';
