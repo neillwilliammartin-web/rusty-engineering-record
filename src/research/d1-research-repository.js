@@ -149,6 +149,157 @@ export function createD1ResearchQueryCatalogueEntries() {
           !validResearchTimestamp(values[0]) ||
           typeof values[1] !== 'string' ||
           typeof values[2] !== 'string' || values[2].length === 0 ||
+          values[2].length > 160 || /[\u0000-\u001f]/u.test(values[2])MPLETED_RESEARCH_WORK_UNIT_KEYS } from '../domain/research-work-unit-limits.js';
+import { createD1QueryCatalogue } from '../persistence/d1-usage-meter.js';
+import { INITIAL_DISCUSSION_PROMPT_VERSION } from './discussion-candidate-policy.js';
+
+const MAX_DISCUSSION_CHECKPOINT_CANDIDATES = 2000;
+const RESEARCH_RECORD_BY_ID_SQL =
+  'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1';
+const RESEARCH_RECORD_CREATE_IF_ABSENT_SQL =
+  'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING';
+const RESEARCH_VOTE_DECISION_CLAIM_SQL =
+  'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING';
+const RESEARCH_TASK_CLAIM_SQL =
+  "UPDATE rusty_research_records SET updated_at = ?, payload_json = ? WHERE id = ? AND updated_at = ? AND kind = ? AND (json_extract(payload_json, '$.status') = 'queued' OR (json_extract(payload_json, '$.status') = 'in_progress' AND json_extract(payload_json, '$.claimExpiresAt') <= ?))";
+const RESEARCH_SCHEDULE_BY_NAME_SQL =
+  'SELECT next_at FROM rusty_research_schedules WHERE name = ? LIMIT 1';
+const RESEARCH_LEARNING_RECORDS_READ_SQL =
+  'SELECT payload_json FROM rusty_learning_records ORDER BY observed_at DESC, id DESC LIMIT ?';
+const RESEARCH_LEARNING_RECORD_SAVE_SQL =
+  'INSERT INTO rusty_learning_records (id, post_id, observed_at, score, payload_json) VALUES (?, ?, ?, ?, ?)';
+const RESEARCH_SCHEDULE_UPDATE_SQL =
+  'INSERT INTO rusty_research_schedules (name, next_at) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET next_at=excluded.next_at';
+const RESEARCH_FINALIZATION_RECORD_SQL =
+  'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, lane=excluded.lane, subject_id=excluded.subject_id, updated_at=excluded.updated_at, payload_json=excluded.payload_json';
+const RESEARCH_FINALIZATION_SOURCE_CLEANUP_SQL =
+  'DELETE FROM rusty_research_records WHERE id >= ? AND id < ?';
+const RESEARCH_FINALIZATION_PLAN_CLEANUP_SQL =
+  'DELETE FROM rusty_research_records WHERE kind = ? AND id = ?';
+const validResearchTimestamp = value => typeof value === 'string' &&
+  Number.isFinite(Date.parse(value)) && new Date(Date.parse(value)).toISOString() === value;
+const validFinalizationHeartbeatId = value => typeof value === 'string' &&
+  value.length > 0 && value.length <= 128 && !/[\u0000-\u001f]/u.test(value);
+const validFinalizationRecordBindings = values => {
+  if (values.length !== 7 || typeof values[0] !== 'string' ||
+      typeof values[3] !== 'string' || !validFinalizationHeartbeatId(values[3]) ||
+      values[0] !== 'discussion-discovery-finalized:' + values[3] ||
+      values[1] !== 'discussion-discovery-finalized' || values[2] !== 'owner_other' ||
+      !validResearchTimestamp(values[4]) || !validResearchTimestamp(values[5]) ||
+      typeof values[6] !== 'string') return false;
+  try {
+    const payload = JSON.parse(values[6]);
+    return payload && payload.id === values[0] && payload.kind === values[1] &&
+      payload.lane === values[2] && payload.subjectId === values[3] &&
+      payload.createdAt === values[4] && payload.updatedAt === values[5] &&
+      payload.heartbeatId === values[3];
+  } catch { return false; }
+};
+const DISCUSSION_CHECKPOINT_WINDOW_SQL = `SELECT id FROM rusty_research_records
+      WHERE id >= ? AND id < ?
+      LIMIT ${MAX_DISCUSSION_CHECKPOINT_CANDIDATES + 1}`;
+
+export function createD1ResearchQueryCatalogueEntries() {
+  return [{
+    id: 'research-schedule-by-name-read',
+    sql: RESEARCH_SCHEDULE_BY_NAME_SQL,
+    validateBindings: values => values.length === 1 &&
+      typeof values[0] === 'string' && values[0].length > 0 &&
+      values[0].length <= 80 && !/[\u0000-\u001f]/u.test(values[0])
+  }, {
+    id: 'research-learning-records-read',
+    sql: RESEARCH_LEARNING_RECORDS_READ_SQL,
+    validateBindings: values => values.length === 1 && Number.isInteger(values[0]) &&
+      values[0] >= 0 && values[0] <= 2000
+  }, {
+    id: 'research-learning-record-save',
+    sql: RESEARCH_LEARNING_RECORD_SAVE_SQL,
+    validateBindings: values => {
+      if (values.length !== 5 ||
+          typeof values[0] !== 'string' || values[0].length === 0 || values[0].length > 160 ||
+          /[\u0000-\u001f]/u.test(values[0]) ||
+          typeof values[1] !== 'string' || values[1].length === 0 || values[1].length > 160 ||
+          /[\u0000-\u001f]/u.test(values[1]) ||
+          typeof values[2] !== 'string' || values[2].length === 0 ||
+          values[2].length > 40 || !Number.isFinite(Date.parse(values[2])) ||
+          !Number.isFinite(values[3]) || typeof values[4] !== 'string') return false;
+      try {
+        const payload = JSON.parse(values[4]);
+        return payload && payload.id === values[0] && payload.postId === values[1] &&
+          payload.observedAt === values[2] && payload.score === values[3];
+      } catch { return false; }
+    }
+  }, {
+    id: 'research-schedule-by-name-update',
+    sql: RESEARCH_SCHEDULE_UPDATE_SQL,
+    validateBindings: values => values.length === 2 &&
+      typeof values[0] === 'string' && values[0].length > 0 &&
+      values[0].length <= 80 && !/[\u0000-\u001f]/u.test(values[0]) &&
+      validResearchTimestamp(values[1])
+  }, {
+    id: 'research-record-by-id-read',
+    sql: RESEARCH_RECORD_BY_ID_SQL,
+    validateBindings: values => values.length === 1 &&
+      typeof values[0] === 'string' && values[0].length > 0 &&
+      values[0].length <= 160 && !/[\u0000-\u001f]/u.test(values[0])
+  }, {
+    id: 'research-record-create-if-absent',
+    sql: RESEARCH_RECORD_CREATE_IF_ABSENT_SQL,
+    validateBindings: values => {
+      if (values.length !== 7 ||
+          typeof values[0] !== 'string' || values[0].length === 0 ||
+          values[0].length > 160 || /[\u0000-\u001f]/u.test(values[0]) ||
+          typeof values[1] !== 'string' || values[1].length === 0 ||
+          values[1].length > 80 || /[\u0000-\u001f]/u.test(values[1]) ||
+          typeof values[2] !== 'string' || values[2].length === 0 ||
+          values[2].length > 80 || /[\u0000-\u001f]/u.test(values[2]) ||
+          !(values[3] === null || (typeof values[3] === 'string' &&
+            values[3].length <= 160 && !/[\u0000-\u001f]/u.test(values[3]))) ||
+          !validResearchTimestamp(values[4]) || !validResearchTimestamp(values[5]) ||
+          typeof values[6] !== 'string') return false;
+      try {
+        const payload = JSON.parse(values[6]);
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
+            payload.id !== values[0] || payload.kind !== values[1] ||
+            payload.createdAt !== values[4] || payload.updatedAt !== values[5]) return false;
+        const laneMatches = Object.hasOwn(payload, 'lane')
+          ? payload.lane === values[2] : values[2] === 'owner_other';
+        const subjectMatches = Object.hasOwn(payload, 'subjectId')
+          ? payload.subjectId === values[3] : values[3] === null;
+        return laneMatches && subjectMatches;
+      } catch { return false; }
+    }
+  }, {
+    id: 'research-vote-decision-claim',
+    sql: RESEARCH_VOTE_DECISION_CLAIM_SQL,
+    validateBindings: values => {
+      if (values.length !== 7 ||
+          typeof values[0] !== 'string' || values[0].length === 0 ||
+          values[0].length > 160 || /[\u0000-\u001f]/u.test(values[0]) ||
+          values[1] !== 'vote-decision' || values[2] !== 'moltbook' ||
+          typeof values[3] !== 'string' || values[3].length === 0 ||
+          values[3].length > 160 || /[\u0000-\u001f]/u.test(values[3]) ||
+          !validResearchTimestamp(values[4]) || !validResearchTimestamp(values[5]) ||
+          typeof values[6] !== 'string') return false;
+      try {
+        const payload = JSON.parse(values[6]);
+        return payload && !Array.isArray(payload) &&
+          payload.id === values[0] && payload.kind === values[1] &&
+          payload.subjectId === values[3] &&
+          payload.createdAt === values[4] && payload.updatedAt === values[5] &&
+          payload.status === 'pending' &&
+          ['up', 'down'].includes(payload.direction) &&
+          ['post', 'comment'].includes(payload.targetType);
+      } catch { return false; }
+    }
+  }, {
+    id: 'research-task-claim',
+    sql: RESEARCH_TASK_CLAIM_SQL,
+    validateBindings: values => {
+      if (values.length !== 6 ||
+          !validResearchTimestamp(values[0]) ||
+          typeof values[1] !== 'string' ||
+          typeof values[2] !== 'string' || values[2].length === 0 ||
           values[2].length > 160 || /[\\u0000-\\u001f]/[\u0000-\u001f]/utest(values[2]) ||
           !validResearchTimestamp(values[3]) || values[4] !== 'research-task' ||
           !validResearchTimestamp(values[5])) return false;
