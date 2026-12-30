@@ -27,6 +27,7 @@ function createD1() {
     'migrations/0007_daily_read_efficiency.sql',
     'migrations/0008_remaining_heartbeat_read_paths.sql',
     'migrations/0009_error_classification_public_readback_fix.sql',
+    'migrations/0010_d1_recovery_path_indexes.sql'
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   // Mirror the separately applied production migration 0010 without adding
   // that migration to the Worker release candidate.
