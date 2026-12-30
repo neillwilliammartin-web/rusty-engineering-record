@@ -4724,3 +4724,49 @@ test('pending usage reservation lookup validates job and bucket bindings before 
   assert.equal(providerPrepareCalls, 1,
     'the valid bounded reservation lookup should prepare exactly once');
 });
+
+
+test('single heartbeat event and report writes reject invalid bindings before provider prepare', async () => {
+  let providerPrepareCalls = 0;
+  const provider = {
+    prepare() {
+      providerPrepareCalls += 1;
+      return {
+        bind() { return this; },
+        async all() { return { results: [], meta: { rows_read: 0, rows_written: 1 } }; }
+      };
+    }
+  };
+  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+    queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
+  });
+  const at = '2026-12-30T19:00:00.000Z';
+  const event = JSON.stringify({ id: 'event-1', heartbeatId: 'heartbeat-1', at, type: 'test' });
+  const report = JSON.stringify({ heartbeatId: 'heartbeat-1', startedAt: at, updatedAt: at });
+
+  for (const attempt of [
+    () => metered.prepareAdmitted('heartbeat-event-insert-returning',
+      'bad\\u0000id', 'heartbeat-1', at, at, event),
+    () => metered.prepareAdmitted('heartbeat-event-insert-returning',
+      'event-1', 'heartbeat-1', at, '2026-12-30T19:01:00.000Z', event),
+    () => metered.prepareAdmitted('heartbeat-event-insert-returning',
+      'event-1', 'heartbeat-1', at, at, JSON.stringify({ id: 'wrong-id', heartbeatId: 'heartbeat-1', at })),
+    () => metered.prepareAdmitted('heartbeat-report-upsert-returning',
+      'heartbeat-1', 'different-parent', at, at, report),
+    () => metered.prepareAdmitted('heartbeat-report-upsert-returning',
+      'heartbeat-1', 'heartbeat-1', at, 'not-a-timestamp', report)
+  ]) {
+    assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
+  }
+  assert.equal(providerPrepareCalls, 0,
+    'invalid event/report identities and timestamps must be rejected before provider prepare');
+
+  await metered.prepareAdmitted(
+    'heartbeat-event-insert-returning', 'event-1', 'heartbeat-1', at, at, event
+  ).all();
+  await metered.prepareAdmitted(
+    'heartbeat-report-upsert-returning', 'heartbeat-1', 'heartbeat-1', at, at, report
+  ).all();
+  assert.equal(providerPrepareCalls, 2,
+    'each valid single-record write should prepare exactly once');
+});
