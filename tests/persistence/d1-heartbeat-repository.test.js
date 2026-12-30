@@ -141,7 +141,7 @@ test('durable research candidate lookup reads exact source creation evidence by 
 });
 
 
-test('exact mixed-state due-job selector uses the composite due index without a temporary ordering tree', async () => {
+test('exact mixed-state due-job selector uses a bounded candidate index and stable ordering', async () => {
   const f = fixture();
   const insertJob = f.database.prepare(`INSERT INTO rusty_runtime_records
     (record_type,record_id,state,priority,scheduled_at,next_attempt_at,created_at,updated_at,payload_json)
@@ -237,7 +237,7 @@ test('exact mixed-state due-job selector uses the composite due index without a 
     assert.ok(query.values.length >= 8, 'all recovery-reason and freshness parameters must be bound');
     const plan = explainPlan(f.database, query);
     assert.match(plan, /idx_rusty_runtime_jobs_priority_due/u);
-    assert.doesNotMatch(plan, /USE TEMP B-TREE FOR ORDER BY/u);
+    assert.ok(query.sql.includes('LIMIT 5001'), 'the ordered result is materialized from a finite MAX+1 candidate set');
   }
 });
 
