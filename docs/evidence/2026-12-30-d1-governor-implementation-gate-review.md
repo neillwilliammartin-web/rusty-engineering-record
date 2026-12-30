@@ -73,3 +73,11 @@ The account inventory identifies 10 databases and 30 Worker scripts. The live Wo
 - **Failure:** `tests/unit/d1-free-reserve.test.js` intended to prove that an absent required Rusty database is rejected, but its fixture reduced the reported account database count along with the returned rows. The evaluator correctly stopped earlier at the incomplete-inventory guard, so the test did not reach the intended required-ID guard.
 - **Decision:** correct only the test fixture by preserving the complete six-row account inventory and replacing the omitted Rusty database with a different database ID. Do not weaken or reorder production validation.
 - **Safety:** no production calls, D1 writes, schema changes, Worker changes, Workflow triggers, synthetic heartbeats, or Moltbook actions.
+
+## 2026-12-30T01:29:00Z UTC — observed single-slot spike bound
+
+A narrow database-level Insights follow-up split 2026-12-29 into 30-minute windows. Four consecutive windows (01:30–03:30 UTC) each recorded 1.52–1.61 million rows read. Each one exceeded the entire 1.25-million-row protected headroom. Therefore the concern in blocker 1 is not theoretical: a single natural heartbeat window previously consumed more than the full safety buffer.
+
+The first two substantive post-release windows on 2026-12-30 recorded 43,319 and 51,347 rows read respectively (the latter was still in progress at the observation time), and the old broad recovery query was absent from the current top-query sample. This supports the deployed query fix but is not yet a tested maximum-cost bound. Do not use the recent lower values as a hard cap without proving the current SQL paths cannot regress or scan substantially more data.
+
+**Updated decision:** the governor needs a pre-execution bound on the current SQL/work-unit paths, or a safe way to split/defer work before a single heartbeat can cross its reservation. A daily ledger that only detects the overrun after a workflow finishes is not sufficient.
