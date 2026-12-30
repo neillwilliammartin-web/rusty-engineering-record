@@ -3994,3 +3994,76 @@ test('Workflow instance carries measured D1 usage across durable step replay wit
   assert.deepEqual(replay.d1Usage, first.d1Usage);
   assert.equal(runtime.calls.length, callsAfterFirst);
 });
+
+
+test('required D1 governor reservation is validated before Workflow runtime construction', async () => {
+  let runtimeFactoryCalls = 0;
+  const event = {
+    payload: {
+      heartbeatId,
+      scheduledAt,
+      workProfile: 'b',
+      preflightD1Usage: {
+        version: 1,
+        rowsRead: 2,
+        rowsWritten: 1,
+        queryCount: 2,
+        unknownMetadataCount: 0,
+        status: 'complete'
+      }
+    }
+  };
+  await assert.rejects(
+    () => runResearchWorkflowInstance({
+      event,
+      env: { RUSTY_D1_DAILY_GOVERNOR_REQUIRED: 'true' },
+      runtimeFactory: async () => { runtimeFactoryCalls += 1; throw new Error('must not construct runtime'); }
+    }),
+    error => error.code === 'd1-governor-reservation-missing'
+  );
+  assert.equal(runtimeFactoryCalls, 0);
+});
+
+test('D1 governor reservation cannot be replayed against another heartbeat ID', async () => {
+  let runtimeFactoryCalls = 0;
+  const event = {
+    payload: {
+      heartbeatId,
+      scheduledAt,
+      workProfile: 'b',
+      preflightD1Usage: {
+        version: 1,
+        rowsRead: 2,
+        rowsWritten: 1,
+        queryCount: 2,
+        unknownMetadataCount: 0,
+        status: 'complete'
+      },
+      preflightD1Reservation: {
+        version: 1,
+        heartbeatId: 'rusty-online-20261221201500000',
+        dayUtc: '2026-12-21',
+        slotIndex: 41,
+        reservedRowsRead: 2_000_000,
+        reservedRowsWritten: 20_000,
+        estimatedRowsRead: 1000,
+        estimatedRowsWritten: 100,
+        remainingSlots: 7,
+        crossMidnight: false,
+        snapshotRetrievedAt: '2026-12-21T20:40:00.000Z',
+        snapshotWindowTo: '2026-12-21T20:40:00.000Z',
+        status: 'pending',
+        createdAt: '2026-12-21T20:45:00.000Z'
+      }
+    }
+  };
+  await assert.rejects(
+    () => runResearchWorkflowInstance({
+      event,
+      env: { RUSTY_D1_DAILY_GOVERNOR_REQUIRED: 'true' },
+      runtimeFactory: async () => { runtimeFactoryCalls += 1; throw new Error('must not construct runtime'); }
+    }),
+    /does not match its natural heartbeat slot/u
+  );
+  assert.equal(runtimeFactoryCalls, 0);
+});
