@@ -2805,7 +2805,7 @@ test('report exposes notification warning text and exact deferred worker reasons
     'a visible post without the green badge appears in the separate quarantine section');
   assert.deepEqual(report.visibleButUnverifiedActions, [{
     at: '2026-12-20T14:46:08.000Z',
-    description: 'Public post action scheduled-post:2026-12-20:interesting-discovery is publicly visible; green-badge metadata is not confirmed.',
+    description: 'Public post action scheduled-post:2026-12-20:interesting-discovery is publicly visible but lacks the required green Verified badge; it remains quarantined.',
     actionKind: 'post',
     actionId: 'scheduled-post:2026-12-20:interesting-discovery',
     publicReadbackStatus: 'visible-unverified',
