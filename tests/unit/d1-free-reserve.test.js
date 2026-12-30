@@ -5,17 +5,23 @@ import { evaluateD1FreeReserve } from '../../scripts/verify-rusty-d1-free-reserv
 const since = '2026-12-18T00:00:00Z';
 const until = '2026-12-18T00:10:00Z';
 const required = [
+  'f0761149-f919-4995-9636-4a679c22bcda',
+  'beef045c-1d5a-416d-b76b-0468a1065167',
+  'a36759d9-e4ec-4fd2-b564-a40ee51e6dcb',
   '7d3e71bd-77c5-4840-9e72-f38686a900b6',
-  'beef045c-1d5a-416d-b76b-0468a1065167'
+  '01038e90-c6ad-45eb-bc08-f59260d156c4'
 ];
 const databaseList = {
   success: true,
   result: [
-    { uuid: required[0], name: 'rusty-balls-v1-live', file_size: 100 },
+    { uuid: required[0], name: 'rusty-release-restore-scratch-20261210', file_size: 100 },
     { uuid: required[1], name: 'rusty-isolated-clean-test-20261210', file_size: 100 },
+    { uuid: required[2], name: 'rustybollocks-live-candidate-test', file_size: 100 },
+    { uuid: required[3], name: 'rusty-balls-v1-live', file_size: 100 },
+    { uuid: required[4], name: 'rusty-balls-v1-final-test', file_size: 100 },
     { uuid: 'another-db', name: 'other', file_size: 100 }
   ],
-  result_info: { total_count: 3 }
+  result_info: { total_count: 6 }
 };
 const usage = rows => ({
   success: true,
