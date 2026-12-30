@@ -357,7 +357,7 @@ export function createD1DailyGovernor(db) {
   async function settleHeartbeat({ reservation, usageSnapshot, settledAt = new Date().toISOString() } = {}) {
     if (!reservation || reservation.version !== VERSION ||
         typeof reservation.heartbeatId !== 'string' ||
-        !/^\d{4}-\d{2}-\d{2}$/u.test(reservation.dayUtc) ||
+        !/^\\d{4}-\\d{2}-\\d{2}$/u.test(reservation.dayUtc) ||
         !safeCount(reservation.reservedRowsRead) || !safeCount(reservation.reservedRowsWritten)) {
       throw new D1DailyGovernorError('d1-governor-reservation-invalid', 'The D1 settlement reservation is invalid.');
     }
@@ -368,9 +368,9 @@ export function createD1DailyGovernor(db) {
     const complete = usageSnapshot?.status === 'complete' &&
       safeCount(usageSnapshot.rowsRead) && safeCount(usageSnapshot.rowsWritten) &&
       safeCount(usageSnapshot.queryCount) && usageSnapshot.unknownMetadataCount === 0;
-    const actualRowsRead = complete
+    const measuredRowsRead = complete
       ? usageSnapshot.rowsRead + D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve : null;
-    const actualRowsWritten = complete
+    const measuredRowsWritten = complete
       ? usageSnapshot.rowsWritten + D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve : null;
 
     for (let attempt = 0; attempt < MAX_CAS_ATTEMPTS; attempt += 1) {
@@ -380,70 +380,103 @@ export function createD1DailyGovernor(db) {
       const currentReservation = recordArray(currentState, 'reservations')
         .find(item => item.heartbeatId === reservation.heartbeatId);
       if (!currentReservation) throw new D1DailyGovernorError('d1-governor-reservation-missing', 'The D1 daily reservation could not be found.');
-      if (currentReservation.status === 'settled' || currentReservation.status === 'released') {
-        return Object.freeze({ status: currentReservation.status, actualRowsRead: currentReservation.actualRowsRead ?? 0, actualRowsWritten: currentReservation.actualRowsWritten ?? 0 });
-      }
-      if (currentReservation.status === 'unknown') {
-        return Object.freeze({ status: 'unknown', actualRowsRead: null, actualRowsWritten: null });
-      }
 
-      if (!complete) {
-        currentReservation.status = 'unknown';
-        currentReservation.unknownAt = at;
-        currentState.unknown = true;
-        currentState.status = 'unknown';
-      } else {
-        currentReservation.status = 'settled';
-        currentReservation.actualRowsRead = actualRowsRead;
-        currentReservation.actualRowsWritten = actualRowsWritten;
-        currentReservation.settledAt = at;
-        currentState.primaryRowsRead += actualRowsRead;
-        currentState.primaryRowsWritten += actualRowsWritten;
-        if (actualRowsRead > currentReservation.reservedRowsRead ||
-            actualRowsWritten > currentReservation.reservedRowsWritten) {
-          currentState.overdrawn = true;
-          currentState.status = 'overdrawn';
+      let currentChanged = false;
+      if (currentReservation.status === 'pending') {
+        if (!complete) {
+          currentReservation.status = 'unknown';
+          currentReservation.unknownAt = at;
+          currentState.unknown = true;
+          currentState.status = 'unknown';
+        } else {
+          currentReservation.status = 'settled';
+          currentReservation.actualRowsRead = measuredRowsRead;
+          currentReservation.actualRowsWritten = measuredRowsWritten;
+          currentReservation.settledAt = at;
+          currentState.primaryRowsRead += measuredRowsRead;
+          currentState.primaryRowsWritten += measuredRowsWritten;
+          if (measuredRowsRead > currentReservation.reservedRowsRead ||
+              measuredRowsWritten > currentReservation.reservedRowsWritten) {
+            currentState.overdrawn = true;
+            currentState.status = 'overdrawn';
+          }
         }
+        currentChanged = true;
+      } else if (!['settled', 'released', 'unknown'].includes(currentReservation.status)) {
+        throw new D1DailyGovernorError('d1-governor-reservation-state-invalid', 'The D1 reservation has an unsupported state.');
       }
-      if (!await saveState(dayUtc, rows.currentRaw, currentState, at)) continue;
 
+      if (currentChanged && !await saveState(dayUtc, rows.currentRaw, currentState, at)) continue;
+
+      // Cross-midnight carryover is repaired independently of the current-day
+      // CAS. If the current state was saved but the next-day write conflicted,
+      // a retry reaches this block with a settled current reservation and still
+      // reconciles the next-day record instead of returning early.
       if (nextDayUtc) {
         const nextState = rows.nextRaw
           ? parseJson(rows.nextRaw, 'D1 next-day governor state')
           : createInitialD1DailyGovernorState(nextDayUtc, at);
-        const carryover = recordArray(nextState, 'carryoverReservations')
-          .find(item => item.heartbeatId === reservation.heartbeatId);
-        if (carryover) {
-          if (!complete) {
-            carryover.status = 'unknown';
-            carryover.unknownAt = at;
-            nextState.unknown = true;
-            nextState.status = 'unknown';
-          } else if (Date.parse(at) < midnightMs) {
-            carryover.status = 'released';
-            carryover.actualRowsRead = 0;
-            carryover.actualRowsWritten = 0;
-            carryover.settledAt = at;
-          } else {
-            carryover.status = 'settled';
-            carryover.actualRowsRead = actualRowsRead;
-            carryover.actualRowsWritten = actualRowsWritten;
-            carryover.settledAt = at;
-            nextState.primaryRowsRead += actualRowsRead;
-            nextState.primaryRowsWritten += actualRowsWritten;
-            if (actualRowsRead > carryover.reservedRowsRead ||
-                actualRowsWritten > carryover.reservedRowsWritten) {
-              nextState.overdrawn = true;
-              nextState.status = 'overdrawn';
-            }
-          }
-          if (!await saveState(nextDayUtc, rows.nextRaw, nextState, at)) continue;
+        const carryovers = recordArray(nextState, 'carryoverReservations');
+        let carryover = carryovers.find(item => item.heartbeatId === reservation.heartbeatId);
+        if (!carryover) {
+          carryover = {
+            heartbeatId: reservation.heartbeatId,
+            status: 'pending',
+            reservedRowsRead: currentReservation.reservedRowsRead,
+            reservedRowsWritten: currentReservation.reservedRowsWritten,
+            createdAt: currentReservation.createdAt
+          };
+          carryovers.push(carryover);
         }
+
+        const settledTimestamp = currentReservation.settledAt
+          ? iso(currentReservation.settledAt, 'stored D1 settlement time')
+          : null;
+        let desiredStatus = currentReservation.status;
+        let desiredRowsRead = currentReservation.actualRowsRead ?? null;
+        let desiredRowsWritten = currentReservation.actualRowsWritten ?? null;
+        if (currentReservation.status === 'settled' && settledTimestamp &&
+            Date.parse(settledTimestamp) < midnightMs) {
+          desiredStatus = 'released';
+          desiredRowsRead = 0;
+          desiredRowsWritten = 0;
+        }
+
+        let nextChanged = false;
+        if (carryover.status !== desiredStatus ||
+            (desiredRowsRead !== null && carryover.actualRowsRead !== desiredRowsRead) ||
+            (desiredRowsWritten !== null && carryover.actualRowsWritten !== desiredRowsWritten)) {
+          const wasSettled = carryover.status === 'settled';
+          const wasCounted = wasSettled && Date.parse(carryover.settledAt ?? '') >= midnightMs;
+          const willBeCounted = desiredStatus === 'settled' && settledTimestamp &&
+            Date.parse(settledTimestamp) >= midnightMs;
+          if (wasCounted && !willBeCounted) {
+            nextState.primaryRowsRead = Math.max(0, nextState.primaryRowsRead - Number(carryover.actualRowsRead ?? 0));
+            nextState.primaryRowsWritten = Math.max(0, nextState.primaryRowsWritten - Number(carryover.actualRowsWritten ?? 0));
+          }
+          if (!wasCounted && willBeCounted) {
+            nextState.primaryRowsRead += Number(desiredRowsRead ?? 0);
+            nextState.primaryRowsWritten += Number(desiredRowsWritten ?? 0);
+          }
+          carryover.status = desiredStatus;
+          if (desiredRowsRead !== null) carryover.actualRowsRead = desiredRowsRead;
+          if (desiredRowsWritten !== null) carryover.actualRowsWritten = desiredRowsWritten;
+          if (settledTimestamp) carryover.settledAt = settledTimestamp;
+          if (currentReservation.unknownAt) carryover.unknownAt = currentReservation.unknownAt;
+          nextChanged = true;
+        }
+        if (desiredStatus === 'unknown') {
+          nextState.unknown = true;
+          nextState.status = 'unknown';
+          nextChanged = true;
+        }
+        if (nextChanged && !await saveState(nextDayUtc, rows.nextRaw, nextState, at)) continue;
       }
+
       return Object.freeze({
-        status: complete ? 'settled' : 'unknown',
-        actualRowsRead: complete ? actualRowsRead : null,
-        actualRowsWritten: complete ? actualRowsWritten : null
+        status: currentReservation.status,
+        actualRowsRead: currentReservation.actualRowsRead ?? null,
+        actualRowsWritten: currentReservation.actualRowsWritten ?? null
       });
     }
     throw new D1DailyGovernorError('d1-governor-settlement-conflict', 'The D1 usage settlement could not be confirmed after concurrent updates.');
