@@ -1280,6 +1280,13 @@ test('legacy publicly listed comment without green badge stays quarantined', asy
     resolution: { state: 'visible', retryable: false, reason: 'legacy-api-visible' }
   });
 
+  h.ports.platform.readPublic = async () => ({
+    available: true, visible: true, verified: false, verificationStatus: 'pending',
+    remoteId: 'legacy-api-only-comment', threadListed: true,
+    readbackSource: 'authenticated-thread-comments', renderedVerificationStatus: 'unknown',
+    renderedBadgeEvidence: { source: 'public-post-page-html', found: false, verified: false },
+    evidence: 'legacy API-only thread listing without rendered green badge'
+  });
   const result = await engine.runHeartbeat({
     runId: 'recheck-legacy-api-only-comment',
     leaseMs: 60_000,
@@ -1287,10 +1294,8 @@ test('legacy publicly listed comment without green badge stays quarantined', asy
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.notEqual(result.job.state, 'completed');
-  assert.notEqual(result.publicReadback, 'visible');
-  assert.equal(h.events.includes('submit'), false,
-    'legacy recovery must never repeat the public submission');
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.publicReadback, 'visible-unverified');
   assert.equal(h.events.includes('submit'), false,
     'legacy recovery must never repeat the public submission');
   assert.equal(h.platform.writes.length, 0);
