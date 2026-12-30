@@ -280,12 +280,10 @@ const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH owner_candidates(rec
            CROSS JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_parent
            LEFT JOIN rusty_runtime_records AS owner
              ON owner.record_type='job' AND owner.record_id=intent.parent_id
-           JOIN rusty_runtime_records AS outcome
+           LEFT JOIN rusty_runtime_records AS outcome
              ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
            WHERE intent.record_type='action_intent'
              AND action_owners.record_id=intent.parent_id
-             AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
-             AND COALESCE(json_extract(outcome.payload_json,'$.publicReadbackEvidence.staleRecoveryReadback'),0) != 1
            LIMIT 2001
          )
          SELECT owner_counts.owner_count,NULL AS record_id,NULL AS parent_id,
