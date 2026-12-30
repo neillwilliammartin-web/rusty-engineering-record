@@ -528,7 +528,7 @@ test('research checkpoint window admission rejects malformed bounds before provi
   );
   assert.throws(
     () => metered.prepareAdmitted('research-discussion-checkpoint-window',
-      'discussion-source:hb-1:', 'discussion-source:hb-1:\\uffff-extra'),
+      'discussion-source:hb-1:', 'discussion-source:hb-1:\uffff-extra'),
     /bindings-not-admitted/u
   );
   assert.equal(providerPrepareCalls, 0,
@@ -537,7 +537,7 @@ test('research checkpoint window admission rejects malformed bounds before provi
   const statement = metered.prepareAdmitted(
     'research-discussion-checkpoint-window',
     'discussion-source:hb-1:',
-    'discussion-source:hb-1:\\uffff'
+    'discussion-source:hb-1:\uffff'
   );
   assert.deepEqual((await statement.all()).results, [
     { id: 'discussion-source:hb-1:thread' }
