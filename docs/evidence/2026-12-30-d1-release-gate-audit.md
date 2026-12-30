@@ -426,3 +426,11 @@ The schedule/profile pacing path was also corrected to :10/:40 in `src/domain/pr
 ### D1 runtime slot-fixture correction — 2026-12-30T12:21:00Z UTC
 
 The full offline profile found two additional D1 runtime integration fixtures still scheduled at :15/:45. Updated the alternating-profile test to :10/:40 and the first-pass metrics persistence test to the :10 slot. These are fixture-only schedule corrections; no production behaviour changed. The same run verified the watchdog at 66/66 and surfaced the now-addressed heartbeat-engine fixture issues. Exact-head full suite and offline profile must be rerun after this change.
+
+## Job-history bound simplified to deployed index — 2026-12-30T12:21:30Z UTC
+
+The latest job-list implementation uses the already-deployed `idx_rusty_runtime_jobs_priority_due` from migration 0007, not a candidate-only partial index. Before either `listOpenJobs()` or `listDueJobs()` runs its compound filters, it reads at most 2,001 job IDs through that ordered index; more than 2,000 total job rows causes `job-candidate-history-overflow`. The subsequent materialized candidate CTE is also limited to 2,001 rows. This bounds the history scan itself, including completed/non-candidate rows.
+
+Removed the redundant proposed migration 0013 and its migration test from supporting PR #1633. The D1 fixtures no longer create that unapplied index. PR #1633 now contains only migration 0012 for research/learning ordering.
+
+**Remaining production check:** the current live D1 job-row count has not been read because no fresh live Cloudflare authorisation was given. Before deployment, a separately authorised read-only count must confirm at most 2,000 job rows; otherwise the new readers will correctly fail closed until history is safely compacted or the cap is redesigned. No live D1 call was made.
