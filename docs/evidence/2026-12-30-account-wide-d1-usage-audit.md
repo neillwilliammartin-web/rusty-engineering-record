@@ -88,6 +88,6 @@ This is early evidence only, not a full-day performance guarantee. The daily gov
 - The older action-owner, broad held-job and pending-submission query shapes are retained as historical watch items; they were not observed in the first post-release window.
 - The 72-hour discussion-candidate scan remains active and is indexed by the existing kind/created-time path. It is not safe to add an early candidate cap because eligibility and community ordering are dynamic. The governor will pace its actual measured cost.
 - Usage-reservation statements are active but materially lower in the first post-release window than in the seven-day historical aggregate. The job-leading index remains unadopted until a full-day measurement and write/storage-cost case justify a migration.
-- Public-comment qualification was not present among the 23 query shapes observed in the post-release window. Its result-preserving requirement remains unchanged: the newest 10 *qualifying* verified comments must be found, so LIMIT-before-outcome filtering is not safe.
+- No known public-comment history query shape was observed among the 23 statement shapes in the post-release window. Its result-preserving requirement remains unchanged: the newest 10 *qualifying* verified comments must be found, so LIMIT-before-outcome filtering is not safe.
 
 No new index or D1 migration is justified by this early sample. Revisit only if the governor or subsequent full-day Insights evidence identifies a sustained material cost.
