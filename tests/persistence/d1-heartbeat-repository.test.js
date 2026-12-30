@@ -4519,7 +4519,7 @@ test('notification ID and heartbeat-event reads reject invalid bindings before p
   });
 
   for (const attempt of [
-    () => metered.prepareAdmitted('heartbeat-notifications-by-ids-read', JSON.stringify(['bad\\u0000id'])),
+    () => metered.prepareAdmitted('heartbeat-notifications-by-ids-read', JSON.stringify(['bad\u0000id'])),
     () => metered.prepareAdmitted('heartbeat-notification-comment-page-states-by-ids-read',
       'wrong_record_type', JSON.stringify(['post-1'])),
     () => metered.prepareAdmitted('heartbeat-notification-comment-page-states-by-ids-read',
@@ -4637,7 +4637,7 @@ test('notification cursor delete writes reject invalid bindings before provider 
     () => metered.prepareAdmitted('heartbeat-notification-comment-page-state-delete-write',
       'notification_page_cursor', 'post-1'),
     () => metered.prepareAdmitted('heartbeat-notification-comment-page-state-delete-write',
-      'notification_comment_page_cursor', 'bad\\u0000id')
+      'notification_comment_page_cursor', 'bad\u0000id')
   ]) {
     assert.throws(attempt, /d1-query-bindings-not-admitted:/u);
   }
@@ -4676,7 +4676,7 @@ test('notification lifecycle writes reject invalid bindings before provider prep
     () => metered.prepareAdmitted('heartbeat-link-notification-reply-job-write',
       payload, 'not-a-timestamp', 'notification-1', 'reply-1'),
     () => metered.prepareAdmitted('heartbeat-retire-notification-write',
-      payload, at, 'bad\\u0000id'),
+      payload, at, 'bad\u0000id'),
     () => metered.prepareAdmitted('heartbeat-acknowledge-notification-write',
       payload, at, '')
   ]) {
