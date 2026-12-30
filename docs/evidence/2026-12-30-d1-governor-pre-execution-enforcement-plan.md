@@ -146,3 +146,35 @@ The current review can now separate:
 **Next offline task:** complete the caller/parameter trace for every `createD1HeartbeatRepository`, `createD1ResearchRepository`, `createD1CommunityActionBudgetRepository` and `createD1DailyGovernor` method used by the scheduled path. Produce one allowlist entry per stable SQL fingerprint with its parameter constraints, production index, maximum examined/changed rows and proof test. Do not treat the runtime wrapper or the current per-step reservations as a substitute.
 
 **Decision unchanged:** PR #1611 remains draft/open. No live Cloudflare access, production D1 query, migration, Worker deployment, synthetic heartbeat or public Moltbook activity was performed.
+
+
+## 2026-12-30T05:03:27.562Z UTC — additional aggregate and notification query risks
+
+A further exact-source pass covered the remaining usage-ledger and community-budget SQL. It found additional query families where a small result set does not prove a small scan:
+
+| Source / method | SQL shape | Why a post-query row counter is too late |
+|---|---|---|
+| `src/persistence/d1-heartbeat-repository.js` — `reserveUsage` | Conditional INSERT with multiple day-wide SUM/GROUP BY subqueries over `rusty_usage_reservations`, `json_each(chain_json)`, and `rusty_community_action_reservations` | The INSERT may inspect every reservation for the UTC day, then return only one changed-row count. The number of bucket rows returned is not the number examined. |
+| Same repository — `getBudgetSnapshots` / `getBudgetSnapshot` | Daily aggregates over usage reservations expanded through `json_each(chain_json)`, plus legacy community rows | Grouping produces few output rows while input cardinality grows with every reservation. A day predicate needs a verified leading index and an explicit candidate ceiling. |
+| Same repository — `getAiUsageReport` | Daily reservation aggregate grouped by derived purpose/status/usage source; purpose is calculated from `job_id` string expressions | Output groups are small, but all matching AI reservations for the day can be read. The `day_utc` range needs a hard candidate cap and overflow handling. |
+| `src/research/d1-community-action-budget.js` — `reserveCommunityAction` and snapshot methods | Conditional insert and SUM/GROUP BY over reservations for a day/bucket | Daily bucket totals do not bound the number of reservation rows examined. The JSON-array readback also depends on caller-supplied key-array size. |
+| `src/persistence/d1-heartbeat-repository.js:1697` — pending notification comment cursors | Type filter plus residual `json_extract(payload_json,'$.retry')=1`, ordered by update time with LIMIT | LIMIT caps matching output, not the number of type rows examined while the JSON retry predicate is evaluated. |
+| Same repository — `reserveUsage` shared comment guard | Correlated day-wide SUM of comment-reply usage reservations and community reservations | The two aggregates are executed as part of a single conditional insert; the returned D1 change count cannot prevent an expensive scan. |
+| `src/research/d1-research-repository.js` — candidate selection | Indexed kind/time candidate CTEs followed by JSON eligibility tests and score/freshness sorting | The existing 72-hour range has an evidence-based 1,440-record ceiling in the current product model, but that ceiling must be enforced as a source-query limit with overflow detection, not only stated in a comment or design document. |
+
+### Safe bounded-query pattern to evaluate offline
+
+For an index-backed range, a candidate window of `MAX_CANDIDATES + 1` can make the cost finite: the query reads no more than that many index entries, and the extra row signals overflow. The caller must fail closed on overflow rather than silently aggregate or process a truncated subset. This pattern is valid only if:
+- The WHERE and ORDER BY are supported by the leading index columns, so the engine can stop after the bounded window rather than scanning a residual-filtered population.
+- Every join after the window has a proven one-row or separately bounded cardinality.
+- The maximum parameter list and JSON-array size are checked before preparing or executing the statement.
+- Aggregate totals are marked unavailable/unsafe when the overflow sentinel is present; they must never be presented as complete.
+- Writes that depend on the aggregate are refused when the preflight candidate window overflows.
+
+This is a design pattern for offline implementation and testing, not evidence that the current SQL is bounded. No query was changed in this pass.
+
+### Current release decision
+
+The source now has four distinct cost classes: exact-key operations, index-backed bounded candidate windows, parameter-bounded IN/JSON-array operations, and daily/history aggregates or residual-filter scans that are still unproven. The last class cannot be admitted by the current meter. A generic query allowlist cannot safely be filled from SQL text alone; each entry needs caller/parameter constraints, exact schema/index proof, and a fake-D1 boundary test.
+
+PR #1611 remains draft/open. No production D1 query, migration, Cloudflare API call, Worker deployment, synthetic heartbeat, or public Moltbook action was performed.
