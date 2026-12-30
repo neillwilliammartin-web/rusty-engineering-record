@@ -81,3 +81,8 @@ This supersedes the earlier statements in this document that required an active-
 ## Full-suite regression correction — 2026-12-30T06:00:27Z UTC
 
 The first full offline suite after removing the optional partial-index dependency passed 2,685/2,686 tests. The only failure was the new EXPLAIN assertion counting exact `USING INDEX` text; the preceding assertion already confirmed the existing composite index name was present, but the count regex did not allow SQLite's `USING COVERING INDEX` wording. Updated the assertion to allow the optional `COVERING` keyword. No production SQL change was made for this test-only correction. Exact-head full-suite rerun is required.
+
+
+## Six-branch index proof and bind correction — 2026-12-30T06:04:21Z UTC
+
+The snapshot is now six exact equality branches (three active statuses for each of two buckets); the shared-comment snapshot and ordinary-comment admission use three exact status branches. The ordinary-comment admission INSERT now binds 20 values for its 20 placeholders, including the usage-ledger day plus all three community-status days. The full-suite run on the preceding commit showed the correct six and three composite-index seeks in SQLite EXPLAIN; both assertions failed only because the test regex double-escaped the SQL parentheses and question marks. Corrected those regex escapes in test-only commit `62b2b883c1dec8f885338b681bcc7acd60123285`. Exact-head full-suite rerun pending.
