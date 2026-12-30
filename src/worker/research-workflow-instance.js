@@ -266,7 +266,7 @@ function validateWorkflowPayload(event) {
       heartbeatId,
       scopeId: heartbeatId,
       scheduledAt,
-      workProfile: scheduledDate.getUTCMinutes() === 10 ? 'a' : 'b'
+      workProfile: scheduledDate.getUTCMinutes() === 15 ? 'a' : 'b'
     });
   }
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
