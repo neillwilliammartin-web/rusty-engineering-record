@@ -6,7 +6,7 @@ const ITERATIONS = 2_000;
 const WARMUP = 250;
 const CPU_BATCHES = 100;
 const CPU_BATCH_SIZE = ITERATIONS / CPU_BATCHES;
-const scheduledTime = Date.parse('2026-12-23T09:10:46.000Z');
+const scheduledTime = Date.parse('2026-12-23T09:15:46.000Z');
 const controller = { cron: OFFICIAL_CRON, scheduledTime };
 const onlineState = { payload_json: JSON.stringify({ mode: 'online', version: 7 }) };
 
