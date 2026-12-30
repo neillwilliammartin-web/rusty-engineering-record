@@ -47,3 +47,7 @@ The first full source-CI run after changing the guarded release workflow failed 
 The follow-on source review found additional stale :15/:45 assumptions in the independent Cron watchdog, social-pulse monitoring, heartbeat engine's profile/continuation selection, and their tests/benchmark fixtures. Updated those components to :10/:40 and recorded the corrections in the candidate history. The old opening status line is explicitly marked superseded; the chronology of the original discovery and failed intermediate checks is retained below for auditability.
 
 The current candidate head still requires exact-SHA source CI, fast feedback, writing regression, watchdog and offline CPU profile. This remains a code/config-only change. Production Cron remains unchanged until a separately authorised guarded release.
+
+### Runtime profile regression correction — 2026-12-30T12:21:26Z UTC
+
+The offline CPU-profile suite exposed two remaining persistence/runtime fixtures still using :15/:45 as natural Worker slots. The alternating research-profile test expected Profile A at :15, and the first-pass metrics persistence test scheduled at :15. Updated those natural-slot fixtures to :10/:40. Notification-inbox Cron fixtures were aligned at the same time. Other :15/:45 timestamps that are event times, not natural schedule slots, were deliberately left unchanged. This is test-only; no live schedule or public activity was touched.
