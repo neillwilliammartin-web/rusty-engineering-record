@@ -60,9 +60,9 @@ export function createD1ResearchQueryCatalogueEntries() {
     validateBindings: values => {
       if (values.length !== 5 ||
           typeof values[0] !== 'string' || values[0].length === 0 || values[0].length > 160 ||
-          /[\\u0000-\\u001f]/u.test(values[0]) ||
+          /[\u0000-\u001f]/u.test(values[0]) ||
           typeof values[1] !== 'string' || values[1].length === 0 || values[1].length > 160 ||
-          /[\\u0000-\\u001f]/u.test(values[1]) ||
+          /[\u0000-\u001f]/u.test(values[1]) ||
           typeof values[2] !== 'string' || values[2].length === 0 ||
           values[2].length > 40 || !Number.isFinite(Date.parse(values[2])) ||
           !Number.isFinite(values[3]) || typeof values[4] !== 'string') return false;
