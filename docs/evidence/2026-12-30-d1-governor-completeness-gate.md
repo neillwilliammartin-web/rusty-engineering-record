@@ -100,3 +100,12 @@ No source code, production Worker, D1 database, Cloudflare setting, scheduled wo
 The latest scheduled-run lookup for main commit `a99696ac4d381ecb3096d4c8bbaa7033aacb1c68` returned only the public-activity watchdog (`52681067482`) and independent Cron wake watchdog (`52680971998`). No `Rusty D1 account usage reconciliation` scheduled run was present in that result. This is evidence that no poller run is visible in the checked commit/event response; it is not proof that no run exists elsewhere in Actions history. Do not manually dispatch it. The first successful corrected natural poller run and a genuinely verified complete account snapshot remain unconfirmed.
 
 The consolidated PR head at this checkpoint is `2a1456ab57a52e5b386791d8f4082a5fda9dc7c6`, still open/draft and unmerged. Its PR description still contains older CPU wording (“strictly below 11 ms”) and must be corrected to the current owner-approved strictly-below-10-ms rule before any release review. The PR's mergeability does not waive the D1 safety gates.
+
+
+## 2026-12-30T04:52:00Z UTC — exact-head source CI caught stale release-workflow CPU wording
+
+The exact candidate source-CI run `52681790459` completed with failure in `tests/release-workflow-staging.test.mjs`, test “allows repair-forward release when current-version CPU is explicitly pending before the first natural slot”. The test correctly requires the approved strictly-below-10-ms wording and rejects any remaining below-11-ms wording. The release workflow still contained two stale 11 ms strings in its measured-CPU error and success messages; this was a documentation/guard-consistency failure, not a change to the numeric CPU threshold.
+
+**Candidate-only correction:** updated `.github/workflows/deploy-live-release.yml` on the PR branch to say “strict below-10-ms p95 and maximum gates” and “strictly below 10 ms”. No CPU limit was raised, no test was weakened, and no production setting or Worker was changed. Commit: `919fc7fbd0d109c0c5569e8ad271e25a1cd82e20`.
+
+The full source CI and fast feedback must be rerun against the new exact head. The D1 query-level pre-execution enforcement, account-wide completeness proof and natural poller verification remain independent release blockers. No live D1 operation, Cloudflare API call, scheduled dispatch, heartbeat or public Moltbook action was performed.
