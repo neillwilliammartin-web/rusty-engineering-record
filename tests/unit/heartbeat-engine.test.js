@@ -930,7 +930,8 @@ test('readback recovery keeps an exact visible comment card quarantined without 
   assert.equal(submissions, 1, 'a visible comment must never be resubmitted because its badge is absent');
   const recoveredBudget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', h.clock.now());
   assert.equal(recoveredBudget.used, 1);
-  assert.equal(recoveredBudget.uncertain, 1);
+  assert.equal(recoveredBudget.uncertain, 0,
+    'the visible action consumes capacity but is not an unknown usage amount');
 });
 
 test('publicly visible posts and comments without a green badge remain quarantined', () => {
