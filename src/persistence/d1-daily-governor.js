@@ -559,6 +559,9 @@ export function createD1DailyGovernor(db) {
       } else if (!['settled', 'released', 'unknown'].includes(currentReservation.status)) {
         throw new D1DailyGovernorError('d1-governor-reservation-state-invalid', 'The D1 reservation has an unsupported state.');
       }
+      if (currentReservation.status === 'settled' && !currentReservation.settledAt) {
+        throw new D1DailyGovernorError('d1-governor-record-invalid', 'A settled D1 reservation is missing its settlement timestamp.');
+      }
 
       if (currentChanged && !await saveState(dayUtc, rows.currentRaw, currentState, at)) continue;
 
