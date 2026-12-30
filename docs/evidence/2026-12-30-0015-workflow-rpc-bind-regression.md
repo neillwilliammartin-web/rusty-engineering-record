@@ -1,3 +1,15 @@
+## 00:30 UTC — release-gate reconciliation repair
+
+PR #1594 merged at `b2fd1087cf9ea1f39157d5012416898bf839838f`; exact-merge Source CI passed. Controlled release run #785 passed all build, artifact, source, writing, offline CPU and dry-run/no-D1-change gates, then failed at the Workflow inventory gate before any Worker upload or staging.
+
+Fresh read-only Cloudflare evidence showed aggregate counts of running=1 but status-filtered lists of running=0, queued=0 and waiting=0. The only current-day instance is `rusty-online-20261230001500000`, status `errored`, already individually allowlisted. The discrepancy persisted after three aggregate/detail snapshot attempts.
+
+The single candidate branch now contains a narrowly scoped verifier repair. After the existing bounded retries, it obtains complete status-filtered queued/running/waiting lists and requires exact ID/status equality with the complete current-day natural instance list. Only then may it reconcile stale aggregate counts. A real active instance missing from the current-day list still blocks release. Offline tests cover both cases.
+
+This is a verifier-only change plus regression tests and evidence. It performs no Workflow control operation, heartbeat replay, D1 query/write, migration, public action or production mutation. The RPC source hotfix is already merged in the release base; it remains undeployed pending the guarded workflow. Phase 2 account-wide D1 governor remains open; this candidate does not claim it is solved.
+
+---
+
 # 30 December 2026 — 00:15 production heartbeat and D1 checkpoint
 
 **Evidence captured:** 2026-12-30 00:23–00:24 UTC  
