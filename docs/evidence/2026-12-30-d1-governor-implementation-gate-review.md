@@ -322,3 +322,18 @@ Inspected logs from the checks run against code commit `dc73d22b30bff2dc1e467cfa
 Correct only the test import and canonical heartbeat-ID fixtures, then update the executed-step assertion after confirming the new settlement step appears in the fake durable-step trace. Do not alter production logic merely to satisfy these assertions. Re-run the affected tests and full offline CI on the resulting source commit. This does not resolve the separate missing scheduled reservation/snapshot integration gate.
 
 No production calls, writes, migration, configuration change, deployment, Workflow trigger, synthetic heartbeat or public Moltbook action was performed.
+
+
+## 2026-12-30T02:10:00Z UTC — test-only corrections and conditional settlement step count
+
+Applied two candidate corrections after reviewing the failed check logs:
+
+1. Added the missing `evaluateD1StepBudget` import to `tests/persistence/d1-daily-governor.test.js`.
+2. Corrected the D1 governor test heartbeat IDs to use the same millisecond-preserving canonical ID format as `createScheduledWorkflowPayload` (the three trailing millisecond digits are part of the ID).
+3. Corrected the returned executed-step count in `src/worker/research-workflow-instance.js`: count the existing finalization step, and add one more only when a D1 reservation exists and the durable governor-settlement step actually runs. The prior unconditional `+2` overstated steps for legacy/no-reservation executions and caused the offline CPU regression.
+
+The source/test corrections are candidate-only and have not yet passed a fresh test run. They do not make reservation acquisition or account snapshot production available on the scheduled launch path. PR #1611 remains draft-only and must not be merged or deployed.
+
+Next: run the targeted governor and research Workflow tests, then the complete offline CI and CPU profile on the exact final source head. Preserve the unresolved account-snapshot, reservation-launch, per-step maximum-cost, delayed-reporting-tail and cross-midnight recovery gates.
+
+No production calls, writes, migrations, configuration changes, deployment, Workflow trigger, synthetic heartbeat or public Moltbook action was performed.
