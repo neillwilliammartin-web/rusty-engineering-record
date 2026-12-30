@@ -445,6 +445,34 @@ test('production challenge mode retries one failed provider on that same provide
   assert.equal(verificationPosts, 1, 'only one public verification answer is submitted');
 });
 
+test('a failed provider retry cannot trigger a second correction for the same independent parse', async () => {
+  const passes = [];
+  let verificationPosts = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    firstPassOnly: false,
+    clock: () => Date.parse('2026-12-08T01:00:00.000Z'),
+    solveChallenge: async (_text, { pass }) => {
+      passes.push(pass);
+      if (pass === 2) throw new Error('temporary GLM failure');
+      if (pass === 6) return null;
+      return s;
+    },
+    fetchImpl: async () => {
+      verificationPosts += 1;
+      return response({ success: true });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: c } });
+
+  assert.equal(result.status, 'quarantined');
+  assert.deepEqual(passes, [1, 2, 6]);
+  assert.equal(result.verificationAttemptCount, 3,
+    'a parse gets either one provider retry or one correction, never both');
+  assert.equal(verificationPosts, 0,
+    'an incomplete independent parse prevents the one-use public answer');
+});
+
 test('production first-pass-only mode never retries a failed challenge parse or submits a one-use answer', async () => {
   const modelCalls = [];
   let verificationPosts = 0;
