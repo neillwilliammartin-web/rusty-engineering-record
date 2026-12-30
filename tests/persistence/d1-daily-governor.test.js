@@ -178,6 +178,8 @@ test('D1 daily governor atomically reserves and settles one natural heartbeat ex
   assert.equal(state.primaryRowsRead, 1100);
   assert.equal(state.primaryRowsWritten, 25);
   assert.equal(state.reservations[0].status, 'settled');
+  const nextDay = JSON.parse(db.rows.get('d1_daily_governor:2026-12-31').payload_json);
+  assert.equal(nextDay.carryoverReservations[0].status, 'released');
 });
 
 test('D1 daily governor shares concurrent profile reservations through compare-and-swap state', async () => {
@@ -262,6 +264,9 @@ test('D1 daily governor keeps the full reservation when usage metadata is unknow
   assert.equal(state.unknown, true);
   assert.equal(state.reservations[0].status, 'unknown');
   assert.equal(state.reservations[0].reservedRowsRead, reserved.reservation.reservedRowsRead);
+  const nextDay = JSON.parse(db.rows.get('d1_daily_governor:2026-12-31').payload_json);
+  assert.equal(nextDay.unknown, true);
+  assert.equal(nextDay.carryoverReservations[0].status, 'unknown');
 });
 
 test('D1 governor fails closed when a saved ledger is malformed', () => {
