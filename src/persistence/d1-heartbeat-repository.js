@@ -181,28 +181,45 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   // Keep this bounded sentinel ahead of every same-day reservation aggregate below.
   // A universal pre-execution query-cost policy remains a separate release gate.
   let verifiedUsageReservationDay = null;
+  let usageReservationWindowPromiseDay = null;
+  let usageReservationWindowPromise = null;
   async function assertDailyUsageReservationWindow(dayUtc) {
     if (verifiedUsageReservationDay === dayUtc) return;
-    const candidates = await all(`SELECT id,substr(chain_json,1,513) AS chain_json_prefix FROM rusty_usage_reservations
-      INDEXED BY idx_rusty_usage_day_status WHERE day_utc=?
-      LIMIT ${maxDailyUsageReservationAttempts + 1}`, dayUtc);
-    if (candidates.length > maxDailyUsageReservationAttempts) {
-      throw new Error('daily-usage-reservation-history-overflow');
+    if (usageReservationWindowPromise && usageReservationWindowPromiseDay === dayUtc) {
+      return usageReservationWindowPromise;
     }
-    for (const candidate of candidates) {
-      if (typeof candidate.chain_json_prefix !== 'string' || candidate.chain_json_prefix.length > 512) {
-        throw new Error('usage-reservation-chain-size-exceeded');
+    const validation = (async () => {
+      const candidates = await all(`SELECT id,substr(chain_json,1,513) AS chain_json_prefix FROM rusty_usage_reservations
+        INDEXED BY idx_rusty_usage_day_status WHERE day_utc=?
+        LIMIT ${maxDailyUsageReservationAttempts + 1}`, dayUtc);
+      if (candidates.length > maxDailyUsageReservationAttempts) {
+        throw new Error('daily-usage-reservation-history-overflow');
       }
-      let chain;
-      try { chain = JSON.parse(candidate.chain_json_prefix); } catch {
-        throw new Error('usage-reservation-chain-invalid');
+      for (const candidate of candidates) {
+        if (typeof candidate.chain_json_prefix !== 'string' || candidate.chain_json_prefix.length > 512) {
+          throw new Error('usage-reservation-chain-size-exceeded');
+        }
+        let chain;
+        try { chain = JSON.parse(candidate.chain_json_prefix); } catch {
+          throw new Error('usage-reservation-chain-invalid');
+        }
+        if (!Array.isArray(chain) || chain.length > maxUsageReservationChainDepth ||
+            chain.some(item => typeof item !== 'string' || !item)) {
+          throw new Error('usage-reservation-chain-depth-exceeded');
+        }
       }
-      if (!Array.isArray(chain) || chain.length > maxUsageReservationChainDepth ||
-          chain.some(item => typeof item !== 'string' || !item)) {
-        throw new Error('usage-reservation-chain-depth-exceeded');
+    })();
+    usageReservationWindowPromiseDay = dayUtc;
+    usageReservationWindowPromise = validation;
+    try {
+      await validation;
+      verifiedUsageReservationDay = dayUtc;
+    } finally {
+      if (usageReservationWindowPromise === validation) {
+        usageReservationWindowPromiseDay = null;
+        usageReservationWindowPromise = null;
       }
     }
-    verifiedUsageReservationDay = dayUtc;
   }
   const now = () => iso(clock(), 'clock()');
   // Heartbeat events are append-only while this repository instance owns the
