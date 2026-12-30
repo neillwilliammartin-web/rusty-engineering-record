@@ -343,8 +343,10 @@ export function aggregateObservabilitySocialPulse(heartbeats, {
   const latestHeartbeatSummary = heartbeatSummaries.at(-1) ?? null;
   const previousHeartbeatSummary = heartbeatSummaries.at(-2) ?? null;
   const summaryFieldsComplete = summary => summary?.status === 'checked' &&
-    Number.isSafeInteger(summary.pendingNotificationsLoaded) &&
-    summary.pendingNotificationsLoaded >= 0;
+    ['interactions', 'repeatActors', 'repeatedDisplayNamesUnverified',
+      'newFollowerNotifications', 'pendingNotificationsLoaded', 'unclassifiedNotificationsHeld']
+      .every(field => Number.isSafeInteger(summary[field]) && summary[field] >= 0) &&
+    Array.isArray(summary.unclassifiedNotificationTypes);
   const summaryCoverageStatus = heartbeatSummaries.length === 0 ? 'unavailable'
     : heartbeatSummaries.every(summary => summaryFieldsComplete(summary)) &&
       !queryTruncated && !historyLimitReached && !historyGap && !normalizationIncomplete &&
