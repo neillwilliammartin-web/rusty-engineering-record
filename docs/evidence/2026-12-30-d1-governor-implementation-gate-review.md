@@ -337,3 +337,25 @@ The source/test corrections are candidate-only and have not yet passed a fresh t
 Next: run the targeted governor and research Workflow tests, then the complete offline CI and CPU profile on the exact final source head. Preserve the unresolved account-snapshot, reservation-launch, per-step maximum-cost, delayed-reporting-tail and cross-midnight recovery gates.
 
 No production calls, writes, migrations, configuration changes, deployment, Workflow trigger, synthetic heartbeat or public Moltbook action was performed.
+
+
+## 2026-12-30T02:12:00Z UTC — scheduled snapshot reconciler activation and resource review
+
+Inspected `.github/workflows/rusty-d1-account-usage-reconciliation.yml` and `scripts/reconcile-rusty-d1-account-usage.mjs` at the current candidate head.
+
+### What the candidate workflow would do after merge
+
+- It has a GitHub Actions schedule at minutes 05, 20, 35 and 50 of every hour: 96 scheduled runs per UTC day.
+- Each run requires three repository secrets: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN`.
+- Each run reads account-wide D1 Insights, reads the existing snapshot row through the D1 API, then upserts the new snapshot into Rusty's primary D1 database.
+- This is not a fully read-only workflow: the account-usage observation is read-only, but the snapshot persistence is a production D1 write.
+- The script reserves 100 D1 rows read and 5 rows written per poller call in its accounting model. It checks the write query's returned metadata after the write, but the actual per-run cost and credentials/permissions have not been verified.
+- The workflow is a candidate file and has not been merged or run. No credentials were inspected or tested.
+
+### Decision
+
+Do not merge/activate this scheduled poller until the three required secrets and their minimum permissions are confirmed by an approved, non-production validation path, the exact D1 read/write cost is established, and the provider reporting-tail limitation is addressed in the governor's admission policy. Do not trigger its manual workflow or make a live Cloudflare request as part of this review.
+
+The 15-minute poller is a separate account-level workload (96 runs/day), not a per-heartbeat request. Its API and D1 costs must be included in the account-wide daily budget. A recent poll timestamp still does not prove that Cloudflare Insights has finished reporting all usage for that window.
+
+No Cloudflare API/D1 request, snapshot write, production migration, Worker setting change, deployment, GitHub Actions manual dispatch, synthetic heartbeat or public Moltbook action was performed.
