@@ -8,7 +8,7 @@ import {
 } from '../application/heartbeat-reporting.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { createD1UsageMeter, createMeteredD1Database } from '../persistence/d1-usage-meter.js';
-import { createD1DailyGovernor, d1GovernorSlotIndex } from '../persistence/d1-daily-governor.js';
+import { createD1DailyGovernor, D1_DAILY_GOVERNOR_LIMITS, d1GovernorSlotIndex } from '../persistence/d1-daily-governor.js';
 import { createD1MeteredWorkflowStep } from './d1-metered-workflow-step.js';
 import { mergeWorkflowPublicActionHeartbeatState } from '../domain/workflow-heartbeat-state.js';
 import {
@@ -2265,19 +2265,24 @@ async function settleWorkflowD1Governor({
   if (!env?.DB || typeof env.DB.prepare !== 'function') {
     throw new TypeError('D1 governor settlement requires the production D1 binding');
   }
-  return step.do(
-    'rusty-research:' + encodeURIComponent(payload.heartbeatId) + ':' + stepName,
-    getHeartbeatWorkflowStepOptions(),
-    async () => {
-      const usageSnapshot = heartbeatUsageMeter.snapshot();
-      const meteredDb = createMeteredD1Database(env.DB, stepUsageMeter);
-      return createD1DailyGovernor(meteredDb).settleHeartbeat({
-        reservation: payload.d1GovernorReservation,
-        usageSnapshot,
-        settledAt: new Date().toISOString()
-      });
-    }
-  );
+  const previousBudgetBypass = stepUsageMeter.setBudgetBypass?.(true);
+  try {
+    return await step.do(
+      'rusty-research:' + encodeURIComponent(payload.heartbeatId) + ':' + stepName,
+      getHeartbeatWorkflowStepOptions(),
+      async () => {
+        const usageSnapshot = heartbeatUsageMeter.snapshot();
+        const meteredDb = createMeteredD1Database(env.DB, stepUsageMeter);
+        return createD1DailyGovernor(meteredDb).settleHeartbeat({
+          reservation: payload.d1GovernorReservation,
+          usageSnapshot,
+          settledAt: new Date().toISOString()
+        });
+      }
+    );
+  } finally {
+    stepUsageMeter.setBudgetBypass?.(previousBudgetBypass);
+  }
 }
 
 export async function runResearchWorkflowInstance(input = {}) {
@@ -2288,7 +2293,22 @@ export async function runResearchWorkflowInstance(input = {}) {
   if (input.env?.RUSTY_D1_GOVERNOR_ENABLED === 'true' && !payload.d1GovernorReservation) {
     throw new TypeError('production D1 governor reservation is required before a heartbeat can start');
   }
-  const stepUsageMeter = createD1UsageMeter();
+  let d1BudgetMeter = null;
+  if (payload.d1GovernorReservation) {
+    if (!payload.preflightD1Usage) {
+      throw new TypeError('D1 governor reservation requires its measured preflight usage snapshot');
+    }
+    d1BudgetMeter = createD1UsageMeter({
+      limits: {
+        rowsRead: Math.max(0, payload.d1GovernorReservation.reservedRowsRead -
+          D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve),
+        rowsWritten: Math.max(0, payload.d1GovernorReservation.reservedRowsWritten -
+          D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve)
+      }
+    });
+    d1BudgetMeter.addSnapshot(payload.preflightD1Usage);
+  }
+  const stepUsageMeter = createD1UsageMeter(d1BudgetMeter ? { budgetMeter: d1BudgetMeter } : {});
   const heartbeatUsageMeter = createD1UsageMeter();
   if (payload.preflightD1Usage) heartbeatUsageMeter.addSnapshot(payload.preflightD1Usage);
   else heartbeatUsageMeter.recordUnknown();
