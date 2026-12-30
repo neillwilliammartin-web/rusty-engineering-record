@@ -187,6 +187,9 @@ test('allows repair-forward release when current-version CPU is explicitly pendi
   assert.match(reserveBlock, /scheduledCpuTargetMet == true/);
   assert.match(reserveBlock, /Unknown current-version CPU evidence status/);
   assert.match(reserveBlock, /below-10-ms/);
+  assert.match(reserveBlock, /strict below-10-ms p95 and maximum gates/);
+  assert.match(reserveBlock, /strictly below 10 ms/);
+  assert.doesNotMatch(reserveBlock, /below-11-ms|below 11 ms/);
 });
 
 test('the first deployed version contains the class but remains on the existing legacy Cron path', () => {
