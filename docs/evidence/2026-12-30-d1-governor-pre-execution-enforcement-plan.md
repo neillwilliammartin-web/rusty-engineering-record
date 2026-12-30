@@ -329,3 +329,13 @@ The cap value is deliberately not selected yet. It must be reconciled with real 
 For community reservation inserts, bound both the community and shared usage candidate sets before evaluating their sums. On overflow, do not return a daily-limit estimate from a truncated set; return an explicit unsafe/unknown result and refuse the reservation.
 
 This is the next major implementation gate after the snapshot fallback fix. No production query or migration was executed.
+
+
+## Additional unbounded job-list paths — 2026-12-30T05:58:13Z UTC
+
+Source review of `src/persistence/d1-heartbeat-repository.js` found two further selectors that remain outside the proven candidate-window set:
+
+- `listOpenJobs(limit=500)` uses a result `LIMIT` after compound queued/deferred/held/completed state, JSON and correlated `EXISTS` qualification, then sorts by priority and `COALESCE(scheduled_at,created_at)`. The current query has no `MAX+1` candidate sentinel before those filters.
+- `listDueJobs(at,limit=100)` constructs `eligibleSql` with multiple state/JSON/correlated-subquery branches, then runs fresh and recovery variants with `LIMIT`. No complete worst-case examined-row proof or exact production index plan is recorded for these variants.
+
+The existing `idx_rusty_runtime_jobs_due(record_type,state,priority,scheduled_at,next_attempt_at)` narrows state/priority ranges, but does not by itself prove the compound eligibility predicates or `COALESCE` ordering are bounded before the result limit. Keep both selectors as hard release blockers until each has an indexed candidate window with overflow refusal and offline EXPLAIN proof, or a universal D1 pre-execution guard that enforces an audited finite bound before the D1 method executes. Do not rely on the result LIMIT alone.
