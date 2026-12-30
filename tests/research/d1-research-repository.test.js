@@ -616,7 +616,7 @@ test('research schedule lookup admission rejects unsafe names before provider pr
     /bindings-not-admitted/u
   );
   assert.throws(
-    () => metered.prepareAdmitted('research-schedule-by-name-read', 'bad\\u0000name'),
+    () => metered.prepareAdmitted('research-schedule-by-name-read', 'bad\u0000name'),
     /bindings-not-admitted/u
   );
   assert.throws(
