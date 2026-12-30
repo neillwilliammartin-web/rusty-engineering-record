@@ -852,10 +852,10 @@ test('research record create-if-absent admission rejects unsafe bindings before 
     subjectId: null, createdAt, updatedAt
   });
   const invalid = [
-    ['bad\\u0000id', 'research-note', 'owner_other', null, createdAt, updatedAt, payload],
-    ['research:one', 'bad\\u0000kind', 'owner_other', null, createdAt, updatedAt, payload],
-    ['research:one', 'research-note', 'bad\\u0000lane', null, createdAt, updatedAt, payload],
-    ['research:one', 'research-note', 'owner_other', 'bad\\u0000subject', createdAt, updatedAt, payload],
+    ['bad\u0000id', 'research-note', 'owner_other', null, createdAt, updatedAt, payload],
+    ['research:one', 'bad\u0000kind', 'owner_other', null, createdAt, updatedAt, payload],
+    ['research:one', 'research-note', 'bad\u0000lane', null, createdAt, updatedAt, payload],
+    ['research:one', 'research-note', 'owner_other', 'bad\u0000subject', createdAt, updatedAt, payload],
     ['research:one', 'research-note', 'owner_other', null, 'not-a-date', updatedAt, payload],
     ['research:one', 'research-note', 'owner_other', null, createdAt, updatedAt, '{'],
     ['research:one', 'research-note', 'owner_other', null, createdAt, updatedAt,
