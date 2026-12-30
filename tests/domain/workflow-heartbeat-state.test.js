@@ -5,8 +5,8 @@ import { mergeWorkflowPublicActionHeartbeatState } from '../../src/domain/workfl
 const heartbeatId = 'rusty-online-20261227031500000';
 const activeRun = {
   runId: heartbeatId,
-  startedAt: '2026-12-27T03:15:00.000Z',
-  leaseExpiresAt: '2026-12-27T03:45:00.000Z'
+  startedAt: '2026-12-27T03:10:00.000Z',
+  leaseExpiresAt: '2026-12-27T03:40:00.000Z'
 };
 
 test('workflow heartbeat-state merge carries the latest per-heartbeat counters into a fresh D1 read', () => {
@@ -25,7 +25,7 @@ test('workflow heartbeat-state merge carries the latest per-heartbeat counters i
     lastPublicWriteAt: '2026-12-27T03:16:16.778Z',
     lastCommentLane: { dayUtc: '2026-12-27', lane: 'discussion', at: '2026-12-27T03:16:16.778Z' },
     postCountByUtcDate: { '2026-12-27': 1 },
-    postCountReadbackSlotAtByUtcDate: { '2026-12-27': '2026-12-27T03:15:00.000Z' },
+    postCountReadbackSlotAtByUtcDate: { '2026-12-27': '2026-12-27T03:10:00.000Z' },
     postCountReadbackStatusByUtcDate: { '2026-12-27': 'available' }
   };
 
