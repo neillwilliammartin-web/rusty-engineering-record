@@ -58,7 +58,7 @@ jobs:
           [[ "$current_version" != "$TARGET_VERSION_ID" ]] || {
             echo "::error::The requested version is already the active 100 percent version."; exit 1;
           }
-          jq -e '.triggers.crons | index("15,45 * * * *") != null' wrangler.production-live.jsonc >/dev/null || {
+          jq -e '.triggers.crons | index("10,40 * * * *") != null' wrangler.production-live.jsonc >/dev/null || {
             echo "::error::The approved natural heartbeat schedule is not present in the checked-in production config."; exit 1;
           }
           echo "Validated target $TARGET_VERSION_ID; current live version is $current_version."
@@ -90,7 +90,7 @@ jobs:
             echo "::error::Manual rollback traffic verification failed."; exit 1;
           }
           schedules="$(curl --fail --silent --show-error -H "$auth" "$root/workers/scripts/rusty-moltbook-live/schedules")"
-          jq -e '.success == true and (.result.schedules | length) == 1 and .result.schedules[0].cron == "15,45 * * * *"' <<< "$schedules" >/dev/null || {
+          jq -e '.success == true and (.result.schedules | length) == 1 and .result.schedules[0].cron == "10,40 * * * *"' <<< "$schedules" >/dev/null || {
             echo "::error::The production Cron schedule changed unexpectedly during manual rollback."; exit 1;
           }
           workflow="$(curl --fail --silent --show-error -H "$auth" "$root/workflows/rusty-research-workflow")"
