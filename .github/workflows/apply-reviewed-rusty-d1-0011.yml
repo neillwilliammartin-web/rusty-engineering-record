@@ -1,0 +1,95 @@
+name: Apply reviewed Rusty production D1 migration 0011
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/apply-reviewed-rusty-d1-0011.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rusty-production-d1-migration-0011
+  cancel-in-progress: false
+
+jobs:
+  apply-reviewed-migration:
+    if: \${{ github.actor == 'neillwilliammartin-web' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the workflow repository
+        uses: actions/checkout@v4
+
+      - name: Check out the exact reviewed migration commit
+        uses: actions/checkout@v4
+        with:
+          repository: neillwilliammartin-web/rusty-engineering-record
+          ref: \${{ github.sha }}
+          path: migration-source
+
+      - name: Check out the exact deployed Wrangler toolchain
+        uses: actions/checkout@v4
+        with:
+          repository: neillwilliammartin-web/rusty-engineering-record
+          ref: b5e0248095ff46fc4933b48b5b759b023c206d50
+          path: toolchain-source
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install the exact deployed Wrangler lockfile
+        working-directory: toolchain-source
+        run: npm ci
+
+      - name: Verify and stage only migration 0011
+        working-directory: migration-source
+        shell: bash
+        env:
+          EXPECTED_MIGRATION_SHA256: f03baea4222d30ce35bb2a59ac91936c205e4f6b323dcb80f62e636b4bca6afb
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -f migrations/0011_pending_action_submission_order_index.sql
+          printf '%s  %s\n' "$EXPECTED_MIGRATION_SHA256" migrations/0011_pending_action_submission_order_index.sql | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/rusty-d1-migration-0011"
+          cp migrations/0011_pending_action_submission_order_index.sql "$RUNNER_TEMP/rusty-d1-migration-0011/"
+          test "$(find "$RUNNER_TEMP/rusty-d1-migration-0011" -maxdepth 1 -type f -name '*.sql' | wc -l)" -eq 1
+          cat > "$RUNNER_TEMP/wrangler-rusty-d1-0011.jsonc" <<EOF
+          {
+            "name": "rusty-reviewed-d1-migration-0011",
+            "compatibility_date": "2026-12-30",
+            "d1_databases": [
+              {
+                "binding": "DB",
+                "database_name": "rusty-balls-v1-live",
+                "database_id": "7d3e71bd-77c5-4840-9e72-f38686a900b6",
+                "migrations_dir": "$RUNNER_TEMP/rusty-d1-migration-0011"
+              }
+            ]
+          }
+          EOF
+
+      - name: Apply only the reviewed Rusty migration 0011
+        working-directory: toolchain-source
+        run: npx wrangler d1 migrations apply rusty-balls-v1-live --remote --config "$RUNNER_TEMP/wrangler-rusty-d1-0011.jsonc"
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+
+      - name: Verify migration record and replacement index
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+        run: |
+          set -euo pipefail
+          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/7d3e71bd-77c5-4840-9e72-f38686a900b6/query"
+          sql="SELECT 'migration' AS kind,name AS value,'' AS definition FROM d1_migrations WHERE name='0011_pending_action_submission_order_index.sql' UNION ALL SELECT 'index',name,sql FROM sqlite_master WHERE type='index' AND name='idx_rusty_runtime_pending_action_submissions'"
+          response="$(curl --fail --silent --show-error -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data "$(jq -n --arg sql "$sql" '{sql:$sql}')" "$root")"
+          jq -e '.success == true and .result[0].success == true and ([.result[0].results[] | select(.kind == "migration" and .value == "0011_pending_action_submission_order_index.sql")] | length == 1) and ([.result[0].results[] | select(.kind == "index" and .value == "idx_rusty_runtime_pending_action_submissions" and (.definition | ascii_downcase | contains("record_type, created_at asc, record_id asc")) and (.definition | ascii_downcase | contains("state in (")))] | length == 1)' <<< "$response" >/dev/null
+          echo "Verified migration 0011 and the pending-submission ordering index."
