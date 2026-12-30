@@ -30,12 +30,20 @@ jobs:
           ref: 43050f803f7639f5cb6d918b2866274b2ad2ecdb
           path: migration-source
 
+      - name: Check out the exact deployed Wrangler toolchain
+        uses: actions/checkout@v4
+        with:
+          repository: neillwilliammartin-web/rusty-engineering-record
+          ref: b5e0248095ff46fc4933b48b5b759b023c206d50
+          path: toolchain-source
+
       - name: Set up Node.js 24
         uses: actions/setup-node@v4
         with:
           node-version: 24
 
-      - name: Install locked Wrangler from the repository lockfile
+      - name: Install the exact deployed Wrangler lockfile
+        working-directory: toolchain-source
         run: npm ci
 
       - name: Verify and stage only migration 0010
@@ -64,6 +72,7 @@ jobs:
           EOF
 
       - name: Apply only the reviewed Rusty migration 0010
+        working-directory: toolchain-source
         run: npx wrangler d1 migrations apply rusty-balls-v1-live --remote --config "$RUNNER_TEMP/wrangler-rusty-d1-0010.jsonc"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
