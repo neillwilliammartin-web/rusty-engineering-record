@@ -1,6 +1,7 @@
 import { MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS } from '../domain/research-work-unit-limits.js';
 import { createD1QueryCatalogue } from '../persistence/d1-usage-meter.js';
-import { INITIAL_DISCUSSION_PROMPT_VERSION } from './discussion-candidate-policy.js';
+import { INITIAL_DISCUSSION_PROMPT_VERSION, isLegacyMisclassifiedPipelineCandidate } from './discussion-candidate-policy.js';
+import { rankDiscussionCandidates } from './research-work-unit-selector.js';
 
 const MAX_DISCUSSION_CHECKPOINT_CANDIDATES = 2000;
 const RESEARCH_RECORD_BY_ID_SQL =
@@ -1538,6 +1539,314 @@ export function createD1ResearchRepository(db, {
         joinedAt: row.joined_at,
         createdAt: row.created_at
       };
+    },
+    async scanNextDiscussionCandidateWorkUnit({
+      now, maxAgeHours = 72, limit = RESEARCH_CANDIDATE_SCAN_PAGE_SIZE,
+      completedWorkUnitKeys = [], recentCommunityHistory = []
+    } = {}) {
+      const nowMs = Date.parse(now ?? '');
+      if (!Number.isFinite(nowMs)) throw new TypeError('candidate scan requires a valid timestamp');
+      if (!Array.isArray(completedWorkUnitKeys) ||
+          completedWorkUnitKeys.length > MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS ||
+          !Array.isArray(recentCommunityHistory) || recentCommunityHistory.length > 10 ||
+          recentCommunityHistory.some(value => typeof value !== 'string' || value.length > 80)) {
+        throw new TypeError('candidate scan completed keys and community history must be bounded arrays');
+      }
+      if (limit !== RESEARCH_CANDIDATE_SCAN_PAGE_SIZE ||
+          !Number.isFinite(maxAgeHours) || maxAgeHours <= 0 || maxAgeHours > 720) {
+        throw new TypeError('Profile B candidate scan must retain its 24-record page and bounded freshness window');
+      }
+      const nowIso = new Date(nowMs).toISOString();
+      const completedCandidateKeys = completedWorkUnitKeys.filter(key =>
+        typeof key === 'string' && key.startsWith('discussion-candidate:'));
+      const completedKeysJson = JSON.stringify(completedCandidateKeys);
+      const communityHistory = [...recentCommunityHistory];
+      const legacyFallback = async () => {
+        const freshnessCutoffIso = new Date(nowMs - maxAgeHours * 60 * 60_000).toISOString();
+        const result = await prepareAdmitted(
+          'research-next-discussion-candidate-work-unit-read',
+          freshnessCutoffIso, completedKeysJson, RESEARCH_CANDIDATE_SCAN_PAGE_SIZE,
+          freshnessCutoffIso, INITIAL_DISCUSSION_PROMPT_VERSION,
+          nowIso, nowIso, nowIso, communityHistory.length > 0 ? 12 : 1
+        ).all();
+        if (!Array.isArray(result?.results)) throw new Error('research-legacy-candidate-selector-unavailable');
+        const records = result.results.map(row => ({
+          id: row.id, kind: 'discussion-candidate', score: row.score, submolt: row.submolt,
+          firstDiscoveredAt: row.first_discovered_at, createdAt: row.created_at,
+          status: row.status, lastDraftReason: row.last_draft_reason,
+          draftQaAttemptCount: row.draft_qa_attempt_count,
+          draftAttemptCount: row.draft_attempt_count,
+          draftPromptVersion: row.draft_prompt_version,
+          terminalSkip: row.terminal_skip === 1,
+          skipUntil: row.skip_until, nextAttemptAt: row.next_attempt_at,
+          lastDraftAttemptAt: row.last_draft_attempt_at
+        }));
+        const candidate = rankDiscussionCandidates({
+          candidates: records, nowMs, maxCandidateAgeHours: maxAgeHours,
+          recentCommunityHistory: communityHistory, completedWorkUnitKeys: completedCandidateKeys
+        })[0] ?? null;
+        return { status: 'legacy', candidate };
+      };
+      if (discussionCandidateCursorSchemaMissing) return legacyFallback();
+
+      const readGeneration = async () => {
+        const result = await prepareAdmitted('research-candidate-scan-generation-read').all();
+        if (!Array.isArray(result?.results) || result.results.length !== 1) {
+          throw new Error('research-candidate-scan-generation-unavailable');
+        }
+        const generation = Number(result.results[0].generation);
+        if (!Number.isSafeInteger(generation) || generation < 0) {
+          throw new Error('research-candidate-scan-generation-invalid');
+        }
+        return generation;
+      };
+      const readCursor = async () => {
+        const result = await prepareAdmitted(
+          'research-candidate-scan-cursor-read', RESEARCH_CANDIDATE_SCAN_CURSOR_ID
+        ).all();
+        if (!Array.isArray(result?.results)) throw new Error('research-candidate-scan-cursor-read-unavailable');
+        return result.results[0] ?? null;
+      };
+      const readAnchor = async freshnessCutoff => {
+        const result = await prepareAdmitted(
+          'research-candidate-scan-anchor-read', freshnessCutoff
+        ).all();
+        if (!Array.isArray(result?.results)) throw new Error('research-candidate-scan-anchor-read-unavailable');
+        return result.results[0] ?? null;
+      };
+      const readPage = async state => {
+        const result = await prepareAdmitted(
+          'research-candidate-scan-page-read',
+          state.freshnessCutoff, JSON.stringify(state.completedCandidateKeys),
+          state.upperCreatedAt, state.upperCreatedAt, state.upperId,
+          state.afterCreatedAt, state.afterCreatedAt, state.afterCreatedAt, state.afterId,
+          RESEARCH_CANDIDATE_SCAN_PAGE_SIZE
+        ).all();
+        if (!Array.isArray(result?.results)) throw new Error('research-candidate-scan-page-read-unavailable');
+        return result.results;
+      };
+      const createState = (generation, anchor, evaluationAt, restartCount = 0) => ({
+        scanDefinitionVersion: 1,
+        scanType: 'discussion-candidate-profile-b',
+        generation,
+        evaluationAt,
+        freshnessCutoff: new Date(Date.parse(evaluationAt) - maxAgeHours * 60 * 60_000).toISOString(),
+        upperCreatedAt: anchor?.created_at ?? null,
+        upperId: anchor?.id ?? null,
+        afterCreatedAt: null,
+        afterId: null,
+        completedCandidateKeys,
+        recentCommunityHistory: communityHistory,
+        maxAgeHours,
+        promptVersion: INITIAL_DISCUSSION_PROMPT_VERSION,
+        nextEligibilityAt: null,
+        pageCount: 0,
+        scannedRows: 0,
+        restartCount,
+        retryAt: null
+      });
+      const checkpoint = async (status, state, version, token) => {
+        const result = await prepareAdmitted(
+          'research-candidate-scan-cursor-checkpoint',
+          status, JSON.stringify(state), new Date(clock()).toISOString(),
+          RESEARCH_CANDIDATE_SCAN_CURSOR_ID, version, token, nowIso
+        ).run();
+        return (result?.meta?.changes ?? result?.changes ?? 0) === 1;
+      };
+      const complete = async (state, version, token) => {
+        const result = await prepareAdmitted(
+          'research-candidate-scan-cursor-complete',
+          JSON.stringify(state), new Date(clock()).toISOString(),
+          RESEARCH_CANDIDATE_SCAN_CURSOR_ID, version, token, nowIso, state.generation
+        ).run();
+        return (result?.meta?.changes ?? result?.changes ?? 0) === 1;
+      };
+      const futureEligibilityAt = (record, evaluationNowMs) => {
+        const candidates = [];
+        if (record.status === 'ai-skipped' && record.skipUntil &&
+            !isLegacyMisclassifiedPipelineCandidate(record)) {
+          const skipUntil = Date.parse(record.skipUntil);
+          if (Number.isFinite(skipUntil) && skipUntil > evaluationNowMs) candidates.push(skipUntil);
+        }
+        if (record.nextAttemptAt) {
+          const nextAttempt = Date.parse(record.nextAttemptAt);
+          if (Number.isFinite(nextAttempt) && nextAttempt > evaluationNowMs) candidates.push(nextAttempt);
+        }
+        if (record.status === 'ai-deferred' && Number(record.draftQaAttemptCount ?? 0) > 0) {
+          const lastDraftAttempt = Date.parse(record.lastDraftAttemptAt ?? '');
+          const cooldownEnd = lastDraftAttempt + 24 * 60 * 60_000;
+          if (Number.isFinite(lastDraftAttempt) && cooldownEnd > evaluationNowMs) candidates.push(cooldownEnd);
+        }
+        return candidates.length ? new Date(Math.min(...candidates)).toISOString() : null;
+      };
+      const sameDefinition = state => validResearchCandidateScanCursorStateJson(JSON.stringify(state)) &&
+        JSON.stringify(state.completedCandidateKeys) === JSON.stringify(completedCandidateKeys) &&
+        JSON.stringify(state.recentCommunityHistory) === JSON.stringify(communityHistory) &&
+        state.maxAgeHours === maxAgeHours &&
+        state.promptVersion === INITIAL_DISCUSSION_PROMPT_VERSION;
+      const resetForMutation = async (state, version, token) => {
+        const restartCount = (state?.restartCount ?? 0) + 1;
+        if (restartCount > RESEARCH_CANDIDATE_SCAN_MAX_RESTARTS) {
+          const deferred = {
+            ...(state ?? createState(await readGeneration(), null, nowIso)),
+            restartCount: RESEARCH_CANDIDATE_SCAN_MAX_RESTARTS,
+            retryAt: new Date(nowMs + 60_000).toISOString()
+          };
+          const saved = await checkpoint('deferred', deferred, version, token);
+          return { status: saved ? 'pending' : 'busy', candidate: null };
+        }
+        const generation = await readGeneration();
+        const freshnessCutoff = new Date(nowMs - maxAgeHours * 60 * 60_000).toISOString();
+        const anchor = await readAnchor(freshnessCutoff);
+        const restarted = createState(generation, anchor, nowIso, restartCount);
+        if (!anchor) {
+          const saved = await complete(restarted, version, token);
+          return { status: saved ? 'complete' : 'pending', candidate: null };
+        }
+        const saved = await checkpoint('scanning', restarted, version, token);
+        return { status: saved ? 'pending' : 'busy', candidate: null };
+      };
+
+      try {
+        await prepareAdmitted(
+          'research-candidate-scan-cursor-create',
+          RESEARCH_CANDIDATE_SCAN_CURSOR_ID, 'discussion-candidate-profile-b',
+          '{}', nowIso, nowIso
+        ).run();
+        const cursor = await readCursor();
+        if (!cursor || cursor.scan_type !== 'discussion-candidate-profile-b' ||
+            !Number.isSafeInteger(Number(cursor.version)) || Number(cursor.version) < 0) {
+          throw new Error('research-candidate-scan-cursor-state-invalid');
+        }
+        let state = null;
+        try { state = JSON.parse(cursor.state_json); } catch { state = null; }
+        if (cursor.status === 'deferred' && state?.retryAt && Date.parse(state.retryAt) > nowMs) {
+          return { status: 'pending', candidate: null };
+        }
+
+        const stateValid = sameDefinition(state);
+        if (cursor.status === 'complete' && stateValid) {
+          const generation = await readGeneration();
+          if (generation === state.generation &&
+              (!state.nextEligibilityAt || Date.parse(state.nextEligibilityAt) > nowMs)) {
+            return { status: 'complete', candidate: null };
+          }
+        }
+
+        const claimToken = crypto.randomUUID();
+        const claimExpiry = new Date(nowMs + RESEARCH_SCAN_LEASE_MS).toISOString();
+        const claimed = await prepareAdmitted(
+          'research-candidate-scan-cursor-claim',
+          claimToken, claimExpiry, nowIso, RESEARCH_CANDIDATE_SCAN_CURSOR_ID,
+          Number(cursor.version), nowIso
+        ).run();
+        if ((claimed?.meta?.changes ?? claimed?.changes ?? 0) !== 1) {
+          return { status: 'busy', candidate: null };
+        }
+        const claimedVersion = Number(cursor.version) + 1;
+        const release = async (status, nextState) =>
+          checkpoint(status, nextState, claimedVersion, claimToken);
+
+        let generation = await readGeneration();
+        if (!stateValid || cursor.status === 'deferred' || generation !== state.generation ||
+            (state.nextEligibilityAt && Date.parse(state.nextEligibilityAt) <= nowMs)) {
+          const restartCount = generation !== state?.generation
+            ? (state?.restartCount ?? 0) + 1 : 0;
+          if (restartCount > RESEARCH_CANDIDATE_SCAN_MAX_RESTARTS) {
+            const deferred = {
+              ...(state ?? createState(generation, null, nowIso)),
+              restartCount: RESEARCH_CANDIDATE_SCAN_MAX_RESTARTS,
+              retryAt: new Date(nowMs + 60_000).toISOString()
+            };
+            const saved = await release('deferred', deferred);
+            return { status: saved ? 'pending' : 'busy', candidate: null };
+          }
+          const freshnessCutoff = new Date(nowMs - maxAgeHours * 60 * 60_000).toISOString();
+          const anchor = await readAnchor(freshnessCutoff);
+          state = createState(generation, anchor, nowIso, restartCount);
+          if (!anchor) {
+            const saved = await complete(state, claimedVersion, claimToken);
+            if (!saved) return await resetForMutation(state, claimedVersion, claimToken);
+            return { status: 'complete', candidate: null };
+          }
+          const saved = await release('scanning', state);
+          if (!saved) return { status: 'busy', candidate: null };
+          return { status: 'pending', candidate: null };
+        }
+
+        if (cursor.status === 'complete') {
+          return { status: 'complete', candidate: null };
+        }
+        if (cursor.status !== 'scanning') return { status: 'pending', candidate: null };
+        if (!state.upperCreatedAt || !state.upperId) {
+          const anchor = await readAnchor(state.freshnessCutoff);
+          state = createState(generation, anchor, nowIso, state.restartCount);
+          if (!anchor) {
+            const saved = await complete(state, claimedVersion, claimToken);
+            return { status: saved ? 'complete' : 'pending', candidate: null };
+          }
+        }
+
+        for (let page = 0; page < RESEARCH_CANDIDATE_SCAN_MAX_PAGES_PER_CALL; page += 1) {
+          const pageRows = await readPage(state);
+          const candidates = pageRows.map(row => {
+            const record = decode(row);
+            return {
+              ...record,
+              id: row.id,
+              kind: 'discussion-candidate',
+              createdAt: record.createdAt ?? row.created_at
+            };
+          });
+          const selected = rankDiscussionCandidates({
+            candidates,
+            nowMs,
+            maxCandidateAgeHours: state.maxAgeHours,
+            recentCommunityHistory: state.recentCommunityHistory,
+            completedWorkUnitKeys: state.completedCandidateKeys
+          })[0] ?? null;
+          const currentGeneration = await readGeneration();
+          if (currentGeneration !== state.generation) {
+            return await resetForMutation(state, claimedVersion, claimToken);
+          }
+          if (selected) {
+            const saved = await release('scanning', state);
+            return { status: saved ? 'selected' : 'busy', candidate: saved ? selected : null };
+          }
+
+          let nextEligibilityAt = state.nextEligibilityAt;
+          for (const candidate of candidates) {
+            const futureAt = futureEligibilityAt(candidate, nowMs);
+            if (futureAt && (!nextEligibilityAt || Date.parse(futureAt) < Date.parse(nextEligibilityAt))) {
+              nextEligibilityAt = futureAt;
+            }
+          }
+          const lastRow = pageRows.at(-1);
+          const nextState = {
+            ...state,
+            afterCreatedAt: lastRow?.created_at ?? state.afterCreatedAt,
+            afterId: lastRow?.id ?? state.afterId,
+            nextEligibilityAt,
+            pageCount: state.pageCount + 1,
+            scannedRows: state.scannedRows + pageRows.length
+          };
+          if (pageRows.length < RESEARCH_CANDIDATE_SCAN_PAGE_SIZE) {
+            const saved = await complete(nextState, claimedVersion, claimToken);
+            if (saved) return { status: 'complete', candidate: null };
+            return await resetForMutation(state, claimedVersion, claimToken);
+          }
+          state = nextState;
+        }
+        const saved = await release('scanning', state);
+        return { status: saved ? 'pending' : 'busy', candidate: null };
+      } catch (error) {
+        const message = String(error?.message ?? error);
+        if (/no such table: rusty_research_scan_cursors|no such table: rusty_research_history_generations/iu.test(message)) {
+          discussionCandidateCursorSchemaMissing = true;
+          return legacyFallback();
+        }
+        throw error;
+      }
     },
     async getNextDiscussionCandidateWorkUnit({ now, maxAgeHours = 72, limit = 2000, completedWorkUnitKeys = [], recentCommunityHistory = [] } = {}) {
       const nowMs = Date.parse(now ?? '');
