@@ -3002,22 +3002,6 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // Aggregate reservations in D1 before returning them to the Worker. The
       // previous implementation materialised every reservation and performed
       // all per-row accounting in JavaScript on each heartbeat.
-      const purposeSql=`CASE
-        WHEN job_id LIKE 'ai-verification:%' OR job_id LIKE 'ai-verification-%' THEN 'verification-checks'
-        WHEN job_id LIKE 'ai-writing:%' THEN
-          CASE
-            WHEN substr(job_id,12)='scheduled-post' OR substr(job_id,12) LIKE 'scheduled-post:%' THEN 'scheduled-posts'
-            WHEN substr(job_id,12)='community-comment' OR substr(job_id,12) LIKE 'community-comment:%' THEN 'community-comments'
-            WHEN substr(job_id,12)='conversation-follow-up' OR substr(job_id,12) LIKE 'conversation-follow-up:%' THEN 'conversation-follow-ups'
-            WHEN substr(job_id,12)='initial-discussion-comment' OR substr(job_id,12) LIKE 'initial-discussion-comment:%' THEN 'initial-discussion-comments'
-            WHEN substr(job_id,12)='notification-reply' OR substr(job_id,12) LIKE 'notification-reply:%' THEN 'notification-replies'
-            WHEN substr(job_id,12)='research-recommendation' OR substr(job_id,12) LIKE 'research-recommendation:%' THEN 'research-recommendations'
-            WHEN substr(job_id,12)='verification' OR substr(job_id,12) LIKE 'verification:%' THEN 'verification-checks'
-            WHEN instr(substr(job_id,12),':')>0 THEN substr(substr(job_id,12),1,instr(substr(job_id,12),':')-1)
-            ELSE substr(job_id,12)
-          END
-        ELSE 'other'
-      END`;
       const rows=await allAdmitted('heartbeat-ai-usage-report-read',day);
       const totals={calls:0,used:0,measured:0,estimated:0,unverified:0,pending:0,uncertain:0};
       const purposes={};
