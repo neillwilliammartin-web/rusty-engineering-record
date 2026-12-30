@@ -58,3 +58,12 @@ The earlier conclusion that the 1,000/day shared usage-reservation ceiling was t
 - The general 1,000/day usage-reservation cap remains a separate, broader ceiling for all reservation buckets.
 
 Exact-head source CI [#52746112731](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52746112731) passed 2,688/2,688 tests, including the AI ceiling and workload-alignment regressions. No live D1 operation or deployment was performed.
+
+## Final counter separation — 2026-12-30T12:33:38Z UTC
+
+The current candidate now has **two distinct monotonic limits**; do not conflate them:
+
+- **1,000 total usage-reservation attempts per UTC day** across all buckets, enforced by `usage_reservation_daily_count`. This bounds all usage-ledger rows and their `chain_json` expansions.
+- **179 AI invocations per UTC day**, enforced separately by `ai_invocation_daily_count` and `AI_DAILY_INVOCATION_LIMIT`. This count is consumed during AI reservation admission before the provider call and is never refunded by settlement, including zero-Neuron settlement.
+
+The 179 value matches the sum of the bounded `AI_DAILY_WORKLOAD` call allowances. The concurrency regression admits exactly 179 of 200 simultaneous attempts, denies the remaining 21, and remains closed after zero-Neuron settlement. The earlier 1,000-AI-invocations conclusion above is superseded: 1,000 is the overall usage-reservation ceiling, not the AI-specific ceiling.
