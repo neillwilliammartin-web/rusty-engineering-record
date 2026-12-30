@@ -90,3 +90,15 @@ The old 12-million-row recovery CTE is not among the current top 39 query finger
 ## Safety record
 
 All Cloudflare operations in this audit were read-only control-plane inventory, Worker metadata, Cron metadata, and Insights API requests. No D1 SQL was executed and no D1 daily row allowance was consumed by the audit. No production settings, schemas, secrets, Worker versions, schedules, or public Moltbook state were changed.
+
+
+## Additional consumer checks
+
+- The Cloudflare Pages project list is empty (zero projects), so no Pages Functions D1 binding was found.
+- The settings for all D1-bound Workers show no Worker service binding that could forward requests into another D1-bound Worker.
+- The isolated and candidate Rusty Workers have workers.dev and preview subdomains disabled. Their D1 bindings remain present in metadata, but no Cron schedule or public workers.dev endpoint was found.
+- The retired Rusty HQ Worker also has its workers.dev subdomain disabled and no Cron schedule.
+- The Barry workload Worker has a scheduled trigger at `0,30 * * * *`. It was not invoked or modified. Its D1 database had no reported usage in the 30 December 00:00–01:20 Insights window.
+- The AI Commercial Factory Workers have no Cron schedule in the checked bindings. Their D1 databases had no reported usage in the same window.
+
+These checks establish the current Worker/Pages control-plane boundary. They cannot exclude direct authenticated D1 REST API calls from account tokens or future changes to Worker bindings/schedules; account-wide usage reconciliation remains necessary.
