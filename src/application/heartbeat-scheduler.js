@@ -183,7 +183,7 @@ export async function runScheduledHeartbeatStep({
   const wakeTime = iso(wakeAt, 'scheduled wake time');
   const wakeSlot = new Date(Math.floor(Date.parse(wakeTime) / 60_000) * 60_000).toISOString();
   const wakeMinute = new Date(wakeSlot).getUTCMinutes();
-  const workProfile = wakeMinute === 10 ? 'a' : wakeMinute === 40 ? 'b' : 'all';
+  const workProfile = wakeMinute === 15 ? 'a' : wakeMinute === 45 ? 'b' : 'all';
   let original;
   try {
     original = normalizeOperationModeState(await repository.getOperationModeState(), now);
