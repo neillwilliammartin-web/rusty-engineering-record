@@ -484,3 +484,9 @@ The runtime integration profile still returned `wait-for-normal-slot` in three f
 ### Supporting migration PR status corrected — 2026-12-30T12:32:55Z UTC
 
 Supporting PR #1633 was closed without merge at 2026-12-30T12:24:59Z. Migration 0012 therefore remains unapplied and is not part of PR #1611; PR #1611 contains no migration files. Corrected the candidate PR description so it no longer describes migration 0012 as included in the Worker candidate. No migration was applied and no production D1 call was made.
+
+## Final test corrections before exact-head rerun — 2026-12-30T12:34:47Z UTC
+
+The latest completed offline profile on candidate head `db3b233ebdcc5ac7c412d27fd07b53202e15edd3` passed; first-pass writing and independent Cron watchdog also passed. Source CI on that exact head was cancelled by the subsequent documentation-only commit, not by a test failure, and fast PR feedback was likewise cancelled. A previous source run exposed one remaining test assertion that incorrectly prohibited SQLite's temporary ORDER BY tree after materialising the 5,000-row bounded CTE. The query is finite (5,001 sentinel), and the plan still uses `idx_rusty_runtime_jobs_priority_due`; the regression now asserts the bounded CTE and index rather than requiring a sort-free materialised plan.
+
+The earlier 17 failing tests were traced to stale :15/:45 test clocks, Profile A/B expected wake times, the post-midnight first natural slot, and due-query assertions that still expected the pre-CTE SQL shape. Their fixtures/assertions are now corrected. The source suite still needs a clean completed run on the current exact head; it is not marked passed.
