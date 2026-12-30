@@ -318,7 +318,10 @@ test('community action allowance resets at UTC midnight without clearing an unce
 
 test('community action budget repository reports D1 usage through the shared meter adapter', async () => {
   const meter = createD1UsageMeter();
-  const repository = createD1CommunityActionBudgetRepository(createMeteredD1Database(fakeD1(), meter));
+  const queryCatalogue = createD1QueryCatalogue(createD1CommunityActionBudgetQueryCatalogueEntries());
+  const repository = createD1CommunityActionBudgetRepository(
+    createMeteredD1Database(fakeD1(), meter, { queryCatalogue })
+  );
   const reserved = await repository.reserveCommunityAction({
     idempotencyKey: 'metered-community-action',
     actionType: 'follow-agent',
