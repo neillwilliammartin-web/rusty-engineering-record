@@ -545,6 +545,7 @@ test('notification reply acknowledgement selection requires native rendered gree
   });
   const baseEvidence = {
     available: true,
+    authoritative: true,
     visible: true,
     threadListed: true,
     verificationStatus: 'verified',
