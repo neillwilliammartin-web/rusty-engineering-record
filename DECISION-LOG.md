@@ -1,3 +1,12 @@
+## 2027-01-01T00:42:00Z UTC — pre-fix audit: duplicate constructor binding
+
+- Re-read the current `RustyActivityControlStateMachine` constructor, SQLite schema migration sequence, test harness and Activity-Control architecture at exact PR head 6c466030bd50bd7440607925e24fc79e9c52bee4.
+- Confirmed a JavaScript syntax defect: constructor declares `const dayColumns` twice in the same scope while adding `joined_comment_seeded` and `follow_seeded`. This prevents the module from parsing, so the DO state-machine tests and any bundle importing it cannot execute on this head.
+- Safe correction: retain the initial schema-column set for the joined-comment migration, then use a separately named refreshed set for the follow migration. Add a focused migration regression if the existing SQLite harness supports legacy schema setup; run exact-head syntax/test/CI checks after the patch.
+- This is an offline code fix only. No live D1, Worker/Workflow, AI inference, Moltbook request, DO namespace/binding, production resource or deployment.
+
+---
+
 ## 2027-01-01T00:41:00Z UTC — bounded reservation listing exposed and covered offline
 
 - Re-read the exact-head D1 community listing query, D1 heartbeat repository return surface and the SQLite-backed D1 integration test at 6c062676baee095ff2ca1d4ef79a9ef18246f6c8.
