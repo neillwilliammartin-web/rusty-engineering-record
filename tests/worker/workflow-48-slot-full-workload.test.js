@@ -478,7 +478,19 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
         notificationStatus: slot.notificationStatus,
         notificationReplyStatus: slot.notificationReplyStatus,
         notificationReplyAcknowledgementStatus: slot.notificationReplyAcknowledgementStatus,
-        notificationPageCursorStatus: slot.notificationPageCursorStatus
+        notificationPageCursorStatus: slot.notificationPageCursorStatus,
+        notificationSyncSummary: slot.notificationSyncSummary ? {
+          postsAvailableInPage: slot.notificationSyncSummary.postsAvailableInPage,
+          postsSelected: slot.notificationSyncSummary.postsSelected,
+          postsRemainingInPage: slot.notificationSyncSummary.postsRemainingInPage,
+          postScanBlocked: slot.notificationSyncSummary.postScanBlocked,
+          postScanIncomplete: slot.notificationSyncSummary.postScanIncomplete,
+          postScanDeferredForBudget: slot.notificationSyncSummary.postScanDeferredForBudget,
+          notificationPageCursorPersisted: slot.notificationSyncSummary.notificationPageCursorPersisted,
+          notificationPageCursorAdvanced: slot.notificationSyncSummary.notificationPageCursorAdvanced,
+          notificationPageCursorHasMore: slot.notificationSyncSummary.notificationPageCursorHasMore,
+          pendingWork: slot.notificationSyncSummary.pendingWork
+        } : null
       })),
       notificationPageTrace,
       publicActionStates: notificationPublicActionStates.map(state => ({
