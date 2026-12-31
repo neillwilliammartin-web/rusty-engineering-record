@@ -14,7 +14,7 @@ export function createD1() {
     'migrations/0007_daily_read_efficiency.sql',
     'migrations/0008_remaining_heartbeat_read_paths.sql',
     'migrations/0009_error_classification_public_readback_fix.sql',
-    'migrations/0010_research_scan_cursors_and_generations.sql'
+    'tests/fixtures/d1/research-scan-cursors-and-generations.sql'
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   return {
     prepare(sql) {
