@@ -3923,3 +3923,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Fast PR feedback confirms the two previously failing ordinary-comment coordinator tests now pass. It exposed one test-fixture mistake: the separate `fresh public-action preparation accepts a valid UTC date` test prepares a `notification-reply`, but a broad fixture edit added an irrelevant `sourcePostReadback` field referencing undefined `commentJob`. This causes a ReferenceError before the test can run.
 - Remove that accidental field from the notification-reply fixture only. The strict source-proof requirement remains limited to ordinary comments; notification replies must not acquire an ordinary-comment source-post read. Keep the ordinary-comment proof fixture and continuation fixture unchanged.
 - No runtime code, production resources or live public actions are changed.
+
+
+## 2026-12-31T21:04:10Z UTC — notification-reply fixture restored to its own proof contract
+
+- Removed the accidental `sourcePostReadback` object from the UTC-date preparation fixture because that fixture is a notification reply, not an ordinary comment. It no longer references undefined `commentJob` and does not imply notification replies need the ordinary-comment source-post GET.
+- The ordinary-comment fixtures still carry exact source proof; the production guard and coordinator validation are unchanged. Exact-head fast feedback, CPU profile and full Source CI must confirm the corrected fixture and 48-slot replay.
+- No production or live Rusty resources/actions were touched.
