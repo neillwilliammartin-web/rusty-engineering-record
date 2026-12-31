@@ -1,3 +1,15 @@
+## 2027-01-01T01:20:00Z UTC — correct the three remaining lifecycle test fixtures
+
+- Re-read the exact fast-feedback failure traces on head 028d7d57d9ba1114ed76026913b4be68a98811f5, the current `recordActionResult`, settled reservation reuse, owner-job persistence and paced heartbeat limits.
+- Confirmed fixture corrections:
+  1. Include `future-after-result-proof` in the prepared manifest batch before claiming it; preserve the pre-claim/future/result-time quarantine assertions.
+  2. Construct settled reservation tombstones without owner records, seed them first, then persist the matching completed owner job and action intent before testing exact-key replay. This respects the day-seeded job repository and proves the seeded tombstone does not create a new send slot.
+  3. Move the authoritative-not-visible recovery case to 23:45, where the final paced slot is available. Keep the same heartbeat's two prior starts so the thread is the third; after the daily slot is safely released, explicitly assert a fourth same-heartbeat comment remains blocked. Preserve the 21-second write gap, original not-sent transport and GET-only proof.
+- Decision: test-only corrections. No source safety, release predicate, heartbeat-start count, cap or pacing policy is relaxed.
+- No live D1, Worker/Workflow, AI inference, namespace/binding, deployment or Moltbook activity.
+
+---
+
 ## 2026-12-31T23:52:55Z UTC — after-fix audit: three offline regression fixtures
 
 - Corrected the missing third manifest in the readback timestamp test; no claim validation was weakened.
