@@ -2223,3 +2223,32 @@ test('profile verification probes agent status and records independent endpoint 
   assert.equal(result.agentStatusError.errorEndpoint, '/api/v1/agents/status');
   assert.equal(result.accountState, 'unknown');
 });
+
+
+test('post readback propagates a not-sent recovery budget rejection from the individual-post endpoint', async () => {
+  const exhausted = Object.assign(
+    new Error('Cloudflare Worker external subrequest budget exhausted (readback-recovery).'),
+    { code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED', notSent: true }
+  );
+  const recoveryReadClient = readClient({
+    async getPublicPost() { throw exhausted; }
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1',
+    defaultSubmolt: 'general',
+    readClient: readClient(),
+    readbackClient: readClient(),
+    readbackRecoveryClient: recoveryReadClient,
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('post', 'post-slot-budget', {
+    text: 'The exact uncertain post.',
+    title: 'Budget boundary'
+  });
+
+  await assert.rejects(
+    () => platform.readPublic(action.id, action, { remoteId: 'post-budget' }, { recovery: true }),
+    error => error === exhausted,
+    'a post read rejected before network I/O must reach heartbeat-engine unchanged'
+  );
+});

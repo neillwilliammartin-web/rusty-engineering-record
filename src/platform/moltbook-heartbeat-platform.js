@@ -942,6 +942,11 @@ export function createMoltbookHeartbeatPlatform({
     try {
       response = await client.getPublicPost(postId);
     } catch (error) {
+      // Preserve a local before-send budget rejection so a readback that never
+      // reached Moltbook is not charged again by the Workflow envelope.
+      if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error?.notSent === true) {
+        throw error;
+      }
       return { available: false, visible: false, evidence: 'anonymous-public-individual-post-read-failed',
         readbackSource: 'anonymous-public-individual-post-api', readbackError: platformErrorDiagnostics(error) };
     }
