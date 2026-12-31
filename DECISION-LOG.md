@@ -1,3 +1,13 @@
+## 2027-01-01T00:54:00Z UTC — align seeded tombstone rejection assertion with validator
+
+- Re-read `validateSeedCommunityReservations` and the failing exact-head test trace from fast feedback on code/test commit 6f419bd32081d305dc76a9f091493a18f7ba2d5b.
+- The only fast-lane failure supplies a pending reservation with `settledAt: null` and expects the generic `invalid-community-reservation-seed-record`. The validator intentionally validates the required settlement timestamp first and returns the more specific `invalid-community-reservation-seed-settled-at`. The record is still rejected before seed mutation; no acceptance or accounting path is weakened.
+- Decision: update the test to expect the specific missing-settlement-time error. Keep the validator's stricter required timestamp and settled-only seed contract unchanged.
+- Two earlier audit writes returned HTTP 409 while another process updated this file; no overwrite occurred. This entry is based on the latest refreshed file SHA.
+- No source behavior change. No live D1, Worker/Workflow, AI inference, namespace/binding, deployment or Moltbook activity.
+
+---
+
 ## 2027-01-01T00:58:00Z UTC — reject non-settled seed rows before timestamp decoding
 
 - Re-read `validateSeedCommunityReservations`, the seed accounting contract, and the failing fast-feedback assertion at source/test commit 2e75fe03cbd3dc5e55d25a16982ca6af7fb71833.
