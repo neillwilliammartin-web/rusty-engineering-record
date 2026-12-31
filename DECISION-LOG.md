@@ -1,3 +1,8 @@
+## 2026-12-31T22:43:00Z UTC — enforce Profile B post prohibition in the DO authority
+
+- Exact source trace of `RustyActivityControlStateMachine.validateManifest` found it validates profile values and kind values but does not reject a `kind=post` manifest owned by Profile B. The normal Worker runtime restricts original posts to Profile A, but the independent DO claim authority must enforce that rule itself rather than trust its caller.
+- Decision: reject Profile B post manifests before they enter the action table, with a regression proving Profile B comment/reply manifests remain eligible. Preserve the existing Profile A post path and shared daily/per-heartbeat caps. No live action or production resource touched.
+
 ## 2026-12-31T21:58:11.634Z UTC — begin D1-independent action manifest queue port
 
 - The current Durable Object can only receive its action manifests during the initial D1 seed. It has no bounded runtime method for adding a newly discovered public action after seeding, and no read method for returning prepared work to a heartbeat. That leaves the stale-D1 runtime unable to turn fresh discovery into new work even if it could call the existing claim method.
