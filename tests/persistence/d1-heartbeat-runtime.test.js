@@ -1029,7 +1029,7 @@ test('stale recovery settles at most 100 usage reservations per pass and resumes
   await runtime.repository.acquireHeartbeatLease('stale-one-hundred-reservations', clock.now(), 60000);
   for (let index = 0; index < 101; index += 1) {
     const reservation = await runtime.repository.reserveUsage(
-      'aiNeurons', 1, `orphan-ai-reservation-${index}`, clock.now()
+      'aiNeurons', 1, `ai-orphan-reservation-${index}`, clock.now()
     );
     assert.equal(reservation.ok, true);
   }
