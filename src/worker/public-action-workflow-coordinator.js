@@ -971,8 +971,9 @@ export async function runPublicActionPreparationStep({
         typeof persisted.pendingHeartbeatCompletion !== 'object')) {
     throw new TypeError('durable public-action submission checkpoint is invalid');
   }
-  const needsSubmission = persisted.status === 'prepared' &&
-    typeof persisted.preparedPublicAction?.actionId === 'string';
+  // The heartbeat engine wraps deferred preparation in `research-pending`;
+  // the durable prepared intent, not the wrapper status, selects public-submit.
+  const needsSubmission = typeof persisted.preparedPublicAction?.actionId === 'string';
   // Joined-thread participation and follows already perform an authoritative GET
   // in their community-reservation executor. Reused reservations are GET-only on
   // the next natural heartbeat, so avoid a duplicate readback in this step.
