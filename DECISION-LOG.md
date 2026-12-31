@@ -1,3 +1,12 @@
+## 2026-12-31T22:45:39.126Z UTC — recovery-marked jobs excluded from fresh due lane
+
+- `listDueJobs` now excludes the full D1 `RECOVERABLE_HELD_JOB_REASONS` set plus `retrying-readback-only-recovery`, in addition to excluding any job with a saved action intent.
+- Added regressions for queued readback-recovery and deferred public-readback-unavailable jobs. Neither can be selected as fresh work.
+- This closes a fresh-lane classification gap only. It does not implement the GET-only recovery path, submission receipt lifecycle, or resource/community reservation parity. All recovery-marked jobs remain held out until those controls exist.
+- **Validation:** pending exact-head CI. No public action, AI inference, D1 or production change.
+
+---
+
 ## 2026-12-31T22:45:17.540Z UTC — due selector review finds recovery-reason classification gap
 
 - **Finding:** D1 treats jobs carrying `retrying-readback-only-recovery` or any of its recoverable held reasons as recovery work, even when their persisted state is queued/deferred. The offline fresh selector currently excludes saved intents but did not yet exclude these recovery reasons.
