@@ -950,8 +950,8 @@ async function runResearchWorkflowWork({
       });
     }
     publicActionOutcome = {
-      status: 'deferred-step-ceiling',
-      reason: 'profile-check-only-step-reserve',
+      status: 'profile-check-only',
+      reason: 'workflow-step-reserve-profile-check-only',
       job: null,
       publicWrites: 0,
       pendingHeartbeatCompletion: null,
