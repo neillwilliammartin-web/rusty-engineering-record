@@ -976,7 +976,6 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     stepCount: 1,
     resolution: 'Exact first post-release natural-heartbeat regression on the Phase 1 metering release. Hotfix PR #1594 merged as b2fd1087cf9ea1f39157d5012416898bf839838f and is included in deployed release commit b5e0248095ff46fc4933b48b5b759b023c206d50 (Worker version 8f5275e9-20aa-4721-89b1-2a339e3a837c; Workflow version 48986623-1e17-47c2-87a5-c4cc902e58e3). The next natural heartbeat at 01:15 completed successfully with 36 steps. The exact 00:15 failure remains in the historical allowlist solely to reconcile retained Cloudflare history; the repair is confirmed.'
   }),
-,
 
   // Exact retained readback-recovery budget failures from the pre-fix Workflow version.
   // These are reconciled by ID and complete details only; all five still consume 49 steps each.
