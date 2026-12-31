@@ -223,6 +223,52 @@ test('Durable Object exposes the AI writer ledger RPCs without opening the produ
   assert.equal(control.getAiQuotaLock(dayUtc).reason, 'offline-test-lock');
 });
 
+test('SQLite intent and outcome repository aliases match the D1 contract', () => {
+  const control = new RustyActivityControl({ storage: createStorage() });
+  control.machine.verifyBudgetGrant = () => true;
+  control.seedDay({
+    dayUtc, fingerprint, seededAt, manifests: [],
+    dailyCounts: dailyCounts(), heartbeatCounts: [], pendingPublicActions: 0,
+    unknownPublicActions: 0, pendingCommunityReservations: 0, uncertainCommunityReservations: 0,
+    lastPublicActionAt: null, lastPostAttemptAt: null, budgetGrant: grant()
+  });
+
+  assert.equal(typeof control.saveIntent, 'function');
+  assert.equal(typeof control.recordOutcome, 'function');
+  const job = {
+    id: 'intent-contract-job', idempotencyKey: 'intent-contract-key',
+    priority: 1, state: 'queued', kind: 'ordinary-comment',
+    sourceId: 'intent-contract-source', payload: {},
+    scheduledAt: seededAt, createdAt: seededAt
+  };
+  control.saveJob(job);
+  const intent = {
+    id: job.id, idempotencyKey: job.idempotencyKey, kind: job.kind,
+    sourceId: job.sourceId, workProfile: 'a', payload: { text: 'A bounded offline intent.' }
+  };
+
+  assert.equal(control.saveIntent(intent), true);
+  assert.equal(control.saveIntent(intent), true);
+  assert.throws(() => control.saveIntent({
+    ...intent, payload: { text: 'conflicting payload' }
+  }), /public action intent ID conflict/u);
+
+  assert.equal(control.recordOutcome({
+    actionId: job.id, idempotencyKey: job.idempotencyKey,
+    transportOutcome: 'accepted',
+    resolution: { state: 'uncertain', retryable: false }
+  }), true);
+  assert.equal(control.saveIntent(intent), false);
+
+  assert.equal(control.recordOutcome({
+    actionId: job.id, idempotencyKey: job.idempotencyKey,
+    transportOutcome: 'rejected',
+    resolution: { state: 'not-visible', retryable: true }
+  }), true);
+  assert.equal(control.getPublicOutcome(job.id).resolution.retryable, true);
+  assert.equal(control.saveIntent(intent), true);
+});
+
 test('D1-independent action queue prepares exact manifests idempotently and lists bounded profile work', () => {
   const { control } = machine();
   seed(control, []);
