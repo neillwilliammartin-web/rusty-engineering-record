@@ -1,10 +1,11 @@
-# Cloudflare Workflow initialisation step suffix — 2026-12-31
+# Exact 09:15 D1 initialization failure — historical reconciliation
 
-**Recorded:** 2026-12-31T09:22:30Z UTC  
+**Recorded:** 2026-12-31T09:25:30Z UTC  
 **Affected natural slot:** 09:15 UTC, Profile A  
 **Heartbeat:** `rusty-online-20261231091500000`  
 **Worker:** `rusty-moltbook-live`  
 **Worker version:** `d9035d8e-8cb4-4d2d-844d-a649979ecad5`  
+**Worker deployment:** `e24e2c24-3acb-4c27-9d25-7e2dafcdeaf7`, created 2026-12-31T05:02:45.698264Z  
 **Workflow version:** `da65d955-0d89-409b-89d5-fac30d2faa50`
 
 ## Production read-back
@@ -14,29 +15,32 @@ A direct read-only GET of the exact Workflow instance returned:
 - Status: `errored`
 - Started: `2026-12-31T09:15:50.965Z`
 - Ended: `2026-12-31T09:15:52.712Z`
-- First step name: `rusty-research:rusty-online-20261231091500000:initialize-1`
+- Persisted first-step name: `rusty-research:rusty-online-20261231091500000:initialize-1`
 - First step result: failed with `D1DailyGovernorError`
 - Workflow error: `D1DailyGovernorError: Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.`
 - Failure-report and settlement steps then ran successfully; no research work step or public action ran.
 
-The persisted preflight reservation was present and pending. It recorded estimated account-wide usage of 1,329,143 rows read and 18,513 rows written, below the configured 3,750,000 read and 75,000 write working ceilings. This does not by itself prove the refreshed account-wide values at the later step guard, so the release verifier remains fail-closed.
+The preflight reservation was present and pending. It recorded estimated account-wide usage of 1,329,143 rows read and 18,513 rows written, below the configured 3,750,000 read and 75,000 write working ceilings. This does not by itself prove the refreshed account-wide values at the later step guard, so the release verifier remains fail-closed.
 
-## Source-level cause
+## Correct source-level interpretation
 
-At the exact production source commit before this repair, `d1StepClassForName()` recognised only the three-part initialisation name whose final component was exactly `initialize`. It returned `null` for the exact persisted Cloudflare name ending in `initialize-1`.
+The live Worker version was deployed at 05:02:45Z. PR #1668, which adds recognition for the exact three-part unsuffixed application step name, merged at 08:58:08Z but had not yet been deployed. The 09:15 Workflow therefore ran on the older live Worker version.
 
-The Workflow's `beforeStep` guard passes that result into `evaluateD1StepBudget()`. The evaluator deliberately rejects an unknown step class with `d1-governor-step-class-unknown`, which is wrapped in the observed `D1DailyGovernorError` message. The classifier therefore failed to assign the reviewed initialisation budget to Cloudflare's persisted first-attempt name. The three previously allowlisted 05:45, 06:45 and 08:15 failures have the same exact `initialize-1` step suffix, confirming that the earlier unsuffixed-only classifier repair did not match the actual persisted Workflow names.
+The application source calls `step.do('rusty-research:' + heartbeatId + ':initialize', ...)`; the name passed into the D1 guard is the unsuffixed application name. Cloudflare's Workflow API displays the stored first attempt with a `-1` suffix. That persisted suffix is not the input used by the classifier and is not the cause of this failure.
 
-This is distinct from the five earlier pre-Workflow stale-snapshot deferrals: the 09:15 Workflow was created, and its first step ran the D1 guard.
+On the old live code, the classifier did not recognise the exact three-part unsuffixed initialisation name and returned null. The Workflow guard then passed the unknown class to `evaluateD1StepBudget()`, which correctly failed closed. PR #1668 already contains the runtime correction. The earlier 05:45, 06:45 and 08:15 failures have the same old-live-version cause and the same Cloudflare persisted display suffix.
 
 ## Repair scope
 
-- Recognise exactly the existing three-part initialisation name and Cloudflare's observed first-attempt form ending in `initialize-1`.
-- Keep malformed heartbeat IDs, other suffixes and unknown step names rejected.
-- Add regression tests using the exact production-persisted name.
-- Do not change any D1 limit, reservation size, freshness threshold, account reserve, lease rule, retry, Cron, binding, secret, model or public-action safeguard.
+This PR does not alter the runtime classifier. It adds only the exact 09:15 historical Workflow failure to the existing strict historical-error allowlist and extends its regression test. This is needed because the old failure remains in Cloudflare's retained errored-instance inventory after the runtime repair is merged.
+
+- Exact ID, Worker/Workflow version, scheduled slot, profile, start/end times, outer error, inner failed-step name and inner error must all match.
+- The safely held 05:15 preflight remains a separate pre-Workflow deferral and is not an errored Workflow.
+- No other unknown or mismatched errored instance is exempted.
+- All four historical D1 initialization failures remain conservatively charged at 49 Workflow steps each.
+- No D1 limits, reservation sizes, snapshot freshness threshold, account reserve, lease rule, retry, Cron, binding, secret, model or public-action safeguard changes.
 - No production D1 row read/write, migration, Worker/Workflow mutation, synthetic heartbeat, challenge replay or public Moltbook action was performed for this investigation.
 
 ## Release treatment
 
-The controlled release run `52938411048` failed at its exact current-production evidence check because the 09:15 Workflow was not in the historical error allowlist. It stopped before any Worker upload, staging, traffic change or Workflow mutation. Production remains on the previous 100%-traffic Worker version until a complete corrected candidate passes the normal controlled release.
+Controlled release run `52938411048` failed at its exact current-production evidence check because the 09:15 Workflow was not in the historical error allowlist. It stopped before any Worker upload, staging, traffic change or Workflow mutation. Cloudflare read-back confirms the original Worker version still serves 100% traffic and Cron remains `15,45 * * * *`.
