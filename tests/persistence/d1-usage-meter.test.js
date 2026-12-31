@@ -121,6 +121,32 @@ test('D1 write execution verifies actual provider usage against its admitted cos
   assert.equal(meter.snapshot().unknownMetadataCount, 1);
 });
 
+test('failed D1 run retains its query ID and worst-case reservation in unknown-cost evidence', async () => {
+  const failure = new Error('provider write failed');
+  const db = fakeD1({ run: [failure] });
+  const catalogue = createD1QueryCatalogue([{
+    id: 'heartbeat-lease-acquire-write',
+    sql: 'UPDATE rusty_runtime_records SET payload_json=? WHERE record_type=? AND record_id=?',
+    validateBindings: values => values.length === 3
+  }], { requireCostBounds: true });
+  const meter = createD1UsageMeter({ maxRowsRead: 1, maxRowsWritten: 1 });
+  meter.setContext({ phase: 'public-write', workUnitKind: 'public-action' });
+  const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
+
+  await assert.rejects(
+    metered.prepareAdmitted('heartbeat-lease-acquire-write', '{}', 'lease', 'singleton').run(),
+    error => error === failure
+  );
+  const usage = meter.snapshot({ includeQueryCosts: true });
+  assert.equal(usage.status, 'unknown');
+  assert.equal(usage.queryCosts.length, 1);
+  assert.equal(usage.queryCosts[0].queryId, 'heartbeat-lease-acquire-write');
+  assert.equal(usage.queryCosts[0].reservedRowsWritten, 1);
+  assert.equal(usage.queryCosts[0].calls, 1);
+  assert.equal(usage.queryCosts[0].unknownMetadataCount, 1);
+  assert.equal(usage.queryCostSummaryIncomplete, true);
+});
+
 test('D1 query catalogue rejects unknown IDs and invalid bindings before provider prepare', async () => {
   const providerCalls = [];
   const db = {
