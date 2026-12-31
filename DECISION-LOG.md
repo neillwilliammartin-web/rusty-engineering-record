@@ -1,3 +1,14 @@
+## 2027-01-01T01:37:00Z UTC — model the durable transport record in GET-only recovery tests
+
+- Re-read the current recordActionResult / recordPublicOutcome lifecycle and updated positive/negative recovery tests at exact PR head faef63e8a36a0187efaf2b345cb85d3e65c504f7.
+- Added a focused fixture helper that persists the original thread-participation transport outcome, idempotency key and action ID through recordPublicOutcome before the first readback result. The positive case records not-sent; negative cases record their actual original transport (including accepted). This mirrors the shared executor's durable recordOutcome-before-readback sequence.
+- The later authoritative GET is still required to match action/profile/target/content hash, HTTP 200, timestamp fence and original transport. The recovery may release only the reservation slot; the action remains quarantined and the heartbeat start remains charged. Accepted/timeout/unknown outcomes cannot be rewritten as not-sent.
+- A prior audit update returned HTTP 409 after concurrent branch movement; no overwrite occurred. This entry is based on the refreshed DECISION-LOG.md SHA.
+- No production source behavior changed; the prior failure was caused by an incomplete offline lifecycle fixture, not an early-return source defect. Exact-head fast feedback and full Source CI remain required.
+- No live D1, Worker/Workflow, AI inference, namespace/binding, deployment or Moltbook activity.
+
+---
+
 ## 2027-01-01T01:27:00Z UTC — tighten transport history from partial filter to exact chain
 
 - Re-read the latest thread result path, current outcome-history matcher, marker replay guard, D1 executor outcome shape and release tests at exact PR head 151e1a162bb3eb223fbb5ec35057c555c504398b.
