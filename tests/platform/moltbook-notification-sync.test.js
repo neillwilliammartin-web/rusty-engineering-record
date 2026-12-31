@@ -2902,7 +2902,19 @@ test('notification pagination advances only after the current page is fully proc
   assert.equal(second.postsChecked, 1);
   assert.equal(second.replyJobsCreated, 1);
   assert.equal(repository.jobs.size, 2);
-  assert.equal(await repository.getNotificationPageCursor(), null);
+  assert.equal(await repository.getNotificationPageCursor(), 'page-2',
+    'a completed terminal page keeps its cursor so later notifications can be discovered');
+
+  const third = await sync.sync({ now: '2026-12-07T13:05:00.000Z' });
+  assert.deepEqual(requests, [
+    { limit: 50, cursor: null },
+    { limit: 50, cursor: 'page-2' },
+    { limit: 50, cursor: 'page-2' }
+  ]);
+  assert.equal(third.notificationPagesRead, 1);
+  assert.equal(third.replyJobsCreated, 0);
+  assert.equal(repository.jobs.size, 2, 're-polling the terminal page must not duplicate saved replies');
+  assert.equal(await repository.getNotificationPageCursor(), 'page-2');
 });
 
 test('/home unread counts recover recent comments missing from the notifications list and draft all eligible comments within the heartbeat budget', async () => {
