@@ -1,3 +1,13 @@
+## 2026-12-31T23:10:00Z UTC — implement completed thread readback selector parity
+
+- Updated SQLite due-job selection to read the latest action-intent ID and its matching outcome for completed thread-participation rows.
+- Completed rows are now admitted only when the latest outcome is uncertain and transportOutcome is accepted, timeout, or unknown-before-recovery. They are kept on the recovery path; the ordinary 24-hour freshness expiry does not discard this D1 exception. Other completed job types and completed thread rows without qualifying evidence remain excluded.
+- Added regression coverage for all three eligible transport outcomes and negative cases for missing intent, visible/verified outcome, not-visible outcome, rejected transport, and wrong completed job kind. The fixture uses old scheduled timestamps to cover D1's freshness exception.
+- Source commit: 915e131dfa3dea635d4cb70d691d754593af0d96; outcome-read completion: dc9b884d19b745582b9ae74a1974735480d0a688; test commit: 69e84faf296b2c7073bb6700582b737948b2c47b.
+- Offline source/test change only. No D1, AI inference, public Moltbook actions, production resource changes, live Worker calls, or deployment. Exact-head CI required before acceptance.
+
+---
+
 ## 2026-12-31T23:07:00Z UTC — define completed thread-participation readback eligibility
 
 - Re-read the D1 due-job SQL, SQLite activity-control selector, and selector regression tests at exact head d7ab87e72326ee35df619cbbd59e54bc3cc0f6cf.
