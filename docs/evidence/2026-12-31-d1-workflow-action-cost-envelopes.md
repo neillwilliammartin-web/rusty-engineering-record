@@ -1,0 +1,77 @@
+# D1 workflow action-cost envelopes and full-reservation admission
+
+**Recorded:** 2026-12-31T10:25:04Z UTC  
+**Combined candidate:** `feat/d1-query-cost-observability-20261231` / PR #1675  
+**Base release commit:** `0321f9409484816a26a87e89d6c9eb95ece80007`  
+**Production:** unchanged. No Worker deployment, D1/KV write, migration, Workflow dispatch, manual/synthetic heartbeat or public Moltbook action.
+
+## Cost evidence rules
+
+The current exact D1 catalogue contains 128 fixed query IDs plus 12 generated reservation-insert variants (140 entries). Each query reserves its reviewed worst-case rows read and written before provider prepare. Provider metadata is checked after execution; missing metadata or a bound violation fails closed. Write bounds include index and trigger work.
+
+Historical account-level readings calibrate the unobserved account-wide tail and reveal regressions. They are not per-action prices. The retired broad stale-owner query's sampled estimate of 12,018,040 rows across 32 executions is not the provider billing total and is not a current per-action cost. The retired Wrangler observation document is a retired configuration record, not a valid source of current per-action readings.
+
+## Historical readings retained
+
+- 2026-12-29 account-level D1 Insights: 6,389,923 rows read / 1,917 written for the day.
+- Four consecutive 30-minute windows: 1,549,324; 1,610,648; 1,527,643; and 1,523,572 reads, associated with the retired broad recovery query.
+- After the query/index correction on 2026-12-30: 43,319 reads in 00:45–01:00 and 51,347 in 01:15–01:20; 18,676 writes through 19:51.
+- The 23:38:44 account snapshot was 3,652,747 reads / 21,437 writes. Its conservative x2 reporting tail added 616,164 reads / 942 writes, projecting 4,268,911 / 22,379. The read estimate exceeded the 3.75m working ceiling, so D1 work remained held.
+- No reliable retired-version per-action billing series was found. Do not fabricate one or replace source-derived query bounds with historical averages.
+
+## Source-derived action-path envelopes
+
+### Startup / post-slot reconciliation
+
+- Recoverable held jobs 8,000 reads; post-slot windows 2,000 reads each; jobs-by-IDs 90 reads; up to 50 point intent reads.
+- Conservative total 12,140 reads and 132 writes (five slot records, five jobs and one recovered held post's job/slot pair).
+- Startup budget: 25,000 reads / 400 writes.
+
+### Public-action preparation — due selection
+
+The regression test deliberately sums a broad set of potentially relevant query maxima: candidate-window guard 5,001; fresh due jobs 30,006; recovery due jobs 30,006; pending submissions 8,000; submitted-post count 1,000; shared comment budget 6,000; community reservation insert 5,000; community reservation window 51; daily usage window 1,001; public-action state lookup 360; jobs by IDs 90; public-action history 4,000; recent public comments 4,000; open jobs 30,006; budget snapshots 4,000; AI usage report 4,000; community shared-usage aggregate 4,000.
+
+**Combined deliberately conservative sum: 136,521 reads.** Public-action preparation receives a 150,000-read ceiling, leaving 13,479 rows of headroom.
+
+### Public-action preparation — stale recovery
+
+- Stale running jobs 2,001; usage reservations 4,002; community reservations 4,002; stale action-intent owners 30,000; jobs by IDs 90; community reconciliation readback 2,000.
+- Combined 42,095 reads.
+- Community reconciliation update 6,000 writes plus bounded two-action record/event/research/usage/community settlement writes: 6,062 total.
+- Public-action preparation write ceiling: 7,400.
+
+Stale recovery returns before ordinary due-job selection; these are separate alternative paths, each covered by the phase ceiling.
+
+### Finalization and ordinary work
+
+- Research source cleanup: 2,000 reads / 10,000 writes, inside finalization's 9,900-read / 10,623-write envelope.
+- Ordinary research/notification work remains at 15,000 reads / 800 writes. It is not silently enlarged by the public-action allowance.
+- Settlement remains 100 reads / 5 writes.
+
+## Revised phase budgets
+
+| Phase | Reads | Writes |
+|---|---:|---:|
+| Preflight | 200 | 12 |
+| Initialization | 25,000 | 400 |
+| Ordinary research / notification work | 15,000 | 800 |
+| Public-action preparation | 150,000 | 7,400 |
+| Finalization | 9,900 | 10,623 |
+| Settlement | 100 | 5 |
+| **Maximum documented sequence** | **185,200** | **18,440** |
+
+The sequence remains within the 200,000-read / 18,440-write heartbeat cap. The public-write phase is now classified separately and receives the larger allowance. Initialization reserves the largest possible future work phase plus finalization/settlement.
+
+## Full reservation
+
+The governor no longer starts a heartbeat with a partial reservation above a small minimum. It requires the full 200,000-read / 18,440-write heartbeat burst before D1-dependent Workflow work begins. If either dimension cannot be reserved, preflight denies D1 work; the merged status-only path can record the natural slot without launching D1-dependent work or attempting a public action. It never claims unfinished research/public activity succeeded.
+
+Unused reservation is released at normal settlement. The 75% working ceilings, 25% Free reserve, daily caps, per-query bounds and account-wide database accounting are unchanged.
+
+## Separate resources
+
+This change is about D1 rows read/written. Workers AI reservations and protected external-subrequest lanes remain separate hard limits. D1 headroom does not create AI or HTTP capacity. Per-query instrumentation in PR #1675 will provide measured actual query costs as evidence, but those actuals will not automatically lower static worst-case reservations.
+
+## Validation / release
+
+Tests have been added for startup and public-action path sums, phase classification, full-reservation refusal and finalization/settlement arithmetic. Exact-head CI is pending; no pass is claimed. No production operation or deployment occurred. £0 / Cloudflare Free / Gemma 4 26B / Cron / public caps / 25% reserve remain unchanged; Barry Onions untouched.
