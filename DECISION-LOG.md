@@ -3351,3 +3351,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Correction to the earlier no-write note: terminal polling does perform a page-only D1 write/readback path so it can verify the page cursor has not changed. It does **not** reset the independent post scan cursor. This is intentionally safer against stale concurrent inbox work than a blind no-op, at the cost of one bounded page-cursor write.
 - A genuinely advancing page still uses the atomic paired page+scan checkpoint and now supplies `expectedPageCursor` to reject stale page transitions. Regression fixtures were updated to assert both expected-cursor values and terminal page-only persistence; the terminal D1 exhaustion test correctly continues to require propagation of a real write-limit error.
 - Exact-head CPU profile, fast feedback, offline verification and Source CI are running on the updated candidate. No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T20:23:24Z UTC — instrument excess profile checks in the full 48-slot replay
+
+- The focused notification and cursor suite now passes in the current CPU profile, but fast feedback fails the full 48-slot workload assertion: the fake platform records 55 public-profile checks instead of the expected 48 natural slots. The failure is at `tests/worker/workflow-48-slot-full-workload.test.js:682`; the other workload assertions reached this point without failing.
+- Do not relax the 48-check assertion. Add per-slot check-count diagnostics to identify which heartbeat continuations are repeating a profile check, then trace the matching `profileCheckSummary` hand-off and wake-slot scope. Reuse a check only within the same natural heartbeat; do not share it across a different slot or profile.
+- No production or live Rusty resources/actions were touched. This is an offline diagnostic step; the full workload remains blocked until exactly one check is demonstrated per natural slot and the 48-slot replay passes.
