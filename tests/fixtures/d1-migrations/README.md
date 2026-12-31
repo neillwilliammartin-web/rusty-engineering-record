@@ -13,3 +13,8 @@ Source: repository `main` at `4f408f9d0248446e25ec386ffdc1b3215f2ee626`.
 Do not move these files into the top-level `migrations/` directory or apply them
 to production from this test. Production activation remains a separate,
 owner-approved workflow.
+
+
+The local-only fixture `../d1/terminal-job-updated-index.sql` mirrors
+supporting production migration 0013 for stale terminal-job recovery. It is
+applied only by isolated runtime/repository and local Worker restart tests.

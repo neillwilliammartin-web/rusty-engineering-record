@@ -63,6 +63,19 @@ function applyLocalMigrations(persistDir) {
         (applied.stderr || applied.stdout || 'No command output.'));
     }
   }
+
+  // Apply the separately reviewed 0013 index only to this isolated local D1.
+  const terminalIndexFile = resolve(root, 'tests/fixtures/d1/terminal-job-updated-index.sql');
+  const terminalIndex = spawnSync('npx', [
+    'wrangler', 'd1', 'execute', 'rusty-local-worker-test',
+    '--local', '--config', phaseOneConfig, '--persist-to', persistDir,
+    '--file', terminalIndexFile
+  ], { cwd: root, env: cleanEnvironment(), encoding: 'utf8', timeout: 120_000 });
+  if (terminalIndex.error) throw terminalIndex.error;
+  if (terminalIndex.status !== 0) {
+    throw new Error('Local-only terminal-job index fixture failed. ' +
+      (terminalIndex.stderr || terminalIndex.stdout || 'No command output.'));
+  }
 }
 
 function startWorker(config, persistDir, port) {

@@ -3751,7 +3751,7 @@ test('stale-run intent recovery probes the parent index from bounded owners inst
     const prepared = originalPrepare(sql);
     return {
       bind(...params) {
-        if (sql.includes('WITH owner_candidates(record_id) AS')) {
+        if (sql.includes('owner_candidates(record_id) AS')) {
           capturedIntentLookup = { sql, params };
         }
         prepared.bind(...params);
@@ -3789,6 +3789,11 @@ test('stale-run intent recovery probes the parent index from bounded owners inst
   assert.ok(details.some(detail =>
     detail.includes('SEARCH intent USING INDEX idx_rusty_runtime_type_created_id (record_type=? AND created_at>?)')
   ), `the current-run intent source must use its created-at range index:\n${details.join('\n')}`);
+  assert.ok(details.some(detail => detail.includes('MATERIALIZE terminal_job_candidates')),
+    `the terminal-job source window must be materialized once:\n${details.join('\n')}`);
+  assert.ok(details.some(detail =>
+    detail.includes('USING INDEX idx_rusty_runtime_terminal_jobs_updated (updated_at>?)')
+  ), `terminal jobs must use the partial updated-at index:\n${details.join('\n')}`);
   assert.equal(details.some(detail =>
     detail.includes('SEARCH intent USING INDEX sqlite_autoindex_rusty_runtime_records_1 (record_type=?)')
   ), false, `owner-driven intent lookups must not scan the primary index by record type alone:\n${details.join('\n')}`);
@@ -3928,7 +3933,7 @@ test('stale recovery reads only the latest intent for an owner with a long retry
   assert.equal(inspection.unresolvedActions.length, 1);
   assert.equal(inspection.safeToReleaseLease, false,
     'the latest uncertain action must keep the stale lease protected');
-  const query = queries.find(item => item.sql.includes('WITH owner_candidates'));
+  const query = queries.find(item => item.sql.includes('owner_candidates(record_id) AS'));
   assert.ok(query, 'stale recovery must execute the bounded owner/intent query');
   assert.match(query.sql, /ORDER BY candidate\.attempt_number DESC LIMIT 1/u);
   assert.match(query.sql, /idx_rusty_runtime_parent/u);

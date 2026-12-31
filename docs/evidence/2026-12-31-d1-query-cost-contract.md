@@ -107,7 +107,7 @@ The table lists all 128 fixed query IDs and the single generated-family pattern 
 | `heartbeat-runtime-record-replace` | 1 | 11 | runtime-row-plus-primary-shared-unique-and-job-index-writes |
 | `heartbeat-runtime-records-by-type-list` | 2,000 | 0 | indexed-2000-row-window |
 | `heartbeat-shared-comment-reply-budget-snapshot-read` | 6,000 | 0 | daily-reservation-and-community-ledger-caps |
-| `heartbeat-stale-action-intent-owners-read` | 30,000 | 0 | bounded-owner-sources, indexed-2001-terminal-job-updated-window overflow sentinel, latest-attempt lookups and 2001-action sentinel |
+| `heartbeat-stale-action-intent-owners-read` | 30,000 | 0 | bounded-owner-sources, materialized indexed-2001-terminal-job-window overflow sentinel, latest-attempt lookups and 2001-action sentinel |
 | `heartbeat-stale-community-reservation-candidates-read` | 4,002 | 0 | 2001-community-window-plus-owner-job-lookups |
 | `heartbeat-stale-running-jobs-read` | 2,001 | 0 | indexed-stale-job-window-overflow-sentinel |
 | `heartbeat-stale-usage-reservation-candidates-read` | 4,002 | 0 | 2001-reservation-window-plus-owner-job-lookups |
@@ -201,3 +201,10 @@ The terminal indexed window now fetches 2,001 rows. A new local SQLite regressio
 This raises the terminal source's worst-case candidate window by one row only. The existing 30,000-row pre-prepare ceiling still needs confirmation against the exact-head full query accounting and tests; this note does not claim that confirmation. Migration 0012 remains applied and verified by run 52890261035.
 
 No live D1 query, production migration, Cloudflare API call, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed.
+
+
+## 2026-12-31T03:25:00Z UTC — terminal-job query-plan fixture alignment
+
+The terminal-job source is now materialized once from the 2,001-row partial-index window, and the owner count takes the larger of the joined owner count and the terminal source count. This ensures a terminal source overflow is visible even when later intent/outcome joins filter rows away.
+
+The local query-plan test now captures the query after its additional CTE and explicitly requires both materialization and the partial updated-at index. The local Worker restart integration test also applies the 0013 SQL mirror to its isolated D1 after migrations 0010–0012. Migration 0013 remains unapplied in production and requires separate approval.
