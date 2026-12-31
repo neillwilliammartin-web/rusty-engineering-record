@@ -44,9 +44,9 @@ export function verifyTerminalIndexReadback({ schemaResponse, planResponse }) {
   requireCondition(planDetails.length > 0,
     'The terminal-job query plan returned no usable detail rows.');
   requireCondition(planDetails.some(detail =>
-    /\\bSEARCH\\s+rusty_runtime_records\\s+USING\\s+(?:COVERING\\s+)?INDEX\\s+idx_rusty_runtime_terminal_jobs_updated\\b/i.test(detail)),
+    /\bSEARCH\s+rusty_runtime_records\s+USING\s+(?:COVERING\s+)?INDEX\s+idx_rusty_runtime_terminal_jobs_updated\b/i.test(detail)),
   'The terminal-job query plan does not show an indexed search through the reviewed index.');
-  requireCondition(!planDetails.some(detail => /\\bSCAN\\s+rusty_runtime_records\\b/i.test(detail)),
+  requireCondition(!planDetails.some(detail => /\bSCAN\s+rusty_runtime_records\b/i.test(detail)),
     'The terminal-job query plan still scans the runtime records table.');
 
   return Object.freeze({
