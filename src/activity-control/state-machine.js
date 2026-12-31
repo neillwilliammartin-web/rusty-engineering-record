@@ -1211,7 +1211,7 @@ export class RustyActivityControlStateMachine {
       throw new Error('invalid-due-job-limit');
     }
     const candidates = rows(this.sql,
-      "SELECT payload_json,state,created_at FROM rusty_activity_notification_records WHERE record_type='job' ORDER BY created_at ASC,record_id ASC LIMIT 5001");
+      "SELECT job.payload_json,job.state,job.created_at,EXISTS(SELECT 1 FROM rusty_activity_notification_records AS intent WHERE intent.record_type='action_intent' AND intent.parent_id=job.record_id) AS has_action_intent FROM rusty_activity_notification_records AS job WHERE job.record_type='job' ORDER BY job.created_at ASC,job.record_id ASC LIMIT 5001");
     if (candidates.length > 5000) throw new Error('job-candidate-history-overflow');
     const due = [];
     for (const row of candidates) {
@@ -1219,7 +1219,7 @@ export class RustyActivityControlStateMachine {
       try { job = JSON.parse(row.payload_json); }
       catch { throw new Error('due-job-payload-corrupt'); }
       if (!job || typeof job !== 'object' || Array.isArray(job) ||
-          !['queued', 'deferred'].includes(row.state)) continue;
+          !['queued', 'deferred'].includes(row.state) || Number(row.has_action_intent) === 1) continue;
       const createdAt = job.createdAt ?? row.created_at;
       const createdMs = isoTime(createdAt, 'due-job-created-at');
       const scheduledMs = job.scheduledAt == null
