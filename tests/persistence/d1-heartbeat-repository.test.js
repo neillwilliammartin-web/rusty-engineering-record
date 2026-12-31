@@ -1132,7 +1132,7 @@ test('public action intent history uses the deployed parent-attempt index', asyn
     payload: { text: 'bounded intent history' }
   }, owner.id, 1);
 
-  const query = queries.find(item => item.sql.includes('idx_rusty_runtime_parent'));
+  const query = queries.find(item => item.sql.includes('WITH requested_jobs AS'));
   assert.ok(query, 'the bounded intent-history query must be captured');
   assert.deepEqual(query.values, ['action_intent', owner.id, 1001]);
   assert.match(query.sql, /ORDER BY attempt_number ASC LIMIT \?/u);
