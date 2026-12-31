@@ -526,7 +526,7 @@ export function d1StepClassForName(stepName) {
   if (stepName === 'rusty-heartbeat-finalize-v1' ||
       stepName === 'rusty-d1-governor-settle-v1' ||
       (typeof stepName === 'string' && stepName.startsWith('rusty-research:') &&
-       stepName.endsWith(':failure-report'))) {
+       (stepName.endsWith(':failure-report') || stepName.endsWith(':budget-hold-report')))) {
     return stepName === 'rusty-d1-governor-settle-v1' ? 'settlement' : 'finalization';
   }
   if (typeof stepName !== 'string') return null;
