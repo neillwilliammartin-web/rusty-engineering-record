@@ -64,6 +64,25 @@ test('aged notification replies yield into the discussion band and alternate fai
     lastServedLane: 'discussion'
   })?.id, 'fresh-notification-reply');
 
+  // After a fresh notification was served, discussion gets the next
+  // opportunity even while another fresh notification is waiting.
+  assert.equal(selectRunnablePublicActionJob({
+    jobs: [ordinary, freshNotification],
+    nowMs,
+    isRunnableNow,
+    isReadbackRecoveryJob,
+    lastServedLane: 'notification'
+  })?.id, 'ordinary-comment');
+
+  // After discussion was served, a fresh notification gets the next turn.
+  assert.equal(selectRunnablePublicActionJob({
+    jobs: [ordinary, freshNotification],
+    nowMs,
+    isRunnableNow,
+    isReadbackRecoveryJob,
+    lastServedLane: 'discussion'
+  })?.id, 'fresh-notification-reply');
+
   // Once 30 minutes old, a priority-1 reply moves to priority 2. The lane
   // alternation can then give the next opportunity to ordinary discussion.
   assert.equal(selectRunnablePublicActionJob({
