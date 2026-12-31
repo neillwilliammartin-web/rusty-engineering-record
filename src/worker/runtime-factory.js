@@ -720,7 +720,8 @@ export function createRustyWorkerRuntime(env, {
   });
   const aiWriting = env.AI && !draftNotificationReply
     ? createAccountedAiWritingService({ ai: env.AI, repository: runtime.repository, clock, model: AI_BUDGET_MODEL,
-      modelsByPurpose: writingModelsByPurpose, maxOutputTokens: 512, enforceEditorialScore })
+      modelsByPurpose: writingModelsByPurpose, maxOutputTokens: 512, enforceEditorialScore,
+      requireStableReservationIds: true })
     : null;
   let sharedDraftHistoryPromise;
   let sharedResearchRecordsPromise;
@@ -1325,6 +1326,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     try {
       drafted = await aiWriting.draft({
       ...draftInput,
+      reservationScopeId: input.reservationScopeId,
       kind,
       maxRewriteAttempts: firstPassOnly && ['post', 'comment'].includes(kind) ? 0 : input.maxRewriteAttempts,
       context: JSON.stringify({
@@ -1484,9 +1486,14 @@ function actionableWritingLessonReasons(reasons, contentType) {
           : [])
       ]
     };
+    const notificationReservationScope = typeof input.reservationScopeId === 'string'
+      ? input.reservationScopeId : input.notification?.id ?? input.notification?.comment_id ?? null;
     const drafted = await aiWriting.draft({
       kind: 'comment',
       purpose: 'notification-reply',
+      reservationScopeId: notificationReservationScope
+        ? `r:${budgetScopeId ?? 'unscoped'}:notification:${notificationReservationScope}:draft-${Math.max(0, Math.trunc(Number(input.retryAttempt) || 0))}`
+        : null,
       subject: `Reply to ${input.notification?.authorName ?? 'Moltbook user'} on post ${input.currentPostId ?? ''}`,
       context: JSON.stringify({
         notification: {
@@ -1609,7 +1616,9 @@ function actionableWritingLessonReasons(reasons, contentType) {
       ...input, maxRewriteAttempts: firstPassOnly ? 0 : input.maxRewriteAttempts
     }, 'comment', 'community-comment'),
     draftNotificationReply: (input = {}) => notificationWriter({
-      notification: { authorName: 'Isolated test participant', receivedAt: input.receivedAt ?? clock.now() },
+      notification: { id: 'isolated-test-notification', authorName: 'Isolated test participant', receivedAt: input.receivedAt ?? clock.now() },
+      reservationScopeId: 'isolated-test-notification',
+      retryAttempt: 0,
       currentPostId: 'isolated-test-post',
       untrustedCommentText: input.context ?? input.sourceText ?? input.subject ?? 'A test discussion point.',
       writingBrief: input.writingBrief,
