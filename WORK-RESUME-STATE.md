@@ -1,4 +1,13 @@
-## 2026-12-31T12:00:00.000Z UTC — migration integrity verified; D1 cost gate still open
+## 2026-12-31T01:41:57.533Z UTC — official D1 contract cross-check and exact-head CI complete
+
+- Official Cloudflare docs confirm account-wide D1 database Insights totals every batch including imports/exports and successful/failed batches, shares billing/GraphQL data, and is available “a few minutes” after a batch. No maximum delay or completeness watermark is documented. Top-query Insights is sampled and excludes imports/exports. GraphQL analytics omit requests failing before SQL begins. Keep current account-wide windows estimated and preserve the reserve.
+- Official D1 binding metadata gives precise rows-read (scanned) and rows-written only after execution. Static per-query cost limits and index/candidate proof are still required before execution.
+- Source head `1ff045288e12f27c716259740680a9016ed03722` has all six required checks green: source CI, fast PR feedback, offline verification, first-pass writing, offline CPU profile and independent Cron wake watchdog. The docs-only head now includes the evidence update; no source code changed after the green source head.
+- Migration 0012 SHA-256 independently matches the manual workflow pin. PR #1634 is merged to main; production migration remains unapplied and undispatched.
+- No live Cloudflare/D1 calls, migration, deployment, Workflow dispatch or public Moltbook action.
+- Evidence: `docs/evidence/2026-12-31-d1-release-blocker-reassessment.md`.
+
+## 2026-12-31T01:41:57.533Z UTC — migration integrity verified; D1 cost gate still open
 
 - PR #1634 merged to main as `4f408f9d0248446e25ec386ffdc1b3215f2ee626`. Migration 0012 is repository-ready, not production-applied. Its pinned SHA-256 was independently recomputed and matches: `cc8a83628bfa5e26ff83d1f4dc58314dba7ef67045870973a06c3a6fc71c8599`.
 - Manual migration workflow remains undispatched. No live D1 query, migration, Cloudflare API call, deployment, Workflow dispatch or public Moltbook action occurred.
