@@ -167,3 +167,10 @@ This closes the previous **missing universal declaration/enforcement** gap, subj
 ## Safety
 
 No live Cloudflare/D1 query, production migration, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed.
+
+## 2026-12-31T02:00:09.523Z UTC — validation guard correction
+
+- Source review found the optional `validated-catalogue-read-window` SQL guard used an over-escaped word-boundary pattern. No current policy entry uses this basis, so existing production query admission was not affected; however, the guard would incorrectly reject a future correctly bounded query using that evidence class.
+- Corrected the expression to match the SQL keyword `LIMIT` as a word, not the literal characters `\\b`.
+- Added a regression proving a query with `LIMIT ?` is accepted and the same query without a `LIMIT` clause is rejected during catalogue construction.
+- This is a narrow validation correction only. It does not change any production cost ceiling or current query policy entry. Exact-head CI must pass before treating it as verified.
