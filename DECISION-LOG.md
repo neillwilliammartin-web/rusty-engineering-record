@@ -2509,3 +2509,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Root causes: `undefined !== null` incorrectly treated an omitted optional timestamp as present; malformed calendar input can make `toISOString()` throw.
 - **Fix plan:** default omitted `lastPublicActionAt` to null and make calendar validation check finite parsing before ISO conversion. Keep the new shared cross-profile pacing and midnight carry-over behaviour unchanged. Add/retain regressions for omitted timestamp and malformed date.
 - No production deployment, Cloudflare resource, D1/KV write, public action, Cron, secret, model or budget changed. This candidate remains draft and unmerged.
+
+
+## 2026-12-31T14:24:57.246Z UTC — activity-control seed validation fixed
+
+- Changed `seedDay` so omitted `lastPublicActionAt` defaults to null; an explicitly supplied timestamp is still strictly validated and imported for cross-midnight pacing.
+- Changed `validDay` to reject non-finite date parsing before ISO conversion, preserving the stable `invalid-day-utc` error instead of throwing a RangeError.
+- No cap, pacing, claim, quarantine, budget-gate or production configuration behaviour was loosened. This is an offline validation fix; all exact-head checks must rerun and pass before any merge/deployment decision. No Cloudflare resource, D1/KV data, deployment, public action, Cron, secret, model or budget changed.
