@@ -1,3 +1,9 @@
+## 2026-12-31T21:55:00Z UTC — duplicate Durable Object AI RPC delegates found before validation
+
+- Exact-head source review found that two concurrent edits had inserted the same six AI RPC delegates twice in `src/activity-control/index.js`: once with the intended explanatory comment and once again after `getDayStatus`. JavaScript permits duplicate class method names, so this was not a parser failure, but it is unnecessary ambiguity and could hide later edits.
+- Decision: retain the first documented delegate set and remove only the duplicate second set. Keep the host class's closed production budget verifier and HTTP 404 surface unchanged. Re-run exact-head tests after the cleanup.
+- No production resource, binding, live AI inference, public action or deployment was touched.
+
 ## 2026-12-31T21:53:00Z UTC — offline Durable Object AI RPC adapter and wrapper added
 
 - Exposed the existing AI allowance seed, reservation, settlement, quota-lock and verified-comment-history operations from the isolated `RustyActivityControl` Durable Object class. The production budget verifier remains hard-closed; no binding or deployment was added.
