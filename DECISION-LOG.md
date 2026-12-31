@@ -2267,3 +2267,13 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Second release preflight at 05:02:32Z reported both scheduled Cron and Workflow-step CPU as `pending-no-natural-slots-since-active-deployment`. Final Worker `d9035d8e-8cb4-4d2d-844d-a649979ecad5` activated at 05:02:46Z.
 - The next natural Cron slot is 05:15 UTC. No CPU pass is claimed until new-version natural evidence is available. Direct Workflow-step CPU remains unavailable through the current Analytics query; use read-only Observability only after fresh owner approval.
 - No synthetic heartbeat or manual Workflow dispatch.
+
+
+## 2026-12-31T10:25:04Z UTC — combine per-query cost evidence with conservative D1 action envelopes
+
+- Found an existing related draft PR #1675 for per-query D1 cost instrumentation. Rather than open a competing PR, integrated the action-path budget work into that single candidate branch.
+- The exact catalogue remains 140 query variants. Historical account-wide readings calibrate the stale reporting tail; the retired broad-query sample is stress evidence only, never a current per-action average.
+- Public-action preparation is now separately budgeted at 150,000 reads / 7,400 writes to cover due-job selection and stale-run recovery. Startup is 25,000 / 400; ordinary research/notification remains 15,000 / 800; finalization 9,900 / 10,623; settlement 100 / 5.
+- Full documented sequence: 185,200 reads / 18,440 writes, within the existing 200,000 / 18,440 heartbeat cap. Preflight now requires the full heartbeat reservation; partial reservations cannot start D1-dependent work.
+- Tests added for path-summed query maxima, startup writes, phase classification, partial-reservation refusal and preserved finalization/settlement. Exact-head CI is pending; no test pass claimed.
+- Per-query observability and action-path budgeting are complementary: measured actuals improve future evidence, but never automatically reduce worst-case reservations. No production operation, deployment, synthetic heartbeat, Workflow dispatch or public action. £0, Cloudflare Free, Gemma 4 26B, Cron, 25% reserve and public caps unchanged; Barry Onions untouched.
