@@ -1,3 +1,11 @@
+## 2026-12-31T21:00:27Z UTC — fix safe-job source ID comparison and Profile B fixture
+
+- Coordinator proof validation now compares sourcePostReadback.postId with the original heartbeat result job's payload.postId/sourceId, not the redacted safeJob summary (which intentionally omits sourceId).
+- The Profile B ordinary-comment preparation test now supplies a matching source proof with positive content length and checkedAt. Other strict validation remains unchanged.
+- Re-run exact-head CPU profile, fast feedback and full Source CI. No production/live activity or resources changed.
+
+---
+
 ## 2026-12-31T21:00:02Z UTC — validate proof against the original job, not the redacted display copy
 
 - Full Source CI and fast feedback now reach coordinator validation but reject two mocked ordinary-comment preparations. Inspection shows safeJob() intentionally strips sourceId before returning a UI-safe job summary, while the proof check compares against that redacted copy. The original result.job still contains the exact source ID.
