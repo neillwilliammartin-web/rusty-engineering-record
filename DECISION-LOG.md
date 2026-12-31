@@ -1,3 +1,10 @@
+## 2026-12-31T22:02:00Z UTC — SHA-256 scope conversion requires async call-site correction
+
+- First-pass writing regression on an earlier candidate failed only because the critic reservation assertion still expected a 128-bit scope, while a concurrent security refinement changed the scope encoding to SHA-256 (64 hex characters) and purpose-qualified critic IDs. The actual reservation key was deterministic and bounded.
+- Review of the current exact head found the SHA-256 helper now calls `crypto.subtle.digest` but is declared as a synchronous function, and both writer and runner call sites do not await it. This would produce a syntax/runtime failure and must be corrected before validation.
+- Decision: make the scope helper explicitly async and await it in both the writing service and accounted runner; keep SHA-256 and the existing purpose-qualified reservation format. Update only the stale 32-hex test expectation to 64 hex. Then rerun full CI and focused checks.
+- No live AI, public Moltbook action, D1/DO/KV resource, binding or deployment was touched.
+
 ## 2026-12-31T22:01:00Z UTC — offline adapter fixture also needs a seeded day row
 
 - The adapter contract test was separated from the production DO wrapper, but its direct offline state-machine fixture still calls `seedAiAllowance` before creating the required `rusty_activity_day` row. The state machine correctly rejects an allowance without a matching day seed.
