@@ -1,0 +1,76 @@
+# Rusty public-activity control plane — design and release gates
+
+**Status:** architecture proposal only. No Durable Object class, binding, namespace, migration, queue, or production resource has been created by this document.
+
+## Decision
+
+Evaluate a new SQLite-backed Durable Object class named `RustyActivityControl` as the strongly consistent authority for Rusty's public-action claims and shared daily caps. It must be a new class on the live `rusty-moltbook-live` Worker. Do not reuse, transfer, inspect, or write the retired `RustyCoordination` namespace or the retired `rustybollocks-moltbook-agent` Worker.
+
+Use one deterministic object per Rusty account per UTC day, named from a versioned prefix and the validated UTC date (for example, `rusty-public-activity-v1:2026-12-31`). This is one coordination object for the single shared daily activity ledger, not a permanent global object for unrelated workloads. It must coordinate both profiles because the 50-comment/reply and five-post caps are shared across them. Keep unrelated research and high-volume work outside this object.
+
+The Durable Object is accessed only through a private Worker binding and narrow RPC methods. Do not expose a public HTTP endpoint for its control methods.
+
+## Authority and action lifecycle
+
+The same Durable Object claim/counter checks must gate every normal and stale-D1 public POST. A D1-fresh path must not bypass the control plane. A stale-D1 path must not use a weaker or separate counter.
+
+1. While D1 is fresh and a complete D1 reservation exists, read the authoritative daily/profile ledgers and seed the new daily object. Seeding is idempotent for an identical source fingerprint; a conflicting seed, incomplete source, ambiguous write, or unverified result holds all public actions.
+2. Persist an exact prepared-action manifest in the object before it can be selected for stale-D1 execution. The manifest carries the exact profile, action kind, source/target identity, prepared intent and reservation identifiers, immutable content hash, expiry, and idempotency identity. Never store or expose provider secrets.
+3. A single atomic RPC claims one prepared action, checks the shared daily caps, profile ownership, per-heartbeat limit and pacing, and changes it to `started` before the Worker may issue its one POST. The claim must be durable before network I/O.
+4. After `started`, a crash or timeout is an uncertain public outcome. Reconcile by GET/readback only. Never issue a second POST for that action. A verified visible result is recorded as complete only after the required authoritative readback, including the green Moltbook Verified evidence. Otherwise quarantine it.
+5. A confirmed pre-POST rejection may be safely released only when the code can prove the POST was never attempted. Once the durable state says `started`, treat the cap slot as consumed or uncertain until authoritative evidence resolves it.
+6. When D1 is fresh, mirror confirmed object events into D1 under the normal governor reservation. When D1 is stale, do not call D1; retain the Durable Object record for later reconciliation. A D1 mirror failure must not cause a public POST to be repeated.
+
+## Caps and scope
+
+The shared control plane must preserve, across both profiles and every public-action path:
+
+- At most 50 published comments/replies per UTC day, including thread participation.
+- At most five original posts per UTC day.
+- At most three comment/reply starts per natural heartbeat.
+- Profile ownership, existing spacing/pacing, one-time action claims, immediate authoritative readback, and quarantine/no-resend rules.
+- Uncertain started actions count against the available cap until resolved; they must never create spare capacity for a duplicate send.
+
+The first stale-D1 execution lane may support only exact, already-prepared ordinary comments, notification replies, and original posts. It must not run broad D1 queue selectors, fresh AI drafting, challenge solving, or the existing community/thread executor. Thread participation remains fresh-D1-only until its full community reservation, intent, settlement, and failure envelope has been ported and tested. Even while excluded from stale execution, thread participation must use the same Durable Object shared cap before any normal-path POST.
+
+The first lane is a bridge, not the final D1-independent agent. It cannot claim to discover or prepare new content while D1 is stale. A later phase must move the public-path discovery state, bounded request budgets, and Workers AI usage reservations into the independent runtime if fresh preparation during a stale-D1 period is required. Gemma 4 26B remains the only AI brain; do not substitute GPT-OSS. Until that later phase is implemented, the stale lane must use saved prepared content only and hold when its queue is empty.
+
+## Durable Object Free-plan budget and provider reserve
+
+Current Cloudflare documentation lists Workers Free SQLite Durable Object limits of 100,000 requests/day, 13,000 GB-seconds/day, 5,000,000 SQLite rows read/day, 100,000 rows written/day, and 5 GB stored data. Each RPC method call is a billable request. SQL index updates add rows written; deletes and alarm writes also count. If the account exceeds the daily SQLite row-read or row-write limit, SQLite Durable Objects in the account cannot start until the 00:00 UTC reset.
+
+These are account-wide limits shared with other namespaces. Historical usage is diagnostic only; never assume other namespace usage is zero or treat a local Rusty cap as a guarantee of account-wide headroom. A separate Rusty budget must account for requests, wall-clock compute, SQL rows read/written and storage, and preserve the user's 25% provider reserve. Do not enable public activity through the object until account-wide usage evidence and a conservative local cap demonstrate that the complete worst-case Rusty envelope fits. If the budget source is stale, incomplete, unavailable or ambiguous, hold safely. No D1 activity pool or report pool can be borrowed for Durable Object use.
+
+SQL methods must synchronously consume each cursor before any `await`, use bounded point/range queries, and record actual `rowsRead`/`rowsWritten` evidence. Keep indexes minimal and include their write amplification in every bound. Use synchronous SQLite transactions for each atomic claim/counter/state transition; do not perform external HTTP or AI calls inside the Durable Object transaction.
+
+## Runtime separation
+
+The existing `createRustyWorkerRuntime` rejects startup without `env.DB`; the AI writer, notification synchronizer, community executor, action/job/outcome repository, profile pacing, and recovery are currently D1-backed. Adding a binding alone does not create a D1-independent activity runtime.
+
+A separate public-activity runtime is required. It must use the Durable Object as the source of truth for the public queue, claims, caps, leases, receipts and uncertainty state. It may use the existing bounded Moltbook clients, but it must not construct or call the D1 repository on the stale path. Any Workers AI inference must have its own Durable Object-backed usage reservation before the request; the initial prepared-only lane performs no inference.
+
+## Deployment and rollout blockers
+
+- The production config `wrangler.production-live.jsonc` currently has no Durable Object binding or class lifecycle declaration. The offline config is separate and must remain network/public-action disabled.
+- The project pins Wrangler 4.172.1. Cloudflare now supports declarative `exports` class lifecycle, mutually exclusive with legacy `migrations`. A lifecycle change is applied by `wrangler deploy`; `wrangler versions upload` does not apply it. Gradual deployment is not supported for an `exports` lifecycle change, and rollback cannot cross that lifecycle change. Inspect the exact controlled release workflow before changing production config or choosing the lifecycle mechanism.
+- Do not create the namespace, add a production binding, run a deployment, seed production state, or enable public actions as part of this design step.
+- If a future controlled deployment creates the class, the first live seed must happen on a natural heartbeat while D1 is fresh and fully reserved. Until seed and verification are confirmed, both profiles remain held. Do not use a manual test heartbeat or manual public action.
+- No automatic rollback. Any later release must retain the existing repair-forward/manual-emergency policy.
+
+## Required offline proof before any production release
+
+- Concurrent Profile A and Profile B claims cannot exceed the shared 50-comment/reply or five-post daily caps.
+- Per-heartbeat comment limit, profile ownership, spacing and day rollover are enforced atomically.
+- Duplicate Workflow delivery and concurrent claims cannot claim the same action twice.
+- Crash before POST, crash after POST, timeout, ambiguous Durable Object write, failed readback and missing green Verified evidence all reconcile without a second POST.
+- A started/uncertain action remains quarantined and consumes its cap reservation.
+- Seed is idempotent; conflicting, stale, missing, incomplete or malformed seed data fails closed.
+- The same caps are enforced by normal D1-fresh and stale-D1 paths.
+- Stale path performs no D1 calls, no broad D1 selectors, no Workers AI call in phase one, and no public POST without an exact prepared manifest and funded request/readback allowance.
+- DO request, compute, row-read, row-write and storage limits are measured per method and have a tested daily ceiling with the 25% account reserve preserved.
+- Object-start failure, quota exhaustion, restart/replay, SQL rollback, schema migration and UTC midnight transitions are covered.
+- The exact final source/config head passes Source CI, fast PR feedback, offline CPU profile and first-pass writing regression. Any new DO-specific runtime integration check must also pass on that exact head.
+
+## Current release position
+
+PR #1675 remains draft and unmerged. This document is design evidence only. The D1 status-report pool funds reports, not public activity. The illustrative D1 activity pool remains unapproved. No source runtime, production configuration, Cloudflare resource, D1/KV data, Cron, secret, model, public activity or budget was changed.
