@@ -1,3 +1,11 @@
+## 2026-12-31T22:33:34.583Z UTC — port notification draft pacing to SQLite
+
+- **Source contract re-read:** the D1 repository stores one `notification_draft_pacing` singleton with `lastDraftAt` and `nextDraftAt`. A new reservation wins only when its `lastDraftAt` is newer; older/equal reservations return the current record with `reserved:false`. Release is compare-and-delete on the exact `lastDraftAt`, so an older failed attempt cannot remove a newer reservation.
+- **Decision:** add equivalent get/set/release methods to the isolated SQLite notification state and expose them through the wrapper. Use synchronous transactions and exact timestamp compare-and-delete. Add wrapper-level tests for monotonic reservation and stale-release safety.
+- **Safety:** offline-only source work. No live notification processing, AI inference, public activity, production resource or deployment.
+
+---
+
 ## 2026-12-31T22:33:10.201Z UTC — structural replay equality implemented and covered
 
 - Added a recursive JSON equality helper matching the D1 repository's object-key-order-independent and number-normalising comparison. Intent-ID replay, idempotency-key replay and outcome-history replay now use it.
