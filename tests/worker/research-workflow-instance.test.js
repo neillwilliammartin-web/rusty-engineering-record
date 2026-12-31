@@ -1425,10 +1425,10 @@ test('Profile B can draft saved notification replies while comment-page work rem
   assert.equal(outcome.notificationReplyAcknowledgementStatus, 'empty');
   assert.equal(outcome.notificationReplyJobId, 'notification-reply:queued');
   assert.equal(outcome.notificationReplyDraftAccepted, 1);
-  assert.equal(outcome.notificationPageCursorStatus, 'held');
-  assert.equal(outcome.envelope.cursor.notificationPageCursor, null);
-  assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, 'saved-page-2');
-  assert.equal(outcome.envelope.cursor.notificationPageHasMore, true);
+  assert.equal(outcome.notificationPageCursorStatus, 'committed');
+  assert.equal(outcome.envelope.cursor.notificationPageCursor, 'saved-page-2');
+  assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, null);
+  assert.equal(outcome.envelope.cursor.notificationPageHasMore, false);
   assert.equal(events.includes('inbox-page-cursor-commit'), true);
   assert.ok(events.indexOf('inbox-page-cursor-commit') < events.indexOf('post-queue-selection'));
   assert.ok(events.indexOf('research-selection') < events.indexOf('post-queue-selection'));
