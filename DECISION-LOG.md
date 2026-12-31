@@ -3984,3 +3984,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Same-day handoffs preserve daily counts, AI allowance state, unresolved public actions, community reservations, AI reservations and last public-write/post timestamps. UTC rollover resets only the daily counters and requires a verified next-day AI allowance while carrying unresolved actions/reservations and pacing timestamps. A fresh first-shard seed requires verified D1 counts/post readback, a verified AI allowance, and no unresolved seed actions or reservations.
 - Added offline tests for all 48 slot mappings, out-of-order buffering, duplicate handling across shard/day boundaries, invalid event identities, 16-slot handoff gating, continuity carry, rollover reset, and verified AI allowance. No live Workflow entrypoint, Cron dispatch, production binding, DO namespace, D1 resource or public action was changed.
 - This simulator does not yet prove Cloudflare `waitForEvent`/event-delivery behaviour or implement the D1-independent activity runtime. Those remain separate gates.
+
+
+## 2026-12-31T21:13:21Z UTC — correct nested overrides in the shard test seed helper
+
+- Review of the newly added shard tests found that `shardSeed()` applied `...overrides` after merging its nested defaults. A partial `dailyState` override therefore replaced the required baseline counters instead of changing only the requested AI allowance field, causing the test to fail at the wrong validation gate.
+- Change the helper so top-level overrides are applied first and `dailyState`/`continuityState` are then merged field-by-field. Production shard-state code is unaffected; this restores precise test coverage of the intended unverified-AI-allowance rejection.
+- No production or live Rusty resources/actions were touched.
