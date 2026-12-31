@@ -665,7 +665,8 @@ export async function runPublicActionPreparationStep({
         runtime, current, now, profileCheckSummary
       );
       return {
-        status: 'no-due-public-action',
+        status: 'profile-check-only',
+        reason: 'workflow-step-reserve-reached',
         job: null,
         actionId: null,
         receipt: null,
