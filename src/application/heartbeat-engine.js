@@ -1473,6 +1473,33 @@ export async function submitPublicActionWorkUnit({
   let transportOutcome;
   let submissionResult = null;
   try {
+    if (intent.kind === 'ordinary-comment') {
+      if (typeof platform.readSourcePost !== 'function') {
+        const error = new Error('ordinary comment source-post reader is unavailable; comment was not sent');
+        error.code = 'SOURCE_POST_READ_UNAVAILABLE';
+        error.notSent = true;
+        throw error;
+      }
+      let sourcePost;
+      try {
+        sourcePost = await platform.readSourcePost(intent.payload?.postId ?? intent.sourceId);
+      } catch (error) {
+        const unavailable = new Error('ordinary comment source post could not be confirmed; comment was not sent');
+        unavailable.code = 'SOURCE_POST_READ_FAILED';
+        unavailable.notSent = true;
+        unavailable.sourceReadCode = error?.code ?? error?.name ?? 'unknown';
+        throw unavailable;
+      }
+      const expectedPostId = intent.payload?.postId ?? intent.sourceId;
+      if (sourcePost?.available !== true ||
+          sourcePost.postId !== String(expectedPostId) ||
+          !Number.isInteger(sourcePost.contentLength) || sourcePost.contentLength < 1) {
+        const error = new Error('ordinary comment source post did not match the saved intent; comment was not sent');
+        error.code = 'SOURCE_POST_NOT_CONFIRMED';
+        error.notSent = true;
+        throw error;
+      }
+    }
     submissionResult = safePublicSubmissionResult(await platform.submit({
       id: intent.id,
       idempotencyKey: intent.idempotencyKey,
@@ -1487,8 +1514,15 @@ export async function submitPublicActionWorkUnit({
     if (error?.code === 'PUBLIC_ACTIONS_DISABLED') {
       transportOutcome = 'disabled';
       submissionResult = { notSent: true, reason: 'public-actions-disabled' };
+    } else if (error?.notSent === true) {
+      transportOutcome = 'not-sent';
+      submissionResult = {
+        notSent: true,
+        reason: typeof error?.code === 'string' ? error.code : 'public-action-not-sent',
+        ...(typeof error?.sourceReadCode === 'string' ? { sourceReadCode: error.sourceReadCode } : {})
+      };
     } else {
-      transportOutcome = error?.notSent === true ? 'not-sent' : 'timeout';
+      transportOutcome = 'timeout';
     }
   }
   const receipt = createPublicActionSubmissionReceipt({ transportOutcome, submissionResult });
