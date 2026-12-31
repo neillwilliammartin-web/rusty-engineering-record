@@ -44,7 +44,7 @@ The Workflow list for 05:00–09:15 returned only the three separately known err
 
 ## Release-verifier treatment
 
-The allowlist contains only these five immutable, independently verified records. A record is accepted only when its exact slot, Worker version, Cron, scheduled timestamp, event timestamp, event ID, request ID, status, reason, error code, preflight flag, ran flag, zero-step count, zero public writes and exact Workflow 404 evidence match.
+The allowlist contains only these five immutable, independently verified records. The committed evidence records each exact Worker version, Cron, scheduled timestamp, event timestamp, event ID, request ID, status, reason, error code, preflight flag, ran flag, zero-step count, zero public writes and exact Workflow 404 result. At release time, the verifier recognises only the exact listed instance IDs, requires the matching natural Cron slot in scheduled CPU history, and rejects any Workflow analytics event for a deferred ID. The static event metadata is retained as the audit basis; the release script does not re-query the historical Observability event fields.
 
 - The natural Cron invocation remains mandatory and must be present in scheduled CPU history.
 - A Workflow analytics event for a deferred ID is contradictory and remains a hard failure.
