@@ -99,5 +99,13 @@ export function createHarness({ now, visibleIds = [], apiOnlyPostIds = [], saveI
     postCountByUtcDate: {},
     holds: []
   };
-  return { clock, events, platform, storage, ledger, heartbeatState, ports: { clock, platform, storage, ledger } };
+  const discussionSourceReader = {
+    async getFullPost(postId) {
+      return { post: { id: postId, content: 'A current public discussion post for source-read testing.' } };
+    }
+  };
+  return {
+    clock, events, platform, storage, ledger, heartbeatState, discussionSourceReader,
+    ports: { clock, platform, storage, ledger, discussionSourceReader }
+  };
 }
