@@ -2516,3 +2516,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Changed `seedDay` so omitted `lastPublicActionAt` defaults to null; an explicitly supplied timestamp is still strictly validated and imported for cross-midnight pacing.
 - Changed `validDay` to reject non-finite date parsing before ISO conversion, preserving the stable `invalid-day-utc` error instead of throwing a RangeError.
 - No cap, pacing, claim, quarantine, budget-gate or production configuration behaviour was loosened. This is an offline validation fix; all exact-head checks must rerun and pass before any merge/deployment decision. No Cloudflare resource, D1/KV data, deployment, public action, Cron, secret, model or budget changed.
+
+
+## 2026-12-31T14:25:22.839Z UTC — activity day regex corrected
+
+- Re-inspected the source immediately after the seed-validation patch and caught an over-escaped digit class in the new regex before treating the fix as validated.
+- Corrected the regex to match the literal YYYY-MM-DD digits. The finite-parse guard remains in place, so malformed dates return `invalid-day-utc` without a Date conversion exception.
+- This is an offline validation-only correction. Exact-head CI must prove both valid and invalid date cases. No production configuration, Cloudflare resource, D1/KV data, deployment, public action, Cron, secret, model or budget changed.
