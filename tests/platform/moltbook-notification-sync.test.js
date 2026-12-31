@@ -5993,13 +5993,13 @@ test('notification inbox cursor commit reports a partial legacy fallback without
     },
     pageFullyProcessed: true,
     pageCursorAtStart: 'current-page',
-    nextPageCursor: null,
-    hasMore: false
+    nextPageCursor: 'next-page',
+    hasMore: true
   });
   assert.equal(result.status, 'partial');
   assert.equal(result.pageCursorPersisted, true);
   assert.equal(result.scanCursorReset, false);
-  assert.deepEqual(calls, [['page', 'current-page'], ['scan', null]]);
+  assert.deepEqual(calls, [['page', 'next-page'], ['scan', null]]);
 });
 
 test('terminal inbox pages retain their starting cursor so later notifications can be discovered', async () => {
@@ -6018,7 +6018,9 @@ test('terminal inbox pages retain their starting cursor so later notifications c
   assert.equal(result.pageCursorAdvanced, false);
   assert.equal(result.pageCursorHasMore, true,
     'the retained tail cursor remains available for the next inbox poll');
-  assert.deepEqual(calls, [{ pageCursor: 'tail-page', scanCursor: null }]);
+  assert.equal(result.scanCursorReset, false);
+  assert.equal(result.atomic, false);
+  assert.deepEqual(calls, [], 're-polling the same terminal page must preserve its post scan cursor');
 });
 
 test('a terminal first inbox page keeps a null cursor without inventing an offset', async () => {
@@ -6035,7 +6037,9 @@ test('a terminal first inbox page keeps a null cursor without inventing an offse
   assert.equal(result.status, 'committed');
   assert.equal(result.pageCursorAdvanced, false);
   assert.equal(result.pageCursorHasMore, false);
-  assert.deepEqual(calls, [{ pageCursor: null, scanCursor: null }]);
+  assert.equal(result.scanCursorReset, false);
+  assert.equal(result.atomic, false);
+  assert.deepEqual(calls, [], 'a terminal first page remains null without resetting the scan cursor');
 });
 
 test('notification inbox page work unit reads and classifies one page without writing or advancing its cursor', async () => {
