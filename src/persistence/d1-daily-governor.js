@@ -11,10 +11,16 @@ export const D1_DAILY_GOVERNOR_LIMITS = Object.freeze({
   maxRowsWrittenPerHeartbeat: 18_440,
   maxHeartbeatExecutionRowsRead: 200_000,
   maxHeartbeatExecutionRowsWritten: 18_440,
-  maxSingleStepRowsRead: 150_000,
-  maxSingleStepRowsWritten: 7_000,
+  // Startup is bounded by post-slot reconciliation (8,000 + 2,000-row reads) and at most five slots.
+  maxSingleStepRowsRead: 25_000,
+  maxSingleStepRowsWritten: 400,
+  // Ordinary research/notification units retain their separately proven envelope.
   maxWorkUnitRowsRead: 15_000,
   maxWorkUnitRowsWritten: 800,
+  // Public-action preparation includes due-job selection or stale-run recovery.
+  // The 100k/7.4k envelope covers the combined query bounds, including recovery reconciliation.
+  maxPublicActionPreparationRowsRead: 100_000,
+  maxPublicActionPreparationRowsWritten: 7_400,
   finalizationReserveRowsRead: 10_000,
   finalizationReserveRowsWritten: 10_628,
   finalizationStepRowsRead: 9_900,
@@ -470,7 +476,10 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
   const minimumRowsWritten = D1_DAILY_GOVERNOR_LIMITS.preflightRowsWrittenReserve +
     D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve +
     D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsWritten;
-  if (reservedRowsRead < minimumRowsRead || reservedRowsWritten < minimumRowsWritten) {
+  // Admit a heartbeat only when its entire documented worst-case envelope is reserved.
+  // A smaller partial reservation can start work that is then denied before an intended job completes.
+  if (reservedRowsRead < D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat ||
+      reservedRowsWritten < D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat) {
     return Object.freeze({
       allowed: false,
       reason: 'daily-working-budget-exhausted',
@@ -540,6 +549,7 @@ export function d1StepClassForName(stepName) {
     return null;
   }
   if (phase === 'report' || phase === 'complete') return 'finalization';
+  if (phase === 'public-write') return 'public-action-preparation';
   return D1_HEARTBEAT_WORKFLOW_PHASES.has(phase) ? 'work-unit' : null;
 }
 
@@ -578,6 +588,10 @@ export function evaluateD1StepBudget({
       rowsRead: D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsRead,
       rowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsWritten
     },
+    'public-action-preparation': {
+      rowsRead: D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsRead,
+      rowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsWritten
+    },
     finalization: {
       rowsRead: D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead -
         D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve,
@@ -594,13 +608,23 @@ export function evaluateD1StepBudget({
 
   const currentHeartbeatRead = usageSnapshot.rowsRead;
   const currentHeartbeatWrite = usageSnapshot.rowsWritten;
+  const maximumFutureWorkRowsRead = Math.max(
+    D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsRead,
+    D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsRead
+  );
+  const maximumFutureWorkRowsWritten = Math.max(
+    D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsWritten,
+    D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsWritten
+  );
   const finalizationTailRead = stepClass === 'initialization'
-    ? D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsRead + D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead
-    : stepClass === 'work-unit' ? D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead
+    ? maximumFutureWorkRowsRead + D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead
+    : ['work-unit', 'public-action-preparation'].includes(stepClass)
+      ? D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead
       : stepClass === 'finalization' ? D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve : 0;
   const finalizationTailWrite = stepClass === 'initialization'
-    ? D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsWritten + D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten
-    : stepClass === 'work-unit' ? D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten
+    ? maximumFutureWorkRowsWritten + D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten
+    : ['work-unit', 'public-action-preparation'].includes(stepClass)
+      ? D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten
       : stepClass === 'finalization' ? D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve : 0;
   const projectedHeartbeatRowsRead = currentHeartbeatRead + bound.rowsRead + finalizationTailRead;
   const projectedHeartbeatRowsWritten = currentHeartbeatWrite + bound.rowsWritten + finalizationTailWrite;
