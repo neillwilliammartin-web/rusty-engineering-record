@@ -3473,3 +3473,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The two continuation tests already assert that exactly one heartbeat completion was persisted; expecting `not-pending` contradicts that evidence. The D1-hold test likewise asserts that the active lease is cleared and a partial `lastRun` exists. No source change is required to fix these three expectations.
 - Decision: update only the three stale `heartbeatCompletionStatus` assertions to `completed`. Keep all public-write, lease-release, partial-status, 21-second-gap and continuation assertions unchanged. Then rerun the affected tests, full 48-slot replay and exact-head CI.
 - No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T20:33:43Z UTC — restore completion expectations for active and budget-held heartbeats
+
+- The next offline CPU run exposed three assertions changed too broadly by the prior test edit. These cases do have a real pending completion receipt: the pre-execution D1 hold safely releases its partial lease, and the two Profile B continuation tests carry the second completion receipt through readback. Their expected status must remain `completed`, not `not-pending`.
+- Only the two idle no-due public-action tests should expect `not-pending`, because the coordinator returns no pending completion receipt in that specific branch.
+- Keep the underlying completion code unchanged. Correct only those three test expectations, then rerun the offline CPU path and the 48-slot replay. No production or live Rusty resources/actions were touched.
