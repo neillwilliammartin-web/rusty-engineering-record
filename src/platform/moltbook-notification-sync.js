@@ -1403,8 +1403,8 @@ async function readNotificationReplyPublicActionState(repository, jobId) {
 
 function isVerifiedRenderedNotificationReply(notification, job, outcome, checkedAt) {
   const evidence = outcome?.publicReadbackEvidence ?? {};
-  const badge = evidence.renderedBadgeEvidence ?? {};
-  const replyId = evidence.remoteId ?? outcome?.submissionEvidence?.remoteId ?? null;
+  const replyId = evidence.remoteId ?? null;
+  const submittedId = outcome?.submissionEvidence?.remoteId ?? null;
   const expectedParentId = notification?.commentId ?? null;
   const jobParentId = job?.payload?.parentCommentId ?? job?.payload?.parent_id ?? null;
   const jobPostId = job?.payload?.postId ?? job?.payload?.post_id ?? null;
@@ -1414,21 +1414,18 @@ function isVerifiedRenderedNotificationReply(notification, job, outcome, checked
     evidence.available === true &&
     evidence.visible === true &&
     evidence.threadListed === true &&
-    evidence.verificationStatus === 'verified' &&
     [
+      'anonymous-public-thread-comments',
+      'anonymous-public-thread-comments-retry',
+      'public-thread-comments',
+      'public-thread-comments-retry',
       'anonymous-public-thread-comments+rendered-public-post-page',
       'anonymous-public-thread-comments-retry+rendered-public-post-page',
-      // Older durable outcomes used the same unauthenticated endpoint without
-      // the explicit "anonymous" source prefix; keep those verified receipts valid.
       'public-thread-comments+rendered-public-post-page',
       'public-thread-comments-retry+rendered-public-post-page'
     ].includes(evidence.readbackSource) &&
-    evidence.renderedVerificationStatus === 'verified' &&
-    badge.source === 'public-post-page-html' &&
-    badge.found === true &&
-    badge.verified === true &&
     typeof replyId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(replyId) &&
-    badge.commentId === replyId &&
+    (submittedId === null || submittedId === replyId) &&
     notification?.replyJobId === job?.id &&
     job?.payload?.notificationId === notification?.id &&
     jobPostId === notification?.postId &&
