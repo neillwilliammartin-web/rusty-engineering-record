@@ -2220,6 +2220,63 @@ test('community budget snapshots use the existing day/bucket/status index and ig
   assert.doesNotMatch(plan.map(row => row.detail).join('\\n'), /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
 });
 
+test('community reservation listing returns exact bounded records and rejects corrupt or over-limit windows', async () => {
+  const f = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  const pendingKey = 'listing-pending-thread';
+  const uncertainKey = 'listing-uncertain-follow';
+  const settledKey = 'listing-settled-thread';
+  assert.equal((await f.repository.reserveCommunityAction({
+    idempotencyKey: pendingKey, actionType: 'thread-participation', now: at
+  })).ok, true);
+  assert.equal((await f.repository.reserveCommunityAction({
+    idempotencyKey: uncertainKey, actionType: 'follow-agent', now: at
+  })).ok, true);
+  await f.repository.markCommunityActionUncertain(uncertainKey, at);
+  assert.equal((await f.repository.reserveCommunityAction({
+    idempotencyKey: settledKey, actionType: 'thread-participation', now: at
+  })).ok, true);
+  await f.repository.settleCommunityAction(settledKey, {
+    now: at, verifiedVisible: true
+  });
+
+  const listed = await f.repository.listCommunityActionReservations('2026-12-07');
+  assert.equal(listed.length, 3);
+  assert.deepEqual(Object.fromEntries(listed.map(item => [item.idempotencyKey, item.status])), {
+    [pendingKey]: 'pending',
+    [uncertainKey]: 'uncertain',
+    [settledKey]: 'settled'
+  });
+  assert.deepEqual(await f.repository.listCommunityActionReservations('2026-12-08'), []);
+
+  const corrupt = fixture();
+  await corrupt.repository.reserveCommunityAction({
+    idempotencyKey: 'listing-corrupt-bucket', actionType: 'thread-participation', now: at
+  });
+  corrupt.database.exec('PRAGMA ignore_check_constraints=ON');
+  corrupt.database.prepare(
+    'UPDATE rusty_community_action_reservations SET bucket=? WHERE idempotency_key=?'
+  ).run('follow', 'listing-corrupt-bucket');
+  await assert.rejects(
+    corrupt.repository.listCommunityActionReservations('2026-12-07'),
+    /community-reservation-window-record-invalid/u
+  );
+
+  const overflow = fixture();
+  const insert = overflow.database.prepare(
+    "INSERT INTO rusty_community_action_reservations " +
+    "(idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at) " +
+    "VALUES(?,'2026-12-07','follow','follow-agent',1,'pending',?,?,NULL)"
+  );
+  for (let index = 0; index < 4; index += 1) {
+    insert.run('listing-overflow-follow-' + index, at, at);
+  }
+  await assert.rejects(
+    overflow.repository.listCommunityActionReservations('2026-12-07'),
+    /community-action-follow-history-overflow/u
+  );
+});
+
 test('shared comment snapshot uses bounded day and owner indexes without temporary ordering', async () => {
   const f = fixture();
   let snapshotSql = null;
