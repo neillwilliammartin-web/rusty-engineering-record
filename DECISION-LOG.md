@@ -1,3 +1,13 @@
+## 2027-01-01T00:03:00Z UTC — stale lease tests now distinguish queued, started and quarantined actions
+
+- Updated the stale-run inspection regression after reviewing the manifest lifecycle and the claim-before-POST rule.
+- The inspection's pending public action query now returns only status=started. Offline tests verify that a started action blocks lease release, while an unclaimed prepared manifest and a terminal quarantined action do not; the prepared manifest remains listed for the next heartbeat after lease release.
+- Removed two overlapping tests added earlier in the same branch; the broader existing suite already covers no-active/live/stale leases, owner matching, running jobs, unresolved action outcomes, visible/not-visible resolution, stale-readback evidence and the 2,001-row overflow hold.
+- Test patch commit: 6f481f7c570140b670463ee7acec67d29a30c176. Exact-head CI pending.
+- No live Worker, D1, AI, namespace, deployment or Moltbook activity.
+
+---
+
 ## 2026-12-31T23:21:47.715Z — repair incomplete duplicate-cleanup result
 
 - Re-read the latest state-machine, wrapper, community executor and the cleanup commit diff at exact head dad06b6d81a10923bfcd6e2071ed69ece8c6fc44. The cleanup removed the community reservation table and all state-machine methods, but left the domain import and public wrapper delegates. The wrapper now calls methods that do not exist; the isolated community repository contract is therefore absent rather than merely deduplicated.
