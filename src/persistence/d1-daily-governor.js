@@ -37,10 +37,10 @@ export const D1_DAILY_GOVERNOR_LIMITS = Object.freeze({
   pollerRowsWrittenReserve: 5,
   settlementRowsReadReserve: 100,
   settlementRowsWrittenReserve: 5,
-  statusReportPoolRowsRead: 624,
-  statusReportPoolRowsWritten: 384,
-  statusReportSlotRowsRead: 13,
-  statusReportSlotRowsWritten: 8,
+  statusReportPoolRowsRead: 1_200,
+  statusReportPoolRowsWritten: 528,
+  statusReportSlotRowsRead: 25,
+  statusReportSlotRowsWritten: 11,
   statusReportSlotsPerDay: 48
 });
 
@@ -422,7 +422,7 @@ function isValidStatusReportPool(pool, dayUtc) {
     Number.isFinite(Date.parse(value)) && new Date(Date.parse(value)).toISOString() === value;
   if (!pool || typeof pool !== 'object' || Array.isArray(pool) ||
       pool.version !== 1 || pool.dayUtc !== dayUtc ||
-      !['unfunded', 'active'].includes(pool.status) ||
+      !['unfunded', 'active', 'unknown'].includes(pool.status) ||
       !Array.isArray(pool.claims) || pool.claims.length > D1_DAILY_GOVERNOR_LIMITS.statusReportSlotsPerDay ||
       !validIso(pool.createdAt) ||
       pool.expiresAt !== nextUtcDay(dayUtc) + 'T00:00:00.000Z') return false;
@@ -431,6 +431,8 @@ function isValidStatusReportPool(pool, dayUtc) {
   }
   if (pool.reservedRowsRead !== D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsRead ||
       pool.reservedRowsWritten !== D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsWritten) return false;
+  if (pool.status === 'unknown' && (!validIso(pool.unknownAt) ||
+      typeof pool.unknownReason !== 'string' || !/^[a-z][a-z0-9-]{0,95}$/u.test(pool.unknownReason))) return false;
   const heartbeatIds = new Set();
   const slotIndexes = new Set();
   for (const claim of pool.claims) {
@@ -497,6 +499,7 @@ function reservationTotals(state, field) {
   const pending = [...(state.reservations ?? []), ...(state.carryoverReservations ?? [])]
     .filter(item => ['pending', 'unknown'].includes(item.status))
     .reduce((total, item) => total + Number(item[field] ?? 0), 0);
+  if (state.statusReportPool?.status === 'unknown') return Number.MAX_SAFE_INTEGER;
   const reportPool = state.statusReportPool?.status === 'active'
     ? Number(state.statusReportPool[field === 'reservedRowsRead' ? 'reservedRowsRead' : 'reservedRowsWritten'] ?? 0)
     : 0;
@@ -506,6 +509,7 @@ function reservationTotals(state, field) {
 
 export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = new Date().toISOString() } = {}) {
   if (!state || state.version !== VERSION || state.unknown || state.overdrawn || state.status !== 'active' ||
+      state.statusReportPool?.status === 'unknown' ||
       !isValidStatusReportPool(state.statusReportPool, state.dayUtc)) {
     return Object.freeze({ allowed: false, reason: 'governor-state-unknown' });
   }
