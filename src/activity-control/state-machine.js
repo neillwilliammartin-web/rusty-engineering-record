@@ -966,6 +966,58 @@ export class RustyActivityControlStateMachine {
     return this._getNotificationState('job', requiredString(jobId, 'job-id', 200));
   }
 
+
+  listOutstandingJobs(limit = 500) {
+    this._assertNotificationStateDay();
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 2000) {
+      throw new Error('invalid-outstanding-job-limit');
+    }
+    return rows(this.sql,
+      "SELECT payload_json FROM rusty_activity_notification_records WHERE record_type='job' AND state IN ('queued','deferred','running','held') ORDER BY CAST(json_extract(payload_json,'$.priority') AS INTEGER) ASC,COALESCE(json_extract(payload_json,'$.scheduledAt'),created_at) ASC,record_id ASC LIMIT ?",
+      limit).map(record => {
+        try { return JSON.parse(record.payload_json); }
+        catch { throw new Error('notification-job-payload-corrupt'); }
+      });
+  }
+
+  listPublicActionStatesForJobs(jobIds) {
+    this._assertNotificationStateDay();
+    if (!Array.isArray(jobIds) || jobIds.length > 500) {
+      throw new Error('invalid-public-action-state-job-ids');
+    }
+    const ids = [...new Set(jobIds.map(id => requiredString(id, 'job-id', 200)))];
+    const states = [];
+    for (const jobId of ids) {
+      const intentRow = rows(this.sql,
+        "SELECT payload_json,record_id FROM rusty_activity_notification_records WHERE record_type='action_intent' AND parent_id=? ORDER BY attempt_number DESC,created_at DESC,record_id DESC LIMIT 1",
+        jobId)[0];
+      if (!intentRow) continue;
+      let intentRecord;
+      try { intentRecord = JSON.parse(intentRow.payload_json); }
+      catch { throw new Error('public-action-intent-payload-corrupt'); }
+      if (!intentRecord?.intent) throw new Error('public-action-state-intent-missing');
+      const outcomeRow = rows(this.sql,
+        "SELECT payload_json FROM rusty_activity_notification_records WHERE record_type='action_outcome' AND record_id=? LIMIT 1",
+        intentRow.record_id)[0];
+      let outcome = null;
+      if (outcomeRow) {
+        try {
+          const record = JSON.parse(outcomeRow.payload_json);
+          if (record && typeof record === 'object') {
+            const { _history, ...latest } = record;
+            outcome = latest;
+          }
+        } catch { throw new Error('public-action-outcome-payload-corrupt'); }
+      }
+      states.push({
+        jobId,
+        intent: structuredClone(intentRecord.intent),
+        outcome: outcome ? structuredClone(outcome) : null
+      });
+    }
+    return states;
+  }
+
   listJobsByIds(ids) {
     this._assertNotificationStateDay();
     if (!Array.isArray(ids) || ids.length > 100) throw new Error('invalid-job-ids');
