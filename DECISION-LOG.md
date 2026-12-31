@@ -1,3 +1,9 @@
+## 2026-12-31T22:11:00Z UTC — D1-free writer integration fixture must bypass only the closed host seed RPC
+
+- Review of the new no-D1 writer/adapter integration test found two fixture mismatches: its test RPC stub forwards AI allowance seeding through the production host method, which is intentionally closed; and its replay assertion expects an exception, while the writing service returns a structured rejected draft for a duplicate reservation.
+- Decision: in this offline test only, forward the verified allowance seed directly to the in-memory state machine after the test-only verifier override, and assert the structured replay hold (accepted:false, ai-reservation-replay-held) with inference count unchanged. Keep the production wrapper's seed RPC rejection and writer response contract unchanged.
+- No production code or live AI/public activity is touched. Exact-head Source CI is required after the test correction.
+
 ## 2026-12-31T22:10:00Z UTC — D1-free accounted writer adapter test added
 
 - Added an offline integration test that builds the isolated Durable Object over in-memory SQLite, seeds its AI allowance with a test-only verifier override, wraps the class RPC methods with `createActivityControlAiRepository`, and passes only that adapter into the real `createAccountedAiWritingService`.
