@@ -2464,3 +2464,12 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Read-only request for logs of the still-running Source CI and fast-feedback jobs returned HTTP 404 `BlobNotFound` from GitHub's temporary log store. The jobs remain listed as in progress; this is not evidence of a test failure.
 - Decision: use the supported job-step and workflow-run status endpoints while jobs are active, then retrieve logs only after completion if needed. Do not rerun or dispatch workflows manually.
 - No branch, PR, production resource, D1/KV data or public Moltbook activity changed.
+
+
+## 2026-12-31T10:08:48.402Z UTC — release decision: PR #1673 exact-head gates all green
+
+- PR #1673 exact head `35965c91ae741341a48e9f74c6e6ed3f07c65b0a`, exact base `84e9c9de8041a45dc81d41e65ebcdeef0fb1793f`; release branch still equals the exact base. PR is mergeable, the only open PR, with no review threads or requested changes.
+- Exact-head checks all completed successfully: Source CI run `52945062173` (2,848/2,848 full offline tests; reproducible production build and dry-run isolated bundles); fast feedback `52945062165` (2,704/2,704); first-pass writing `52945062264` (157/157); offline CPU profile `52945062161` (46 offline profiles, success, live credentials explicitly empty).
+- The four exact check-runs are all `completed/success`. No failed, pending or skipped required check remains. No production deployment was performed by these PR checks; Wrangler steps were dry-runs and artifacts were GitHub Actions artifacts.
+- Decision: mark the sole candidate PR ready and merge it using the normal merge method, with expected head pinned to the exact tested SHA. Production deployment, if any, must occur only through the existing owner-gated controlled release workflow and its live Free/D1 reserve and CPU checks. Do not bypass a failed/held gate.
+- No D1/KV production writes or migrations, manual/synthetic heartbeat, Workflow dispatch, challenge replay or public Moltbook action occurred during validation.
