@@ -1,3 +1,9 @@
+## 2026-12-31T21:46:00Z UTC — isolate strict reservation identity from legacy wiring fixtures
+
+- The first offline CPU-profile run after strict runtime enforcement failed because older runtime-factory unit fixtures call draft methods directly without durable task IDs. The failures were pre-inference identity holds surfaced as unrelated draft-pipeline failures; they do not establish a production caller failure, but they do show the test harness was not distinguishing legacy wiring fixtures from production runtime behaviour.
+- Decision: keep `requireStableAiReservationIds` **true by default** in `createRustyWorkerRuntime`; production Workflow callers therefore remain strict. Add an explicit test-only option and set it false in the legacy runtime wiring helper. The dedicated AI writer test continues to exercise strict mode, rejecting missing identity before inference and checking stable replay IDs. Production call sites still carry explicit durable scopes.
+- No fallback based on prompt text, random values or timestamps was added. No live AI, public activity, D1/DO resource or production deployment was touched. Exact-head full Source CI and CPU profile must be rerun after this harness correction.
+
 ## 2026-12-31T21:39:00Z UTC — first deterministic AI identity propagation pass; review gaps recorded
 
 - Added an opt-in stable reservation scope to the AI writing service. When the production runtime constructs the accounted writer it now requires a scope, and the writer uses the scope plus bounded repair attempt instead of a random UUID for the main draft. The independent critic also uses a deterministic scope, and recursive repairs carry the original scope.
