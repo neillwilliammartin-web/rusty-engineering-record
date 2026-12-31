@@ -5,6 +5,29 @@ import {
   createD1UsageMeter,
   createMeteredD1Database
 } from '../../src/persistence/d1-usage-meter.js';
+import { getD1QueryCostBound } from '../../src/persistence/d1-query-cost-policy.js';
+
+test('D1 query cost policy explicitly covers all reservation insert variants and refuses unknown IDs', () => {
+  for (let chainDepth = 1; chainDepth <= 3; chainDepth += 1) {
+    for (let legacy = 0; legacy <= 1; legacy += 1) {
+      for (let shared = 0; shared <= 1; shared += 1) {
+        const id = 'heartbeat-usage-reservation-insert-' + chainDepth + '-' + legacy + '-' + shared;
+        assert.deepEqual(getD1QueryCostBound(id), {
+          rowsRead: 5000,
+          rowsWritten: 1,
+          basis: 'bounded-daily-ledger-and-json-chain'
+        });
+      }
+    }
+  }
+  assert.deepEqual(getD1QueryCostBound('heartbeat-events-by-ids-read'), {
+    rowsRead: 2000,
+    rowsWritten: 0,
+    basis: 'validated-2000-id-array'
+  });
+  assert.equal(getD1QueryCostBound('unclassified-read'), null,
+    'unknown query IDs must not inherit a generic fallback budget');
+});
 
 function providerResult(rowsRead, rowsWritten, results = []) {
   return {
