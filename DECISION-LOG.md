@@ -1,3 +1,10 @@
+## 2026-12-31T22:36:00Z UTC — writer and verification runner both pass through the D1-free AI adapter
+
+- Exact PR head `9aa1588179f1aefcad1cc1a20ed18db6abca6f83` completed all five required offline checks successfully after extending the isolated SQLite adapter integration to exercise both the accounted writing service and the accounted verification runner.
+- Rusty Source CI run `53044221426`: **2,962 passed, 0 failed**, including the D1-free writer + verification-runner adapter path, stable action/pass identity, measured settlement and replay holds; reproducible production build and isolated Durable Object host dry-run passed.
+- Fast PR feedback run `53044221443`: passed. Offline verification run `53044221552`: passed. Offline CPU profile run `53044221423`: passed. First-pass writing run `53044221433`: passed.
+- This completes the current offline AI adapter contract slice. It does not wire the adapter into a D1-independent runtime, prove stale-D1 discovery/notification/public-action execution, or establish account-wide Durable Object headroom. PR #1675 remains draft and production-blocked; budget grant verifier remains closed. No live AI inference, challenge replay, public Moltbook action, production resource, binding or deployment changed.
+
 ## 2026-12-31T22:35:00Z UTC — full 48-slot workload measured at 28 steps maximum
 
 - Exact candidate `7ad5476125fecbd4ce82144b58035aca10526e53` completed full Source CI successfully: **2,962 tests passed, 0 failed**. The run includes reproducible production build, exact-prebuilt upload dry-run, isolated runtime build and isolated Durable Object host build; no deployment. First-pass writing, offline verification, fast PR feedback and offline CPU profile also passed.
