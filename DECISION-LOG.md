@@ -1,3 +1,12 @@
+## 2026-12-31T23:57:59Z UTC — pre-fix audit: thread release requires durable transport outcome history
+
+- Re-read the exact release predicate, public outcome append/history methods, test fixture and architecture contract at PR head 1c6e07284adf8b6a8192543f7750d02ea6c6a975 (source 9161ec2fa950c76efef42ad9b5b221614e97e8fe, tests 413e732c29888d312889d556443f30524269d5bd).
+- Root cause of the remaining fast-feedback failure: the newer state machine no longer trusts the caller's transport field alone. It requires a matching append-only `action_outcome` history entry with the same action ID, public-action intent idempotency key, `thread-participation` kind and original transport outcome. The regression created the owner intent and thread manifest but did not record that durable transport outcome, so the state machine correctly stored `transportOutcome:null` and refused release.
+- Decision: update the offline fixture to append the original transport outcome through `recordPublicOutcome` before the first result is recorded. Do this in both the positive GET-only recovery case and each negative case, using the exact owner intent idempotency key and original transport. Keep the durable-history requirement; do not weaken the state machine to trust the later proof.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, DO namespace/binding, production resource or deployment.
+
+---
+
 ## 2027-01-01T01:42:00Z UTC — bind stored outcome kind to saved intent
 
 - Re-read the shared executor's two `recordOutcome` payloads, the Activity-Control `recordOutcome` wrapper, the thread result's outcome-history predicate and the integration architecture at exact PR head f3435abb4d8830a4561fbbeb2e87dd885c2ee06c.
