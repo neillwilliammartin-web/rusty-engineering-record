@@ -822,6 +822,57 @@ test('a confirmed new_follower item is retired before the inbox page cursor adva
   assert.equal(committed.envelope.cursor.notificationPageCursor, 'page-2');
 });
 
+test('a terminal inbox page retains its starting cursor in the Workflow envelope', async () => {
+  const step = durableStep();
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261222004500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-22T00:45:00.000Z',
+    workProfile: 'b',
+    phase: 'notification-page',
+    cursor: { notificationPageCursor: 'page-2' },
+    subrequestBudgetSnapshot: snapshot()
+  });
+  const outcome = await runNotificationInboxPageCursorCommitStep({
+    step,
+    envelope: initial,
+    pageCommit: {
+      pageCursorAtStart: 'page-2',
+      nextCursor: null,
+      hasMore: false,
+      pageFullyProcessed: true
+    },
+    env: {},
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot(),
+        ports: {
+          notifications: {
+            async commitInboxPageWorkUnit(input) {
+              assert.equal(input.pageCursorAtStart, 'page-2');
+              assert.equal(input.nextPageCursor, null);
+              assert.equal(input.hasMore, false);
+              return {
+                status: 'committed',
+                pageCursorPersisted: true,
+                pageCursorAdvanced: false,
+                pageCursorHasMore: true,
+                scanCursorReset: false,
+                atomic: false
+              };
+            }
+          }
+        }
+      };
+    }
+  });
+  assert.equal(outcome.status, 'committed');
+  assert.equal(outcome.persistedPageCursor, 'page-2');
+  assert.equal(outcome.envelope.cursor.notificationPageCursor, 'page-2');
+  assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, null);
+  assert.equal(outcome.envelope.cursor.notificationPageHasMore, false);
+});
+
 test('an inbox item without confirmed persistence holds the page cursor', async () => {
   const step = durableStep();
   const calls = pageCalls();
