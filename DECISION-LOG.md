@@ -1,4 +1,21 @@
-## 2027-01-01T01:23:00Z UTC — bind thread release to durable original transport history
+## 2026-12-31T23:55:58Z UTC — correct recent audit headings against GitHub UTC commit times
+
+- The user flagged an incorrect UK-time report. Checked the authoritative UK clock and compared the affected audit entries with the GitHub commit author timestamps.
+- Corrected eight recent headings only; the technical findings and decisions are unchanged:
+  - 01:23:00 → 23:55:18Z (commit de5c2114bd4aae99e46fe9cc063a495650dbb71b)
+  - 01:20:00 → 23:53:43Z (commit 07ad8d567fe5994329ae25e3dd444b001fc2063e)
+  - 01:18:00 → 23:52:53Z (commit d64f4447922f7a5f7c530f988ca89a8c3c0b0416)
+  - 01:14:00 interlock verification → 23:51:44Z (commit 0460ab048e9b36c45b8e5caa1dc11e630b80f3d5)
+  - 01:14:00 follow guard after-change → 23:51:15Z (commit 028d7d57d9ba1114ed76026913b4be68a98811f5)
+  - 00:57:45 → 23:50:47Z (commit 56216933f5b3a8fc15a68e2b4f14a1566514d03c)
+  - 01:10:00 → 23:50:26Z (commit d64edd3b346c40675194b8c9d39011da25c65445)
+  - 00:56:00 → 23:49:17Z (commit 9e64792b43fe2a053443efc8f7c482bc4bf5752b)
+- Older entries later in this log still need the same evidence-based review; no blanket timezone shift has been applied.
+- No source code, tests, production resources or public actions changed by this correction.
+
+---
+
+## 2026-12-31T23:55:18Z UTC — bind thread release to durable original transport history
 
 - Re-read the current SQLite `recordPublicOutcome` append-only history, `getPublicOutcomeHistory`, thread `recordActionResult`, D1 executor outcome writes, release tests and stale-run action-state reader at exact PR head 8d7620d248e23cf8813ae6ad6333e22ee781bc43.
 - Confirmed the release predicate still trusts `proof.transportOutcome` supplied to `recordActionResult`; it is not bound to the durable original `action_outcome` history. The mutable `slot_released` projection is also not reflected in that append-only history, so stale-run inspection can retain an unresolved/uncertain latest outcome after the reservation is released.
@@ -17,7 +34,7 @@
 
 ---
 
-## 2027-01-01T01:20:00Z UTC — correct the three remaining lifecycle test fixtures
+## 2026-12-31T23:53:43Z UTC — correct the three remaining lifecycle test fixtures
 
 - Re-read the exact fast-feedback failure traces on head 028d7d57d9ba1114ed76026913b4be68a98811f5, the current `recordActionResult`, settled reservation reuse, owner-job persistence and paced heartbeat limits.
 - Confirmed fixture corrections:
@@ -39,7 +56,7 @@
 
 ---
 
-## 2027-01-01T01:18:00Z UTC — diagnose three exact-head Activity-Control fixture failures
+## 2026-12-31T23:52:53Z UTC — diagnose three exact-head Activity-Control fixture failures
 
 - Re-read the action result lifecycle, exact settled-tombstone seed contract, thread reservation claim/release and pacing policy, architecture notes, and the three failing fast-feedback traces at exact PR head 4919a4dd84ed23d1e1ab851b516afbfde92fdb39 (run 53058037646).
 - Findings:
@@ -71,7 +88,7 @@
 
 ---
 
-## 2027-01-01T01:14:00Z UTC — verify follow-agent claim interlock regression
+## 2026-12-31T23:51:44Z UTC — verify follow-agent claim interlock regression
 
 - Re-read the shared community executor guard, follow-agent action construction, and both focused offline executor tests at exact PR head e83f7f91fd1023df5fc8de01d84bb695f71f302d.
 - Confirmed the guard is unconditional for any community job whenever the supplied store exposes `claimAction`; it returns `safe-work-pending` before reservation, submit, or public write. The ordinary D1-backed path remains unchanged because it does not expose that method.
@@ -81,7 +98,7 @@
 
 ---
 
-## 2027-01-01T01:14:00Z UTC — after-change audit: fail closed for DO-backed follows
+## 2026-12-31T23:51:15Z UTC — after-change audit: fail closed for DO-backed follows
 
 - Source change commit: `eb3f1733a4f167fb9ae58bd1d7dc56ff0ab9114f`. Test commit: `c501f1412941f4ce832d7e89cd0793d472bac163`.
 - Broadened the shared community executor's guard from thread-participation only to every community action whenever the supplied store exposes `claimAction`. The D1-backed path remains unchanged because it does not expose that method. Added a follow-agent regression asserting the executor returns `safe-work-pending` with zero reservation, zero POST and zero GET until Activity-Control supports a complete atomic follow lifecycle.
@@ -98,7 +115,7 @@
 
 ---
 
-## 2027-01-01T00:57:45Z UTC — record cancelled Source CI retry limitation
+## 2026-12-31T23:50:47Z UTC — record cancelled Source CI retry limitation
 
 - Re-read the exact PR head and GitHub Actions run state for Source CI run `53057823453`.
 - The run was cancelled before a workflow job existed. GitHub's retry-failed-jobs endpoint returned HTTP 403 with `This workflow run cannot be retried`; no job could be targeted and no repository/workflow state changed.
@@ -108,7 +125,7 @@
 
 ---
 
-## 2027-01-01T01:10:00Z UTC — close the follow-agent bypass of Activity-Control claims
+## 2026-12-31T23:50:26Z UTC — close the follow-agent bypass of Activity-Control claims
 
 - Re-read the current `executeCommunityActionJob` guard, follow-agent branch, Activity-Control manifest allowlist and D1-backed executor tests at exact PR head 9e64792b43fe2a053443efc8f7c482bc4bf5752b.
 - Finding: the shared executor's early-return guard only blocks `thread-participation` when the supplied store exposes `claimAction`. The same executor handles `follow-agent`, but Activity-Control does not yet have a follow manifest kind/atomic claim. A DO-backed store could therefore reserve and submit a follow directly without the claim authority. This is a future activation bypass even though no production DO is currently wired.
@@ -117,7 +134,7 @@
 
 ---
 
-## 2027-01-01T00:56:00Z UTC — remove duplicate report formatting pass
+## 2026-12-31T23:49:17Z UTC — remove duplicate report formatting pass
 
 - Re-read the saved-report contract, exact `buildHeartbeatReport` and `saveHeartbeatProgress` implementations, and the focused unit test at PR head 13192bf7381bdcda902335178d5e4cfde6c00010 after the change.
 - `buildHeartbeatReport` always assigns the fully formatted string to `report.plainEnglish`. `saveHeartbeatProgress` now returns that exact saved string after repository confirmation instead of calling `formatHeartbeatReport(report)` a second time. Read-latest and read-by-ID paths remain unchanged.
