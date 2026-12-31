@@ -1,3 +1,9 @@
+## 2026-12-31T21:46:00Z UTC — verification AI runner also needs durable reservation identity
+
+- Exact source trace found a second Workers AI path: `createAccountedAiRunner` is used by the Moltbook verification challenge solver. It currently creates a random reservation ID, so replaying a durable verification step can reserve another inference even after the writing-service identity work.
+- The verification handler already has the durable public `actionId`, and each independent parse/retry/correction has a bounded pass number and repair-attempt number. Decision: derive each verification inference scope from action ID + solver pass + repair attempt, pass it to the accounted runner, and require a stable scope in the production verification runner. Strip the internal scope field before calling the provider. A missing action identity must fail before inference; deterministic local-parser paths still make no AI call.
+- This is a code/test-only change to close the remaining known accounted Workers AI call path. Do not change verification interpretation, pass counts, public submission rules, or challenge policy. No live challenge, AI call, public action, D1/DO/KV resource, binding or deployment was touched.
+
 ## 2026-12-31T21:49:00Z UTC — replay test expectation aligned with fail-closed reservation response
 
 - The strict writer regression now simulates the DO ledger's exact duplicate-ID response. The first version of the assertion expected a thrown exception, but the writer contract returns a structured rejected draft with reason `ai-reservation-replay-held` when the reservation is refused.
