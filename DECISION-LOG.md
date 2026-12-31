@@ -2682,3 +2682,9 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Conservative planning envelope: 1,920 heartbeat steps + 48 event-wait steps + 6 shard-level seed/AI/handoff/finalisation steps = **1,974/day**, below the 2,250 working ceiling after 25% reserve by 276. Per shard: 987 steps, below the 1,024 Free per-instance limit by 37.
 - The first shard creates the second with a complete handoff; the second creates the next day's first shard with rollover state. Missing or conflicting handoff holds public work. Public POST steps must disable retries and resolve only by readback/quarantine.
 - This remains a planning envelope, not proof: 40 steps is only one above the observed maximum; full discovery/notification/community/AI and 55-action worst case still need offline tests. No Workflow instance, event, restart, deployment, Worker, DO, D1/KV, Cron, secret, model, public action or budget changed.
+
+## 2026-12-31T14:44:57.804Z UTC — offline two-shard step-budget proof (pre-change)
+
+- The two-shard 12-hour Workflow design is the leading alternative to a new SQLite Durable Object, but its 1,974-step figure is still only a planning envelope. Add a pure offline budget calculator that enforces 48 heartbeat slots, a 40-step per-heartbeat ceiling, 24 event waits per shard, three shard-overhead steps, the 1,024-step per-instance limit and the 2,250-step daily working ceiling.
+- The calculator must refuse invalid/over-budget inputs and expose a four-step minimum completion reserve before any public action begins (claim, POST, readback and terminal verification). It is a testable planning guard only; no production Workflow class or event binding will be added in this step.
+- No production Workflow instance/event, Worker, DO, D1/KV, Cron, secret, model, public action or budget changed.
