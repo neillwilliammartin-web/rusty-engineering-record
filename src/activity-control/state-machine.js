@@ -386,7 +386,12 @@ export class RustyActivityControlStateMachine {
         contentHash: typeof proof?.contentHash === 'string' ? proof.contentHash : null,
         readbackStatusCode: Number.isInteger(proof?.readbackStatusCode) ? proof.readbackStatusCode : null,
         readbackAt: readbackAt === null ? null : proof.readbackAt,
-        outcomeRef: safeOutcomeRef
+        outcomeRef: safeOutcomeRef,
+        publicText: confirmed && typeof proof?.publicText === 'string' && proof.publicText.trim()
+          ? proof.publicText.trim().slice(0, 320) : null,
+        submolt: confirmed && typeof proof?.submolt === 'string' ? proof.submolt.slice(0, 80) : '',
+        inspirationIds: confirmed && Array.isArray(proof?.inspirationIds)
+          ? proof.inspirationIds.filter(value => typeof value === 'string').slice(0, 6) : []
       };
       this.sql.exec(
         "UPDATE rusty_activity_actions SET status=?, outcome_ref=?, verified_badge=?, readback_json=? WHERE action_id=? AND status='started' AND claim_token=?",
