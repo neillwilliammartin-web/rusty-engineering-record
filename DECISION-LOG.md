@@ -2979,3 +2979,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The failing replay now reports, per natural slot, page post counts, remaining-page state, scan blockers/incompleteness, deferred-for-budget state, cursor persistence/advance state and pending-work reasons. This is diagnostic output only; no runtime or test acceptance condition was changed.
 - The previous 10/15 notification result remains a failure. Exact-head replay must expose the first precise page hold reason before any runtime patch is attempted.
 - No production or live service, public Moltbook activity, AI request, D1/KV/DO, Cron, binding, budget or secret was touched.
+
+## 2026-12-31T19:34:00Z UTC — failing notification assertion diagnostics completed
+
+- The first diagnostic insertion was attached to the ordinary-comment assertion, which passed; the notification assertion still emitted its older reduced heartbeat summary. Re-read the exact test output and assertion location before changing anything else.
+- Added the same page-level diagnostic fields directly to the failing notification-reply assertion in commit `322907c55b2b64f828a1c28084728635094023c4`. This is test output only and does not alter assertions or runtime behaviour.
+- The diagnostic run at `dbc36a6fbe5484a0c75ea182fdc6bf158cedba54` remains a failure (10/15 notification replies); its cursor root cause is not yet proven. A fresh exact-head run is required.
+- No production or live service, public activity, AI request, D1/KV/DO, Cron, binding, budget or secret was touched.
