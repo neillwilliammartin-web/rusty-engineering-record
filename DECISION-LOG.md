@@ -1,3 +1,10 @@
+## 2026-12-31T21:53:00Z UTC — offline Durable Object AI RPC adapter and wrapper added
+
+- Exposed the existing AI allowance seed, reservation, settlement, quota-lock and verified-comment-history operations from the isolated `RustyActivityControl` Durable Object class. The production budget verifier remains hard-closed; no binding or deployment was added.
+- Added `createActivityControlAiRepository`, a narrow adapter that accepts only a Durable Object RPC stub. It validates method availability and reservation/settlement/lock/history responses, returns the existing writer-compatible contract, and has no D1 dependency or fallback.
+- Added offline tests using the isolated host class: verified allowance seed, reserve, measured settlement, quota-lock read, bounded verified history, and rejection of incomplete stubs.
+- This adapter is not yet wired into `createRustyWorkerRuntime`; that factory still requires D1. It does not prove stale-D1 activity or production headroom. Exact-head full Source CI and targeted checks are pending. No live AI, Moltbook, D1, DO namespace, binding or production resource was touched.
+
 ## 2026-12-31T21:54:00Z UTC — AI ledger RPC delegates and offline wrapper test added
 
 - Exposed the existing SQLite AI ledger methods on the isolated `RustyActivityControl` Durable Object class: verified allowance seed, Neuron reserve/settle, quota-lock read/write and bounded verified-comment history. These are RPC methods only; the default HTTP handler remains 404 and no binding/namespace/configuration was added.
