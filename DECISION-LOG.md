@@ -2563,3 +2563,10 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 
 - The latest offline CPU profile on candidate `53e798102076b8390fd0d99dbb7c5435b414a837` now reaches the runtime tests. Two failures are test-only: the new repair-budget assertion uses an undefined `now` variable, and the full-capacity test's `coreBuckets` list omits the newly separate `aiNotificationReplyRepairs` bucket, so it sums 6,313 instead of the unchanged 6,748 total workload allocation.
 - Decision: use the test's existing fixed timestamp for the repair-budget snapshot and include `aiNotificationReplyRepairs` in the core bucket reservation list. Preserve the 6,748 working allocation and 3,252 safety reserve; do not increase the total budget.
+
+
+## 2026-12-31T15:51:40.443Z UTC — notification repair budget wiring implemented; exact-head validation restarted
+
+- Candidate source now routes notification repair reservations to `aiNotificationReplyRepairs` while preserving the `notification-reply` prompt/model purpose. The daily workload calculator now allocates the same 15 repair calls to that separate bucket; the total workload is unchanged. Runtime limits define the bucket under `aiNeurons`. The focused writing regression verifies first drafts reserve `aiNotificationReplies` and repairs reserve `aiNotificationReplyRepairs`.
+- The first integration run exposed two test-only omissions: the new snapshot assertion used an undefined timestamp, and the full-capacity bucket list omitted the separate repair bucket. These were corrected in a subsequent candidate commit; the current branch head is `20dd7ef4c3d4d1cb36ce050b49460c29796b3745`. First-pass writing and offline verification checks are green; source CI, fast feedback and offline CPU profile are running on that exact head.
+- No production Worker, D1, Workflow, KV, Durable Object, Cron, Moltbook or secret mutation occurred. The D1 stranded-reservation recovery and release evidence blockers remain outstanding.
