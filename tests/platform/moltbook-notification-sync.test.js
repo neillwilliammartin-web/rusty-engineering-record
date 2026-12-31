@@ -78,6 +78,24 @@ test('notification post queue prioritises home activity and interleaves durable 
     'the forward scan cursor must advance through completed home/current-page work but not durable retries');
 });
 
+test('current inbox page excludes posts already passed by the scan cursor but retains explicit retries', () => {
+  const result = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T23:15:00.000Z',
+    lastPostId: 'post-completed',
+    limit: 3,
+    pendingNotifications: [
+      { postId: 'post-completed', commentId: 'comment-done', receivedAt: '2026-12-21T22:40:00.000Z' },
+      { postId: 'post-pending', commentId: 'comment-next', receivedAt: '2026-12-21T22:41:00.000Z' }
+    ],
+    retryStates: [
+      { postId: 'post-retry', cursor: 'cursor-next', processedCommentIds: ['comment-before'], retry: true }
+    ],
+    currentPagePostIds: ['post-completed', 'post-pending', 'post-retry']
+  });
+  assert.deepEqual(result.currentPagePendingPostIds, ['post-pending', 'post-retry'],
+    'completed posts behind the cursor must not pin the inbox page, while explicit comment retries remain pending');
+});
+
 test('home activity priority rotates across natural wakes using the durable scan cursor', () => {
   const homeActivityRows = [
     { postId: 'home-post-1', newNotificationCount: 1, latestAt: '2026-12-21T22:40:00.000Z' },
