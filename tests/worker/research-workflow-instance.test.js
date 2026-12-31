@@ -1694,6 +1694,7 @@ test('main research Workflow keeps Profile B read-only when no community recover
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   const events = [];
+  let profileChecks = 0;
   const factory = (env, options) => {
     const instance = runtime.factory(env, options);
     instance.repository = {
@@ -1715,6 +1716,8 @@ test('main research Workflow keeps Profile B read-only when no community recover
       async updateJob() { return true; }
     };
     instance.ports.storage ??= {};
+    instance.ports.storage.saveIntent = async () => true;
+    instance.ports.storage.reserveUsage = async () => ({ status: 'reserved' });
     instance.ports.platform = {
       async checkPublicProfile() {
         return { available: true, profile: { name: 'Rusty' }, publicFeed: {} };
@@ -1734,6 +1737,14 @@ test('main research Workflow keeps Profile B read-only when no community recover
     instance.ports.storage.getPendingUsageReservationForJob = async () => ({ status: 'not-found', reservation: null });
     instance.ports.storage.markUsageUncertain = async () => true;
     instance.ports.clock = { now: () => scheduledAt };
+    instance.ports.platform = {
+      async checkPublicProfile() {
+        profileChecks += 1;
+        return { available: true, profile: { name: 'rustybollocks' } };
+      },
+      async submit() { throw new Error('an idle heartbeat must not submit a public action'); },
+      async readPublic() { throw new Error('an idle heartbeat must not read back a public action'); }
+    };
     return instance;
   };
 
@@ -1747,6 +1758,7 @@ test('main research Workflow keeps Profile B read-only when no community recover
   assert.equal(outcome.status, 'complete');
   assert.equal(outcome.publicActionStatus, 'no-due-public-action');
   assert.equal(outcome.publicActionWrites, 0);
+  assert.equal(profileChecks, 1, 'the natural heartbeat must check its assigned public profile even when no action is due');
   assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
   assert.deepEqual(events, [['pending-submissions', 50], ['due-public-jobs']]);
   assert.ok(step.calls.some(call => call.name.includes(':public-write:')));
@@ -1760,6 +1772,7 @@ test('main research Workflow invokes the durable public-action lane for Profile 
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   const events = [];
+  let profileChecks = 0;
   const factory = (env, options) => {
     const instance = runtime.factory(env, options);
     instance.repository = {
@@ -1788,6 +1801,8 @@ test('main research Workflow invokes the durable public-action lane for Profile 
       async updateJob() { return true; }
     };
     instance.ports.storage ??= {};
+    instance.ports.storage.saveIntent = async () => true;
+    instance.ports.storage.reserveUsage = async () => ({ status: 'reserved' });
     instance.ports.storage.beginPublicActionSubmission = async () => ({ status: 'started' });
     instance.ports.storage.savePublicActionSubmissionReceipt = async () => true;
     instance.ports.storage.getPublicOutcome = async () => null;
@@ -1797,6 +1812,14 @@ test('main research Workflow invokes the durable public-action lane for Profile 
     instance.ports.storage.getPendingUsageReservationForJob = async () => ({ status: 'not-found', reservation: null });
     instance.ports.storage.markUsageUncertain = async () => true;
     instance.ports.clock = { now: () => '2026-12-21T20:16:00.000Z' };
+    instance.ports.platform = {
+      async checkPublicProfile() {
+        profileChecks += 1;
+        return { available: true, profile: { name: 'rustybollocks' } };
+      },
+      async submit() { throw new Error('an idle heartbeat must not submit a public action'); },
+      async readPublic() { throw new Error('an idle heartbeat must not read back a public action'); }
+    };
     return instance;
   };
 
@@ -1816,6 +1839,7 @@ test('main research Workflow invokes the durable public-action lane for Profile 
   assert.equal(outcome.status, 'complete');
   assert.equal(outcome.publicActionStatus, 'no-due-public-action');
   assert.equal(outcome.publicActionWrites, 0);
+  assert.equal(profileChecks, 1, 'the natural heartbeat must check its assigned public profile even when no action is due');
   assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
   assert.deepEqual(events, [['pending-submissions', 50], ['due-public-jobs']]);
   assert.ok(step.calls.some(call => call.name.includes(':public-write:')));
