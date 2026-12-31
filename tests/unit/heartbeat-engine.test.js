@@ -112,7 +112,7 @@ test('ordinary comments fail closed when the exact source post is missing or mis
       scheduledAt: now, createdAt: now
     });
     h.ports.discussionSourceReader = { async getFullPost() {
-      return label === 'mismatch' ? response : { post: { id: postId, content: '   ' } };
+      return label === 'mismatch' ? { post: { id: 'different-post', content: 'Not the requested source.' } } : { post: { id: postId, content: '   ' } };
     } };
     const result = await engine.runHeartbeat({
       runId: 'source-preflight-' + label,
