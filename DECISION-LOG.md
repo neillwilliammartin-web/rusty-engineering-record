@@ -1,3 +1,13 @@
+## 2026-12-31T23:37:02.305Z — bounded community reservation enumeration implemented
+
+- Added read-only `listCommunityActionReservations(dayUtc)` to the D1 community repository. It reads the indexed MAX+1 window for each bucket, rejects per-bucket overflow, fetches the bounded exact rows through the existing reconciliation-by-key query, and validates each key's expected bucket/action type, day, status, unit amount and timestamps. It returns exact active rows in window order; released rows are excluded by the existing indexed window query.
+- Added SQLite-backed D1 regressions for pending/uncertain/settled rows across both buckets, released-row exclusion, empty windows, and overflow rejection before the detail read. The method is read-only and capped at the existing 50-comment/3-follow windows.
+- Source and test commits are on the current PR head 13d4390f02c992164dd9eaabae4a8ed6082c822d. Exact-head focused checks and Source CI are queued/running; no pass is claimed yet.
+- This only provides the D1 read needed for a later exact DO seed import. It does not seed or alter any reservation, permit thread manifests, or enable stale-D1 public actions.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or public activity.
+
+---
+
 ## 2027-01-01T00:18:00Z UTC — repair stale-inspection timestamp and fixture regressions
 
 - Re-read the updated SQLite stale-run inspector/lease release code, D1 parity implementation, and corrected offline test fixtures at exact PR head 872ec0db7854ba2c08bde98591ec88e1cb4c2913.
