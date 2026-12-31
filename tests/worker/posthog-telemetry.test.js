@@ -542,3 +542,66 @@ test('PostHog summary leaves D1 usage absent when no measured snapshot exists', 
   assert.equal(event.properties.d1_rows_read, null);
   assert.equal(event.properties.d1_rows_written, null);
 });
+
+
+test('PostHog reports bounded per-query D1 costs without exposing content or identifiers', () => {
+  const event = buildPostHogHeartbeatEvent({
+    scheduledTime: Date.parse('2026-12-31T10:15:00.000Z'),
+    result: {
+      heartbeatStatus: 'completed-with-holds',
+      d1Usage: {
+        version: 1,
+        status: 'complete',
+        rowsRead: 9500,
+        rowsWritten: 2,
+        queryCount: 1,
+        unknownMetadataCount: 0,
+        queryCostCount: 1,
+        queryCostSummaryIncomplete: false,
+        queryCosts: [{
+          queryId: 'research-discussion-discovery-context-with-candidates-read',
+          phase: 'discussion-discovery',
+          workUnitKind: 'discussion-source',
+          calls: 1,
+          reservedRowsRead: 10000,
+          reservedRowsWritten: 0,
+          actualRowsRead: 9500,
+          actualRowsWritten: 0,
+          maxActualRowsRead: 9500,
+          maxActualRowsWritten: 0,
+          maxBoundRowsRead: 10000,
+          maxBoundRowsWritten: 0,
+          unknownMetadataCount: 0,
+          overBoundCount: 0,
+          prompt: 'PRIVATE PROMPT',
+          publicText: 'PRIVATE PUBLIC CONTENT',
+          jobId: 'private-job-id'
+        }]
+      },
+      stepBatch: { stepCount: 1, publicWrites: 0 },
+      steps: []
+    }
+  });
+
+  assert.equal(event.properties.d1_rows_read, 9500);
+  assert.equal(event.properties.d1_query_cost_count, 1);
+  assert.equal(event.properties.d1_query_cost_summary_incomplete, false);
+  assert.deepEqual(event.properties.d1_query_costs, [{
+    query: 'research-discussion-discovery-context-with-candidates-read',
+    phase: 'discussion-discovery',
+    work_unit: 'discussion-source',
+    calls: 1,
+    reserved_rows_read: 10000,
+    reserved_rows_written: 0,
+    actual_rows_read: 9500,
+    actual_rows_written: 0,
+    max_actual_rows_read: 9500,
+    max_actual_rows_written: 0,
+    max_bound_rows_read: 10000,
+    max_bound_rows_written: 0,
+    unknown_metadata_count: 0,
+    over_bound_count: 0
+  }]);
+  assert.equal(JSON.stringify(event).includes('PRIVATE'), false);
+  assert.equal(JSON.stringify(event).includes('private-job-id'), false);
+});
