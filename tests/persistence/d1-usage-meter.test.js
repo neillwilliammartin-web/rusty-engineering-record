@@ -59,6 +59,45 @@ function fakeD1({ all = [], run = [], first = [], batch = null } = {}) {
   };
 }
 
+test('strict D1 catalogues require an explicit defensible cost bound', () => {
+  assert.throws(() => createD1QueryCatalogue([{
+    id: 'unbounded-query',
+    sql: 'SELECT value FROM test_records',
+    validateBindings: values => values.length === 0
+  }], { requireCostBounds: true }), /d1 query cost bound is missing or invalid: unbounded-query/iu);
+});
+
+test('D1 cost budget rejects a query before provider prepare when its bound will not fit', () => {
+  const db = fakeD1();
+  const catalogue = createD1QueryCatalogue([{
+    id: 'heartbeat-runtime-record-by-type-id-read',
+    sql: 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1',
+    validateBindings: values => values.length === 2
+  }], { requireCostBounds: true });
+  const meter = createD1UsageMeter({ maxRowsRead: 0, maxRowsWritten: 0 });
+  const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
+
+  assert.throws(() => metered.prepareAdmitted('heartbeat-runtime-record-by-type-id-read', 'job', 'job-1'),
+    /d1-query-cost-budget-exhausted/u);
+  assert.equal(db.calls.length, 0, 'budget rejection must happen before provider prepare');
+});
+
+test('D1 write execution verifies actual provider usage against its admitted cost bound', async () => {
+  const db = fakeD1({ run: [providerResult(0, 2)] });
+  const catalogue = createD1QueryCatalogue([{
+    id: 'heartbeat-lease-acquire-write',
+    sql: 'UPDATE rusty_runtime_records SET payload_json=? WHERE record_type=? AND record_id=?',
+    validateBindings: values => values.length === 3
+  }], { requireCostBounds: true });
+  const meter = createD1UsageMeter({ maxRowsRead: 1, maxRowsWritten: 1 });
+  const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
+  const statement = metered.prepareAdmitted('heartbeat-lease-acquire-write', '{}', 'lease', 'singleton');
+
+  await assert.rejects(statement.run(), /d1-query-cost-bound-violated/u);
+  assert.equal(db.calls.filter(call => call.method === 'run').length, 1);
+  assert.equal(meter.snapshot().unknownMetadataCount, 1);
+});
+
 test('D1 query catalogue rejects unknown IDs and invalid bindings before provider prepare', async () => {
   const providerCalls = [];
   const db = {
