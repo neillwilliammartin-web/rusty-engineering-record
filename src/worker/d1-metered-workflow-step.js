@@ -44,7 +44,7 @@ function isEnvelope(value) {
  * D1 usage snapshot, so replay can account for the original D1 work without
  * executing the callback a second time.
  */
-export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { beforeStep = null } = {}) {
+export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { beforeStep = null, onStepResult = null } = {}) {
   if (!step || typeof step.do !== 'function') {
     throw new TypeError('durable Workflow step.do is required');
   }
@@ -59,6 +59,15 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
   if (beforeStep !== null && typeof beforeStep !== 'function') {
     throw new TypeError('D1 pre-execution step guard must be a function');
   }
+  if (onStepResult !== null && typeof onStepResult !== 'function') {
+    throw new TypeError('D1 Workflow step result observer must be a function');
+  }
+  const observeStepResult = (value, stepName) => {
+    if (!onStepResult) return;
+    try { onStepResult(value, { stepName }); } catch {
+      // Checkpoint observation must never change the durable step's result.
+    }
+  };
 
   const meteredDo = async (...args) => {
     const stepName = args[0];
@@ -111,15 +120,23 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
       } else {
         aggregateMeter.recordUnknown();
       }
-      if (result.hasValue === true) return result.value;
-      if (result.hasValue === false) return undefined;
+      if (result.hasValue === true) {
+        observeStepResult(result.value, stepName);
+        return result.value;
+      }
+      if (result.hasValue === false) {
+        observeStepResult(undefined, stepName);
+        return undefined;
+      }
       aggregateMeter.recordUnknown();
+      observeStepResult(result.value, stepName);
       return result.value;
     }
 
     // Old Workflow executions may replay a pre-metering raw result. Preserve
     // it for business logic, but never pretend its D1 cost was zero.
     if (!callbackExecuted) aggregateMeter.recordUnknown();
+    observeStepResult(result, stepName);
     return result;
   };
 
