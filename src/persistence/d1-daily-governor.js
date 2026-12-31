@@ -490,7 +490,7 @@ export function d1StepClassForName(stepName) {
   // rusty-research:<heartbeatId>:initialize. Later work-unit names add
   // phase, work-unit kind and identity, so they use the four-part parser below.
   if (parts.length === 3 && parts[0] === 'rusty-research' &&
-      /^rusty-online-\\d{17}$/u.test(parts[1]) && parts[2] === 'initialize') {
+      /^rusty-online-\d{17}$/u.test(parts[1]) && parts[2] === 'initialize') {
     return 'initialization';
   }
   if (parts.length < 4) return null;
