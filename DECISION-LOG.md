@@ -1,3 +1,12 @@
+## 2027-01-01T00:13:00Z UTC — require the action-intent record to belong to the reservation owner
+
+- Re-read the architecture's exact owner-chain requirement and the current `savePublicActionIntent`, `getPublicActionIntent`, and `reserveCommunityAction` implementations at exact PR head 5581bafeca5ebacd8c17f9b8fcffe464e136db15.
+- Additional finding: `getPublicActionIntent(actionId)` returns only the intent payload. It does not expose the stored record's `jobId` parent. A record can therefore be stored under action ID equal to one job while its actual parent is a different persisted job; checking only the returned intent fields would not prove the owner chain.
+- Decision: validate the underlying action-intent record's persisted `jobId` as well as its intent ID/key/kind/source before reservation insert/reuse. Add a regression that deliberately stores a matching-looking intent under the wrong parent and confirms the reservation is rejected. This remains offline-only and does not enable thread actions.
+- No live D1, Worker/Workflow, AI inference, namespace/binding, deployment or Moltbook activity.
+
+---
+
 ## 2027-01-01T00:17:00Z UTC — reservation owner test fixtures require repair
 
 - Re-read the exact-head SQLite reservation method, D1-shaped reservation validator, job persistence contract, saved public-action intent contract, shared executor call site and focused SQLite tests at PR head 752839bb2738b1c59ef7c08aeaf4d32fb600577f.
