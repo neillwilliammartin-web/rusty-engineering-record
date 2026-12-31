@@ -265,8 +265,8 @@ function validateScheduledD1ReportPoolAdmission(value, heartbeatId, scheduledAt)
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
       value.status !== 'available' || value.poolId !== 'daily-status-report-v1' ||
       value.dayUtc !== scheduledAt.slice(0, 10) || value.heartbeatId !== heartbeatId ||
-      value.slotIndex !== expectedSlot || value.reservedRowsRead !== 13 ||
-      value.reservedRowsWritten !== 8 || value.expiresAt !== expectedExpiry) {
+      value.slotIndex !== expectedSlot || value.reservedRowsRead !== 25 ||
+      value.reservedRowsWritten !== 11 || value.expiresAt !== expectedExpiry) {
     throw new TypeError('D1 status report pool admission is invalid for this natural heartbeat');
   }
   return Object.freeze({
