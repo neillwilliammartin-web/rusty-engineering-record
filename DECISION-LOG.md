@@ -1,3 +1,11 @@
+## 2026-12-31T22:32:21.762Z UTC — align action-outcome tests with D1 readback metadata
+
+- **Finding:** the D1 repository's latest-outcome read retains the writer-added `recordedAt` and `sequence` fields while stripping only internal `_history`. The first wrapper test draft compared this readback with the caller's un-enriched input, which would assert the wrong contract.
+- **Decision:** adjust the regression to compare the latest readback with the exact enriched outcome returned by the writer, including metadata, and keep the separate assertion that internal history is not exposed.
+- **Safety:** test-only correction; no runtime, provider, production or public activity.
+
+---
+
 ## 2026-12-31T22:31:56.497Z UTC — offline public-action intent/outcome RPC implementation
 
 - Added `savePublicActionIntent`, `getPublicActionIntent`, `recordPublicOutcome`, `getPublicOutcome` and `getPublicOutcomeHistory` to the isolated SQLite state machine and exposed them through the private Durable Object class wrapper.
