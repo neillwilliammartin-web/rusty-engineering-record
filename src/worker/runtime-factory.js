@@ -313,6 +313,7 @@ function createLimits() {
     aiInitialDiscussionComments: { dailyLimit: null, parent: 'aiCommunityWriting' },
     // Notification replies keep their own protected reservation.
     aiNotificationReplies: { dailyLimit: AI_DAILY_BUDGET.aiNotificationReplies, parent: 'aiNeurons' },
+    aiNotificationReplyRepairs: { dailyLimit: AI_DAILY_BUDGET.aiNotificationReplyRepairs, parent: 'aiNeurons' },
     aiVerificationChecks: { dailyLimit: AI_DAILY_BUDGET.aiVerificationChecks, parent: 'aiNeurons' },
     // Private recommendations are low priority and use only spare capacity
     // beneath the tested shared Neuron working ceiling.
