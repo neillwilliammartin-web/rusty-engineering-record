@@ -588,6 +588,8 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
   }
   return Object.freeze({
     allowed: true,
+    remainingRowsRead: Math.max(0, remainingRead),
+    remainingRowsWritten: Math.max(0, remainingWrite),
     reservation: Object.freeze({
       version: VERSION,
       heartbeatId: null,
