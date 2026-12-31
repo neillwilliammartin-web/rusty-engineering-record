@@ -1,3 +1,12 @@
+## 2026-12-31T12:00:00.000Z UTC — migration integrity verified; D1 cost gate still open
+
+- PR #1634 merged to main as `4f408f9d0248446e25ec386ffdc1b3215f2ee626`. Migration 0012 is repository-ready, not production-applied. Its pinned SHA-256 was independently recomputed and matches: `cc8a83628bfa5e26ff83d1f4dc58314dba7ef67045870973a06c3a6fc71c8599`.
+- Manual migration workflow remains undispatched. No live D1 query, migration, Cloudflare API call, deployment, Workflow dispatch or public Moltbook action occurred.
+- Query catalogue inventory on source head `1ff045288e12f27c716259740680a9016ed03722`: 70 heartbeat, 43 research, 11 community-budget, 4 governor entries. Exact SQL and binding admission exist, but a uniform per-query maximum rows-read/rows-written contract is not yet present. This remains a release blocker.
+- Account-wide Insights has no documented completeness watermark/maximum reporting delay. Continue to label snapshots estimated; do not claim complete. Preserve reserve and fail closed on uncertain headroom.
+- Evidence updated in `docs/evidence/2026-12-31-d1-release-blocker-reassessment.md` (commit `9dd61097a13f6b39a71146e27ee25f1d9c02a70f`).
+- Next engineering task: explicit per-query cost declarations plus pre-prepare/pre-batch enforcement and overflow refusal for every query that cannot be proven bounded. Keep PR #1611 draft/unmerged/undeployed until the full catalogue and migration activation gates are resolved.
+
 ## 2026-12-31T01:39:55.958Z UTC — migration 0012 merged to main; query-bound evidence refined
 
 - PR #1634 merged to `main` as `4f408f9d0248446e25ec386ffdc1b3215f2ee626`. It adds migration 0012 and a manual-only runner. Merge did not run the workflow or touch production D1. Fresh explicit owner approval is still required before migration application.
