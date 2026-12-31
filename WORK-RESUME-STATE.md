@@ -1,3 +1,8 @@
+## 2026-12-31T04:54:01.190Z UTC — readback-history test fixture corrected before PR validation
+
+- Candidate head advanced to `642f7633d54025c6cc31b0e1372a395f1c60563d` after a test-only scope correction: the mismatch assertions now use a local `expectedErrorMessage` constant. No runtime or gate behavior changed.
+- Do not reuse checks from the prior head; validate this exact final SHA.
+
 ## 2026-12-31T04:52:55.717Z UTC — readback-recovery repair merged; exact historical release reconciliation underway
 
 - PR #1649 merged to `rusty-production-release-20261211` as `b84acca5e54403cfa4328eaba6f87824f24fee52`. It preserves the exact `WORKER_SUBREQUEST_BUDGET_EXHAUSTED && notSent === true` signal through the primary comment-read and outer public-readback catches. The existing heartbeat engine then records that the blocked GET was not performed. The recovery lane remains 8; total Workflow requests remain 49.

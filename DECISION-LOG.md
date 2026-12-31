@@ -2238,3 +2238,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Revised the earlier temporary decision not to register these errors: use the existing exact historical-incident mechanism for only the five fully identified records, with exact ID/version/schedule/profile/trigger/start/end/error/step count and an explicit empty failed-step constraint. The instances remain `errored`, are never marked successful, and retain the full conservative 49-step charge. No wildcard or message-only allowance.
 - Added regression coverage proving exact matches pass, every metadata mismatch and any unexpected failed step fail, an unregistered error still blocks, and the current-day error remains charged at 49 steps.
 - No production API, D1, Worker, Workflow, Cron or Moltbook public action was performed by this repository change. The next release must pass exact-head CI and the full guarded production preflight; natural heartbeat evidence remains required after deployment.
+
+
+## 2026-12-31T04:54:01.190Z UTC — exact readback history test-fixture correction
+
+- Candidate test review found an out-of-scope `errorMessage` identifier in the newly added mismatch test. Corrected it to a local `expectedErrorMessage` constant in test-only code.
+- No production source, release-gate behavior, limits, or historical metadata changed. New exact-head checks are required for the final candidate.
