@@ -2576,3 +2576,9 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 
 - Exact-head source CI on `e042fbe25e5c39ec15e6be72b98df809ca6165f6` still fails the 48-slot replay: all 15 notification jobs end in `notification-draft-first-pass-only-terminal`. The stored payloads show some editorial reviews pass, but other drafts are incomplete or fail the remaining first-pass checks; at least one reply ends with the dangling final word `then`. The notification source comments are all generic variants of `What do you reckon about this claim, Rusty? Number N.`, so the test does not provide substantive topic context.
 - Decision: seed 15 distinct, concrete notification comments and provide matched, varied, complete replies. Route the fake AI response by the exact notification/source identifier rather than relying on a global call counter. Keep `firstPassOnly` enabled and retain the real editorial, completeness and quota checks; do not auto-repair or publish rejected drafts in this test.
+
+
+## 2026-12-31T15:57:05.610Z UTC — correct escaped case-number matcher in offline notification fixture (pre-change)
+
+- Inspection of the newly written workload fixture found the matcher was emitted as `/Case\\s+(\\d+):/i`, which matches literal backslashes rather than whitespace/digits in a JavaScript regex literal. That would route notification prompts into the post fallback and invalidate the test.
+- Decision: change the regex to `/Case\s+(\d+):/i` so the fake AI selects the response by the exact source case number. No production code or quality gate changes.
