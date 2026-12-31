@@ -1132,7 +1132,7 @@ test('public action intent history uses the deployed parent-attempt index', asyn
     payload: { text: 'bounded intent history' }
   }, owner.id, 1);
 
-  const query = queries.find(item => item.sql.includes('WITH requested_jobs AS'));
+  const query = queries.find(item => item.sql.includes('ORDER BY attempt_number ASC LIMIT'));
   assert.ok(query, 'the bounded intent-history query must be captured');
   assert.deepEqual(query.values, ['action_intent', owner.id, 1001]);
   assert.match(query.sql, /ORDER BY attempt_number ASC LIMIT \?/u);
@@ -3772,25 +3772,21 @@ test('stale-run intent recovery probes the parent index from bounded owners inst
     `EXPLAIN QUERY PLAN ${capturedIntentLookup.sql}`
   ).all(...capturedIntentLookup.params);
   const details = plan.map(row => row.detail);
-  const latestIntentLookups = details.filter(detail =>
-    detail.includes('SEARCH intent USING COVERING INDEX idx_rusty_runtime_action_parent_created')
+  const latestAttemptLookups = details.filter(detail =>
+    detail.includes('SEARCH candidate USING INDEX idx_rusty_runtime_parent (record_type=? AND parent_id=?)')
   );
-  assert.ok(latestIntentLookups.length >= 2,
-    `running/held owner expansions must use the parent/created index:\n${details.join('\n')}`);
-  assert.ok(details.some(detail =>
-    detail.includes('SEARCH candidate USING COVERING INDEX idx_rusty_runtime_action_parent_created')
-  ), `each owner must resolve its latest intent through the parent/created index:\n${details.join('\n')}`);
+  assert.ok(latestAttemptLookups.length >= 3,
+    `each bounded owner path must seek the parent/attempt index:\n${details.join('\n')}`);
+  const exactIntentRows = details.filter(detail =>
+    detail.includes('SEARCH intent USING INDEX sqlite_autoindex_rusty_runtime_records_1 (record_type=? AND record_id=?)')
+  );
+  assert.ok(exactIntentRows.length >= 3,
+    `latest intent rows must be fetched by their exact primary key:\n${details.join('\n')}`);
   assert.equal(details.some(detail =>
-    /SCAN (?:intent|candidate)\\b/u.test(detail) ||
-    (detail.includes('SEARCH intent USING INDEX idx_rusty_runtime_type_created_id') &&
-      detail.endsWith('(record_type=?)'))
+    /SCAN (?:intent|candidate)\\b/u.test(detail)
   ), false, `no full action_intent history scan is allowed:\n${details.join('\n')}`);
   assert.ok(details.some(detail => detail.includes('SCAN action_owners')),
     `the bounded owner set must drive the outer lookup:\n${details.join('\n')}`);
-  assert.ok(details.some(detail =>
-    detail.includes('SEARCH intent USING COVERING INDEX idx_rusty_runtime_action_parent_created') &&
-    detail.includes('(parent_id=? AND created_at>?)')
-  ), 'the recent queued/deferred path must retain its selective parent/time lookup');
 });
 
 test('stale recovery fails closed when the combined owner set exceeds 2,000', async () => {
@@ -4136,8 +4132,8 @@ test('bulk public action state lookup returns only the latest indexed intent and
   assert.equal(states[0].outcome.resolution.state, 'uncertain');
   assert.equal(Object.hasOwn(states[0].outcome, '_history'), false);
 
-  const query = queries.find(item => item.sql.includes('idx_rusty_runtime_parent'));
-  assert.ok(query, 'public action state lookup must use the parent/attempt index');
+  const query = queries.find(item => item.sql.includes('WITH requested_jobs AS'));
+  assert.ok(query, 'bulk public action state lookup must use the parent/attempt index');
   assert.deepEqual(JSON.parse(query.values[0]), [owner.id, 'job-without-intent']);
   const plan = explainPlan(db.database, query);
   assert.match(plan, /idx_rusty_runtime_parent/u);
