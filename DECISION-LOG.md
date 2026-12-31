@@ -3728,3 +3728,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Updated `readOrdinaryCommentSourcePost` to prefer `ports.platform.readSourcePost`, which is implemented by the live heartbeat platform and by the replay's fake platform. The existing discussion-source reader remains a compatibility fallback only.
 - The compact platform result is validated by exact post ID and positive content length. The error classifier also preserves the protected subrequest-budget-exhausted reason when the platform wraps the lower-level error.
 - This is a fresh ordinary-comment preflight only; saved intents and uncertain actions still take their GET-only recovery path and do not re-enter a fresh submission. The full 48-slot replay must prove 35 exact source GETs before any completion claim. No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T20:48:52Z UTC — unit tests need an exact source-post reader stub
+
+- The offline CPU-profile run at the preceding exact candidate exposed two unit fixtures that submit fresh `ordinary-comment` intents without implementing the new `platform.readSourcePost` precondition. They now return `not-sent` before the mocked transport, so the tests' transport/readback assertions fail.
+- Keep the production preflight fail-closed. Update only these fixtures with a stub returning `available: true`, the exact requested `postId`, and a positive `contentLength`. The readback test must still show submission and readback as separate bounded work units; the legacy test must still prove prepare → begin → transport → receipt ordering.
+- No production behaviour, public caps, or live resources/actions are changed.
