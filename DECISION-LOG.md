@@ -1,3 +1,11 @@
+## 2026-12-31T22:32:35.898Z UTC — action-outcome regression aligned to repository semantics
+
+- Updated the wrapper-level action lifecycle test to compare latest-outcome reads with the enriched writer result (`recordedAt` and `sequence` are part of the D1-compatible public record), rather than with the un-enriched input. The test still checks that internal `_history` is omitted from reconciliation output and that exact replay does not append a duplicate entry.
+- The source/test changes are committed on the PR branch. No exact-head Actions run is available yet; no test pass is claimed.
+- No production binding, namespace, D1 operation, AI inference, Moltbook request, public action, merge or deployment.
+
+---
+
 ## 2026-12-31T22:32:21.762Z UTC — align action-outcome tests with D1 readback metadata
 
 - **Finding:** the D1 repository's latest-outcome read retains the writer-added `recordedAt` and `sequence` fields while stripping only internal `_history`. The first wrapper test draft compared this readback with the caller's un-enriched input, which would assert the wrong contract.
