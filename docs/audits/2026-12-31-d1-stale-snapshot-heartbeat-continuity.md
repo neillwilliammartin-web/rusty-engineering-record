@@ -1,6 +1,6 @@
 # D1 stale-snapshot heartbeat continuity investigation
 
-**Audit time:** 2026-12-31T11:00:00Z (UTC; investigation checkpoint; exact wall-clock time to be confirmed before any later release action)
+**Audit time:** 2026-12-31T10:04:52Z
 **Candidate branch:** `fix/d1-stale-snapshot-heartbeat-continuity`
 **Base:** `rusty-production-release-20261211` at `84e9c9de8041a45dc81d41e65ebcdeef0fb1793f`
 **Production changes:** None. No heartbeat, Workflow, D1 data, KV, or public Moltbook actions were invoked.
