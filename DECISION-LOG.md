@@ -1,3 +1,14 @@
+## 2027-01-01T00:21:00Z UTC — reservation owner fixtures now match persisted contract
+
+- Re-read the exact current state-machine owner checks, D1-shaped reservation key format, job/intent persistence APIs and the modified offline test file at PR head cf479de81bda22d1a2fbcd2782eb2644c286888e.
+- Updated the reservation lifecycle regression to create and persist the owning job and its saved public-action intent before reservation. It now checks successful binding, idempotent reuse, missing owner ID, nonexistent owner, mismatched owner/key and mismatched saved intent; settlement, uncertainty, safe release and released-key protection remain covered.
+- Updated 50/day and three/day cap regressions to use independent persisted job/intent owners, matching the production executor's job.id argument.
+- No source behaviour changed in this step. The thread manifest remains rejected and no atomic claim/handoff was introduced. Exact-head tests are required before considering this regression repaired.
+- A previous audit write returned HTTP 409 because DECISION-LOG.md advanced after read; no overwrite occurred. This entry uses a fresh fetch.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2026-12-31T23:29:55.184Z — expose the community executor's intent/outcome RPC contract
 
 - Re-read the D1 `saveIntent` / `recordOutcome` repository contract, community-action-executor call sites, SQLite state-machine intent/outcome methods and current DO wrapper at exact head b6fb21ef466bdaa67c420524a6f0fa17180eaced.
