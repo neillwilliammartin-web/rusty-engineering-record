@@ -2195,7 +2195,8 @@ test('a pre-execution D1 budget denial is saved as a resumable hold without zero
     async do(name, _options, callback) {
       stepCalls.push(name);
       if (name.endsWith(':initialize')) {
-        const initial = await callback();
+        const persisted = await callback();
+        const initial = persisted.value;
         const envelope = advanceHeartbeatWorkflowEnvelope(initial.envelope, {
           phase: 'public-readback',
           workUnit: { kind: 'public-readback', recordId: 'action-pending' },
@@ -2204,14 +2205,17 @@ test('a pre-execution D1 budget denial is saved as a resumable hold without zero
           subrequestBudgetSnapshot: initial.envelope.subrequestBudgetSnapshot
         });
         return {
-          ...initial,
-          envelope,
-          pendingHeartbeatCompletion: pendingCompletion,
-          heartbeatState: {
-            activeRun: {
-              runId: heartbeatId,
-              startedAt: scheduledAt,
-              leaseExpiresAt: '2026-12-21T21:45:00.000Z'
+          ...persisted,
+          value: {
+            ...initial,
+            envelope,
+            pendingHeartbeatCompletion: pendingCompletion,
+            heartbeatState: {
+              activeRun: {
+                runId: heartbeatId,
+                startedAt: scheduledAt,
+                leaseExpiresAt: '2026-12-21T21:45:00.000Z'
+              }
             }
           }
         };
