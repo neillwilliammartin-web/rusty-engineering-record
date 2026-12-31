@@ -637,6 +637,55 @@ test('fresh snapshot can fund status reports even when the full heartbeat reserv
   assert.equal(state.reservations.length, 0);
 });
 
+test('status-report pool remains unfunded when either preflight-inclusive allowance is short', async t => {
+  const cases = [
+    {
+      name: 'read headroom is below the full daily pool',
+      accountWideRowsRead: D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - 100,
+      accountWideRowsWritten: D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten - 2_000
+    },
+    {
+      name: 'write headroom is below the full daily pool',
+      accountWideRowsRead: D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - 100_000,
+      accountWideRowsWritten: D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten - 100
+    }
+  ];
+
+  for (const scenario of cases) {
+    await t.test(scenario.name, async () => {
+      const db = createMockD1();
+      const fresh = snapshot({
+        retrievedAt: '2026-12-30T01:15:00.000Z',
+        queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T01:15:00.000Z' },
+        accountWideRowsRead: scenario.accountWideRowsRead,
+        accountWideRowsWritten: scenario.accountWideRowsWritten,
+        primaryRowsRead: scenario.accountWideRowsRead - 100,
+        otherDbRowsRead: 100,
+        primaryRowsWritten: scenario.accountWideRowsWritten - 50,
+        otherDbRowsWritten: 50
+      });
+      db.seed('d1_account_usage_snapshot', 'latest', fresh);
+      const governor = createD1DailyGovernor(db);
+
+      await assert.rejects(
+        () => governor.reserveHeartbeat({
+          heartbeatId: 'rusty-online-20261230011500000',
+          scheduledAt: '2026-12-30T01:15:00.000Z',
+          now: '2026-12-30T01:16:00.000Z'
+        }),
+        error => error.d1ReportPoolAdmission?.status === 'unavailable' &&
+          error.d1ReportPoolAdmission.reason === 'report-pool-not-funded'
+      );
+
+      const state = db.get('d1_daily_governor', '2026-12-30');
+      assert.equal(state?.statusReportPool?.status ?? 'unfunded', 'unfunded');
+      assert.equal(state?.statusReportPool?.reservedRowsRead ?? 0, 0);
+      assert.equal(state?.statusReportPool?.reservedRowsWritten ?? 0, 0);
+      assert.equal(state?.reservations?.length ?? 0, 0);
+    });
+  }
+});
+
 test('stale snapshot can use only a previously funded status-report pool admission', async () => {
   const db = createMockD1();
   const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T00:00:00.000Z');
