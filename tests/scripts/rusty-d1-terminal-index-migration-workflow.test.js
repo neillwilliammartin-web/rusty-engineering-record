@@ -7,6 +7,7 @@ const workflowPath = new URL('../../.github/workflows/apply-reviewed-rusty-d1-00
 const migrationPath = new URL('../../migrations/0013_rusty_terminal_job_updated_index.sql', import.meta.url);
 const workflow = readFileSync(workflowPath, 'utf8');
 const migration = readFileSync(migrationPath, 'utf8');
+const preflightScript = readFileSync(new URL('../../scripts/verify-rusty-d1-terminal-index-migration-preflight.mjs', import.meta.url), 'utf8');
 
 test('terminal-job index migration is manual-only and requires its exact approval phrase', () => {
   assert.match(workflow, /workflow_dispatch:/u);
@@ -32,13 +33,14 @@ test('terminal-job migration workflow preflights the 0012 ledger and Free-plan r
   assert.match(workflow, /verify-rusty-d1-terminal-index-migration-preflight\.mjs/u);
   assert.match(workflow, /d1\/insights\/databases/u);
   assert.match(workflow, /CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN/u);
-  assert.match(workflow, /3_750_000/u);
+  assert.match(preflightScript, /3_750_000/u);
+  assert.match(preflightScript, /75_000/u);
 });
 
 test('terminal-job migration verifies the exact migration ledger and indexed access plan', () => {
   assert.match(workflow, /0013_rusty_terminal_job_updated_index\.sql/u);
   assert.match(workflow, /idx_rusty_runtime_terminal_jobs_updated/u);
   assert.match(workflow, /EXPLAIN QUERY PLAN/u);
-  assert.match(workflow, /SEARCH.*idx_rusty_runtime_terminal_jobs_updated/u);
+  assert.match(workflow, /INDEXED BY idx_rusty_runtime_terminal_jobs_updated/u);
   assert.doesNotMatch(workflow, /deploy-live-release|deploy-isolated-runtime/u);
 });
