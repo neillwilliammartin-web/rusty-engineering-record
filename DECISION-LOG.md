@@ -1,3 +1,12 @@
+## 2026-12-31T23:20:18.302Z — reconcile overlapping community-reservation edits safely
+
+- Re-fetched the latest branch after a test-file update conflict. The concurrent branch already contains its own D1-aligned community reservation implementation and tests/design contract. My earlier offline patch added a second, incompatible table and duplicate state-machine/wrapper methods, plus a caller-supplied jobId field that conflicts with the documented owner-derivation rule.
+- The first implementation is the authoritative one: it uses the D1-shaped reservation row without a job_id column, preserves the safe release requirement (verified not-visible plus transport not-sent/rejected), and leaves thread manifests rejected until exact reservation import and atomic claim are implemented.
+- Decision: remove only my duplicate import/schema/method/wrapper additions and remove the unnecessary jobId argument from the executor. Preserve the concurrent implementation and its tests untouched. Then run exact-head tests and audit the cleanup.
+- No live D1, Worker, AI inference, Moltbook GET/POST, namespace/binding creation or deployment.
+
+---
+
 ## 2026-12-31T23:59:00Z UTC — reconcile duplicate community-reservation implementation
 
 - Re-read the current DO state machine constructor, both reservation method blocks, RPC wrapper, community-action budget domain validators, D1 repository contract, and architecture notes at exact PR head bdcac3d36c9b14d75cebd20ccab671fe21464794.
