@@ -65,6 +65,10 @@ export class RustyActivityControl {
   saveJob(job) { return this.machine.saveJob(job); }
   getJob(jobId) { return this.machine.getJob(jobId); }
   listJobsByIds(ids) { return this.machine.listJobsByIds(ids); }
+  listOutstandingJobs(limit) { return this.machine.listOutstandingJobs(limit); }
+  listPublicActionStatesForJobs(jobIds) {
+    return this.machine.listPublicActionStatesForJobs(jobIds);
+  }
   updateJob(job) { return this.machine.updateJob(job); }
   listPendingNotificationsWithJobs(limit) { return this.machine.listPendingNotificationsWithJobs(limit); }
   linkNotificationReplyJob(notificationId, replyJobId) {
