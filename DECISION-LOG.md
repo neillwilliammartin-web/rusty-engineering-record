@@ -1,3 +1,13 @@
+## 2026-12-31T23:23:00Z UTC — correct recovery-state interpretation: D1 has both held and completed-thread lanes
+
+- The previous decision-log write returned HTTP 409 because DECISION-LOG.md changed after it was read. No overwrite occurred. Re-fetched the current PR head and re-read the D1 due-job SQL, SQLite selector, and current log.
+- Correction: D1 explicitly has TWO relevant branches. A held public action with reason stale-action-public-outcome-could-not-be-confirmed is admitted only with matching intent/submission/outcome evidence. Separately, a completed thread-participation job is admitted when its latest action intent has an uncertain outcome with accepted, timeout, or unknown-before-recovery transport. The D1 query also exempts completed thread-participation from the normal 24-hour freshness cutoff.
+- The previous 23:18 audit incorrectly said D1 did not admit completed thread-participation jobs. The latest SQLite patch consequently removed that branch while adding the held branch. This is incomplete parity.
+- Decision: retain the strict exact-evidence checks already used for held recovery, restore completed thread-participation candidates and admit them only with the matching latest intent/submission/outcome chain plus the D1 uncertain transport states. Both paths remain recovery-only and bypass the ordinary 24-hour freshness cutoff; unrelated completed jobs remain excluded. Extend tests to cover both branches and negative evidence cases.
+- Offline source/test work only. No production D1, AI inference, public Moltbook action, live Worker, resource creation, or deployment.
+
+---
+
 ## 2026-12-31T23:22:00Z UTC — correct thread readback selector to D1 held-state semantics
 
 - Re-read the D1 fresh/recovery due-job SQL and SQLite selector at exact head 46557c94a70f5f90a3a6c766309faaf1a77254e6.
