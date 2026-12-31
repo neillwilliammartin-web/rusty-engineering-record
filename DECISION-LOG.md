@@ -1,3 +1,12 @@
+## 2026-12-31T23:47:12Z UTC — after-change audit: guarded thread reservation release
+
+- Confirmed on refreshed PR head 46dc551ce879c4f39f2b98b6aee73f42dd304f97 that the offline state-machine change and focused tests remain present (source blob 0c537bea7ce21b8da4318b537bc822a061dab792; test blob 350ec884d8e0b5681afb4434db058b70f8eb76cc).
+- Added additive `slot_released` migration; cap/day accounting excludes only that exact released thread action. The action remains quarantined and its heartbeat start remains counted. `recordActionResult` can release a started/uncertain thread reservation only after complete authoritative not-visible evidence and the original persisted transport is `not-sent` or `rejected`. Recovery cannot rewrite accepted/timeout/unknown transport; replay remains idempotent and no action can be re-prepared.
+- Regression coverage includes legacy schema migration, unavailable-then-authoritative GET recovery, shared-cap slot release, no resend, accepted-transport rewrite rejection, and identity/authority/status/hash mismatch holds.
+- Exact-head Source CI, focused checks and CPU profiling are running/pending; no pass is claimed until completion. No live D1, Worker/Workflow, AI inference, Moltbook request, DO namespace/binding, production resource or deployment.
+
+---
+
 ## 2027-01-01T00:55:00Z UTC — correct pending tombstone validation assertion
 
 - Re-read the updated seed test and validator contract at exact PR head ba544ee5d53ecc0f8b9cfa669c1c61fb6af27f9a.
