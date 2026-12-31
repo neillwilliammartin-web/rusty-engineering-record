@@ -2603,3 +2603,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Removed the mutable live pacing timestamp from the idempotent seed comparison. The original seed timestamp is already stored separately; repeat seeding after a public action must compare immutable seed fields, not the updated live last-write time.
 - Extended the offline test grant to cover late-day cap tests, corrected the daily-cap test to use a second prepared action, and excluded thread actions from the generic comment/reply lane.
 - Thread participation now fails closed until a committed community reservation can be imported and claimed atomically. No production change or deployment.
+
+## 2026-12-31T14:32:48.254Z UTC — thread-reservation safety hold (pre-change)
+
+- The exact-head prototype accepts `thread` manifests, but no Durable Object operation or exact committed community-reservation reference exists yet. The D1 seed's zero pending/uncertain community counters do not prove that a particular prepared thread action owns a valid reservation.
+- Decision: reject thread-participation manifests explicitly in this offline prototype until the community reservation port is implemented. Preserve the shared 50/day counting semantics for ordinary comments and notification replies; do not fake a thread reservation or allow an unreserved thread claim.
+- Also correcting the malformed SQL literal found by exact-head fast feedback; preserve the `started`-status and matching-claim-token predicate.
+- No production Worker, Cloudflare namespace, D1/KV data, deployment, public action, Cron, secret, model or budget changed.
