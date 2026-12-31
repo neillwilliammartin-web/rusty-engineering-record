@@ -3832,13 +3832,13 @@ test('stale recovery reads only the latest intent for an owner with a long retry
   await f.repository.saveJob(owner);
   const at = '2026-12-07T12:01:00.000Z';
   const insertIntent = f.database.prepare(`INSERT INTO rusty_runtime_records
-    (record_type,record_id,parent_id,created_at,updated_at,payload_json)
-    VALUES ('action_intent',?,?,?, ?,?)`);
+    (record_type,record_id,parent_id,attempt_number,created_at,updated_at,payload_json)
+    VALUES ('action_intent',?,?,?,?,?,?)`);
   const insertOutcome = f.database.prepare(`INSERT INTO rusty_runtime_records
     (record_type,record_id,created_at,updated_at,payload_json)
     VALUES ('action_outcome',?,?,?,?)`);
   for (let index = 1; index <= 1000; index += 1) {
-    const actionId = 'latest-attempt-' + String(index).padStart(4, '0');
+    const actionId = index === 1000 ? 'aaa-latest-attempt' : 'zzz-old-attempt-' + String(index).padStart(4, '0');
     const intent = {
       intent: {
         id: actionId, idempotencyKey: 'latest-attempt-key-' + index,
@@ -3852,7 +3852,7 @@ test('stale recovery reads only the latest intent for an owner with a long retry
           publicReadbackEvidence: { staleRecoveryReadback: false } }
       : { resolution: { state: 'not-visible', retryable: true, reason: 'confirmed-not-visible' },
           publicReadbackEvidence: { staleRecoveryReadback: false } };
-    insertIntent.run(actionId, owner.id, at, at, JSON.stringify(intent));
+    insertIntent.run(actionId, owner.id, index, at, at, JSON.stringify(intent));
     insertOutcome.run(actionId, at, at, JSON.stringify(outcome));
   }
   const queries = captureQueries(f.db);
@@ -3862,17 +3862,17 @@ test('stale recovery reads only the latest intent for an owner with a long retry
   const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
   assert.equal(inspection.status, 'stale');
   assert.equal(inspection.actions.length, 1);
-  assert.equal(inspection.actions[0].actionId, 'latest-attempt-1000');
+  assert.equal(inspection.actions[0].actionId, 'aaa-latest-attempt');
   assert.equal(inspection.actions[0].resolution.state, 'uncertain');
   assert.equal(inspection.unresolvedActions.length, 1);
   assert.equal(inspection.safeToReleaseLease, false,
     'the latest uncertain action must keep the stale lease protected');
   const query = queries.find(item => item.sql.includes('WITH owner_candidates'));
   assert.ok(query, 'stale recovery must execute the bounded owner/intent query');
-  assert.match(query.sql, /ORDER BY candidate\.created_at DESC,candidate\.record_id DESC LIMIT 1/u);
-  assert.match(query.sql, /idx_rusty_runtime_action_parent_created/u);
+  assert.match(query.sql, /ORDER BY candidate\.attempt_number DESC LIMIT 1/u);
+  assert.match(query.sql, /idx_rusty_runtime_parent/u);
   const plan = explainPlan(f.database, query);
-  assert.match(plan, /idx_rusty_runtime_action_parent_created/u, plan);
+  assert.match(plan, /idx_rusty_runtime_parent/u, plan);
   assert.doesNotMatch(plan, /SCAN candidate/u, plan);
 });
 test('stale-run inspection includes only terminal uncertain intents updated during the expired run', async () => {
@@ -4090,8 +4090,8 @@ test('bulk public action state lookup returns only the latest indexed intent and
 
   setNow('2026-12-07T12:00:00.000Z');
   const olderIntent = createPublicActionIntent({
-    id: owner.id + ':attempt-1',
-    idempotencyKey: owner.idempotencyKey + ':attempt-1',
+    id: owner.id + ':z-old',
+    idempotencyKey: owner.idempotencyKey + ':z-old',
     kind: 'ordinary-comment',
     sourceId: 'bulk-public-state-thread',
     payload: owner.payload,
@@ -4106,10 +4106,10 @@ test('bulk public action state lookup returns only the latest indexed intent and
     resolution: { state: 'not-visible', retryable: true, reason: 'first-attempt-not-visible' }
   });
 
-  setNow('2026-12-07T12:01:00.000Z');
+  setNow('2026-12-07T12:00:00.000Z');
   const latestIntent = createPublicActionIntent({
-    id: owner.id + ':attempt-2',
-    idempotencyKey: owner.idempotencyKey + ':attempt-2',
+    id: owner.id + ':a-new',
+    idempotencyKey: owner.idempotencyKey + ':a-new',
     kind: 'ordinary-comment',
     sourceId: 'bulk-public-state-thread',
     payload: owner.payload,
@@ -4132,11 +4132,11 @@ test('bulk public action state lookup returns only the latest indexed intent and
   assert.equal(states[0].outcome.resolution.state, 'uncertain');
   assert.equal(Object.hasOwn(states[0].outcome, '_history'), false);
 
-  const query = queries.find(item => item.sql.includes('idx_rusty_runtime_action_parent_created'));
-  assert.ok(query, 'public action state lookup must use the parent/created index');
+  const query = queries.find(item => item.sql.includes('idx_rusty_runtime_parent'));
+  assert.ok(query, 'public action state lookup must use the parent/attempt index');
   assert.deepEqual(JSON.parse(query.values[0]), [owner.id, 'job-without-intent']);
   const plan = explainPlan(db.database, query);
-  assert.match(plan, /idx_rusty_runtime_action_parent_created/u);
+  assert.match(plan, /idx_rusty_runtime_parent/u);
   assert.doesNotMatch(plan, /SCAN candidate/u);
 });
 
