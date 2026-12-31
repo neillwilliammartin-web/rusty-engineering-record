@@ -2384,3 +2384,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Re-read `.github/workflows/rusty-fast-feedback.yml` and the exact-head run/job results for PR #1675. The job was cancelled during checkout/test selection while the PR branch was receiving successive commits; the workflow concurrency group is keyed only by PR number with `cancel-in-progress: true`.
 - **Decision:** scope fast-feedback concurrency to both PR number and exact head SHA. A later commit must not cancel validation for an earlier exact commit; duplicate runs for the same commit may still supersede one another. This changes only CI scheduling, not Rusty runtime or production behaviour.
 - No source runtime, production config, Cloudflare resource, D1/KV data, deployment, public action, Cron, secret, model or budget changed before this patch.
+
+
+## 2026-12-31T14:06:06.254Z UTC — fast-feedback concurrency fix recorded
+
+- Updated `.github/workflows/rusty-fast-feedback.yml` so its concurrency group includes both PR number and `github.event.pull_request.head.sha`. A new commit can no longer cancel the fast-feedback run for a different exact head; duplicate runs on the same head still share a group.
+- The workflow's path filters, test selection, timeout and validation commands are unchanged. This is a CI-only correction; no production runtime or deployment configuration changed.
+- The new exact PR head must pass Source CI, fast feedback, offline CPU profiling and first-pass writing regression before any later release decision. No merge or deployment is authorised by this CI change.
