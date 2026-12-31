@@ -4,6 +4,16 @@ import { DatabaseSync } from 'node:sqlite';
 import worker, { RustyActivityControl } from '../../src/activity-control/index.js';
 import { RustyActivityControlStateMachine } from '../../src/activity-control/state-machine.js';
 import { calculateDailyWorkflowStepEnvelope, canStartPublicAction, DAILY_WORKFLOW_STEP_LIMITS } from '../../src/activity-control/daily-workflow-budget.js';
+import {
+  acceptWorkflowShardHandoff,
+  bufferWorkflowHeartbeatEvent,
+  completeNextWorkflowHeartbeatEvent,
+  createInitialWorkflowShardState,
+  createWorkflowShardHandoff,
+  getNaturalWorkflowHeartbeatSlot,
+  getWorkflowShardSchedule,
+  WORKFLOW_SHARD_LIMITS
+} from '../../src/activity-control/workflow-shard-state.js';
 
 function createStorage() {
   const db = new DatabaseSync(':memory:');
@@ -420,3 +430,248 @@ test('public action cannot start without four durable completion steps reserved'
     /public-action-completion-reserve-too-small/u);
 });
 
+
+
+function shardEvent(day, slotIndex) {
+  const scheduledAt = new Date(Date.parse(day + 'T00:15:00.000Z') +
+    slotIndex * 30 * 60_000).toISOString();
+  const slot = getNaturalWorkflowHeartbeatSlot(scheduledAt);
+  return {
+    heartbeatId: slot.heartbeatId,
+    scheduledAt,
+    workProfile: slot.workProfile
+  };
+}
+
+function shardSeed(day, overrides = {}) {
+  return {
+    verified: true,
+    postCountReadbackVerified: true,
+    dayUtc: day,
+    dailyState: {
+      commentReplyCommitted: 3,
+      postsCommitted: 1,
+      heartbeatCounts: [],
+      aiAllowanceState: { verified: true, dayUtc: day, remainingNeurons: 6_748 },
+      ...(overrides.dailyState ?? {})
+    },
+    continuityState: {
+      unresolvedActions: [],
+      communityReservations: [],
+      aiReservations: [],
+      lastPublicActionAt: null,
+      lastPostAttemptAt: null,
+      ...(overrides.continuityState ?? {})
+    },
+    ...overrides
+  };
+}
+
+function completeShard(state, day, firstSlot, firstOutcome = {}) {
+  let current = state;
+  for (let index = 0; index < 16; index += 1) {
+    const event = shardEvent(day, firstSlot + index);
+    current = bufferWorkflowHeartbeatEvent(current, event).state;
+    const outcome = index === 0 ? firstOutcome : {};
+    current = completeNextWorkflowHeartbeatEvent(current, outcome).state;
+  }
+  return current;
+}
+
+test('three Workflow shards map all 48 natural UTC heartbeat slots exactly once', () => {
+  const schedule = getWorkflowShardSchedule(dayUtc);
+  assert.equal(WORKFLOW_SHARD_LIMITS.shardsPerDay, 3);
+  assert.deepEqual(schedule.map(item => item.name), ['am', 'midday', 'pm']);
+  assert.deepEqual(schedule.map(item => item.firstScheduledAt), [
+    '2026-12-31T00:15:00.000Z',
+    '2026-12-31T08:15:00.000Z',
+    '2026-12-31T16:15:00.000Z'
+  ]);
+  assert.deepEqual(schedule.map(item => item.lastScheduledAt), [
+    '2026-12-31T07:45:00.000Z',
+    '2026-12-31T15:45:00.000Z',
+    '2026-12-31T23:45:00.000Z'
+  ]);
+  for (let slotIndex = 0; slotIndex < 48; slotIndex += 1) {
+    const event = shardEvent(dayUtc, slotIndex);
+    const slot = getNaturalWorkflowHeartbeatSlot(event.scheduledAt);
+    assert.equal(slot.slotIndex, slotIndex);
+    assert.equal(slot.shardIndex, Math.floor(slotIndex / 16));
+    assert.equal(slot.slotInShard, slotIndex % 16);
+    assert.equal(slot.workProfile, slotIndex % 2 === 0 ? 'a' : 'b');
+    assert.equal(event.heartbeatId, slot.heartbeatId);
+  }
+});
+
+test('Workflow shard schedule rejects non-natural, non-canonical and mismatched heartbeat events', () => {
+  assert.throws(() => getNaturalWorkflowHeartbeatSlot('2026-12-31T00:30:00.000Z'),
+    /not-a-natural-rusty-heartbeat-slot/u);
+  assert.throws(() => getNaturalWorkflowHeartbeatSlot('2026-12-31T00:15:30.000Z'),
+    /not-a-natural-rusty-heartbeat-slot/u);
+  const state = createInitialWorkflowShardState({ dayUtc, seed: shardSeed(dayUtc) });
+  const valid = shardEvent(dayUtc, 0);
+  assert.throws(() => bufferWorkflowHeartbeatEvent(state, {
+    ...valid, workProfile: 'b'
+  }), /heartbeat-event-identity-mismatch/u);
+  assert.throws(() => bufferWorkflowHeartbeatEvent(state, shardEvent(dayUtc, 16)),
+    /heartbeat-event-outside-active-shard/u);
+});
+
+test('Workflow shard buffers out-of-order events and processes each natural slot once', () => {
+  let state = createInitialWorkflowShardState({ dayUtc, seed: shardSeed(dayUtc) });
+  const first = shardEvent(dayUtc, 0);
+  const second = shardEvent(dayUtc, 1);
+  let buffered = bufferWorkflowHeartbeatEvent(state, second);
+  assert.equal(buffered.status, 'buffered');
+  state = buffered.state;
+  buffered = bufferWorkflowHeartbeatEvent(state, first);
+  assert.equal(buffered.status, 'ready');
+  state = buffered.state;
+  assert.equal(bufferWorkflowHeartbeatEvent(state, second).status, 'duplicate-buffered');
+  let completed = completeNextWorkflowHeartbeatEvent(state, {
+    commentReplyStarts: 2,
+    postsStarted: 1,
+    publicWrites: 3,
+    commentReplyCommitted: 1,
+    postsCommitted: 1
+  });
+  assert.equal(completed.event.heartbeatId, first.heartbeatId);
+  state = completed.state;
+  completed = completeNextWorkflowHeartbeatEvent(state, {
+    commentReplyStarts: 1,
+    publicWrites: 1,
+    commentReplyCommitted: 1
+  });
+  assert.equal(completed.event.heartbeatId, second.heartbeatId);
+  state = completed.state;
+  assert.equal(state.nextSlotInShard, 2);
+  assert.equal(bufferWorkflowHeartbeatEvent(state, first).status, 'duplicate-processed');
+  assert.equal(completeNextWorkflowHeartbeatEvent(state).status, 'waiting');
+  assert.equal(state.dailyState.commentReplyCommitted, 5);
+  assert.equal(state.dailyState.postsCommitted, 2);
+  assert.deepEqual(state.dailyState.heartbeatCounts.map(item => item.commentReplyCount), [2, 1]);
+});
+
+test('Workflow shard refuses a conflicting event and enforces per-heartbeat public limits', () => {
+  let state = createInitialWorkflowShardState({ dayUtc, seed: shardSeed(dayUtc) });
+  const event = shardEvent(dayUtc, 0);
+  state = bufferWorkflowHeartbeatEvent(state, event).state;
+  assert.throws(() => bufferWorkflowHeartbeatEvent(state, {
+    ...event, workProfile: 'b'
+  }), /heartbeat-event-identity-mismatch/u);
+  assert.throws(() => completeNextWorkflowHeartbeatEvent(state, { commentReplyStarts: 4 }),
+    /invalid-heartbeat-comment-reply-starts/u);
+  assert.throws(() => completeNextWorkflowHeartbeatEvent(state, { postsStarted: 2 }),
+    /invalid-heartbeat-posts-started/u);
+  assert.throws(() => createWorkflowShardHandoff(state), /workflow-shard-handoff-incomplete/u);
+});
+
+test('same-day shard handoff carries counters, unresolved actions, reservations and pacing exactly', () => {
+  let state = createInitialWorkflowShardState({ dayUtc, seed: shardSeed(dayUtc) });
+  state = completeShard(state, dayUtc, 0, {
+    commentReplyStarts: 1,
+    postsStarted: 1,
+    publicWrites: 2,
+    commentReplyCommitted: 1,
+    postsCommitted: 1,
+    continuityState: {
+      unresolvedActions: [{ actionId: 'comment-1', kind: 'comment', status: 'started', profile: 'a' }],
+      communityReservations: [{ reservationId: 'community-1', status: 'reserved' }],
+      aiReservations: [{ reservationId: 'ai-1', status: 'reserved', neurons: 100 }],
+      lastPublicActionAt: '2026-12-31T00:15:21.000Z',
+      lastPostAttemptAt: '2026-12-31T00:15:21.000Z'
+    }
+  });
+  const handoff = createWorkflowShardHandoff(state);
+  assert.equal(handoff.completedSlotCount, 16);
+  assert.equal(handoff.processedHeartbeatIds.length, 16);
+  assert.equal(handoff.completedHeartbeatIds.length, 16);
+  const next = acceptWorkflowShardHandoff({ dayUtc, shardIndex: 1, handoff });
+  assert.equal(next.previousHandoffId, handoff.handoffId);
+  assert.deepEqual(next.dailyState, state.dailyState);
+  assert.deepEqual(next.continuityState, state.continuityState);
+  assert.equal(bufferWorkflowHeartbeatEvent(next, shardEvent(dayUtc, 0)).status, 'duplicate-processed');
+  assert.equal(next.workflowId, 'rusty-shard:2026-12-31:midday');
+});
+
+test('shard handoff rejects missing, partial, reordered or mismatched history', () => {
+  const state = createInitialWorkflowShardState({ dayUtc, seed: shardSeed(dayUtc) });
+  assert.throws(() => acceptWorkflowShardHandoff({
+    dayUtc, shardIndex: 1, handoff: { version: 1 }
+  }), /invalid-workflow-shard-handoff/u);
+  assert.throws(() => acceptWorkflowShardHandoff({
+    dayUtc, shardIndex: 1, handoff: {
+      version: 1,
+      dayUtc,
+      sourceShardIndex: 0,
+      sourceShardName: 'am',
+      sourceWorkflowId: 'rusty-shard:' + dayUtc + ':am',
+      handoffId: 'rusty-handoff:' + dayUtc + ':am',
+      completedSlotCount: 16,
+      processedHeartbeatIds: Array(16).fill('bad'),
+      completedHeartbeatIds: Array(16).fill('bad'),
+      dailyState: state.dailyState,
+      continuityState: state.continuityState
+    }
+  }), /workflow-shard-handoff-slot-mismatch/u);
+  assert.throws(() => acceptWorkflowShardHandoff({
+    dayUtc, shardIndex: 2,
+    handoff: {
+      ...createWorkflowShardHandoff(completeShard(state, dayUtc, 0)),
+      sourceShardIndex: 0,
+      sourceShardName: 'am'
+    }
+  }), /workflow-shard-handoff-day-or-order-mismatch/u);
+});
+
+test('fresh first-shard seed refuses unverified counts and unresolved action state', () => {
+  assert.throws(() => createInitialWorkflowShardState({
+    dayUtc, seed: { ...shardSeed(dayUtc), verified: false }
+  }), /fresh-workflow-shard-seed-unverified/u);
+  assert.throws(() => createInitialWorkflowShardState({
+    dayUtc,
+    seed: shardSeed(dayUtc, {
+      continuityState: {
+        unresolvedActions: [{ actionId: 'pending-1', kind: 'comment', status: 'started' }]
+      }
+    })
+  }), /unresolved-actions-at-fresh-workflow-shard-seed/u);
+});
+
+test('day rollover resets only daily counters and carries previous-day actions, AI reservations and pacing', () => {
+  let state = createInitialWorkflowShardState({ dayUtc, seed: shardSeed(dayUtc) });
+  const carry = {
+    unresolvedActions: [{ actionId: 'started-comment', kind: 'comment', status: 'started', profile: 'b' }],
+    communityReservations: [{ reservationId: 'community-pending', status: 'reserved' }],
+    aiReservations: [{ reservationId: 'ai-pending', status: 'reserved', neurons: 200 }],
+    lastPublicActionAt: '2026-12-31T23:45:21.000Z',
+    lastPostAttemptAt: '2026-12-31T23:45:21.000Z'
+  };
+  state = completeShard(state, dayUtc, 0);
+  let handoff = createWorkflowShardHandoff(state);
+  state = acceptWorkflowShardHandoff({ dayUtc, shardIndex: 1, handoff });
+  state = completeShard(state, dayUtc, 16);
+  handoff = createWorkflowShardHandoff(state);
+  state = acceptWorkflowShardHandoff({ dayUtc, shardIndex: 2, handoff });
+  state = completeShard(state, dayUtc, 32, {
+    continuityState: carry
+  });
+  handoff = createWorkflowShardHandoff(state);
+  const nextDay = '2027-01-01';
+  const next = acceptWorkflowShardHandoff({
+    dayUtc: nextDay,
+    shardIndex: 0,
+    handoff,
+    newDayAiAllowanceState: { verified: true, dayUtc: nextDay, remainingNeurons: 6_748 }
+  });
+  assert.equal(next.dailyState.commentReplyCommitted, 0);
+  assert.equal(next.dailyState.postsCommitted, 0);
+  assert.deepEqual(next.dailyState.heartbeatCounts, []);
+  assert.deepEqual(next.dailyState.aiAllowanceState, {
+    verified: true, dayUtc: nextDay, remainingNeurons: 6_748
+  });
+  assert.deepEqual(next.continuityState, carry);
+  assert.equal(next.previousDayUtc, dayUtc);
+  assert.equal(next.previousDayHeartbeatIds.length, 48);
+  assert.equal(bufferWorkflowHeartbeatEvent(next, shardEvent(dayUtc, 0)).status, 'duplicate-previous-day');
+});
