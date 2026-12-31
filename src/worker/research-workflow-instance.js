@@ -2997,8 +2997,7 @@ export async function runResearchWorkflowInstance(input = {}) {
     const result = await runResearchWorkflowWork({
       ...input,
       step: meteredStep,
-      runtimeFactory: meteredRuntimeFactory,
-      nowProvider
+      runtimeFactory: meteredRuntimeFactory
     });
     const finalization = await runWorkflowHeartbeatReportStep({
       step: meteredStep,
