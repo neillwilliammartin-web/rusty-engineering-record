@@ -1443,9 +1443,11 @@ test('daily GET-only recovery resolves the exact UTC Durable Object and never su
     }
   };
   let submitCalls = 0;
+  const readCalls = [];
   const platform = {
     async submit() { submitCalls += 1; throw new Error('recovery must never submit'); },
-    async readPublic() {
+    async readPublic(...args) {
+      readCalls.push(args);
       return {
         available: true, visible: true, verified: true, verificationStatus: 'verified',
         remoteId: 'remote-daily-recovery',
@@ -1464,6 +1466,9 @@ test('daily GET-only recovery resolves the exact UTC Durable Object and never su
   assert.equal(result.recovered, 1);
   assert.equal(result.quarantined, 0);
   assert.equal(submitCalls, 0);
+  assert.equal(readCalls.length, 1);
+  assert.equal(readCalls[0][0], action.actionId);
+  assert.deepEqual(readCalls[0][3], { recovery: true });
   assert.deepEqual(control.listStartedActions({
     dayUtc, profile: 'a', now: '2026-12-31T14:30:03.000Z'
   }), []);
