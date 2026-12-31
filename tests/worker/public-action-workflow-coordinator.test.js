@@ -147,6 +147,60 @@ test('Profile B without pending submissions remains read-only when no community 
   assert.equal(step.calls.length, 1);
 });
 
+test('profile-check-only path checks the assigned profile after the 38-step work threshold', async () => {
+  const step = durableStep();
+  let profileChecks = 0;
+  let heartbeatRunnerCalls = 0;
+  let jobListReads = 0;
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() {
+        jobListReads += 1;
+        throw new Error('profile-check-only must not inspect pending submissions');
+      },
+      async listDueJobs() {
+        jobListReads += 1;
+        throw new Error('profile-check-only must not load public jobs');
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      platform: {
+        async checkPublicProfile() {
+          profileChecks += 1;
+          return { available: true, profile: { name: 'rustybollocks' } };
+        }
+      },
+      storage: {}
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ stepCount: 39 }),
+    env: {},
+    profileCheckOnly: true,
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async () => {
+      heartbeatRunnerCalls += 1;
+      throw new Error('profile-check-only must not enter the heartbeat action runner');
+    }
+  });
+
+  assert.equal(result.status, 'profile-check-only');
+  assert.equal(result.profileCheckSummary?.available, true);
+  assert.equal(result.profileCheckSummary?.profileName, 'rustybollocks');
+  assert.equal(profileChecks, 1);
+  assert.equal(jobListReads, 0);
+  assert.equal(heartbeatRunnerCalls, 0);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.envelope.stepCount, 40);
+  assert.equal(result.envelope.phase, 'notification-page');
+  assert.equal(step.calls.length, 1);
+});
+
 test('same-heartbeat continuation selects comments and replies only', async () => {
   const step = durableStep();
   const calls = [];
