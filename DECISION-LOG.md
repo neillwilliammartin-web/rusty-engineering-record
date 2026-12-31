@@ -1,3 +1,11 @@
+## 2026-12-31T22:35:14.965Z UTC — port bounded research-history records for notification writing context
+
+- **Source review:** the notification synchronizer optionally calls `listResearchRecords({ kind: 'creative-use', limit: 40 })` to build recent writing-style context. If unavailable it falls back to an empty style history; it does not authorise public activity or infer verification. The D1 repository separately exposes `getResearchRecord(id)` and `saveResearchRecord(record)` against the research-record store.
+- **Decision:** add bounded SQLite research-record get/save/list methods using the isolated state store. Preserve record ID, kind, lane, subject, created/updated timestamps and payload; filter list by exact kind and return newest records first. Cap the requested list to 100 and reject malformed/sensitive payloads. Add wrapper tests for upsert, kind filtering, ordering and bounds.
+- **Safety:** offline-only writing-history persistence. No D1 access, AI call, live notification, public action or deployment.
+
+---
+
 ## 2026-12-31T22:34:58.176Z UTC — SQLite notification draft pacing added
 
 - Added `getNotificationDraftPacing`, `setNotificationDraftPacing` and `releaseNotificationDraftPacing` to the isolated SQLite state machine and exposed them through the DO wrapper.
