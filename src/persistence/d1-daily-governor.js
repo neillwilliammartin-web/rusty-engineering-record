@@ -937,39 +937,82 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
       if (currentState.unknown || currentState.overdrawn || currentState.status !== 'active') {
         throw new D1DailyGovernorError('d1-governor-state-unknown', 'The daily D1 governor is not in a safe state.');
       }
+      const nowIso = iso(now, 'governor reservation time');
       const currentInFlight = [
         ...recordArray(currentState, 'reservations'),
         ...recordArray(currentState, 'carryoverReservations')
       ].find(item => item.heartbeatId !== heartbeatId && ['pending', 'unknown'].includes(item.status));
       if (currentInFlight) {
-        throw new D1DailyGovernorError('d1-governor-heartbeat-in-flight', 'A previous natural heartbeat still has an unsettled D1 reservation.');
+        const error = new D1DailyGovernorError('d1-governor-heartbeat-in-flight', 'A previous natural heartbeat still has an unsettled D1 reservation.');
+        throw attachD1ReportPoolAdmission(error, currentState, heartbeatId, slotIndex, nowIso);
       }
       if (nextDayUtc && rows.nextRaw) {
         const nextState = parseJson(rows.nextRaw, 'D1 next-day governor state');
         const nextInFlight = recordArray(nextState, 'carryoverReservations')
           .find(item => item.heartbeatId !== heartbeatId && ['pending', 'unknown'].includes(item.status));
         if (nextInFlight) {
-          throw new D1DailyGovernorError('d1-governor-heartbeat-in-flight', 'A cross-midnight heartbeat still has an unsettled D1 reservation.');
+          const error = new D1DailyGovernorError('d1-governor-heartbeat-in-flight', 'A cross-midnight heartbeat still has an unsettled D1 reservation.');
+          throw attachD1ReportPoolAdmission(error, currentState, heartbeatId, slotIndex, nowIso);
         }
       }
-      const snapshotPayload = parseJson(rows.snapshotRaw, 'D1 account usage snapshot');
-      const snapshot = validateD1AccountUsageSnapshot(snapshotPayload, { dayUtc, now });
-      const decision = calculateD1DailyReservation(currentState, snapshotPayload, {
-        slotIndex, now
-      });
-      if (!decision.allowed) {
-        throw new D1DailyGovernorError(decision.reason, 'Rusty is protecting the daily D1 working allowance.');
+      let snapshotPayload;
+      let snapshot;
+      try {
+        snapshotPayload = parseJson(rows.snapshotRaw, 'D1 account usage snapshot');
+        snapshot = validateD1AccountUsageSnapshot(snapshotPayload, { dayUtc, now: nowIso });
+      } catch (error) {
+        throw attachD1ReportPoolAdmission(error, currentState, heartbeatId, slotIndex, nowIso);
       }
 
-      updateSnapshotPosition(currentState, snapshot);
+      let reservationState = currentState;
+      let poolAllocated = false;
+      const existingPool = currentState.statusReportPool;
+      if (!existingPool || existingPool.status === 'unfunded') {
+        const unpooledDecision = calculateD1DailyReservation(currentState, snapshotPayload, {
+          slotIndex, now: nowIso
+        });
+        if (safeCount(unpooledDecision.remainingRowsRead) &&
+            unpooledDecision.remainingRowsRead >= D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsRead &&
+            safeCount(unpooledDecision.remainingRowsWritten) &&
+            unpooledDecision.remainingRowsWritten >= D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsWritten) {
+          reservationState = {
+            ...currentState,
+            statusReportPool: {
+              version: 1,
+              dayUtc,
+              status: 'active',
+              reservedRowsRead: D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsRead,
+              reservedRowsWritten: D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsWritten,
+              claims: [],
+              createdAt: nowIso,
+              expiresAt: nextDayUtc + 'T00:00:00.000Z'
+            }
+          };
+          poolAllocated = true;
+        }
+      }
+
+      const decision = calculateD1DailyReservation(reservationState, snapshotPayload, {
+        slotIndex, now: nowIso
+      });
+      if (!decision.allowed) {
+        if (poolAllocated) {
+          updateSnapshotPosition(reservationState, snapshot);
+          if (!await saveState(dayUtc, rows.currentRaw, reservationState, nowIso)) continue;
+        }
+        const error = new D1DailyGovernorError(decision.reason, 'Rusty is protecting the daily D1 working allowance.');
+        throw attachD1ReportPoolAdmission(error, reservationState, heartbeatId, slotIndex, nowIso);
+      }
+
+      updateSnapshotPosition(reservationState, snapshot);
       const reservation = {
         ...decision.reservation,
         heartbeatId,
         status: 'pending',
-        createdAt: iso(now, 'reservation creation time')
+        createdAt: nowIso
       };
-      recordArray(currentState, 'reservations').push(reservation);
-      if (!await saveState(dayUtc, rows.currentRaw, currentState, now)) continue;
+      recordArray(reservationState, 'reservations').push(reservation);
+      if (!await saveState(dayUtc, rows.currentRaw, reservationState, nowIso)) continue;
 
       if (nextDayUtc) {
         const nextState = rows.nextRaw
