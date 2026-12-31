@@ -91,6 +91,18 @@ export class RustyActivityControl {
   getJob(jobId) { return this.machine.getJob(jobId); }
   listJobsByIds(ids) { return this.machine.listJobsByIds(ids); }
   listOutstandingJobs(limit) { return this.machine.listOutstandingJobs(limit); }
+  getHeartbeatLeaseState() {
+    return this.machine.getHeartbeatLeaseState();
+  }
+
+  acquireHeartbeatLease(runId, at, leaseMs) {
+    return this.machine.acquireHeartbeatLease(runId, at, leaseMs);
+  }
+
+  completeHeartbeat(runId, at, outcome, nextHeartbeatAt, statePatch) {
+    return this.machine.completeHeartbeat(runId, at, outcome, nextHeartbeatAt, statePatch);
+  }
+
   listDueJobs(at, limit) {
     return this.machine.listDueJobs(at, limit);
   }
