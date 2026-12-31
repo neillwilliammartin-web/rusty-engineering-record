@@ -112,14 +112,14 @@ export class RustyActivityControlStateMachine {
         ON rusty_activity_actions(day_utc, heartbeat_id, kind, status)
     `);
     this.sql.exec(`
-      CREATE TABLE IF NOT EXISTS rusty_activity_profile_pacing (
-        profile TEXT PRIMARY KEY CHECK(profile IN ('a','b')),
+      CREATE TABLE IF NOT EXISTS rusty_activity_pacing (
+        singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
         last_started_at TEXT NOT NULL
       )
     `);
   }
 
-  seedDay({ dayUtc, fingerprint, seededAt, manifests, budgetGrant }) {
+  seedDay({ dayUtc, fingerprint, seededAt, manifests, lastPublicActionAt, budgetGrant }) {
     if (!validDay(dayUtc)) throw new Error('invalid-day-utc');
     isoTime(seededAt, 'seeded-at');
     if (typeof fingerprint !== 'string' || !/^[a-f0-9]{64}$/u.test(fingerprint)) {
@@ -132,6 +132,10 @@ export class RustyActivityControlStateMachine {
     // request parameter or test mode can open this gate.
     if (this.verifyBudgetGrant(budgetGrant) !== true) {
       throw new Error('account-wide-durable-object-budget-unverified');
+    }
+    if (lastPublicActionAt !== null) {
+      const lastActionMs = isoTime(lastPublicActionAt, 'last-public-action-at');
+      if (lastActionMs > Date.parse(seededAt)) throw new Error('invalid-last-public-action-at');
     }
     const validated = manifests.map(item => validateManifest(item, dayUtc));
     const ids = new Set(validated.map(item => item.actionId));
@@ -150,6 +154,9 @@ export class RustyActivityControlStateMachine {
         'INSERT INTO rusty_activity_day(singleton,day_utc,fingerprint,seeded_at) VALUES(1,?,?,?)',
         dayUtc, fingerprint, seededAt
       );
+      if (lastPublicActionAt !== null) {
+        this.sql.exec('INSERT INTO rusty_activity_pacing(singleton,last_started_at) VALUES(1,?)', lastPublicActionAt);
+      }
       for (const item of validated) {
         this.sql.exec(`
           INSERT INTO rusty_activity_actions
@@ -196,9 +203,9 @@ export class RustyActivityControlStateMachine {
       }
 
       const pacing = one(this.sql,
-        'SELECT last_started_at FROM rusty_activity_profile_pacing WHERE profile=?', profile);
+        'SELECT last_started_at FROM rusty_activity_pacing WHERE singleton=1');
       if (pacing && nowMs - Date.parse(pacing.last_started_at) < PUBLIC_ACTION_MIN_SPACING_MS) {
-        throw new Error('profile-public-action-spacing-not-met');
+        throw new Error('shared-public-action-spacing-not-met');
       }
 
       const claimToken = requiredString(this.tokenFactory(), 'claim-token', 128);
@@ -208,9 +215,9 @@ export class RustyActivityControlStateMachine {
         WHERE action_id=? AND status='prepared'
       `, claimToken, heartbeatId, now, actionId);
       this.sql.exec(`
-        INSERT INTO rusty_activity_profile_pacing(profile,last_started_at) VALUES(?,?)
-        ON CONFLICT(profile) DO UPDATE SET last_started_at=excluded.last_started_at
-      `, profile, now);
+        INSERT INTO rusty_activity_pacing(singleton,last_started_at) VALUES(1,?)
+        ON CONFLICT(singleton) DO UPDATE SET last_started_at=excluded.last_started_at
+      `, now);
       return {
         status: 'started',
         actionId,
