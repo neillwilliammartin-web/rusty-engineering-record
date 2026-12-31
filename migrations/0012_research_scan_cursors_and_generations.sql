@@ -1,3 +1,12 @@
+-- Composite tie-breaker indexes keep bounded history reads in index order.
+-- Replace their shorter prefix indexes to avoid retaining redundant write/storage cost.
+DROP INDEX IF EXISTS idx_rusty_research_lane_created;
+CREATE INDEX IF NOT EXISTS idx_rusty_research_lane_created_id
+  ON rusty_research_records(lane, created_at DESC, id DESC);
+DROP INDEX IF EXISTS idx_rusty_learning_observed;
+CREATE INDEX IF NOT EXISTS idx_rusty_learning_observed_id
+  ON rusty_learning_records(observed_at DESC, id DESC);
+
 -- Durable, bounded paging for joined-conversation and Profile B discussion-candidate selection.
 -- Mutation generations cover every insert/update/delete to blocker/history records,
 -- including writes made outside the research repository.
