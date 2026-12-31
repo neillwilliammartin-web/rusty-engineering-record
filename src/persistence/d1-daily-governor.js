@@ -487,8 +487,10 @@ export function d1StepClassForName(stepName) {
   if (typeof stepName !== 'string') return null;
   const parts = stepName.split(':');
   // The initial durable Workflow step uses the three-part name
-  // rusty-research:<heartbeatId>:initialize. Later work-unit names add
-  // phase, work-unit kind and identity, so they use the four-part parser below.
+  // rusty-research:<heartbeatId>:initialize. A natural heartbeat ID is the
+  // literal prefix rusty-online- followed by YYYYMMDDHHMMSSmmm (17 digits).
+  // Later work-unit names add phase, work-unit kind and identity, so they use
+  // the four-part parser below.
   if (parts.length === 3 && parts[0] === 'rusty-research' &&
       /^rusty-online-\d{17}$/u.test(parts[1]) && parts[2] === 'initialize') {
     return 'initialization';
