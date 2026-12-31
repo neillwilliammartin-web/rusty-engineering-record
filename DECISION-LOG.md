@@ -1,3 +1,12 @@
+## 2026-12-31T23:59:00Z UTC — reconcile duplicate community-reservation implementation
+
+- Re-read the current DO state machine constructor, both reservation method blocks, RPC wrapper, community-action budget domain validators, D1 repository contract, and architecture notes at exact PR head bdcac3d36c9b14d75cebd20ccab671fe21464794.
+- Found overlapping concurrent branch work: the state machine now contains an earlier reservation implementation and a later, richer implementation that attaches reservations to job IDs, integrates shared comment/reply accounting, and keeps follow reservation fail-closed. The constructor also has two incompatible CREATE TABLE IF NOT EXISTS definitions, and the RPC wrapper has duplicate delegates. A duplicated import would also break module parsing.
+- Decision: retain the richer job-linked/shared-budget implementation, remove the earlier duplicate method block and its incompatible schema declaration, keep exactly one import/table/index/delegate set, then add regression coverage for the retained contract. Do not enable thread manifests or public actions: the thread claim still rejects until reservation consumption is atomic with action claim and exact seed import is proven.
+- This is a source hygiene and offline correctness fix only. No production D1, Worker, AI inference, namespace/binding, deployment, Moltbook GET/POST or public activity.
+
+---
+
 ## 2026-12-31T23:58:00Z UTC — review community reservation primitives and close ownership/release gaps
 
 - A prior DECISION-LOG write returned GitHub 409 because the branch advanced between read and update. No overwrite occurred. Refreshed the PR head and exact file SHA before continuing.
