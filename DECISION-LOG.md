@@ -2785,3 +2785,8 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 
 - Added a test proving the three-shard planner requires exactly 48 natural heartbeat slots, rejects 47/49, and allocates 16 slots to each `am`, `midday` and `pm` shard.
 - This is a test-only schedule invariant. Exact-head Source CI, fast feedback, offline verification, CPU and writing checks must pass before the revised candidate is called green.
+
+## 2026-12-31T15:03:49.668Z UTC — final step-budget test validation (pre-change)
+
+- The exact-slot regression passed in fast PR feedback. A final review found the test title still says 40-step even though the planner's cap is 44; also add explicit malformed fractional/negative step-count rejection coverage.
+- This is test-only. Fix the title and add malformed-input cases, then require a fresh full Source CI and all four companion checks on the exact source head. No runtime or production settings change.
