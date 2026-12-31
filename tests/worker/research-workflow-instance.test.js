@@ -2359,7 +2359,7 @@ test('funded status-report pool writes one durable D1 report and does not repeat
     payload: {
       heartbeatId: reportHeartbeatId,
       scheduledAt: reportScheduledAt,
-      workProfile: 'b',
+      workProfile: 'a',
       preflightD1Usage,
       d1WorkAdmission: {
         status: 'held',
