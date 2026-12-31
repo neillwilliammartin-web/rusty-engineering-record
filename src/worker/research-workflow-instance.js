@@ -2462,11 +2462,107 @@ async function settleD1GovernorReservation({ step, env, reservation, usageSnapsh
   return result;
 }
 
+async function runD1StatusOnlyWorkflow({ step, payload, logger = console } = {}) {
+  if (!step || typeof step.do !== 'function') {
+    throw new TypeError('D1-held heartbeat requires a durable Workflow status-only step');
+  }
+  const admission = payload.d1WorkAdmission;
+  if (!admission || admission.status !== 'held') {
+    throw new TypeError('status-only Workflow requires a validated held D1 work-admission state');
+  }
+  const stepName = 'rusty-research:' + payload.heartbeatId + ':status-only';
+  const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
+    const preflightUsage = payload.preflightD1Usage ?? Object.freeze({
+      status: 'unknown',
+      rowsRead: null,
+      rowsWritten: null,
+      queryCount: null,
+      unknownMetadataCount: null
+    });
+    return Object.freeze({
+      status: 'completed-with-holds',
+      heartbeatStatus: 'completed-with-holds',
+      ran: true,
+      action: 'status-only',
+      operationMode: 'online',
+      statusOnly: true,
+      workflowStarted: true,
+      workflowD1WorkStarted: false,
+      publicActionsStarted: false,
+      publicWrites: 0,
+      heartbeatId: payload.heartbeatId,
+      scheduledAt: payload.scheduledAt,
+      workProfile: payload.workProfile,
+      d1WorkAdmissionStatus: 'held',
+      d1WorkAdmissionReason: admission.reason,
+      errorCode: admission.errorCode,
+      reason: admission.reason,
+      resumeCondition: admission.resumeCondition,
+      reportDurability: 'cloudflare-worker-observability',
+      heartbeatReportStatus: 'observability-only',
+      heartbeatReportPersisted: false,
+      heartbeatCompletionStatus: 'not-required',
+      d1GovernorStatus: 'held-no-reservation',
+      d1Usage: preflightUsage,
+      researchStepStatus: 'not-started',
+      researchStepsExecuted: 0,
+      protectedResearchStatus: 'not-started',
+      notificationStatus: 'not-started',
+      postQueueStatus: 'not-started',
+      notificationReplyStatus: 'not-started',
+      publicActionStatus: 'not-started',
+      publicActionReadbackStatus: 'not-required',
+      pendingWork: Object.freeze([
+        'D1-dependent work is held until a fresh account-wide snapshot confirms sufficient headroom.'
+      ]),
+      executedSteps: 1,
+      workflowInstanceId: payload.heartbeatId
+    });
+  });
+  if (!persisted || persisted.heartbeatId !== payload.heartbeatId ||
+      persisted.status !== 'completed-with-holds' ||
+      persisted.d1WorkAdmissionStatus !== 'held' ||
+      persisted.d1WorkAdmissionReason !== admission.reason ||
+      persisted.workflowD1WorkStarted !== false ||
+      persisted.publicActionsStarted !== false ||
+      persisted.publicWrites !== 0) {
+    throw new TypeError('durable D1 status-only Workflow result did not match its held admission');
+  }
+  if (typeof logger?.info === 'function') {
+    logger.info({
+      event: 'rusty-heartbeat-status-only-completed',
+      heartbeatId: persisted.heartbeatId,
+      scheduledTime: persisted.scheduledAt,
+      workProfile: persisted.workProfile,
+      ran: true,
+      status: 'completed-with-holds',
+      d1WorkAdmissionStatus: 'held',
+      reason: persisted.reason,
+      errorCode: persisted.errorCode,
+      workflowD1WorkStarted: false,
+      publicActionsStarted: false,
+      publicWrites: 0,
+      reportDurability: 'cloudflare-worker-observability',
+      heartbeatReportPersisted: false,
+      resumeCondition: persisted.resumeCondition,
+      d1UsageStatus: persisted.d1Usage?.status ?? 'unknown'
+    });
+  }
+  return persisted;
+}
+
 export async function runResearchWorkflowInstance(input = {}) {
   const runtimeFactory = input.runtimeFactory ?? createRustyWorkerRuntime;
   // Invalid or mismatched events are rejected before any runtime construction
   // or best-effort failure-reporting work is attempted.
   const payload = validateWorkflowPayload(input.event);
+  if (payload.d1WorkAdmission?.status === 'held') {
+    return runD1StatusOnlyWorkflow({
+      step: input.step,
+      payload,
+      logger: input.logger ?? console
+    });
+  }
   if (input.env?.RUSTY_D1_DAILY_GOVERNOR_REQUIRED === 'true' && !payload.preflightD1Reservation) {
     throw new D1DailyGovernorError('d1-governor-reservation-missing', 'A confirmed daily D1 reservation is required before this Workflow can run.');
   }
