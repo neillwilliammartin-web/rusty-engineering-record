@@ -1,3 +1,9 @@
+## 2026-12-31T22:13:00Z UTC — duplicate adapter test removed
+
+- Removed the weaker duplicate writer-to-DO adapter test. The retained integration test uses the actual isolated `RustyActivityControl` wrapper and test-only verifier override, confirms measured usage and a structured exact-replay hold, and passes only the D1-free adapter to the writer.
+- Separate RPC contract, closed production seed-gate and incomplete-stub tests remain. Validation of the retained integration test is pending on exact-head CI.
+- No production code, live AI, public Moltbook action or production resource changed.
+
 ## 2026-12-31T22:12:00Z UTC — consolidate duplicate writer-to-DO integration coverage
 
 - Exact-head review found two overlapping tests exercising the same accounted writer → AI adapter → isolated SQLite Durable Object path. The later test uses the actual `RustyActivityControl` wrapper with a verifier override applied only to its in-memory test instance, seeds the daily state, proves measured usage, and asserts the structured replay hold before a second inference. It is the stronger integration fixture.
