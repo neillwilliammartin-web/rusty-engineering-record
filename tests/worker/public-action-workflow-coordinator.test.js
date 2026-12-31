@@ -1298,7 +1298,13 @@ test('public-action continuation reuses only the exact active heartbeat lease an
           actionId: independentComment.id,
           kind: independentComment.kind,
           reservationId: null,
-          utcDate: '2026-12-22'
+          utcDate: '2026-12-22',
+          sourcePostReadback: {
+            status: 'available',
+            postId: independentComment.sourceId,
+            contentLength: 80,
+            checkedAt: scheduledAt
+          }
         },
         publicWrites: 0,
         profileCheck: profileCheckSummary
