@@ -1,3 +1,13 @@
+## 2027-01-01T00:14:00Z UTC — enforce intent parent linkage for community reservation owners
+
+- Re-read the saved action-intent record shape, the reservation owner guard, and the new cross-link regression at exact PR head ff94ddbbbcbdf7f8d4a51e48754b90be9a4ec33f.
+- The guard now checks the underlying persisted intent record's `jobId` parent, not just the intent payload returned by `getPublicActionIntent`. The test deliberately stores an intent with the correct action ID/key/kind/source under a different existing parent job and confirms the reservation is rejected. Existing missing-owner, forged-key, wrong-source, cap, idempotency and lifecycle regressions remain.
+- Removed the now-unused duplicate test helper after the branch's canonical owner fixture was added. No production behavior beyond the persisted-parent check changed.
+- Exact-head Source CI, offline verification, fast feedback and CPU profile are being refreshed; no pass is claimed for this latest test/source head.
+- No live D1, Worker/Workflow, AI inference, namespace/binding, deployment or Moltbook activity. Thread manifests remain rejected pending exact seed import and atomic claim/result handling.
+
+---
+
 ## 2027-01-01T00:21:00Z UTC — reservation owner fixtures now match persisted contract
 
 - Re-read the exact current state-machine owner checks, D1-shaped reservation key format, job/intent persistence APIs and the modified offline test file at PR head cf479de81bda22d1a2fbcd2782eb2644c286888e.
