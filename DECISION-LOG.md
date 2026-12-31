@@ -2412,3 +2412,17 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Recommended owner action: refresh GitHub Actions `CLOUDFLARE_API_TOKEN` with a token retaining all current deployment/D1/Worker/Workflow permissions plus account-wide `Account Analytics: Read`. Never paste the token into chat.
 - PR #1493's separate-token workflow change was closed unmerged because the protected release workflow requires separate owner review. No bypass or credential modification was made.
 - After the owner confirms the secret update, use a new owner-merged release marker and the normal controlled release. Keep all existing deployment gates intact.
+
+
+## 2026-12-31T10:03:10.271Z UTC — decision: bounded stale-snapshot fallback and truthful status-only heartbeat
+
+- **Authority:** owner-approved continuation in the current Rusty engineering session. Recorded at 2026-12-31T10:03:10.271Z UTC.
+- **Observed source state:** production release branch `rusty-production-release-20261211` is still at exact base `84e9c9de8041a45dc81d41e65ebcdeef0fb1793f`; GitHub open-PR inventory is zero. Production source remains the 09:31 UTC controlled release. No code or production state changed in this decision record.
+- **Account-use assumption:** the owner is the only person with access to the Cloudflare account. Do not invent a separate allowance for other account users. The D1 Insights reconciler must nevertheless continue counting every D1 database in the account; `otherDbRowsRead/otherDbRowsWritten` are other-database totals, not a count of other people.
+- **Candidate design:** use the newest persisted snapshot as a fallback only when its structure, counters, reporting window and monotonicity are valid, and its retrieval age is no more than 90 minutes. Never label it provider-verified when the provider supplies no completeness watermark. Recalculate a conservative tail over the complete gap from the Insights window end to the evaluation time, using the existing max-of-baseline/current-day rate and x2 multiplier.
+- **Admission:** retain all account-wide measured database usage, primary/local metering, other-database usage, pending/unknown reservations, poller overhead, per-step caps, 75% working ceilings and the protected 25% Free reserve. Admit D1 work only when the complete reservation and minimum work/finalization/settlement reserves still fit. Missing, malformed, regressed, incomplete or over-90-minute snapshots remain non-admissible.
+- **No-safe-admission path:** emit a truthful Worker status-only record for the natural scheduled slot, with zero Workflow starts, zero D1 work beyond preflight, zero public writes and no claim that research or posting ran. Preserve the existing PostHog content-free single-send/no-retry limit; do not add another request.
+- **Scope:** one consolidated candidate from the exact current production release base; no migration, no production D1/KV writes, no synthetic heartbeat, no manual Workflow dispatch, no public Moltbook action, no Cron/binding/secret/model/limit/reserve change. Existing unrelated/orphan branches remain untouched.
+- **Validation:** exact-head offline regressions must cover fresh and stale boundary cases, dynamic tail growth, all-database accounting, monotonicity, fallback age expiry, budget exhaustion and status-only behaviour. Release only through the existing controlled workflow after every exact-head gate passes; natural heartbeat acceptance remains separate.
+
+---
