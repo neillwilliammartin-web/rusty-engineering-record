@@ -1,3 +1,9 @@
+## 2026-12-31T22:14:06.451Z UTC — correct recovery adapter test assertions to the actual DO status contract
+
+- Full Source CI on candidate `5c457eed9da024f60d7908e310b40a204aeb6e4a` reached **2,975 passed, 2 failed**. Both failures are in the new GET-only recovery adapter tests: they assert `getDayStatus().verified`, but the DO status contract exposes reserved and quarantined counts, not a verified counter. The adapter's returned result already reports `status: 'verified'` and the recovery list excludes terminal actions.
+- Decision: correct the two test assertions to use the adapter's verified result and the DO's actual persisted-state signals (no started action remains; quarantined count remains zero). Do not add a new status counter or change production logic merely to satisfy a test. Then rerun all five exact-head checks.
+- No live Moltbook read, AI inference, production Worker/resource, D1/DO/KV binding or deployment changed.
+
 ## 2026-12-31T22:11:47.786Z UTC — bind recovery proof to the exact rendered page source
 
 - Review of the new GET-only adapter found that it checks the rendered badge is found and green, and checks the exact comment ID, but does not yet validate the raw rendered page source label. The DO receives a high-level source mapped from the action kind; without checking the returned raw source, a mismatched rendered surface could be relabelled by the adapter.
