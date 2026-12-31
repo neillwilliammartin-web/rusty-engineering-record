@@ -3909,3 +3909,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Exact-head full offline suite reports three failures at the coordinator's prepared-action proof validation. The fresh preflight resolves its post ID as `job.payload.postId ?? job.sourceId`, while coordinator validation compared only `job.sourceId`. Some ordinary-comment fixtures carry the exact source ID in `payload.postId` (or use a thread ID as the source ID), so the coordinator rejected valid proof.
 - Decision: use the same canonical source-ID fallback in coordinator validation, and update coordinator-only heartbeat-runner fixtures to return a compact valid source proof. Keep exact-ID, positive-content-length and checked-time requirements; do not weaken source verification. The full replay must then verify the metered GET count.
 - No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T21:03:49Z UTC — remove an accidental source-proof field from the notification-reply fixture
+
+- Fast PR feedback confirms the two previously failing ordinary-comment coordinator tests now pass. It exposed one test-fixture mistake: the separate `fresh public-action preparation accepts a valid UTC date` test prepares a `notification-reply`, but a broad fixture edit added an irrelevant `sourcePostReadback` field referencing undefined `commentJob`. This causes a ReferenceError before the test can run.
+- Remove that accidental field from the notification-reply fixture only. The strict source-proof requirement remains limited to ordinary comments; notification replies must not acquire an ordinary-comment source-post read. Keep the ordinary-comment proof fixture and continuation fixture unchanged.
+- No runtime code, production resources or live public actions are changed.
