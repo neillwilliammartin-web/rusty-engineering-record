@@ -1,3 +1,10 @@
+## 2026-12-31T22:14:33.847Z UTC — correct GET-only recovery tests to assert durable terminal state
+
+- Re-read the recovery adapter, Durable Object result recorder and status contract. The adapter returns `status: 'verified'`; the durable day status intentionally exposes reserved and quarantined counts, not a verified counter.
+- Two recovery tests incorrectly assert `getDayStatus().verified === 1`. Correct them to assert the action is absent from the started-action recovery list and the quarantine count remains zero. Keep the adapter's explicit verified result assertion.
+- This is test-only: do not add a redundant status counter or alter the recovery authority. Then rerun exact-head checks.
+- No live Moltbook read, POST, AI inference, production Worker/resource, D1/DO/KV binding or deployment changed.
+
 ## 2026-12-31T22:14:06.451Z UTC — correct recovery adapter test assertions to the actual DO status contract
 
 - Full Source CI on candidate `5c457eed9da024f60d7908e310b40a204aeb6e4a` reached **2,975 passed, 2 failed**. Both failures are in the new GET-only recovery adapter tests: they assert `getDayStatus().verified`, but the DO status contract exposes reserved and quarantined counts, not a verified counter. The adapter's returned result already reports `status: 'verified'` and the recovery list excludes terminal actions.
