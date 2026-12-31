@@ -1,3 +1,12 @@
+## 2027-01-01T01:14:00Z UTC — after-change audit: fail closed for DO-backed follows
+
+- Source change commit: `eb3f1733a4f167fb9ae58bd1d7dc56ff0ab9114f`. Test commit: `c501f1412941f4ce832d7e89cd0793d472bac163`.
+- Broadened the shared community executor's guard from thread-participation only to every community action whenever the supplied store exposes `claimAction`. The D1-backed path remains unchanged because it does not expose that method. Added a follow-agent regression asserting the executor returns `safe-work-pending` with zero reservation, zero POST and zero GET until Activity-Control supports a complete atomic follow lifecycle.
+- This is an intentional fail-closed hold, not a claim that follow execution is implemented. Thread execution also remains blocked at the shared executor until the DO claim/result lifecycle is wired through it. Exact-head CI is pending.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, production resource, deployment or public activity.
+
+---
+
 ## 2026-12-31T23:50:47Z UTC — after-test audit: heartbeat start remains consumed
 
 - Extended the guarded release regression to seed two prior starts in the same heartbeat, claim the thread as the third, release only the daily slot after authoritative not-visible proof and preserved `not-sent` transport, then verify another same-heartbeat claim is rejected at the three-start limit.
