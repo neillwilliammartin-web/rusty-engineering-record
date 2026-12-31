@@ -3759,7 +3759,9 @@ test('strict AI writing reservations require durable scope and hold exact Workfl
   const scopedRequest = { ...request, reservationScopeId: 'r:heartbeat-15:comment:job-123' };
   const first = await writer.draft(scopedRequest);
   assert.equal(first.accepted, true, JSON.stringify(first));
-  await assert.rejects(() => writer.draft(scopedRequest), /ai-neuron-budget-reservation-denied/u);
+  const replay = await writer.draft(scopedRequest);
+  assert.equal(replay.accepted, false);
+  assert.equal(replay.reason, 'ai-reservation-replay-held');
   assert.equal(inferenceCalls, 1, 'an exact Workflow replay must not invoke the model again');
 
   const nextAttempt = await writer.draft({ ...scopedRequest, reservationScopeId: 'r:heartbeat-15:comment:job-123:retry-1' });
