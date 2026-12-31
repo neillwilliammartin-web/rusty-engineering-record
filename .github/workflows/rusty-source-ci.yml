@@ -88,6 +88,8 @@ jobs:
 
       - name: Run terminal-job migration and preflight regressions before any Cloudflare access
         run: node --test tests/migrations/d1-terminal-job-updated-index.test.js tests/scripts/verify-rusty-d1-terminal-index-migration-preflight.test.js tests/scripts/rusty-d1-terminal-index-migration-workflow.test.js
+      - name: Run post-apply terminal-index readback verifier regressions before any Cloudflare access
+        run: node --test tests/scripts/verify-rusty-d1-terminal-index-readback.test.js tests/scripts/rusty-d1-terminal-index-readback-workflow.test.js
 
       - name: Install locked dependencies
         if: hashFiles('package-lock.json') != ''
