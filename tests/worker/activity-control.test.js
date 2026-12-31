@@ -416,7 +416,7 @@ test('Durable Object AI adapter exposes the writer contract without a D1 fallbac
   assert.equal(await adapter.settleUsage(reservation.reservation.id, 18, { usageSource: 'measured' }), true);
   assert.equal(await adapter.getAiQuotaLock(dayUtc), null);
   assert.deepEqual(await adapter.listRecentPublicComments(10), []);
-  assert.throws(() => adapter.listRecentPublicComments(11), /public comment history limit/u);
+  await assert.rejects(() => adapter.listRecentPublicComments(11), /public comment history limit/u);
 });
 
 test('Durable Object AI adapter rejects incomplete RPC stubs instead of falling back', () => {
