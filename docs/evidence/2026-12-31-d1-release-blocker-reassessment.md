@@ -50,3 +50,20 @@ A second pass against candidate source head `63fc78d18e56f828eaadb211a6da621a51a
 - **Research paging:** joined-conversation and Profile B candidate pages have fixed page sizes, fixed upper boundaries and durable cursor checkpoints. These still depend on migration 0012 being applied before the Worker code is activated.
 
 These controls bound the listed query families; they do **not** constitute a universal per-query budget catalogue. Remaining proof must cover every reachable statement's maximum index entries examined, joins, rows changed and parameter expansion. In particular, simple output LIMITs on other job/research listing and stale-recovery paths are not accepted as a scan-cost proof without matching index/plan evidence. The per-query blocker remains open until every statement is classified and admitted against an explicit bound or denied before provider prepare.
+
+
+## Migration 0012 integrity check
+
+**Recorded:** 2026-12-31T12:00:00.000Z UTC
+
+- PR #1634 is merged to `main` as `4f408f9d0248446e25ec386ffdc1b3215f2ee626`. This is a repository merge only; no production D1 migration was run.
+- Independently recomputed SHA-256 over the exact `main` migration file `migrations/0012_research_scan_cursors_and_generations.sql`: `cc8a83628bfa5e26ff83d1f4dc58314dba7ef67045870973a06c3a6fc71c8599`. It matches the workflow's pinned expected digest exactly.
+- The workflow stages exactly one SQL file, checks out the pinned Wrangler toolchain, applies migration 0012 only, and verifies the migration ledger entry, two paging tables, four generation triggers and both ordering indexes.
+- The workflow remains manual-only. Its approval phrase is an extra technical guard and is not owner approval in chat. No dispatch, token use or live D1 query was performed.
+
+## Remaining query-cost work
+
+- Source review confirms the catalogue currently contains 70 heartbeat entries, 43 research entries, 11 community-budget entries and 4 governor entries. Binding validation and exact SQL admission happen before provider `prepare`, but entries do not yet all carry a uniform reviewed maximum rows-read/rows-written contract.
+- Some high-cost day-ledger aggregates are preceded by a 1,001-row sentinel check, and some bounded candidate windows already have explicit maxima. This is useful evidence but is not yet a complete catalogue-wide proof: every admitted statement and batch needs its own bound and evidence for scanned rows, not only returned rows.
+- Remaining work: add an explicit per-query cost declaration, tie each declaration to indexed candidate windows or unique-key bounds, enforce it before provider preparation/batch execution, and fail closed for any unclassified query. Queries without a defensible finite bound must use a bounded candidate window plus overflow refusal.
+- Account-wide Insights still has no documented completeness watermark or maximum reporting delay. Its data must remain explicitly estimated; no source evidence supports claiming it complete. Preserve the reserve and close new D1 work whenever conservative estimated headroom is insufficient.
