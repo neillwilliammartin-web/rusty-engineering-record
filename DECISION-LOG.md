@@ -1,3 +1,12 @@
+## 2027-01-01T00:55:00Z UTC — correct pending tombstone validation assertion
+
+- Re-read the updated seed test and validator contract at exact PR head ba544ee5d53ecc0f8b9cfa669c1c61fb6af27f9a.
+- Changed only the pending-tombstone test expectation from the generic invalid-record code to the specific `invalid-community-reservation-seed-settled-at` code emitted when `settledAt` is null. The pending record remains rejected before any database mutation; the settled-only seed rule and exact-once accounting are unchanged.
+- No source behavior change. Exact-head fast feedback, offline verification, CPU profile and Source CI still need to finish after this test commit.
+- No live D1, Worker/Workflow, AI inference, namespace/binding, deployment or Moltbook activity.
+
+---
+
 ## 2027-01-01T00:54:00Z UTC — align seeded tombstone rejection assertion with validator
 
 - Re-read `validateSeedCommunityReservations` and the failing exact-head test trace from fast feedback on code/test commit 6f419bd32081d305dc76a9f091493a18f7ba2d5b.
