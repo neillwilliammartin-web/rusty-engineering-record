@@ -1416,10 +1416,6 @@ function isConfirmedVisibleNotificationReply(notification, job, outcome, checked
     evidence.visible === true &&
     evidence.threadListed === true &&
     [
-      'anonymous-public-thread-comments',
-      'anonymous-public-thread-comments-retry',
-      'public-thread-comments',
-      'public-thread-comments-retry',
       'anonymous-public-thread-comments+rendered-public-post-page',
       'anonymous-public-thread-comments-retry+rendered-public-post-page',
       'public-thread-comments+rendered-public-post-page',
