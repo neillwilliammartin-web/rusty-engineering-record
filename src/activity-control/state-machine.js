@@ -301,6 +301,9 @@ export class RustyActivityControlStateMachine {
         if (existing.status !== 'prepared') throw new Error('action-already-claimed');
         return { status: 'already-prepared', actionId: action.actionId };
       }
+      const actionCount = Number(one(this.sql,
+        'SELECT COUNT(*) AS count FROM rusty_activity_actions WHERE day_utc=?', dayUtc)?.count ?? 0);
+      if (actionCount >= MAX_MANIFESTS) throw new Error('prepared-action-queue-full');
       this.sql.exec(
         "INSERT INTO rusty_activity_actions(action_id,day_utc,profile,kind,target_id,content_hash,expires_at,payload_json,status) VALUES(?,?,?,?,?,?,?,?,'prepared')",
         action.actionId, action.dayUtc, action.profile, action.kind, action.targetId,
