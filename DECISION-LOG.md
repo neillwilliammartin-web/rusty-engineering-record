@@ -2215,3 +2215,16 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Migration 0013 remains unapplied and undispatched; fresh explicit approval and a successful live preflight remain mandatory.
 - Documentation checkpoint head `99ac2f1d68fd46489de439727ca735659e6c4f56` passed all six required workflows: source CI 52895171403 (2,832 passed, 0 failed), fast feedback 52895171343 (2,832 passed, 0 failed), offline CPU profile 52895171290, Cron watchdog 52895171311, first-pass writing 52895171346 and offline verification 52895171288.
 - PR #1611 remains draft/open/unmerged/undeployed. Its merge triggers controlled Worker deployment; migration 0013 and fresh Worker deployment approval remain separate gates. No production operation or public Moltbook action occurred.
+
+
+## 2026-12-31T03:59:57Z UTC — align D1 governor freshness with poller cadence
+
+**Decision:** Increase the candidate D1 account snapshot maximum age from 25 to 35 minutes, without changing the poller schedule or adding Cloudflare requests.
+
+**Reason:** The account-wide poller is scheduled every 30 minutes, while the governor's old 25-minute age limit created an avoidable hold window during normal operation. The Insights window already ends five minutes before retrieval, so the 35-minute query-window age limit permits a 30-minute retrieval interval.
+
+**Safety effect:** The estimator automatically increases its tail horizon from 30 to 40 minutes. The x2 multiplier, daily working ceilings, 25% provider reserve and fail-closed stale/regression checks remain unchanged. This is more conservative estimation, not a reduction of the reserve.
+
+**Validation:** Added exact boundary tests (35 minutes accepted; 35 minutes + 1 ms rejected) and a 40-minute estimate-horizon assertion. Do not treat this change as validated until exact-head CI completes successfully.
+
+**Production:** No live Cloudflare request, D1 query/migration, Worker deployment, Workflow dispatch, heartbeat or public Moltbook action was performed. Current usage snapshot remains stale; wait for the next natural poller run.
