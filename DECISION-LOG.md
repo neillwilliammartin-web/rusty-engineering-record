@@ -2404,3 +2404,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Added `tests/release/fast-feedback-concurrency.test.js`. It asserts the fast-feedback concurrency key contains both PR number and exact head SHA, and that duplicate runs on the same SHA retain `cancel-in-progress: true`.
 - The test uses the existing Node `node:test` suite and only reads the workflow file. It makes no network calls and has no Worker, D1, Durable Object, AI or Moltbook side effects.
 - The test file is under `tests/**`, so the candidate's standard test and release-gate workflows should re-run on the new exact head. No production runtime/configuration or Cloudflare resource changed.
+
+
+## 2026-12-31T14:08:53.269Z UTC — status-report pool regression diagnosis (pre-test correction)
+
+- Read the exact-head fast-feedback failure logs and re-read `src/persistence/d1-daily-governor.js`, `tests/persistence/d1-daily-governor.test.js`, and the 14:03:44 UTC correction in `docs/evidence/2026-12-31-heartbeat-snapshot-independence.md`.
+- Confirmed the source now deliberately reserves both the per-slot report-operation worst case (25 reads / 11 writes) and the stale-slot preflight ceiling (200 reads / 12 writes): 225 reads / 23 writes per slot, 10,800 reads / 1,104 writes across 48 slots. This is a conservative preflight-inclusive pool, not a runtime overrun.
+- The three failing tests still asserted the superseded 1,200/528 daily pool and 25/11 total slot values. The second test also expected the old admission amount; its intended behaviour is still that the funded report pool is persisted even when the full heartbeat reservation cannot be admitted.
+- **Decision:** retain the newer 10,800/1,104 reserve and update only the stale test expectations. Do not reduce the pool or alter the provider reserve to silence the tests.
+- No production source/configuration, D1/KV data, Cloudflare resource, deployment, public action, Cron, secret, model or budget changed before this test-only patch.
