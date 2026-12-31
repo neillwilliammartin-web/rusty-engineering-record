@@ -1,3 +1,9 @@
+## 2026-12-31T22:38:00Z UTC — qualify 28-step replay as public-write coverage, not full AI workload
+
+- Re-read the exact 48-slot test source after publishing the 28-step/1,068-step diagnostic. The 35 ordinary-comment jobs are seeded with prewritten payload text; only 15 notification replies use the AI draft path, alongside scheduled-post drafts, bounded post repairs and critics. The test does not run 50 AI first drafts plus up to 50 comment repairs, nor the full 189-invocation verification/research/critique envelope.
+- Correction: the 28-step maximum is evidence for the tested public-action schedule and its current read/write/notification/post work, not evidence that the complete AI workload fits the three-shard 44-step cap. The 1,068 daily count is likewise a partial workload measurement. Keep the 44/2,250 figures as planning ceilings only.
+- Decision: update the architecture note and future workload tests to distinguish prewritten ordinary comments from AI-generated drafts. The next proof must include the full AI invocation plan and its bounded repairs plus research/discovery, thread/community reservation, verification, failures, handoffs and rollover. No production source, AI inference, public action or resource was changed.
+
 ## 2026-12-31T22:38:00Z UTC — keep one Workflow per heartbeat pending worst-case comparison
 
 - The full 48-slot offline replay measures the existing one-Workflow-per-heartbeat model at 28 maximum steps in one heartbeat and 1,068 daily steps including one extra per-slot overhead, while completing 50 comments/replies and five posts. This is well below the 44-step heartbeat and 2,250-step daily working ceilings for the tested scenario.
