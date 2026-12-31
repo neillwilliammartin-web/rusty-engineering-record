@@ -1,6 +1,7 @@
 # D1 stale-snapshot heartbeat continuity investigation
 
-**Audit time:** 2026-12-31T10:04:52Z
+**Initial audit time:** 2026-12-31T10:04:52Z
+**Latest audit update:** 2026-12-31T10:11:44Z
 **Candidate branch:** `fix/d1-stale-snapshot-heartbeat-continuity`
 **Base:** `rusty-production-release-20261211` at `84e9c9de8041a45dc81d41e65ebcdeef0fb1793f`
 **Production changes:** None. No heartbeat, Workflow, D1 data, KV, or public Moltbook actions were invoked.
@@ -47,6 +48,22 @@ Rusty is the only person with access, but the Cloudflare D1 allowance is account
 6. If evidence cannot bound account-wide usage during the stale interval, or the snapshot exceeds an explicitly tested maximum fallback age, hold D1-dependent work. Do not create an allowance by assuming other databases are idle.
 7. Preserve the 25% Free-plan reserve and all current per-query, per-step, per-heartbeat, daily and public-action limits. A safe defer must retain resumable job/checkpoint state and must not mark unfinished work complete.
 
+
+## Candidate implementation checkpoint — 2026-12-31T10:11:44Z
+
+Candidate-only changes are committed; production remains unchanged.
+
+- Source commit `81e18fd45ce84a3eb0d02680274b4e36a691c358`: adds a strict 95-minute stale-snapshot fallback ceiling (two 30-minute poller intervals plus the existing 35-minute freshness window). Normal 35-minute validation remains unchanged.
+- The fallback recomputes the tail from the actual reporting-window end to the current decision time, retaining at least the existing 40-minute tail and the established maximum-of-baseline/current-day rate with the 2x multiplier. It recalculates from measured counters rather than stacking a second tail on the persisted estimate.
+- Both preflight reservation and the Workflow's later account-snapshot refresh use the same bounded fallback. Missing, malformed, regressed, future-dated, inconsistent and over-age snapshots still fail closed.
+- The reservation now requires the full 200,000-read / 18,440-write heartbeat burst. It no longer admits a partial reservation merely because a smaller minimum-work amount remains. Unused reservation is still released by normal settlement.
+- Reservation evidence now carries snapshot mode, snapshot age, reporting-window age and estimated tail rows.
+- Test commits `113c316d10e869c11a3ae662b1957bcc817fb806` and `a29f20a8bf038ba3f2b05993396067805f06713c` add coverage for full-gap estimation, the 95-minute boundary, refusal of partial reservations and the Workflow snapshot-refresh path.
+- These tests have been added but have **not yet been run**. Exact-head CI is required before this candidate can be considered validated.
+- Existing preflight behavior remains: if admission is unsafe, the scheduled handler returns without launching the D1-dependent Workflow and records zero work/public writes. A separately labelled status-only reporting enhancement remains to be reviewed; no research/public success may be claimed for a deferred heartbeat.
+
+The full reservation is intentionally conservative. It can defer a heartbeat even where a smaller specific task might fit; this avoids starting a job without enough budget for its complete worst-case heartbeat path. A future path-specific planner may reduce that conservatism only when every reachable query and repeat count has a reviewed upper bound.
+
 ## Required design
 
 1. Read the newest persisted snapshot without discarding it solely because it is older than the normal freshness window.
@@ -62,4 +79,4 @@ Rusty is the only person with access, but the Cloudflare D1 allowance is account
 - Do not weaken the stale/regression/integrity checks, CAS reservation model, in-flight protection, quota ceilings, or public-action limits.
 - No synthetic/manual heartbeat, manual Workflow dispatch, production restart/pause, D1/KV writes, migrations, or public action replay.
 - £0 budget; Cloudflare Free only; Gemma 4 26B remains unchanged.
-- This audit entry records investigation and design intent only. No implementation or tests are claimed.
+- This audit records investigation and candidate-only implementation. Tests remain pending exact-head CI; no production deployment or runtime action is claimed.
