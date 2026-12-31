@@ -371,7 +371,7 @@ test('three-shard Workflow planner rejects a heartbeat above the hard 40-step ce
 });
 
 test('three-shard Workflow planner rejects a shard or daily envelope above its hard limit', () => {
-  const counts = Array(48).fill(40);
+  const counts = Array(48).fill(44);
   assert.equal(calculateDailyWorkflowStepEnvelope({ heartbeatSteps: counts }).withinAllLimits, true);
   assert.equal(calculateDailyWorkflowStepEnvelope({
     heartbeatSteps: counts,
