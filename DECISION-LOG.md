@@ -1,3 +1,13 @@
+## 2027-01-01T00:11:00Z UTC — add follow seed fail-closed regression coverage
+
+- Re-read the Activity-Control seed validator, SQLite additive `follow_seeded` migration, idempotent seed comparison, follow budget snapshot, D1 community budget snapshot, test seed helper and the architecture's exact reservation/seed accounting contract at PR head 606e9105fc0e102dd6c77a695edc80671cc651d8.
+- The implementation now requires a verified integer `followCommitted` count (0–3), persists it, compares it on repeated seed, and adds it to locally pending/uncertain/settled follow reservations. Existing regression covers two already-used follows plus one final reservation.
+- Test gap: the helper defaults `followCommitted` to zero, so existing tests do not prove a missing/malformed imported count fails closed or that a reused fingerprint cannot silently change the count.
+- Decision: add focused offline regressions for missing/out-of-range follow totals and idempotent seed content mismatch. Keep production verifier closed; this is not an activation of follow or thread public actions.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, production resource or deployment.
+
+---
+
 ## 2027-01-01T00:09:00Z UTC — bind community reservations to their saved job and intent
 
 - Re-read the exact D1 thread/community reservation contract, current SQLite reservation schema and `reserveCommunityAction`, `saveJob`, `saveIntent`/public-action intent storage, shared community executor, and focused reservation tests at exact PR head abf1dd7f212443101db2243e8c40ceeb831169f7.
