@@ -284,14 +284,20 @@ export function planNotificationPostQueueWorkUnit({
   // Home activity is a priority forward-scan lane, not a retry lane. Only
   // choose home posts still after the durable scan cursor; otherwise a
   // persistent home snapshot would reselect its first post on every wake.
-  const retryPrioritySet = new Set([...retryIds, ...notificationIds]);
   const currentPagePostIdSet = new Set(currentPagePostIds
     .filter(id => typeof id === 'string' && id.trim())
     .map(id => id.trim()));
+  // Saved notifications belonging to the inbox page currently being drained
+  // are forward-scan work, not retries. Putting them in the retry lane causes
+  // the first page post to be selected ahead of the durable cursor on every
+  // wake, so later page posts can never be reached. Only saved notifications
+  // outside the current page belong in this independent retry lane.
+  const retryNotificationIds = notificationIds.filter(id => !currentPagePostIdSet.has(id));
+  const retryPrioritySet = new Set([...retryIds, ...retryNotificationIds]);
   const retryPostIds = [...new Set([
     ...homeIds.filter(id => afterCursor.includes(id)),
     ...retryIds,
-    ...notificationIds
+    ...retryNotificationIds
   ])]
     .filter(id => orderedPostIds.includes(id))
     .slice(0, limit > 2 ? Math.floor(limit / 3) : 1);
