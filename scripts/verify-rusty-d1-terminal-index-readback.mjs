@@ -18,7 +18,7 @@ function queryRows(payload, label) {
 
 function normalizeSql(value) {
   return typeof value === 'string'
-    ? value.replace(/\\s+/gu, ' ').trim().replace(/;$/u, '').toLowerCase()
+    ? value.replace(/\s+/gu, ' ').trim().replace(/;$/u, '').toLowerCase()
     : '';
 }
 
