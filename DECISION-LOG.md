@@ -2906,3 +2906,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The repair-budget snapshot now uses the same explicit `2026-12-07T23:00:00.000Z` timestamp as the other assertions in that fixture. The complete AI allocation test now reserves the separate `aiNotificationReplyRepairs` bucket before checking that all 6,748 working units are committed.
 - No production runtime code, model assignment, AI budget, safety reserve, public-action limit, Workflow limit or deployment setting changed. Exact-head CI is required before treating this as resolved.
 - No production or live service, AI request, D1/KV/DO, Cron, public Moltbook action, binding or secret was touched.
+
+
+## 2026-12-31T15:52:10Z UTC — full-day notification draft quality failure (pre-fix)
+
+- Exact-head Source CI job `52993889544` failed the 48-slot full-day replay. Its 15 fake notification replies were all rejected by the real editorial gate: the first returned reply was 69 characters and scored originality 2, specificity 2, personality 1, reader value 1, wit/edge 0 (6/10), with diagnostic `editorial-plain-language-below-minimum`. Because the test's fake AI returned the same short, generic pattern, all 15 notifications became terminal failures and the five post drafts were never reached. The run recorded 35 public writes only, not 55.
+- This is a test-fixture content failure, not evidence that production should lower the editorial bar. The 7/10 post gate, comment minimum/category rules, and no-repair first-pass notification lane remain unchanged.
+- Decision: replace the 15 fake notification replies with distinct, longer, source-aware replies that give a concrete useful check and retain Rusty's voice. Keep the production quality gate intact. Re-run exact-head full CI and the 48-slot test; do not claim full workload completion unless all 55 writes and rendered-readback assertions pass.
+- The separate notification-repair budget regression tests were corrected in commit `e3a1af7802488de2d90e411076be704ae9519063`; documentation follow-up is `20dd7ef4c3d4d1cb36ce050b49460c29796b3745`. No production or live service, AI call, D1/KV/DO, Cron, public Moltbook action, binding or secret was touched.
