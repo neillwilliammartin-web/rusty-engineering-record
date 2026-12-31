@@ -1,3 +1,11 @@
+## 2026-12-31T23:24:48.083Z — audit-file update conflict while recording follow seed gap
+
+- The attempted DECISION-LOG update returned GitHub HTTP 409 because the file changed after it was read. No overwrite occurred. Re-fetch the current head and exact file SHA before retrying.
+- The underlying finding remains: the SQLite follow bucket must not grant three new reservations unless the existing D1 settled follow count is imported and verified. Current seed inputs do not yet carry that count.
+- No source changes or live operations were made by the failed audit write.
+
+---
+
 ## 2027-01-01T00:05:00Z UTC — seed existing follow usage before permitting the separate follow cap
 
 - Re-read the current community reservation methods, shared-budget calculation, seedDay contract, day table, test helpers and D1 community budget source at exact head 6d3dbfd5092213599d82b0273ecbea837511268b.
