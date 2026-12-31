@@ -3354,3 +3354,9 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 
 - Corrected over-escaped regex literals in the new Workflow error diagnostic helper before validation. Unit fixture now includes an actual newline, bearer-like value and URL and asserts redaction.
 - Current diagnostic branch head before this correction: `4873ee0eaaa0c2f71d115162fc86ec29570d872f`; exact-head CI must validate the corrected commit.
+
+
+## 2026-12-31T04:33Z UTC — diagnostic redaction final correction
+
+- Corrected over-escaped credential-label regex in the Workflow error diagnostic helper and added assertions for short labelled secrets. Existing release-gate failure phrase preserved; unknown instance still fails closed with exact ID.
+- Current diagnostic branch head before correction: `4f97a00d2b71b363ec7367efbab669f8fff2b01e`. Exact-head CI must pass before merge or retrying the controlled release.

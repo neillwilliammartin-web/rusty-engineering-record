@@ -27,3 +27,9 @@ Repository-only change. No Worker upload, staging, promotion, Cloudflare direct 
 - Corrected control-character, bearer-like, URL, long-token and whitespace handling to use actual JavaScript regular expressions.
 - Strengthened the unit fixture to include a real newline and asserts that bearer-like content and URL are removed.
 - No release gate or production behavior changed. Exact-head tests remain required.
+
+## 2026-12-31T04:33Z UTC — credential-label redaction correction
+
+- Corrected the over-escaped credential-label regex so it recognises actual word boundaries and whitespace.
+- Added assertions that short `api_key=` and `token=` values are removed, in addition to bearer-like values and URLs.
+- The release gate's established failure phrase and exact unknown heartbeat ID assertion are preserved. No allowlist or release admission condition changed.

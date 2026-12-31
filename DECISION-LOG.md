@@ -2243,3 +2243,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 - Source review found over-escaped regular-expression literals in the first diagnostic helper commit. Corrected them before CI/release validation and strengthened tests with an actual newline, bearer-like token and URL.
 - No production or external action; fail-closed Workflow error handling and exact historical allowlist remain unchanged. Pre-change audit: `docs/evidence/2026-12-31-workflow-diagnostic-sanitisation-prechange.md`; correction recorded in the diagnostic post-change audit.
+
+
+## 2026-12-31T04:33Z UTC — final diagnostic redaction correction
+
+- Final source review found the credential-label redaction regex was over-escaped. Corrected it and added direct assertions for short `api_key=` and `token=` values.
+- Kept the existing release-gate phrase and exact unknown heartbeat ID assertion. No historical exception, quota/reserve change or production action.
+- Pre-change audit: `docs/evidence/2026-12-31-workflow-diagnostic-redaction-prechange.md`; post-change details appended to the Workflow diagnostic audit.

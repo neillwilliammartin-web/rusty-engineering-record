@@ -21,6 +21,7 @@ test('summarises the exact unknown Workflow heartbeat and bounded error detail',
   assert.equal(summary.scheduledAt, '2026-12-31T04:15:00.000Z');
   assert.equal(summary.workProfile, 'b');
   assert.equal(summary.errorName, 'TypeError');
+  assert.doesNotMatch(summary.errorMessage, /short-secret|short-token/);
   assert.doesNotMatch(summary.errorMessage, /abcdefghijklmnopqrstuvwxyz/);
   assert.doesNotMatch(summary.errorMessage, /https:\/\/example\.test/);
   assert.ok(summary.errorMessage.length <= 240);
