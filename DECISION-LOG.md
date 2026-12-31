@@ -1,3 +1,10 @@
+## 2026-12-31T22:15:57.118Z UTC — add deterministic daily Durable Object routing for GET-only recovery
+
+- The GET-only recovery adapter currently accepts a control RPC object, but no Worker-side helper resolves the per-UTC-day Durable Object name documented by the architecture. This leaves the adapter disconnected from the actual daily control object.
+- Decision: add a narrow Worker-side factory that validates the UTC day, resolves exactly `rusty-public-activity-v1:<dayUtc>` through the supplied namespace, and passes that day's stub to the existing bounded recovery adapter. It must expose only `recoverStartedActions`; it must not seed budgets, claim new actions, submit public writes or access D1.
+- Add a fake-namespace regression proving deterministic daily object selection and that recovery uses only the stub's started-action list/result RPCs plus rendered `readPublic`.
+- Keep production namespace binding absent and budget grant closed. No live Worker, D1/DO/KV resource, AI inference, Moltbook activity or deployment changed.
+
 ## 2026-12-31T22:15:23.741Z UTC — make GET-only recovery's no-POST guarantee explicit in regression coverage
 
 - The previous Source CI run on `5c457eed9da024f60d7908e310b40a204aeb6e4a` failed two recovery tests because they read a nonexistent `getDayStatus().verified` field. The current branch test source now asserts the actual durable terminal state: zero quarantined actions and no remaining started action.
