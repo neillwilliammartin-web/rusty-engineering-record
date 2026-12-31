@@ -2501,3 +2501,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Reviewed commit `773b98c12839cf7e375050b45c328091ce0b4b12`, which spaces repeated same-profile actions by the state machine's 21-second minimum interval in the shared 50/day, five-post/day and three-per-heartbeat cap tests.
 - This corrects the test fixture, not the runtime policy: repeated claims for one profile at the same timestamp were invalid under the deliberately retained profile pacing guard. Each test now advances the synthetic offline timestamp by 21 seconds while still testing the intended shared cap.
 - The exact-head Source CI, fast feedback and offline CPU profile are running again; first-pass writing regression has passed. No production code, Cloudflare resource, namespace, D1/KV data, deployment, public activity, Cron, secret, model or budget changed in this test-only correction.
+
+
+## 2026-12-31T14:24:38.405Z UTC — activity-control seed validation failures (pre-fix)
+
+- Inspected the full Source CI failure log for exact candidate head `3042b2aee72360a2c4bdd7a271130610bc108c3b`. The new activity-control tests reported five failures, all before any state transition: direct seed callers omitted the optional `lastPublicActionAt` field, and `validDay` called `toISOString()` on an invalid Date, leaking a RangeError instead of the intended stable validation error.
+- Root causes: `undefined !== null` incorrectly treated an omitted optional timestamp as present; malformed calendar input can make `toISOString()` throw.
+- **Fix plan:** default omitted `lastPublicActionAt` to null and make calendar validation check finite parsing before ISO conversion. Keep the new shared cross-profile pacing and midnight carry-over behaviour unchanged. Add/retain regressions for omitted timestamp and malformed date.
+- No production deployment, Cloudflare resource, D1/KV write, public action, Cron, secret, model or budget changed. This candidate remains draft and unmerged.
