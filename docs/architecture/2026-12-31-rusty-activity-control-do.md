@@ -1,6 +1,6 @@
 ## Current source correction — 2026-12-31T23:37:00Z UTC
 
-The original method inventory below predates several offline SQLite/host-wrapper additions on this branch. At current PR head efd39c03b7be501a06e26fae573fe39188e31e49, the following capabilities are already present in both the SQLite state machine and the isolated Durable Object wrapper:
+The original method inventory below predates several offline SQLite/host-wrapper additions on this branch. At current PR head 913644f468af41c52b36de446970af6e3f161461, the following capabilities are already present in both the SQLite state machine and the isolated Durable Object wrapper:
 
 - Heartbeat lease state, acquire and completion.
 - Bounded job save/read/update, outstanding-job listing and due-job selection.
@@ -11,7 +11,7 @@ The original method inventory below predates several offline SQLite/host-wrapper
 
 The following remain material gaps; method absence was confirmed by scanning both current source files:
 
-1. **Public-action submission lifecycle:** no DO equivalents for savePublicActionPreparation, beginPublicActionSubmission, savePublicActionSubmissionReceipt, completePublicActionSubmissionReadback, getPublicActionSubmission or listPendingPublicActionSubmissions. The existing manifest claim/result state machine is not yet a drop-in replacement for the D1 submission/receipt/readback lifecycle.
+1. **Public-action submission lifecycle and request reservations:** no DO equivalents for savePublicActionPreparation, beginPublicActionSubmission, savePublicActionSubmissionReceipt, completePublicActionSubmissionReadback, getPublicActionSubmission or listPendingPublicActionSubmissions. The existing manifest claim/result state machine is not yet a drop-in replacement for the D1 submission/receipt/readback lifecycle. The D1 resource ledger also reserves ordinaryComments, notificationReplies and their shared commentReplyAttempts parent; the DO reserveUsage method is Neuron-only and does not replace these public-action reservations. The DO seed currently imports only aggregate comment/reply and post totals, not the lane-level pending/settled reservation chain. These must be ported together before comment/reply submission is enabled.
 2. **Notification seed and integration:** seedDay does not import the current D1 notification cursors, page inventories, notifications, linked jobs, or unresolved action state. The notification synchronizer is not wired to the DO.
 3. **Discovery:** no D1-independent discovery schedule/cursor, bounded candidate queue, joined-conversation cursor or candidate-state lifecycle. Research-record CRUD alone is not discovery.
 4. **Workflow/reporting:** no heartbeat event/report persistence or complete budget-snapshot RPC. The current Workflow entrypoint still builds the D1 runtime during initialization.
