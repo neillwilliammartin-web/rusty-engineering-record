@@ -366,15 +366,9 @@ export function createD1HeartbeatRuntime({
         }) }
       : null
   );
-  const discussionSourceReader = researchSources &&
-      (typeof researchSources.getFullPost === 'function' || typeof researchSources.readSourcePost === 'function')
-    ? researchSources
-    : typeof platform.getFullPost === 'function' || typeof platform.readSourcePost === 'function'
-      ? platform : null;
   const ports = {
     clock,
     platform,
-    ...(discussionSourceReader ? { discussionSourceReader } : {}),
     storage: repository,
     ideaRepository: repository,
     ...(communityActions ? { communityActions } : {}),
