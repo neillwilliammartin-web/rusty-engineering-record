@@ -1011,7 +1011,7 @@ test('pending community reservations consume the shared cap before another comme
   });
   const owner = saveCommunityReservationOwner(control, {
     jobId: 'pending-thread', idempotencyKey: 'pending-thread',
-    now: '2026-12-31T14:30:00.000Z'
+    now: '2026-12-31T23:45:00.000Z'
   });
   const key = owner.reservationKey;
   const reserved = control.reserveCommunityAction({
@@ -1025,11 +1025,11 @@ test('pending community reservations consume the shared cap before another comme
   assert.equal(control.getDayStatus().commentReplyRemaining, 0);
   assert.throws(() => claim(
     control, 'comment-after-community-reservation', 'a', 'heartbeat-pending-community',
-    '2026-12-31T14:30:00.000Z'
+    '2026-12-31T23:45:00.000Z'
   ), /daily-comment-reply-cap-reached/u);
 
   control.releaseCommunityAction(key, {
-    now: '2026-12-31T14:30:01.000Z',
+    now: '2026-12-31T23:45:01.000Z',
     verifiedNotVisible: true,
     transportOutcome: 'not-sent'
   });
@@ -1037,7 +1037,7 @@ test('pending community reservations consume the shared cap before another comme
   assert.equal(control.getDayStatus().commentReplyRemaining, 1);
   assert.equal(claim(
     control, 'comment-after-community-reservation', 'a', 'heartbeat-after-release',
-    '2026-12-31T14:30:02.000Z'
+    '2026-12-31T23:45:22.000Z'
   ).status, 'started');
 });
 
