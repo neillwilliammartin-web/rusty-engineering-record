@@ -352,38 +352,38 @@ test('read-only day status exposes seeded and committed totals but never action 
 });
 
 
-test('two-shard daily Workflow worst-case stays inside Free limits with the 25% reserve', () => {
+test('three-shard daily Workflow worst-case stays inside Free limits with the 25% reserve', () => {
   const plan = calculateDailyWorkflowStepEnvelope();
-  assert.equal(plan.totalSteps, 1_974);
+  assert.equal(plan.totalSteps, 2_172);
   assert.equal(plan.dailyWorkingLimit, 2_250);
-  assert.equal(plan.dailyHeadroom, 276);
-  assert.deepEqual(plan.shards.map((shard) => shard.totalSteps), [987, 987]);
-  assert.deepEqual(plan.shards.map((shard) => shard.headroom), [37, 37]);
+  assert.equal(plan.dailyHeadroom, 78);
+  assert.deepEqual(plan.shards.map((shard) => shard.totalSteps), [724, 724, 724]);
+  assert.deepEqual(plan.shards.map((shard) => shard.headroom), [300, 300, 300]);
   assert.equal(plan.withinAllLimits, true);
   assert.equal(DAILY_WORKFLOW_STEP_LIMITS.freeDailySteps - plan.dailyWorkingLimit, 750);
 });
 
-test('two-shard Workflow planner rejects a heartbeat above the hard 40-step ceiling', () => {
+test('three-shard Workflow planner rejects a heartbeat above the hard 40-step ceiling', () => {
   const counts = Array(48).fill(39);
-  counts[17] = 41;
+  counts[17] = 45;
   assert.throws(() => calculateDailyWorkflowStepEnvelope({ heartbeatSteps: counts }),
     /heartbeat-step-cap-exceeded/u);
 });
 
-test('two-shard Workflow planner rejects a shard or daily envelope above its hard limit', () => {
+test('three-shard Workflow planner rejects a shard or daily envelope above its hard limit', () => {
   const counts = Array(48).fill(40);
   assert.equal(calculateDailyWorkflowStepEnvelope({ heartbeatSteps: counts }).withinAllLimits, true);
   assert.equal(calculateDailyWorkflowStepEnvelope({
     heartbeatSteps: counts,
-    overheadStepsPerShard: 50,
+    overheadStepsPerShard: 305,
   }).withinAllLimits, false);
   assert.equal(calculateDailyWorkflowStepEnvelope({
     heartbeatSteps: counts,
-    instanceLimit: 986,
+    instanceLimit: 723,
   }).withinInstanceLimits, false);
 });
 
-test('two-shard Workflow planner cannot raise the Free-plan daily or per-instance ceiling', () => {
+test('three-shard Workflow planner cannot raise the Free-plan daily or per-instance ceiling', () => {
   assert.throws(() => calculateDailyWorkflowStepEnvelope({ dailyWorkingLimit: 2_251 }),
     /daily-working-limit-exceeds-free-reserve/u);
   assert.throws(() => calculateDailyWorkflowStepEnvelope({ instanceLimit: 1_025 }),
