@@ -3179,6 +3179,7 @@ export async function runHeartbeat(input, ports) {
         if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
         generated = await ports.writing.draftPost({
           purpose: 'scheduled-post',
+          reservationScopeId: `r:${input.heartbeatId ?? input.scopeId ?? 'unscoped'}:post:${job.id}:draft-${Math.max(0, Math.trunc(Number(job.payload?.postDraftAttemptCount ?? 0) || 0))}`,
           // The live scheduled-post lane has already hit finish_reason=length
           // at both 192 and 320 tokens. Use the budgeted 512-token ceiling on
           // the first pass as well as the one bounded technical retry; this is
