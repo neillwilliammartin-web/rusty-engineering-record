@@ -238,16 +238,30 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
         item.deliveredAt ??= clock.now();
         item.receivedAt ??= clock.now();
       }
+      // The Workflow may lower its requested page size to preserve room for
+      // the remaining durable steps. Honour that exact limit and return a
+      // stable offset cursor rather than an oversized current-inbox snapshot.
+      const requestedLimit = Number(target.searchParams.get('limit'));
+      assert.ok(Number.isInteger(requestedLimit) && requestedLimit > 0,
+        'notification GET must carry a positive bounded page limit');
+      const offset = cursor === null ? 0 : Number(cursor);
+      assert.ok(Number.isSafeInteger(offset) && offset >= 0 && offset <= available.length,
+        'notification cursor must be a valid available-page offset');
+      const pageItems = available.slice(offset, offset + requestedLimit);
+      const hasMore = offset + pageItems.length < available.length;
+      const nextCursor = hasMore ? String(offset + pageItems.length) : null;
       trace.result = 'current-inbox-page';
-      trace.notificationIds = available.map(item => item.id);
-      trace.hasMore = false;
-      trace.nextCursor = null;
+      trace.notificationIds = pageItems.map(item => item.id);
+      trace.hasMore = hasMore;
+      trace.nextCursor = nextCursor;
+      trace.requestedLimit = requestedLimit;
+      trace.offset = offset;
       return new Response(JSON.stringify({
         success: true,
         data: {
-          notifications: available.map(item => ({ ...item, created_at: item.receivedAt })),
-          next_cursor: null,
-          has_more: false
+          notifications: pageItems.map(item => ({ ...item, created_at: item.receivedAt })),
+          next_cursor: nextCursor,
+          has_more: hasMore
         }
       }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
