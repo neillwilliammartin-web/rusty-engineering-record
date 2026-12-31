@@ -875,7 +875,7 @@ function createHeartbeatDueJobQuerySqls() {
         LIMIT 1
       ) AS intent_id
     FROM candidate_jobs AS job
-  )`
+  )`;
       const readbackReasonPlaceholders = READBACK_RECOVERY_HELD_JOB_REASONS.map(() => '?').join(',');
       const eligibleSql = `${jobCandidateCte}
         SELECT job.payload_json,
