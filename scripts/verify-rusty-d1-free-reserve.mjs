@@ -1168,7 +1168,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     ],
     failedStepErrorName: 'D1DailyGovernorError',
     failedStepErrorMessage: 'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.',
-    resolution: 'Exact Cloudflare-read-back Workflow admission failure caused by d1StepClassForName rejecting the real three-part initialization step. The fail-closed D1 budget guard rejected the step before the initialization callback could acquire the heartbeat lease; the later lease-not-owned diagnostic was secondary. The exact classifier repair accepts only rusty-research:rusty-online-<17 digits>:initialize, leaving D1 limits and lease rules unchanged. This historical instance remains errored and conservatively charged at the 49-step reserve.'
+    resolution: 'Exact Cloudflare-read-back Workflow admission failure on Worker version d9035d8e-8cb4-4d2d-844d-a649979ecad5, deployed at 05:02:45Z before PR #1668 merged its exact three-part unsuffixed initialization classifier repair at 08:58:08Z. The application supplies the unsuffixed :initialize name; The Cloudflare persisted -1 suffix is a display/attempt suffix, not the classifier input. PR #1668 contains the runtime repair. This historical instance remains errored and conservatively charged at the 49-step reserve.'
   }),
   Object.freeze({
     id: 'rusty-online-20261231064500000',
@@ -1185,7 +1185,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     ],
     failedStepErrorName: 'D1DailyGovernorError',
     failedStepErrorMessage: 'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.',
-    resolution: 'Exact Cloudflare-read-back Workflow admission failure caused by d1StepClassForName rejecting the real three-part initialization step. The fail-closed D1 budget guard rejected the step before the initialization callback could acquire the heartbeat lease; the later lease-not-owned diagnostic was secondary. The exact classifier repair accepts only rusty-research:rusty-online-<17 digits>:initialize, leaving D1 limits and lease rules unchanged. This historical instance remains errored and conservatively charged at the 49-step reserve.'
+    resolution: 'Exact Cloudflare-read-back Workflow admission failure on Worker version d9035d8e-8cb4-4d2d-844d-a649979ecad5, deployed at 05:02:45Z before PR #1668 merged its exact three-part unsuffixed initialization classifier repair at 08:58:08Z. The application supplies the unsuffixed :initialize name; The Cloudflare persisted -1 suffix is a display/attempt suffix, not the classifier input. PR #1668 contains the runtime repair. This historical instance remains errored and conservatively charged at the 49-step reserve.'
   }),
   Object.freeze({
     id: 'rusty-online-20261231081500000',
@@ -1202,7 +1202,24 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     ],
     failedStepErrorName: 'D1DailyGovernorError',
     failedStepErrorMessage: 'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.',
-    resolution: 'Exact Cloudflare-read-back Workflow admission failure caused by d1StepClassForName rejecting the real three-part initialization step. The fail-closed D1 budget guard rejected the step before the initialization callback could acquire the heartbeat lease; the later lease-not-owned diagnostic was secondary. The exact classifier repair accepts only rusty-research:rusty-online-<17 digits>:initialize, leaving D1 limits and lease rules unchanged. This historical instance remains errored and conservatively charged at the 49-step reserve.'
+    resolution: 'Exact Cloudflare-read-back Workflow admission failure on Worker version d9035d8e-8cb4-4d2d-844d-a649979ecad5, deployed at 05:02:45Z before PR #1668 merged its exact three-part unsuffixed initialization classifier repair at 08:58:08Z. The application supplies the unsuffixed :initialize name; The Cloudflare persisted -1 suffix is a display/attempt suffix, not the classifier input. PR #1668 contains the runtime repair. This historical instance remains errored and conservatively charged at the 49-step reserve.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261231091500000',
+    versionId: 'da65d955-0d89-409b-89d5-fac30d2faa50',
+    scheduledAt: '2026-12-31T09:15:00.000Z',
+    workProfile: 'a',
+    startedAt: '2026-12-31T09:15:50.965Z',
+    endedAt: '2026-12-31T09:15:52.712Z',
+    errorName: 'Error',
+    errorMessage: 'D1DailyGovernorError: Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.',
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261231091500000:initialize-1'
+    ],
+    failedStepErrorName: 'D1DailyGovernorError',
+    failedStepErrorMessage: 'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.',
+    resolution: 'Exact Cloudflare-read-back Workflow admission failure on Worker version d9035d8e-8cb4-4d2d-844d-a649979ecad5, deployed at 05:02:45Z before PR #1668 merged its exact three-part unsuffixed initialization classifier repair at 08:58:08Z. The application supplies the unsuffixed :initialize name; The Cloudflare persisted -1 suffix is a display/attempt suffix, not the classifier input. PR #1668 contains the runtime repair. This historical instance remains errored and conservatively charged at the 49-step reserve.'
   })
 ]);
 
