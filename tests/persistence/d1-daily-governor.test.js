@@ -720,8 +720,18 @@ test('D1 governor gives public-action preparation its larger reviewed query-path
     stepClass: 'public-action-preparation'
   });
   assert.equal(decision.allowed, true, JSON.stringify(decision));
-  assert.ok(decision.projectedHeartbeatRowsRead <= D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsRead);
-  assert.ok(decision.projectedHeartbeatRowsWritten <= D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsWritten);
+  assert.ok(decision.projectedRowsRead <= decision.safeRowsRead);
+  assert.ok(decision.projectedRowsWritten <= decision.safeRowsWritten);
+  assert.ok(
+    usage.rowsRead + D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsRead +
+      D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead <=
+      D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsRead
+  );
+  assert.ok(
+    usage.rowsWritten + D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsWritten +
+      D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten <=
+      D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsWritten
+  );
 });
 
 test('D1 governor blocks a work unit before it can cross the protected account ceiling', () => {
