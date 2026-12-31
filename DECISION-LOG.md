@@ -1,3 +1,12 @@
+## 2027-01-01T01:02:00Z UTC — align pending seed test with early status validation
+
+- Re-read the current seed validator and exact pending-reservation test after the competing test-only edit at PR head b955529362498a3d31433eb725eaa6e727249b0c.
+- The source now deliberately rejects a non-settled row before timestamp decoding, using `invalid-community-reservation-seed-record`. The pending-row fixture also has `settledAt: null`, but its primary invalid condition is that pending reservations are not importable during seed. The test had been changed to expect the lower-level timestamp error, which no longer matches the source's intentional validation order.
+- Corrected that assertion back to the generic record rejection. The separate settled-record path continues to validate timestamp shape. No source behavior was changed by this test correction.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2026-12-31T23:47:12Z UTC — after-change audit: guarded thread reservation release
 
 - Confirmed on refreshed PR head 46dc551ce879c4f39f2b98b6aee73f42dd304f97 that the offline state-machine change and focused tests remain present (source blob 0c537bea7ce21b8da4318b537bc822a061dab792; test blob 350ec884d8e0b5681afb4434db058b70f8eb76cc).
