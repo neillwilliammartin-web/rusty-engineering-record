@@ -146,6 +146,9 @@ function validateSeedCommunityReservations(reservations, dayUtc, seededAtMs) {
   }
   const seen = new Set();
   const validated = reservations.map(item => {
+    if (!item || item.status !== 'settled' || item.settledAt == null || item.amount !== 1) {
+      throw new Error('invalid-community-reservation-seed-record');
+    }
     const request = validateCommunityActionReservation({
       idempotencyKey: item?.idempotencyKey,
       actionType: item?.actionType,
