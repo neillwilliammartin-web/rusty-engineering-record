@@ -1,3 +1,11 @@
+## 2026-12-31T23:15:00Z UTC — retain one exact-evidence recovery regression
+
+- Removed the superseded weaker completed-thread fixture after the stronger exact-evidence test was already present. Re-read the updated test file: one completed-thread recovery test remains, and it requires matching job/intent ID, idempotency key and kind, a matching active submission record, and a matching uncertain outcome for each of the three accepted transport states.
+- The retained negative cases cover absent submission, mismatched submission key, mismatched outcome action/key, verified and not-visible outcomes, and wrong intent kind.
+- This is test-only cleanup. No source logic, production resources, D1, AI inference, live Worker or public Moltbook activity changed. Exact-head CI is pending.
+
+---
+
 ## 2026-12-31T23:14:00Z UTC — remove superseded weak thread-recovery fixture
 
 - Re-read the hardened selector, current test file and prior audit entry at exact head 2e1acad504f0ceb2ebc558292c49352e99aef975.
