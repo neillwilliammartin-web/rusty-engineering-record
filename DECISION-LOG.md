@@ -2775,3 +2775,8 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 
 - Renamed the test to `44-step ceiling`, matching the actual `MAX_STEPS_PER_HEARTBEAT=44` and the assertion that 45 is rejected. No executable behaviour or budget values changed.
 - Exact-head Source CI, fast feedback, offline verification, CPU and writing checks must rerun.
+
+## 2026-12-31T15:01:55.434Z UTC — add exact natural-slot count regression (pre-change)
+
+- The latest Source CI job was cancelled before checkout after the test-title-only commit; GitHub refuses to rerun that cancelled run. To obtain a fresh exact-head Source CI run without a no-op commit, add a real regression proving the three-shard budget planner accepts exactly 48 natural slots and rejects 47/49-slot schedules.
+- This is a test-only guard for the 48 daily :15/:45 schedule; no runtime cap or production configuration changes.
