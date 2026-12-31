@@ -3442,3 +3442,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Re-read `runPublicActionPreparationStep`, the final heartbeat-completion step, and the two failing main Workflow tests. When the due-job selector returns no eligible job, the coordinator intentionally returns `status: 'no-due-public-action'` and `pendingHeartbeatCompletion: null`. The final completion step therefore correctly reports `not-pending`; it must not fabricate a second completion for a heartbeat that has no pending completion receipt.
 - The two tests still correctly assert no public writes, one assigned-profile check, the due-job selector calls, and a completed Workflow envelope. Only their stale assertion that the absent completion receipt should be `completed` will be changed to `not-pending`.
 - This does not change profile permissions or completion logic. The full 48-slot replay remains the gate for whether the 55-versus-48 profile-check problem is resolved. No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T20:32:49Z UTC — restore unrelated completion assertions affected by broad test edit
+
+- Exact-head CPU logs showed three unrelated Workflow tests now expecting `not-pending` even though their public-action paths correctly carry and complete a pending heartbeat receipt. The earlier test edit used a global replacement and unintentionally changed these three assertions while correcting the two idle no-due tests.
+- Decision: restore `completed` for the D1-hold and two Profile B continuation tests; retain `not-pending` only for the two idle no-due tests, whose direct profile check deliberately creates no heartbeat lease/completion receipt. No runtime completion logic changes are needed.
+- This is a test-only correction. No production or live Rusty resources/actions were touched.
