@@ -985,6 +985,128 @@ export class RustyActivityControlStateMachine {
       });
   }
 
+  savePublicActionIntent(intent, jobId, attemptNumber) {
+    this._assertNotificationStateDay();
+    if (!intent || typeof intent !== 'object' || Array.isArray(intent) ||
+        JSON.stringify(intent).length > 32_768 || containsSensitiveField(intent)) {
+      throw new Error('invalid-public-action-intent');
+    }
+    const id = requiredString(intent.id, 'public-action-intent-id', 200);
+    const key = requiredString(intent.idempotencyKey, 'public-action-intent-idempotency-key', 256);
+    const owner = requiredString(jobId, 'public-action-intent-job-id', 200);
+    if (!Number.isSafeInteger(attemptNumber) || attemptNumber < 1 || attemptNumber > 1000) {
+      throw new Error('invalid-public-action-intent-attempt-number');
+    }
+    return this.storage.transactionSync(() => {
+      if (!this._getNotificationState('job', owner)) {
+        throw new Error('public action intent job does not exist');
+      }
+      const existing = this._getNotificationState('action_intent', id);
+      if (existing) {
+        if (existing.jobId === owner && existing.attemptNumber === attemptNumber &&
+            JSON.stringify(existing.intent) === JSON.stringify(intent)) return structuredClone(existing);
+        throw new Error('public action intent ID conflict');
+      }
+      const duplicate = rows(this.sql,
+        "SELECT payload_json FROM rusty_activity_notification_records WHERE record_type='action_intent' AND json_extract(payload_json,'$.intent.idempotencyKey')=? LIMIT 1",
+        key)[0];
+      if (duplicate) {
+        let previous;
+        try { previous = JSON.parse(duplicate.payload_json); }
+        catch { throw new Error('public-action-intent-payload-corrupt'); }
+        if (previous.jobId === owner && previous.attemptNumber === attemptNumber &&
+            JSON.stringify(previous.intent) === JSON.stringify(intent)) return structuredClone(previous);
+        throw new Error('public action intent idempotency conflict');
+      }
+      const previousRows = rows(this.sql,
+        "SELECT payload_json FROM rusty_activity_notification_records WHERE record_type='action_intent' AND parent_id=? ORDER BY attempt_number DESC,created_at DESC,record_id DESC LIMIT 1001",
+        owner);
+      if (previousRows.length > 1000) throw new Error('public-action-intent-history-overflow');
+      for (const row of previousRows) {
+        let previous;
+        try { previous = JSON.parse(row.payload_json); }
+        catch { throw new Error('public-action-intent-payload-corrupt'); }
+        if (!previous?.intent) throw new Error('public-action-state-intent-missing');
+        if ((previous.intent.workProfile ?? null) !== (intent.workProfile ?? null)) {
+          throw new Error('public action intent profile ownership conflict');
+        }
+        if (previous.attemptNumber >= attemptNumber) {
+          throw new Error('public action intent attempt number conflict');
+        }
+        const outcome = this._getNotificationState('action_outcome', previous.intent.id);
+        if (outcome?.resolution?.state !== 'not-visible' || outcome.resolution.retryable !== true) {
+          throw new Error('previous public action outcome is unresolved or not retryable');
+        }
+      }
+      const at = new Date().toISOString();
+      const record = { intent: structuredClone(intent), jobId: owner, attemptNumber, savedAt: at };
+      this._putNotificationState('action_intent', id, record, {
+        state: 'saved', createdAt: at, parentId: owner, attemptNumber
+      });
+      return structuredClone(this._getNotificationState('action_intent', id));
+    });
+  }
+
+  getPublicActionIntent(actionId) {
+    this._assertNotificationStateDay();
+    const record = this._getNotificationState('action_intent',
+      requiredString(actionId, 'public-action-intent-id', 200));
+    return record?.intent ? structuredClone(record.intent) : null;
+  }
+
+  recordPublicOutcome(actionId, outcome) {
+    this._assertNotificationStateDay();
+    const id = requiredString(actionId, 'public-action-outcome-action-id', 200);
+    if (!outcome || typeof outcome !== 'object' || Array.isArray(outcome)) {
+      throw new Error('invalid-public-action-outcome');
+    }
+    const { recordedAt: _recordedAt, sequence: _sequence, _history: _history, ...body } = outcome;
+    if ((body.actionId !== undefined && body.actionId !== id) ||
+        JSON.stringify(body).length > 32_768 || containsSensitiveField(body)) {
+      throw new Error('invalid-public-action-outcome');
+    }
+    return this.storage.transactionSync(() => {
+      if (!this._getNotificationState('action_intent', id)) {
+        throw new Error('public action intent not found');
+      }
+      const current = this._getNotificationState('action_outcome', id);
+      const history = Array.isArray(current?._history) ? current._history : [];
+      const comparable = entry => {
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+        const { recordedAt: _at, sequence: _seq, ...value } = entry;
+        return value;
+      };
+      const replay = history.find(entry =>
+        JSON.stringify(comparable(entry)) === JSON.stringify(body));
+      if (replay) return structuredClone(replay);
+      const at = new Date().toISOString();
+      const entry = { ...structuredClone(body), recordedAt: at, sequence: history.length + 1 };
+      const stored = { ...entry, _history: [...history, entry] };
+      this._putNotificationState('action_outcome', id, stored, {
+        state: typeof entry.resolution?.state === 'string' ? entry.resolution.state : 'recorded',
+        createdAt: current?.recordedAt ?? at,
+        updatedAt: at
+      });
+      return structuredClone(entry);
+    });
+  }
+
+  getPublicOutcome(actionId) {
+    this._assertNotificationStateDay();
+    const value = this._getNotificationState('action_outcome',
+      requiredString(actionId, 'public-action-outcome-action-id', 200));
+    if (!value) return null;
+    const { _history, ...latest } = value;
+    return structuredClone(latest);
+  }
+
+  getPublicOutcomeHistory(actionId) {
+    this._assertNotificationStateDay();
+    const value = this._getNotificationState('action_outcome',
+      requiredString(actionId, 'public-action-outcome-action-id', 200));
+    return structuredClone(Array.isArray(value?._history) ? value._history : []);
+  }
+
   listPublicActionStatesForJobs(jobIds) {
     this._assertNotificationStateDay();
     if (!Array.isArray(jobIds) || jobIds.length > 500) {
