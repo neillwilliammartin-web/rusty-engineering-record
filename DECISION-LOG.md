@@ -2426,3 +2426,10 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - **Validation:** exact-head offline regressions must cover fresh and stale boundary cases, dynamic tail growth, all-database accounting, monotonicity, fallback age expiry, budget exhaustion and status-only behaviour. Release only through the existing controlled workflow after every exact-head gate passes; natural heartbeat acceptance remains separate.
 
 ---
+
+
+## 2026-12-31T10:05:38.892Z UTC — audit finding: status-only log correlation must match returned heartbeat ID
+
+- Reviewed candidate commit `4ef390a1514d297308935816fc0740280a0eb5a7` against its exact diff. The status-only return contains the deterministic natural heartbeat ID, but the corresponding `rusty-worker-step-batch-finished` log still writes `heartbeatId: null`.
+- Decision: correct the log to use the same derived ID as the returned status-only record, then add/retain an exact regression assertion. No production state or public activity is involved.
+- No other source change is included in this correction. Exact-head CI has not yet run; do not claim validation.
