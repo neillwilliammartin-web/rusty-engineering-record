@@ -1180,7 +1180,10 @@ test('thread action claim preserves the 50/day cap at the final reserved slot', 
 test('thread reservation releases its daily slot only after authoritative not-visible proof and preserved unsent transport', () => {
   const { control } = machine();
   const ordinary = manifest('ordinary-after-proven-unsent');
-  seed(control, [ordinary], { dailyCounts: { commentReplyCommitted: 49 } });
+  seed(control, [ordinary], {
+    dailyCounts: { commentReplyCommitted: 49 },
+    heartbeatCounts: [{ heartbeatId: 'heartbeat-unsent-thread', commentReplyCount: 2 }]
+  });
   const owner = saveCommunityReservationOwner(control, {
     jobId: 'recoverable-unsent-thread', idempotencyKey: 'recoverable-unsent-thread-key'
   });
@@ -1221,6 +1224,11 @@ test('thread reservation releases its daily slot only after authoritative not-vi
   assert.equal(control.getCommunityActionReservation(owner.reservationKey).status, 'released');
   assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 49);
   assert.equal(control.getDayStatus().commentReplyRemaining, 1);
+  assert.throws(() => claim(
+    control, ordinary.actionId, 'a', 'heartbeat-unsent-thread',
+    '2026-12-31T14:30:23.000Z'
+  ), /heartbeat-comment-reply-cap-reached/u,
+  'releasing the daily slot does not refund the third heartbeat start');
   assert.deepEqual(control.recordActionResult({
     actionId: action.actionId, claimToken: claimed.claimToken,
     proof: authoritativeRecoveryProof, now: '2026-12-31T14:30:24.000Z'
