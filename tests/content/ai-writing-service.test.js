@@ -50,7 +50,7 @@ test('writing routes first drafts and repairs to their assigned specialist model
   ];
   const writer = createAccountedAiWritingService({
     ai: { async run(model, input) { models.push(model); inputs.push(input); return outputs.shift(); } },
-    repository: repo, clock,
+    repository: repo, clock, requireStableReservationIds: true,
     modelsByPurpose: {
       'community-comment': '@cf/zai-org/glm-4.7-flash',
       'community-comment-repair': '@cf/google/gemma-4-26b-a4b-it'
@@ -65,6 +65,7 @@ test('writing routes first drafts and repairs to their assigned specialist model
   }));
   const result = await writer.draft({
     kind: 'comment', purpose: 'community-comment',
+    reservationScopeId: 'heartbeat-15:discussion:arrival-thread',
     subject: 'A thread about queue arrival times',
     context: 'The thread says arrival times are not recorded, so the queue keeps backing up.',
     sourceText: 'The thread says arrival times are not recorded, so the queue keeps backing up.',
@@ -78,6 +79,11 @@ test('writing routes first drafts and repairs to their assigned specialist model
   assert.equal(result.model, '@cf/google/gemma-4-26b-a4b-it',
     'the returned proof identifies the model that produced the accepted repair');
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
+  const reservationIds = repo.calls.filter(call => call[0] === 'reserve').map(call => call[3]);
+  const firstScope = reservationIds[0].match(/^ai-writing:community-comment:scope-([0-9a-f]{64}):attempt-0$/u)?.[1];
+  const repairScope = reservationIds[1].match(/^ai-writing:community-comment-repair:scope-([0-9a-f]{64}):attempt-1$/u)?.[1];
+  assert.ok(firstScope, 'the first draft uses a SHA-256 reservation scope');
+  assert.equal(repairScope, firstScope, 'recursive repair retains the exact same durable task scope');
   assert.equal(repo.calls[0][1], 'aiCommunityComments');
   assert.equal(repo.calls[2][1], 'aiCommunityCommentRepairs');
   for (let index = 0; index < inputs.length; index += 1) {
