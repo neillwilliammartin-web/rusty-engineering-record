@@ -1,3 +1,13 @@
+## 2027-01-01T00:18:00Z UTC — repair stale-inspection timestamp and fixture regressions
+
+- Re-read the updated SQLite stale-run inspector/lease release code, D1 parity implementation, and corrected offline test fixtures at exact PR head 872ec0db7854ba2c08bde98591ec88e1cb4c2913.
+- Source corrections: retain canonical ISO timestamps for `inspectedAt`, SQL time fences and lease completion; use parsed milliseconds only for JavaScript comparisons; compare community reservation/job timestamps against the parsed run-start time; and pass the ISO release time into `inspectStaleRun` rather than the numeric millisecond value. This matches the D1 repository's string-preserving contract and fixes the numeric `Date.parse` fence that excluded every community reservation.
+- Fixture corrections: add the required `dayUtc` to the reusable action-manifest test helper, and seed the 2099 community-owner/orphan/overflow scenarios on their own 2099 UTC day. The shared-cap reservation test was concurrently updated to use its persisted job/intent owner fixture; its source contract remains unchanged.
+- No cap, lease safety, orphan/overflow or no-resend guard was weakened. Thread manifests remain rejected. Latest Source CI, fast feedback, verification, writing and CPU profile are running/queued; no pass is claimed yet.
+- No live D1, Worker/Workflow, AI inference, namespace/binding, deployment or Moltbook activity.
+
+---
+
 ## 2027-01-01T00:36:00Z UTC — implement offline atomic thread reservation claim and settlement
 
 - Re-read the exact Activity-Control architecture contract, SQLite state machine, wrapper, community-action executor reservation sequence, migration, and focused tests at PR head 6bafd8a6115d547365f4d32e2bd4d937258612df.
