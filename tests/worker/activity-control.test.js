@@ -151,6 +151,8 @@ test('production Durable Object budget gate rejects all grants', () => {
     lastPublicActionAt: null, lastPostAttemptAt: null, budgetGrant: grant()
   }), /account-wide-durable-object-budget-unverified/u);
   assert.deepEqual(control.getDayStatus(), { seeded: false });
+  assert.equal(typeof control.prepareAction, 'function');
+  assert.equal(typeof control.listPreparedActions, 'function');
 });
 
 test('Durable Object exposes the AI writer ledger RPCs without opening the production budget gate', () => {
@@ -229,6 +231,23 @@ test('D1-independent action queue rejects conflicting, expired, wrong-day and al
   assert.deepEqual(control.listPreparedActions({ dayUtc, profile: 'a', now }).map(item => item.actionId), []);
   assert.throws(() => control.prepareAction({ manifest: action, now }),
     /action-already-claimed/u);
+});
+
+test('D1-independent action queue enforces the 100-manifest daily storage bound', () => {
+  const { control } = machine();
+  seed(control, []);
+  const now = '2026-12-31T14:30:00.000Z';
+  for (let index = 1; index <= 100; index += 1) {
+    control.prepareAction({
+      manifest: { ...manifest('bounded-queue-' + index), dayUtc },
+      now
+    });
+  }
+  assert.equal(control.listPreparedActions({ dayUtc, profile: 'a', now, limit: 25 }).length, 25);
+  assert.throws(() => control.prepareAction({
+    manifest: { ...manifest('bounded-queue-101'), dayUtc },
+    now
+  }), /prepared-action-queue-full/u);
 });
 
 test('D1-independent action queue refuses an expired budget grant and a missing seeded day', () => {
