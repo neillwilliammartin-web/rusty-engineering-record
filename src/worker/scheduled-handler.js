@@ -361,6 +361,7 @@ function scheduledWorkflowResult({ payload, instance, duplicate, workflowStatus 
       publicActionsStarted: false,
       d1WorkAdmissionStatus: 'held',
       d1WorkAdmissionReason: payload.d1WorkAdmission.reason,
+      reportPoolAdmissionStatus: payload.d1ReportPoolAdmission?.status ?? 'unavailable',
       reportDurability: 'cloudflare-worker-observability',
       resumeCondition: payload.d1WorkAdmission.resumeCondition
     } : {}),
@@ -439,6 +440,8 @@ async function startScheduledWorkflow({
       d1WorkAdmissionStatus: duplicate ? 'existing-instance'
         : payload.d1WorkAdmission?.status ?? 'not-supplied',
       d1WorkAdmissionReason: duplicate ? null : payload.d1WorkAdmission?.reason ?? null,
+      reportPoolAdmissionStatus: duplicate ? 'existing-instance'
+        : payload.d1ReportPoolAdmission?.status ?? 'unavailable',
       statusOnly: duplicate ? null : payload.d1WorkAdmission?.status === 'held',
       workflowD1WorkStarted: duplicate ? null : false,
       publicActionsStarted: duplicate ? null : false,
@@ -890,6 +893,7 @@ export function createScheduledHandler({
     preflightD1UsageMeter.setContext?.({ phase: 'preflight', workUnitKind: 'none' });
     let early = null;
     let d1WorkAdmission = null;
+    let d1ReportPoolAdmission = null;
     if (preflight) {
       try {
         const preflightOptions = { env, controller, scheduledTime, maxStepsPerCron, publicWriteGapMs };
@@ -931,6 +935,9 @@ export function createScheduledHandler({
               ? last.errorCode : 'RST-RES-006',
             resumeCondition: 'fresh-account-wide-d1-snapshot'
           };
+          if (last.d1ReportPoolAdmission?.status === 'available') {
+            d1ReportPoolAdmission = last.d1ReportPoolAdmission;
+          }
         } else {
           const statusOnlyResult = {
             ...last,
@@ -991,7 +998,8 @@ export function createScheduledHandler({
         controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs,
         preflightD1Usage: preflightD1UsageMeter.snapshot({ includeQueryCosts: true }),
         preflightD1Reservation: early?.d1Reservation ?? null,
-        d1WorkAdmission
+        d1WorkAdmission,
+        d1ReportPoolAdmission
       }).then(result => ({ ...result, d1Usage: preflightD1UsageMeter.snapshot({ includeQueryCosts: true }) }));
     }
 
