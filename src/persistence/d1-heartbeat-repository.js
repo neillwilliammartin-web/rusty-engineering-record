@@ -74,9 +74,9 @@ const HEARTBEAT_PENDING_NOTIFICATIONS_WITH_JOBS_READ_SQL = `SELECT notification.
         WHERE notification.record_type='notification' AND notification.state='pending'
         ORDER BY notification.created_at ASC,notification.record_id ASC LIMIT ?`;
 const HEARTBEAT_NOTIFICATIONS_BY_IDS_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
-        WHERE record_type='notification' AND record_id IN (SELECT value FROM json_each(?))`;
+        WHERE record_type='notification' AND record_id IN (SELECT value FROM json_each(?)) LIMIT 90`;
 const HEARTBEAT_NOTIFICATION_COMMENT_PAGE_STATES_BY_IDS_READ_SQL = `SELECT record_id,payload_json FROM rusty_runtime_records
-        WHERE record_type=? AND record_id IN (SELECT value FROM json_each(?))`;
+        WHERE record_type=? AND record_id IN (SELECT value FROM json_each(?)) LIMIT 90`;
 const HEARTBEAT_PENDING_NOTIFICATION_COMMENT_PAGE_STATES_READ_SQL = `SELECT record_id,payload_json FROM rusty_runtime_records WHERE record_type=? AND json_extract(payload_json,'$.retry')=1 ORDER BY updated_at ASC,record_id ASC LIMIT ?`;
 const HEARTBEAT_OPEN_JOBS_READ_SQL = `WITH candidate_jobs AS (
     SELECT * FROM rusty_runtime_records
@@ -153,7 +153,7 @@ const HEARTBEAT_PENDING_USAGE_RESERVATION_FOR_JOB_READ_SQL = `WITH open_candidat
          WHERE job_id=? AND bucket=?
          ORDER BY created_at DESC,id DESC LIMIT 2`;
 const HEARTBEAT_EVENTS_BY_IDS_READ_SQL = `SELECT record_id,payload_json FROM rusty_runtime_records
-      WHERE record_type='heartbeat_event' AND record_id IN (SELECT value FROM json_each(?))`;
+      WHERE record_type='heartbeat_event' AND record_id IN (SELECT value FROM json_each(?)) LIMIT 2000`;
 const HEARTBEAT_EVENTS_BY_PARENT_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
         WHERE record_type='heartbeat_event' AND parent_id=?
         ORDER BY created_at ASC,record_id ASC LIMIT ?`;
@@ -337,7 +337,7 @@ const HEARTBEAT_RUNTIME_RECORDS_BY_TYPE_LIST_SQL = `SELECT payload_json FROM rus
       INDEXED BY idx_rusty_runtime_type_created_id WHERE record_type=?
       ORDER BY created_at DESC,record_id DESC LIMIT ?`;
 const HEARTBEAT_JOBS_BY_IDS_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
-      WHERE record_type='job' AND record_id IN (SELECT value FROM json_each(?))`;
+      WHERE record_type='job' AND record_id IN (SELECT value FROM json_each(?)) LIMIT 90`;
 const HEARTBEAT_OUTSTANDING_JOBS_READ_SQL = `SELECT payload_json FROM rusty_runtime_records
         WHERE record_type='job' AND state IN ('queued','deferred','running','held')
         ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT ?`;
