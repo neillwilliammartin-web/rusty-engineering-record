@@ -341,7 +341,9 @@ test('all exact pre-Workflow deferrals preserve their immutable Worker evidence'
       workflowInstanceLookup: '404 workflows.api.error.instance.not_found'
     }
   ]);
-});test('a verified pre-Workflow deferral accounts for only its exact natural slot', () => {
+});
+
+test('a verified pre-Workflow deferral accounts for only its exact natural slot', () => {
   const deferredId = 'rusty-online-20261231051500000';
   const workflowCpuStart = '2026-12-31T05:15:00.000Z';
   const cpuUntil = '2026-12-31T06:00:00.000Z';
