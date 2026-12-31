@@ -1450,7 +1450,7 @@ test('cutover seed imports settled community reservation tombstones for exact-on
   assert.throws(() => seed(invalidControl, [], {
     dailyCounts: { joinedCommentCommitted: 1 },
     communityReservations: [pending]
-  }), /invalid-community-reservation-seed-settled-at/u);
+  }), /invalid-community-reservation-seed-record/u);
 });
 
 test('five-post cap includes the D1 post attempt count', () => {
