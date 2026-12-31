@@ -1,3 +1,9 @@
+## 2026-12-31T22:24:00Z UTC — add fail-closed quota-lock and history RPC response tests
+
+- The async invalid-history-limit assertion has been corrected. Its exact-head Source CI run was cancelled when an audit-only commit arrived before the full suite began, so no post-fix full-suite result exists yet.
+- Decision: extend adapter contract coverage with two malformed RPC cases: a quota-lock response for the wrong UTC day and a history response that is not a rendered-visible public comment. Both must reject rather than feed stale lock state or unverified text into the writer. This is test-only hardening and will trigger a fresh full Source CI run after the audit commit.
+- No production code, live AI inference, public action, D1/DO/KV resource, binding or deployment was touched.
+
 ## 2026-12-31T22:18:00Z UTC — async adapter limit assertion needs rejection test
 
 - Full Source CI on candidate `f3ed9501cf9b9a13d0fa6021e310459636b64e97` reached the activity-control tests and found one fixture error: `adapter.listRecentPublicComments(11)` is asynchronous, but the test uses synchronous `assert.throws`. The adapter correctly rejects the invalid limit; the assertion does not await the Promise, so the test reports a missing exception.
