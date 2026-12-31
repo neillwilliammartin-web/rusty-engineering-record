@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { createD1 } from '../helpers/d1.js';
 import assert from 'node:assert/strict';
 import {
   createD1ResearchQueryCatalogueEntries,
@@ -708,4 +709,20 @@ test('research selection query catalogue rejects malformed bindings before provi
   }
   assert.deepEqual(providerCalls, [],
     'all six malformed research query shapes must be rejected before provider prepare');
+});
+
+
+test('research and learning history reads use composite indexes without temporary ordering', async () => {
+  const db = createD1();
+  const researchPlan = await db.prepare(
+    'EXPLAIN QUERY PLAN SELECT payload_json FROM rusty_research_records WHERE lane = ? ORDER BY created_at DESC, id DESC LIMIT ?'
+  ).bind('owner_factory', 20).all();
+  const learningPlan = await db.prepare(
+    'EXPLAIN QUERY PLAN SELECT payload_json FROM rusty_learning_records ORDER BY observed_at DESC, id DESC LIMIT ?'
+  ).bind(20).all();
+  const researchDetails = researchPlan.results.map(row => row.detail).join(' ');
+  const learningDetails = learningPlan.results.map(row => row.detail).join(' ');
+  assert.match(researchDetails, /idx_rusty_research_lane_created_id/u);
+  assert.match(learningDetails, /idx_rusty_learning_observed_id/u);
+  assert.doesNotMatch(researchDetails + learningDetails, /USE TEMP B-TREE FOR ORDER BY/u);
 });
