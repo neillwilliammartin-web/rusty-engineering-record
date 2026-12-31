@@ -1,3 +1,13 @@
+## 2026-12-31T22:01:28.335Z UTC — bounded D1-independent action queue slice validated
+
+- Added SQLite state-machine methods `prepareAction` and `listPreparedActions`, exposed through the isolated Durable Object host. A newly discovered action can now be persisted after the initial seed without D1, and the Worker can retrieve a bounded batch for one selected profile.
+- Preparation reuses the existing manifest validation, requires the currently seeded UTC day and unexpired budget grant, rejects expired manifests and Profile B original posts, and permits exact same-manifest replay only while the action remains prepared. Conflicting IDs and attempts to re-prepare started/verified/quarantined actions fail closed.
+- Retrieval is profile-filtered, expiry-filtered and capped at 25 per call. The durable daily manifest table is capped at 100. Thread participation remains rejected pending its separate community-reservation port.
+- Offline tests cover exact replay, conflicts, expired/wrong-day manifests, missing/expired seed/grant, profile filtering, bounded retrieval, claimed-action exclusion, 100-manifest storage limit and host RPC exposure.
+- Exact source candidate `10d0dbcbb0edd95d819163931b4dbb9678d1eb46` passed all five required offline checks: Rusty Source CI **2,967 passed, 0 failed**; fast PR feedback passed; offline verification passed; offline CPU profile passed; first-pass writing passed. Source CI also completed reproducible production build, exact-prebuilt upload dry-run, isolated runtime build and isolated Durable Object host dry-run. No deployment was performed.
+- The architecture record now reflects the new queue methods. This is only a queue primitive, not a D1-independent public runtime: due-job scheduling, leases, notification cursors/acknowledgements, discovery state, community reservations, action recovery/readback and common healthy/stale-D1 authority are still missing. Production AI allowance seeding and public-action budget grant remain closed.
+- No live Worker, D1/DO/KV resource, binding, AI inference, Moltbook action or deployment changed.
+
 ## 2026-12-31T22:45:00Z UTC — DO authority now rejects Profile B original posts
 
 - Added the Profile A-only original-post rule to both action-manifest validation and the atomic claim boundary. Profile B comment/reply manifests remain allowed; Profile B post manifests fail with `profile-post-ownership-mismatch` before entering the prepared action table.
