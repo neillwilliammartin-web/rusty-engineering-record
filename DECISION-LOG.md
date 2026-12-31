@@ -1,3 +1,11 @@
+## 2026-12-31T20:36:52Z UTC — separate the normal idle path from the high-step profile-only path
+
+- The exact CPU profile shows the Profile A idle integration test reaches the normal no-due path (step count at or below 38), so its correct status is no-due-public-action. It does not exercise the separate profile-check-only path used when the Workflow has passed the 38-step work threshold.
+- Decision: correct the integration test's expected status to no-due-public-action, while adding a focused coordinator test with an envelope at step 39 and profileCheckOnly=true. That test must prove exactly one profile check, no job-list reads, no heartbeat runner/public write, and one durable Workflow step. Keep the production 39–48-step profile-only branch unchanged.
+- The latest CPU run failed only on this mismatched status expectation. The exact 48-slot workload still needs its AI-call classification and full-suite pass. No live or production activity/resources changed.
+
+---
+
 ## 2026-12-31T20:36:34Z UTC — keep one lease-checked profile-only path for the reserved-step window
 
 - Re-read the latest research Workflow and public-action coordinator after the step-reserve fix. Both now contain a profile-only path for steps 39–48: the coordinator's profileCheckOnly mode performs the check after validating the current heartbeat/lease state, while a second direct check in the main Workflow runs before that validation and is followed by the coordinator path.
