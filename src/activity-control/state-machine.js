@@ -1125,6 +1125,7 @@ export class RustyActivityControlStateMachine {
       const replay = history.find(entry =>
         JSON.stringify(comparable(entry)) === JSON.stringify(body));
       if (replay) return structuredClone(replay);
+      if (history.length >= 1000) throw new Error('public-action-outcome-history-overflow');
       const at = new Date().toISOString();
       const entry = { ...structuredClone(body), recordedAt: at, sequence: history.length + 1 };
       const stored = { ...entry, _history: [...history, entry] };
