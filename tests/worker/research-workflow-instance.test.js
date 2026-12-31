@@ -2597,7 +2597,7 @@ test('a D1 budget hold with no public write releases the partial lease for the n
 
   assert.equal(outcome.status, 'deferred');
   assert.equal(outcome.heartbeatReportStatus, 'completed-with-holds');
-  assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
+  assert.equal(outcome.heartbeatCompletionStatus, 'completed');
   assert.equal(outcome.publicActionWrites, 0);
   assert.equal(heartbeatState.activeRun, null,
     'when no public write is outstanding, the partial lease is safely released');
@@ -2923,7 +2923,7 @@ test('Profile B continues after an accepted but unverified write without a compl
   assert.deepEqual(outcome.publicActionJobIds, [firstActionId, secondActionId]);
   assert.equal(outcome.envelope.publicWrites, 2);
   assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
-  assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
+  assert.equal(outcome.heartbeatCompletionStatus, 'completed');
   assert.equal(completedHeartbeatStates.length, 1);
   assert.equal(completedHeartbeatStates[0].commentActionsByHeartbeat.count, 2,
     'both distinct thread comments across continuations must be accumulated in the durable heartbeat counter');
@@ -3133,7 +3133,7 @@ test('Profile B makes a comment-only continuation after its first public write w
   assert.equal(report.visibleButUnverifiedActions.length, 2,
     'both publicly listed comments remain published while their separate badge metadata is unverified');
   assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
-  assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
+  assert.equal(outcome.heartbeatCompletionStatus, 'completed');
   assert.equal(completedHeartbeatStates.length, 1);
   assert.equal(completedHeartbeatStates[0].commentActionsByHeartbeat.count, 1);
   assert.equal(completedHeartbeatStates[0].notificationReplyActionsByHeartbeat.count, 1,
