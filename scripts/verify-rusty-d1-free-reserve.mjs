@@ -54,6 +54,66 @@ export const KNOWN_HISTORICAL_PRE_WORKFLOW_DEFERRED_HEARTBEATS = Object.freeze([
     workerCpuUs: 8980,
     workflowInstanceLookup: '404 workflows.api.error.instance_not_found',
     workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:15:33Z'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261231071500000',
+    scheduledAt: '2026-12-31T07:15:00.000Z',
+    workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
+    cron: '15,45 * * * *',
+    scheduledTime: 1798701346000,
+    eventTimestamp: 1798701347957,
+    eventId: '01MB5F8X3N0000000000000007',
+    requestId: '5f5f28421b83fab5c078807666c3c052',
+    status: 'd1-budget-deferred',
+    reason: 'd1-account-usage-snapshot-stale',
+    errorCode: 'RST-RES-006',
+    preflight: true,
+    ran: false,
+    stepCount: 0,
+    publicWrites: 0,
+    workerCpuUs: 8090,
+    workflowInstanceLookup: '404 workflows.api.error.instance_not_found',
+    workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:21:33.685Z'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261231074500000',
+    scheduledAt: '2026-12-31T07:45:00.000Z',
+    workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
+    cron: '15,45 * * * *',
+    scheduledTime: 1798703146000,
+    eventTimestamp: 1798703147204,
+    eventId: '01MB5GZT640000000000000007',
+    requestId: 'a873a0ebc741cecc5077f83277fc7ab0',
+    status: 'd1-budget-deferred',
+    reason: 'd1-account-usage-snapshot-stale',
+    errorCode: 'RST-RES-006',
+    preflight: true,
+    ran: false,
+    stepCount: 0,
+    publicWrites: 0,
+    workerCpuUs: 7901,
+    workflowInstanceLookup: '404 workflows.api.error.instance_not_found',
+    workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:21:33.685Z'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261231084500000',
+    scheduledAt: '2026-12-31T08:45:00.000Z',
+    workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
+    cron: '15,45 * * * *',
+    scheduledTime: 1798706746000,
+    eventTimestamp: 1798706747919,
+    eventId: '01MB5MDPGF0000000000000007',
+    requestId: 'b5d1211a96099192fccb686f37f0cb68',
+    status: 'd1-budget-deferred',
+    reason: 'd1-account-usage-snapshot-stale',
+    errorCode: 'RST-RES-006',
+    preflight: true,
+    ran: false,
+    stepCount: 0,
+    publicWrites: 0,
+    workerCpuUs: 8354,
+    workflowInstanceLookup: '404 workflows.api.error.instance_not_found',
+    workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:21:33.685Z'
   })
 ]);
 
@@ -1147,6 +1207,23 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     failedStepErrorName: 'D1DailyGovernorError',
     failedStepErrorMessage: 'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.',
     resolution: 'Exact Cloudflare-read-back Workflow admission failure caused by d1StepClassForName rejecting the real three-part initialization step. The fail-closed D1 budget guard rejected the step before the initialization callback could acquire the heartbeat lease; the later lease-not-owned diagnostic was secondary. The exact classifier repair accepts only rusty-research:rusty-online-<17 digits>:initialize, leaving D1 limits and lease rules unchanged. This historical instance remains errored and conservatively charged at the 49-step reserve.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261231091500000',
+    versionId: 'da65d955-0d89-409b-89d5-fac30d2faa50',
+    scheduledAt: '2026-12-31T09:15:00.000Z',
+    workProfile: 'a',
+    startedAt: '2026-12-31T09:15:50.965Z',
+    endedAt: '2026-12-31T09:15:52.712Z',
+    errorName: 'Error',
+    errorMessage: 'D1DailyGovernorError: Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.',
+    stepCount: 4,
+    failedStepNames: [
+      'rusty-research:rusty-online-20261231091500000:initialize-1'
+    ],
+    failedStepErrorName: 'D1DailyGovernorError',
+    failedStepErrorMessage: 'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.',
+    resolution: 'Exact pre-deployment Cloudflare Workflow failure on the still-live Worker version. The D1 initialization classifier repair is included in PR #1668 and the current release base; this natural instance occurred before that code could reach production. The later lease-not-owned diagnostic is secondary. This historical instance remains errored and conservatively charged at the 49-step reserve.'
   })
 ]);
 
