@@ -426,6 +426,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     errorName: 'RangeError',
     errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
     stepCount: 37,
+    failedStepNames: [],
     resolvedByCommit: 'b84acca5e54403cfa4328eaba6f87824f24fee52',
     resolution: 'Exact pre-fix Workflow failure. PR #1649 propagates the local notSent readback-budget rejection to the Workflow envelope; this retained failure remains charged at the full 49-step reserve ceiling.'
   }),
@@ -439,6 +440,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     errorName: 'RangeError',
     errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
     stepCount: 35,
+    failedStepNames: [],
     resolvedByCommit: 'b84acca5e54403cfa4328eaba6f87824f24fee52',
     resolution: 'Exact pre-fix Workflow failure. PR #1649 propagates the local notSent readback-budget rejection to the Workflow envelope; this retained failure remains charged at the full 49-step reserve ceiling.'
   }),
@@ -452,6 +454,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     errorName: 'RangeError',
     errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
     stepCount: 34,
+    failedStepNames: [],
     resolvedByCommit: 'b84acca5e54403cfa4328eaba6f87824f24fee52',
     resolution: 'Exact pre-fix Workflow failure. PR #1649 propagates the local notSent readback-budget rejection to the Workflow envelope; this retained failure remains charged at the full 49-step reserve ceiling.'
   }),
@@ -465,6 +468,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     errorName: 'RangeError',
     errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
     stepCount: 20,
+    failedStepNames: [],
     resolvedByCommit: 'b84acca5e54403cfa4328eaba6f87824f24fee52',
     resolution: 'Exact pre-fix Workflow failure. PR #1649 propagates the local notSent readback-budget rejection to the Workflow envelope; this retained failure remains charged at the full 49-step reserve ceiling.'
   }),
@@ -478,6 +482,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     errorName: 'RangeError',
     errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
     stepCount: 33,
+    failedStepNames: [],
     resolvedByCommit: 'b84acca5e54403cfa4328eaba6f87824f24fee52',
     resolution: 'Exact pre-fix Workflow failure. PR #1649 propagates the local notSent readback-budget rejection to the Workflow envelope; this retained failure remains charged at the full 49-step reserve ceiling.'
   }),
@@ -1093,10 +1098,12 @@ export function summarizeErroredWorkflowInstance(instance, listEntry = null) {
 export function verifyHistoricalWorkflowInstance(instance, expected, until) {
   const endedAt = Date.parse(instance?.end ?? '');
   const untilAt = Date.parse(until ?? '');
+  const hasExpectedFailedStepNames = Array.isArray(expected.failedStepNames) ||
+    Boolean(expected.failedStepName);
   const expectedFailedStepNames = Array.isArray(expected.failedStepNames)
     ? expected.failedStepNames
     : expected.failedStepName ? [expected.failedStepName] : [];
-  const failedStepsMatch = expectedFailedStepNames.length === 0 || (
+  const failedStepsMatch = !hasExpectedFailedStepNames || (
     Array.isArray(instance?.steps) &&
     instance.steps.filter(step => step?.success === false).length === expectedFailedStepNames.length &&
     expectedFailedStepNames.every(expectedStepName => instance.steps.some(step =>
