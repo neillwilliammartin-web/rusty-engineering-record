@@ -958,7 +958,8 @@ test('D1 workflow phase envelopes cover bounded startup, public-action and final
     50 * cost('heartbeat-runtime-record-by-type-idempotency-read').rowsRead +
     cost('heartbeat-post-slots-by-day-read').rowsRead;
   // Five daily slots, five associated jobs, and at most one recovered held post (job + slot).
-  const startupWrite = 12 * cost('heartbeat-runtime-record-insert').rowsWritten;
+  // Five slots may each require a slot insert plus job/slot reconciliation; one held post can add one more job write.
+  const startupWrite = 16 * cost('heartbeat-runtime-record-insert').rowsWritten;
   const dueSelectionRead = cost('heartbeat-job-candidate-window-read').rowsRead +
     cost('heartbeat-due-jobs-fresh-read').rowsRead +
     cost('heartbeat-due-jobs-recovery-read').rowsRead +
@@ -981,15 +982,20 @@ test('D1 workflow phase envelopes cover bounded startup, public-action and final
     cost('heartbeat-stale-community-reservation-candidates-read').rowsRead +
     cost('heartbeat-stale-action-intent-owners-read').rowsRead +
     cost('heartbeat-jobs-by-ids-read').rowsRead +
-    cost('community-reconciliation-read').rowsRead;
+    cost('community-reconciliation-read').rowsRead +
+    2 * (
+      cost('heartbeat-runtime-record-by-type-idempotency-read').rowsRead +
+      cost('heartbeat-runtime-record-by-type-id-read').rowsRead
+    );
   const staleRecoveryWrite = cost('community-reconciliation-update').rowsWritten +
     2 * (
-      cost('heartbeat-runtime-record-replace').rowsWritten +
+      4 * cost('heartbeat-runtime-record-replace').rowsWritten +
       cost('heartbeat-event-insert-returning').rowsWritten +
       cost('heartbeat-research-record-save').rowsWritten +
-      cost('heartbeat-usage-reservation-settle-write').rowsWritten +
       cost('community-settle').rowsWritten
-    );
+    ) +
+    2 * cost('heartbeat-runtime-record-replace').rowsWritten +
+    100 * cost('heartbeat-usage-reservation-settle-write').rowsWritten;
   const finalizationCleanup = cost('research-finalization-source-cleanup');
 
   assert.ok(startupRead <= D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead);
