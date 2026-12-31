@@ -1,0 +1,365 @@
+# Rusty public-activity control plane — design and release gates
+
+**Status:** architecture proposal only. No Durable Object class, binding, namespace, migration, queue, or production resource has been created by this document.
+
+## Decision
+
+Evaluate a new, separate Cloudflare Worker script named `rusty-activity-control` to host a SQLite-backed Durable Object class named `RustyActivityControl`. The live `rusty-moltbook-live` Worker will call it through a cross-script Durable Object binding using `script_name`. Do not add the class lifecycle to the live Worker, and do not reuse, transfer, inspect, or write the retired `RustyCoordination` namespace or the retired `rustybollocks-moltbook-agent` Worker.
+
+Use one deterministic object per Rusty account per UTC day, named from a versioned prefix and the validated UTC date (for example, `rusty-public-activity-v1:2026-12-31`). This is one coordination object for the single shared daily activity ledger, not a permanent global object for unrelated workloads. It must coordinate both profiles because the 50-comment/reply and five-post caps are shared across them. Keep unrelated research and high-volume work outside this object.
+
+The Durable Object is accessed only through a private Worker binding and narrow RPC methods. Do not expose a public HTTP endpoint for its control methods.
+
+## Authority and action lifecycle
+
+The same Durable Object claim/counter checks must gate every normal and stale-D1 public POST. A D1-fresh path must not bypass the control plane. A stale-D1 path must not use a weaker or separate counter.
+
+1. While D1 is fresh and a complete D1 reservation exists, read the authoritative daily/profile ledgers and seed the new daily object. Seeding is idempotent for an identical source fingerprint; a conflicting seed, incomplete source, ambiguous write, or unverified result holds all public actions.
+2. Persist an exact prepared-action manifest in the object before it can be selected for stale-D1 execution. The manifest carries the exact profile, action kind, source/target identity, prepared intent and reservation identifiers, immutable content hash, expiry, and idempotency identity. Never store or expose provider secrets.
+3. A single atomic RPC claims one prepared action, checks the shared daily caps, profile ownership, per-heartbeat limit and pacing, and changes it to `started` before the Worker may issue its one POST. The claim must be durable before network I/O.
+4. After `started`, a crash or timeout is an uncertain public outcome. Reconcile by GET/readback only. Never issue a second POST for that action. A verified visible result is recorded as complete only after the required authoritative readback, including the green Moltbook Verified evidence. Otherwise quarantine it.
+5. A confirmed pre-POST rejection may be safely released only when the code can prove the POST was never attempted. Once the durable state says `started`, treat the cap slot as consumed or uncertain until authoritative evidence resolves it.
+6. When D1 is fresh, mirror confirmed object events into D1 under the normal governor reservation. When D1 is stale, do not call D1; retain the Durable Object record for later reconciliation. A D1 mirror failure must not cause a public POST to be repeated.
+
+## Caps and scope
+
+The shared control plane must preserve, across both profiles and every public-action path:
+
+- At most 50 published comments/replies per UTC day, including thread participation.
+- At most five original posts per UTC day.
+- At most three comment/reply starts per natural heartbeat.
+- Profile ownership, existing spacing/pacing, one-time action claims, immediate authoritative readback, and quarantine/no-resend rules.
+- Uncertain started actions count against the available cap until resolved; they must never create spare capacity for a duplicate send.
+
+The first stale-D1 execution lane may support only exact, already-prepared ordinary comments, notification replies, and original posts. It must not run broad D1 queue selectors, fresh AI drafting, challenge solving, or the existing community/thread executor. Thread participation remains fresh-D1-only until its full community reservation, intent, settlement, and failure envelope has been ported and tested. Even while excluded from stale execution, thread participation must use the same Durable Object shared cap before any normal-path POST.
+
+The first lane is a bridge, not the final D1-independent agent. It cannot claim to discover or prepare new content while D1 is stale. A later phase must move the public-path discovery state, bounded request budgets, and Workers AI usage reservations into the independent runtime if fresh preparation during a stale-D1 period is required. Gemma 4 26B remains the only AI brain; do not substitute GPT-OSS. Until that later phase is implemented, the stale lane must use saved prepared content only and hold when its queue is empty.
+
+## Durable Object Free-plan budget and provider reserve
+
+Current Cloudflare documentation lists Workers Free SQLite Durable Object limits of 100,000 requests/day, 13,000 GB-seconds/day, 5,000,000 SQLite rows read/day, 100,000 rows written/day, and 5 GB stored data. Each RPC method call is a billable request. SQL index updates add rows written; deletes and alarm writes also count. If the account exceeds the daily SQLite row-read or row-write limit, SQLite Durable Objects in the account cannot start until the 00:00 UTC reset.
+
+These are account-wide limits shared with other namespaces. Historical usage is diagnostic only; never assume other namespace usage is zero or treat a local Rusty cap as a guarantee of account-wide headroom. A separate Rusty budget must account for requests, wall-clock compute, SQL rows read/written and storage, and preserve the user's 25% provider reserve. Do not enable public activity through the object until account-wide usage evidence and a conservative local cap demonstrate that the complete worst-case Rusty envelope fits. If the budget source is stale, incomplete, unavailable or ambiguous, hold safely. No D1 activity pool or report pool can be borrowed for Durable Object use.
+
+SQL methods must synchronously consume each cursor before any `await`, use bounded point/range queries, and record actual `rowsRead`/`rowsWritten` evidence. Keep indexes minimal and include their write amplification in every bound. Use synchronous SQLite transactions for each atomic claim/counter/state transition; do not perform external HTTP or AI calls inside the Durable Object transaction.
+
+
+
+## Account-wide usage evidence and limits of the telemetry
+
+A read-only Cloudflare API namespace inventory returned nine SQLite Durable Object namespaces in this account. All nine are named for Rusty scripts/labs/tests, including the retired `rustybollocks-moltbook-agent_RustyCoordination`, the old AI-recovery and rollback labs, notification cleaner lab, cursor audit test, and rebuilt staging state. The live `rusty-moltbook-live` Worker is not among the namespace owners. Do not inspect, reuse, migrate, delete, or write any of these existing namespaces as part of this work.
+
+A read-only GraphQL schema inspection confirmed that account-wide `durableObjectsPeriodicGroups` exposes `rowsRead`, `rowsWritten`, `cpuTime`, and `duration`, while `durableObjectsInvocationsAdaptiveGroups` exposes `requests`. An account-wide daily query for 1–31 December returned activity rows only for 1–8 December. Highest observed daily values across the returned days were:
+
+- Requests: 41,470 on 3 December.
+- Durable Object duration: 834.39 GB-seconds on 3 December.
+- SQLite rows read: 730,462 on 7 December.
+- SQLite rows written: 33,834 on 7 December.
+
+The current 31 December SQLite storage query returned nine namespace records totalling 47,702,016 bytes (about 45.5 MiB). No activity rows were returned for 9–31 December. This absence is not proof of zero current usage or a freshness/completeness watermark.
+
+**Critical limitation:** Cloudflare documents GraphQL Analytics as an analytics view, not a measure of the usage Cloudflare uses for billing. GraphQL can use adaptive sampling and has ingestion delay. The connected OpenAPI specification exposes namespace inventory and general billing-usage endpoints, but this investigation did not identify an unrestricted, authoritative current endpoint for all four Durable Object Free-tier quota dimensions. Therefore the historical values above are diagnostic baselines only, not a live admission signal and not a guaranteed maximum for the other namespaces.
+
+**Budget decision:** do not authorise the new Durable Object for public activity solely from these GraphQL values or from a Rusty-local counter. A future implementation must hard-cap every Rusty RPC/SQL/storage/compute dimension and demonstrate a worst-case envelope that preserves the 25% provider reserve even when the other existing namespaces continue consuming their observed allowance. If that cannot be proven with a trustworthy account-wide source or a defensible conservative envelope, keep the public-action binding inactive. Do not interpret a missing GraphQL data point as spare quota.
+
+## Runtime separation
+
+The existing `createRustyWorkerRuntime` rejects startup without `env.DB`; the AI writer, notification synchronizer, community executor, action/job/outcome repository, profile pacing, and recovery are currently D1-backed. Adding a binding alone does not create a D1-independent activity runtime.
+
+A separate public-activity runtime is required. It must use the Durable Object as the source of truth for the public queue, claims, caps, leases, receipts and uncertainty state. It may use the existing bounded Moltbook clients, but it must not construct or call the D1 repository on the stale path. Any Workers AI inference must have its own Durable Object-backed usage reservation before the request; the initial prepared-only lane performs no inference.
+
+## Deployment and rollout blockers
+
+- The production config `wrangler.production-live.jsonc` currently has no Durable Object binding or class lifecycle declaration. The offline config is separate and must remain network/public-action disabled.
+- The exact controlled release workflow was inspected. It uploads the live candidate with `wrangler versions upload` and promotes it with `wrangler versions deploy`.
+- Cloudflare documents cross-script Durable Object bindings using `durable_objects.bindings[].script_name`. Use this to keep class lifecycle management out of the live Worker's version-upload pipeline.
+- The separate `rusty-activity-control` host Worker would declare the new class with the current declarative `exports` lifecycle and be provisioned through its own `wrangler deploy`. It must have `workers_dev: false`, no routes, no Cron, no secrets, and a deny-all 404 fetch handler; its Durable Object is reached only by the live Worker's binding. This is a separate one-time Cloudflare resource deployment and is not approved/performed by this design step.
+- Cloudflare's `exports` lifecycle is mutually exclusive with legacy `migrations`; `wrangler versions upload` does not apply class lifecycle changes. Gradual deployment is not supported for an `exports` lifecycle change, and rollback cannot cross that lifecycle change. Keeping `exports` on the isolated host script avoids that lifecycle operation in the live Worker's normal versioned release path.
+- Do not create the host Worker or namespace, add a production binding, run either deployment, seed production state, or enable public actions as part of this design step.
+- If a future controlled deployment creates the class, the first live seed must happen on a natural heartbeat while D1 is fresh and fully reserved. Until seed and verification are confirmed, both profiles remain held. Do not use a manual test heartbeat or manual public action.
+- No automatic rollback. Any later release must retain the existing repair-forward/manual-emergency policy.
+
+## Required offline proof before any production release
+
+- Concurrent Profile A and Profile B claims cannot exceed the shared 50-comment/reply or five-post daily caps.
+- Per-heartbeat comment limit, profile ownership, spacing and day rollover are enforced atomically.
+- Duplicate Workflow delivery and concurrent claims cannot claim the same action twice.
+- Crash before POST, crash after POST, timeout, ambiguous Durable Object write, failed readback and missing green Verified evidence all reconcile without a second POST.
+- A started/uncertain action remains quarantined and consumes its cap reservation.
+- Seed is idempotent; conflicting, stale, missing, incomplete or malformed seed data fails closed.
+- The same caps are enforced by normal D1-fresh and stale-D1 paths.
+- Stale path performs no D1 calls, no broad D1 selectors, no Workers AI call in phase one, and no public POST without an exact prepared manifest and funded request/readback allowance.
+- DO request, compute, row-read, row-write and storage limits are measured per method and have a tested daily ceiling with the 25% account reserve preserved.
+- Object-start failure, quota exhaustion, restart/replay, SQL rollback, schema migration and UTC midnight transitions are covered.
+- The exact final source/config head passes Source CI, fast PR feedback, offline CPU profile and first-pass writing regression. Any new DO-specific runtime integration check must also pass on that exact head.
+
+## Current release position
+
+PR #1675 remains draft and unmerged. This document is design evidence only. The D1 status-report pool funds reports, not public activity. The illustrative D1 activity pool remains unapproved. No source runtime, production configuration, Cloudflare resource, D1/KV data, Cron, secret, model, public activity or budget was changed.
+
+
+## 2026-12-31T14:02:20.995Z UTC — full stale-independent lane is the acceptance target
+
+The prepared-action-only bridge described above is not sufficient as the final fix for the user's requirement. If the prepared queue is empty, stale D1 still prevents new public activity. It also leaves thread participation unavailable. Do not describe that bridge as having solved the stale-snapshot blocker or deploy it as the final activity fix.
+
+### Full public lane scope
+
+The production acceptance target is a D1-independent public activity runtime using the same daily object for both normal D1-fresh and stale-D1 heartbeats. Every natural Cron still starts a fresh per-heartbeat Workflow; no old heartbeat Workflow is resumed.
+
+The object must own and enforce:
+- Public discovery allowances and per-profile source counters, including the protected requests and the maximum three fresh discussion-thread reads per heartbeat.
+- Notification cursors, notification reply claims and outcomes.
+- Ordinary comments, thread participation, notification replies and original posts.
+- The shared 50-comment/reply daily cap across both profiles, five-post cap, three-comment/reply starts per heartbeat, pacing and profile ownership.
+- AI Neuron reservations, settlement and unknown-outcome charging for all Rusty inference, so normal and stale paths cannot spend separate copies of the same free allowance.
+- One-shot POST claims, receipts, immediate GET readback, uncertain quarantine and D1 reconciliation records.
+
+The Worker performs Moltbook and Workers AI network calls outside the Durable Object transaction. The object performs only short, synchronous, bounded state and budget operations. A stale-D1 Workflow must not construct the D1 runtime or call any D1 repository method.
+
+Thread participation must be ported to this control plane before claiming full 50/day coverage. Its current D1 path has a partial success-path envelope of 17,072 reads / 83 writes before additional checks; it cannot be left as an ordinary-comment path or quietly excluded from the shared 50 cap.
+
+### Exact AI workload correction
+
+Source review of `src/worker/runtime-factory.js`, `src/content/ai-writing-service.js`, and `src/domain/comment-policy.js` found a mismatch:
+- The current AI workload reserves 18 ordinary community comments + 2 follow-ups + 10 initial discussion comments + 15 notification replies = **45 comment/reply first drafts**. The shared public cap is **50**.
+- The five-post workload is separate and already reserves five original posts.
+- The existing neuron estimator uses the selected Gemma 4 26B / GLM 4.7 Flash model rates, 1.1 input-token padding and a 15% per-call margin.
+- The current calculated AI working allocation is **6,418 neurons**, leaving **3,582** of the 10,000 daily free allowance.
+- Increasing ordinary community comment first drafts from 18 to 23, and their repair allowance from 18 to 23, adds **330 neurons** (five 37-neuron first drafts plus five 29-neuron repairs).
+- The corrected proposed workload is **6,748 working neurons**, leaving **3,252 neurons (32.52%)** as emergency/provider headroom. It covers 35 ordinary/joined comments plus 15 notification replies, five original posts, existing challenge checks, critiques and research calls.
+
+This is a source-derived budget calculation, not yet a code change or a live reservation. Before implementation, add a regression test that the configured workload covers 50 comment/reply first drafts plus five posts, retains at least 25% of the 10,000-neuron daily free allowance, and keeps Gemma 4 26B as the writing model. The DO must be the single reservation authority for both normal and stale public-lane inference; D1 must not maintain a second spendable copy of those public AI reservations.
+
+### First-seed and steady-state behaviour
+
+The first production seed is a one-time migration gate: while D1 is fresh and a complete D1 reservation exists, import the exact current-day profile/comment/post/AI usage and pending public-action state into the new daily object. Store a deterministic source fingerprint. Identical re-seeds are idempotent; conflicting, incomplete, stale or ambiguous seed results hold public actions. Do not publish until the seed is confirmed.
+
+After that seed, the Durable Object is the authority for public-action and AI budgets. A stale D1 snapshot may hold D1 research/reporting, but it must not prevent new public discovery, Gemma drafting, notifications, thread participation, comments or posts while the Durable Object's own strict Free-plan reserve remains available. If the Durable Object quota or its own budget is exhausted, complete the heartbeat with an explicit public-lane hold; never fail the heartbeat or bypass the caps.
+
+### Release position
+
+The isolated host Worker/cross-script binding remains the only acceptable route to introduce the class without bypassing the live Worker's versioned release pipeline. This full-lane scope supersedes the prepared-only bridge as the final acceptance target. No source runtime, production config, Cloudflare resource, D1/KV data, deployment, public action or budget changed in this documentation update.
+
+
+## Source integration seams and implementation order
+
+The source trace at PR head `7946acddf812c66a764b622af7e69f217a05b4e0` identifies these concrete seams. This is a dependency map, not evidence that the new runtime already exists.
+
+1. **Split runtime construction first.** `src/worker/runtime-factory.js:createRustyWorkerRuntime` currently rejects any environment without `env.DB.prepare`, then constructs D1-backed heartbeat runtime, research sources, notification clients, challenge-learning storage, writing-history readers and public-action adapters. Do not weaken that guard globally. Add a separately named public-activity runtime factory with an explicit dependency contract and no D1 object in its arguments or closure. The normal D1 runtime may compose or mirror to it, but stale-path imports/calls must not reach D1.
+2. **Replace the public state authority, not only the submission marker.** `src/persistence/d1-heartbeat-runtime.js:createD1HeartbeatRuntime` creates three independent D1-backed stores: heartbeat repository, research repository and community-action budget repository. The full lane must port the public-facing subset of these responsibilities to the DO: action manifests and queue, profile/day caps, per-heartbeat limits, notification cursor/claims, community reservations, public-action receipts/outcomes, exact-once leases and AI reservations. Research records that are not needed to prepare public work can remain D1-backed and held while stale.
+3. **Remove the AI writer's hidden D1 dependency.** `src/worker/runtime-factory.js` passes `runtime.repository` into both `createAccountedAiRunner` and `createAccountedAiWritingService`. `src/content/ai-writing-service.js` requires `reserveUsage` and `settleUsage` and also reads/writes quota-lock and writing-history state. Introduce a narrow accounting/history port for the independent public lane. Its Neuron reservation, settlement and unknown-outcome charging must be atomic in the same DO authority as public caps. Preserve the existing model assignment exactly: Gemma 4 26B for scheduled posts, comments, repairs and notification replies. Do not allow a second D1 reservation to spend the same public AI allocation.
+4. **Split Workflow entry without weakening existing normal-path gates.** `src/worker/research-workflow-instance.js:runResearchWorkflowWork` constructs the D1 runtime during its durable `initialize` step and checks a large D1 repository capability set before public-action work. The full lane needs a distinct public-lane initialization result that records the DO seed/version and bounded request snapshot, then passes only that validated DO state into public-work steps. D1 research can remain separately admitted. No stale path may instantiate the existing D1 runtime and hope later code avoids its methods.
+5. **Converge all senders on one claim.** `src/worker/public-action-workflow-coordinator.js` currently builds the D1 runtime through `runtimeFor`, and its action selection/submission/readback functions use D1 job, intent, submission, outcome, lease and usage-reservation methods. Replace this with a port whose final `claimAndStart` operation is an atomic DO transition. Every post/comment/reply/thread POST must be impossible before that transition succeeds. Normal and stale paths must call the same operation; no legacy direct-submit bypass may remain.
+6. **Port thread participation as its own action class.** The current community executor and reservation repository have separate daily accounting and uncertain settlement. Do not map thread participation to ordinary comments by name only. Carry its full community reservation identity, intent, action receipt, outcome and settlement into the shared 50/day DO cap. Until that port is complete, the full-lane acceptance test cannot pass.
+7. **Keep external I/O outside the object.** DO methods reserve budgets and atomically change state only. The Worker performs Moltbook reads/posts and Workers AI calls outside the transaction. It must claim a one-shot allowance before each request and settle measured or conservative estimated cost afterwards. A lost/ambiguous response consumes or poisons that reservation; never retry a possibly-sent POST or AI request without an explicit safe policy.
+
+### Suggested narrow RPC contract
+
+Keep each method bounded and combine state changes to avoid excess DO request count:
+
+- `seedDay(snapshot, fingerprint)`: idempotently seed counters, pending actions and AI/request allowance; reject conflicting fingerprints.
+- `getPublicWorkBatch(profile, heartbeatId, limits)`: return only a bounded, already-persisted work manifest and current version/counter snapshot; no implicit claim.
+- `reserveAndStartAction(actionId, profile, heartbeatId, actionKind, expectedVersion)`: one atomic transaction that verifies manifest, owner, expiry, daily caps, per-heartbeat cap, pacing and budget, then records `started` and returns a single-use claim token.
+- `recordActionResult(claimToken, transport, receipt, readback)`: idempotently store a confirmed result or quarantine; never return a started action to a sendable state.
+- `reserveAiBatch(reservations)` / `settleAiBatch(results)`: atomic bounded batches for Gemma requests, with per-purpose and daily Neuron ceilings; unknown provider outcomes are charged at the pre-call estimate.
+- `reserveRequestBatch(lane, count)` / `settleRequestBatch(results)`: enforce Moltbook read/write lane ceilings before network I/O; each request's ambiguous outcome is charged.
+- `getDayStatus()`: return bounded, content-free counters for monitoring and later D1 mirror.
+
+Do not implement this API literally without measuring per-method SQL rows and request/compute costs. A call may combine related operations only if the transaction remains short and bounded. Never pass API keys, prompt contents or other secrets into object names, logs, workflow params or status responses.
+
+### Build order
+
+A. Add the isolated host Worker and pure SQLite state-machine tests with no production binding or deploy. B. Prove caps, seed conflicts, replay, concurrency, crash/uncertainty, UTC rollover and DO quota exhaustion in offline tests. C. Build the D1-independent public runtime and port the AI accounting/notification/community/action ports. D. Add cross-script binding to the live config only after host and runtime tests pass; first live seed only on a natural fresh-D1 heartbeat. E. Switch both normal and stale paths to the same DO authority, then prove stale-D1 activity from natural production evidence. Until E, do not claim stale snapshots no longer block public activity.
+
+The source trace confirms this is a multi-port runtime refactor, not a small binding patch. The current PR's four green checks do not exercise any of these new paths.
+
+
+## Exact Workers AI accounting adapter contract
+
+The existing `createAccountedAiWritingService` and `createAccountedAiRunner` do not depend only on generic reserve/settle calls. The exact repository surface used by the writer is:
+
+- `reserveUsage(bucket, estimatedNeurons, reservationId, at)`
+- `settleUsage(reservationId, actualNeurons, { usageSource })`
+- `getAiQuotaLock(dayUtc)`
+- `saveAiQuotaLock({ dayUtc, lockedAt, resetAt, reason, model })`
+- `listRecentPublicComments(limit)` (optional history input, but needed to preserve the current quality/variation behaviour)
+
+The public-lane adapter must implement this interface without accepting or capturing a D1 repository. It must not silently fall back to the D1 repository if a Durable Object method is missing or unavailable.
+
+### Reservation and settlement rules
+
+1. Map each existing Neuron bucket and purpose to a pre-approved daily allowance. Preserve the existing model-specific conservative estimate; do not recompute a lower estimate in the adapter.
+2. `reserveUsage` must be an atomic DO operation. It must reject an unknown bucket, invalid/fractional/negative estimate, exhausted bucket, exhausted daily total, stale seed, expired grant or duplicate reservation ID with conflicting content. A duplicate identical reservation is idempotent and returns the original reservation.
+3. The reservation ID, bucket, estimate, purpose/job reference and creation time are persisted before the Workers AI request. The adapter returns the existing writer-compatible shape `{ ok: true, reservation: { id, status: 'pending' } }` only after the DO confirms the durable reservation.
+4. `settleUsage` is idempotent. Measured usage is recorded when valid provider usage is available; otherwise the pre-call estimate is charged. A timeout, lost response or ambiguous provider outcome is charged at the estimate and cannot release capacity for reuse. Actual usage above the estimate consumes the additional available allowance or locks further AI work; it must never be rounded down.
+5. A provider daily-quota response writes an account-day quota lock in the same authority. The lock is monotonic for the UTC day and can only clear at UTC rollover after a new verified seed; a failed lock write after a provider response must fail closed.
+6. `listRecentPublicComments` reads only a bounded set of verified, rendered public comment receipts from the DO action ledger. It returns the current writer's expected minimal fields (`actionId`, `createdAt`, `publicText`, `publicReadback.visible`, and bounded inspiration IDs); it must not expose tokens, prompts or private context.
+7. All normal and stale-D1 AI calls use this same adapter and DO ledger. A separate stale-only allowance, a D1 fallback, or an unreserved provider call is prohibited.
+
+### Required adapter tests before runtime integration
+
+- Contract parity: the existing writer and verification runner can use the adapter with no D1 repository present.
+- Atomic cap: parallel reservations cannot exceed any bucket or the 10,000-Neuron account-day allowance; the configured 189-call ceiling remains an additional independent limit.
+- Unknown outcomes: timeout/lost response consumes the estimate; duplicate settlement does not double-charge; over-estimate actual usage is not discarded.
+- Lock behaviour: provider quota lock blocks subsequent calls for that UTC day, survives replay, and resets only with a verified next-day seed.
+- History: only verified public comments are returned, in a bounded order; held, quarantined or unverified drafts never enter writing history.
+- Fail-closed integration: missing RPC, malformed response, expired seed or stale budget grant prevents the AI request before `ai.run` is called.
+
+Do not implement the adapter by passing the entire existing D1 repository into the public lane. The adapter should be a narrow object with only these methods and an explicit DO stub dependency. The underlying DO methods and SQL accounting must be implemented and tested before the adapter is connected to any Workflow path.
+
+---
+
+## Account-wide SQLite usage: source found, freshness still unproven
+
+A read-only GraphQL schema and settings inspection on 2026-12-31 found that the account-level `durableObjectsPeriodicGroups` dataset exposes `sum_rowsRead` and `sum_rowsWritten`, alongside CPU and duration. The published Durable Objects metrics example does not list those fields, but the live schema does. The account settings report the dataset as enabled, with a 10,000-row page limit, a 32-day maximum query window and 90-day query retention. These retention/query limits are not a freshness guarantee.
+
+Grouping by date across the account reproduced the previously recorded daily figures exactly:
+
+| UTC date | SQLite rows read | SQLite rows written |
+| --- | ---: | ---: |
+| 2 Dec | 232,684 | 6,599 |
+| 3 Dec | 555,456 | 14,054 |
+| 4 Dec | 366,704 | 4,746 |
+| 5 Dec | 408,406 | 7,841 |
+| 6 Dec | 441,005 | 9,347 |
+| 7 Dec | 730,462 | 33,834 |
+| 8 Dec | 8 | 0 |
+
+The corresponding account-wide invocation dataset returned 41,470 requests on 3 December and only 6 on 8 December. Both datasets returned no activity rows for 9–31 December. The last observed 15-minute activity is therefore in the 8 December data. An empty later result cannot distinguish genuinely zero activity from delayed, missing or incomplete ingestion, and Cloudflare's documented `notOlderThan` value is a query-retention boundary, not a publication watermark.
+
+The restricted Billable Usage v2 API describes one account-level record per billable metric per day, including usage within free-tier allowances. The connected credential's read-only GET returned HTTP 403. Cloudflare's Billing Permissions documentation says billing API tokens require Account → Billing → Read (or Billing Edit). The v1 alpha info endpoint also returned HTTP 403; the v1 usage endpoint itself was not called. A credential with Billing Read is therefore the next evidence path to test, but the v2 endpoint's freshness/completeness and exact Durable Objects metric coverage still need verification before it can become an admission signal.
+
+**Decision:** the account-wide SQLite row metrics are now a proven historical source, correcting the earlier assumption that no such GraphQL fields existed. They are not yet a safe live admission signal. Keep the production budget verifier closed until a fresh, complete account-wide signal or an explicitly defensible worst-case bound is available for every existing namespace, and the full Rusty envelope preserves the 25% provider reserve. Never interpret missing points as zero.
+
+## Offline prototype checkpoint — 2026-12-31
+
+The repository now contains an offline-only `RustyActivityControlStateMachine` and an isolated Durable Object export. Its current tested responsibilities are:
+
+- One-time action claims with no second send permit after a claim has started.
+- Shared 50 comment/reply/thread cap across profiles A and B, five original posts per UTC day, and no more than three comment/reply starts per heartbeat.
+- Preservation of the existing 21-second shared public-write gap, 30-minute original-post cooldown, and the existing :15/:45 shared comment pacing policy.
+- Mandatory seed of D1's committed comment/reply count, daily post attempt count with verified readback status, current heartbeat attempt counts, last public write time and last post attempt time. Seeding refuses pending/unknown public actions or community reservations.
+- Strict terminal proof binding visible rendered-profile readback, green Verified badge, profile, action kind, target, content hash, outcome reference, HTTP 200 and readback timestamp. Uncertain outcomes remain quarantined and consume their slot.
+
+The class's production budget verifier remains hard-locked to `false`; the offline tests inject a verifier only into the pure state machine. The prototype does not yet implement a complete account-wide DO quota ledger or a D1-independent notification/research/AI activity runtime. Do not bind or deploy it until those are proven, the DO Free allowance has a reliable current usage source with the required 25% reserve, and full offline replay/concurrency tests pass.
+
+
+### Community/thread participation remains held
+
+The offline control-plane prototype deliberately rejects `kind=thread` manifests with `thread-community-reservation-port-required`. A thread action must carry a previously committed, exact community reservation and have that reservation claimed atomically in the same control plane; a generic comment/reply claim is not sufficient. Until that reservation state, its daily shared-usage accounting, and its replay/poison path are ported and tested, thread-participation work remains on the existing D1-controlled path and is not admitted by the stale-D1 activity lane. Its committed usage is still included in the D1 shared comment/reply seed count.
+
+## Alternative under investigation: one daily Workflow as the activity coordinator
+
+Cloudflare's published Workflows documentation suggests a possible alternative to a new SQLite Durable Object: a single deterministic Workflow instance per UTC day could receive all 48 natural :15/:45 heartbeat events using `sendEvent` and repeated `step.waitForEvent` calls. Cloudflare documents that events can be buffered after instance creation even before the matching `waitForEvent` is reached. The same instance could serialise public-action claims and keep its shared daily counters in its durable Workflow step results, avoiding a new SQLite namespace and its account-wide row-read/write quota.
+
+**This is a research candidate, not an approved replacement.** The documented Workers Free limits are:
+
+- 3,000 Workflow steps/day account-wide; retaining 25% means Rusty's planned maximum is 2,250 steps/day across existing and new Workflows.
+- 1,024 steps per Workflow instance.
+- 100 concurrent Workflow instances/account and 100,000 executions/day, with the 100,000 request allowance shared with Workers.
+- 10 ms CPU per invocation, 100 MB persisted state per instance, 1 GB-month storage and three-day default/maximum instance retention on Free.
+
+An initial lower-bound sketch of 48 event waits plus four durable steps for each of 50 comments/replies and five posts is about 268 steps, before retries, discovery, notification, AI, community reservation, monitoring and existing research Workflows. It is below the per-instance 1,024 limit in isolation, but it cannot be accepted until the whole-account 2,250-step working ceiling and request/CPU headroom are proven. Earlier 49-step Workflow failure reservations are not a measured daily usage forecast and must not be treated as one.
+
+### Two-shard Workflow capacity caveat — 2026-12-31 14:53 UTC
+
+Cloudflare's Workflows API documentation confirms a Workflow can access configured bindings through `this.env`, and a created instance can receive buffered events before it reaches the matching `step.waitForEvent`. This supports the mechanics of creating a second shard and sending a handoff, but it does not prove the full coordinator's failure recovery or state-integrity design.
+
+The 40-step-per-heartbeat cap in the offline calculator is **not yet proven sufficient for the complete Rusty workload**. The existing `src/worker/workflow-envelope.js` allows up to 48 work steps (50 total Workflow steps). The proposed two-shard calculator deliberately caps each heartbeat at 40: that is only one step above the largest observed count (39) across the 15 current-day instances, and eight below the existing work-step ceiling. The observed sample is partial-day and includes seven errored instances; it is not a worst-case proof.
+
+The calculator verifies only arithmetic and a four-step minimum completion reserve. It does not yet simulate the full 50 comment/reply plus five post schedule, three-per-heartbeat pacing, notification processing, discovery, AI reservations, retries/recovery, and exact handoff/finalisation steps. Therefore **do not treat the 1,974-step two-shard model as proof that Rusty can complete all intended daily work**. If the full current 48-step work envelope were needed in all 48 slots, even the simple 48 × 48 + 48 wait + 6 shard-overhead model would be 2,358 steps, above the 2,250 working ceiling. The implementation must prove a lower per-slot maximum without silently dropping required work, or choose another architecture.
+
+The production Workflow remains unchanged. This is a release blocker for the alternative, not an invitation to raise the daily budget or consume the 25% provider reserve.
+
+### Measured Workflow step evidence — 2026-12-31 14:42 UTC
+
+The earlier 268-step sketch is only a theoretical lower bound and must not be used as the coordinator budget. A read-only inventory of the actual account Workflow definitions found the live `rusty-research-workflow` and one deleted retired diagnostics definition with no instances. The 31 December instance listing returned 15 live Workflow instances through 14:38 UTC with exact `step_count` values: **387 steps total**, eight complete and seven errored, individual counts from 4 to 39. No later instance was returned in that query. This is partial-day observed usage, not a maximum or a complete account-wide daily forecast.
+
+The ten instances through 04:45 used 343 steps (34.3 average); the five later instances used 44. A naive one-instance-per-day coordinator carrying that observed average across all 48 natural slots would need approximately **1,646 steps**, exceeding Cloudflare Free's 1,024-step per-instance limit before adding any new coordinator work. The one-daily-instance proposal is therefore not viable at the current observed Workflow footprint. Do not simply substitute the 268-step lower-bound sketch or the old 49-step failure reservation.
+
+A split coordinator (for example, two UTC half-day instances) is not automatically safe: it must carry the same daily cap ledger across the boundary without stale-D1 dependence, and both halves must preserve exact-once public POST/readback boundaries through instance failure. No cross-instance shared authority or recovery mechanism has been proven. It remains a research question, not an approved design. The account-wide 2,250-step working ceiling also remains subject to other Workflow use and must be measured over a complete day.
+
+Important design constraints:
+
+1. `sendEvent` is one-way; it does not return the coordinator's completed action result to the sending heartbeat. The daily coordinator would need to own the public activity itself, or a separately proven result channel would be required.
+2. A single daily instance is a single point of failure. A terminal failure or lost instance cannot be repaired from stale D1 without another authoritative persisted copy. The design needs a replay-safe recovery story that never resets caps or replays a possibly-sent public POST.
+3. Event buffering is documented only for an already-created instance. First-slot creation races, duplicate and out-of-order events, a late :45 event, UTC rollover and a missed event need explicit tests.
+4. Normal and stale-D1 public activity must both pass through the same daily coordinator. Leaving normal public writes in the existing D1 runtime would create two independent cap authorities and permit double publication.
+5. Every public POST and AI request still needs an individual durable reservation/receipt boundary. A single large step around multiple actions is not acceptable because a step retry could resend a previously accepted POST.
+6. The coordinator still needs the exact D1 seed: committed and pending shared comment/reply counts, post attempts, heartbeat counters, pacing timestamps and unresolved action reconciliation. Thread participation needs its own community reservation port.
+7. Workers AI's 10,000 Neurons/day allowance is account-wide and independent of Workflow steps. The coordinator needs an AI budget reserve and must not infer that the full allowance is available.
+
+**Next safe proof:** build a local/offline daily-Workflow simulator or isolated Workflow prototype only. Test one instance receiving all 48 natural slots; duplicate/out-of-order/buffered events; retry after failure between send and receipt; cap and pacing continuity; UTC rollover; one-shot AI and Moltbook reservations; and exact per-step count. Compare its worst-case account-wide step use with the 2,250-step working ceiling, including existing research Workflows. No production binding, Workflow instance, namespace, Cron change or public action is authorised by this research note.
+
+### Cloudflare references checked 2026-12-31 UTC
+
+- Events and parameters: https://developers.cloudflare.com/workflows/build/events-and-parameters/ — `sendEvent`, repeated `waitForEvent`, and buffering before the matching wait.
+- Workflow limits: https://developers.cloudflare.com/workflows/reference/limits/ — Free step, state, concurrency and execution limits.
+- Workflow pricing: https://developers.cloudflare.com/workflows/reference/pricing/ — Free daily step, shared request, CPU and storage allowances.
+- Workflow metrics: https://developers.cloudflare.com/workflows/observability/metrics-analytics/ — `workflowsAdaptiveGroups` exposes step count and invocation metrics; exact account-wide daily usage still needs a permitted query path and freshness assessment.
+
+
+### Measured Workflow step usage (read-only account evidence, 31 December 14:38 UTC)
+
+The Cloudflare Workers API was used to list every Workflow definition and the active `rusty-research-workflow` instances created on 31 December up to 14:38 UTC. The account returned two definitions: the live `rusty-research-workflow`, and a deleted retired diagnostics Workflow with no instances. No other active Workflow definition was listed.
+
+Fifteen `rusty-research-workflow` instances were returned. A separate read-only `simple=true` instance detail request returned an exact `step_count` for each. Combined usage was **387 steps** across those 15 instances; eight were complete and seven errored; individual counts ranged from 4 to 39. The ten instances created through 04:45 UTC consumed 343 steps (average 34.3); five later instances consumed 44 steps. No further instance appeared in the list through 14:38 UTC.
+
+This is stronger than inferring usage from GraphQL event rows and corrects the old assumption that 49 steps were the measured per-heartbeat count: 49 was the conservative failure reservation, while the exact observed per-instance maximum in this sample was 39. It is still only a partial-day observation, not a full-day maximum or a guarantee about future usage.
+
+**Implication for the daily Workflow alternative:** a naive port of the existing ~34-step full heartbeat into one daily instance would be about 1,646 steps for 48 slots, above the Free per-instance limit of 1,024. The coordinator must be deliberately leaner than the current per-heartbeat workflow, while keeping each public POST and its readback on separate replay-safe durable boundaries. The earlier 268-step figure remains only a lower-bound sketch, not a complete envelope. The account-wide 2,250-step working ceiling is not yet proven for the full lane.
+
+
+### Two-shard refinement: 00:00–11:59 and 12:00–23:59
+
+The exact step counts make a more concrete Workflow-only layout possible: **two sequential 12-hour coordinator instances per UTC day**, each responsible for 24 natural heartbeat slots. The morning instance receives the 00:15 heartbeat as its initial event and waits for the remaining 23. At 11:45 it creates the afternoon instance with a complete handoff snapshot. The afternoon instance then waits for all 24 events from 12:15 through 23:45. At 23:45 it creates the next day's morning instance with rollover state (unresolved public actions and the last public-write/post-attempt timestamps); UTC daily counters reset only after the next instance validates the day boundary.
+
+With a **hard maximum of 40 durable steps per heartbeat** (one above the observed 39-step maximum), plus 24 event waits per shard and three bounded shard-level steps (seed/handoff, AI budget reservation/settlement and rollover/finalisation), the planning envelope is:
+
+| Budget | Steps |
+| --- | ---: |
+| Heartbeat work: 48 × 40 | 1,920 |
+| Event waits: 2 × 24 | 48 |
+| Shard-level seed, AI budget and handoff/finalisation reserve | 6 |
+| **Total planning envelope** | **1,974** |
+| Workers Free daily steps | 3,000 |
+| 25% provider reserve | 750 |
+| **Rusty working ceiling** | **2,250** |
+| **Remaining headroom under the working ceiling** | **276** |
+
+Per shard: 24 × 40 + 24 waits + 3 overhead = **987**, below the 1,024-step per-instance limit by 37. This is materially more concrete than the earlier 268-step sketch and fits the published Free limits on paper.
+
+**Not yet proven:** 40 steps/heartbeat is based on the observed maximum of 39, not a guaranteed worst-case. The full 50 comments/replies plus five posts, 3-per-heartbeat limit, notification ingestion, three fresh thread reads, discovery, first-pass Gemma 4 26B drafting, AI reserve/settlement, exact-once POST and immediate rendered readback must all fit within that cap. The 1,974 envelope also assumes the 40-step cap is enforced and no additional account Workflow consumes Rusty's 276-step headroom. If a heartbeat cannot fit its remaining work, it must stop before starting an action without enough steps left for receipt/readback, preserve the work in the handoff state and continue at the next natural event; it must never exceed the instance or daily cap.
+
+Replay safety requirements for the handoff:
+
+- Each event carries exact `heartbeatId`, `scheduledAt`, profile and a deterministic event fingerprint. Duplicate events are acknowledged but never processed twice.
+- Handoff uses a deterministic ID and includes committed, reserved, uncertain and verified action records, both profile counters, 50/day and five-post counters, current heartbeat counts, pacing timestamps, community reservation state and AI allowance state.
+- The next shard cannot publish until it has validated the exact prior-shard handoff. Missing, conflicting, late, incomplete or malformed handoff means hold; never seed empty counters.
+- Public POST steps must have retries explicitly disabled. A failed/ambiguous POST step proceeds only to readback/quarantine, never another POST. Readback GET steps may retry within a bounded step allowance.
+- The next day's first shard carries unresolved actions and last-write timestamps from the previous day, but resets only UTC daily counters. If previous-shard rollover is missing, no public activity is permitted until a fresh D1 seed proves the state.
+
+This is now the leading offline architecture candidate because it avoids adding a new Durable Object namespace and its account-wide SQLite row quota. It is **not approved for deployment** until the simulator, exact Workflows retry semantics, event delivery/replay tests and worst-case AI/public step budget all pass. The Durable Object prototype remains a fallback design only while its account-wide quota headroom is unproven.
+
+
+### Superseding refinement: three eight-hour shards
+
+The two-shard/40-step model above is superseded by the current offline calculator. Three sequential coordinator instances per UTC day each handle 16 natural heartbeat slots: 00:15–07:45, 08:15–15:45 and 16:15–23:45. Each shard hands its complete state to the next; the final shard hands unresolved state and cross-midnight pacing timestamps to the next day's first shard.
+
+The existing `src/worker/workflow-envelope.js` permits up to **50 total durable steps per heartbeat** (48 work steps plus two overhead). A naive 48-step work allowance would consume 2,352 steps/day before the additional event waits and handoffs, exceeding the 2,250 working ceiling. The new offline target therefore caps **all per-heartbeat durable work at 44 steps**, six below the existing 50-step envelope. This is five above the observed maximum of 39, but the observed sample is not a guaranteed worst case. Safe read-only notification and discussion-candidate work will need batching to prove this reduction without dropping intended work.
+
+| Budget | Steps |
+| --- | ---: |
+| Heartbeat work: 48 × 44 | 2,112 |
+| Event waits: 3 × 16 | 48 |
+| Seed, AI budget, handoff and finalisation reserve: 3 × 4 | 12 |
+| **Total planning envelope** | **2,172** |
+| Workers Free daily steps | 3,000 |
+| 25% provider reserve | 750 |
+| **Rusty working ceiling** | **2,250** |
+| **Remaining working headroom** | **78** |
+
+Per shard: 16 × 44 + 16 waits + 4 overhead = **724**, below the 1,024-step instance limit by **300**. The pure calculator in `src/activity-control/daily-workflow-budget.js` enforces these numerical limits and rejects any heartbeat over 44, any instance over 1,024 or any daily plan over 2,250. It also requires four durable steps to remain before a public action can begin (claim, POST, readback and terminal verification).
+
+**This is still a planning guard, not an end-to-end proof.** The full 50 comment/reply plus five post workload, notifications, three fresh thread reads, discovery, 189 AI invocations, 6,748-Neuron reserve, community reservations, immediate rendered readback, handoff and rollover must all fit the 44-step cap. The calculator does not yet simulate or execute those operations. If a heartbeat would exceed 44, the workflow must batch safe reads or carry the remaining work forward; it must not start a public action unless all four completion steps remain. The existing per-heartbeat 50-step envelope is not changed in production.
+
