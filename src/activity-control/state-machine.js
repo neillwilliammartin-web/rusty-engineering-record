@@ -1271,7 +1271,24 @@ export class RustyActivityControlStateMachine {
       throw new Error('invalid-public-action-outcome');
     }
     const actionId = requiredString(outcome.actionId, 'public-action-outcome-action-id', 200);
-    this.recordPublicOutcome(actionId, outcome);
+    if (outcome.communityReservationReleased !== undefined || outcome.reservationId !== undefined) {
+      throw new Error('reserved-community-release-marker-cannot-be-submitted-as-an-outcome');
+    }
+    const intent = this.getPublicActionIntent(actionId);
+    if (!intent || typeof intent.kind !== 'string' ||
+        typeof intent.idempotencyKey !== 'string' || !intent.idempotencyKey) {
+      throw new Error('public-action-outcome-intent-unavailable');
+    }
+    if ((outcome.idempotencyKey !== undefined && outcome.idempotencyKey !== intent.idempotencyKey) ||
+        (outcome.kind !== undefined && outcome.kind !== intent.kind)) {
+      throw new Error('public-action-outcome-intent-mismatch');
+    }
+    this.recordPublicOutcome(actionId, {
+      ...outcome,
+      actionId,
+      idempotencyKey: intent.idempotencyKey,
+      kind: intent.kind
+    });
     return true;
   }
 
