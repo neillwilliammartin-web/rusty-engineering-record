@@ -71,6 +71,69 @@ test('PostHog summary contains only bounded operational fields and no content', 
   assert.equal(JSON.stringify(event).includes('body'), false);
 });
 
+test('PostHog D1 query-cost summary is bounded, content-free and marks truncated coverage', () => {
+  const queryCosts = Array.from({ length: 33 }, (_, index) => ({
+    queryId: 'research-discussion-discovery-context-with-candidates-read',
+    phase: 'discussion-discovery',
+    workUnitKind: 'discussion-discovery',
+    calls: index + 1,
+    reservedRowsRead: 10_000,
+    reservedRowsWritten: 0,
+    actualRowsRead: 250,
+    actualRowsWritten: 0,
+    maxActualRowsRead: 250,
+    maxActualRowsWritten: 0,
+    maxBoundRowsRead: 10_000,
+    maxBoundRowsWritten: 0,
+    unknownMetadataCount: 0,
+    overBoundCount: 0,
+    sql: 'PRIVATE SQL',
+    bindings: ['PRIVATE BINDING'],
+    postText: 'PRIVATE POST TEXT'
+  }));
+  const event = buildPostHogHeartbeatEvent({
+    scheduledTime: Date.parse('2026-12-31T10:15:00.000Z'),
+    result: {
+      heartbeatStatus: 'completed',
+      d1Usage: {
+        version: 1,
+        status: 'complete',
+        rowsRead: 8_250,
+        rowsWritten: 0,
+        queryCount: 33,
+        unknownMetadataCount: 0,
+        queryCosts,
+        queryCostCount: 33,
+        queryCostSummaryIncomplete: true
+      }
+    }
+  });
+
+  assert.equal(event.properties.d1_rows_read, 8_250);
+  assert.equal(event.properties.d1_query_cost_count, 33);
+  assert.equal(event.properties.d1_query_cost_summary_incomplete, true);
+  assert.equal(event.properties.d1_query_costs.length, 32);
+  assert.deepEqual(event.properties.d1_query_costs[0], {
+    query: 'research-discussion-discovery-context-with-candidates-read',
+    phase: 'discussion-discovery',
+    work_unit: 'discussion-discovery',
+    calls: 1,
+    reserved_rows_read: 10_000,
+    reserved_rows_written: 0,
+    actual_rows_read: 250,
+    actual_rows_written: 0,
+    max_actual_rows_read: 250,
+    max_actual_rows_written: 0,
+    max_bound_rows_read: 10_000,
+    max_bound_rows_written: 0,
+    unknown_metadata_count: 0,
+    over_bound_count: 0
+  });
+  const serialized = JSON.stringify(event);
+  assert.doesNotMatch(serialized, /PRIVATE SQL|PRIVATE BINDING|PRIVATE POST TEXT|bindings|postText/u);
+  assert.ok(serialized.length < 16_384, 'query-cost details stay within the existing event-size guard');
+});
+
 test('unknown operation mode stays unknown instead of being reported as online', () => {
   const event = buildPostHogHeartbeatEvent({
     result: { heartbeatStatus: 'failed', operationMode: 'indeterminate' }
