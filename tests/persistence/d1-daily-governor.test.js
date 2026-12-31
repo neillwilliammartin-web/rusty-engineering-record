@@ -654,6 +654,8 @@ test('D1 governor fails closed for unknown step classes or incomplete usage meta
 
 test('D1 governor classifies known durable Workflow step names and rejects unknown names', () => {
   assert.equal(d1StepClassForName('rusty-heartbeat-initialize-v1'), 'initialization');
+  assert.equal(d1StepClassForName('rusty-research:rusty-online-20261231054500000:initialize'), 'initialization');
+  assert.equal(d1StepClassForName('rusty-research:unknown:initialize'), null);
   assert.equal(d1StepClassForName('rusty-online-20261230011500000:03:research-discovery:discussion-discovery:1a2b3c4d'), 'work-unit');
   assert.equal(d1StepClassForName('rusty-online-20261230011500000:49:report:no-unit'), 'finalization');
   assert.equal(d1StepClassForName('rusty-research:rusty-online-20261230011500000:failure-report'), 'finalization');
