@@ -1,3 +1,9 @@
+## 2026-12-31T21:27:00Z UTC — AI ledger constructor scope corrected
+
+- Moved the AI budget table, reservation table and reservation index creation statements back inside `RustyActivityControlStateMachine`'s constructor. The previous closing brace left three `this.sql.exec` statements outside the constructor and caused module parsing to fail before the seven AI ledger tests could load.
+- No SQL definitions, accounting rules, bucket limits, reservation semantics, production wrapper or public-action logic were changed. The fix is source-only and remains offline; exact-head focused tests, fast feedback and full Source CI are required before treating it as validated.
+- Source fix commit: `51faa8f89274149253c0bfda90117911aa23e038`. No production or live Rusty resources/actions were touched.
+
 ## 2026-12-31T21:26:00Z UTC — AI ledger constructor syntax failure found and correction authorised
 
 - Exact-head Source CI and fast PR feedback both failed while loading `src/activity-control/state-machine.js`. The full suite reports one file-level failure: `SyntaxError: Unexpected token '.'` at the first `this.sql.exec(...rusty_activity_ai_budget...)` statement. The class constructor was closed immediately before the three AI-table/index initialisation statements, leaving `this.sql` at class-body scope.
