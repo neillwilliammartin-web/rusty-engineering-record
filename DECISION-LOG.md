@@ -1,3 +1,9 @@
+## 2026-12-31T22:22:18.000Z UTC — expose and test notification state RPCs in the offline Durable Object
+
+- Exposed the notification cursor, per-post comment-page state and pending-notification methods through the isolated Durable Object class wrapper.
+- Added four SQLite regression groups: inbox cursor compare-and-set plus terminal-tail retention; page-bound scan cursor prefix expansion and conflict hold; per-post retry-state merge/list/delete; and idempotent, ordered, bounded pending-notification retrieval.
+- Tests are offline fixtures only. They do not run the Moltbook synchronizer, public actions, AI inference, production Worker or any live binding. Exact-head CI must confirm the new methods and wrapper compile and pass.
+
 ## 2026-12-31T22:21:02.000Z UTC — add SQLite notification checkpoint and pending-inbox state
 
 - Added a separate SQLite notification-state table and methods for inbox page cursor compare-and-set, page-bound post scan cursor with prefix-only inventory expansion, atomic continuation checkpoint, per-post comment-page retry state, and stable bounded pending-notification save/read.
