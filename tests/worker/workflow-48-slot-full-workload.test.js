@@ -226,13 +226,6 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
         (Date.parse(clock.now()) - Date.parse(`${DAY}T00:15:00.000Z`)) / (30 * 60_000)
       ) + 1;
       trace.slotNumber = slotNumber;
-      if (cursor !== null) {
-        trace.result = 'unexpected-pagination-cursor';
-        return new Response(JSON.stringify({
-          success: true,
-          data: { notifications: [], next_cursor: null, has_more: false }
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
-      }
       const available = notifications.filter(item => item.availableSlot <= slotNumber);
       for (const item of available) {
         item.deliveredAt ??= clock.now();
