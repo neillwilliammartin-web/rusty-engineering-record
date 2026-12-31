@@ -1252,6 +1252,10 @@ export function createMoltbookHeartbeatPlatform({
         cursor = pagination.nextCursor;
       }
     } catch (error) {
+      // Preserve hard budget exhaustion so the Workflow envelope can distinguish
+      // a request rejected before network I/O from a read that may have been sent.
+      if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ||
+          error?.failureCategory === 'worker_resource_limit') throw error;
       return { available: false, visible: false, verificationStatus: 'unknown',
         evidence: 'anonymous-public-comment-read-failed',
         readbackSource: 'anonymous-public-thread-comments',
