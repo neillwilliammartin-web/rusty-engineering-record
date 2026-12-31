@@ -3385,3 +3385,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Missing-check path: `public-action-workflow-coordinator.js` returns early when the filtered due-job list is empty, before invoking the heartbeat runner. Those seven idle Profile B slots therefore skip the profile check entirely.
 - Decision: preserve the initial profile summary across the separate submission step, and let the no-due path reach the heartbeat runner with an empty job list so the natural slot still performs its one profile check and records the heartbeat completion. Keep the exact one-check-per-slot regression; do not loosen it to 41 or 55. Confirm that empty-job execution does not select or submit work and that lease completion remains correctly settled.
 - This is an offline workflow correction only. No production Worker, D1 data, KV, Durable Object, Cron, AI service, live Moltbook action, binding, budget, secret or deployment was touched.
+
+
+## 2026-12-31T20:26:14Z UTC — preserve one profile check across initial submit and idle slots
+
+- Applied the 48-slot trace findings in two places. `research-workflow-instance.js` now carries the initial `profileCheckSummary` across the separate durable public-submit step, so the later continuation can reuse the same natural-slot check. `public-action-workflow-coordinator.js` no longer exits before the heartbeat runner when the filtered due-job list is empty; it passes an empty list through so the idle natural slot still receives its one profile check and normal heartbeat completion handling.
+- Empty jobs cannot select or submit a public action. Existing profile ownership, one-write-per-step, three-starts-per-heartbeat, immediate readback, 21-second gap, verification and no-resend gates are unchanged.
+- The 48-slot test now records per-slot profile-check counts and retains the exact 48-check assertion. Validation is pending on the exact new head; no result is claimed yet.
+- No production Worker, D1 data, KV, Durable Object, Cron, AI service, live Moltbook action, binding, budget, secret or deployment was touched.
