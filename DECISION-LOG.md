@@ -1,3 +1,13 @@
+## 2026-12-31T23:12:00Z UTC — completed thread readback selector and regression
+
+- Updated the offline SQLite due-job selector to match D1's narrow completed-thread-participation recovery exception.
+- Admission now requires: latest intent ID equals the job ID; intent ID, idempotency key and kind match the job; a submission row for that exact intent and parent job in prepared/started/receipt-saved state with the same idempotency key; and the matching outcome action ID/key has uncertain resolution with accepted, timeout or unknown-before-recovery transport.
+- Completed thread recovery is classified as recovery, never fresh work. The selector only returns a candidate for the existing recovery path; no public POST is authorised by this change.
+- Added offline regression coverage for all three allowed transport outcomes and rejection of missing/mismatched submission, mismatched outcome identity/key, verified and not-visible outcomes, and mismatched intent kind.
+- Validation is pending on the exact updated PR head. No production D1, AI inference, public Moltbook action, live Worker, resource creation, or deployment occurred.
+
+---
+
 ## 2026-12-31T23:10:00Z UTC — implement completed thread readback selector parity
 
 - Updated SQLite due-job selection to read the latest action-intent ID and its matching outcome for completed thread-participation rows.
