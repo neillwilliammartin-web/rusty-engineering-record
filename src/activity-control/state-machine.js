@@ -927,11 +927,17 @@ export class RustyActivityControlStateMachine {
 
   saveIntent(intent) {
     if (!intent || typeof intent !== 'object' || Array.isArray(intent)) throw new Error('invalid-public-action-intent');
-    return this.savePublicActionIntent(intent, intent.id, 1);
+    this.savePublicActionIntent(intent, intent.id, 1);
+    return true;
   }
 
-  recordOutcome(actionId, outcome) {
-    return this.recordPublicOutcome(actionId, outcome);
+  recordOutcome(outcome) {
+    if (!outcome || typeof outcome !== 'object' || Array.isArray(outcome)) {
+      throw new Error('invalid-public-action-outcome');
+    }
+    const actionId = requiredString(outcome.actionId, 'public-action-outcome-action-id', 200);
+    this.recordPublicOutcome(actionId, outcome);
+    return true;
   }
 
   getAiQuotaLock(dayUtc) {
