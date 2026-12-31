@@ -2688,3 +2688,9 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The two-shard 12-hour Workflow design is the leading alternative to a new SQLite Durable Object, but its 1,974-step figure is still only a planning envelope. Add a pure offline budget calculator that enforces 48 heartbeat slots, a 40-step per-heartbeat ceiling, 24 event waits per shard, three shard-overhead steps, the 1,024-step per-instance limit and the 2,250-step daily working ceiling.
 - The calculator must refuse invalid/over-budget inputs and expose a four-step minimum completion reserve before any public action begins (claim, POST, readback and terminal verification). It is a testable planning guard only; no production Workflow class or event binding will be added in this step.
 - No production Workflow instance/event, Worker, DO, D1/KV, Cron, secret, model, public action or budget changed.
+
+## 2026-12-31T14:45:22.663Z UTC — offline two-shard step-budget guard added
+
+- Added `src/activity-control/daily-workflow-budget.js`, a pure offline calculator for 48 natural slots, two 24-slot shards, a hard 40-step per-heartbeat cap, 24 wait steps/shard, three overhead steps/shard, the 1,024 per-instance limit and 2,250 daily working ceiling.
+- Added regressions proving the worst-case plan is 1,974 steps/day and 987 per shard, that a 41-step heartbeat is rejected, that shard/daily limit overruns fail, and that a public action cannot start without four reserved durable completion steps.
+- This is a budget model only; it does not implement or bind a real Workflow coordinator. Exact-head CI, fast feedback, CPU profile and writing regression must pass before this planning guard is considered validated. No production Workflow instance/event, Worker, DO, D1/KV, Cron, secret, model, public action or budget changed.
