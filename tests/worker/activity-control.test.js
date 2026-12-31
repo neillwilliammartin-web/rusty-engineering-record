@@ -188,6 +188,69 @@ test('Durable Object exposes the AI writer ledger RPCs without opening the produ
   assert.equal(control.getAiQuotaLock(dayUtc).reason, 'offline-test-lock');
 });
 
+test('D1-independent action queue prepares exact manifests idempotently and lists bounded profile work', () => {
+  const { control } = machine();
+  seed(control, []);
+  const first = { ...manifest('queued-a1', { profile: 'a' }), dayUtc };
+  const second = { ...manifest('queued-a2', { profile: 'a' }), dayUtc };
+  const otherProfile = { ...manifest('queued-b1', { profile: 'b' }), dayUtc };
+  const now = '2026-12-31T14:30:00.000Z';
+  assert.deepEqual(control.prepareAction({ manifest: first, now }),
+    { status: 'prepared', actionId: 'queued-a1' });
+  assert.deepEqual(control.prepareAction({ manifest: first, now }),
+    { status: 'already-prepared', actionId: 'queued-a1' });
+  control.prepareAction({ manifest: second, now });
+  control.prepareAction({ manifest: otherProfile, now });
+  assert.deepEqual(control.listPreparedActions({ dayUtc, profile: 'a', now, limit: 1 }).map(item => item.actionId),
+    ['queued-a1']);
+  assert.deepEqual(control.listPreparedActions({ dayUtc, profile: 'b', now }).map(item => item.actionId),
+    ['queued-b1']);
+  assert.equal(control.listPreparedActions({ dayUtc, profile: 'a', now, limit: 25 }).length, 2);
+  assert.throws(() => control.listPreparedActions({ dayUtc, profile: 'a', now, limit: 26 }),
+    /invalid-prepared-action-limit/u);
+});
+
+test('D1-independent action queue rejects conflicting, expired, wrong-day and already-claimed work', () => {
+  const { control } = machine();
+  seed(control, []);
+  const now = '2026-12-31T14:30:00.000Z';
+  const action = { ...manifest('queued-conflict'), dayUtc };
+  control.prepareAction({ manifest: action, now });
+  assert.throws(() => control.prepareAction({
+    manifest: { ...action, payloadJson: JSON.stringify({ text: 'different payload' }) }, now
+  }), /conflicting-action-manifest/u);
+  assert.throws(() => control.prepareAction({
+    manifest: { ...manifest('queued-expired', { expiresAt: '2026-12-31T14:29:59.000Z' }), dayUtc }, now
+  }), /prepared-action-expired/u);
+  assert.throws(() => control.prepareAction({
+    manifest: { ...manifest('queued-wrong-day'), dayUtc: '2027-01-01' }, now
+  }), /action-day-mismatch/u);
+  claim(control, 'queued-conflict', 'a', 'heartbeat-queue', now);
+  assert.deepEqual(control.listPreparedActions({ dayUtc, profile: 'a', now }).map(item => item.actionId), []);
+  assert.throws(() => control.prepareAction({ manifest: action, now }),
+    /action-already-claimed/u);
+});
+
+test('D1-independent action queue refuses an expired budget grant and a missing seeded day', () => {
+  const { control } = machine();
+  assert.throws(() => control.prepareAction({
+    manifest: { ...manifest('queue-unseeded'), dayUtc },
+    now: '2026-12-31T14:30:00.000Z'
+  }), /activity-day-not-seeded/u);
+  const expiredGrant = {
+    grantId: 'expired-offline-grant',
+    expiresAt: '2026-12-31T14:29:00.000Z'
+  };
+  seed(control, [], { budgetGrant: expiredGrant });
+  assert.throws(() => control.prepareAction({
+    manifest: { ...manifest('queue-grant-expired'), dayUtc },
+    now: '2026-12-31T14:30:00.000Z'
+  }), /account-wide-durable-object-budget-grant-expired/u);
+  assert.throws(() => control.listPreparedActions({
+    dayUtc, profile: 'a', now: '2026-12-31T14:30:00.000Z'
+  }), /account-wide-durable-object-budget-grant-expired/u);
+});
+
 test('offline state machine seeds once and treats an identical seed as idempotent', () => {
   const { control } = machine();
   assert.deepEqual(seed(control, [manifest('one')]), { status: 'seeded', dayUtc, actionCount: 1 });
