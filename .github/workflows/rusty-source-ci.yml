@@ -86,6 +86,9 @@ jobs:
       - name: Run D1 poller regression tests before any Cloudflare access
         run: node --test tests/scripts/reconcile-rusty-d1-account-usage.test.js tests/scripts/rusty-d1-account-usage-workflow.test.js
 
+      - name: Run terminal-job migration and preflight regressions before any Cloudflare access
+        run: node --test tests/migrations/d1-terminal-job-updated-index.test.js tests/scripts/verify-rusty-d1-terminal-index-migration-preflight.test.js tests/scripts/rusty-d1-terminal-index-migration-workflow.test.js
+
       - name: Install locked dependencies
         if: hashFiles('package-lock.json') != ''
         run: npm ci
