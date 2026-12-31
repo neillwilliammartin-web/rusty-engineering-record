@@ -110,6 +110,18 @@ A proposed regression initially attempted to count the full 140-query policy thr
 
 Fast PR feedback run `52948836339` was cancelled after the audit-only documentation commits advanced the PR head while the workflow was queued. It had no job records and no test failure. The code/test tree was unchanged from the Source CI-passing `f731a929...` and the offline CPU profile passed again on `00e33a015874a8815d753d294b8a82f8c7bd112d`. No production action occurred.
 
+
+## Final exact-head validation — 2026-12-31T10:36:19Z
+
+The final code/test head `5ee02ed263b3815c80b2b73271eacbe8e2695589` passed all four PR checks:
+
+- Source CI run `52949030097`: success; full offline suite 2,863/2,863, targeted research/editorial regressions 199/199, release-approval fixtures 11/11, exact-commit offline proof, reproducible production build/archive, dry-run artifact upload and isolated build/runtime validation all passed.
+- Offline CPU profile run `52949030106`: success.
+- First-pass writing regression run `52949030048`: success.
+- Fast PR feedback run `52949030067`: success, including Source CI workflow actionlint and affected-test selection.
+- PR #1675 remains draft, open and unmerged. The exact code/test SHA above is the validated head; any later audit-only commits do not change source or tests.
+- No Worker deployment, production D1/KV write, migration, manual/synthetic heartbeat, Workflow dispatch, public Moltbook action, secret change or model/plan/budget change occurred.
+
 ## Guardrails
 
 - Keep the 128 fixed plus 12 generated cost bounds unchanged unless a reviewed query-plan proof requires a higher bound.
