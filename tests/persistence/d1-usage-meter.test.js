@@ -263,6 +263,22 @@ test('D1 cost-bound catalogue rejects a query without an explicit reviewed polic
 });
 
 
+test('D1 read-window cost bounds require a real SQL LIMIT keyword', () => {
+  const costBound = { rowsRead: 10, rowsWritten: 0, basis: 'validated-catalogue-read-window' };
+  assert.doesNotThrow(() => createD1QueryCatalogue([{
+    id: 'bounded-read',
+    sql: 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? LIMIT ?',
+    validateBindings: values => values.length === 2,
+    costBound
+  }], { requireCostBounds: true }));
+  assert.throws(() => createD1QueryCatalogue([{
+    id: 'unbounded-read',
+    sql: 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=?',
+    validateBindings: values => values.length === 1,
+    costBound
+  }], { requireCostBounds: true }), /requires a SQL LIMIT/u);
+});
+
 test('metered D1 denies raw, exec and withSession before reaching provider methods', async () => {
   const providerCalls = [];
   const db = {
