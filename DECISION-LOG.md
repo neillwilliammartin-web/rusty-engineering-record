@@ -1,3 +1,9 @@
+## 2026-12-31T21:26:00Z UTC — AI ledger constructor syntax failure found and correction authorised
+
+- Exact-head Source CI and fast PR feedback both failed while loading `src/activity-control/state-machine.js`. The full suite reports one file-level failure: `SyntaxError: Unexpected token '.'` at the first `this.sql.exec(...rusty_activity_ai_budget...)` statement. The class constructor was closed immediately before the three AI-table/index initialisation statements, leaving `this.sql` at class-body scope.
+- Decision: move those three existing AI-table/index initialisation statements inside the constructor by relocating its closing brace. Do not alter SQL schema, reservation logic, budget limits, production wrapper or any live resource. Then rerun focused activity-control tests and exact-head CI.
+- No production Worker, D1, KV, Durable Object, AI service, public Moltbook action, binding, budget, secret or deployment was touched.
+
 ## 2026-12-31T21:19:06.953Z UTC — shared AI pool and replay-safe reservation refinements
 
 - Added the shared `aiCommunityWriting` parent cap across ordinary comments, community repairs, conversation follow-ups and initial discussion comments. A reservation now checks both its child bucket and the aggregate parent; measured settlement overage locks the affected AI day.
