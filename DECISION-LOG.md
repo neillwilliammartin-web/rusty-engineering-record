@@ -1,3 +1,9 @@
+## 2026-12-31T22:24:26.000Z UTC — correct control-character validation in notification state methods
+
+- Source review found the newly added notification-state regular expressions were emitted with doubled backslashes by the code-edit string. That is not the intended control-character range and must be normalised to the same single-escape form used by the D1 repository before CI is treated as meaningful.
+- Also simplify continuation checkpoint input handling so the expected-page compare-and-set reads the supplied options object directly rather than relying on the method's `arguments` object.
+- This is a local validation/clarity correction to the new offline state methods. No live notification, public action, AI inference, production Worker/resource, binding or deployment changed.
+
 ## 2026-12-31T22:23:49.000Z UTC — align notification checkpoint timestamps
 
 - The SQLite state writer now accepts a supplied update timestamp. The inbox page cursor and reset scan cursor in one continuation checkpoint are written with the exact same timestamp inside one `transactionSync` block.
