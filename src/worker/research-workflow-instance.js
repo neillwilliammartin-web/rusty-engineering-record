@@ -819,10 +819,8 @@ async function runResearchWorkflowWork({
 
   // Post/comment work is a separate durable lane and can continue after the
   // inbox cursor advances because its notification and retry records are saved.
-    // Notification reads and cursor commits are independent of public discovery.
-  // If this lane is held or exhausts its protected request budget, keep its
-  // durable cursor uncommitted and release only the in-memory work-unit lease;
-  // the saved D1 item/page is retried by the next natural heartbeat.
+  // If inbox-item persistence or the cursor commit is held, the saved page
+  // cursor remains unchanged; post/comment retries remain independently durable.
   if (notificationLaneDeferredReason || workflowEnvelope.workUnit !== null) {
     if (!notificationLaneDeferredReason) {
       deferNotificationLane(workflowEnvelope, 'notification-inbox-work-unit-pending');
@@ -865,9 +863,8 @@ async function runResearchWorkflowWork({
         notificationDeferredWorkUnits.push(releasedPostWork.deferredWorkUnit);
       }
     }
-    // A bounded post/comment page may remain pending, but already-saved
-    // notification replies are independent public work. Keep the page cursor
-    // unchanged below; do not let its remaining inventory starve reply work.
+    // A bounded comment page may remain pending, but already-saved notification
+    // replies are independent public work and can continue on this heartbeat.
   }
 
   if (!notificationLaneDeferredReason) {
