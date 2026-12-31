@@ -63,7 +63,7 @@ function machine(storage = createStorage(), options = {}) {
 }
 
 function seed(control, manifests) {
-  return control.seedDay({ dayUtc, fingerprint, seededAt, manifests, budgetGrant: grant });
+  return control.seedDay({ dayUtc, fingerprint, seededAt, manifests, lastPublicActionAt: null, budgetGrant: grant });
 }
 
 test('isolated Durable Object host exposes no HTTP control surface', async () => {
@@ -160,17 +160,17 @@ test('a started action cannot be claimed twice and mismatched profile cannot cla
   }), /action-not-prepared/u);
 });
 
-test('profile pacing blocks too-soon public actions', () => {
+test('shared public-action pacing blocks too-soon actions across both profiles', () => {
   const { control } = machine();
-  seed(control, [manifest('first'), manifest('second')]);
+  seed(control, [manifest('first'), manifest('second', { profile: 'b' })]);
   control.claimAction({
     actionId: 'first', profile: 'a', heartbeatId: 'hb-1',
     now: '2026-12-31T14:30:00.000Z'
   });
   assert.throws(() => control.claimAction({
-    actionId: 'second', profile: 'a', heartbeatId: 'hb-2',
+    actionId: 'second', profile: 'b', heartbeatId: 'hb-2',
     now: '2026-12-31T14:30:20.000Z'
-  }), /profile-public-action-spacing-not-met/u);
+  }), /shared-public-action-spacing-not-met/u);
 });
 
 test('only visible readback with green Verified evidence marks an action verified', () => {
@@ -213,6 +213,23 @@ test('recording the same terminal outcome is idempotent and never resends', () =
   assert.deepEqual(control.recordActionResult(result), {
     status: 'verified', actionId: 'one', idempotent: true
   });
+});
+
+
+test('the prior UTC day public-action timestamp carries into the new daily object', () => {
+  const { control } = machine();
+  control.seedDay({
+    dayUtc: '2027-01-01',
+    fingerprint: 'd'.repeat(64),
+    seededAt: '2027-01-01T00:00:10.000Z',
+    lastPublicActionAt: '2026-12-31T23:59:55.000Z',
+    manifests: [manifest('after-midnight')],
+    budgetGrant: grant
+  });
+  assert.throws(() => control.claimAction({
+    actionId: 'after-midnight', profile: 'a', heartbeatId: 'hb',
+    now: '2027-01-01T00:00:10.000Z'
+  }), /shared-public-action-spacing-not-met/u);
 });
 
 test('invalid calendar dates are rejected without throwing a date conversion error', () => {
