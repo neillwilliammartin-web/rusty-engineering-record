@@ -1218,7 +1218,12 @@ export class RustyActivityControlStateMachine {
       "WHERE submission.record_type='action_submission' AND submission.parent_id=job.record_id) AS has_submission," +
       "(SELECT intent.record_id FROM rusty_activity_notification_records AS intent " +
       "WHERE intent.record_type='action_intent' AND intent.parent_id=job.record_id " +
-      "ORDER BY intent.attempt_number DESC, intent.created_at DESC, intent.record_id DESC LIMIT 1) AS latest_intent_id " +
+      "ORDER BY intent.attempt_number DESC, intent.created_at DESC, intent.record_id DESC LIMIT 1) AS latest_intent_id," +
+      "(SELECT outcome.payload_json FROM rusty_activity_notification_records AS outcome " +
+      "WHERE outcome.record_type='action_outcome' AND outcome.record_id=(" +
+      "SELECT intent.record_id FROM rusty_activity_notification_records AS intent " +
+      "WHERE intent.record_type='action_intent' AND intent.parent_id=job.record_id " +
+      "ORDER BY intent.attempt_number DESC, intent.created_at DESC, intent.record_id DESC LIMIT 1)) AS latest_outcome_payload_json " +
       "FROM rusty_activity_notification_records AS job WHERE job.record_type='job' AND (" +
       "job.state IN ('queued','deferred','running','held') OR " +
       "(job.state='completed' AND json_extract(job.payload_json,'$.kind')='thread-participation')) " +
