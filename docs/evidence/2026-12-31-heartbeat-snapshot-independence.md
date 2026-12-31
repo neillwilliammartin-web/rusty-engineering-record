@@ -611,3 +611,20 @@ Reference checked: Cloudflare Durable Objects Pricing, https://developers.cloudf
 **Decision:** Do not implement or allocate the stale-gap activity pool yet. The remaining work is a strict query allowlist, direct prepared-action-only Workflow steps for generic and notification actions, a bounded thread selector/community path, exact notification acknowledgement, daily-cap/three-comments-per-heartbeat tests, and proof that the external readback budget remains intact. The report pool remains separate and cannot fund public actions. PR #1675 stays draft/open/unmerged; production remains unchanged.
 
 **Production safety:** No production Worker/D1 write or migration, manual/synthetic heartbeat, Workflow dispatch, restart/pause, public Moltbook action, model change, Cron change, Firecrawl spend, paid service or budget increase was performed.
+
+
+## 2026-12-31T13:55:23.244Z UTC — thread-participation D1 lower-bound trace
+
+A separate source trace was made for `executeCommunityActionJob` on a new `thread-participation` job with its source timestamp already embedded, no existing community reservation key, no previous intent history, a successful community-reservation insert, and an authoritative visible readback. This is not the ordinary prepared-marker path.
+
+The bounded query maxima on this path include:
+- Shared comment/reply budget: 6,000-row combined shared/joined snapshot, 3,000-row parent budget snapshot, and 1,001-row daily usage-window validation = 10,001 reads.
+- Community reservation: exact idempotency lookup, 51-row community reservation window, the community repository's separate 1,001-row daily usage-window validation, and the 5,000-read / 4-write reservation insert = 6,053 reads / 4 writes.
+- Intent save for a new job: job, existing-intent and idempotency point reads; 1,001-row intent-history scan; insert and post-insert confirmation read = 1,006 reads / 11 writes when there is no previous intent history. If previous attempts exist, the history loop may add up to 1,000 outcome point reads; such jobs should not enter the fresh-action queue.
+- Three durable job transitions: 3 reads / 33 writes. Outcome persistence: 4 reads / 11 writes. Community settlement: 2 reads / 3 writes. Up to three optional research-record saves (conversation, creative-use and author-following evidence): 3 reads / 21 writes.
+
+This gives a partial source-derived success-path sum of **17,072 reads / 83 writes** before any optional source-candidate lookup, activity-pool claim, lease/report/finalization, request-budget accounting, or job-adapter overhead. If the reservation insert returns no row and no idempotent winner exists, the documented diagnostic fallback can add up to 4,056 reads (1 exact-key reread + 55-row community snapshot + 4,000-row shared-usage aggregate) and must not authorise a POST. Prior-intent history can add up to 1,000 further outcome reads. These failure branches are no-POST/hold paths, not permission to retry.
+
+**Impact on the planning envelope:** the illustrative 35,000-read / 15,000-write activity reserve does not cover the full 50-comment allowance if thread participation is included as a supported stale-gap action. Even one successful thread-participation path consumes a material part of that read envelope; a reservation fallback or previous-intent history can exceed it. The 100-read / 100-write comment planning ceiling applies only to the supported ordinary-comment/notification-reply prepared-marker path, not thread participation.
+
+**Decision:** do not route thread participation through the stale-gap lane under the current 35,000 / 15,000 hypothesis. Either build and test a separate thread/community pool with its own explicit daily cap and worst-case reservation, or keep thread participation fresh-snapshot-only and state clearly that the stale lane covers only ordinary comments/replies and posts. The overall 50-comment daily cap must still be shared across all paths; no path may bypass its authoritative ledger. This is a lower-bound trace, not a complete tested envelope or pool allocation.
