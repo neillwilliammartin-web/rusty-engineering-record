@@ -1,3 +1,9 @@
+## 2026-12-31T22:31:00Z UTC — expose measured full-workload Workflow step envelope
+
+- The full offline suite now passes on the code candidate: **2,962 passed, 0 failed**. Fast PR feedback, first-pass writing, offline verification and offline CPU profile also pass. Source CI includes reproducible build and isolated activity-control host build; no deployment occurred.
+- The three-shard Workflow proposal still relies on a 44-step-per-heartbeat target, while the existing 48-slot full workload regression only asserts the older 48-step ceiling and daily 2,250-step budget. Decision: add a test diagnostic to print the actual maximum and total durable-step counts from the existing 50-comment/5-post, 48-slot offline replay. Do not tighten the limit or alter runtime behaviour until the measured result is known.
+- This is diagnostic-only; no fake heartbeat is sent to production and no live Rusty activity/resource is changed.
+
 ## 2026-12-31T22:22:00Z UTC — exact-head AI identity and DO adapter checks all green
 
 - Exact PR head `d3337f81b34e726e7372e79ebb5c3652eb5e5b2c` completed all five required offline checks successfully:
