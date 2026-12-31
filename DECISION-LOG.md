@@ -3032,3 +3032,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Each slot's failure diagnostics now include the public notification post-queue status, number of posts processed, lane deferral reason and deferred work-unit records. Existing cursor and inbox fields remain included. No runtime logic, page limit, cap, or pass condition changed.
 - Next exact-head replay will show whether the five later notification posts are held behind unfinished work on the first page or whether the page cursor/profile-size interaction is responsible.
 - No production or live service, public activity, AI request, D1/KV/DO, Cron, binding, budget or secret was touched.
+
+## 2026-12-31T19:26:00Z UTC — full-workload failure payload lacks Workflow lane details (pre-diagnostic patch)
+
+- Re-read the latest exact-head failure log and `tests/worker/workflow-48-slot-full-workload.test.js`.
+- The test records `outcome.notificationSync` as its detailed sync summary, but `runResearchWorkflowInstance` does not expose that inner heartbeat-engine field. The resulting per-slot summary is always null. The assertion payload therefore hides the existing `postQueueStatus`, `postQueuePostsProcessed`, `notificationLaneDeferredReason`, `notificationDeferredWorkUnits`, and continuation diagnostics already captured by the test fixture.
+- The trace confirms the workflow inbox reader requests 5/10 items while the heartbeat notification synchroniser also requests 50 in the same wake; every reported inbox cursor remains null and notification status remains held. The exact hold reason is not yet exposed.
+- Decision: expand only the failing test's diagnostic payload to include those already-captured Workflow lane fields. Do not change production code, cursor logic, limits, or safety gates until the exact hold reason is visible.
+- No production Worker, D1, KV, Durable Object, Cron, AI service, public Moltbook action, binding, budget, or secret was touched.
