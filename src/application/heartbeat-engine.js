@@ -1893,12 +1893,16 @@ async function readOrdinaryCommentSourcePost(ports, job, now) {
     return { status: 'held', reason: 'ordinary-comment-source-post-id-invalid' };
   }
   const reader = ports.discussionSourceReader;
-  if (!reader || typeof reader.getFullPost !== 'function') {
+  const readSourcePost = typeof reader?.getFullPost === 'function'
+    ? reader.getFullPost.bind(reader)
+    : typeof reader?.readSourcePost === 'function'
+      ? reader.readSourcePost.bind(reader) : null;
+  if (!readSourcePost) {
     return { status: 'held', reason: 'ordinary-comment-source-reader-unavailable' };
   }
   let response;
   try {
-    response = await reader.getFullPost(postId);
+    response = await readSourcePost(postId);
   } catch (error) {
     if (isD1DailyResourceLimitError(error)) throw error;
     return {
@@ -1910,10 +1914,12 @@ async function readOrdinaryCommentSourcePost(ports, job, now) {
     };
   }
   const post = response?.post ?? response?.data?.post ?? response?.data ?? response;
-  const returnedId = post?.id ?? post?.post_id ?? post?.postId ?? null;
+  const returnedId = post?.id ?? post?.post_id ?? post?.postId ?? response?.postId ?? null;
   const content = post?.content ?? post?.text ?? null;
-  if (returnedId === null || String(returnedId) !== postId ||
-      typeof content !== 'string' || !content.trim()) {
+  const contentAvailable = typeof content === 'string' && content.trim().length > 0 ||
+    Number.isInteger(response?.contentLength) && response.contentLength > 0;
+  if (response?.available === false || returnedId === null || String(returnedId) !== postId ||
+      !contentAvailable) {
     return { status: 'held', reason: 'ordinary-comment-source-post-invalid' };
   }
   return { status: 'available', postId, checkedAt: now };
