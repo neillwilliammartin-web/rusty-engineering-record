@@ -1,3 +1,11 @@
+## 2026-12-31T05:00:24.678Z UTC — Worker v7563dc37-0c37-4cb6-9867-46c25b1d4dda deployed at 100%; operational CPU proof pending
+
+- PR #1655 merged as `c567fc3ba20e8295711251dd277e2a222b19e356`; controlled release [52904827085](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52904827085) succeeded at 04:58:44Z.
+- Live Worker version: `7563dc37-0c37-4cb6-9867-46c25b1d4dda`, 100% traffic. Workflow resource: `1d58ffe8-1579-4833-a57d-19ac3c3337d8`; Workflow version: `c7f24f86-202e-49f7-acfd-01deea68b358`. Exact bundle hash, bindings, Workflow resource, 100% traffic and Cron `15,45 * * * *` verified.
+- The release is code-only: no production D1 row reads/writes or migrations. Five exact pre-fix Workflow errors remain historical failures and fully charged.
+- Old-version CPU preflight: Cron p95 11.203 ms / max 12.364 ms, above strict <10 ms. This repair-forward release was allowed in observe mode; it is not evidence that the new version passes. Workflow-step CPU was not exposed by Cloudflare Analytics.
+- Next operational checkpoint is the natural 05:15 UTC heartbeat. No synthetic heartbeat or manual Workflow dispatch. Direct production log inspection requires fresh owner approval. No automatic rollback; manual repair-forward only.
+
 ## 2026-12-31T04:54:01.190Z UTC — readback-history test fixture corrected before PR validation
 
 - Candidate head advanced to `642f7633d54025c6cc31b0e1372a395f1c60563d` after a test-only scope correction: the mismatch assertions now use a local `expectedErrorMessage` constant. No runtime or gate behavior changed.
@@ -3352,3 +3360,11 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - The last observed scheduled snapshot (run 52893835141, retrieved 03:26:44Z) is stale and explicitly unverified/estimated. No newer natural poller run was present at 03:59:57Z. Next scheduled poll slot from the configured cron is 04:10Z. Do not manually dispatch.
 - Both production migrations 0012 and 0013 remain applied and verified. Do not rerun either.
 - PR #1611 remains draft/open/unmerged/undeployed. Fresh explicit approval is still required for Worker deployment. No production or public Moltbook action occurred.
+
+
+## 2026-12-31T04:56Z UTC — final single candidate includes individual-post recovery fix
+
+- PR #1655 is the selected single release candidate: exact five pre-fix error records, explicit failedStepNames: [] matching, 49-step charge for each, and all metadata mismatch/extra-step/missing-ID tests.
+- Added the additional individual-post readback fix: readPostById now propagates only WORKER_SUBREQUEST_BUDGET_EXHAUSTED with notSent=true during recovery, with a dedicated regression. This complements PR #1649's merged comment-readback fix.
+- Fresh exact-head Source CI, fast feedback, offline CPU profile and first-pass writing are required after this addition. Do not merge until all pass.
+- No production action. The normal controlled release must re-read the full live error inventory and pass all Free-reserve, CPU, artifact, staging and postactivation checks.

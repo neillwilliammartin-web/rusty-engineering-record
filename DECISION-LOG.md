@@ -2244,3 +2244,19 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 - Candidate test review found an out-of-scope `errorMessage` identifier in the newly added mismatch test. Corrected it to a local `expectedErrorMessage` constant in test-only code.
 - No production source, release-gate behavior, limits, or historical metadata changed. New exact-head checks are required for the final candidate.
+
+
+## 2026-12-31T04:56Z UTC — preserve not-sent budget signal for individual-post recovery
+
+- Added a narrow exact-code/notSent guard to readPostById, matching the already-merged comment recovery fix. This closes the same before-send accounting gap for post readbacks.
+- Added an individual-post recovery regression. Ordinary transport errors remain safely unavailable; no retry or public write.
+- The five exact error records and their explicit empty failed-step constraints remain unchanged. The 8-request lane and 49-step ceiling remain unchanged.
+
+
+## 2026-12-31T05:00:24.678Z UTC — PR #1655 controlled production deployment completed
+
+- PR #1655 merged as `c567fc3ba20e8295711251dd277e2a222b19e356`. Controlled release run 52904827085 completed successfully at 04:58:44Z.
+- Exact Worker version `7563dc37-0c37-4cb6-9867-46c25b1d4dda` is at 100% traffic. Exact Workflow resource `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, version `c7f24f86-202e-49f7-acfd-01deea68b358`, is verified through the live Worker binding. Bundle hash and live bindings match the approved artifact. Cron remains `15,45 * * * *`.
+- The release did not apply D1 migrations or perform production D1 row operations. The five exact historical readback-recovery failures remain errored and fully charged; no failure was deleted or marked successful.
+- CPU caveat: the old active Worker measured p95 11.203 ms / max 12.364 ms, above the strict <10 ms target. The release ran in observe mode and deployed the repair-forward candidate so its natural production CPU can be measured. New-version CPU is PENDING; Cloudflare Analytics did not expose Workflow-step CPU.
+- Next: use the natural 05:15 UTC heartbeat for first new-version evidence. No synthetic heartbeat, manual Workflow dispatch, or automatic rollback. If strict CPU acceptance fails, repair forward.
