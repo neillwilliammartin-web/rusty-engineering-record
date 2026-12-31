@@ -1511,6 +1511,18 @@ async function runResearchWorkflowWork({
       ? notificationOutcome.status : pageCursorOutcome.status,
     postQueueStatus: postQueueOutcome.status,
     postQueuePostsProcessed: postQueueOutcome.postsProcessed,
+    postQueueSelectedPostIds: Array.isArray(postQueueOutcome.selectedPostIds)
+      ? postQueueOutcome.selectedPostIds : [],
+    postQueueCurrentPagePendingPostIds: Array.isArray(postQueueOutcome.currentPagePendingPostIds)
+      ? postQueueOutcome.currentPagePendingPostIds : [],
+    postQueueCurrentPageRemainingCount: Number.isInteger(postQueueOutcome.currentPageRemainingCount)
+      ? postQueueOutcome.currentPageRemainingCount : null,
+    postQueuePagePostIds: Array.isArray(postQueueOutcome.pagePostIds)
+      ? postQueueOutcome.pagePostIds : [],
+    postQueueInboxPageCursor: postQueueOutcome.inboxPageCursor ?? null,
+    postQueueNextScanCursor: postQueueOutcome.nextScanCursor ?? null,
+    postQueueCursorCheckpointed: postQueueOutcome.cursorCheckpointed === true,
+    notificationPersistedPageCursor: pageCursorOutcome.persistedPageCursor ?? null,
     replyWorkPendingCount: postQueueOutcome.replyWorkPendingCount ?? 0,
     notificationReplyStatus: replyOutcome.status,
     notificationReplySelectedCount: Number.isSafeInteger(replySelectionOutcome.selectedCount)
