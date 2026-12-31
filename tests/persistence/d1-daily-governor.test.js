@@ -471,13 +471,13 @@ test('D1 governor CAS reservations serialize two worst-case natural slots withou
   const nextDay = db.get('d1_daily_governor', '2026-12-31');
   assert.equal(nextDay.carryoverReservations[0].heartbeatId, state.reservations[0].heartbeatId);
   assert.equal(nextDay.carryoverReservations[0].status, 'pending');
-  assert.equal(state.reservations[0].reservedRowsRead, Math.floor(
-    (D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - state.reservations[0].estimatedRowsRead) /
-      state.reservations[0].remainingSlots
+  assert.equal(state.reservations[0].reservedRowsRead, Math.min(
+    D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat,
+    D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - state.reservations[0].estimatedRowsRead
   ));
-  assert.equal(state.reservations[0].reservedRowsWritten, Math.floor(
-    (D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten - state.reservations[0].estimatedRowsWritten) /
-      state.reservations[0].remainingSlots
+  assert.equal(state.reservations[0].reservedRowsWritten, Math.min(
+    D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat,
+    D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten - state.reservations[0].estimatedRowsWritten
   ));
 
   const request = requests.find(item => item.heartbeatId === state.reservations[0].heartbeatId);
