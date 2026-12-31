@@ -1,3 +1,12 @@
+## 2026-12-31T22:04:26.257Z UTC — started-action crash-recovery read validated
+
+- Added `listStartedActions` to the SQLite state machine and isolated host RPC. It returns only already-started actions for the selected profile and seeded day, with bounded batches (maximum 25) and the persisted claim token needed to record a later readback result.
+- The recovery read does not require an unexpired send-budget grant and does not discard actions whose original manifest has expired. This deliberately preserves GET-only reconciliation after a Workflow interruption or after the send window closes. It never returns prepared, verified or quarantined actions and never changes a claim back to sendable.
+- Offline regressions prove per-profile filtering, persisted claim-token recovery, replayed claim rejection, recovery after both grant and manifest expiry, and exclusion of prepared/verified/quarantined actions.
+- Exact candidate `f36cd3ce3fc41a51370f9a901891f9e357d970a0` passed all five required checks: Rusty Source CI **2,970 passed, 0 failed**; fast PR feedback passed; offline verification passed; offline CPU profile passed; first-pass writing passed. Production build, reproducibility, exact-prebuilt upload dry-run, isolated runtime build and isolated DO host dry-run all passed; no deployment.
+- Architecture documentation now includes the recovery read. This remains a primitive only: no actual Moltbook GET/readback adapter is wired to it, no D1-independent notification/discovery/job runtime exists, and normal/stale paths do not yet share this DO authority. Production budget grant and AI allowance seed remain closed.
+- No live Worker, D1/DO/KV resource, binding, AI inference, Moltbook action or deployment changed.
+
 ## 2026-12-31T22:01:50.353Z UTC — begin crash-recovery read port for claimed actions
 
 - The action authority can atomically move a prepared action to started and persist a result, but it has no bounded read method for a later heartbeat to find actions left started after a Workflow crash. Without that read, the D1-independent path cannot perform GET-only reconciliation and finish the original claim safely.
