@@ -1,3 +1,13 @@
+## 2027-01-01T00:08:00Z UTC — follow cap now includes verified D1 seed count
+
+- Added `follow_seeded` to the offline Activity-Control day record with an additive SQLite column migration. `seedDay` now requires a verified integer `dailyCounts.followCommitted` in the range 0–3, persists it and includes it in idempotent seed-content comparison.
+- The community follow snapshot now adds the seeded D1 follow count to locally settled/pending/uncertain follow reservations. `getDayStatus` exposes seeded, reserved and committed follow totals. The 50/day thread reservation test remains unchanged.
+- Updated the shared test seed helper to provide an explicit zero follow count, and changed the follow-cap regression to seed two existing follows, permit exactly one further reservation, then reject the fourth total follow.
+- Re-read the changed source and regression after patch. Exact-head Source CI, fast feedback and CPU profile are pending; no test pass is claimed yet. The thread manifest remains blocked and no live follow/comment/post is enabled.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, production resource or deployment.
+
+---
+
 ## 2026-12-31T23:24:48.083Z — audit-file update conflict while recording follow seed gap
 
 - The attempted DECISION-LOG update returned GitHub HTTP 409 because the file changed after it was read. No overwrite occurred. Re-fetch the current head and exact file SHA before retrying.
