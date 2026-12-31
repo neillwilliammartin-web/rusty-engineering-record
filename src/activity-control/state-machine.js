@@ -57,6 +57,28 @@ function containsSensitiveField(value) {
     containsSensitiveField(child));
 }
 
+function sameJsonValue(a, b) {
+  if (typeof a === 'number' && !Number.isFinite(a)) a = null;
+  if (typeof b === 'number' && !Number.isFinite(b)) b = null;
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+  const array = Array.isArray(a);
+  if (array !== Array.isArray(b)) return false;
+  if (array) {
+    if (a.length !== b.length) return false;
+    for (let index = 0; index < a.length; index += 1) {
+      if (!sameJsonValue(a[index], b[index])) return false;
+    }
+    return true;
+  }
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  for (const key of keys) {
+    if (!Object.prototype.hasOwnProperty.call(b, key) || !sameJsonValue(a[key], b[key])) return false;
+  }
+  return true;
+}
+
 function validateManifest(manifest, dayUtc) {
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
     throw new Error('invalid-action-manifest');
@@ -1050,7 +1072,7 @@ export class RustyActivityControlStateMachine {
       const existing = this._getNotificationState('action_intent', id);
       if (existing) {
         if (existing.jobId === owner && existing.attemptNumber === attemptNumber &&
-            JSON.stringify(existing.intent) === JSON.stringify(intent)) return structuredClone(existing);
+            sameJsonValue(existing.intent, intent)) return structuredClone(existing);
         throw new Error('public action intent ID conflict');
       }
       const duplicate = rows(this.sql,
@@ -1061,7 +1083,7 @@ export class RustyActivityControlStateMachine {
         try { previous = JSON.parse(duplicate.payload_json); }
         catch { throw new Error('public-action-intent-payload-corrupt'); }
         if (previous.jobId === owner && previous.attemptNumber === attemptNumber &&
-            JSON.stringify(previous.intent) === JSON.stringify(intent)) return structuredClone(previous);
+            sameJsonValue(previous.intent, intent)) return structuredClone(previous);
         throw new Error('public action intent idempotency conflict');
       }
       const previousRows = rows(this.sql,
@@ -1123,7 +1145,7 @@ export class RustyActivityControlStateMachine {
         return value;
       };
       const replay = history.find(entry =>
-        JSON.stringify(comparable(entry)) === JSON.stringify(body));
+        sameJsonValue(comparable(entry), body));
       if (replay) return structuredClone(replay);
       if (history.length >= 1000) throw new Error('public-action-outcome-history-overflow');
       const at = new Date().toISOString();
