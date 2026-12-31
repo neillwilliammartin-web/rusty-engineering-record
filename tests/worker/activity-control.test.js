@@ -373,7 +373,10 @@ test('AI reservations are durable, idempotent and enforce bucket plus Neuron cei
   });
   const first = control.reserveUsage('aiCommunityWriting', 151, 'ai-community-comment:first', seededAt);
   assert.deepEqual(first, { ok: true, reservation: { id: 'ai-community-comment:first', status: 'pending' } });
-  assert.deepEqual(control.reserveUsage('aiCommunityWriting', 151, 'ai-community-comment:first', seededAt), first);
+  assert.deepEqual(control.reserveUsage('aiCommunityWriting', 151, 'ai-community-comment:first', seededAt), {
+    ok: false, reason: 'ai-reservation-replay-held',
+    reservation: { id: 'ai-community-comment:first', status: 'pending' }
+  });
   assert.throws(() => control.reserveUsage('aiCommunityWriting', 152, 'ai-community-comment:first', seededAt), /conflicting-ai-reservation-id/u);
   for (let n = 1; n < 44; n++) {
     assert.equal(control.reserveUsage('aiCommunityWriting', 151, 'ai-community-comment:r' + n, seededAt).ok, true);
