@@ -408,6 +408,20 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   if (!storage || missingStorageMethods.length) {
     return { status: 'safe-work-pending', reason: `community-action-budget-store-unavailable:${missingStorageMethods.join(',')}`, publicWrites: 0, ordinaryCommentsSent: 0 };
   }
+
+  // The Activity-Control store has a separate manifest claim state machine.
+  // This shared executor currently has no atomic reservation-to-claim handoff,
+  // so never let it bypass that authority and submit directly through the
+  // community port. The D1-backed path has no claimAction method and is unchanged.
+  if (job.kind === 'thread-participation' && typeof storage.claimAction === 'function') {
+    return {
+      status: 'safe-work-pending',
+      reason: 'atomic-community-action-claim-not-integrated',
+      publicWrites: 0,
+      ordinaryCommentsAttempted: 0,
+      ordinaryCommentsSent: 0
+    };
+  }
   if (!communityActions || typeof communityActions.submit !== 'function' || typeof communityActions.readback !== 'function') {
     return { status: 'safe-work-pending', reason: 'community-action-port-unavailable', publicWrites: 0, ordinaryCommentsSent: 0 };
   }
