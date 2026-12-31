@@ -272,6 +272,68 @@ export class RustyActivityControlStateMachine {
     });
   }
 
+  prepareAction({ manifest, now }) {
+    const nowMs = isoTime(now, 'now');
+    if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+      throw new Error('invalid-action-manifest');
+    }
+    const dayUtc = requiredString(manifest.dayUtc, 'day-utc', 10);
+    if (!validDay(dayUtc) || now.slice(0, 10) !== dayUtc) throw new Error('action-day-mismatch');
+    const action = validateManifest(manifest, dayUtc);
+    if (action.expiresAtMs <= nowMs) throw new Error('prepared-action-expired');
+    return this.storage.transactionSync(() => {
+      const day = one(this.sql, 'SELECT * FROM rusty_activity_day WHERE singleton=1');
+      if (!day || day.day_utc !== dayUtc) throw new Error('activity-day-not-seeded');
+      if (Date.parse(day.budget_grant_expires_at) <= nowMs) {
+        throw new Error('account-wide-durable-object-budget-grant-expired');
+      }
+      const existing = one(this.sql, 'SELECT * FROM rusty_activity_actions WHERE action_id=?', action.actionId);
+      if (existing) {
+        const same = existing.day_utc === action.dayUtc &&
+          existing.profile === action.profile &&
+          existing.kind === action.kind &&
+          existing.target_id === action.targetId &&
+          existing.content_hash === action.contentHash &&
+          existing.expires_at === action.expiresAt &&
+          existing.payload_json === action.payloadJson;
+        if (!same) throw new Error('conflicting-action-manifest');
+        if (existing.status !== 'prepared') throw new Error('action-already-claimed');
+        return { status: 'already-prepared', actionId: action.actionId };
+      }
+      this.sql.exec(
+        "INSERT INTO rusty_activity_actions(action_id,day_utc,profile,kind,target_id,content_hash,expires_at,payload_json,status) VALUES(?,?,?,?,?,?,?,?,'prepared')",
+        action.actionId, action.dayUtc, action.profile, action.kind, action.targetId,
+        action.contentHash, action.expiresAt, action.payloadJson
+      );
+      return { status: 'prepared', actionId: action.actionId };
+    });
+  }
+
+  listPreparedActions({ dayUtc, profile, now, limit = 10 } = {}) {
+    const nowMs = isoTime(now, 'now');
+    if (!validDay(dayUtc) || now.slice(0, 10) !== dayUtc) throw new Error('action-day-mismatch');
+    if (!['a', 'b'].includes(profile)) throw new Error('invalid-profile');
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 25) throw new Error('invalid-prepared-action-limit');
+    const day = one(this.sql, 'SELECT * FROM rusty_activity_day WHERE singleton=1');
+    if (!day || day.day_utc !== dayUtc) throw new Error('activity-day-not-seeded');
+    if (Date.parse(day.budget_grant_expires_at) <= nowMs) {
+      throw new Error('account-wide-durable-object-budget-grant-expired');
+    }
+    return rows(this.sql,
+      "SELECT action_id, profile, kind, target_id, content_hash, expires_at, payload_json, status FROM rusty_activity_actions WHERE day_utc=? AND profile=? AND status='prepared' AND expires_at>? ORDER BY expires_at, action_id LIMIT ?",
+      dayUtc, profile, now, limit
+    ).map(row => ({
+      actionId: row.action_id,
+      profile: row.profile,
+      kind: row.kind,
+      targetId: row.target_id,
+      contentHash: row.content_hash,
+      expiresAt: row.expires_at,
+      payloadJson: row.payload_json,
+      status: row.status
+    }));
+  }
+
   claimAction({ actionId, profile, heartbeatId, now }) {
     actionId = requiredString(actionId, 'action-id', 128);
     heartbeatId = requiredString(heartbeatId, 'heartbeat-id', 128);
