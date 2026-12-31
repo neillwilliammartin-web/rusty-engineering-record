@@ -265,3 +265,17 @@ The old generic work-unit ceiling did not cover the bounded public-action prepar
 Startup is 25,000 / 400 (bounded post-slot reconciliation); ordinary research/notification work remains 15,000 / 800; finalization remains 9,900 / 10,623; settlement 100 / 5. Including preflight 200 / 12, the maximum documented sequence is 185,200 reads / 18,440 writes, inside the existing 200,000 / 18,440 heartbeat cap.
 
 The candidate now requires the full 200,000 / 18,440 reservation before D1-dependent Workflow work starts. If the full burst does not fit, the heartbeat is status-only and performs no D1-dependent work or public action. The 75% working ceilings and 25% Free reserve are unchanged. Per-query actual-cost telemetry remains evidence only; it cannot automatically lower static query bounds or reservations. Exact-head CI is pending; no production deployment is claimed.
+
+
+## 2026-12-31T10:40:40Z UTC — stale-recovery batch bounds and corrected path sums
+
+The recovery path is now explicitly bounded so its write envelope cannot be consumed by an arbitrarily large stale backlog:
+
+- At most 2 pre-publication post jobs are abandoned per recovery pass.
+- At most 100 total usage reservations are settled per pass across action-owned, post-owned and orphaned AI reservations.
+- The public action reconciliation path remains capped at 2 public readbacks per pass.
+- If a cap is reached, remaining jobs/reservations stay pending; the final stale-run inspection keeps the old lease held and the next natural heartbeat resumes. No new heartbeat or public write starts while recovery is incomplete.
+
+Updated conservative sums: startup 12,140 reads / 176 writes; stale recovery 42,099 reads / 6,542 writes. The stale write sum includes the 6,000-write community reconciliation, two bounded action-reconciliation envelopes, two pre-publication job updates and 100 usage settlements at four writes each. Both remain below the 25,000/400 startup and 150,000/7,400 public-action phase ceilings.
+
+Latest exact code/test head `3a4bbcc6b616da9a6f9e9b4bbb2c2a1df24756d0` passed full source CI (2,865/2,865), fast feedback (2,721/2,721 across 142 files), offline CPU profile and first-pass writing regression. Reproducible production build/archive, exact-SHA proof, dry-run artifact upload and isolated build/runtime checks passed. Draft PR #1675 remains unmerged; production unchanged.
