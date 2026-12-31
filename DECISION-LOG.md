@@ -1,3 +1,11 @@
+## 2026-12-31T20:57:34Z UTC — update mocked Workflow preparation fixture for mandatory source proof
+
+- Fast PR feedback now gets past the prior TDZ and reaches the coordinator's prepared-action validation. It fails because one unit test's mocked heartbeatRunner returns an ordinary-comment preparedPublicAction without the newly mandatory sourcePostReadback proof.
+- This is a stale test fixture, not a runtime failure: real runHeartbeat now performs the exact source GET before saving the intent and includes the proof in preparedPublicAction.
+- Decision: update the mocked ordinary-comment preparation result with an available proof matching the job's exact source ID, positive content length and the scheduled timestamp. Keep the coordinator's strict proof requirement. No live/production activity or resources changed.
+
+---
+
 ## 2026-12-31T20:55:39Z UTC — source proof is durable and payment guard now runs first
 
 - The public-submit workUnit now carries sourcePostReadback through the envelope validator, which validates status, exact post ID, positive content length and checkedAt. The submission step reads the proof from current.workUnit rather than referencing the pending persisted result, removing the TDZ fault.
