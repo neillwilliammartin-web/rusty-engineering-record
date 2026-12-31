@@ -1,3 +1,11 @@
+## 2026-12-31T22:44:37.299Z UTC — expand saved-intent due-lane regression to deferred jobs
+
+- The due-lane safety test currently proves a queued job with a saved intent is excluded. The D1 contract also allows deferred jobs into the fresh lane only when no saved intent exists.
+- **Decision:** extend the same regression to a deferred job with a saved intent, ensuring both queued and deferred intent-bearing jobs are excluded. This is a focused coverage addition and will trigger a fresh Source CI run after the previous run was cancelled by the subsequent audit-only commit.
+- No production, public, D1 or AI actions.
+
+---
+
 ## 2026-12-31T22:44:25.922Z UTC — review confirms submission lifecycle is the next missing recovery boundary
 
 - Re-read the D1 `listDueJobs` SQL and `savePublicActionPreparation` / `beginPublicActionSubmission` / receipt / readback methods against the current offline SQLite implementation.
