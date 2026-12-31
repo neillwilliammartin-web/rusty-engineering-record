@@ -2754,3 +2754,14 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 
 - Changed the instance-limit test's heartbeat fixture from 40 to 44 steps. Its calculated shard total is now 724, so the 723-step test limit is correctly exceeded. The calculator and planning envelope are unchanged.
 - Exact-head Source CI, fast feedback and offline CPU profile must rerun. No production Workflow or public activity changed.
+
+## 2026-12-31T15:00:28.242Z UTC — three-shard budget regression suite passed
+
+- Exact source-bearing head `86d52abe9c4549df029dcd7561df8a6a8ba08d22` passed all five checks after the 44-step test-fixture correction:
+  - Rusty Source CI run `52986032242`: **2,913/2,913 passed**, zero failures; release approval fixtures 11/11; exact production build reproducibility, upload dry-run and isolated Worker/Durable Object host dry-runs passed. No deployment.
+  - Fast PR feedback run `52986032332`: **2,913/2,913 passed**, zero failures.
+  - Offline verification run `52986032249`: passed.
+  - Offline CPU profile run `52986032273`: passed; 46 profiles summarised.
+  - First-pass writing run `52986032226`: **157/157 passed**.
+- The executable budget model is now three 8-hour shards, 16 heartbeat slots per shard, 44 total durable steps per heartbeat, 16 wait steps and four overhead steps per shard: 724 per shard and 2,172/day. It is a numerical guard only; full activity and replay fit inside 44 steps is not yet proven. The existing live workflow envelope remains unchanged.
+- No production Workflow instance/event, Worker, Durable Object, D1/KV, deployment, public action, Cron, secret, model or budget changed.
