@@ -1729,6 +1729,12 @@ test('SQLite due-job selector returns only fresh due work in D1 priority order',
       kind: 'notification-reply', priority: 0,
       payload: { notificationReceivedAt: '2026-12-28T14:29:59.000Z' }
     }),
+    makeJob('readback-recovery-marked', {
+      state: 'queued', priority: 0, reason: 'retrying-readback-only-recovery'
+    }),
+    makeJob('public-readback-unavailable-marked', {
+      state: 'deferred', priority: 0, reason: 'public-readback-unavailable'
+    }),
     makeJob('running-job', { state: 'running', priority: 0 }),
     makeJob('held-job', { state: 'held', priority: 0 }),
     makeJob('completed-job', { state: 'completed', priority: 0 })
