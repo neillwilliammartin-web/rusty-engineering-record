@@ -1174,15 +1174,16 @@ test('thread action claim atomically consumes its exact pending community reserv
     transportOutcome: 'not-sent'
   }), /claimed-community-reservation-cannot-be-released/u);
 
+  recordThreadTransportOutcome(control, action, 'accepted');
   assert.deepEqual(control.recordActionResult({
     actionId: action.actionId, claimToken: claimed.claimToken,
-    proof: validProof(action), now: '2026-12-31T14:30:02.000Z'
+    proof: validProof(action, { transportOutcome: 'accepted' }), now: '2026-12-31T14:30:02.000Z'
   }), { status: 'verified', actionId: action.actionId, idempotent: false });
   assert.equal(control.getCommunityActionReservation(owner.reservationKey).status, 'settled');
   assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 1);
   assert.deepEqual(control.recordActionResult({
     actionId: action.actionId, claimToken: claimed.claimToken,
-    proof: validProof(action), now: '2026-12-31T14:30:03.000Z'
+    proof: validProof(action, { transportOutcome: 'accepted' }), now: '2026-12-31T14:30:03.000Z'
   }), { status: 'verified', actionId: action.actionId, idempotent: true });
 });
 
@@ -1277,6 +1278,20 @@ test('thread reservation releases its daily slot only after authoritative not-vi
   assert.equal(control.getCommunityActionReservation(owner.reservationKey).status, 'released');
   assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 49);
   assert.equal(control.getDayStatus().commentReplyRemaining, 1);
+  const releasedHistory = control.getPublicOutcomeHistory(action.actionId);
+  assert.equal(releasedHistory.length, 2);
+  assert.equal(releasedHistory[1].communityReservationReleased, true);
+  assert.equal(releasedHistory[1].kind, 'thread-participation');
+  assert.equal(releasedHistory[1].transportOutcome, 'not-sent');
+  assert.equal(releasedHistory[1].resolution.state, 'not-visible');
+  assert.equal(releasedHistory[1].resolution.retryable, false);
+  assert.equal(control.listPublicActionStatesForJobs([action.actionId])[0].outcome.resolution.state, 'not-visible');
+  assert.throws(() => control.recordOutcome({
+    actionId: action.actionId,
+    idempotencyKey: owner.jobId,
+    transportOutcome: 'not-sent',
+    resolution: { state: 'not-visible', retryable: false }
+  }), /public-action-outcome-terminal-after-community-release/u);
   assert.throws(() => claim(
     control, ordinary.actionId, 'a', 'heartbeat-unsent-thread',
     '2026-12-31T23:45:23.000Z'
@@ -1292,6 +1307,74 @@ test('thread reservation releases its daily slot only after authoritative not-vi
     control, action.actionId, 'a', 'heartbeat-unsent-thread-no-resend',
     '2026-12-31T23:45:30.000Z'
   ), /action-not-prepared/u);
+});
+
+test('thread result requires a complete saved transport outcome chain before mutation', () => {
+  const missing = machine().control;
+  seed(missing, []);
+  const missingOwner = saveCommunityReservationOwner(missing, {
+    jobId: 'thread-missing-outcome', idempotencyKey: 'thread-missing-outcome-key'
+  });
+  missing.reserveCommunityAction({
+    idempotencyKey: missingOwner.reservationKey, actionType: missingOwner.actionType,
+    jobId: missingOwner.jobId, now: missingOwner.now
+  });
+  const missingAction = prepareReservedThreadAction(missing, missingOwner);
+  const missingClaim = claim(missing, missingAction.actionId, 'a', 'hb-missing-outcome', missingOwner.now);
+  assert.throws(() => missing.recordActionResult({
+    actionId: missingAction.actionId, claimToken: missingClaim.claimToken,
+    proof: validProof(missingAction, { transportOutcome: 'not-sent', visible: false, authoritative: true }),
+    now: '2026-12-31T14:30:02.000Z'
+  }), /thread-action-outcome-history-identity-or-transport-mismatch/u);
+  assert.equal(missing.getCommunityActionReservation(missingOwner.reservationKey).status, 'started');
+  assert.equal(missing.listStartedActions({ dayUtc, profile: 'a', now: missingOwner.now }).length, 1);
+
+  const mismatched = machine().control;
+  seed(mismatched, []);
+  const mismatchedOwner = saveCommunityReservationOwner(mismatched, {
+    jobId: 'thread-mismatched-outcome', idempotencyKey: 'thread-mismatched-outcome-key'
+  });
+  mismatched.reserveCommunityAction({
+    idempotencyKey: mismatchedOwner.reservationKey, actionType: mismatchedOwner.actionType,
+    jobId: mismatchedOwner.jobId, now: mismatchedOwner.now
+  });
+  const mismatchedAction = prepareReservedThreadAction(mismatched, mismatchedOwner);
+  const mismatchedClaim = claim(mismatched, mismatchedAction.actionId, 'a', 'hb-mismatched-outcome', mismatchedOwner.now);
+  mismatched.recordPublicOutcome(mismatchedAction.actionId, {
+    actionId: mismatchedAction.actionId,
+    idempotencyKey: 'wrong-thread-outcome-key',
+    kind: 'thread-participation',
+    transportOutcome: 'not-sent',
+    resolution: { state: 'uncertain', retryable: false }
+  });
+  assert.throws(() => mismatched.recordActionResult({
+    actionId: mismatchedAction.actionId, claimToken: mismatchedClaim.claimToken,
+    proof: validProof(mismatchedAction, { transportOutcome: 'not-sent', visible: false, authoritative: true }),
+    now: '2026-12-31T14:30:02.000Z'
+  }), /thread-action-outcome-history-identity-or-transport-mismatch/u);
+  assert.equal(mismatched.getCommunityActionReservation(mismatchedOwner.reservationKey).status, 'started');
+});
+
+test('thread visible verification also requires the saved original transport result', () => {
+  const control = machine().control;
+  seed(control, []);
+  const owner = saveCommunityReservationOwner(control, {
+    jobId: 'thread-visible-transport-mismatch', idempotencyKey: 'thread-visible-transport-mismatch-key'
+  });
+  control.reserveCommunityAction({
+    idempotencyKey: owner.reservationKey, actionType: owner.actionType,
+    jobId: owner.jobId, now: owner.now
+  });
+  const action = prepareReservedThreadAction(control, owner);
+  const claimed = claim(control, action.actionId, 'a', 'hb-visible-transport-mismatch', owner.now);
+  recordThreadTransportOutcome(control, action, 'accepted');
+  assert.equal(control.recordActionResult({
+    actionId: action.actionId, claimToken: claimed.claimToken,
+    proof: validProof(action, { transportOutcome: 'not-sent' }),
+    now: '2026-12-31T14:30:02.000Z'
+  }).status, 'quarantined');
+  assert.equal(control.getCommunityActionReservation(owner.reservationKey).status, 'uncertain');
+  assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 1);
 });
 
 test('thread reservation release cannot rewrite accepted transport or trust mismatched readback proof', () => {
@@ -1356,9 +1439,11 @@ test('unverified thread result quarantines the action and keeps its reservation 
   const action = prepareReservedThreadAction(control, owner);
   const claimed = claim(control, action.actionId, 'a', 'heartbeat-uncertain-thread', owner.now);
   assert.equal(claimed.status, 'started');
+  recordThreadTransportOutcome(control, action, 'accepted');
   assert.deepEqual(control.recordActionResult({
     actionId: action.actionId, claimToken: claimed.claimToken,
-    proof: validProof(action, { verifiedBadge: false }), now: '2026-12-31T14:30:02.000Z'
+    proof: validProof(action, { verifiedBadge: false, transportOutcome: 'accepted' }),
+    now: '2026-12-31T14:30:02.000Z'
   }), { status: 'quarantined', actionId: action.actionId, idempotent: false });
   assert.equal(control.getCommunityActionReservation(owner.reservationKey).status, 'uncertain');
   assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 1);
