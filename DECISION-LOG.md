@@ -1,3 +1,9 @@
+## 2026-12-31T21:51:00Z UTC — challenge solver remains on the random-ID runner path
+
+- Follow-up review found that the writing service and independent critic now use stable scopes, but `createAccountedAiRunner` still creates random reservation IDs. Its production use is the Moltbook verification challenge solver. The verification handler already receives the durable public `actionId`, and each solver pass/repair has a stable pass number.
+- Decision: propagate a deterministic challenge reservation scope from the verification action ID plus solver pass and repair generation into the challenge solver; have the accounted runner remove that internal identity before sending the provider payload, compact it to a bounded key and require it in production runtime mode. Each independent parse and correction must have a distinct reservation, while exact replay of a pass must be held before another inference.
+- Keep challenge parsing rules, solver models, retry counts, public verification flow and budget limits unchanged. This is offline code/test work only. No challenge replay, live AI inference, public Moltbook action or production resource will be used.
+
 ## 2026-12-31T21:46:00Z UTC — verification AI runner also needs durable reservation identity
 
 - Exact source trace found a second Workers AI path: `createAccountedAiRunner` is used by the Moltbook verification challenge solver. It currently creates a random reservation ID, so replaying a durable verification step can reserve another inference even after the writing-service identity work.
