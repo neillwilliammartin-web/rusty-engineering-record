@@ -335,13 +335,13 @@ function scheduledWorkflowResult({ payload, instance, duplicate, workflowStatus 
       reportDurability: 'cloudflare-worker-observability',
       resumeCondition: payload.d1WorkAdmission.resumeCondition
     } : {}),
-    publicWrites: 0,
+    publicWrites: duplicate ? null : 0,
     logicalHeartbeatId: payload.heartbeatId,
     workflowInstanceId: instance.id,
     workflowStatus,
     workflowDuplicate: duplicate,
     workProfile: payload.workProfile,
-    stepBatch: { stepCount: 0, publicWrites: 0, maxStepsPerCron, publicWriteGapMs, finished: false },
+    stepBatch: { stepCount: 0, publicWrites: duplicate ? null : 0, maxStepsPerCron, publicWriteGapMs, finished: false },
     steps: []
   };
 }
