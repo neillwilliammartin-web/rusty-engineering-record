@@ -2879,3 +2879,13 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The 35 ordinary comment jobs are seeded before the first 00:15 slot with the same creation timestamp. The fake notification endpoint returns all 15 notifications on every heartbeat. This causes jobs to expire before their assigned later publish slots and misrepresents when discussions and notifications arrive in a real day.
 - Decision: change only the offline fixture so it seeds one ordinary comment immediately before each of the first 35 natural heartbeat runs, and returns one new notification for each of the first 15 heartbeat runs. Keep the 48 natural slots, 35 ordinary comments + 15 replies + five posts, AI behaviour, real freshness checks, daily caps, 21-second gap, profile checks and per-slot/daily assertions unchanged. No runtime or resource limit change.
 - Current PR head before patch: `f2bf37080c8b26dfd341786224ec7638304ad484`. Exact-head CI currently running; no production or live service touched.
+
+
+## 2026-12-31T15:44:10Z UTC — staggered arrival fixture implemented
+
+- Updated only `tests/worker/workflow-48-slot-full-workload.test.js` in commit `30bf6de1ea8501d67d9779fec707c11afa80e9bb`.
+- The offline test now creates one fresh ordinary-comment job immediately before each of the first 35 natural heartbeat runs. The fake notifications endpoint supplies one newly received notification at each of the first 15 slots. This preserves the production freshness/expiry policy and models a stream of work arriving throughout the day.
+- The prior first attempt used future timestamps for pre-seeded rows; this has been replaced with just-in-time fixture creation so the test does not depend on future-dated records.
+- No runtime source, AI reservation, resource cap, public action rule, profile ownership, verification gate, Workflow step ceiling or deployment setting changed. The test still asserts 50 comments/replies plus five posts across 48 natural slots, per-heartbeat limits, 21-second spacing and daily Workflow budget.
+- Exact source head after test-only patch: `30bf6de1ea8501d67d9779fec707c11afa80e9bb`. Fresh exact-head CI is required; the previous head's 2,918/2,919 result remains a failure and is not superseded until the new replay passes.
+- No production or live service, binding, D1/KV/DO, Cron, Moltbook action, AI model, budget or secret was touched.
