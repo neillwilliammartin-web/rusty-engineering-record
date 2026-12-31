@@ -422,3 +422,16 @@ Added a readback regression proving that when the exact heartbeat state is carri
 These figures exclude exact action/job/intent/marker/outcome/reservation reads, writes, job transitions, governor settlement/finalization, and all external requests. They are not the complete per-action price and do not justify an activity-pool allocation by themselves.
 
 **Exact-head validation:** This readback-test commit is the latest candidate change. New CI runs have not yet appeared for this exact head at the time of this audit. Prior-head passes do not validate this commit; wait for all four checks on the latest head. Production remains unchanged.
+
+
+## 2026-12-31T13:36:29.309Z UTC — correction to optional writing-example retry cost
+
+Re-checked `persistVerifiedWritingExample` and `saveResearchRecordWithTransientRetry` at head `10e9de1c30aea890771eaee671546ad71e3dd7ca`. The example-save helper does not first read an existing research record; it calls the D1 research-record save directly. That save retries once only for clearly transient failures, so the worst-case optional example path is **two** `heartbeat-research-record-save` queries at 1 read / 7 writes each (2 reads / 14 writes total), not one query and not an extra point read.
+
+Corrected prepared-action path sums:
+- Ordinary comment / notification reply submission remains 2,021 reads / 5 writes on the successful prepared-marker path; up to four extra reads cover failed start/receipt CAS verification where no new POST is authorised.
+- Comment/reply readback is 1,017 reads / 29 writes without a writing example, or **1,019 reads / 43 writes** when the optional example-save path retries once.
+- Combined comment/reply action is 3,038 reads / 34 writes without an example, or **3,040 reads / 48 writes** with the maximum optional example retry; allow up to four extra reads for ambiguous submission/receipt CAS verification.
+- Original-post submission is 2,019 reads / 5 writes (no comment usage-reservation reads); readback is 1,017 reads / 36 writes without an example, or 1,019 reads / 50 writes with an example. Combined post path is 3,036 reads / 41 writes without an example, or **3,038 reads / 55 writes** with the maximum optional example retry; allow up to four extra reads for ambiguous CAS verification.
+
+These corrected sums still exclude activity-pool claims, lease acquisition/completion, report/finalization, queue retrieval, thread-participation/community actions, and the external HTTP/AI reserves. They remain provisional source traces, not approved pool amounts.
