@@ -58,11 +58,9 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   const ai = {
     async run(model, input) {
       aiCalls.push({ model, input, at: clock.now() });
-      const prompt = JSON.stringify(input).toLowerCase();
-      if (prompt.includes('what do you reckon about this claim')) {
+      if (notificationDraft < notifications.length) {
         notificationDraft += 1;
-        const sourceNumber = JSON.stringify(input).match(/Number ([0-9]+)[.]/u)?.[1] ??
-          String(notificationDraft);
+        const sourceNumber = String(notificationDraft);
         const replies = [
           `Blimey, Number ${sourceNumber} is worth a look, but I'd want the source before buying the claim, mate.`,
           `Cor, that Number ${sourceNumber} claim sounds bold; where are the figures behind it?`,
