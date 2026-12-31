@@ -1,3 +1,10 @@
+## 2026-12-31T22:15:00Z UTC — add malformed AI RPC response fail-closed regression
+
+- The retained writer-to-Durable-Object integration test now uses the actual isolated host wrapper and an explicitly test-only machine seed, with no D1 repository. It verifies measured settlement and a structured replay hold before a second inference. The weaker duplicate integration fixture has been removed.
+- Decision: add one focused adapter regression for a malformed `ok:true` reservation response whose returned reservation ID does not match the requested ID. The adapter must reject this before the writer can treat it as permission to call AI. This is test-only hardening; no runtime or budget behaviour changes.
+- First-pass writing and offline verification checks passed on the latest test candidate; fast feedback and CPU profiling are still running. Full Source CI was cancelled when a later audit-only commit arrived, so a fresh exact-head full-suite run is still needed.
+- No production resource, live AI inference, public Moltbook action, binding or deployment was touched.
+
 ## 2026-12-31T22:13:00Z UTC — duplicate adapter test removed
 
 - Removed the weaker duplicate writer-to-DO adapter test. The retained integration test uses the actual isolated `RustyActivityControl` wrapper and test-only verifier override, confirms measured usage and a structured exact-replay hold, and passes only the D1-free adapter to the writer.
