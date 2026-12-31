@@ -2,7 +2,7 @@ import { createScheduledHandler } from './scheduled-handler.js';
 import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
 import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, isAccountWideD1ReadLock } from '../application/operation-mode.js';
 import { createD1QueryCatalogue, createD1UsageMeter, createMeteredD1Database } from '../persistence/d1-usage-meter.js';
-import { createD1DailyGovernor, createD1DailyGovernorQueryCatalogueEntries, D1DailyGovernorError } from '../persistence/d1-daily-governor.js';
+import { D1_DAILY_GOVERNOR_LIMITS, createD1DailyGovernor, createD1DailyGovernorQueryCatalogueEntries, D1DailyGovernorError } from '../persistence/d1-daily-governor.js';
 
 export async function createReleaseRuntime(env, { runtimeFactory, workProfile = 'all', d1UsageMeter = null } = {}) {
   const factory = runtimeFactory ??
@@ -122,6 +122,10 @@ export async function readOperationModePreflight({ env, now = Date.now(), schedu
   const db = env?.DB;
   if (!db || typeof db.prepare !== 'function') return unavailablePreflight('operation-mode-preflight-database-unavailable', 'RST-CFG-001', 'A required Rusty setting or connection is missing or wrong.');
   const usageMeter = d1UsageMeter ?? createD1UsageMeter();
+  usageMeter.setCostBudget?.({
+    maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.preflightRowsReadReserve,
+    maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.preflightRowsWrittenReserve
+  });
   try {
     const queryCatalogue = createD1QueryCatalogue([
       ...createD1DailyGovernorQueryCatalogueEntries(),
