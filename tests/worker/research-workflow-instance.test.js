@@ -2182,6 +2182,76 @@ test('a failed Workflow writes a safe failed D1 report without changing its acti
   assert.ok(step.calls.some(call => call.name.endsWith(':failure-report')));
 });
 
+test('a pre-execution D1 budget denial is saved as a resumable hold without zeroing public-write evidence', async () => {
+  const calls = runtimeFactoryCalls();
+  const stepCalls = [];
+  const pendingCompletion = {
+    finishedAt: '2026-12-21T20:45:10.000Z',
+    finalStatus: 'partial',
+    completionReason: 'public-action-awaiting-readback',
+    deadlineReached: false
+  };
+  const step = {
+    async do(name, _options, callback) {
+      stepCalls.push(name);
+      if (name.endsWith(':initialize')) {
+        const initial = await callback();
+        const envelope = advanceHeartbeatWorkflowEnvelope(initial.envelope, {
+          phase: 'public-readback',
+          workUnit: { kind: 'public-readback', recordId: 'action-pending' },
+          publicWrites: 1,
+          lastPublicWriteAt: '2026-12-21T20:45:10.000Z',
+          subrequestBudgetSnapshot: initial.envelope.subrequestBudgetSnapshot
+        });
+        return {
+          ...initial,
+          envelope,
+          pendingHeartbeatCompletion: pendingCompletion,
+          heartbeatState: {
+            activeRun: {
+              runId: heartbeatId,
+              startedAt: scheduledAt,
+              leaseExpiresAt: '2026-12-21T21:45:00.000Z'
+            }
+          }
+        };
+      }
+      if (name.endsWith(':budget-hold-report')) return callback();
+      const error = Object.assign(new Error('budget held before callback'), {
+        code: 'd1-governor-step-read-budget-exhausted'
+      });
+      Object.defineProperty(error, 'd1PreExecutionHold', {
+        value: { version: 1, reason: error.code, stepName: name, stepClass: 'work-unit' }
+      });
+      throw error;
+    }
+  };
+
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory: calls.factory
+  });
+
+  assert.equal(outcome.status, 'deferred');
+  assert.equal(outcome.heartbeatReportStatus, 'completed-with-holds');
+  assert.equal(outcome.d1GovernorStatus, 'not-required');
+  assert.equal(outcome.publicActionWrites, 1);
+  assert.equal(outcome.publicActionStatus, 'readback-recovery-pending');
+  assert.equal(outcome.publicActionReadbackStatus, 'readback-recovery-pending');
+  assert.equal(outcome.pendingHeartbeatCompletion, null,
+    'a budget hold must not complete a heartbeat with unresolved public readback');
+  assert.ok(stepCalls.some(name => name.endsWith(':budget-hold-report')));
+  assert.equal(stepCalls.some(name => name.endsWith(':failure-report')), false);
+  const reportEvent = calls.repository.events.find(event => event.type === 'heartbeat-report-updated');
+  assert.equal(reportEvent.details.reportStatus, 'completed-with-holds');
+  assert.equal(reportEvent.details.publicWrites, 1);
+  assert.equal(reportEvent.details.workflowSummary.publicWrites, 1);
+  assert.ok(calls.repository.reports[0].stillWaiting.some(item =>
+    item.includes('d1-governor-step-read-budget-exhausted')));
+});
+
 test('a Workflow exception does not write a failure report after its exact heartbeat lease expires', async () => {
   const step = durableStepStore();
   const repository = createHeartbeatReportRepository();
