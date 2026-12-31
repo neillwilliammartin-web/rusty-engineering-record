@@ -202,3 +202,8 @@ The pool is still funded only from a fresh verified account-wide snapshot, count
 **Decision:** The prepared-action queue remains the preferred design direction, but no pool amount is approved. The complete worst-case path still needs a query-by-query ledger for each supported action kind, including lease acquire/complete, report/finalization, all conditional outcome branches, community/usage settlement, post-slot updates and replay/poison behaviour. Build regression tests that assert the actual query-ID counts and that the metered step refuses any path exceeding its independently reserved envelope. Do not allocate using historical averages or the broad 150,000 / 7,400 preparation ceiling as if it were an end-to-end action cost.
 
 **Production safety:** No production change, D1/KV write, migration, manual/synthetic heartbeat, Workflow dispatch, Worker restart/pause or public Moltbook action was performed.
+
+
+## 2026-12-31T13:11:52.311Z UTC — PR description reconciled with current implementation and blockers
+
+Updated the PR #1675 description to remove the obsolete statement that the natural-heartbeat lifecycle fix was still missing. It now distinguishes the implemented status-only Workflow lifecycle from the two unimplemented pools: the protected report allowance (design bound 25 reads / 11 writes per slot, 1,200 / 528 per day including poison CAS) and the separate stale-gap public-action reserve. The PR remains draft and explicitly blocked from merge/deploy. This was a documentation/metadata change only; no source code or production resource changed.
