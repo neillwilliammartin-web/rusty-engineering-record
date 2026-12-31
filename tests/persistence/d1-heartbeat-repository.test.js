@@ -257,6 +257,58 @@ test('exact mixed-state due-job selector uses a bounded candidate index and stab
   }
 });
 
+test('due-job recovery uses one indexed latest intent and outcome per candidate owner', async () => {
+  const f = fixture();
+  const owner = { ...job('due-job-latest-intent-owner', 'thread-participation', 2), state: 'completed' };
+  await f.repository.saveJob(owner);
+  const insertIntent = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,parent_id,attempt_number,created_at,updated_at,payload_json)
+    VALUES ('action_intent',?,?,?,?,?,?)`);
+  const insertOutcome = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,created_at,updated_at,payload_json)
+    VALUES ('action_outcome',?,?,?,?)`);
+  for (let attempt = 1; attempt <= 1000; attempt += 1) {
+    const actionId = owner.id + ':attempt-' + String(attempt).padStart(4, '0');
+    const intent = {
+      intent: {
+        id: actionId,
+        idempotencyKey: owner.idempotencyKey + ':attempt-' + attempt,
+        kind: 'thread-participation',
+        sourceId: owner.sourceId,
+        payload: owner.payload
+      },
+      jobId: owner.id,
+      attemptNumber: attempt
+    };
+    const outcome = attempt === 1000
+      ? { transportOutcome: 'timeout', resolution: { state: 'uncertain', retryable: false } }
+      : { transportOutcome: 'not-visible', resolution: { state: 'not-visible', retryable: true } };
+    insertIntent.run(actionId, owner.id, attempt, '2026-12-07T12:00:00.000Z',
+      '2026-12-07T12:00:00.000Z', JSON.stringify(intent));
+    insertOutcome.run(actionId, '2026-12-07T12:00:00.000Z',
+      '2026-12-07T12:00:00.000Z', JSON.stringify(outcome));
+  }
+
+  const queries = captureQueries(f.db);
+  const dueJobs = await f.repository.listDueJobs('2026-12-07T12:00:00.000Z', 10);
+  assert.deepEqual(dueJobs.map(item => item.id), [owner.id]);
+  const dueQueries = queries.filter(item => item.sql.includes('job.next_attempt_at') &&
+    item.sql.includes('FROM candidate_jobs AS job'));
+  assert.equal(dueQueries.length, 2, 'the empty fresh lane and populated recovery lane share the bounded selector');
+  for (const query of dueQueries) {
+    assert.ok(query.sql.includes('WITH candidate_jobs AS MATERIALIZED'));
+    assert.ok(query.sql.includes('latest_intents AS MATERIALIZED'));
+    assert.ok(query.sql.includes('ORDER BY intent.attempt_number DESC'));
+    const plan = explainPlan(f.database, query);
+    assert.match(plan, /idx_rusty_runtime_jobs_priority_due/u);
+    assert.match(plan, /MATERIALIZE latest_intents/u);
+    assert.match(plan, /SEARCH intent USING INDEX idx_rusty_runtime_parent/u);
+    assert.match(plan, /SEARCH latest_outcome USING INDEX sqlite_autoindex_rusty_runtime_records_1/u);
+    assert.ok(!plan.includes('SCAN intent'), plan);
+    assert.ok(!plan.includes('SCAN latest_outcome'), plan);
+  }
+});
+
 test('due-job limit cannot let an older recovery backlog starve newer fresh work', async () => {
   const { repository } = fixture();
   const olderRecovery = [];
