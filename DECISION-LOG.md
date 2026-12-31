@@ -1,3 +1,10 @@
+## 2026-12-31T21:58:11.634Z UTC — begin D1-independent action manifest queue port
+
+- The current Durable Object can only receive its action manifests during the initial D1 seed. It has no bounded runtime method for adding a newly discovered public action after seeding, and no read method for returning prepared work to a heartbeat. That leaves the stale-D1 runtime unable to turn fresh discovery into new work even if it could call the existing claim method.
+- Decision: add a narrow offline-only prepareAction / listPreparedActions pair to the SQLite state machine and expose the same RPCs on the isolated host. Preparation must validate the existing manifest contract, require the seeded UTC day and unexpired budget grant, be idempotent only for an exact same prepared manifest, reject conflicting IDs or already-claimed actions, and return bounded profile-filtered prepared work. Do not add thread support or open production seed/grant gates.
+- Add tests for exact replay, conflicting manifest, profile filtering, bounded limits, expiry/day mismatch and refusal to overwrite started/verified/quarantined actions. This is one queue primitive only; notification cursors, discovery state, lease/recovery and the full public runtime remain separate blockers.
+- No live Worker, D1/DO/KV resource, AI inference, Moltbook activity, binding or deployment changed.
+
 ## 2026-12-31T22:41:00Z UTC — inventory every D1 repository call before creating the independent runtime
 
 - The AI adapter slice is tested, but the existing Worker runtime still passes the D1 repository into the writer/verification runner and requires `env.DB`. The separate public-lane factory must not inherit that dependency. A source trace found distinct D1 method surfaces in public-action coordination, notification sync, research/discovery, heartbeat reporting and runtime context/history.
