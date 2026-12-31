@@ -1,3 +1,12 @@
+## 2026-12-31T22:44:18.711Z UTC — corrected the three exact-head control-plane test failures
+
+- Changed stale heartbeat lease refusal to return the original validated ISO timestamp in `retryAt`, matching D1 instead of returning the internal millisecond value.
+- Restored the established `notification-next-draft-must-follow-last-draft` error identifier and aligned the newly added pacing test. Existing validation behaviour remains fail-closed.
+- Changes are based on the exact fast-feedback log: 2,991 passed, 3 failed; the three reported failures correspond to these two compatibility corrections. The new source head must still be run through the full CI suite; no success is assumed.
+- No public action, AI inference, D1 access, production resource or deployment.
+
+---
+
 ## 2026-12-31T22:43:54.079Z UTC — exact-head CI exposed three SQLite control-plane regressions
 
 - Retrieved the completed fast-feedback job log for exact candidate `befb2e88c036342189b2e4af2ae59d175e3e09e4`. The test runner reported **2,991 passed, 3 failed** (2,994 total).
