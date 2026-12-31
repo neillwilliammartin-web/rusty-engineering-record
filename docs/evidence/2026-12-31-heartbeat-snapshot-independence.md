@@ -178,3 +178,27 @@ The earlier 624 reads / 384 writes amount covers claim CAS plus report upsert on
 - Across 48 slots: **1,200 reads / 528 writes per UTC day**.
 
 The pool is still funded only from a fresh verified account-wide snapshot, counted in pending totals before ordinary heartbeat admission, held for the UTC day, and never lent to research or public activity. The per-slot meter must enforce the full 25/11 before each provider prepare. Ambiguous or over-bound outcomes consume the slot, attempt to mark the pool unknown, and are never retried. If no valid funded pool exists, the status-only Workflow emits Observability evidence without a D1 report write.
+
+
+## 2026-12-31T13:10:23.347Z UTC — exact prepared-action submit/readback trace
+
+**Candidate head at review:** `0009467abdf621383c16ff73d87000e356637397` (documentation-only commit after the previously validated code head; PR remains open/draft/unmerged).
+
+**Current exact-head checks:** The new documentation head has Source CI, fast PR feedback and offline CPU profile in progress at the time of this note; first-pass writing regression has passed. The preceding code head `feae2e3e9b2722edde0de3db61ff17b1910b008a` had all four checks pass. No source code changed in the intervening documentation commits.
+
+**Prepared-action execution trace:** The existing Workflow has separate durable submit and GET-only readback steps for an exact prepared action. The submit step reads heartbeat state before and inside the durable callback, then reads the exact job, intent and submission marker; it requires the marker to match the job/intent/reservation and only a `prepared` marker can authorise a new POST. It saves the transport receipt and transitions to a separate readback step. The readback step reloads the exact marker, job, intent, heartbeat state and outcome, then either reuses a saved terminal outcome or performs GET-only reconciliation. It does not intentionally select a new job.
+
+**Query bounds that must be included in the stale-gap lane:**
+- Each heartbeat-state read can include the submitted-post-attempt count query bounded at 1,000 reads when its per-slot cache is unavailable. The submit path reads heartbeat state twice; the readback path reads it again. Cache hits cannot be assumed for a worst-case budget.
+- Exact runtime-record point reads are 1 read / 0 writes. Runtime-record inserts/replacements are 1 read / 11 writes.
+- Submission-marker creation is 4 reads / 2 writes. Receipt and readback-marker updates are each 1 read / 3 writes.
+- Usage-reservation settlement is 1 read / 4 writes; marking it uncertain is 1 read / 3 writes.
+- Community-reservation settlement/release is 1 read / 3 writes; marking it uncertain is 1 read / 2 writes.
+- If an ordinary-comment or notification-reply reaches readback without its exact usage-reservation ID, recovery can fall back to `heartbeat-pending-usage-reservation-for-job-read`, bounded at **2,000 reads**. A stale-gap executor must not assume this is a one-row lookup. The safer lane should require a matching prepared marker with its exact reservation ID; otherwise it must hold and use the normal fresh-snapshot recovery path.
+- Successful readback may also save a verified writing example, adding its own research-record query costs. Posts have an additional post-slot state update path. Those branches must be included or explicitly excluded by validated action-kind rules.
+
+**Public safety retained:** Only a `prepared` marker may create a new POST. A `started` or receipt-saved marker is GET-only recovery; uncertain outcomes remain quarantined and are never resent. Fresh comments still require the existing four-request immediate authoritative-readback reserve. Profile B remains comments/replies only. The daily 50-comment/reply and 5-post caps, and maximum 3 comments per heartbeat, remain unchanged.
+
+**Decision:** The prepared-action queue remains the preferred design direction, but no pool amount is approved. The complete worst-case path still needs a query-by-query ledger for each supported action kind, including lease acquire/complete, report/finalization, all conditional outcome branches, community/usage settlement, post-slot updates and replay/poison behaviour. Build regression tests that assert the actual query-ID counts and that the metered step refuses any path exceeding its independently reserved envelope. Do not allocate using historical averages or the broad 150,000 / 7,400 preparation ceiling as if it were an end-to-end action cost.
+
+**Production safety:** No production change, D1/KV write, migration, manual/synthetic heartbeat, Workflow dispatch, Worker restart/pause or public Moltbook action was performed.
