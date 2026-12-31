@@ -207,6 +207,30 @@ export class RustyActivityControl {
     return this.machine.listRecentPublicComments(limit);
   }
 
+  getCommunityActionReservation(idempotencyKey) {
+    return this.machine.getCommunityActionReservation(idempotencyKey);
+  }
+
+  reserveCommunityAction(input) {
+    return this.machine.reserveCommunityAction(input);
+  }
+
+  markCommunityActionUncertain(idempotencyKey, now) {
+    return this.machine.markCommunityActionUncertain(idempotencyKey, now);
+  }
+
+  settleCommunityAction(idempotencyKey, options) {
+    return this.machine.settleCommunityAction(idempotencyKey, options);
+  }
+
+  releaseCommunityAction(idempotencyKey, options) {
+    return this.machine.releaseCommunityAction(idempotencyKey, options);
+  }
+
+  getCommunityActionBudgetSnapshot(now) {
+    return this.machine.getCommunityActionBudgetSnapshot(now);
+  }
+
   getCommunityActionReservation(key) {
     return this.machine.getCommunityActionReservation(key);
   }
