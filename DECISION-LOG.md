@@ -2440,3 +2440,12 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - A read/commit-preparation script expected the normalised commit response to expose `commit.tree.sha`; this connector response omits the tree object. The script stopped before creating a tree, commit or moving the candidate branch ref. Two unattached Git blobs may have been created; they are not referenced by any branch or commit.
 - Decision: retrieve the exact Git commit tree through the supported read-only GitHub REST endpoint, verify the candidate branch head remains unchanged, then retry the two-file correlation correction with an expected-SHA ref update.
 - No source ref, PR, production resource, D1 data or public Moltbook activity changed.
+
+
+## 2026-12-31T10:06:22.150Z UTC — implementation checkpoint: bounded D1 fallback candidate committed
+
+- Candidate branch: `fix/rusty-d1-stale-snapshot-fallback-status-only-20261231`; exact head `35965c91ae741341a48e9f74c6e6ed3f07c65b0a`; exact production base `84e9c9de8041a45dc81d41e65ebcdeef0fb1793f`.
+- The first candidate commit `4ef390a1514d297308935816fc0740280a0eb5a7` implements opt-in 90-minute stale fallback, dynamic reporting-gap estimation, reservation freshness metadata, stale-snapshot refresh in Workflow steps, status-only preflight output and explicit PostHog status. A follow-up `35965c91...` aligns the status-only Worker log heartbeat ID with the returned natural-slot ID and adds a matching assertion.
+- Offline regressions were added for the 90-minute boundary, full-gap tail estimate, rejection of regressed snapshots, account-wide other-database usage, reservation/Workflow refresh and status-only no-Workflow behaviour. These tests have not yet run; exact-head CI is required.
+- No production Worker/Workflow/Cron/D1/KV mutation, schema migration, manual/synthetic heartbeat, challenge replay or public Moltbook action occurred. No secrets, model, limits or protected reserves changed.
+- Next: open one draft PR to trigger the existing exact-head read-only CI lanes; inspect all results and repair only this candidate. Do not merge or deploy until every required gate passes.
