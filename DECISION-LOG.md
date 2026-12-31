@@ -1,3 +1,13 @@
+## 2026-12-31T20:22:28Z UTC — make unchanged terminal inbox polls a no-write operation
+
+- Re-read the terminal-page decision, D1 cursor repository methods, commitNotificationInboxPageWorkUnit, runNotificationInboxPageCursorCommitStep and the exact terminal-poll regressions.
+- The page-only terminal write was unnecessary: the non-null cursor was already loaded from durable state at the start of the page. Rewriting the same cursor adds D1 cost and risks interfering with the independent post scan cursor. The earlier page-only-write implementation is therefore superseded.
+- Decision: when the terminal target cursor equals pageCursorAtStart, return a confirmed no-op. Keep the existing cursor in the Workflow envelope, do not call either page-only or paired D1 checkpoint methods, and do not reset the post scan cursor. Genuine page advancement still uses the paired checkpoint with expectedPageCursor validation and resets the scan cursor for the new page. A D1 resource-limit error on a genuine advance still propagates.
+- Source commit e23ecd0c9572f6138a6a4ed4711e04800ccb08f5 implements the no-write terminal guard; test commit 09386fe12152db0931fae835654641b26bb7cdf7 verifies both non-null tail and null first-page no-write behavior and confirms terminal polls do not consume D1 write quota.
+- Exact-head notification tests, the complete 48-slot replay, Source CI and offline CPU profiling remain required. No live Moltbook request, public action, production database, Cloudflare resource, binding, secret, deployment or budget change was performed.
+
+---
+
 ## 2026-12-31T20:19:44Z UTC — align three legacy notification tests with terminal-poll semantics
 
 - The latest exact-candidate notification profile passed 154/157 tests. The three failures are legacy expectations exposed by the terminal-poll no-write guard:
