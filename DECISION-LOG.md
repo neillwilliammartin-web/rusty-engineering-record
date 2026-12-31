@@ -2236,3 +2236,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Added five identity-specific historical allowlist records tied to PR #1649, with exact Cloudflare ID/version/schedule/profile/start/end/error/step-count. This does not mark them successful or erase them. Each remains charged at 49 Workflow steps; new or mismatched failures remain fail-closed.
 - Added dedicated regression coverage for exact identity, error mismatch, missing ID and full 49-step accounting. Eight-request recovery lane and 49-request total unchanged.
 - Pre-change audit: `docs/evidence/2026-12-31-exact-historical-readback-errors-prechange.md`; post-change audit: `docs/evidence/2026-12-31-exact-historical-readback-errors-postchange.md`.
+
+
+## 2026-12-31T04:53:00.705Z UTC — correct missing-ID negative-test expectation
+
+- Full Source CI run 52904238131 passed 2,836/2,837 tests. The only failure was the new negative test expecting `current-day Workflow instance is failed`; the evaluator correctly rejected the missing ID earlier with `active or errored instances`.
+- Updated only the expected error pattern to the actual fail-closed guard. No code, allowlist or release gate change.

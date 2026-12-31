@@ -3346,3 +3346,9 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - Release run 52903604236 still failed before upload/staging because the five pre-fix errors remain in Cloudflare's retained inventory. Exact diagnostics confirmed IDs: `rusty-online-20261231041500000`, `rusty-online-20261231014500000`, `rusty-online-20261230214500000`, `rusty-online-20261230184500000`, `rusty-online-20261230164500000`.
 - Current branch adds those five exact pre-fix instances to the identity-specific historical allowlist and tests that each still counts as 49 Workflow steps. This is not a broad error-message exception; any changed/new error remains a hard stop.
 - Exact-head CI and controlled release must rerun after merge. No direct Cloudflare call, D1 operation, manual Workflow dispatch, synthetic heartbeat, public Moltbook action or production mutation occurred in this patch.
+
+
+## 2026-12-31T04:53:00.705Z UTC — negative-test wording correction
+
+- Exact-head Source CI 52904238131: 2,836 passed, 1 failed. The one failure was only the new negative assertion's expected message; the evaluator correctly failed earlier with the broader active/errored inventory guard when one ID was omitted.
+- Test expectation corrected; rerun all exact-head checks. No production change.

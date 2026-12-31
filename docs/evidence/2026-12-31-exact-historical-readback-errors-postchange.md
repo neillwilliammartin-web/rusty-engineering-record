@@ -15,3 +15,8 @@
 This is a narrow historical reconciliation, not an exception for an error class. New IDs, changed timestamps, version, profile, trigger, error or step count remain unverified and block release. The failures remain failed; no records are deleted or relabelled successful. The eight-request readback-recovery lane and 49-request total are unchanged.
 
 No production action was performed by this repository change. The controlled release must rerun all normal gates against the exact merged head.
+
+## 2026-12-31T04:53:00.705Z UTC — negative-test wording correction
+
+- The first full suite passed 2,836/2,837 tests. The sole failure was the new missing-ID negative test expecting a narrower error phrase than the evaluator's earlier inventory guard.
+- Updated only the expected regex to the actual fail-closed `active or errored instances` message. The missing-ID case still must throw; no production code or release rule changed.
