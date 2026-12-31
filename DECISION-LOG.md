@@ -1,3 +1,14 @@
+## 2026-12-31T20:02:43Z UTC — decouple inbox cursor from comment-page scanning
+
+- Re-read the exact-head 48-slot replay trace, `runNotificationInboxPageWorkflow`, `runNotificationInboxPageCursorCommitStep`, D1 `commitNotificationInboxPageWorkUnit`, the post/comment queue coordinator and the current workflow-order regression tests.
+- The replay's final two notification replies remain undiscovered because the inbox cursor stays on its first page until the last natural heartbeat. The detailed queue trace shows saved comment-page retry work for older posts repeatedly consumes the bounded post-selection allowance. The current workflow waits for current-page post/comment scanning to finish before committing the inbox cursor, even though the inbox items themselves have already been durably saved.
+- Verified the correct persistence gate: `runNotificationInboxPageWorkflow` sets `pageFullyProcessed` only when every inbox item on that page was saved and classified; the D1 cursor commit helper independently requires that flag and checks the expected starting cursor. The saved notification records and comment-page retry states are durable in D1 and can be selected after the inbox cursor advances.
+- Decision: commit the inbox page cursor immediately after inbox-page processing, before post/comment scanning, reply acknowledgement or reply drafting. Only a fully persisted page may advance; an incomplete page, active inbox-item work unit, or failed cursor commit remains held. Post/comment scanning and its retries continue as a separate durable lane and must not pin the inbox cursor.
+- This supersedes the earlier rule that unfinished current-page post/comment scanning itself blocks the inbox cursor. That rule conflated saving inbox notifications with reading the referenced comment pages. It does not relax reply verification, retry safety, public-action limits, profile ownership, page-size bounds, AI limits or D1/Cloudflare budgets.
+- Add workflow-order tests for early page-cursor commit and retain the existing test that an incompletely persisted page cannot advance. Full 48-slot replay must demonstrate all 15 notification replies complete. No live request, public action, production database, Cloudflare resource, secret, binding or deployment was touched.
+
+---
+
 ## 2026-12-31T19:53:58Z UTC — correct audit entry timestamps
 
 - Cross-checked the notification cursor audit entries against the exact GitHub commit creation timestamps. Several headings had been entered with future UTC times. Corrected the headings to the commit times for the corresponding audit commits: 19:42:30, 19:45:22, 19:47:30, 19:48:13, 19:49:14, 19:49:37 and 19:50:28 UTC.
