@@ -1,3 +1,13 @@
+## 2027-01-01T00:11:00Z UTC — correct community reservation release test setup
+
+- Re-read the exact community reservation test helper, both lifecycle tests, and the updated owner-validated SQLite reservation method at PR head daf52b8da888341bafe7e672775d34d4472c06b0.
+- Finding: the newly adapted release-path regressions create the persisted owner job/intent but call `releaseCommunityAction` without first inserting the pending reservation. This is a test-fixture sequencing error, not a production source failure; the repository correctly rejects release of a missing reservation.
+- Decision: make each release test reserve the exact key under the saved job before exercising the release transition. Keep the production state machine unchanged. Rerun the focused test and exact-head workflows after correction.
+- The first audit write returned GitHub 409 after the branch advanced; no overwrite occurred. The audit was refreshed from the latest file SHA before this write.
+- Offline test-only correction. No live D1, Worker, AI, namespace, deployment or Moltbook activity.
+
+---
+
 ## 2027-01-01T00:11:00Z UTC — implement D1-derived community reservation ownership in stale inspection
 
 - Updated the SQLite stale-run inspector to read a bounded community reservation candidate window, derive each owner job from the reservation idempotency-key prefix before `:community:`, and join the persisted job idempotency key. The caller-supplied SQLite `job_id` field is ignored for this recovery decision.
