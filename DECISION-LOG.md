@@ -1,3 +1,12 @@
+## 2026-12-31T23:21:47.715Z — repair incomplete duplicate-cleanup result
+
+- Re-read the latest state-machine, wrapper, community executor and the cleanup commit diff at exact head dad06b6d81a10923bfcd6e2071ed69ece8c6fc44. The cleanup removed the community reservation table and all state-machine methods, but left the domain import and public wrapper delegates. The wrapper now calls methods that do not exist; the isolated community repository contract is therefore absent rather than merely deduplicated.
+- The earlier implementation also contained a caller-supplied job_id extension that conflicts with the documented owner-derivation contract. That extension and the extra shared-budget stub are not to be restored.
+- Decision: restore only the D1-shaped SQLite reservation repository methods and table from the prior implementation, without job_id ownership fields or caller-supplied owner trust. Keep thread manifests rejected and do not claim action-claim integration. Add direct state-machine regressions for the repository lifecycle and shared cap. Keep the wrapper's matching narrow delegates. Re-read the architecture contract before any later atomic thread-claim work.
+- Offline SQLite only. No production D1, Worker, AI inference, Moltbook request, namespace/binding creation or deployment.
+
+---
+
 ## 2026-12-31T23:59:00Z UTC — distinguish queued prepared actions from in-flight sends during stale lease recovery
 
 - Re-read the architecture contract for prepared manifests, atomic claim-before-POST, started-action GET-only recovery, current stale lease inspection implementation and new offline tests at exact head 8e784b3989ffc471216803cd0e2ddc0ec208e369.
