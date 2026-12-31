@@ -974,7 +974,7 @@ export async function runPublicActionPreparationStep({
           typeof prepared.utcDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(prepared.utcDate) ||
           (prepared.kind === 'ordinary-comment' &&
             (prepared.sourcePostReadback?.status !== 'available' ||
-              String(prepared.sourcePostReadback?.postId ?? '') !== String(job?.sourceId ?? '') ||
+              String(prepared.sourcePostReadback?.postId ?? '') !== String(result.job?.payload?.postId ?? result.job?.sourceId ?? '') ||
               !Number.isInteger(prepared.sourcePostReadback?.contentLength) ||
               prepared.sourcePostReadback.contentLength < 1 ||
               typeof prepared.sourcePostReadback?.checkedAt !== 'string'))) {
