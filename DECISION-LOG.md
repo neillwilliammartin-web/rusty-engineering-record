@@ -3008,3 +3008,12 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The per-slot diagnostic now captures the synchroniser result from `outcome.notificationSync`, the field actually returned by the heartbeat engine. No runtime behaviour or pass condition changed.
 - The 10/15 replay failure remains unresolved until a fresh exact-head run exposes the page-completion flags and pending-work reasons.
 - No production or live service, public activity, AI request, D1/KV/DO, Cron, binding, budget or secret was touched.
+
+## 2026-12-31T19:42:00Z UTC — correct prior inbox-cursor diagnosis (pre-fix)
+
+- Re-read the exact-head 48-slot CI failure log, the notification GET fixture, `commitNotificationInboxPageWorkUnit`, the notification scan loop and the per-slot result shape.
+- Correction to the 19:36 entry: a null saved inbox cursor is not itself evidence of failure. The fixture's later 50-item GETs return all currently available notifications with `hasMore=false`; committing a completed page correctly resets the inbox cursor to null. The earlier claim that null cursor alone proved page starvation was too strong and is withdrawn.
+- New confirmed evidence: by the final slots the fake Moltbook GET returns all 15 notification event IDs, but only 10 notification records/reply jobs exist in the repository. The remaining five events are visible in the read fixture but are not being converted into durable notification records. The full test still fails at the assertion requiring all 15 replies. Existing posts and 35 ordinary comments plus 10 notification replies plus five scheduled posts account for the 50 observed public writes; that arithmetic alone does not prove a shared 50-write limit because posts are not in the comment/reply ledger.
+- The diagnostic summary field on the heartbeat outcome is not populated by this Workflow path, so it cannot yet explain the per-post scan decision. Do not infer a daily cap, profile cap, cursor defect or API omission from this evidence.
+- Decision: next inspect the Workflow's bounded notification post-queue selection and handoff to the synchroniser, and add a focused assertion showing which of the 15 post IDs were selected/processed at each slot. Only patch after identifying why IDs 11–15 are returned by GET but never persisted. Keep all public-action caps and verification gates unchanged.
+- No production Worker, D1, KV, Durable Object, Cron, live AI, public Moltbook action, binding, budget or secret was touched.
