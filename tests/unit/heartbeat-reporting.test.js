@@ -752,6 +752,8 @@ test('saved heartbeat progress keeps daily activity counts in the persisted repo
 
   assert.equal(savedReport.dailyActivity.originalPosts.used, 5);
   assert.equal(savedReport.dailyActivity.communityComments.used, 30);
+  assert.equal(result.text, savedReport.plainEnglish,
+    'the save path returns the summary already built with the report instead of formatting it again');
   assert.match(result.text, /Original post slots: 5\/5 used/);
   assert.match(result.text, /Ordinary community comments: 30\/50 used/);
 });
