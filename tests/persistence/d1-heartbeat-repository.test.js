@@ -707,6 +707,53 @@ test('open jobs schedule fresh same-priority work before readback-only recovery'
   );
 });
 
+test('open-job recovery uses one indexed latest intent and outcome per candidate owner', async () => {
+  const f = fixture();
+  const owner = { ...job('open-job-latest-intent-owner', 'thread-participation', 2), state: 'completed' };
+  await f.repository.saveJob(owner);
+  const insertIntent = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,parent_id,attempt_number,created_at,updated_at,payload_json)
+    VALUES ('action_intent',?,?,?,?,?,?)`);
+  const insertOutcome = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,created_at,updated_at,payload_json)
+    VALUES ('action_outcome',?,?,?,?)`);
+  for (let attempt = 1; attempt <= 1000; attempt += 1) {
+    const actionId = owner.id + ':attempt-' + String(attempt).padStart(4, '0');
+    const intent = {
+      intent: {
+        id: actionId,
+        idempotencyKey: owner.idempotencyKey + ':attempt-' + attempt,
+        kind: 'thread-participation',
+        sourceId: owner.sourceId,
+        payload: owner.payload
+      },
+      jobId: owner.id,
+      attemptNumber: attempt
+    };
+    const outcome = attempt === 1000
+      ? { transportOutcome: 'timeout', resolution: { state: 'uncertain', retryable: false } }
+      : { transportOutcome: 'not-visible', resolution: { state: 'not-visible', retryable: true } };
+    insertIntent.run(actionId, owner.id, attempt, '2026-12-07T12:00:00.000Z',
+      '2026-12-07T12:00:00.000Z', JSON.stringify(intent));
+    insertOutcome.run(actionId, '2026-12-07T12:00:00.000Z',
+      '2026-12-07T12:00:00.000Z', JSON.stringify(outcome));
+  }
+
+  const queries = captureQueries(f.db);
+  const openJobs = await f.repository.listOpenJobs(10);
+  assert.deepEqual(openJobs.map(item => item.id), [owner.id]);
+  const query = queries.find(item => item.sql.includes('WITH candidate_jobs AS MATERIALIZED'));
+  assert.ok(query, 'the admitted open-job query must be captured');
+  assert.ok(query.sql.includes('LIMIT 5001'));
+  const plan = explainPlan(f.database, query);
+  assert.match(plan, /idx_rusty_runtime_jobs_priority_due/u);
+  assert.match(plan, /MATERIALIZE latest_intents/u);
+  assert.match(plan, /SEARCH intent USING INDEX idx_rusty_runtime_parent/u);
+  assert.match(plan, /SEARCH outcome USING INDEX sqlite_autoindex_rusty_runtime_records_1/u);
+  assert.doesNotMatch(plan, /SCAN intent\\b/u, plan);
+  assert.doesNotMatch(plan, /SCAN outcome\\b/u, plan);
+});
+
 test('due jobs schedule fresh same-priority work before held readback recovery', async () => {
   const { repository } = fixture();
   const heldRecovery = createJob({
@@ -2083,6 +2130,54 @@ test('shared comment snapshot uses bounded day and owner indexes without tempora
   assert.ok(details.includes('SEARCH intent USING INDEX idx_rusty_runtime_parent (record_type=? AND parent_id=?)'), details);
   assert.doesNotMatch(details, /USE TEMP B-TREE FOR (?:LAST TERM OF )?ORDER BY/u, details);
   assert.doesNotMatch(details, /SCAN rusty_community_action_reservations(?! USING INDEX)/u, details);
+});
+
+test('public action retry attempt numbers are strictly increasing and unique', async () => {
+  const f = fixture();
+  const owner = job('profile-owner-attempt-order', 'ordinary-comment');
+  const at = '2026-12-07T12:00:00.000Z';
+  await f.repository.saveJob(owner);
+  const first = createPublicActionIntent({
+    id: owner.id + ':attempt-1',
+    idempotencyKey: owner.idempotencyKey + ':attempt-1',
+    kind: owner.kind,
+    sourceId: owner.sourceId,
+    payload: owner.payload,
+    createdAt: at,
+    workProfile: 'a'
+  });
+  await f.repository.savePublicActionIntent(first, owner.id, 1);
+  await f.repository.recordOutcome({
+    actionId: first.id,
+    idempotencyKey: first.idempotencyKey,
+    transportOutcome: 'timeout',
+    publicReadback: 'not-visible',
+    resolution: { state: 'not-visible', retryable: true, reason: 'confirmed-not-visible' }
+  });
+  const duplicateAttempt = createPublicActionIntent({
+    id: owner.id + ':duplicate-attempt-1',
+    idempotencyKey: owner.idempotencyKey + ':duplicate-attempt-1',
+    kind: owner.kind,
+    sourceId: owner.sourceId,
+    payload: owner.payload,
+    createdAt: '2026-12-07T12:01:00.000Z',
+    workProfile: 'a'
+  });
+  await assert.rejects(
+    f.repository.savePublicActionIntent(duplicateAttempt, owner.id, 1),
+    /public action intent attempt number conflict/u
+  );
+  const second = createPublicActionIntent({
+    id: owner.id + ':attempt-2',
+    idempotencyKey: owner.idempotencyKey + ':attempt-2',
+    kind: owner.kind,
+    sourceId: owner.sourceId,
+    payload: owner.payload,
+    createdAt: '2026-12-07T12:02:00.000Z',
+    workProfile: 'a'
+  });
+  const saved = await f.repository.savePublicActionIntent(second, owner.id, 2);
+  assert.equal(saved.attemptNumber, 2);
 });
 
 test('a public action retry cannot change the owning work profile', async () => {
