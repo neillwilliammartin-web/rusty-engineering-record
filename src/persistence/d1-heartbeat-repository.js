@@ -533,12 +533,13 @@ const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH owner_candidates(rec
            SELECT intent.record_id,intent.parent_id,intent.payload_json,
                   owner.state AS owner_state,outcome.payload_json AS outcome_payload_json
            FROM latest_action_intents
-           JOIN rusty_runtime_records AS intent INDEXED BY sqlite_autoindex_rusty_runtime_records_1
-             ON intent.record_type='action_intent' AND intent.record_id=latest_action_intents.intent_id
+           CROSS JOIN rusty_runtime_records AS intent INDEXED BY sqlite_autoindex_rusty_runtime_records_1
            LEFT JOIN rusty_runtime_records AS owner
              ON owner.record_type='job' AND owner.record_id=intent.parent_id
            LEFT JOIN rusty_runtime_records AS outcome
              ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+           WHERE intent.record_type='action_intent'
+             AND intent.record_id=latest_action_intents.intent_id
            LIMIT 2001
          )
          SELECT owner_counts.owner_count,NULL AS record_id,NULL AS parent_id,
