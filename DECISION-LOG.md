@@ -1,3 +1,9 @@
+## 2026-12-31T21:43:00Z UTC — improvement-council identity gap closed
+
+- Review of the three-stage private improvement council found that its scout, skeptic and synthesizer calls are made through a separate helper. The recommendation's stable scope was not yet forwarded into that helper, so strict writer mode would have held those calls before inference.
+- Added `reservationScopeId` to the council helper input, preserved it in the shared stage base, and passed the persisted recommendation scope from the research cycle. Added a regression asserting all three sequential stages retain the same durable scope; purpose-specific reservation IDs remain distinct.
+- The correction is source/test-only. Exact-head CI is required; no live AI inference, public action or production resource was touched.
+
 ## 2026-12-31T21:41:00Z UTC — stable AI reservation identity propagated through writing callers
 
 - Added an explicit `reservationScopeId` to the accounted writing service. In strict mode, missing or malformed identity fails before inference. First-pass and bounded repair reservations derive IDs from purpose, durable scope and repair-attempt number; the independent writing critic uses a separate deterministic ID from the same scope. Recursive repairs retain the scope and increment the attempt number.
