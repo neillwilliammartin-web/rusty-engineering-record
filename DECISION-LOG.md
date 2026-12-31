@@ -1,3 +1,10 @@
+## 2026-12-31T22:28:00Z UTC — exact-head offline validation green; release blockers unchanged
+
+- Exact candidate `808568d629a3d06dd96769ee4722938991e78c81` passed full Rusty Source CI: **2,962 tests passed, 0 failed**. The workflow also passed exact-commit offline acceptance proof generation, reproducible production build, deployable-asset/archive hashing, dry-run exact-prebuilt upload, isolated build, isolated runtime build and isolated activity-control Durable Object host build. No deployment was performed.
+- Exact candidate also passed Rusty fast PR feedback, first-pass writing regression, offline verification regression and the offline CPU profile. The CPU workflow remains an offline benchmark; it is not production CPU acceptance evidence.
+- This validates the SHA-256 deterministic writer/critic/verification reservation scopes, recursive repair identity, the D1-free AI adapter contract, measured settlement and exact-replay hold, and the closed host allowance-seed gate. The integration tests use in-memory SQLite and a test-only state-machine seed; no D1 repository is passed to the writer.
+- Release remains blocked. The adapter is not wired into a complete D1-independent activity runtime; stale-D1 comments/replies/posts and the full 50-comment/5-post workload remain unproven through a single authority. Account-wide Durable Object/Workflow/Workers Free headroom and 25% reserve remain unverified. The host AI seed RPC and public-action grant gate remain closed. No live AI inference, challenge replay, Moltbook action, D1/DO/KV resource, namespace, binding, production Worker or deployment was touched.
+
 ## 2026-12-31T22:24:00Z UTC — add fail-closed quota-lock and history RPC response tests
 
 - The async invalid-history-limit assertion has been corrected. Its exact-head Source CI run was cancelled when an audit-only commit arrived before the full suite began, so no post-fix full-suite result exists yet.
