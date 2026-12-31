@@ -95,7 +95,15 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     assert.equal(target.pathname.includes('/agents/dm'), false, 'DM routes are forbidden');
     fetchPaths.push(target.pathname);
     if (target.pathname === '/api/v1/notifications') {
-      return new Response(JSON.stringify({ success: true, data: { notifications } }), {
+      // Model fresh notifications arriving at each natural heartbeat. Returning
+      // the entire day's inbox at 00:15 would make later replies correctly expire
+      // before publication and would not represent a live inbox.
+      const slotIndex = Math.floor(
+        (Date.parse(clock.now()) - Date.parse(`${DAY}T00:15:00.000Z`)) / (30 * 60_000)
+      );
+      const slotNotifications = slotIndex >= 0 && slotIndex < notifications.length
+        ? [notifications[slotIndex]] : [];
+      return new Response(JSON.stringify({ success: true, data: { notifications: slotNotifications } }), {
         status: 200,
         headers: { 'content-type': 'application/json' }
       });
@@ -143,8 +151,15 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     }
   });
 
+  const wakeTimes = Array.from({ length: 48 }, (_, index) => {
+    const halfHourIndex = index;
+    const hour = Math.floor(halfHourIndex / 2);
+    const minute = halfHourIndex % 2 === 0 ? '15' : '45';
+    return `${DAY}T${String(hour).padStart(2, '0')}:${minute}:00.000Z`;
+  });
   const seedRuntime = runtimeFactory({}, {});
   for (let index = 1; index <= 35; index += 1) {
+    const receivedAt = wakeTimes[index - 1];
     await seedRuntime.repository.saveJob(createJob({
       id: `community-comment-${index}`,
       idempotencyKey: `community-comment-${index}-key`,
@@ -153,19 +168,13 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
       kind: 'ordinary-comment',
       sourceId: `community-post-${index}`,
       payload: { text: `A short, useful contribution about topic ${index}.` },
-      createdAt: clock.now(),
-      scheduledAt: clock.now()
+      createdAt: receivedAt,
+      scheduledAt: receivedAt
     }));
   }
 
   const outcomes = [];
   const perSlotSteps = [];
-  const wakeTimes = Array.from({ length: 48 }, (_, index) => {
-    const halfHourIndex = index;
-    const hour = Math.floor(halfHourIndex / 2);
-    const minute = halfHourIndex % 2 === 0 ? '15' : '45';
-    return `${DAY}T${String(hour).padStart(2, '0')}:${minute}:00.000Z`;
-  });
 
   for (const scheduledAt of wakeTimes) {
     clock.set(scheduledAt);
