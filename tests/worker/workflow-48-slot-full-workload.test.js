@@ -341,7 +341,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   assert.equal(notificationDraft, 15);
   assert.equal(aiCalls.length, 20);
   assert.equal(fetchPaths.includes('/api/v1/notifications'), true);
-  assert.equal(fetchPaths.filter(path => /^\\/api\\/v1\\/posts\\/community-post-[1-9][0-9]*$/u.test(path)).length, 35,
+  assert.equal(fetchPaths.filter(path => path.startsWith('/api/v1/posts/community-post-') && /^[1-9][0-9]*$/u.test(path.slice('/api/v1/posts/community-post-'.length))).length, 35,
     'each ordinary comment must receive its exact source-post GET before publication');
   assert.equal(fetchPaths.some(path => path.includes('/agents/dm')), false);
   assert.ok(perSlotSteps.every(slot => slot.envelopeSteps <= 48),
