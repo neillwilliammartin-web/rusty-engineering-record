@@ -482,6 +482,164 @@ test('D1 reservation rejects a stale snapshot before creating any reservation', 
   'a stale snapshot must not authorize another metered Workflow step either');
 });
 
+test('fresh verified snapshot funds the full daily status-report pool before heartbeat capacity is calculated', async () => {
+  const db = createMockD1();
+  const fresh = snapshot({
+    retrievedAt: '2026-12-30T01:15:00.000Z',
+    queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T01:15:00.000Z' }
+  });
+  db.seed('d1_account_usage_snapshot', 'latest', fresh);
+  const governor = createD1DailyGovernor(db);
+  const reserved = await governor.reserveHeartbeat({
+    heartbeatId: 'rusty-online-20261230011500000',
+    scheduledAt: '2026-12-30T01:15:00.000Z',
+    now: '2026-12-30T01:16:00.000Z'
+  });
+  const state = db.get('d1_daily_governor', '2026-12-30');
+
+  assert.equal(state.statusReportPool.status, 'active');
+  assert.equal(state.statusReportPool.reservedRowsRead, 1_200);
+  assert.equal(state.statusReportPool.reservedRowsWritten, 528);
+  assert.equal(state.statusReportPool.claims.length, 0);
+  assert.equal(reserved.reservation.reservedRowsRead, D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat);
+  assert.equal(reserved.reservation.reservedRowsWritten, D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat);
+
+  const withoutHeartbeatReservation = { ...state, reservations: [] };
+  const withPool = calculateD1DailyReservation(withoutHeartbeatReservation, fresh, {
+    slotIndex: 3, now: '2026-12-30T01:16:00.000Z'
+  });
+  const withoutPool = calculateD1DailyReservation({
+    ...withoutHeartbeatReservation,
+    statusReportPool: {
+      ...state.statusReportPool,
+      status: 'unfunded',
+      reservedRowsRead: 0,
+      reservedRowsWritten: 0,
+      claims: []
+    }
+  }, fresh, {
+    slotIndex: 3, now: '2026-12-30T01:16:00.000Z'
+  });
+  assert.equal(withoutPool.remainingRowsRead - withPool.remainingRowsRead, 1_200);
+  assert.equal(withoutPool.remainingRowsWritten - withPool.remainingRowsWritten, 528);
+});
+
+test('fresh snapshot can fund status reports even when the full heartbeat reservation is held', async () => {
+  const db = createMockD1();
+  const accountWideRowsRead = D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - 100_000;
+  const accountWideRowsWritten = D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten - 1_000;
+  const fresh = snapshot({
+    retrievedAt: '2026-12-30T01:15:00.000Z',
+    queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T01:15:00.000Z' },
+    accountWideRowsRead,
+    accountWideRowsWritten,
+    primaryRowsRead: accountWideRowsRead - 100,
+    otherDbRowsRead: 100,
+    primaryRowsWritten: accountWideRowsWritten - 50,
+    otherDbRowsWritten: 50
+  });
+  db.seed('d1_account_usage_snapshot', 'latest', fresh);
+  const governor = createD1DailyGovernor(db);
+
+  await assert.rejects(
+    () => governor.reserveHeartbeat({
+      heartbeatId: 'rusty-online-20261230011500000',
+      scheduledAt: '2026-12-30T01:15:00.000Z',
+      now: '2026-12-30T01:16:00.000Z'
+    }),
+    error => error.d1ReportPoolAdmission?.status === 'available' &&
+      error.d1ReportPoolAdmission.reservedRowsRead === 25 &&
+      error.d1ReportPoolAdmission.reservedRowsWritten === 11
+  );
+  const state = db.get('d1_daily_governor', '2026-12-30');
+  assert.equal(state.statusReportPool.status, 'active');
+  assert.equal(state.statusReportPool.reservedRowsRead, 1_200);
+  assert.equal(state.statusReportPool.reservedRowsWritten, 528);
+  assert.equal(state.reservations.length, 0);
+});
+
+test('stale snapshot can use only a previously funded status-report pool admission', async () => {
+  const db = createMockD1();
+  const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T00:00:00.000Z');
+  state.statusReportPool = {
+    version: 1,
+    dayUtc: '2026-12-30',
+    status: 'active',
+    reservedRowsRead: 1_200,
+    reservedRowsWritten: 528,
+    claims: [],
+    createdAt: '2026-12-30T00:00:00.000Z',
+    expiresAt: '2026-12-31T00:00:00.000Z'
+  };
+  db.seed('d1_daily_governor', '2026-12-30', state);
+  db.seed('d1_account_usage_snapshot', 'latest', snapshot({
+    retrievedAt: '2026-12-30T00:00:00.000Z',
+    queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T00:00:00.000Z' }
+  }));
+  const governor = createD1DailyGovernor(db);
+
+  await assert.rejects(
+    () => governor.reserveHeartbeat({
+      heartbeatId: 'rusty-online-20261230011500000',
+      scheduledAt: '2026-12-30T01:15:00.000Z',
+      now: '2026-12-30T01:00:00.000Z'
+    }),
+    error => error.code === 'd1-account-usage-snapshot-stale' &&
+      error.d1ReportPoolAdmission?.status === 'available'
+  );
+  assert.equal(db.get('d1_daily_governor', '2026-12-30').reservations.length, 0);
+});
+
+test('status-report slot claims are idempotent and poison the pool after uncertain reporting', async () => {
+  const db = createMockD1();
+  const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T00:00:00.000Z');
+  state.statusReportPool = {
+    version: 1,
+    dayUtc: '2026-12-30',
+    status: 'active',
+    reservedRowsRead: 1_200,
+    reservedRowsWritten: 528,
+    claims: [],
+    createdAt: '2026-12-30T00:00:00.000Z',
+    expiresAt: '2026-12-31T00:00:00.000Z'
+  };
+  db.seed('d1_daily_governor', '2026-12-30', state);
+  const governor = createD1DailyGovernor(db);
+  db.failNextUpdate('2026-12-30');
+
+  const claim = await governor.claimStatusReportSlot({
+    heartbeatId: 'rusty-online-20261230011500000',
+    scheduledAt: '2026-12-30T01:15:00.000Z',
+    now: '2026-12-30T01:16:00.000Z'
+  });
+  assert.equal(claim.status, 'claimed');
+  assert.equal(claim.reservedRowsRead, 25);
+  assert.equal(claim.reservedRowsWritten, 11);
+  assert.equal(db.get('d1_daily_governor', '2026-12-30').statusReportPool.claims.length, 1);
+
+  const duplicate = await governor.claimStatusReportSlot({
+    heartbeatId: 'rusty-online-20261230011500000',
+    scheduledAt: '2026-12-30T01:15:00.000Z',
+    now: '2026-12-30T01:17:00.000Z'
+  });
+  assert.equal(duplicate.status, 'consumed');
+  assert.equal(db.get('d1_daily_governor', '2026-12-30').statusReportPool.claims.length, 1);
+
+  const poisoned = await governor.poisonStatusReportPool({
+    heartbeatId: 'rusty-online-20261230011500000',
+    scheduledAt: '2026-12-30T01:15:00.000Z',
+    reason: 'status-report-upsert-unknown',
+    now: '2026-12-30T01:18:00.000Z'
+  });
+  assert.equal(poisoned.status, 'poisoned');
+  const afterPoison = db.get('d1_daily_governor', '2026-12-30');
+  assert.equal(afterPoison.statusReportPool.status, 'unknown');
+  assert.equal(afterPoison.statusReportPool.unknownReason, 'status-report-upsert-unknown');
+  assert.equal(calculateD1DailyReservation(afterPoison, snapshot(), {
+    slotIndex: 3, now: '2026-12-30T01:19:00.000Z'
+  }).reason, 'governor-state-unknown');
+});
+
 function lateDaySnapshot() {
   return snapshot({
     retrievedAt: '2026-12-30T23:40:00.000Z',
