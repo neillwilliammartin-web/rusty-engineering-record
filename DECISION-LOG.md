@@ -2457,3 +2457,10 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Exact-head runs started: Source CI `52945062173`; fast feedback `52945062165`; first-pass writing `52945062264`; offline CPU profile `52945062161`.
 - First-pass writing has passed. Source CI, fast feedback and offline CPU profile were still in progress at this checkpoint. No test suite or production release is yet declared passed.
 - Draft PR creation does not deploy production. No merge, Cloudflare mutation, D1/KV production write, Workflow dispatch, synthetic heartbeat or public Moltbook action occurred.
+
+
+## 2026-12-31T10:07:47.514Z UTC — audit: live GitHub job logs unavailable while runs are active
+
+- Read-only request for logs of the still-running Source CI and fast-feedback jobs returned HTTP 404 `BlobNotFound` from GitHub's temporary log store. The jobs remain listed as in progress; this is not evidence of a test failure.
+- Decision: use the supported job-step and workflow-run status endpoints while jobs are active, then retrieve logs only after completion if needed. Do not rerun or dispatch workflows manually.
+- No branch, PR, production resource, D1/KV data or public Moltbook activity changed.
