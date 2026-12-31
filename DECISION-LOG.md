@@ -1,3 +1,10 @@
+## 2026-12-31T23:48:36Z UTC — correction to after-fix audit timestamp
+
+- The after-fix record for source commit `cc8b2932a9f74c95e78f38a2aa79e769514385b5` and test commit `c1f89b1bc1f7ae698dc08c15c0e9b206105c4dab` was mistakenly timestamped `23:47:41Z`, the time of its pre-fix audit. Its correct completion/audit time is `2026-12-31T23:48:36Z`.
+- The change and test references remain correct; only the after-fix event time is superseded. This correction is also in PR comment 8268342523.
+
+---
+
 ## 2026-12-31T23:47:41Z UTC — after-fix audit: prior visibility cannot release a slot
 
 - Updated the release predicate so a quarantined action can only be released on later GET-only recovery when the saved earlier result did not report it visible, the persisted original transport exactly matches `not-sent` or `rejected`, and the new authoritative not-visible proof passes exact identity/profile/hash/status/time checks.
