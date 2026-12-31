@@ -666,7 +666,7 @@ test('fresh public-action preparation accepts a valid UTC date and preserves its
     heartbeatRunner: async input => {
       assert.equal(input.deferPublicSubmissionToCoordinator, true);
       return {
-        status: 'prepared',
+        status: 'research-pending',
         job,
         preparedPublicAction: {
           actionId,
@@ -679,7 +679,10 @@ test('fresh public-action preparation accepts a valid UTC date and preserves its
     }
   });
 
-  assert.equal(result.status, 'prepared');
+  assert.equal(result.status, 'research-pending');
+  assert.equal(result.envelope.phase, 'public-submit');
+  assert.equal(result.envelope.workUnit.recordId, actionId);
+  assert.equal(result.envelope.workUnit.reservationId, reservationId);
   assert.equal(result.preparedPublicAction.actionId, actionId);
   assert.equal(result.preparedPublicAction.reservationId, reservationId);
   assert.equal(result.preparedPublicAction.utcDate, '2026-12-22');
