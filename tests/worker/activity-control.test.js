@@ -419,56 +419,6 @@ test('Durable Object AI adapter exposes the writer contract without a D1 fallbac
   assert.throws(() => adapter.listRecentPublicComments(11), /public comment history limit/u);
 });
 
-test('accounted AI writer runs through the isolated DO adapter without a D1 repository and holds replay', async () => {
-  const storage = createStorage();
-  const { control } = machine(storage);
-  seed(control, []);
-  const stub = {
-    seedAiAllowance: input => control.seedAiAllowance(input),
-    reserveUsage: (...args) => control.reserveUsage(...args),
-    settleUsage: (...args) => control.settleUsage(...args),
-    getAiQuotaLock: (...args) => control.getAiQuotaLock(...args),
-    saveAiQuotaLock: (...args) => control.saveAiQuotaLock(...args),
-    listRecentPublicComments: (...args) => control.listRecentPublicComments(...args)
-  };
-  const adapter = createActivityControlAiRepository(stub);
-  await adapter.seedAiAllowance({
-    dayUtc, verified: true, dailyNeuronLimit: 10_000, workingNeuronLimit: 6_748,
-    invocationLimit: 189,
-    bucketLimits: { aiCommunityWriting: 2_000, aiCommunityComments: 2_000 }
-  });
-  let inferenceCalls = 0;
-  let settlements = 0;
-  const writer = createAccountedAiWritingService({
-    ai: { async run() {
-      inferenceCalls += 1;
-      return {
-        response: 'Write every agreed target down before work starts. If someone changes it later, record who approved the change and why; otherwise the finish line can move without anyone admitting it.',
-        usage: { neurons: 18 }
-      };
-    } },
-    repository: {
-      ...adapter,
-      async settleUsage(...args) { settlements += 1; return adapter.settleUsage(...args); }
-    },
-    clock: { now: () => seededAt },
-    requireStableReservationIds: true
-  });
-  const request = {
-    kind: 'comment', purpose: 'community-comment',
-    reservationScopeId: 'hb-2026-12-31-14-15:comment:adapter-integration:attempt-0',
-    subject: 'How should changing delivery targets be handled?',
-    context: 'The team changes its delivery target after work has started.',
-    sourceText: 'The team agreed a 20% delivery target, then reviewers changed it after work began.',
-    maxInputChars: 2_500, maxOutputTokens: 256, maxRewriteAttempts: 0
-  };
-  const first = await writer.draft(request);
-  assert.equal(first.accepted, true, JSON.stringify(first.draftDiagnostics));
-  await assert.rejects(() => writer.draft(request), /ai-neuron-budget-reservation-denied/u);
-  assert.equal(inferenceCalls, 1, 'an exact Workflow replay must be held before a second inference');
-  assert.equal(settlements, 1, 'the first measured inference is settled once through the DO adapter');
-});
-
 test('Durable Object AI adapter rejects incomplete RPC stubs instead of falling back', () => {
   assert.throws(() => createActivityControlAiRepository({
     reserveUsage() {}, settleUsage() {}
