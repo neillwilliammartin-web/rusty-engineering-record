@@ -1,3 +1,13 @@
+## 2026-12-31T23:56:00Z UTC — add stale-lease inspection regression coverage
+
+- Added offline SQLite tests for the new Activity-Control stale-run inspection methods. The tests prove no-active and unexpired leases are not released; an expired lease is released only after a clean inspection; and release is refused while a running job, pending AI reservation, or prepared public action remains.
+- The new tests exercise the public Durable Object wrapper delegates, with in-memory SQLite only. They do not create synthetic production heartbeats or call live services.
+- Source implementation remains conservative: a bounded overflow or unresolved work holds the lease. No changes to production budget grant verifier or public-action authority.
+- Test patch commit: 2e54f28cba4f06369add577ce6dd6b7c88a0e24d. Exact-head CI pending; no claim of test success until workflow results are checked.
+- No live D1, Worker, AI inference, namespace, deployment or Moltbook activity.
+
+---
+
 ## 2026-12-31T23:51:00Z UTC — implement SQLite community reservation repository primitives
 
 - Re-read the exact D1 repository contract in `src/research/d1-community-action-budget.js`, domain validation in `src/domain/community-action-budget.js`, reservation schema migration 0002, DO state machine and wrapper, and community executor at exact PR head e7398e175fb4c381c4e81e159c2f38fa82e02159.
