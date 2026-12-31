@@ -18,6 +18,35 @@
 
 Rusty is the only person with access, but the Cloudflare D1 allowance is account-wide, not per-person. The estimate must not add a fictitious allowance for other users. It must continue to include all measured D1 databases in this account, because all of them consume the same account-wide quota. No other-database counter may be silently set to zero.
 
+## Historical and retired cost evidence — 2026-12-31T10:09:27Z
+
+### Existing exact query-cost contract
+
+- The existing contract covers 128 fixed query IDs plus 12 generated reservation-insert variants (140 catalogue entries).
+- Each admitted query reserves explicit worst-case rows read and written before provider preparation. There is no generic fallback for an unknown query.
+- Query bounds include index and trigger writes, not only logical table-row changes. Missing or exceeded provider metadata fails closed.
+- The complete maximum heartbeat path is documented as 175,200 rows read and 18,440 rows written: preflight 200/12, initialization 150,000/7,000, one work unit 15,000/800, finalization 9,900/10,623 and settlement 100/5. The overall heartbeat cap remains 200,000/18,440.
+- The current per-work-unit ceiling is 15,000 reads / 800 writes. The initialization, finalization and settlement ceilings remain separately bounded.
+- These are conservative source-derived admission maxima, not observed average costs. They must not be reduced merely because a particular historical run used fewer rows.
+
+### Historical production readings
+
+- 2026-12-29 account-level D1 Insights reported 6,389,923 rows read and 1,917 rows written for the day.
+- Four consecutive 30-minute windows on 2026-12-29 recorded 1,549,324; 1,610,648; 1,527,643; and 1,523,572 rows read. These were associated in time with the retired broad action-owner recovery query, whose sampled query-level estimate was 12,018,040 rows across 32 executions. The query-level estimate is sampled and is not the billing total.
+- On 2026-12-30, after the query/index correction, the first substantive post-release readings were 43,319 rows read in 00:45–01:00 and 51,347 rows read in the in-progress 01:15–01:20 window. The 51,347-row five-minute window is the current read baseline; writes used 18,676 rows over 00:00–19:51.
+- The 2026-12-30 23:38:44 account-wide snapshot reported 3,652,747 reads and 21,437 writes, with one database showing usage. The existing 30-minute conservative tail calculation doubled the larger of historical baseline and current-day rate, adding 616,164 reads and 942 writes. This was an estimate, not provider-certified completeness.
+- No comparable retired-version D1 daily series was found in the reviewed evidence. Retired peak figures are retained as historical risk evidence, not fabricated into a current-version per-action average.
+
+### Mandatory no-underestimation policy
+
+1. Keep the exact per-query worst-case contract as the atomic source of truth. Unknown query IDs, missing bounds, missing row metadata, or observed usage above a declared bound remain hard failures before further work is admitted.
+2. Build each planned job/action estimate by summing every query bound on its reachable execution path, multiplied by the maximum permitted repeat count. Include initialization, discovery, claim/checkpoint, work, retries, recovery, finalization, settlement and index/trigger effects. Do not use average observed cost as the reservation.
+3. Where a complete path cannot be enumerated or its maximum repeat count is not proven, reserve the full existing work-unit/heartbeat ceiling or hold that work. Never infer a cheaper cost from incomplete history.
+4. Use historical live readings to calibrate the account-wide unobserved tail and detect regressions. Use retired high-cost readings as stress/risk evidence only where the old query path is proven absent; do not let a retired average replace the current source-derived maximum.
+5. Keep actual measured usage, estimated unobserved usage, pending/unknown reservations and planned future work separate in evidence. Admission uses the conservative combined total.
+6. If evidence cannot bound account-wide usage during the stale interval, or the snapshot exceeds an explicitly tested maximum fallback age, hold D1-dependent work. Do not create an allowance by assuming other databases are idle.
+7. Preserve the 25% Free-plan reserve and all current per-query, per-step, per-heartbeat, daily and public-action limits. A safe defer must retain resumable job/checkpoint state and must not mark unfinished work complete.
+
 ## Required design
 
 1. Read the newest persisted snapshot without discarding it solely because it is older than the normal freshness window.
