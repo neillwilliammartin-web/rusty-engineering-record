@@ -1477,15 +1477,17 @@ export class RustyActivityControlStateMachine {
 
   inspectStaleRun(at) {
     this._assertNotificationStateDay();
-    const timestamp = isoTime(at, 'stale-run-inspection-at');
+    const timestamp = at;
+    const timestampMs = isoTime(timestamp, 'stale-run-inspection-at');
     const state = this._getNotificationState('heartbeat_state', 'singleton');
     if (!state?.activeRun) return { status: 'no-active-run', inspectedAt: timestamp };
-    const runStartedAt = isoTime(state.activeRun.startedAt, 'active-run-started-at');
+    const runStartedAt = state.activeRun.startedAt;
+    const runStartedMs = isoTime(runStartedAt, 'active-run-started-at');
     const leaseExpiresAt = isoTime(state.activeRun.leaseExpiresAt, 'active-run-lease-expires-at');
-    if (leaseExpiresAt > timestamp) {
+    if (leaseExpiresAt > timestampMs) {
       return {
         status: 'running', runId: state.activeRun.runId,
-        leaseExpiresAt, inspectedAt: timestamp
+        leaseExpiresAt: state.activeRun.leaseExpiresAt, inspectedAt: timestamp
       };
     }
 
@@ -1513,7 +1515,7 @@ export class RustyActivityControlStateMachine {
       "AND json_extract(job.payload_json,'$.idempotencyKey')=substr(" +
       "reservation.idempotency_key,1,instr(reservation.idempotency_key,':community:')-1) " +
       "ORDER BY reservation.created_at ASC,reservation.idempotency_key ASC");
-    const runStartedMs = Date.parse(runStartedAt);
+    // Keep the ISO string for SQL comparisons and the parsed value for JS fences.
     const relevantToRun = item =>
       Date.parse(item.created_at) >= runStartedMs ||
       Date.parse(item.updated_at) >= runStartedMs ||
@@ -1631,7 +1633,8 @@ export class RustyActivityControlStateMachine {
   releaseStaleLeaseAfterInspection(runId, at) {
     this._assertNotificationStateDay();
     const id = requiredString(runId, 'stale-heartbeat-run-id', 200);
-    const timestamp = isoTime(at, 'stale-heartbeat-release-at');
+    const timestamp = at;
+    isoTime(timestamp, 'stale-heartbeat-release-at');
     const inspection = this.inspectStaleRun(timestamp);
     if (inspection.status !== 'stale' || inspection.runId !== id) {
       return { released: false, reason: 'stale-run-not-found', inspection };
