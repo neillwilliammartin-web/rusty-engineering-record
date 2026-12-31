@@ -1,3 +1,12 @@
+## 2026-12-31T22:47:01.587Z UTC — SQLite notification pacing now matches the exact D1 error text
+
+- Restored `nextDraftAt must follow lastDraftAt` in the SQLite state machine after re-reading D1's implementation.
+- Updated both newer SQLite tests to assert the exact D1 message. The stale lease `retryAt` fix remains in place, and the due-selector regression covers both queued and deferred jobs with saved intents.
+- **Validation:** new exact-head CI pending. Previous fast-feedback result was 2,993 passed / 1 failed due to this remaining message mismatch. Do not claim green until the new run completes.
+- No live D1, AI, Moltbook or production activity.
+
+---
+
 ## 2026-12-31T22:46:42.909Z UTC — correct pacing error contract against the actual D1 implementation
 
 - Re-read the exact D1 `setNotificationDraftPacing` implementation. Its established validation error is `nextDraftAt must follow lastDraftAt`, not the custom identifier used by two newer SQLite tests.
