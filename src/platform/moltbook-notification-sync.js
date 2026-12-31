@@ -2267,6 +2267,7 @@ async function draftNotificationReplyWorkUnit({
   let draft;
   try {
     draft = await draftReply({
+      reservationScopeId: jobId,
       notification: structuredClone(notification),
       currentPostId,
       untrustedCommentText: typeof notification.content === 'string' && notification.content.trim()
