@@ -1,6 +1,6 @@
 name: Rusty controlled production release
 # A release PR merged by the authorised repository owner is the single approval action.
-# Only code-affecting pushes to the dedicated release branch can start this workflow.
+# Runtime source changes and reserve-verifier changes both rerun the controlled release against the exact merged candidate.
 # The workflow independently verifies the exact merged PR and owner identity before deployment.
 # Engineering validation is offline-only; no isolated Cloudflare Worker is deployed.
 # Production release requires exact-source CI, first-pass writing regression, non-D1 Free resource checks and the offline CPU profile.
@@ -13,8 +13,6 @@ on:
       - "src/**"
       - "staging/**"
       - "scripts/**"
-      - "!scripts/verify-rusty-d1-free-reserve.mjs"
-      - "!scripts/verify-rusty-cloudflare-free-reserve.mjs"
       - "!scripts/verify-rusty-release-approval.mjs"
       - "wrangler*.jsonc"
       - "package.json"
