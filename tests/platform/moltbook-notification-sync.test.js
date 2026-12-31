@@ -201,6 +201,7 @@ test('one saved public-comment reply work unit reserves its attempt, queues once
   assert.equal(repository.jobs.size, 1);
   const job = [...repository.jobs.values()][0];
   assert.equal(job.state, 'queued');
+  assert.equal(job.priority, 1, 'time-sensitive notification replies outrank ordinary discussion jobs');
   assert.equal(job.payload.text, 'The useful answer is to check the actual evidence before deciding.');
   assert.equal(repository.notifications.get(notificationId).replyJobId, job.id);
 
@@ -1916,6 +1917,7 @@ test('a held notification reply with a verified saved draft stays with public-ac
   assert.equal(draftCalls, 0, 'a valid saved draft is not regenerated');
   assert.equal(repository.jobs.get(jobId).state, 'held');
   assert.equal(repository.jobs.get(jobId).reason, 'public-action-d1-budget-held');
+  assert.equal(repository.jobs.get(jobId).priority, 1, 'existing valid drafts are promoted once for urgent public-action recovery');
   assert.equal(repository.jobs.get(jobId).payload.text, replyText);
   assert.equal(repository.notifications.get(notificationId).replyJobId, jobId);
 });
