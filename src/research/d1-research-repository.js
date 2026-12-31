@@ -1435,8 +1435,6 @@ export function createD1ResearchRepository(db, {
             const saved = await release('complete', state);
             return { status: saved ? 'complete' : 'busy', conversation };
           }
-          const saved = await release('complete', state);
-          return { status: saved ? 'complete' : 'busy', conversation };
         }
 
         if (cursor.status !== 'scanning') {
