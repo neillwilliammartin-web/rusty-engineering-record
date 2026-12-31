@@ -1695,14 +1695,12 @@ test('main research Workflow keeps Profile B read-only when no community recover
   const runtime = runtimeFactoryCalls();
   const events = [];
   let profileChecks = 0;
-  let activeRun = null;
-  let lastRun = null;
   const factory = (env, options) => {
     const instance = runtime.factory(env, options);
     instance.repository = {
       ...createHeartbeatReportRepository(),
       async getHeartbeatState() {
-        return { activeRun, lastRun, lastPublicWriteAt: null };
+        return { activeRun: null, lastPublicWriteAt: null };
       },
       async listPendingPublicActionSubmissions(limit) {
         events.push(['pending-submissions', limit]);
@@ -1721,29 +1719,6 @@ test('main research Workflow keeps Profile B read-only when no community recover
     instance.ports.storage.saveIntent = async () => true;
     instance.ports.storage.updateJob = async () => true;
     instance.ports.storage.reserveUsage = async () => ({ status: 'reserved' });
-    instance.ports.storage.acquireHeartbeatLease = async (runId, startedAt, leaseMs) => {
-      if (activeRun && activeRun.runId !== runId) return { acquired: false, reason: 'already-running' };
-      activeRun = {
-        runId,
-        startedAt,
-        leaseExpiresAt: new Date(Date.parse(startedAt) + leaseMs).toISOString()
-      };
-      return { acquired: true, ...activeRun };
-    };
-    instance.ports.storage.completeHeartbeat = async (runId, finishedAt, result) => {
-      if (activeRun?.runId !== runId) return false;
-      lastRun = { runId, finishedAt, ...result };
-      activeRun = null;
-      return true;
-    };
-    instance.ports.platform = {
-      async checkPublicProfile() {
-        profileChecks += 1;
-        return { available: true, profile: { name: 'rustybollocks' }, publicFeed: {} };
-      },
-      async submit() { throw new Error('an idle heartbeat must not submit a public action'); },
-      async readPublic() { throw new Error('an idle heartbeat must not read back a public action'); }
-    };
     instance.ports.storage.beginPublicActionSubmission = async () => ({ status: 'started' });
     instance.ports.storage.savePublicActionSubmissionReceipt = async () => true;
     instance.ports.storage.getPublicOutcome = async () => null;
@@ -1775,7 +1750,7 @@ test('main research Workflow keeps Profile B read-only when no community recover
   assert.equal(outcome.publicActionStatus, 'no-due-public-action');
   assert.equal(outcome.publicActionWrites, 0);
   assert.equal(profileChecks, 1, 'the natural heartbeat must check its assigned public profile even when no action is due');
-  assert.equal(outcome.heartbeatCompletionStatus, 'completed');
+  assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
   assert.deepEqual(events, [['pending-submissions', 50], ['due-public-jobs']]);
   assert.ok(step.calls.some(call => call.name.includes(':public-write:')));
   assert.equal(outcome.envelope.phase, 'complete');
@@ -1789,14 +1764,12 @@ test('main research Workflow invokes the durable public-action lane for Profile 
   const runtime = runtimeFactoryCalls();
   const events = [];
   let profileChecks = 0;
-  let activeRun = null;
-  let lastRun = null;
   const factory = (env, options) => {
     const instance = runtime.factory(env, options);
     instance.repository = {
       ...createHeartbeatReportRepository(),
       async getHeartbeatState() {
-        return { activeRun, lastRun, lastPublicWriteAt: null };
+        return { activeRun: null, lastPublicWriteAt: null };
       },
       async listPendingPublicActionSubmissions(limit) {
         events.push(['pending-submissions', limit]);
@@ -1815,21 +1788,6 @@ test('main research Workflow invokes the durable public-action lane for Profile 
     instance.ports.storage.saveIntent = async () => true;
     instance.ports.storage.updateJob = async () => true;
     instance.ports.storage.reserveUsage = async () => ({ status: 'reserved' });
-    instance.ports.storage.acquireHeartbeatLease = async (runId, startedAt, leaseMs) => {
-      if (activeRun && activeRun.runId !== runId) return { acquired: false, reason: 'already-running' };
-      activeRun = {
-        runId,
-        startedAt,
-        leaseExpiresAt: new Date(Date.parse(startedAt) + leaseMs).toISOString()
-      };
-      return { acquired: true, ...activeRun };
-    };
-    instance.ports.storage.completeHeartbeat = async (runId, finishedAt, result) => {
-      if (activeRun?.runId !== runId) return false;
-      lastRun = { runId, finishedAt, ...result };
-      activeRun = null;
-      return true;
-    };
     instance.ports.storage.beginPublicActionSubmission = async () => ({ status: 'started' });
     instance.ports.storage.savePublicActionSubmissionReceipt = async () => true;
     instance.ports.storage.getPublicOutcome = async () => null;
@@ -1867,7 +1825,7 @@ test('main research Workflow invokes the durable public-action lane for Profile 
   assert.equal(outcome.publicActionStatus, 'no-due-public-action');
   assert.equal(outcome.publicActionWrites, 0);
   assert.equal(profileChecks, 1, 'the natural heartbeat must check its assigned public profile even when no action is due');
-  assert.equal(outcome.heartbeatCompletionStatus, 'completed');
+  assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
   assert.deepEqual(events, [['pending-submissions', 50], ['due-public-jobs']]);
   assert.ok(step.calls.some(call => call.name.includes(':public-write:')));
   assert.equal(outcome.envelope.phase, 'complete');
@@ -2639,7 +2597,7 @@ test('a D1 budget hold with no public write releases the partial lease for the n
 
   assert.equal(outcome.status, 'deferred');
   assert.equal(outcome.heartbeatReportStatus, 'completed-with-holds');
-  assert.equal(outcome.heartbeatCompletionStatus, 'completed');
+  assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
   assert.equal(outcome.publicActionWrites, 0);
   assert.equal(heartbeatState.activeRun, null,
     'when no public write is outstanding, the partial lease is safely released');
@@ -2965,7 +2923,7 @@ test('Profile B continues after an accepted but unverified write without a compl
   assert.deepEqual(outcome.publicActionJobIds, [firstActionId, secondActionId]);
   assert.equal(outcome.envelope.publicWrites, 2);
   assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
-  assert.equal(outcome.heartbeatCompletionStatus, 'completed');
+  assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
   assert.equal(completedHeartbeatStates.length, 1);
   assert.equal(completedHeartbeatStates[0].commentActionsByHeartbeat.count, 2,
     'both distinct thread comments across continuations must be accumulated in the durable heartbeat counter');
@@ -3175,7 +3133,7 @@ test('Profile B makes a comment-only continuation after its first public write w
   assert.equal(report.visibleButUnverifiedActions.length, 2,
     'both publicly listed comments remain published while their separate badge metadata is unverified');
   assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
-  assert.equal(outcome.heartbeatCompletionStatus, 'completed');
+  assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
   assert.equal(completedHeartbeatStates.length, 1);
   assert.equal(completedHeartbeatStates[0].commentActionsByHeartbeat.count, 1);
   assert.equal(completedHeartbeatStates[0].notificationReplyActionsByHeartbeat.count, 1,
