@@ -1519,6 +1519,54 @@ test('SQLite pending notification storage is idempotent, ordered and bounded', (
   assert.throws(() => control.listPendingNotifications(501), /invalid-pending-notification-limit/u);
 });
 
+
+test('SQLite notification reply lifecycle requires a saved reply job and keeps terminal states exclusive', () => {
+  const { control } = machine();
+  seed(control, []);
+  const receivedAt = '2026-12-31T14:00:00.000Z';
+  const at = '2026-12-31T14:05:00.000Z';
+  const notification = {
+    id: 'notification-lifecycle', receivedAt, postId: 'post-1',
+    commentId: 'comment-1', source: 'moltbook-post-comment',
+    eventType: 'comment_reply', authorName: 'Ada',
+    content: 'Please reply to this comment.', parentCommentId: null
+  };
+  control.saveNotification(notification);
+  assert.throws(() => control.linkNotificationReplyJob(notification.id, 'reply-job-1'),
+    /notification reply job must be saved before linking/u);
+  const job = {
+    id: 'reply-job-1', idempotencyKey: 'notification-reply:notification-lifecycle',
+    kind: 'notification-reply', state: 'queued', priority: 2,
+    createdAt: at, payload: { notificationId: notification.id }
+  };
+  assert.equal(control.saveJob(job).id, job.id);
+  assert.deepEqual(control.saveJob(job), control.getJob(job.id));
+  assert.equal(control.linkNotificationReplyJob(notification.id, job.id).replyJobId, job.id);
+  assert.equal(control.listPendingNotificationsWithJobs()[0].linkedReplyJob.id, job.id);
+  assert.equal(control.acknowledgeNotification(notification.id, job.id, at).acknowledgedAt, at);
+  assert.equal(control.acknowledgeNotification(notification.id, job.id, at).acknowledgedAt, at,
+    'same reply acknowledgement is idempotent');
+  assert.throws(() => control.acknowledgeNotification(notification.id, 'different-job', at),
+    /notification reply job must be saved before acknowledgement/u);
+  assert.deepEqual(control.listPendingNotifications(), []);
+
+  const noReply = { ...notification, id: 'notification-retire', commentId: 'comment-2' };
+  control.saveNotification(noReply);
+  const retired = control.retireNotification(noReply.id, at, 'no-reply-needed-question', 'question');
+  assert.equal(retired.state, 'retired');
+  assert.equal(retired.category, 'question');
+  assert.deepEqual(control.retireNotification(noReply.id, at), retired);
+  assert.throws(() => control.linkNotificationReplyJob(noReply.id, job.id),
+    /terminal-notification-cannot-be-linked-to-reply/u);
+
+  const expired = { ...notification, id: 'notification-expire', commentId: 'comment-3' };
+  control.saveNotification(expired);
+  assert.equal(control.expireNotification(expired.id, at).state, 'expired');
+  assert.equal(control.expireNotification(expired.id, at).expiredAt, at);
+  assert.throws(() => control.acknowledgeNotification(expired.id, job.id, at),
+    /terminal-notification-cannot-be-acknowledged-by-reply/u);
+});
+
 test('daily GET-only recovery resolves the exact UTC Durable Object and never submits a POST', async () => {
   const { control } = machine();
   const action = {
