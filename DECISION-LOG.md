@@ -1,3 +1,10 @@
+## 2026-12-31T22:38:00Z UTC — keep one Workflow per heartbeat pending worst-case comparison
+
+- The full 48-slot offline replay measures the existing one-Workflow-per-heartbeat model at 28 maximum steps in one heartbeat and 1,068 daily steps including one extra per-slot overhead, while completing 50 comments/replies and five posts. This is well below the 44-step heartbeat and 2,250-step daily working ceilings for the tested scenario.
+- The proposed three-shard model estimates 2,172 steps/day and adds event waits, handoff, deduplication and rollover complexity. There is no evidence yet that sharding is required for the measured workload; the current production source still uses one Workflow per natural heartbeat.
+- Decision: do not implement the three-shard coordinator solely on the current capacity estimate. Extend the offline simulator to cover thread/community reservations, full protected discovery/notification lanes, bounded retries/failures, event duplication/reordering and UTC rollover, then compare one-per-heartbeat against three-shard using the same full workload and account-wide 2,250-step working ceiling. Keep the existing source architecture unchanged until that comparison passes.
+- This is an offline architecture decision only. No production Workflow, Cron, Worker, D1, DO binding, live AI inference or public action changed.
+
 ## 2026-12-31T22:36:00Z UTC — writer and verification runner both pass through the D1-free AI adapter
 
 - Exact PR head `9aa1588179f1aefcad1cc1a20ed18db6abca6f83` completed all five required offline checks successfully after extending the isolated SQLite adapter integration to exercise both the accounted writing service and the accounted verification runner.
