@@ -1129,6 +1129,11 @@ async function runResearchWorkflowWork({
 
   workflowEnvelope = outcome.envelope;
 
+  let continuationAttemptStatus = null;
+  let continuationAttemptJobId = null;
+  let continuationAttemptJobKind = null;
+  let continuationAttemptPublicWrites = 0;
+
   // Keep the first public-action slot recovery-first. Its same-heartbeat
   // continuation may publish one independent comment/reply; when that first
   // slot was GET-only recovery, allow one further comment-only pass so recovery
@@ -1395,6 +1400,10 @@ async function runResearchWorkflowWork({
           });
           workflowEnvelope = additionalReadbackOutcome.envelope;
         }
+        continuationAttemptStatus = additionalOutcome?.status ?? null;
+        continuationAttemptJobId = additionalOutcome?.job?.id ?? null;
+        continuationAttemptJobKind = additionalOutcome?.job?.kind ?? null;
+        continuationAttemptPublicWrites = Number(additionalOutcome?.publicWrites ?? 0);
 
         publicActionRecoveryEvidenceCarry = [
           ...publicActionRecoveryEvidenceCarry,
@@ -1548,6 +1557,10 @@ async function runResearchWorkflowWork({
         completedPublicActionContinuationEligible,
         readbackRecoveryContinuationEligible,
         canContinueAfterPublicAction,
+        continuationAttemptStatus,
+        continuationAttemptJobId,
+        continuationAttemptJobKind,
+        continuationAttemptPublicWrites,
         stepCountAfterResearch: workflowEnvelope.stepCount,
         publicWritesAfterInitialAction: workflowEnvelope.publicWrites
       })
