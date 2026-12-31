@@ -190,6 +190,7 @@ function communityCommentReadbackEvidence(readback) {
   }
   return {
     available: readback.available === true,
+    authoritative: readback.authoritative === true,
     visible: readback.visible === true,
     threadListed: readback.threadListed === true,
     ...(typeof readback.profileListed === 'boolean' ? { profileListed: readback.profileListed } : {}),
