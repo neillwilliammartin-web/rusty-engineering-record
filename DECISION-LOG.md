@@ -1,3 +1,12 @@
+## 2027-01-01T00:11:00Z UTC — implement D1-derived community reservation ownership in stale inspection
+
+- Updated the SQLite stale-run inspector to read a bounded community reservation candidate window, derive each owner job from the reservation idempotency-key prefix before `:community:`, and join the persisted job idempotency key. The caller-supplied SQLite `job_id` field is ignored for this recovery decision.
+- Relevant reservation owners are added to the bounded latest-intent query, so an older action intent owned by a current-run reservation is not missed. Pending reservations and orphaned/non-terminal owners block lease release; terminal uncertain reservations remain charged but do not pin the lease. Overflow at 2,001 candidates holds.
+- Added a partial pending-reservation index for the bounded status/created-time scan. Thread manifests remain disabled until exact reservation-to-claim integration.
+- Source commit: 013676b3e430c77ae2f08342efa4cf7e06d8da0a. Offline source only; regression coverage is next. No live D1, Worker, AI, Moltbook activity, resource creation or deployment.
+
+---
+
 ## 2027-01-01T00:10:00Z UTC — pending community reservations must count at action claim
 
 - Re-read the current `claimAction` transaction, `getSharedCommentReplyBudgetSnapshot`, community reservation state methods, `getDayStatus`, and the shared-cap regressions at exact head 97ff6f3f68741ae771c2c836936d06e6e7116eeb.
