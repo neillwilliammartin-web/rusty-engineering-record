@@ -937,6 +937,52 @@ export class RustyActivityControlStateMachine {
   }
 
 
+
+  getNotificationDraftPacing() {
+    this._assertNotificationStateDay();
+    return this._getNotificationState('notification_draft_pacing', 'singleton');
+  }
+
+  setNotificationDraftPacing(value) {
+    this._assertNotificationStateDay();
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error('notification-draft-pacing-required');
+    }
+    const lastDraftAt = value.lastDraftAt;
+    const nextDraftAt = value.nextDraftAt;
+    const lastMs = isoTime(lastDraftAt, 'notification-last-draft-at');
+    const nextMs = isoTime(nextDraftAt, 'notification-next-draft-at');
+    if (nextMs <= lastMs) throw new Error('notification-next-draft-must-follow-last-draft');
+    return this.storage.transactionSync(() => {
+      const existing = this._getNotificationState('notification_draft_pacing', 'singleton');
+      if (existing && Date.parse(existing.lastDraftAt) >= lastMs) {
+        return { ...structuredClone(existing), reserved: false };
+      }
+      const updatedAt = new Date().toISOString();
+      const stored = { lastDraftAt, nextDraftAt, updatedAt };
+      this._putNotificationState('notification_draft_pacing', 'singleton', stored, {
+        state: 'active', createdAt: existing?.updatedAt ?? updatedAt, updatedAt
+      });
+      return { ...structuredClone(stored), reserved: true };
+    });
+  }
+
+  releaseNotificationDraftPacing(value) {
+    this._assertNotificationStateDay();
+    const lastDraftAt = isoTime(
+      typeof value === 'string' ? value : value?.lastDraftAt,
+      'notification-last-draft-at'
+    );
+    return this.storage.transactionSync(() => {
+      const existing = this._getNotificationState('notification_draft_pacing', 'singleton');
+      if (!existing || existing.lastDraftAt !== new Date(lastDraftAt).toISOString()) return false;
+      this.sql.exec(
+        "DELETE FROM rusty_activity_notification_records WHERE record_type='notification_draft_pacing' AND record_id='singleton'"
+      );
+      return true;
+    });
+  }
+
   saveJob(job) {
     this._assertNotificationStateDay();
     if (!job || typeof job !== 'object' || Array.isArray(job)) throw new Error('invalid-job');
