@@ -84,3 +84,24 @@ This change is about D1 rows read/written. Workers AI reservations and protected
 ## Validation / release
 
 Tests cover startup and public-action path sums, phase classification, full-reservation refusal, and finalization/settlement arithmetic. Final code/test head `3a4bbcc6b616da9a6f9e9b4bbb2c2a1df24756d0` passed Source CI run `52949597912` (2,865/2,865 full offline tests, 199/199 targeted regressions, 11/11 release fixtures, reproducible build and isolated runtime checks), offline CPU profile `52949597894`, first-pass writing `52949597844`, and fast PR feedback `52949597799`. PR #1675 remains draft and no production deployment occurred. No production operation or deployment occurred. £0 / Cloudflare Free / Gemma 4 26B / Cron / public caps / 25% reserve remain unchanged; Barry Onions untouched.
+
+
+## 2026-12-31T10:40:40Z UTC — final bounded stale-recovery cost envelope
+
+The initial path sums are tightened to match the final recovery implementation:
+
+- Startup: 12,140 reads / 176 writes. The write upper bound allows up to three runtime-record writes per each of five daily slots plus one held-post recovery job update (16 × 11 rows written).
+- Stale recovery: 42,099 reads / 6,542 writes. The read sum includes up to two pre-publication post intent/outcome lookup pairs. The write sum includes 6,000 community reconciliation writes, two action-reconciliation envelopes (four runtime-record replacements, one event insert, one research-record save and one community settlement per action), two pre-publication job updates, and at most 100 usage settlements × 4 writes.
+- Recovery limits: max 2 public action readbacks, max 2 pre-publication post cleanups, and max 100 total usage settlements per pass. If more work remains, it stays pending and the stale lease remains held; the next natural heartbeat resumes the next batch. No competing heartbeat or public write is started.
+
+The 150,000-read / 7,400-write public-action preparation ceiling still covers the conservative path sums (13,479 read rows and 858 write rows of headroom). Startup remains 25,000 / 400. Ordinary research/notification remains 15,000 / 800. Finalization and settlement remain 9,900 / 10,623 and 100 / 5. The maximum documented sequence remains 185,200 reads / 18,440 writes, within the 200,000 / 18,440 heartbeat cap.
+
+## Final exact-head validation — 2026-12-31T10:40:40Z
+
+Candidate code/test head `3a4bbcc6b616da9a6f9e9b4bbb2c2a1df24756d0` passed:
+- Source CI `52949597912`: 2,865/2,865 offline tests, exact-SHA proof, reproducible production build/archive, dry-run artifact upload and isolated build/runtime checks.
+- Fast feedback `52949597799`: 2,721/2,721 selected tests across 142 files and actionlint.
+- Offline CPU profile `52949597894`.
+- First-pass writing regression `52949597844`.
+
+PR #1675 remains draft and unmerged. No production deployment or runtime operation occurred.
