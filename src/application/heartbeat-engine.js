@@ -2605,8 +2605,11 @@ export async function runHeartbeat(input, ports) {
           if (isD1DailyResourceLimitError(error)) throw error;
         }
       }
+      // A job deferred by profile pacing is due at the next natural :15/:45
+      // wake, exactly 30 minutes later. Keep that boundary eligible; expire it
+      // only after its final scheduled opportunity has passed.
       const jobExpired = Number.isFinite(createdAtMs) && Number.isFinite(currentNowMs) &&
-        currentNowMs - createdAtMs >= COMMENT_JOB_IMMEDIATE_WINDOW_MS;
+        currentNowMs - createdAtMs > COMMENT_JOB_IMMEDIATE_WINDOW_MS;
       const sourceExpired = candidate.kind === 'thread-participation' &&
         Number.isFinite(sourceCreatedAtMs) && Number.isFinite(currentNowMs) &&
         sourceCreatedAtMs <= currentNowMs &&
