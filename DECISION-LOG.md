@@ -2994,3 +2994,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - This is a confirmed unsafe interaction between a variable per-wake page size and a post-ID scan cursor. It is not proof that simply advancing the inbox cursor is safe: unprocessed posts must never be skipped.
 - Decision: do not patch by guessing or relax page-completion checks. First add a focused offline regression that seeds a saved scan cursor beyond a five-item returned prefix, then verifies the synchroniser safely resumes later IDs without re-reading/dropping earlier work. The fix must retain durable proof of processed page IDs or request a page that includes the saved cursor; it must preserve page/post cursor atomicity, one bounded read lane, 50/day and 3-per-heartbeat caps, profile ownership, 21-second spacing, and acknowledgement only after verified replies.
 - Current candidate remains draft and unmerged. No production Worker, D1, KV, Durable Object, Cron, live AI, public Moltbook action, binding, budget or secret was touched.
+
+## 2026-12-31T19:38:00Z UTC — notification diagnostics source field corrected (pre-fix)
+
+- Re-read the current test fixture and `buildHeartbeatFinishResult` in `src/application/heartbeat-engine.js`.
+- The engine exposes the actual notification synchroniser result as `outcome.notificationSync`. The replay fixture was recording `outcome.notificationSyncSummary`, a field that is not returned, so the new per-slot detail remained null even though the engine had the evidence.
+- Decision: correct only the offline fixture to capture `outcome.notificationSync` under its diagnostic label. Do not change the production return shape or notification logic. Re-run the exact full-workload test and inspect the first page hold reason before any runtime fix.
+- No production or live service, public activity, AI request, D1/KV/DO, Cron, binding, budget or secret was touched.
