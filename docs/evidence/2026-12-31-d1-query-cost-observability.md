@@ -149,3 +149,18 @@ A follow-up source-path review found that the old generic work-unit allowance di
 The broad due-selection query-family sum is 136,521 reads; stale recovery is 42,095 reads / 6,062 writes. The documented maximum sequence is 185,200 reads / 18,440 writes. Full 200,000 / 18,440 reservation is required before D1-dependent work begins. The separate per-query instrumentation records actuals for future calibration but never lowers static bounds automatically.
 
 Candidate tests have been added but have not yet run. No production operation or deployment occurred.
+
+
+## 2026-12-31T10:40:40Z UTC — superseding exact-head validation and recovery-bound correction
+
+The earlier exact-head validation at `5ee02ed263b3815c80b2b73271eacbe8e2695589` predates the later stale-recovery source change. The final code/test head for this checkpoint is `3a4bbcc6b616da9a6f9e9b4bbb2c2a1df24756d0`.
+
+The final source now caps pre-publication post cleanup at 2 per pass and total usage-reservation settlements at 100 per pass. If more work remains, it stays pending and the stale lease remains held for the next natural heartbeat. Regression tests verify 101 orphan AI reservations are settled 100 then 1, and three pre-publication posts are abandoned two then one, without public writes. Startup write path is 176; stale recovery path is 42,099 reads / 6,542 writes.
+
+Exact-head validation on `3a4bbcc6b616da9a6f9e9b4bbb2c2a1df24756d0`:
+- Source CI `52949597912`: success; full offline suite 2,865/2,865; targeted research/editorial regressions and release-approval fixtures passed; exact-SHA offline proof passed; production build was byte-for-byte reproducible; exact artifact dry-run upload and isolated build/runtime checks passed.
+- Fast PR feedback `52949597799`: success; 2,721/2,721 selected tests across 142 files; actionlint passed.
+- Offline CPU profile `52949597894`: success; offline-only, no live credentials.
+- First-pass writing regression `52949597844`: success.
+
+PR #1675 remains draft, open and unmerged. No Worker deployment, production D1/KV operation, migration, manual/synthetic heartbeat, Workflow dispatch or public Moltbook action occurred. This section supersedes the earlier 5ee validation as the current exact code/test head.
