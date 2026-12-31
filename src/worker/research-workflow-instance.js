@@ -1928,7 +1928,8 @@ async function runWorkflowHeartbeatReportStep({
   step, envelope, env, runtimeFactory, result,
   pendingHeartbeatCompletion = null,
   heartbeatState = null,
-  researchPhaseCheckpointed = false
+  researchPhaseCheckpointed = false,
+  stepNameOverride = null
 } = {}) {
   const current = validateHeartbeatWorkflowEnvelope(envelope);
   const publicActionHistory = Array.isArray(result?.publicActionEvidenceHistory)
@@ -1937,7 +1938,9 @@ async function runWorkflowHeartbeatReportStep({
     ...current,
     phase: current.workUnit === null ? 'report' : current.phase
   });
-  const stepName = getHeartbeatWorkflowStepName(reportEnvelope);
+  const stepName = typeof stepNameOverride === 'string' && stepNameOverride.trim()
+    ? stepNameOverride.trim()
+    : getHeartbeatWorkflowStepName(reportEnvelope);
   const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
     const runtime = runtimeFactory(env, {
       workProfile: current.workProfile,
@@ -2147,8 +2150,8 @@ async function runWorkflowHeartbeatReportStep({
         workflowStepCount: reportEnvelope.stepCount + 1,
         workflowStatus: typeof result?.status === 'string' ? result.status.slice(0, 64) : 'unknown',
         workflowSummary,
-        publicWrites: Number.isFinite(Number(result?.publicActionWrites))
-          ? Math.max(0, Number(result.publicActionWrites)) : 0,
+        publicWrites: Number.isSafeInteger(result?.publicActionWrites)
+          ? Math.max(0, result.publicActionWrites) : null,
         ...(publicActionEvents.length === 1
           ? { publicActionEvent: publicActionEvents[0] }
           : publicActionEvents.length > 1 ? { publicActionEvents } : {}),
@@ -2183,8 +2186,8 @@ async function runWorkflowHeartbeatReportStep({
         workProfile: current.workProfile,
         workflowStepCount: reportEnvelope.stepCount + 1,
         workflowSummary,
-        publicWrites: Number.isFinite(Number(result?.publicActionWrites))
-          ? Math.max(0, Number(result.publicActionWrites)) : 0,
+        publicWrites: Number.isSafeInteger(result?.publicActionWrites)
+          ? Math.max(0, result.publicActionWrites) : null,
         ...(result?.publicActionEvidence ? { publicActionEvidence: result.publicActionEvidence } : {}),
         ...(Array.isArray(result?.publicActionRecoveryEvidence) && result.publicActionRecoveryEvidence.length
           ? { publicActionRecoveryEvidence: result.publicActionRecoveryEvidence } : {}),
