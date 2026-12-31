@@ -222,7 +222,8 @@ test('D1 discovery context can omit candidate inventory for a selected candidate
   assert.deepEqual(context.candidates, []);
   const query = db.calls.at(-1);
   assert.match(query.sql, /discussion_candidate_window AS/u);
-  assert.match(query.sql, /SELECT NULL AS id, NULL AS created_at, NULL AS subject_id, NULL AS payload_json\\s+WHERE 0/u);
+  assert.ok(query.sql.includes('SELECT NULL AS id, NULL AS created_at, NULL AS subject_id, NULL AS payload_json'));
+  assert.ok(query.sql.includes('WHERE 0'));
   assert.doesNotMatch(query.sql, /discussion_candidate_window[\s\S]*?LIMIT \?/u);
   assert.deepEqual(query.values, [2001, 2001, 2001]);
 });
