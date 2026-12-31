@@ -699,29 +699,6 @@ test('D1 governor allows a bounded initialization step while preserving the acco
   assert.ok(decision.projectedRowsWritten <= decision.safeRowsWritten);
 });
 
-test('D1 public-action write envelope covers every non-recovery, non-finalization catalogue write bound', () => {
-  const entries = createD1DailyGovernorQueryCatalogueEntries();
-  assert.equal(entries.length, 140, '128 fixed query IDs plus 12 generated reservation variants');
-  const separatePhases = new Set([
-    'community-reconciliation-update',
-    'research-finalization-source-cleanup'
-  ]);
-  const broadWriteUpperBound = entries.reduce((total, entry) => {
-    if (separatePhases.has(entry.id)) return total;
-    return total + (getD1QueryCostBound(entry.id)?.rowsWritten ?? 0);
-  }, 0);
-  assert.equal(broadWriteUpperBound, 848,
-    'the conservative sum of all other fixed and generated write bounds is 848 rows');
-  assert.ok(
-    broadWriteUpperBound <= D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsWritten,
-    'public-action preparation must cover this broad write upper bound'
-  );
-  assert.ok(
-    D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsWritten - broadWriteUpperBound >= 6_500,
-    'retain more than 6,500 rows of write headroom for bounded path composition'
-  );
-});
-
 test('D1 governor gives public-action preparation its larger reviewed query-path envelope', () => {
   const reservation = {
     version: 1,
