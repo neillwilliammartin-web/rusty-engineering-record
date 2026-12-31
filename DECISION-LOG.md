@@ -1,3 +1,17 @@
+## 2027-01-01T00:16:00Z UTC — diagnose seven offline stale-inspection and owner-fixture failures
+
+- Re-read the D1 `inspectStaleRun` / `releaseStaleLeaseAfterInspection` implementation, the Activity-Control architecture and seed contract, SQLite `inspectStaleRun` / lease release / `prepareAction`, and all seven exact failing test traces from fast PR feedback at source/test commit ff94ddbbbcbdf7f8d4a51e48754b90be9a4ec33f.
+- Findings:
+  1. One older shared-cap test still calls `reserveCommunityAction` without a persisted job/intent owner; update only its fixture to use the canonical owner helper.
+  2. SQLite `isoTime` returns milliseconds, but `inspectStaleRun` stores that number as `runStartedAt` and then calls `Date.parse(number)`, making every timestamp fence false; D1 keeps the ISO string and parses it only for comparisons. Keep both ISO and millisecond forms separately.
+  3. SQLite inspection returns numeric `inspectedAt` while D1 returns canonical ISO text; the lease-release method then passes its numeric timestamp back into `inspectStaleRun`, which requires an ISO string. Return ISO and pass the original canonical input through.
+  4. The test `manifest()` helper omits the required `dayUtc` field used by `prepareAction`; add the field derived from the manifest expiry date.
+  5. The new community-owner inspection tests seed the SQLite day as 2026-12-31 but create the active run and reservation rows on 2099-01-01. Align those offline fixtures to the same UTC day.
+- Decision: fix the two real SQLite timestamp-handling defects and correct the four test-fixture mismatches. Do not weaken the owner guard, inspection fences, overflow sentinel or release safety checks. No thread manifest enablement.
+- This is offline source/test work only. No live D1, Worker/Workflow, AI inference, namespace/binding, deployment or Moltbook activity.
+
+---
+
 ## 2027-01-01T00:33:00Z UTC — repository alias parity patch and regression
 
 - Re-read the exact D1 repository contract, Activity-Control wrapper, SQLite state machine and offline test file at PR head 94ac3266c4d66524686d2d68324da5ae48e27811 after the patch.
