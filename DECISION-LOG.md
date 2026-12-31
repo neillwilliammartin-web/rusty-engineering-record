@@ -1,3 +1,12 @@
+## 2026-12-31T20:33:35Z UTC — preserve idle profile checks when the action-step reserve is reached
+
+- The exact-head offline CPU profile passes the Profile B idle-heartbeat fixture but still reports the Profile A idle-heartbeat fixture as skipped. The main Workflow invokes the public-action preparation lane only while stepCount is at or below 38; Profile A's additional Workflow work can cross that threshold even when no public action is due, so its natural-slot profile check is skipped.
+- Decision: retain the 38-step ceiling for any public action, but invoke a lightweight profile-check-only path when the Workflow has between 39 and 48 steps. This records the assigned profile check without selecting or submitting a public action and preserves the remaining durable-step reserve for finalization. Above 48 steps, the existing fail-closed step limit remains.
+- The Profile A idle fixture must demonstrate one profile check, zero public writes and successful completion. Profile B remains comments-only. The full 48-slot replay must still prove the per-slot profile-check rule and all 55 expected public actions.
+- No live heartbeat, Moltbook action, production D1 query, Cloudflare resource, binding, secret or deployment was touched.
+
+---
+
 ## 2026-12-31T20:32:54Z UTC — isolate the extra five AI calls in the 48-slot replay
 
 - The latest fast-lane replay passes the per-heartbeat profile-check assertion but then fails at postDraft=10 where five scheduled original posts are expected. The earlier notification assertion and all 55 public-write checks pass before this point.
