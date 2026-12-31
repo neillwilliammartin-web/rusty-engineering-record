@@ -1383,7 +1383,7 @@ export class RustyActivityControlStateMachine {
       "ORDER BY reserved_at ASC,reservation_id ASC LIMIT 2001");
     const pendingPublicActions = rows(this.sql,
       "SELECT action_id,day_utc,profile,kind,target_id,status,heartbeat_id,started_at,expires_at " +
-      "FROM rusty_activity_actions WHERE status IN ('prepared','started','quarantined') " +
+      "FROM rusty_activity_actions WHERE status='started' " +
       "ORDER BY COALESCE(started_at,expires_at),action_id LIMIT 2001");
     const actionRows = rows(this.sql,
       "SELECT intent.record_id,intent.parent_id,intent.payload_json,intent.created_at," +
