@@ -1,3 +1,12 @@
+## 2026-12-31T20:35:02Z UTC — separate scheduled-post drafts from critics and repairs in the workload test
+
+- The diagnostic replay shows ten non-notification AI calls, not ten scheduled-post drafts. The prompts classify as five initial post drafts, two bounded post repairs and three independent editorial-critic calls. Notification replies remain 15. The five scheduled post jobs all complete, and the public-action count remains 55.
+- Root cause is test instrumentation: every non-notification prompt was incrementing the variable named postDraft, including GLM critic calls and repair attempts. The 20-call assertion also excluded these legitimate bounded quality checks.
+- Decision: preserve the exact AI response sequence, but track post initial drafts, repairs and critics separately. Assert exactly five initial post drafts, no more than one repair and one critic per scheduled post, 15 notification drafts, and total AI calls equal the classified sum within the 30-call offline envelope. Do not suppress or weaken editorial checks to satisfy the old counter.
+- Re-run the full 48-slot replay and exact-head CI. No production or live activity/resources changed.
+
+---
+
 ## 2026-12-31T20:33:35Z UTC — preserve idle profile checks when the action-step reserve is reached
 
 - The exact-head offline CPU profile passes the Profile B idle-heartbeat fixture but still reports the Profile A idle-heartbeat fixture as skipped. The main Workflow invokes the public-action preparation lane only while stepCount is at or below 38; Profile A's additional Workflow work can cross that threshold even when no public action is due, so its natural-slot profile check is skipped.
