@@ -845,11 +845,16 @@ test('pending community reservations consume the shared cap before another comme
   seed(control, [manifest('comment-after-community-reservation')], {
     dailyCounts: { commentReplyCommitted: 49 }
   });
-  const key = 'pending-thread:community:2026-12-31:first-attempt';
+  const owner = saveCommunityReservationOwner(control, {
+    jobId: 'pending-thread', idempotencyKey: 'pending-thread',
+    now: '2026-12-31T14:30:00.000Z'
+  });
+  const key = owner.reservationKey;
   const reserved = control.reserveCommunityAction({
     idempotencyKey: key,
-    actionType: 'thread-participation',
-    now: '2026-12-31T14:30:00.000Z'
+    actionType: owner.actionType,
+    jobId: owner.jobId,
+    now: owner.now
   });
   assert.equal(reserved.ok, true);
   assert.equal(control.getDayStatus().commentReplyCommitted, 50);
