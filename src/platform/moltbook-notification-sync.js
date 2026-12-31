@@ -1421,6 +1421,9 @@ function isConfirmedVisibleNotificationReply(notification, job, outcome, checked
       'public-thread-comments+rendered-public-post-page',
       'public-thread-comments-retry+rendered-public-post-page'
     ].includes(evidence.readbackSource) &&
+    evidence.renderedBadgeEvidence?.source === 'public-post-page-html' &&
+    evidence.renderedBadgeEvidence?.found === true &&
+    evidence.renderedBadgeEvidence?.commentId === replyId &&
     typeof replyId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(replyId) &&
     (submittedId === null || submittedId === replyId) &&
     notification?.replyJobId === job?.id &&
