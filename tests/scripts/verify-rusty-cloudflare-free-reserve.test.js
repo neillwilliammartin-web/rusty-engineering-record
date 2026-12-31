@@ -304,6 +304,7 @@ test('an unlisted missing Workflow remains a hard CPU-evidence failure', () => {
 
 test('a verified deferral cannot overlap a Workflow event or an unobserved Cron slot', () => {
   const workflowCpuStart = '2026-12-31T05:00:00.000Z';
+  const activationTimestamp = Date.parse('2026-12-31T05:15:00.000Z');
   const cpuUntil = '2026-12-31T06:00:00.000Z';
   const expectedCronSlots = new Set([
     Math.floor(Date.parse('2026-12-31T05:15:00.000Z') / 60_000),
@@ -325,14 +326,14 @@ test('a verified deferral cannot overlap a Workflow event or an unobserved Cron 
   assert.throws(() => readWorkflowStepCpu([preActivationEvent, deferredWorkflowEvent], {
     workflowCpuStart,
     cpuUntil,
-    activationTimestamp: Date.parse(workflowCpuStart),
+    activationTimestamp,
     expectedCronSlots,
     verifiedPreWorkflowDeferredInstanceIds: [deferredId]
   }), /unexpectedly contains pre-Workflow-deferred instance/u);
   assert.throws(() => readWorkflowStepCpu([preActivationEvent], {
     workflowCpuStart,
     cpuUntil,
-    activationTimestamp: Date.parse(workflowCpuStart),
+    activationTimestamp,
     expectedCronSlots,
     verifiedPreWorkflowDeferredInstanceIds: ['rusty-online-20261231061500000']
   }), /does not match an expected natural Cron slot/u);
@@ -341,6 +342,7 @@ test('a verified deferral cannot overlap a Workflow event or an unobserved Cron 
 test('when every post-activation slot is an exact deferral, CPU stays unavailable rather than passing', () => {
   const deferredId = 'rusty-online-20261231051500000';
   const workflowCpuStart = '2026-12-31T05:00:00.000Z';
+  const activationTimestamp = Date.parse('2026-12-31T05:15:00.000Z');
   const cpuUntil = '2026-12-31T05:30:00.000Z';
   const preActivationEvent = {
     workflowName: 'rusty-research-workflow',
@@ -352,7 +354,7 @@ test('when every post-activation slot is an exact deferral, CPU stays unavailabl
   const result = readWorkflowStepCpu([preActivationEvent], {
     workflowCpuStart,
     cpuUntil,
-    activationTimestamp: Date.parse(workflowCpuStart),
+    activationTimestamp,
     expectedCronSlots: new Set([Math.floor(Date.parse(workflowCpuStart) / 60_000)]),
     verifiedPreWorkflowDeferredInstanceIds: [deferredId]
   });
