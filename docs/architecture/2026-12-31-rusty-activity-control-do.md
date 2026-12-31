@@ -139,3 +139,36 @@ After that seed, the Durable Object is the authority for public-action and AI bu
 ### Release position
 
 The isolated host Worker/cross-script binding remains the only acceptable route to introduce the class without bypassing the live Worker's versioned release pipeline. This full-lane scope supersedes the prepared-only bridge as the final acceptance target. No source runtime, production config, Cloudflare resource, D1/KV data, deployment, public action or budget changed in this documentation update.
+
+
+## Source integration seams and implementation order
+
+The source trace at PR head `7946acddf812c66a764b622af7e69f217a05b4e0` identifies these concrete seams. This is a dependency map, not evidence that the new runtime already exists.
+
+1. **Split runtime construction first.** `src/worker/runtime-factory.js:createRustyWorkerRuntime` currently rejects any environment without `env.DB.prepare`, then constructs D1-backed heartbeat runtime, research sources, notification clients, challenge-learning storage, writing-history readers and public-action adapters. Do not weaken that guard globally. Add a separately named public-activity runtime factory with an explicit dependency contract and no D1 object in its arguments or closure. The normal D1 runtime may compose or mirror to it, but stale-path imports/calls must not reach D1.
+2. **Replace the public state authority, not only the submission marker.** `src/persistence/d1-heartbeat-runtime.js:createD1HeartbeatRuntime` creates three independent D1-backed stores: heartbeat repository, research repository and community-action budget repository. The full lane must port the public-facing subset of these responsibilities to the DO: action manifests and queue, profile/day caps, per-heartbeat limits, notification cursor/claims, community reservations, public-action receipts/outcomes, exact-once leases and AI reservations. Research records that are not needed to prepare public work can remain D1-backed and held while stale.
+3. **Remove the AI writer's hidden D1 dependency.** `src/worker/runtime-factory.js` passes `runtime.repository` into both `createAccountedAiRunner` and `createAccountedAiWritingService`. `src/content/ai-writing-service.js` requires `reserveUsage` and `settleUsage` and also reads/writes quota-lock and writing-history state. Introduce a narrow accounting/history port for the independent public lane. Its Neuron reservation, settlement and unknown-outcome charging must be atomic in the same DO authority as public caps. Preserve the existing model assignment exactly: Gemma 4 26B for scheduled posts, comments, repairs and notification replies. Do not allow a second D1 reservation to spend the same public AI allocation.
+4. **Split Workflow entry without weakening existing normal-path gates.** `src/worker/research-workflow-instance.js:runResearchWorkflowWork` constructs the D1 runtime during its durable `initialize` step and checks a large D1 repository capability set before public-action work. The full lane needs a distinct public-lane initialization result that records the DO seed/version and bounded request snapshot, then passes only that validated DO state into public-work steps. D1 research can remain separately admitted. No stale path may instantiate the existing D1 runtime and hope later code avoids its methods.
+5. **Converge all senders on one claim.** `src/worker/public-action-workflow-coordinator.js` currently builds the D1 runtime through `runtimeFor`, and its action selection/submission/readback functions use D1 job, intent, submission, outcome, lease and usage-reservation methods. Replace this with a port whose final `claimAndStart` operation is an atomic DO transition. Every post/comment/reply/thread POST must be impossible before that transition succeeds. Normal and stale paths must call the same operation; no legacy direct-submit bypass may remain.
+6. **Port thread participation as its own action class.** The current community executor and reservation repository have separate daily accounting and uncertain settlement. Do not map thread participation to ordinary comments by name only. Carry its full community reservation identity, intent, action receipt, outcome and settlement into the shared 50/day DO cap. Until that port is complete, the full-lane acceptance test cannot pass.
+7. **Keep external I/O outside the object.** DO methods reserve budgets and atomically change state only. The Worker performs Moltbook reads/posts and Workers AI calls outside the transaction. It must claim a one-shot allowance before each request and settle measured or conservative estimated cost afterwards. A lost/ambiguous response consumes or poisons that reservation; never retry a possibly-sent POST or AI request without an explicit safe policy.
+
+### Suggested narrow RPC contract
+
+Keep each method bounded and combine state changes to avoid excess DO request count:
+
+- `seedDay(snapshot, fingerprint)`: idempotently seed counters, pending actions and AI/request allowance; reject conflicting fingerprints.
+- `getPublicWorkBatch(profile, heartbeatId, limits)`: return only a bounded, already-persisted work manifest and current version/counter snapshot; no implicit claim.
+- `reserveAndStartAction(actionId, profile, heartbeatId, actionKind, expectedVersion)`: one atomic transaction that verifies manifest, owner, expiry, daily caps, per-heartbeat cap, pacing and budget, then records `started` and returns a single-use claim token.
+- `recordActionResult(claimToken, transport, receipt, readback)`: idempotently store a confirmed result or quarantine; never return a started action to a sendable state.
+- `reserveAiBatch(reservations)` / `settleAiBatch(results)`: atomic bounded batches for Gemma requests, with per-purpose and daily Neuron ceilings; unknown provider outcomes are charged at the pre-call estimate.
+- `reserveRequestBatch(lane, count)` / `settleRequestBatch(results)`: enforce Moltbook read/write lane ceilings before network I/O; each request's ambiguous outcome is charged.
+- `getDayStatus()`: return bounded, content-free counters for monitoring and later D1 mirror.
+
+Do not implement this API literally without measuring per-method SQL rows and request/compute costs. A call may combine related operations only if the transaction remains short and bounded. Never pass API keys, prompt contents or other secrets into object names, logs, workflow params or status responses.
+
+### Build order
+
+A. Add the isolated host Worker and pure SQLite state-machine tests with no production binding or deploy. B. Prove caps, seed conflicts, replay, concurrency, crash/uncertainty, UTC rollover and DO quota exhaustion in offline tests. C. Build the D1-independent public runtime and port the AI accounting/notification/community/action ports. D. Add cross-script binding to the live config only after host and runtime tests pass; first live seed only on a natural fresh-D1 heartbeat. E. Switch both normal and stale paths to the same DO authority, then prove stale-D1 activity from natural production evidence. Until E, do not claim stale snapshots no longer block public activity.
+
+The source trace confirms this is a multi-port runtime refactor, not a small binding patch. The current PR's four green checks do not exercise any of these new paths.
