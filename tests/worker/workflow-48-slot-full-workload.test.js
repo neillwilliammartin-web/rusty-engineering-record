@@ -308,7 +308,8 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
       postDraft,
       aiCallCount: aiCalls.length,
       writes: platform.writes.length,
-      heartbeatStatuses: perSlotSteps.map(slot => ({ id: slot.heartbeatId, status: slot.status }))
+      postStates: postJobs.map((job, index) => ({ id: `scheduled-post:${DAY}:${createDailyPostSlots(DAY)[index].name}`, state: job?.state, reason: job?.reason })),
+      heartbeatStatuses: perSlotSteps.map(slot => ({ id: slot.heartbeatId, status: slot.status, postScheduling: slot.postScheduling }))
     }));
   assert.ok(notificationsSaved.every(item => item?.acknowledgedAt),
     'notification cursors are acknowledged only after verified public replies');
