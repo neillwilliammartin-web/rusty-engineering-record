@@ -1,3 +1,11 @@
+## 2026-12-31T20:48:33Z UTC — use the existing source preflight once, before preparation
+
+- Re-reading the latest heartbeat-engine source revealed that readOrdinaryCommentSourcePost already performs a fail-closed source-post preflight before a new ordinary comment is prepared. It now prefers ports.platform.readSourcePost and only falls back to the older discussion-source adapter.
+- Decision: keep that single preflight as the source-of-truth. Remove the additional read from submitPublicActionWorkUnit so a comment cannot incur two source GETs. The platform adapter added in this candidate is the reader used by the existing preflight; its failure remains held/deferred before an intent can be submitted. Preserve the 35 exact source GET assertion in the 48-slot replay.
+- Keep the platform read unit tests and fake GET route. Remove the temporary submission-work-unit tests that tested the redundant second read. No live/production activity or resources changed.
+
+---
+
 ## 2026-12-31T20:47:23Z UTC — align source-reader contracts across runtime and offline fakes
 
 - The next CPU run found that the standalone D1 test runtime had no reader port, while the shared fake platform already exposed a readSourcePost() contract (and records its exact IDs). The first implementation only recognised getFullPost(), so those integration tests correctly held the comments.
