@@ -3212,3 +3212,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - This proves the latest page-bound cursor/test correction did not resolve the full replay. It does not yet prove whether the remaining cause is post-queue completion accounting, the shared page/scan cursor lifecycle, or a mismatch between the fake inbox pagination semantics and the platform contract. Do not infer the live API's ordering from the offset-style test fixture.
 - Decision: add test-only diagnostics for selected post IDs, current-page pending IDs/count, stable page inventory, saved scan cursor/page identity, and inbox cursor commit outcome on the final 12 wakes. Inspect the exact `getNotifications` client contract and observed/authoritative Moltbook pagination behaviour before changing cursor semantics. Keep page bounds, notification deduplication, all public caps, rendered verification, and no-resend rules unchanged.
 - No production Worker, Workflow, D1, KV, Durable Object, Cron, live AI, public Moltbook action, binding, budget, secret, or deployment was touched.
+
+
+## 2026-12-31T19:54:10Z UTC — notification replay diagnostics added (post-change; validation pending)
+
+- Re-read the notification queue coordinator, Workflow outcome assembly, and 48-slot workload test before editing.
+- Commits `08ea3fa5530f0e88982edf818fdbc12275590b2f`, `db01177c0c0a89b07df46eada8784c10d223d410`, and `062e9dc1fb0c420c698a0d41267488b74bcc45b4` add compact offline diagnostics for selected post IDs, current-page pending IDs/count, stable page inventory, inbox-page cursor, next scan cursor, scan-cursor checkpoint status, and persisted inbox cursor. The test failure payload now records these values per natural slot.
+- This is diagnostic-only: queue selection, cursor decisions, page limits, public caps, AI reservations, editorial checks, verification and retry behaviour are unchanged. The purpose is to identify exactly which post IDs keep the current inbox page held on the final 12 wakes.
+- Validation is pending on the new exact candidate head. No production Worker/Workflow/D1/KV/DO, Cron, AI service, public Moltbook action, binding, budget, secret or deployment was touched.
