@@ -15,7 +15,7 @@ const DAILY_USAGE_RESERVATION_WINDOW_SQL = `SELECT id,substr(chain_json,1,513) A
          INDEXED BY idx_rusty_usage_day_status WHERE day_utc = ?
          LIMIT 1001`;
 const COMMUNITY_RECONCILIATION_READ_SQL = `SELECT * FROM rusty_community_action_reservations
-         WHERE idempotency_key IN (SELECT value FROM json_each(?))`;
+         WHERE idempotency_key IN (SELECT value FROM json_each(?)) LIMIT 2000`;
 const COMMUNITY_RESERVATION_BY_KEY_SQL = `SELECT * FROM rusty_community_action_reservations
          WHERE idempotency_key = ? LIMIT 1`;
 const COMMUNITY_RESERVATION_INSERT_SQL = `INSERT INTO rusty_community_action_reservations
