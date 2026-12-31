@@ -1,3 +1,9 @@
+## 2026-12-31T22:12:00Z UTC — consolidate duplicate writer-to-DO integration coverage
+
+- Exact-head review found two overlapping tests exercising the same accounted writer → AI adapter → isolated SQLite Durable Object path. The later test uses the actual `RustyActivityControl` wrapper with a verifier override applied only to its in-memory test instance, seeds the daily state, proves measured usage, and asserts the structured replay hold before a second inference. It is the stronger integration fixture.
+- Decision: retain the stronger wrapper-level integration test and remove the earlier duplicate fixture to avoid redundant coverage and unnecessary CI time. Keep the separate adapter RPC contract and incomplete-stub tests. Production seed verification remains hard-closed.
+- No production code, live AI inference, public activity, D1/DO/KV resource or deployment changed.
+
 ## 2026-12-31T22:11:00Z UTC — D1-free writer integration fixture must bypass only the closed host seed RPC
 
 - Review of the new no-D1 writer/adapter integration test found two fixture mismatches: its test RPC stub forwards AI allowance seeding through the production host method, which is intentionally closed; and its replay assertion expects an exception, while the writing service returns a structured rejected draft for a duplicate reservation.
