@@ -2193,3 +2193,8 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 - The first exact-source workflow run failed one notification acknowledgement test because its positive fixture did not set `authoritative: true`, now required by the public-action executor's evidence contract. The production guard was correct; the fixture was incomplete.
 - Corrected only the fixture to include authoritative evidence. Retained explicit negative coverage for non-authoritative readback. New exact-source CI for `7c097c08d0fd8795829e2925ab28b69cb565788f` is pending.
+
+## 2026-12-31T01:23:35Z UTC — exact-head validation remains in progress
+
+- Current PR #1611 head `80dfa964c8f39e2e6cf1230aa5758f916dc0e3cd`: four required workflows passed; fast PR feedback is running and full source CI is pending.
+- No release approval inferred from partial CI. No production action.
