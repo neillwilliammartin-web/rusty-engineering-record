@@ -81,6 +81,32 @@ test('durable D1 step wrapper restores stored usage on replay without rerunning 
   assert.equal(replayHeartbeatMeter.snapshot().status, 'complete');
 });
 
+test('durable D1 step wrapper observes completed results on first execution and replay', async () => {
+  const firstMeter = createD1UsageMeter();
+  const firstAggregate = createD1UsageMeter();
+  const first = storedStep();
+  const firstObserved = [];
+  const firstWrapped = createD1MeteredWorkflowStep(first, firstMeter, firstAggregate, {
+    onStepResult(value, context) { firstObserved.push({ value, context }); }
+  });
+  const value = { envelope: { heartbeatId: 'heartbeat-1', publicWrites: 1 }, status: 'submitted' };
+  await firstWrapped.do('public-submit', { retries: 0 }, async () => value);
+  assert.deepEqual(firstObserved, [{ value, context: { stepName: 'public-submit' } }]);
+
+  const replayMeter = createD1UsageMeter();
+  const replayAggregate = createD1UsageMeter();
+  const replayObserved = [];
+  const replay = storedStep(first.storedValue);
+  const replayWrapped = createD1MeteredWorkflowStep(replay, replayMeter, replayAggregate, {
+    onStepResult(result, context) { replayObserved.push({ value: result, context }); }
+  });
+  await replayWrapped.do('public-submit', { retries: 0 }, async () => {
+    throw new Error('replay must not execute');
+  });
+  assert.deepEqual(replayObserved, [{ value, context: { stepName: 'public-submit' } }]);
+  assert.equal(replay.callbackCalls, 0);
+});
+
 test('durable D1 step wrapper preserves undefined callback results', async () => {
   const stepMeter = createD1UsageMeter();
   const heartbeatMeter = createD1UsageMeter();
