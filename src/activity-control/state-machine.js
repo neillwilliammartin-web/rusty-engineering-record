@@ -826,8 +826,10 @@ export class RustyActivityControlStateMachine {
           expectedKey !== request.idempotencyKey) {
         throw new Error('community-action-reservation-owner-key-mismatch');
       }
-      const ownerIntent = this.getPublicActionIntent(jobId);
-      if (!ownerIntent || ownerIntent.id !== jobId ||
+      const ownerIntentRecord = this._getNotificationState('action_intent', jobId);
+      const ownerIntent = ownerIntentRecord?.intent ?? null;
+      if (!ownerIntentRecord || ownerIntentRecord.jobId !== jobId ||
+          !ownerIntent || ownerIntent.id !== jobId ||
           ownerIntent.idempotencyKey !== ownerJob.idempotencyKey ||
           ownerIntent.kind !== ownerJob.kind ||
           ownerIntent.sourceId !== ownerJob.sourceId) {
