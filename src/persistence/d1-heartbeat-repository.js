@@ -1005,6 +1005,14 @@ function validHeartbeatDueJobReadBindings(values, withPriority = false) {
   return Number.isSafeInteger(values[limitIndex]) && values[limitIndex] >= 1 && values[limitIndex] <= 500;
 }
 
+export function createD1HeartbeatStatusReportQueryCatalogue() {
+  return createD1QueryCatalogue([{
+    id: 'heartbeat-report-upsert-returning',
+    sql: HEARTBEAT_REPORT_UPSERT_RETURNING_SQL,
+    validateBindings: validHeartbeatReportWriteBindings
+  }], { requireCostBounds: true });
+}
+
 export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
   return createD1QueryCatalogue([
     { id: 'heartbeat-usage-reservation-initialise', sql: USAGE_RESERVATION_DAILY_INITIALISE_SQL,
