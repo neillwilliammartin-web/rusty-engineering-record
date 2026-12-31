@@ -2826,8 +2826,10 @@ export function createAccountedAiRunner({ ai, repository, clock, purpose = 'othe
         ? { ...modelInput, max_completion_tokens: outputTokens }
         : { ...modelInput };
       if (resolvedModel === DEFAULT_WRITING_MODEL) delete providerInput.max_tokens;
-      const reservationId = reservationScopeId
-        ? `ai-${purpose}:${compactAiReservationScope(reservationScopeId)}`
+      const compactReservationScope = reservationScopeId
+        ? await compactAiReservationScope(reservationScopeId) : null;
+      const reservationId = compactReservationScope
+        ? `ai-${purpose}:${compactReservationScope}`
         : `ai-${purpose}:${crypto.randomUUID()}`;
       const neuronBucket = purpose === 'notification-reply' ? 'aiNotificationReplies' : 'aiVerificationChecks';
       const reservation = await repository.reserveUsage(neuronBucket, estimate, reservationId, clock.now());
