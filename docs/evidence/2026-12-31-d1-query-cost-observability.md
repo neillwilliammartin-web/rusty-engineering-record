@@ -77,7 +77,7 @@ Review of the new phase-specific budget exposed a wiring gap: the governor class
 - The first full-source run on code head `0fb756347015a673cac524fe25aa982668af989d` exposed one test-only assertion error: the test expected `projectedHeartbeatRowsRead` on a successful budget decision, but the API returns `projectedRowsRead` / `projectedRowsWritten` on success and only includes the heartbeat-specific projection on a denial. The budget logic itself admitted the reviewed path correctly.
 - Corrected the test to assert the returned projections and explicitly verify the public-action + finalization/settlement arithmetic against the 200,000 / 18,440 heartbeat cap. No runtime budget was reduced or relaxed.
 - Exact code head `f731a9297a588e566b23f2ba58c2c89d990b2d06` passed Source CI run `52948350160`: 2,862/2,862 full offline tests, 199/199 targeted research/editorial regressions, 11/11 release-approval fixtures, exact-commit offline proof generation, reproducible production build/dry-run artifact, and isolated build/runtime checks.
-- Exact same code head passed offline CPU profile run `52948350193` and first-pass writing run `52948350051`. Fast PR feedback run `52948350056` remains pending at the time of this audit.
+- Exact same code head passed offline CPU profile run `52948350193` and first-pass writing run `52948350051`. A later offline CPU profile on `00e33a015874a8815d753d294b8a82f8c7bd112d` also passed (run `52948836333`); the only difference from `f731...` was removal of a test-only block that had been added and removed before relying on it. Fast PR feedback run `52948350056` and its retry `52948836339` were cancelled after subsequent docs-only PR updates; they did not report a test failure. The full Source CI and CPU profile remain green on the unchanged code/test tree.
 - PR `#1675` remains draft and unmerged. These are repository/offline checks only; no production deployment, D1/KV write, migration, Workflow dispatch, synthetic heartbeat or public Moltbook action occurred.
 
 
@@ -104,6 +104,11 @@ A catalogue-wide arithmetic cross-check found 53 fixed query IDs with write boun
 ## Test-scope correction — 2026-12-31T10:33:27Z
 
 A proposed regression initially attempted to count the full 140-query policy through `createD1DailyGovernorQueryCatalogueEntries()`. Review showed that function returns only the D1-governor-specific subset, not the full heartbeat/research catalogue. The test was removed before relying on it; it did not change runtime code or any cost limit. The 140-query count and 848-row broad write calculation are instead recorded from the actual `d1-query-cost-policy.js` fixed maps and generated reservation-bound rule. The final source suite is rerunning on the corrected test tree.
+
+
+## Fast-feedback cancellation — 2026-12-31T10:34:15Z
+
+Fast PR feedback run `52948836339` was cancelled after the audit-only documentation commits advanced the PR head while the workflow was queued. It had no job records and no test failure. The code/test tree was unchanged from the Source CI-passing `f731a929...` and the offline CPU profile passed again on `00e33a015874a8815d753d294b8a82f8c7bd112d`. No production action occurred.
 
 ## Guardrails
 
