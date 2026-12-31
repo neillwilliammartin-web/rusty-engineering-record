@@ -1,3 +1,9 @@
+## 2026-12-31T21:43:00Z UTC — council critic reservation collision identified
+
+- Review of the three-stage self-improvement council found that scout, skeptic and synthesizer correctly have distinct main reservation IDs because the purpose is part of each ID, but their separate critic reservations shared the same ID: `ai-writing-critic:<scope>:attempt-0`. The second council stage would therefore be held as a duplicate before its critic inference, despite being a distinct, budgeted call.
+- Decision: include the validated writing purpose in the critic reservation ID, retaining the same durable scope and repair-attempt suffix. This separates the three specialist critic calls while preserving exact Workflow replay deduplication. Add a regression test proving each council role gets a distinct critic ID and a replay gets the same IDs. No budget limits or provider behaviour change.
+- Current candidate `716dbf2a3b99568539e63ace1e16511678b50d66` has first-pass writing and offline verification checks passed; fast feedback, offline CPU profile and full Source CI are still running. No live AI/public activity or production resource was touched.
+
 ## 2026-12-31T21:51:00Z UTC — challenge solver remains on the random-ID runner path
 
 - Follow-up review found that the writing service and independent critic now use stable scopes, but `createAccountedAiRunner` still creates random reservation IDs. Its production use is the Moltbook verification challenge solver. The verification handler already receives the durable public `actionId`, and each solver pass/repair has a stable pass number.
