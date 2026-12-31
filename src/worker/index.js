@@ -131,7 +131,7 @@ export async function readOperationModePreflight({ env, now = Date.now(), schedu
         validateBindings: values => values.length === 2 &&
           values[0] === 'operation_mode' && values[1] === 'singleton'
       }
-    ]);
+    ], { requireCostBounds: true });
     const meteredDb = createMeteredD1Database(db, usageMeter, { queryCatalogue });
     const preflightRead = await meteredDb.prepareAdmitted(
       'operation-mode-preflight', 'operation_mode', 'singleton'
