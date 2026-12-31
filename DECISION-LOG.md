@@ -2335,3 +2335,13 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Each status-only report must claim its exact natural slot idempotently before one report upsert. CAS contention is bounded at three attempts; ambiguous D1 write results are consumed/unknown and never retried. The 25% provider reserve, all other account-wide databases, normal heartbeat/query bounds and public-action caps remain unchanged.
 - The 624/384 pool funds status reports only. It does not fund research, discovery, posts, comments or other public actions. No stale-gap public-activity reserve is authorised by this entry; any such reserve requires its own independently derived worst-case path envelope and fresh-snapshot funding.
 - No production D1/KV operation, manual Workflow/heartbeat, public action, deployment or budget increase.
+
+
+## 2026-12-31T13:08:28Z UTC — conservative report-pool envelope includes poison CAS
+
+- Rechecked the complete error path against the requirement that ambiguous/over-bound reporting must poison the daily pool, not merely leave one claim consumed.
+- The earlier 13/8 per-slot (624/384 per day) figure covers claim CAS plus report upsert only. It does **not** cover the worst-case poison CAS required after an ambiguous claim/upsert or unknown/over-bound usage.
+- The protected envelope is therefore increased before implementation: claim CAS up to 3 attempts = 12 reads / 3 writes; report upsert = 1 read / 5 writes; poison CAS up to 3 attempts = 12 reads / 3 writes. **Total worst case per slot: 25 reads / 11 writes. For 48 slots: 1,200 reads / 528 writes.**
+- The meter enforces 25/11 before each provider prepare. A successful confirmed report uses 13/8; an ambiguous or over-bound outcome consumes the slot and attempts to mark the whole pool unknown within the remaining 12/3. The pool remains fully reserved for the UTC day and is never returned to ordinary work.
+- If the poison update is unconfirmed, the Workflow still records the report outcome as unknown and does not retry; the full pool remains reserved. No public activity is admitted by this pool.
+- This supersedes the 624/384 allocation estimate above. It remains a carve-out from the existing 75% working ceiling, not an allowance increase. Pool allocation still requires a fresh, verified, non-regressed account-wide snapshot.
