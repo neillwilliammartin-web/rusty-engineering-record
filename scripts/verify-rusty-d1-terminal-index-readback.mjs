@@ -63,5 +63,5 @@ if (process.argv[1]?.endsWith('verify-rusty-d1-terminal-index-readback.mjs')) {
   process.stdout.write(JSON.stringify({
     event: 'rusty-d1-terminal-index-readback-verified',
     ...result
-  }) + '\\n');
+  }) + '\n');
 }
