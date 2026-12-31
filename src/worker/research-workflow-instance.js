@@ -231,13 +231,42 @@ function validatePreflightD1Usage(value) {
   if (value.status !== expectedStatus) {
     throw new TypeError('research Workflow preflight D1 usage status does not match its counters');
   }
+  let queryCostFields = {};
+  if (value.queryCosts !== undefined) {
+    if (!Array.isArray(value.queryCosts) || value.queryCosts.length > 32 ||
+        !Number.isSafeInteger(value.queryCostCount) || value.queryCostCount < value.queryCosts.length ||
+        typeof value.queryCostSummaryIncomplete !== 'boolean') {
+      throw new TypeError('research Workflow preflight D1 query-cost summary is invalid');
+    }
+    const queryCosts = value.queryCosts.map(item => {
+      const counterKeys = [
+        'calls', 'reservedRowsRead', 'reservedRowsWritten', 'actualRowsRead',
+        'actualRowsWritten', 'maxActualRowsRead', 'maxActualRowsWritten',
+        'maxBoundRowsRead', 'maxBoundRowsWritten', 'unknownMetadataCount', 'overBoundCount'
+      ];
+      if (!item || typeof item.queryId !== 'string' ||
+          !/^[a-z0-9][a-z0-9-]{0,95}$/u.test(item.queryId) ||
+          typeof item.phase !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/u.test(item.phase) ||
+          typeof item.workUnitKind !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/u.test(item.workUnitKind) ||
+          !counterKeys.every(key => Number.isSafeInteger(item[key]) && item[key] >= 0)) {
+        throw new TypeError('research Workflow preflight D1 query-cost entry is invalid');
+      }
+      return Object.freeze({ ...item });
+    });
+    queryCostFields = {
+      queryCosts: Object.freeze(queryCosts),
+      queryCostCount: value.queryCostCount,
+      queryCostSummaryIncomplete: value.queryCostSummaryIncomplete
+    };
+  }
   return Object.freeze({
     version: 1,
     rowsRead: value.rowsRead,
     rowsWritten: value.rowsWritten,
     queryCount: value.queryCount,
     unknownMetadataCount: value.unknownMetadataCount,
-    status: value.status
+    status: value.status,
+    ...queryCostFields
   });
 }
 
