@@ -383,6 +383,27 @@ test('AI reservations are durable, idempotent and enforce bucket plus Neuron cei
   assert.equal(control.reserveUsage('unknownBucket', 1, 'ai-community-comment:unknown', seededAt).reason, 'unknown-ai-bucket');
 });
 
+test('ordinary comments, repairs and follow-ups share one parent AI allowance', () => {
+  const { control } = machine();
+  seed(control, []);
+  control.seedAiAllowance({
+    dayUtc, verified: true, dailyNeuronLimit: 10_000, workingNeuronLimit: 1_000,
+    invocationLimit: 189,
+    bucketLimits: {
+      aiCommunityWriting: 400,
+      aiCommunityComments: 300,
+      aiCommunityCommentRepairs: 300,
+      aiConversationReturns: 300,
+      aiInitialDiscussionComments: 300,
+      aiOtherProtectedLane: 400
+    }
+  });
+  assert.equal(control.reserveUsage('aiCommunityComments', 250, 'ai-community-comment:first', seededAt).ok, true);
+  assert.equal(control.reserveUsage('aiCommunityCommentRepairs', 150, 'ai-community-comment:repair', seededAt).ok, true);
+  assert.deepEqual(control.reserveUsage('aiConversationReturns', 1, 'ai-conversation-follow-up:overflow', seededAt),
+    { ok: false, reason: 'ai-parent-bucket-limit' });
+});
+
 test('AI invocation ceiling is independent from the Neuron allowance', () => {
   const { control } = machine();
   seed(control, []);
