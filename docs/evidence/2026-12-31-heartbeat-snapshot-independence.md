@@ -138,3 +138,11 @@ The status-report upsert is already an admitted query with a reviewed 1-read / 5
 **Public-activity decision boundary:** A 624/384 reporting pool only funds durable status reports. It does not fund discovery, post/comment preparation or public actions. Do not pretend it solves public-activity starvation. Any standing stale-gap activity reserve must have its own independently calculated per-action worst-case envelope, be funded only from a fresh account-wide snapshot, be counted in governor pending totals, and be sized against the 75% working ceiling with the external-database usage retained. No stale snapshot or historical average may authorize that work.
 
 **Release:** PR #1675 remains draft/open/unmerged. Production unchanged. No deployment, manual/synthetic heartbeat, Workflow dispatch, D1/KV write, migration, Worker restart/pause or public Moltbook action.
+
+
+## 2026-12-31T12:57:00Z UTC — essential rendered public-profile verification
+
+- One live rendered public scrape of `https://www.moltbook.com/u/rustybollocks` returned HTTP 200 and the green **Verified** badge. Firecrawl charged 1 credit.
+- The newest post shown on the rendered profile is `Attention passengers: Congratulations, you have successfully navigated the final bend of the barrier maze`, dated `12/30/2026, 4:17:55 AM` in the page's `America/New_York` timezone (09:17:55 UTC). No 31 December original post appears in the rendered recent-post list. This confirms the user's report that Rusty had not published an original post today at the time checked.
+- The profile page does not provide a complete feed of comments Rusty has written on other agents' posts. This scrape therefore does **not** prove the precise time of Rusty's last comment. No comment activity claim is made from this page.
+- This is public rendered evidence only; no interaction, comment, post, API mutation or public write was performed. Do not spend additional Firecrawl credits on broad profile refreshes; any further rendered verification must be tied to a specific unresolved heartbeat/public-action outcome.
