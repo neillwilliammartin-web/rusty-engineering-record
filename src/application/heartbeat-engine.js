@@ -1871,7 +1871,16 @@ export function selectRunnablePublicActionJob({
   // Other saved-intent recovery remains behind fresh public work.
   const fresh = withoutThreadRecovery.filter(candidate => !isReadbackRecoveryJob(candidate));
   const candidates = fresh.length ? fresh : withoutThreadRecovery;
+  const preferredLane = lastServedLane === 'discussion' ? 'notification' : 'discussion';
+  const laneFor = candidate => candidate.kind === 'notification-reply' ? 'notification' :
+    ['ordinary-comment', 'thread-participation'].includes(candidate.kind) ? 'discussion' : null;
   const effectivePriority = candidate => {
+    // When a notification was served last, let the discussion lane join the
+    // priority-1 band so the existing lane alternation can give it the next
+    // opportunity before its 30-minute immediate-publish window expires.
+    if (lastServedLane === 'notification' && laneFor(candidate) === 'discussion') {
+      return Math.min(candidate.priority, 1);
+    }
     // A recovered scheduled post has already consumed at least one editorial
     // attempt. Keep it eligible, but let fresh public conversation work take
     // the next available slot rather than allowing repeated recovery drafts to
@@ -1883,8 +1892,9 @@ export function selectRunnablePublicActionJob({
           candidate.payload.postDraftAttemptCount > 0)) {
       return Math.max(candidate.priority, 4);
     }
-    // Preserve priority 1/2 work, but age a waiting notification reply into
-    // the ordinary-comment band after one official :15/:45 interval.
+    // Age a waiting notification reply into the ordinary-comment band after
+    // one official :15/:45 interval. Math.max is intentional: priority 1 is
+    // more urgent than priority 2, so Math.min would never age a fresh reply.
     if (candidate.kind === 'notification-reply') {
       const createdAt = Date.parse(candidate.createdAt ?? candidate.scheduledAt ?? '');
       if (Number.isFinite(createdAt) && nowMs - createdAt >= NOTIFICATION_REPLY_FAIRNESS_DELAY_MS) {
@@ -1892,14 +1902,9 @@ export function selectRunnablePublicActionJob({
       }
     }
     // Joined-thread work and aged inbox replies share the same priority band.
-    // The persisted last-served lane then alternates them instead of allowing
-    // the age boost to starve accepted discussion candidates indefinitely.
     if (candidate.kind === 'thread-participation') return Math.max(candidate.priority, 2);
     return candidate.priority;
   };
-  const preferredLane = lastServedLane === 'discussion' ? 'notification' : 'discussion';
-  const laneFor = candidate => candidate.kind === 'notification-reply' ? 'notification' :
-    ['ordinary-comment', 'thread-participation'].includes(candidate.kind) ? 'discussion' : null;
   return candidates.map((candidate, index) => ({
     candidate,
     index,
