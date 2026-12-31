@@ -1204,6 +1204,138 @@ export class RustyActivityControlStateMachine {
     });
   }
 
+  inspectStaleRun(at) {
+    this._assertNotificationStateDay();
+    const timestamp = isoTime(at, 'stale-run-inspection-at');
+    const state = this._getNotificationState('heartbeat_state', 'singleton');
+    if (!state?.activeRun) return { status: 'no-active-run', inspectedAt: timestamp };
+    const runStartedAt = isoTime(state.activeRun.startedAt, 'active-run-started-at');
+    const leaseExpiresAt = isoTime(state.activeRun.leaseExpiresAt, 'active-run-lease-expires-at');
+    if (leaseExpiresAt > timestamp) {
+      return {
+        status: 'running', runId: state.activeRun.runId,
+        leaseExpiresAt, inspectedAt: timestamp
+      };
+    }
+
+    const runningRows = rows(this.sql,
+      "SELECT record_id,payload_json FROM rusty_activity_notification_records " +
+      "WHERE record_type='job' AND state='running' ORDER BY created_at ASC,record_id ASC LIMIT 2001");
+    const pendingAiReservations = rows(this.sql,
+      "SELECT reservation_id,day_utc,bucket,estimated_neurons,purpose,reserved_at,status " +
+      "FROM rusty_activity_ai_reservations WHERE status='pending' " +
+      "ORDER BY reserved_at ASC,reservation_id ASC LIMIT 2001");
+    const pendingPublicActions = rows(this.sql,
+      "SELECT action_id,day_utc,profile,kind,target_id,status,heartbeat_id,started_at,expires_at " +
+      "FROM rusty_activity_actions WHERE status IN ('prepared','started','quarantined') " +
+      "ORDER BY COALESCE(started_at,expires_at),action_id LIMIT 2001");
+    const actionRows = rows(this.sql,
+      "SELECT intent.record_id,intent.parent_id,intent.payload_json,intent.created_at," +
+      "job.state AS owner_state,outcome.payload_json AS outcome_payload_json," +
+      "outcome.updated_at AS outcome_updated_at " +
+      "FROM rusty_activity_notification_records AS intent " +
+      "LEFT JOIN rusty_activity_notification_records AS job " +
+      "ON job.record_type='job' AND job.record_id=intent.parent_id " +
+      "LEFT JOIN rusty_activity_notification_records AS outcome " +
+      "ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id " +
+      "WHERE intent.record_type='action_intent' AND intent.record_id=(" +
+      "SELECT latest.record_id FROM rusty_activity_notification_records AS latest " +
+      "WHERE latest.record_type='action_intent' AND latest.parent_id=intent.parent_id " +
+      "ORDER BY latest.attempt_number DESC,latest.created_at DESC,latest.record_id DESC LIMIT 1) " +
+      "AND (intent.created_at>=? OR job.state='running' OR job.updated_at>=? OR outcome.updated_at>=?) " +
+      "ORDER BY intent.created_at ASC,intent.record_id ASC LIMIT 2001",
+      runStartedAt, runStartedAt, runStartedAt);
+
+    const overflowSource = runningRows.length > 2000 ? 'running-jobs'
+      : pendingAiReservations.length > 2000 ? 'ai-reservations'
+        : pendingPublicActions.length > 2000 ? 'public-actions'
+          : actionRows.length > 2000 ? 'action-intents' : null;
+    if (overflowSource) {
+      return {
+        status: 'overflow', runId: state.activeRun.runId,
+        startedAt: state.activeRun.startedAt, leaseExpiresAt,
+        inspectedAt: timestamp, overflowSource,
+        runningJobs: [], actions: [], unresolvedActions: [],
+        pendingAiReservations: [], pendingPublicActions: [],
+        threadReservationPortAvailable: false, safeToReleaseLease: false
+      };
+    }
+
+    const runningJobs = runningRows.map(row => {
+      try { return JSON.parse(row.payload_json); }
+      catch { throw new Error('stale-running-job-payload-corrupt'); }
+    });
+    const actions = actionRows.map(row => {
+      let record;
+      let outcome = null;
+      try {
+        record = JSON.parse(row.payload_json);
+        if (row.outcome_payload_json) outcome = JSON.parse(row.outcome_payload_json);
+      } catch {
+        throw new Error('stale-action-recovery-payload-corrupt');
+      }
+      if (!record?.intent || typeof record.intent !== 'object') {
+        throw new Error('stale-action-intent-missing');
+      }
+      const { _history, ...latestOutcome } = outcome ?? {};
+      return {
+        actionId: row.record_id, jobId: row.parent_id,
+        jobState: row.owner_state ?? null,
+        intent: structuredClone(record.intent),
+        intentCreatedAt: record.savedAt ?? row.created_at,
+        resolution: latestOutcome.resolution ?? null,
+        publicReadback: latestOutcome.publicReadback ?? null,
+        publicReadbackEvidence: latestOutcome.publicReadbackEvidence
+          ? structuredClone(latestOutcome.publicReadbackEvidence) : null,
+        outcomeRecorded: Boolean(outcome)
+      };
+    });
+    const unresolvedActions = actions.filter(item => {
+      const resolutionState = item.resolution?.state;
+      if (['visible', 'not-visible'].includes(resolutionState)) return false;
+      if (resolutionState === 'uncertain' &&
+          ['held', 'completed', 'failed'].includes(item.jobState) &&
+          item.publicReadbackEvidence?.staleRecoveryReadback === true) return false;
+      return true;
+    });
+    const safeToReleaseLease = runningJobs.length === 0 &&
+      unresolvedActions.length === 0 &&
+      pendingAiReservations.length === 0 &&
+      pendingPublicActions.length === 0;
+    return {
+      status: 'stale', runId: state.activeRun.runId,
+      startedAt: state.activeRun.startedAt, leaseExpiresAt,
+      inspectedAt: timestamp, runningJobs, actions, unresolvedActions,
+      pendingAiReservations, pendingPublicActions,
+      // The seed rejects unresolved community reservations and this prototype
+      // cannot prepare thread manifests. Any thread intent still appears above
+      // and blocks release until its outcome is resolved/read back.
+      threadReservationPortAvailable: false,
+      safeToReleaseLease
+    };
+  }
+
+  releaseStaleLeaseAfterInspection(runId, at) {
+    this._assertNotificationStateDay();
+    const id = requiredString(runId, 'stale-heartbeat-run-id', 200);
+    const timestamp = isoTime(at, 'stale-heartbeat-release-at');
+    const inspection = this.inspectStaleRun(timestamp);
+    if (inspection.status !== 'stale' || inspection.runId !== id) {
+      return { released: false, reason: 'stale-run-not-found', inspection };
+    }
+    if (!inspection.safeToReleaseLease) {
+      return { released: false, reason: 'stale-run-has-unresolved-work', inspection };
+    }
+    const state = this._getNotificationState('heartbeat_state', 'singleton');
+    if (!state?.activeRun || state.activeRun.runId !== id) {
+      return { released: false, reason: 'stale-run-not-found', inspection };
+    }
+    const lastRun = this.completeHeartbeat(id, timestamp, {
+      status: 'partial', reason: 'stale-run-inspected-no-inflight-work'
+    }, state.nextHeartbeatAt ?? null);
+    return { released: true, lastRun, inspection };
+  }
+
   listDueJobs(at, limit = 100) {
     this._assertNotificationStateDay();
     const nowMs = isoTime(at, 'due-job-read-at');
