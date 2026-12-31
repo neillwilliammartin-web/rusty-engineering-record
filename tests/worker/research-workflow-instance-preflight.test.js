@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { d1StepCostBudgetForClass, validatePreflightD1Usage } from '../../src/worker/research-workflow-instance.js';
+import { d1StepClassForName } from '../../src/persistence/d1-daily-governor.js';
 
 test('Workflow applies the full reviewed budget to public-action preparation, not the smaller generic step cap', () => {
-  assert.deepEqual(d1StepCostBudgetForClass('public-action-preparation'), {
+  const publicWriteStep = 'rusty-online-20261231094500000:03:public-write:public-action:next-due';
+  const publicWriteClass = d1StepClassForName(publicWriteStep);
+  assert.equal(publicWriteClass, 'public-action-preparation');
+  assert.deepEqual(d1StepCostBudgetForClass(publicWriteClass), {
     maxRowsRead: 150_000,
     maxRowsWritten: 7_400
   });
