@@ -1239,7 +1239,8 @@ test('thread reservation release cannot rewrite accepted transport or trust mism
     { id: 'wrong-profile', originalTransport: 'not-sent', recovery: { profile: 'b' } },
     { id: 'non-authoritative', originalTransport: 'not-sent', recovery: { authoritative: false } },
     { id: 'bad-http-status', originalTransport: 'not-sent', recovery: { readbackStatusCode: 503 } },
-    { id: 'wrong-content', originalTransport: 'not-sent', recovery: { contentHash: 'f'.repeat(64) } }
+    { id: 'wrong-content', originalTransport: 'not-sent', recovery: { contentHash: 'f'.repeat(64) } },
+    { id: 'prior-visible', originalTransport: 'not-sent', initialVisible: true, recovery: {} }
   ];
   for (const item of cases) {
     const { control } = machine();
@@ -1255,7 +1256,7 @@ test('thread reservation release cannot rewrite accepted transport or trust mism
     const action = prepareReservedThreadAction(control, owner);
     const claimed = claim(control, action.actionId, 'a', 'heartbeat-held-' + item.id, owner.now);
     const initial = validProof(action, {
-      visible: false, authoritative: false, verifiedBadge: false,
+      visible: item.initialVisible ?? false, authoritative: false, verifiedBadge: false,
       transportOutcome: item.originalTransport, readbackStatusCode: 503,
       outcomeRef: 'initial-' + item.id
     });
