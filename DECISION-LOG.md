@@ -2703,3 +2703,9 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Reviewed the new two-shard calculator. It currently allows callers to raise `dailyWorkingLimit` above 2,250 and `instanceLimit` above 1,024, which could make an invalid plan report as within limits. Its public-action helper also accepts a caller-supplied completion-step count below the required four-step boundary.
 - Decision: extend the ordinary comment and repair lanes from 18 to 23, set the durable AI invocation ceiling to 189, add exact tests for 50 comment/reply drafts, 50 bounded repairs, five Gemma posts and the 6,748/3,252 budget; hard-cap calculator overrides at Free-plan ceilings and prevent reducing the four-step public-action reserve. Candidate-only; production remains unchanged.
 - No live AI request, Worker, D1 usage ledger, Workflow instance, DO, deployment, public action, Cron, secret, model or budget changed.
+
+## 2026-12-31T14:48:10.686Z UTC — AI invocation limit regression failure (pre-fix)
+
+- Exact Source CI on head `087637f22c3703b6dad52e09bbdfa99aa565937e` ran 2,913 tests: 2,912 passed, one failed. The failing persistence regression `tests/persistence/d1-heartbeat-repository.test.js:1912` still expected the old AI invocation ceiling 179 after the reviewed workload was raised to 189.
+- The new workload correctly adds five ordinary comment first drafts and five bounded repairs to cover all 50 comment/reply first drafts and repairs. The durable invocation ceiling is now 189; update the stale assertion only. Do not reduce the workload or ceiling.
+- Fast feedback, CPU profile and first-pass writing were still running at the time of this audit. No production changes or AI requests occurred.
