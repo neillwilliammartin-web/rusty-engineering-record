@@ -1,3 +1,9 @@
+## 2026-12-31T05:05:17.464Z UTC — CPU acceptance remains pending for final Worker
+
+- Old-version preflight CPU: Cron p95 11.203 ms / max 12.364 ms, above strict <10 ms. This sample predates the final readback fixes and must not be attributed to current Worker `d9035d8e-8cb4-4d2d-844d-a649979ecad5`.
+- Final Worker activated at 05:02:46Z. Second release preflight at 05:02:32Z reported both Cron and Workflow-step CPU as `pending-no-natural-slots-since-active-deployment`.
+- Next natural slot is 05:15 UTC. No synthetic heartbeat or manual Workflow dispatch. Direct Cloudflare Observability/log inspection requires fresh owner approval; no CPU pass claimed.
+
 ## 2026-12-31T04:54:01.190Z UTC — readback-history test fixture corrected before PR validation
 
 - Candidate head advanced to `642f7633d54025c6cc31b0e1372a395f1c60563d` after a test-only scope correction: the mismatch assertions now use a local `expectedErrorMessage` constant. No runtime or gate behavior changed.
