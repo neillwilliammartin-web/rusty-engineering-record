@@ -1,3 +1,12 @@
+## 2026-12-31T22:44:25.922Z UTC — review confirms submission lifecycle is the next missing recovery boundary
+
+- Re-read the D1 `listDueJobs` SQL and `savePublicActionPreparation` / `beginPublicActionSubmission` / receipt / readback methods against the current offline SQLite implementation.
+- **Finding:** the offline selector safely excludes every job with a saved intent, but the SQLite state machine has no `action_submission` lifecycle methods. It therefore cannot distinguish prepared from started, preserve a provider receipt, or prove completed GET readback. This blocks safe recovery parity.
+- **Decision:** add the submission lifecycle as separate offline SQLite record methods, mirroring D1 states and identity checks. Starting a submission must require an exact saved intent, running owning job, matching pending usage reservation where required, and no existing outcome. Receipt/readback writes must be idempotent and cannot mark uncertain readback complete. No method will call the provider or submit a POST.
+- **Safety:** keep all saved-intent jobs out of fresh due selection until the recovery predicate is fully implemented and tested. No live activity, AI inference, D1 or deployment.
+
+---
+
 ## 2026-12-31T22:44:18.711Z UTC — corrected the three exact-head control-plane test failures
 
 - Changed stale heartbeat lease refusal to return the original validated ISO timestamp in `retryAt`, matching D1 instead of returning the internal millisecond value.
