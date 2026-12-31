@@ -15,6 +15,7 @@ export function createD1() {
     'migrations/0008_remaining_heartbeat_read_paths.sql',
     'migrations/0009_error_classification_public_readback_fix.sql',
     'migrations/0010_pending_action_submissions_index.sql',
+    'migrations/0011_recoverable_held_jobs_due_index.sql',
     'tests/fixtures/d1/research-scan-cursors-and-generations.sql',
     'tests/fixtures/d1/terminal-job-updated-index.sql'
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
