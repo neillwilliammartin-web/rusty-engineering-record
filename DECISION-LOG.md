@@ -1,3 +1,11 @@
+## 2026-12-31T23:32:31.037Z — audit update conflict and duplicate delegate finding
+
+- The first attempt to record the wrapper cleanup returned GitHub HTTP 409 because DECISION-LOG.md changed after it was read. No overwrite occurred. This entry is written against the refreshed SHA.
+- Current wrapper inspection still shows two `saveIntent` / `recordOutcome` delegate pairs. Keep the pair adjacent to `savePublicActionIntent` / `recordPublicOutcome` and remove only the second duplicate pair. Then verify exact-head CI.
+- No source or production change resulted from the failed audit write.
+
+---
+
 ## 2027-01-01T00:29:00Z UTC — remove duplicate repository delegates and test D1 parity
 
 - Re-read the current wrapper class and the SQLite intent/outcome aliases after the interface alignment patch at exact PR head 671321e30506aca8941e006c1e74113b4b99df77.
