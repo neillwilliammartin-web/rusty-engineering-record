@@ -1,3 +1,12 @@
+## 2026-12-31T23:24:00Z UTC — restore both D1-authorised uncertain readback lanes
+
+- Re-read the D1 due-job selector at the current PR head af696028bc8372f49f0f4447ea62b4ed01d46e5b, the SQLite selector, current tests and prior recovery audit entries.
+- D1 has two distinct uncertain readback paths: (1) held jobs with reason stale-action-public-outcome-could-not-be-confirmed and exact matching intent/submission/outcome; (2) completed thread-participation jobs with a latest intent and uncertain outcome transport accepted/timeout/unknown-before-recovery. Completed thread participation is explicitly exempt from the 24-hour freshness cutoff.
+- Current SQLite code includes only the held path following the 23:18 correction. Decision: restore the completed-thread path as a separate strict recovery-only predicate, require the same job/intent/submission/outcome identities and keys, allow only the three uncertain transport states, and exempt only this exact path from freshness expiry. Add positive and negative regressions for the completed path while retaining held-path tests.
+- No public POST or GET is run as part of the test. Offline source/test change only; no live D1, AI inference, production Worker, Cloudflare resource or deployment.
+
+---
+
 ## 2026-12-31T23:23:00Z UTC — correct recovery-state interpretation: D1 has both held and completed-thread lanes
 
 - The previous decision-log write returned HTTP 409 because DECISION-LOG.md changed after it was read. No overwrite occurred. Re-fetched the current PR head and re-read the D1 due-job SQL, SQLite selector, and current log.
