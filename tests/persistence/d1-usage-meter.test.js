@@ -82,6 +82,62 @@ function fakeD1({ all = [], run = [], first = [], batch = null } = {}) {
   };
 }
 
+test('research record upsert reserves the observed conflict-read and trigger-write envelope', async () => {
+  const expectedBound = {
+    rowsRead: 2,
+    rowsWritten: 7,
+    basis: 'primary-key conflict lookup and update row; research-row indexes and old-new generation trigger writes'
+  };
+  assert.deepEqual(getD1QueryCostBound('research-record-upsert'), expectedBound);
+
+  const sql = 'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, lane=excluded.lane, subject_id=excluded.subject_id, updated_at=excluded.updated_at, payload_json=excluded.payload_json';
+  const values = [
+    'research-record-1', 'discussion-candidate', 'discussion', 'subject-1',
+    '2026-12-31T10:16:00.000Z', '2026-12-31T10:16:00.000Z', '{}'
+  ];
+  const db = fakeD1({ run: [providerResult(2, 4)] });
+  const catalogue = createD1QueryCatalogue([{
+    id: 'research-record-upsert',
+    sql,
+    validateBindings: bindings => bindings.length === 7
+  }], { requireCostBounds: true });
+  const meter = createD1UsageMeter({ maxRowsRead: 2, maxRowsWritten: 7 });
+  const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
+
+  await metered.prepareAdmitted('research-record-upsert', ...values).run();
+
+  const usage = meter.snapshot({ includeQueryCosts: true });
+  assert.equal(usage.status, 'complete');
+  assert.equal(usage.rowsRead, 2);
+  assert.equal(usage.rowsWritten, 4);
+  assert.equal(usage.unknownMetadataCount, 0);
+  assert.equal(usage.queryCosts[0].reservedRowsRead, 2);
+  assert.equal(usage.queryCosts[0].reservedRowsWritten, 7);
+});
+
+test('research record upsert remains fail-closed above its corrected read bound', async () => {
+  const sql = 'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, lane=excluded.lane, subject_id=excluded.subject_id, updated_at=excluded.updated_at, payload_json=excluded.payload_json';
+  const values = [
+    'research-record-1', 'discussion-candidate', 'discussion', 'subject-1',
+    '2026-12-31T10:16:00.000Z', '2026-12-31T10:16:00.000Z', '{}'
+  ];
+  const db = fakeD1({ run: [providerResult(3, 4)] });
+  const catalogue = createD1QueryCatalogue([{
+    id: 'research-record-upsert',
+    sql,
+    validateBindings: bindings => bindings.length === 7
+  }], { requireCostBounds: true });
+  const meter = createD1UsageMeter({ maxRowsRead: 2, maxRowsWritten: 7 });
+  const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
+
+  await assert.rejects(
+    metered.prepareAdmitted('research-record-upsert', ...values).run(),
+    /d1-query-cost-bound-violated/u
+  );
+  assert.equal(meter.snapshot().unknownMetadataCount, 1);
+});
+
+
 test('strict D1 catalogues require an explicit defensible cost bound', () => {
   assert.throws(() => createD1QueryCatalogue([{
     id: 'unbounded-query',
