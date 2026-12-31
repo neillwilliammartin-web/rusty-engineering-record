@@ -159,6 +159,7 @@ export async function runNotificationPostQueueSelectionStep({
   now,
   homeActivityRows = [],
   currentPagePostIds = [],
+  inboxPageCursor = null,
   limit = 9,
   runtimeFactory = createRustyWorkerRuntime
 } = {}) {
@@ -178,6 +179,11 @@ export async function runNotificationPostQueueSelectionStep({
       currentPagePostIds.some(id => typeof id !== 'string' || !id.trim() ||
         id.length > 160 || /[\u0000-\u001f]/u.test(id))) {
     throw new TypeError('notification post queue home activity or current-page post IDs are invalid');
+  }
+  if (inboxPageCursor !== null &&
+      (typeof inboxPageCursor !== 'string' || inboxPageCursor.length > 512 ||
+        /[\u0000-\u001f]/u.test(inboxPageCursor))) {
+    throw new TypeError('notification post queue inbox cursor is invalid');
   }
   if (!Number.isInteger(limit) || limit < 1 || limit > 9) {
     throw new RangeError('notification post queue limit must be from 1 to 9');
@@ -215,6 +221,7 @@ export async function runNotificationPostQueueSelectionStep({
         checkedAt,
         homeActivityRows,
         currentPagePostIds,
+        pageCursor: inboxPageCursor,
         limit
       });
       if (!result || typeof result.status !== 'string') {
@@ -278,6 +285,10 @@ export async function runNotificationPostQueueSelectionStep({
       if (currentPagePendingPostIds.some(id => !/^[A-Za-z0-9_-]{1,160}$/u.test(id))) {
         throw new TypeError('notification post queue contains an invalid current-page post ID');
       }
+      const pagePostIds = Array.isArray(result.pagePostIds) ? [...new Set(result.pagePostIds)] : [];
+      if (pagePostIds.length > 100 || pagePostIds.some(id => !/^[A-Za-z0-9_-]{1,160}$/u.test(id))) {
+        throw new TypeError('notification post queue contains an invalid stable page inventory');
+      }
       const hasMore = result.hasMore === true;
       const remainingCount = result.remainingCount ?? 0;
       if (!Number.isInteger(remainingCount) || remainingCount < 0) {
@@ -291,6 +302,7 @@ export async function runNotificationPostQueueSelectionStep({
         remainingCount,
         nextScanCursor,
         currentPagePendingPostIds,
+        pagePostIds,
         pendingNotificationRecordsLoaded: result.pendingNotificationRecordsLoaded ?? null,
         pendingNotificationsSelected: result.pendingNotificationsSelected ?? null,
         retryStatesLoaded: result.retryStatesLoaded ?? null,
@@ -333,6 +345,7 @@ export async function runNotificationPostQueueSelectionStep({
     nextScanCursor: persisted.nextScanCursor,
     currentPagePendingPostIds: Object.freeze(Array.isArray(persisted.currentPagePendingPostIds)
       ? persisted.currentPagePendingPostIds : []),
+    pagePostIds: Object.freeze(Array.isArray(persisted.pagePostIds) ? persisted.pagePostIds : []),
     pendingNotificationRecordsLoaded: persisted.pendingNotificationRecordsLoaded,
     pendingNotificationsSelected: persisted.pendingNotificationsSelected,
     retryStatesLoaded: persisted.retryStatesLoaded,
@@ -692,6 +705,7 @@ export async function runNotificationPostSelectionWorkflow({
   now,
   homeActivityRows = [],
   currentPagePostIds = [],
+  inboxPageCursor = null,
   limit = 9,
   maxCommentWorkUnits = 12,
   runtimeFactory = createRustyWorkerRuntime
@@ -700,7 +714,7 @@ export async function runNotificationPostSelectionWorkflow({
     throw new RangeError('notification comment work-unit budget must be between 1 and 50');
   }
   const selected = await runNotificationPostQueueSelectionStep({
-    step, envelope, env, now, homeActivityRows, currentPagePostIds, limit, runtimeFactory
+    step, envelope, env, now, homeActivityRows, currentPagePostIds, inboxPageCursor, limit, runtimeFactory
   });
   let current = selected.envelope;
   if (selected.status !== 'available') {
@@ -904,7 +918,9 @@ export async function runNotificationPostSelectionWorkflow({
             throw new TypeError('notification Workflow runtime is missing post queue cursor commit support');
           }
           const committed = await runtime.ports.notifications.commitPostQueueWorkUnit({
-            nextScanCursor: post.postId
+            nextScanCursor: post.postId,
+            pageCursor: inboxPageCursor,
+            pagePostIds: selected.pagePostIds
           });
           return { committed, subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot() };
         }
