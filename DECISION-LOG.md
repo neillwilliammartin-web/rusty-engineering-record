@@ -1,3 +1,13 @@
+## 2026-12-31T19:14:00Z — scope notification cursor holds to the current inbox page
+
+- Exact-head CI showed the unconditional stale-page guard held Profile B's five-item inbox page while the shared saved-notification queue still contained posts outside that page. The 48-slot replay delivered all 15 events but completed only 10 replies; later Profile B page reads repeatedly returned the same first page with `hasMore=true`.
+- The durable post queue selector already returns the complete ordered list of pending post IDs. Preserve only the intersection of that list with the current inbox page in the durable selection result. After selected posts and their comment cursors finish, subtract the current-page posts completed in this wake to calculate a page-specific remaining count.
+- Keep the inbox cursor held when current-page posts remain, or when a post/comment unit is deferred, held, failed, unavailable or has not durably checkpointed. Allow cursor advancement when all posts belonging to this page are complete even if unrelated saved notification work remains elsewhere in the shared queue.
+- Preserve the 5-item Profile B page, 10-item Profile A page, bounded post/comment selection, durable per-post scan cursor, reply acknowledgement, profile ownership, rate limits and strict rendered public verification. No public action, live request, deployment or production resource change is authorised by this code correction.
+- Validation must prove both sides: unrelated queue remainder does not pin a completed page; unfinished posts belonging to the current page continue to hold it; full 48-slot replay reaches 35 ordinary comments, 15 notification replies and 5 posts without weakening safety gates.
+
+---
+
 ## 2026-12-29T02:30:35.259Z — continuous safe deployment fix merged and verified
 
 - Merged owner-approved PR #1568 at exact release commit `b2b9f78a051d4675975350be83665a035e0d9667`; PR head `28d615c08ddf96aab094ce442a7d4f550102888e`.
