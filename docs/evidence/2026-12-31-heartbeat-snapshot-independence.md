@@ -554,3 +554,16 @@ Traced `runNotificationReplyAcknowledgementStep` separately from the public repl
 **Cost-ledger correction:** the current prepared ordinary-comment/notification-reply public action remains 40 reads / 48 writes (plus up to four ambiguous-CAS verification reads) after lease-only optimisation. The optional broad acknowledgement step is not included; it is intentionally deferred and separately bounded. The planning ceiling of 100 reads / 100 writes therefore applies only to the prepared action submission/readback path, not the later notification acknowledgement step.
 
 **Decision:** no acknowledgement selector or notification cursor work is included in the stale-gap public-action lane. Keep it pending until a fresh snapshot. This avoids adding an unbounded/broad queue scan to the stale lane and does not compromise no-resend safety for a completed reply.
+
+
+## 2026-12-31T13:50:28.186Z UTC — stale-gap funding remains non-guaranteed against account-wide external usage
+
+Re-read the original D1 cost-contract and Workflow action-envelope evidence before deciding whether the illustrative 35,000-read / 15,000-write activity reserve can be allocated. The fresh provider snapshot is account-wide and includes usage from other databases, but Cloudflare publishes no maximum Insights reporting delay or completeness watermark. The existing 25% provider reserve remains protected; it is not available to cover an activity pool.
+
+An internal D1 governor reservation only prevents Rusty's own code from borrowing that allowance. It cannot physically reserve Cloudflare quota against another database consuming rows after the last fresh snapshot. A stale-gap pool funded from a fresh snapshot therefore protects the known Rusty workload but cannot guarantee that unseen account-wide usage will not consume the same provider headroom before the next snapshot. Historical maxima and a 2× gap estimate are useful diagnostics, not a mathematical upper bound.
+
+**Decision:** Do not allocate the illustrative activity pool yet. The exact-action D1 cost reductions are useful, but the provider-side account-wide gap remains unbounded. Keep external/other-DB usage nonzero unless the snapshot proves otherwise; preserve the 25% reserve; never use stale or estimated snapshots to top up a pool. A stale status-only Workflow remains the safe behaviour when no fresh provider snapshot is available. This is a release gate, not a reason to change the model, budget or Cron.
+
+The notification acknowledgement step is separately bounded at up to 3,525 D1 reads / 3 writes and remains deferred during stale snapshots; completed reply jobs are not returned to the draft/reply selector. Thread participation remains excluded from the split prepared-action lane.
+
+No source or production resource changed in this decision record. PR #1675 remains open/draft and unmerged.
