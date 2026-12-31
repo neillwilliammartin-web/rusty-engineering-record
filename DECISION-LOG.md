@@ -1,3 +1,10 @@
+## 2026-12-31T22:35:12.000Z UTC — add atomic notification expiry batch and regression
+
+- Added `expireNotifications` to the SQLite state machine and isolated DO wrapper. It validates a maximum 500 entries, validates each optional expected reply-job transition, and updates notification plus matching queued/deferred/held reply job within one SQLite transaction. Per-entry results report notification and reply-job expiry separately.
+- Added regression proving an expired notification and its matching linked reply job are closed together, replay does not report a second transition, and an invalid job-kind transition is rejected.
+- The adapter still lacks the complete due-job selection/recovery surface and has not been connected to the synchronizer or Workflow. No claim of stale-D1 public activity is made.
+- No live Moltbook read/POST, AI inference, production Worker/resource, D1/DO/KV binding or deployment changed. Exact-head CI is required.
+
 ## 2026-12-31T22:33:05.000Z UTC — add atomic batch expiry for notification and linked reply job
 
 - Re-read the D1 expiry implementation. The offline port currently has single-notification expiry only; the synchronizer uses a batch path when linked reply-job records are available. Without an equivalent atomic operation, a notification could expire while its linked reply job remains runnable.
