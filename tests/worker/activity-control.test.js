@@ -1063,3 +1063,16 @@ test('day rollover resets only daily counters and carries previous-day actions, 
     newDayAiAllowanceState: { verified: false, dayUtc: nextDay, remainingNeurons: 0 }
   }), /new-day-ai-allowance-unverified/u);
 });
+
+
+test('DO authority permits Profile B comments but rejects Profile B original-post manifests', () => {
+  const { control } = machine();
+  seed(control, [manifest('profile-b-comment', { profile: 'b', kind: 'comment' })]);
+  const started = claim(control, 'profile-b-comment', 'b', 'heartbeat-b', seededAt);
+  assert.equal(started.status, 'started');
+  assert.equal(started.kind, 'comment');
+
+  const { control: postControl } = machine();
+  assert.throws(() => seed(postControl, [manifest('profile-b-post', { profile: 'b', kind: 'post' })]),
+    /profile-post-ownership-mismatch/u);
+});
