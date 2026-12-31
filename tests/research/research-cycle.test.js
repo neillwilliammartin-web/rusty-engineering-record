@@ -489,6 +489,85 @@ test('discussion-candidate work units resume one saved candidate without repeati
   assert.equal(saved.joinJobId, queued[0].id);
 });
 
+test('candidate work units reconcile a saved participation job after a crash before candidate update', async t => {
+  const { repository: store } = await temporaryRepository(t);
+  const now = '2026-12-21T20:30:00.000Z';
+  const existingJob = {
+    id: 'thread-recovery-thread',
+    idempotencyKey: 'thread-participation:recovery-thread',
+    kind: 'thread-participation',
+    sourceId: 'recovery-thread',
+    state: 'queued',
+    priority: 2,
+    reason: 'join a relevant discussion with one self-checked contribution',
+    payload: { threadId: 'recovery-thread', commentText: 'The original saved draft.' },
+    createdAt: now,
+    scheduledAt: now
+  };
+  await store.saveResearchRecord({
+    id: 'discussion-candidate:recovery-thread',
+    kind: 'discussion-candidate',
+    lane: 'moltbook',
+    subjectId: 'recovery-thread',
+    title: 'A practical discussion about durable memory',
+    summary: 'A detailed discussion about preserving useful context across restarts.',
+    sourceUrl: 'https://www.moltbook.com/post/recovery-thread',
+    sourceAuthorId: 'human-agent',
+    sourceAuthorName: 'HumanAgent',
+    sourceCreatedAt: '2026-12-21T20:00:00.000Z',
+    firstDiscoveredAt: '2026-12-21T20:00:00.000Z',
+    createdAt: '2026-12-21T20:00:00.000Z',
+    status: 'discovered',
+    evidence: { tags: ['AI'], matchedInterests: ['AI'], activityScore: 9, commentCount: 2 }
+  });
+  let jobLookups = 0;
+  let freshThreadReads = 0;
+  let draftCalls = 0;
+  const repository = {
+    ...store,
+    async getJob(id) {
+      jobLookups += 1;
+      assert.equal(id, existingJob.id);
+      return existingJob;
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now,
+    workProfile: 'b',
+    settings: { interests: ['AI'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 1 },
+    sources: {
+      getDiscussionDiscoveryBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 0, remaining: 7 }),
+      getDiscussionThreadBudgetSnapshot: () => ({ name: 'research-thread-reads', limit: 3, used: 0, remaining: 3 }),
+      async getFreshDiscussionComments() {
+        freshThreadReads += 1;
+        throw new Error('saved job recovery must not reread the public thread');
+      },
+      async listDiscussions() {
+        throw new Error('saved job recovery must not repeat broad discovery');
+      }
+    },
+    writing: {
+      async draftComment() {
+        draftCalls += 1;
+        throw new Error('saved job recovery must not create another draft');
+      }
+    },
+    repository,
+    workUnit: { kind: 'discussion-candidate', recordId: 'discussion-candidate:recovery-thread' }
+  });
+
+  assert.equal(jobLookups, 1);
+  assert.equal(freshThreadReads, 0);
+  assert.equal(draftCalls, 0);
+  assert.equal(result.initialCommentsQueued, 0);
+  assert.equal(result.initialCommentsReconciled, 1);
+  assert.deepEqual(result.jobIds, [existingJob.id]);
+  assert.equal(result.workUnit.completed, true);
+  const saved = await store.getResearchRecord('discussion-candidate:recovery-thread');
+  assert.equal(saved.status, 'join-queued');
+  assert.equal(saved.joinJobId, existingJob.id);
+});
+
 test('candidate work units persist a retry checkpoint when a fresh read succeeds but no draft can run', async t => {
   const { repository } = await temporaryRepository(t);
   await repository.saveResearchRecord({
