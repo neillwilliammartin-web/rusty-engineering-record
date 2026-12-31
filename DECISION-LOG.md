@@ -1,3 +1,11 @@
+## 2026-12-31T22:45:17.540Z UTC — due selector review finds recovery-reason classification gap
+
+- **Finding:** D1 treats jobs carrying `retrying-readback-only-recovery` or any of its recoverable held reasons as recovery work, even when their persisted state is queued/deferred. The offline fresh selector currently excludes saved intents but did not yet exclude these recovery reasons.
+- **Decision:** exclude the full D1 recovery-reason set from fresh SQLite selection as well. Keep these jobs held out until the exact GET-only recovery implementation is present. Add regression coverage for both the generic readback-only reason and representative recoverable reasons.
+- **Safety:** no action with a recovery marker may enter the fresh lane. Offline-only patch; no live activity or deployment.
+
+---
+
 ## 2026-12-31T22:44:50.355Z UTC — deferred saved-intent due-lane regression added
 
 - Extended the due-job selector regression to create both a queued and a deferred job with a saved public-action intent. Both are expected to remain outside the fresh due list; ordinary due jobs retain the expected priority ordering.
