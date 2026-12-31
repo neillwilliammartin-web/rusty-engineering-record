@@ -1030,7 +1030,7 @@ export class RustyActivityControlStateMachine {
     const nextDraftAt = value.nextDraftAt;
     const lastDraftMs = isoTime(lastDraftAt, 'notification-draft-last-at');
     const nextDraftMs = isoTime(nextDraftAt, 'notification-draft-next-at');
-    if (nextDraftMs <= lastDraftMs) throw new Error('nextDraftAt must follow lastDraftAt');
+    if (nextDraftMs <= lastDraftMs) throw new Error('notification-next-draft-must-follow-last-draft');
     return this.storage.transactionSync(() => {
       const existing = this._getNotificationState('notification_draft_pacing', 'singleton');
       if (existing && Date.parse(existing.lastDraftAt) >= lastDraftMs) {
@@ -1139,7 +1139,7 @@ export class RustyActivityControlStateMachine {
         }
         return {
           acquired: false, reason: 'stale-run-requires-inspection',
-          retryAt: timestamp
+          retryAt: at
         };
       }
       state ??= { activeRun: null, recoveryAlarm: null, nextHeartbeatAt: null, lastRun: null, holds: [] };
