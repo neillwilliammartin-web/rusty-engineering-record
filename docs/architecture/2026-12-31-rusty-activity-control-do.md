@@ -77,3 +77,46 @@ A separate public-activity runtime is required. It must use the Durable Object a
 ## Current release position
 
 PR #1675 remains draft and unmerged. This document is design evidence only. The D1 status-report pool funds reports, not public activity. The illustrative D1 activity pool remains unapproved. No source runtime, production configuration, Cloudflare resource, D1/KV data, Cron, secret, model, public activity or budget was changed.
+
+
+## 2026-12-31T14:02:20.995Z UTC — full stale-independent lane is the acceptance target
+
+The prepared-action-only bridge described above is not sufficient as the final fix for the user's requirement. If the prepared queue is empty, stale D1 still prevents new public activity. It also leaves thread participation unavailable. Do not describe that bridge as having solved the stale-snapshot blocker or deploy it as the final activity fix.
+
+### Full public lane scope
+
+The production acceptance target is a D1-independent public activity runtime using the same daily object for both normal D1-fresh and stale-D1 heartbeats. Every natural Cron still starts a fresh per-heartbeat Workflow; no old heartbeat Workflow is resumed.
+
+The object must own and enforce:
+- Public discovery allowances and per-profile source counters, including the protected requests and the maximum three fresh discussion-thread reads per heartbeat.
+- Notification cursors, notification reply claims and outcomes.
+- Ordinary comments, thread participation, notification replies and original posts.
+- The shared 50-comment/reply daily cap across both profiles, five-post cap, three-comment/reply starts per heartbeat, pacing and profile ownership.
+- AI Neuron reservations, settlement and unknown-outcome charging for all Rusty inference, so normal and stale paths cannot spend separate copies of the same free allowance.
+- One-shot POST claims, receipts, immediate GET readback, uncertain quarantine and D1 reconciliation records.
+
+The Worker performs Moltbook and Workers AI network calls outside the Durable Object transaction. The object performs only short, synchronous, bounded state and budget operations. A stale-D1 Workflow must not construct the D1 runtime or call any D1 repository method.
+
+Thread participation must be ported to this control plane before claiming full 50/day coverage. Its current D1 path has a partial success-path envelope of 17,072 reads / 83 writes before additional checks; it cannot be left as an ordinary-comment path or quietly excluded from the shared 50 cap.
+
+### Exact AI workload correction
+
+Source review of `src/worker/runtime-factory.js`, `src/content/ai-writing-service.js`, and `src/domain/comment-policy.js` found a mismatch:
+- The current AI workload reserves 18 ordinary community comments + 2 follow-ups + 10 initial discussion comments + 15 notification replies = **45 comment/reply first drafts**. The shared public cap is **50**.
+- The five-post workload is separate and already reserves five original posts.
+- The existing neuron estimator uses the selected Gemma 4 26B / GLM 4.7 Flash model rates, 1.1 input-token padding and a 15% per-call margin.
+- The current calculated AI working allocation is **6,418 neurons**, leaving **3,582** of the 10,000 daily free allowance.
+- Increasing ordinary community comment first drafts from 18 to 23, and their repair allowance from 18 to 23, adds **330 neurons** (five 37-neuron first drafts plus five 29-neuron repairs).
+- The corrected proposed workload is **6,748 working neurons**, leaving **3,252 neurons (32.52%)** as emergency/provider headroom. It covers 35 ordinary/joined comments plus 15 notification replies, five original posts, existing challenge checks, critiques and research calls.
+
+This is a source-derived budget calculation, not yet a code change or a live reservation. Before implementation, add a regression test that the configured workload covers 50 comment/reply first drafts plus five posts, retains at least 25% of the 10,000-neuron daily free allowance, and keeps Gemma 4 26B as the writing model. The DO must be the single reservation authority for both normal and stale public-lane inference; D1 must not maintain a second spendable copy of those public AI reservations.
+
+### First-seed and steady-state behaviour
+
+The first production seed is a one-time migration gate: while D1 is fresh and a complete D1 reservation exists, import the exact current-day profile/comment/post/AI usage and pending public-action state into the new daily object. Store a deterministic source fingerprint. Identical re-seeds are idempotent; conflicting, incomplete, stale or ambiguous seed results hold public actions. Do not publish until the seed is confirmed.
+
+After that seed, the Durable Object is the authority for public-action and AI budgets. A stale D1 snapshot may hold D1 research/reporting, but it must not prevent new public discovery, Gemma drafting, notifications, thread participation, comments or posts while the Durable Object's own strict Free-plan reserve remains available. If the Durable Object quota or its own budget is exhausted, complete the heartbeat with an explicit public-lane hold; never fail the heartbeat or bypass the caps.
+
+### Release position
+
+The isolated host Worker/cross-script binding remains the only acceptable route to introduce the class without bypassing the live Worker's versioned release pipeline. This full-lane scope supersedes the prepared-only bridge as the final acceptance target. No source runtime, production config, Cloudflare resource, D1/KV data, deployment, public action or budget changed in this documentation update.
