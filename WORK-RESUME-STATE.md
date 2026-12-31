@@ -3348,3 +3348,9 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - Focused regression tests cover heartbeat identity, version/scheduled slot/profile, safe redaction/truncation, and unavailable detail. Exact-head Source CI and release checks are required before another controlled release attempt.
 - No direct Cloudflare query, D1 operation, migration, manual Workflow dispatch, synthetic heartbeat, public Moltbook action or production mutation was performed in this continuation. Migrations 0012/0013 remain applied and verified; do not rerun.
 - Production remains on the previously active Worker version at 100% traffic until a fully guarded repair-forward release succeeds. No automatic rollback.
+
+
+## 2026-12-31T04:29Z UTC — diagnostic redaction correction
+
+- Corrected over-escaped regex literals in the new Workflow error diagnostic helper before validation. Unit fixture now includes an actual newline, bearer-like value and URL and asserts redaction.
+- Current diagnostic branch head before this correction: `4873ee0eaaa0c2f71d115162fc86ec29570d872f`; exact-head CI must validate the corrected commit.

@@ -2237,3 +2237,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Added a bounded read-only detail lookup for each unknown errored instance and a sanitised diagnostic summary (heartbeat ID, status, version, scheduled time, profile, error class and a maximum 240-character redacted message). Unknown/malformed/duplicate failures still block release; detail-read failures still block release.
 - Added focused unit tests for diagnostic identity, sanitisation and missing detail. The pre-change and post-change audit records are in `docs/evidence/2026-12-31-workflow-reserve-diagnostic-prechange.md` and `docs/evidence/2026-12-31-workflow-reserve-diagnostic-postchange.md`.
 - Repository-only change. No live Worker, Workflow, D1 or public Moltbook state was changed. Rerun the controlled release only after exact-head validation and merge; do not bypass the error gate.
+
+
+## 2026-12-31T04:29Z UTC — diagnostic redaction regex correction
+
+- Source review found over-escaped regular-expression literals in the first diagnostic helper commit. Corrected them before CI/release validation and strengthened tests with an actual newline, bearer-like token and URL.
+- No production or external action; fail-closed Workflow error handling and exact historical allowlist remain unchanged. Pre-change audit: `docs/evidence/2026-12-31-workflow-diagnostic-sanitisation-prechange.md`; correction recorded in the diagnostic post-change audit.

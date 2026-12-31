@@ -20,3 +20,10 @@
 ## Production effect
 
 Repository-only change. No Worker upload, staging, promotion, Cloudflare direct request, D1 operation, migration, Workflow dispatch, Cron change, synthetic heartbeat or public Moltbook action was performed. The prior failed release made no production change. The controlled release must be rerun only after this exact candidate is validated and merged; the unknown Workflow error remains a release blocker until diagnosed and resolved.
+
+## 2026-12-31T04:29Z UTC — sanitisation regex correction
+
+- A source review caught over-escaped regex literals in the first generated patch. Added a pre-change audit before correction.
+- Corrected control-character, bearer-like, URL, long-token and whitespace handling to use actual JavaScript regular expressions.
+- Strengthened the unit fixture to include a real newline and asserts that bearer-like content and URL are removed.
+- No release gate or production behavior changed. Exact-head tests remain required.

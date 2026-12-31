@@ -10,7 +10,7 @@ test('summarises the exact unknown Workflow heartbeat and bounded error detail',
       id: 'rusty-online-20261231041500000',
       versionId: 'worker-version-123',
       params: { heartbeatId: 'rusty-online-20261231041500000', scheduledAt: '2026-12-31T04:15:00.000Z', workProfile: 'b' },
-      error: { name: 'TypeError', message: 'first line\\nBearer abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH https://example.test/private' }
+      error: { name: 'TypeError', message: 'first line\nBearer abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH https://example.test/private' }
     } }
   );
 
@@ -22,7 +22,7 @@ test('summarises the exact unknown Workflow heartbeat and bounded error detail',
   assert.equal(summary.workProfile, 'b');
   assert.equal(summary.errorName, 'TypeError');
   assert.doesNotMatch(summary.errorMessage, /abcdefghijklmnopqrstuvwxyz/);
-  assert.doesNotMatch(summary.errorMessage, /https:\\/\\/example\\.test/);
+  assert.doesNotMatch(summary.errorMessage, /https:\/\/example\.test/);
   assert.ok(summary.errorMessage.length <= 240);
 });
 

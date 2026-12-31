@@ -982,11 +982,11 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
 function sanitiseWorkflowDiagnosticText(value, maxLength = 240) {
   if (typeof value !== 'string') return null;
   return value
-    .replace(/[\\u0000-\\u001f\\u007f]+/gu, ' ')
-    .replace(/\\bBearer\\s+\\S+/giu, 'Bearer [redacted]')
-    .replace(/https?:\\/\\/\\S+/giu, '[url]')
-    .replace(/\\b[A-Za-z0-9_-]{40,}\\b/gu, '[redacted]')
-    .replace(/\\s+/gu, ' ')
+    .replace(/[\u0000-\u001f\u007f]+/gu, ' ')
+    .replace(/\bBearer\s+\S+/giu, 'Bearer [redacted]')
+    .replace(/https?:\/\/\S+/giu, '[url]')
+    .replace(/\b[A-Za-z0-9_-]{40,}\b/gu, '[redacted]')
+    .replace(/\s+/gu, ' ')
     .trim()
     .slice(0, maxLength);
 }
