@@ -1291,7 +1291,7 @@ test('real inbox-shaped data becomes durable notifications and reply jobs with s
   const job = [...repository.jobs.values()][0];
   assert.equal(job.kind, 'notification-reply');
   assert.equal(job.payload.aiWriting.provider, 'cloudflare-workers-ai');
-  assert.equal(job.priority, 3);
+  assert.equal(job.priority, 1, 'accepted notification replies outrank ordinary comments');
   assert.equal(job.sourceId, 'post-1');
   assert.equal(job.payload.parentCommentId, 'comment-1');
 });
