@@ -1,3 +1,12 @@
+## 2027-01-01T01:35:00Z UTC — correct the positive recovery test's missing durable transport record
+
+- Re-read the failing positive GET-only recovery test, `recordActionResult`, `recordPublicOutcome`, and the shared community executor's order of operations at exact PR head 2be0e6495bb9ce9b7952bb809861b4b0ea642240.
+- The fast run reported that a quarantined action returned idempotently before releasing its reservation. Further source tracing shows the recovery branch is intentionally gated by append-only `getPublicOutcomeHistory`: the original transport outcome must have been durably recorded before rendered readback. The shared executor does this via `recordOutcome` before the budget/result settlement path. The focused test omitted that required transport-record step, so its history was empty; the release guard correctly refused to infer a not-sent result from readback alone.
+- Decision: correct the offline test lifecycle by recording the original transport outcome through `recordPublicOutcome` before the first readback result, both for the positive not-sent recovery case and for each negative accepted/mismatched-proof case. Preserve the append-only transport history and GET-only recovery predicate. No source change is justified by this trace.
+- No live D1, Worker/Workflow, AI inference, namespace/binding, deployment or Moltbook activity.
+
+---
+
 ## 2026-12-31T23:55:58Z UTC — correct recent audit headings against GitHub UTC commit times
 
 - The user flagged an incorrect UK-time report. Checked the authoritative UK clock and compared the affected audit entries with the GitHub commit author timestamps.
