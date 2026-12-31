@@ -13,6 +13,9 @@ function queryRows(payload, label) {
     payload.result.length === 1 && payload.result[0]?.success === true &&
     Array.isArray(payload.result[0].results),
   label + ' D1 readback response is incomplete or unsuccessful.');
+  const meta = payload.result[0].meta;
+  requireCondition(Number.isSafeInteger(meta?.rows_written) && meta.rows_written === 0,
+    label + ' D1 readback is missing a valid zero-write counter; verification is not proven read-only.');
   return payload.result[0].results;
 }
 
@@ -37,11 +40,14 @@ export function verifyTerminalIndexReadback({ schemaResponse, planResponse }) {
   'The stored terminal-job index definition does not exactly match the reviewed partial index.');
 
   const planRows = queryRows(planResponse, 'Query-plan');
-  const planText = planRows.flatMap(row => row && typeof row === 'object'
-    ? Object.values(row)
-    : [row]).filter(value => typeof value === 'string').join(' | ');
-  requireCondition(planText.includes(INDEX),
-    'The terminal-job query plan does not show use of the reviewed index.');
+  const planDetails = planRows.map(row => row?.detail).filter(value => typeof value === 'string');
+  requireCondition(planDetails.length > 0,
+    'The terminal-job query plan returned no usable detail rows.');
+  requireCondition(planDetails.some(detail =>
+    /\\bSEARCH\\s+rusty_runtime_records\\s+USING\\s+(?:COVERING\\s+)?INDEX\\s+idx_rusty_runtime_terminal_jobs_updated\\b/i.test(detail)),
+  'The terminal-job query plan does not show an indexed search through the reviewed index.');
+  requireCondition(!planDetails.some(detail => /\\bSCAN\\s+rusty_runtime_records\\b/i.test(detail)),
+    'The terminal-job query plan still scans the runtime records table.');
 
   return Object.freeze({
     migration: MIGRATION,
