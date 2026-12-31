@@ -324,3 +324,16 @@ These are offline/candidate checks only. They do not prove live Worker behaviour
 **Next implementation target (not yet changed):** reduce repeated cold-isolate state-read cost safely by separating the lease/state proof needed by the public-action step from the daily post-attempt count refresh, or by persisting a same-heartbeat verified count snapshot with a strictly bounded freshness and no weakening of the five-post/day guard. Any such change must retain exact lease ownership, fail-closed post cap, immediate readback reserve, no-resend behaviour, Profile B restrictions and idempotent durable step semantics. First add path tests and prove the reduced query envelope; do not simply raise a pool amount.
 
 **Decision:** Keep the stale-gap activity reserve unallocated and unimplemented. Keep the status-only Workflow for stale snapshots, and keep the separate 1,200-read / 528-write status-report pool isolated from public activity. No public action, synthetic heartbeat, manual Workflow, production D1 write/migration, Worker restart/deploy, Cron/model/budget change or paid service was performed.
+
+
+## 2026-12-31T13:31:51.623Z UTC — pre-change plan: lease-only reads for prepared-action continuation
+
+The public-submit source confirms that its two current heartbeat-state reads have different needs. The preflight needs only the current active-run lease. Inside the durable step, comment/reply submission needs the active lease plus workflow-carried counters; an original post additionally needs the fresh daily post-count readback and must retain the full `getHeartbeatState` path. A lease-only read must therefore never replace the full state read for a new post submission.
+
+**Planned narrow change:** expose a repository method that reads the persisted heartbeat singleton only (one indexed D1 read, no daily post-attempt count query). Use it for the submission preflight and for non-post submission lease validation; retain full `getHeartbeatState` for posts. Keep the existing mock-compatible fallback to full state where the optional method is absent. This does not weaken the daily five-post guard, active lease ownership, profile attribution, marker checks, immediate four-request readback reserve or no-resend safeguards. Do not change the broader public-write preparation selector or any public action behaviour.
+
+**Expected cost effect:** remove up to 1,000 post-attempt-ledger reads from the submission preflight for every action and another up to 1,000 from the in-step lease check for comment/reply/thread actions. The post path retains the full in-step count check. This reduces the D1 cost of continuing an already-prepared action; it does not by itself fund or authorise a stale-gap action pool.
+
+**Validation required:** repository tests for exact singleton-only read and one-read catalogue bound; coordinator tests proving lease-only is used for preflight and comment submission, but full count read remains mandatory for posts; all exact-head checks. If any test reveals hidden dependence on the refreshed post count or other state fields, revert the optimization rather than weaken the guard.
+
+No source code changed in this pre-change audit entry. Production remains untouched.
