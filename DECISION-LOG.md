@@ -2307,3 +2307,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Status-only preflight is explicitly **Cloudflare Worker Observability-only**, not a D1-persisted heartbeat report. It includes the reason and the condition for resumption, and states that no Workflow D1 work or public action started. No unreserved D1 write is permitted.
 - Implementation/test head `537a5d61bcb48fe6ff4874f55d5216a01fdbbd03` passed source CI `52966211605` (2,869/2,869 offline tests; 199/199 targeted research/editorial regressions), offline CPU profile `52966211661`, fast feedback `52966211543`, and first-pass writing `52966211554`.
 - Documentation checkpoint `2469ba6ec0b4bb1d89d793bc294331722045eab4` is awaiting exact-head checks. PR #1675 remains draft/open/unmerged. No production Worker deployment, Workflow registration, D1/KV operation, migration, manual/synthetic heartbeat, Workflow dispatch, public Moltbook action or secret change occurred.
+
+
+## 2026-12-31T12:44:04Z UTC — make pre-execution budget holds durable across Workflow error boundaries
+
+- Pre-change review found that the hold path relied on a custom property attached to an exception thrown inside `step.do`. A Workflow engine boundary may wrap or serialise that exception and drop custom properties, which could bypass the resumable-hold route.
+- **Decision:** encode only the explicitly marked pre-execution budget/stale-snapshot hold as a versioned result envelope returned successfully by the durable step wrapper. After `step.do` returns that durable envelope, the wrapper raises a local hold signal outside the Workflow step boundary. On replay, the saved hold envelope raises the same local signal without executing the business callback.
+- Ordinary callback failures, unknown usage, malformed/regressed snapshots and settlement failures continue to throw and fail closed. The hold sentinel contains only reason/step metadata and the measured guard usage; it does not execute or retry the denied action.
+- Add regression tests for first execution and replay, prove the callback is never run for a held step, and rerun all exact-head checks. No production action or deployment.
