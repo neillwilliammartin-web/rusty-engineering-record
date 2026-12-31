@@ -2409,10 +2409,9 @@ async function draftNotificationReplyWorkUnit({
   return Object.freeze({ status: 'queued', jobId: summary.replyJobIds.at(-1) ?? null });
 }
 /**
- * Commit the inbox-page cursor only after the caller has durably completed
- * every item and all per-post work for that page. Production D1 uses the
- * atomic paired-cursor repository operation; the legacy fallback preserves
- * compatibility with older repository adapters.
+ * Commit the inbox-page cursor only after every inbox item is durably saved.
+ * A terminal page retains its current non-null cursor so later arrivals can
+ * be polled from the tail without resetting the independent post scan cursor.
  */
 export async function commitNotificationInboxPageWorkUnit({
   repository,
