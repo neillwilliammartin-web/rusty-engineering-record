@@ -930,6 +930,155 @@ export class RustyActivityControlStateMachine {
     });
   }
 
+
+  saveJob(job) {
+    this._assertNotificationStateDay();
+    if (!job || typeof job !== 'object' || Array.isArray(job)) throw new Error('invalid-job');
+    const id = requiredString(job.id, 'job-id', 200);
+    const key = requiredString(job.idempotencyKey, 'job-idempotency-key', 256);
+    if (JSON.stringify(job).length > 32_768 || containsSensitiveField(job)) throw new Error('invalid-job-record');
+    return this.storage.transactionSync(() => {
+      const existing = this._getNotificationState('job', id);
+      if (existing) {
+        if (JSON.stringify(existing) !== JSON.stringify(job)) throw new Error('job-id-conflict');
+        return structuredClone(existing);
+      }
+      const duplicate = rows(this.sql,
+        "SELECT record_id,payload_json FROM rusty_activity_notification_records WHERE record_type='job' AND json_extract(payload_json,'$.idempotencyKey')=? LIMIT 1",
+        key)[0];
+      if (duplicate) {
+        const previous = JSON.parse(duplicate.payload_json);
+        if (JSON.stringify({ ...previous, id: null }) !== JSON.stringify({ ...job, id: null })) {
+          throw new Error('job-idempotency-conflict');
+        }
+        return structuredClone(previous);
+      }
+      this._putNotificationState('job', id, structuredClone(job), {
+        state: job.state ?? 'queued', createdAt: job.createdAt ?? new Date().toISOString()
+      });
+      return structuredClone(this._getNotificationState('job', id));
+    });
+  }
+
+  getJob(jobId) {
+    this._assertNotificationStateDay();
+    return this._getNotificationState('job', requiredString(jobId, 'job-id', 200));
+  }
+
+  listJobsByIds(ids) {
+    this._assertNotificationStateDay();
+    if (!Array.isArray(ids) || ids.length > 100) throw new Error('invalid-job-ids');
+    return [...new Set(ids.map(id => requiredString(id, 'job-id', 200)))]
+      .flatMap(id => {
+        const job = this._getNotificationState('job', id);
+        return job ? [job] : [];
+      });
+  }
+
+  updateJob(job) {
+    this._assertNotificationStateDay();
+    if (!job || typeof job !== 'object' || Array.isArray(job)) throw new Error('invalid-job');
+    const id = requiredString(job.id, 'job-id', 200);
+    requiredString(job.idempotencyKey, 'job-idempotency-key', 256);
+    return this.storage.transactionSync(() => {
+      const existing = this._getNotificationState('job', id);
+      if (!existing) return false;
+      if (existing.idempotencyKey !== job.idempotencyKey || existing.kind !== job.kind) {
+        throw new Error('job-identity-conflict');
+      }
+      this._putNotificationState('job', id, structuredClone(job), {
+        state: job.state ?? 'queued', createdAt: job.createdAt ?? new Date().toISOString()
+      });
+      return true;
+    });
+  }
+
+  listPendingNotificationsWithJobs(limit = 100) {
+    return this.listPendingNotifications(limit).map(notification => ({
+      ...notification,
+      linkedReplyJob: notification.replyJobId ? this.getJob(notification.replyJobId) : null
+    }));
+  }
+
+  linkNotificationReplyJob(notificationId, replyJobId) {
+    this._assertNotificationStateDay();
+    const id = requiredString(notificationId, 'notification-id', 256);
+    const replyId = requiredString(replyJobId, 'notification-reply-job-id', 200);
+    return this.storage.transactionSync(() => {
+      const notification = this._getNotificationState('notification', id);
+      if (!notification) throw new Error('notification not found');
+      if (notification.retiredAt || notification.expiredAt) throw new Error('terminal-notification-cannot-be-linked-to-reply');
+      if (notification.replyJobId === replyId) return structuredClone(notification);
+      if (notification.replyJobId) throw new Error('notification already linked to a different reply');
+      const job = this._getNotificationState('job', replyId);
+      if (!job || job.kind !== 'notification-reply') throw new Error('notification reply job must be saved before linking');
+      const updated = { ...notification, replyJobId: replyId };
+      this._putNotificationState('notification', id, updated, { state: 'pending' });
+      return structuredClone(updated);
+    });
+  }
+
+  acknowledgeNotification(notificationId, replyJobId, at) {
+    this._assertNotificationStateDay();
+    const id = requiredString(notificationId, 'notification-id', 256);
+    const replyId = requiredString(replyJobId, 'notification-reply-job-id', 200);
+    isoTime(at, 'notification-acknowledged-at');
+    return this.storage.transactionSync(() => {
+      const notification = this._getNotificationState('notification', id);
+      if (!notification) throw new Error('notification not found');
+      if (notification.retiredAt || notification.expiredAt) throw new Error('terminal-notification-cannot-be-acknowledged-by-reply');
+      if (notification.acknowledgedAt) {
+        if (notification.replyJobId === replyId) return structuredClone(notification);
+        throw new Error('notification already acknowledged by a different reply');
+      }
+      const job = this._getNotificationState('job', replyId);
+      if (!job || job.kind !== 'notification-reply') throw new Error('notification reply job must be saved before acknowledgement');
+      if (notification.replyJobId && notification.replyJobId !== replyId) throw new Error('notification already linked to a different reply');
+      const updated = { ...notification, acknowledgedAt: at, replyJobId: replyId };
+      this._putNotificationState('notification', id, updated, { state: 'acknowledged' });
+      return structuredClone(updated);
+    });
+  }
+
+  retireNotification(notificationId, at, reason = 'no-reply-needed', category = null) {
+    this._assertNotificationStateDay();
+    const id = requiredString(notificationId, 'notification-id', 256);
+    isoTime(at, 'notification-retired-at');
+    requiredString(reason, 'notification-retirement-reason', 256);
+    if (category !== null && (typeof category !== 'string' || !/^[a-z][a-z0-9_-]{0,31}$/u.test(category))) {
+      throw new Error('invalid-notification-category');
+    }
+    return this.storage.transactionSync(() => {
+      const existing = this._getNotificationState('notification', id);
+      if (!existing) return null;
+      if (existing.retiredAt) return structuredClone(existing);
+      if (existing.acknowledgedAt || existing.replyJobId || existing.expiredAt) {
+        throw new Error('notification-is-already-linked-to-reply-or-terminal-state');
+      }
+      const updated = {
+        ...existing, ...(category ? { category } : {}),
+        state: 'retired', retiredAt: at, retirementReason: reason
+      };
+      this._putNotificationState('notification', id, updated, { state: 'retired' });
+      return structuredClone(updated);
+    });
+  }
+
+  expireNotification(notificationId, at, reason = 'notification-reply-expired') {
+    this._assertNotificationStateDay();
+    const id = requiredString(notificationId, 'notification-id', 256);
+    isoTime(at, 'notification-expired-at');
+    requiredString(reason, 'notification-expiry-reason', 256);
+    return this.storage.transactionSync(() => {
+      const existing = this._getNotificationState('notification', id);
+      if (!existing) return null;
+      if (existing.acknowledgedAt || existing.expiredAt || existing.retiredAt) return structuredClone(existing);
+      const updated = { ...existing, state: 'expired', expiredAt: at, expiryReason: reason };
+      this._putNotificationState('notification', id, updated, { state: 'expired' });
+      return structuredClone(updated);
+    });
+  }
+
   saveNotification(notification) {
     this._assertNotificationStateDay();
     const id = requiredString(notification?.id, 'notification-id', 256);
