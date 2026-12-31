@@ -34,6 +34,26 @@ export const KNOWN_HISTORICAL_PRE_WORKFLOW_DEFERRED_HEARTBEATS = Object.freeze([
     publicWrites: 0,
     workflowInstanceLookup: '404 workflows.api.error.instance.not_found',
     workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:05:00Z'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261231061500000',
+    scheduledAt: '2026-12-31T06:15:00.000Z',
+    workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
+    cron: '15,45 * * * *',
+    scheduledTime: 1798697746000,
+    eventTimestamp: 1798697747166,
+    eventId: '01MB5BV0PY0000000000000007',
+    requestId: '82fe81cee2e2a417a63159e198f2f20b',
+    status: 'd1-budget-deferred',
+    reason: 'd1-account-usage-snapshot-stale',
+    errorCode: 'RST-RES-006',
+    preflight: true,
+    ran: false,
+    stepCount: 0,
+    publicWrites: 0,
+    workerCpuUs: 8980,
+    workflowInstanceLookup: '404 workflows.api.error.instance_not_found',
+    workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:15:33Z'
   })
 ]);
 
