@@ -2830,3 +2830,8 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The existing 44-step planner remains a separate calculator; the live Workflow envelope still permits 50 total / 48 work steps. This full-day test is designed around that existing 48-work-step limit, so do not replace it with an unproven 44-step cap.
 - Current exact candidate head at correction time: `03a6b6ce8b62c030f15b9454cc52945831a1ea11`. Source CI, fast feedback and CPU profiling were still running; offline verification and first-pass writing had completed successfully. Wait for exact-head CI before claiming this replay passes.
 - No production services, bindings, Durable Objects, D1/KV, Cron, public actions, model, budget or secrets changed.
+
+## 2026-12-31T15:24:33Z UTC — audit correction recorded
+
+- Appended an explicit correction to the 15:23:40 record. The earlier audit entry remains visible, with its incorrect test-coverage claim superseded by this precise inventory of what the 48-slot durable Workflow test does and does not prove.
+- Documentation-only commit: `3a8163560eb43b21354ab2c8a4b57fbceb5ba187`. The source head and exact-head checks must be refreshed after this update. No runtime code or production resources changed.
