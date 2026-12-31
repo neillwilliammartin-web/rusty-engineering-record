@@ -393,6 +393,17 @@ test('three-shard Workflow planner rejects a shard or daily envelope above its h
   }).withinInstanceLimits, false);
 });
 
+test('three-shard Workflow planner rejects fractional and negative heartbeat step counts', () => {
+  const fractional = Array(48).fill(44);
+  fractional[0] = 43.5;
+  assert.throws(() => calculateDailyWorkflowStepEnvelope({ heartbeatSteps: fractional }),
+    /heartbeat-step-cap-exceeded/u);
+  const negative = Array(48).fill(44);
+  negative[0] = -1;
+  assert.throws(() => calculateDailyWorkflowStepEnvelope({ heartbeatSteps: negative }),
+    /heartbeat-step-cap-exceeded/u);
+});
+
 test('three-shard Workflow planner cannot raise the Free-plan daily or per-instance ceiling', () => {
   assert.throws(() => calculateDailyWorkflowStepEnvelope({ dailyWorkingLimit: 2_251 }),
     /daily-working-limit-exceeds-free-reserve/u);
