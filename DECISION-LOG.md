@@ -2251,3 +2251,8 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Added a narrow exact-code/notSent guard to readPostById, matching the already-merged comment recovery fix. This closes the same before-send accounting gap for post readbacks.
 - Added an individual-post recovery regression. Ordinary transport errors remain safely unavailable; no retry or public write.
 - The five exact error records and their explicit empty failed-step constraints remain unchanged. The 8-request lane and 49-step ceiling remain unchanged.
+
+
+## 2026-12-31T04:58:39Z UTC — controlled production release completed
+
+Release run 52904827085 completed successfully against source commit c567fc3ba20e8295711251dd277e2a222b19e356. Worker version 7563dc37-0c37-4cb6-9867-46c25b1d4dda is verified at 100% traffic with exact bundle SHA-256 9350a716a013c961edae0d8c4791fb84fd796434c138e11f59da3eee93b6789d. Existing Workflow resource 1d58ffe8-1579-4833-a57d-19ac3c3337d8 now uses version c7f24f86-202e-49f7-acfd-01deea68b358. Cron remains exactly 15,45 * * * *. The previous version 8f5275e9-20aa-4721-89b1-2a339e3a837c is preserved as a manual emergency reference; no automatic rollback. All controlled-release checks passed, including exact artifact, 100% traffic, D1 exclusion/no production D1 writes, Free reserve and quiet guard. The five exact historical readback errors remain errored and charged at 49 steps each (245 total). Pre-deploy Cron CPU was p95 11.203 ms / max 12.364 ms, so post-deploy CPU validation remains pending natural heartbeats. PR #1658 remains the post-readback follow-up candidate.

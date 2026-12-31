@@ -3360,3 +3360,14 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - Added the additional individual-post readback fix: readPostById now propagates only WORKER_SUBREQUEST_BUDGET_EXHAUSTED with notSent=true during recovery, with a dedicated regression. This complements PR #1649's merged comment-readback fix.
 - Fresh exact-head Source CI, fast feedback, offline CPU profile and first-pass writing are required after this addition. Do not merge until all pass.
 - No production action. The normal controlled release must re-read the full live error inventory and pass all Free-reserve, CPU, artifact, staging and postactivation checks.
+
+
+## 2026-12-31T04:58:39Z UTC — production deployment confirmed
+
+- Controlled release run 52904827085 succeeded. Source commit: c567fc3ba20e8295711251dd277e2a222b19e356.
+- New 100% Worker version: 7563dc37-0c37-4cb6-9867-46c25b1d4dda. Bundle SHA-256: 9350a716a013c961edae0d8c4791fb84fd796434c138e11f59da3eee93b6789d.
+- Workflow resource: 1d58ffe8-1579-4833-a57d-19ac3c3337d8; version: c7f24f86-202e-49f7-acfd-01deea68b358.
+- Cron remains 15,45 * * * *. Previous version 8f5275e9-20aa-4721-89b1-2a339e3a837c retained as manual emergency reference. No automatic rollback.
+- Release preflight and postactivation checks all passed. The five historical readback errors remain recorded and charged at 245 estimated steps total.
+- Pre-deploy Cron CPU was p95 11.203 ms / max 12.364 ms. Wait for natural :15/:45 heartbeats for real post-deployment CPU and readback evidence; no manual heartbeat/dispatch. Direct production logs require fresh explicit authorization.
+- PR #1658 is the only open follow-up candidate for the individual-post notSent readback path; validate exact head before merge and use controlled release if safe.
