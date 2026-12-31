@@ -109,6 +109,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   const writeTimes = [];
   const writeEvents = [];
   const fetchPaths = [];
+  const notificationReadTimes = [];
   let postDraft = 0;
   let notificationDraft = 0;
 
@@ -196,6 +197,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     assert.equal(target.pathname.includes('/agents/dm'), false, 'DM routes are forbidden');
     fetchPaths.push(target.pathname);
     if (target.pathname === '/api/v1/notifications') {
+      notificationReadTimes.push(clock.now());
       // Expose only the notification arriving at this natural slot. Repeated
       // reads in the same heartbeat cannot replay an already-delivered event.
       const slotNumber = Math.floor(
@@ -402,6 +404,13 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
         reason: job?.reason,
         payload: job?.payload
       })),
+      notificationDeliveries: notifications.map(item => ({
+        id: item.id,
+        availableSlot: item.availableSlot,
+        deliveredAt: item.deliveredAt ?? null,
+        receivedAt: item.receivedAt ?? null
+      })),
+      notificationReadTimes,
       notifications: notificationsSaved.map(item => ({
         id: item?.id,
         source: item?.source,
