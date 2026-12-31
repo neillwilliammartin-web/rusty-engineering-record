@@ -1,3 +1,15 @@
+## 2026-12-31T22:05:00Z UTC — started-action recovery read validated offline
+
+- The isolated Durable Object host now exposes a bounded `listStartedActions` RPC. It returns only actions already marked started for the seeded day/profile, including the persisted claim token and safe action metadata required for a later GET-only recovery pass. It remains available after the send grant expires because it cannot create a new claim or send a POST.
+- Exact source candidate `f36cd3ce3fc41a51370f9a901891f9e357d970a0` passed all five required offline checks:
+  - Rusty Source CI run `53045369244`: **2,970 passed, 0 failed**; reproducible build, exact-prebuilt dry-run, isolated runtime build and isolated DO host build passed.
+  - Fast PR feedback `53045369183`: passed.
+  - Offline verification regression `53045369198`: passed.
+  - Offline CPU profile `53045369200`: passed.
+  - First-pass writing regression `53045369249`: passed.
+- This completes the offline action-control RPC slice for prepare/list/claim/list-started/record-result, including profile ownership, bounded manifest queue and GET-only recovery discovery. It does not implement the actual Moltbook GET reconciliation/result recording runtime, notification cursors/acknowledgements, due-job scheduling/leases, community reservation port, or common normal/stale-D1 authority. The D1-independent public activity runtime and full stale-D1 workload remain unproven. Production budget grants and AI allowance seeding remain closed.
+- No live Worker, D1/DO/KV resource, binding, AI inference, public Moltbook action or deployment changed.
+
 ## 2026-12-31T22:04:38.680Z UTC — reject pre-claim or future public readback timestamps
 
 - Review of the new started-action recovery path found that `recordActionResult` validates that `readbackAt` is a parseable ISO timestamp, but does not compare it with the durable `started_at` time. A stale rendered-profile observation from before the current claim could therefore be accepted as proof for a later action if its other fields matched.
