@@ -805,13 +805,31 @@ export class RustyActivityControlStateMachine {
 
   reserveCommunityAction(input) {
     const request = validateCommunityActionReservation(input);
-    const jobId = input?.jobId == null ? null : requiredString(input.jobId, 'community-reservation-job-id', 200);
+    const jobId = requiredString(input?.jobId, 'community-reservation-job-id', 200);
     return this.storage.transactionSync(() => {
       const day = one(this.sql, 'SELECT day_utc FROM rusty_activity_day WHERE singleton=1');
       if (!day || day.day_utc !== request.dayUtc) return { ok: false, reason: 'community-action-ledger-unseeded-or-stale' };
+      const ownerJob = this.getJob(jobId);
+      if (!ownerJob) throw new Error('community-action-reservation-owner-job-not-found');
+      const expectedKey = `${ownerJob.idempotencyKey}:community:${request.dayUtc}:${ownerJob.nextAttemptAt ?? 'first-attempt'}`;
+      if (ownerJob.kind !== request.actionType ||
+          ownerJob.payload?.communityReservationKey !== request.idempotencyKey ||
+          expectedKey !== request.idempotencyKey) {
+        throw new Error('community-action-reservation-owner-key-mismatch');
+      }
+      const ownerIntent = this.getPublicActionIntent(jobId);
+      if (!ownerIntent || ownerIntent.id !== jobId ||
+          ownerIntent.idempotencyKey !== ownerJob.idempotencyKey ||
+          ownerIntent.kind !== ownerJob.kind ||
+          ownerIntent.sourceId !== ownerJob.sourceId) {
+        throw new Error('community-action-reservation-owner-intent-mismatch');
+      }
       const existing = this.getCommunityActionReservation(request.idempotencyKey);
       if (existing) {
-        if (existing.actionType !== request.actionType || existing.dayUtc !== request.dayUtc || (existing.jobId ?? null) !== jobId) throw new Error('community-action-reservation-idempotency-conflict');
+        if (existing.actionType !== request.actionType || existing.dayUtc !== request.dayUtc ||
+            existing.jobId !== jobId) {
+          throw new Error('community-action-reservation-idempotency-conflict');
+        }
         if (existing.status === 'released') throw new Error('released-reservation-requires-new-attempt-key');
         return { ok: true, reservation: existing, reused: true };
       }
@@ -832,7 +850,9 @@ export class RustyActivityControlStateMachine {
         request.idempotencyKey, request.dayUtc, request.bucket, request.actionType, request.createdAt, request.createdAt, jobId
       );
       const reservation = this.getCommunityActionReservation(request.idempotencyKey);
-      if (!reservation || reservation.status !== 'pending' || (reservation.jobId ?? null) !== jobId) throw new Error('community-action-reservation-insert-not-confirmed');
+      if (!reservation || reservation.status !== 'pending' || reservation.jobId !== jobId) {
+        throw new Error('community-action-reservation-insert-not-confirmed');
+      }
       return { ok: true, reservation, reused: false };
     });
   }
