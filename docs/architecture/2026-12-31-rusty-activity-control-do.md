@@ -43,6 +43,25 @@ These are account-wide limits shared with other namespaces. Historical usage is 
 
 SQL methods must synchronously consume each cursor before any `await`, use bounded point/range queries, and record actual `rowsRead`/`rowsWritten` evidence. Keep indexes minimal and include their write amplification in every bound. Use synchronous SQLite transactions for each atomic claim/counter/state transition; do not perform external HTTP or AI calls inside the Durable Object transaction.
 
+
+
+## Account-wide usage evidence and limits of the telemetry
+
+A read-only Cloudflare API namespace inventory returned nine SQLite Durable Object namespaces in this account. All nine are named for Rusty scripts/labs/tests, including the retired `rustybollocks-moltbook-agent_RustyCoordination`, the old AI-recovery and rollback labs, notification cleaner lab, cursor audit test, and rebuilt staging state. The live `rusty-moltbook-live` Worker is not among the namespace owners. Do not inspect, reuse, migrate, delete, or write any of these existing namespaces as part of this work.
+
+A read-only GraphQL schema inspection confirmed that account-wide `durableObjectsPeriodicGroups` exposes `rowsRead`, `rowsWritten`, `cpuTime`, and `duration`, while `durableObjectsInvocationsAdaptiveGroups` exposes `requests`. An account-wide daily query for 1–31 December returned activity rows only for 1–8 December. Highest observed daily values across the returned days were:
+
+- Requests: 41,470 on 3 December.
+- Durable Object duration: 834.39 GB-seconds on 3 December.
+- SQLite rows read: 730,462 on 7 December.
+- SQLite rows written: 33,834 on 7 December.
+
+The current 31 December SQLite storage query returned nine namespace records totalling 47,702,016 bytes (about 45.5 MiB). No activity rows were returned for 9–31 December. This absence is not proof of zero current usage or a freshness/completeness watermark.
+
+**Critical limitation:** Cloudflare documents GraphQL Analytics as an analytics view, not a measure of the usage Cloudflare uses for billing. GraphQL can use adaptive sampling and has ingestion delay. The connected OpenAPI specification exposes namespace inventory and general billing-usage endpoints, but this investigation did not identify an unrestricted, authoritative current endpoint for all four Durable Object Free-tier quota dimensions. Therefore the historical values above are diagnostic baselines only, not a live admission signal and not a guaranteed maximum for the other namespaces.
+
+**Budget decision:** do not authorise the new Durable Object for public activity solely from these GraphQL values or from a Rusty-local counter. A future implementation must hard-cap every Rusty RPC/SQL/storage/compute dimension and demonstrate a worst-case envelope that preserves the 25% provider reserve even when the other existing namespaces continue consuming their observed allowance. If that cannot be proven with a trustworthy account-wide source or a defensible conservative envelope, keep the public-action binding inactive. Do not interpret a missing GraphQL data point as spare quota.
+
 ## Runtime separation
 
 The existing `createRustyWorkerRuntime` rejects startup without `env.DB`; the AI writer, notification synchronizer, community executor, action/job/outcome repository, profile pacing, and recovery are currently D1-backed. Adding a binding alone does not create a D1-independent activity runtime.
