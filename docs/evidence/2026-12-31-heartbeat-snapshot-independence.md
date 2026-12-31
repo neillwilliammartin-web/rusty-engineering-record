@@ -165,3 +165,16 @@ The status-report upsert is already an admitted query with a reviewed 1-read / 5
 **Decision:** Do not allocate or implement a stale-gap activity pool yet. The current evidence is insufficient to state a complete per-action worst-case envelope or a safe number of stale slots. Continue exact source/query tracing and tests first. Any pool must be funded only from a fresh verified account-wide snapshot, counted in pending governor totals before ordinary work, held within the 75% working ceiling, preserve external usage and the 25% provider reserve, and never be replenished from stale telemetry. If these conditions cannot be proven, retain the status-only hold rather than risk exceeding the free allowance.
 
 **Production safety:** No production change, D1/KV write, migration, manual/synthetic heartbeat, Workflow dispatch, Worker restart/pause, public Moltbook action, model/budget/Cron change or paid service was performed.
+
+
+## Conservative report-pool amount after poison-path review — 2026-12-31T13:08:28Z
+
+The earlier 624 reads / 384 writes amount covers claim CAS plus report upsert only. To include the worst-case poison CAS after an ambiguous or over-bound outcome, the implemented pool must reserve more:
+
+- Claim CAS: at most 3 attempts = 12 reads / 3 writes.
+- One report upsert: 1 read / 5 writes.
+- Poison CAS: at most 3 attempts = 12 reads / 3 writes.
+- Total: **25 reads / 11 writes per natural slot**.
+- Across 48 slots: **1,200 reads / 528 writes per UTC day**.
+
+The pool is still funded only from a fresh verified account-wide snapshot, counted in pending totals before ordinary heartbeat admission, held for the UTC day, and never lent to research or public activity. The per-slot meter must enforce the full 25/11 before each provider prepare. Ambiguous or over-bound outcomes consume the slot, attempt to mark the pool unknown, and are never retried. If no valid funded pool exists, the status-only Workflow emits Observability evidence without a D1 report write.
