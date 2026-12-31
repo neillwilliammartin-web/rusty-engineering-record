@@ -1079,6 +1079,59 @@ export class RustyActivityControlStateMachine {
     });
   }
 
+
+  expireNotifications(entries) {
+    this._assertNotificationStateDay();
+    if (!Array.isArray(entries) || entries.length > 500) {
+      throw new Error('invalid-notification-expiry-entries');
+    }
+    return this.storage.transactionSync(() => entries.map(entry => {
+      const id = requiredString(entry?.notification?.id, 'notification-id', 256);
+      const at = entry?.at ?? new Date().toISOString();
+      isoTime(at, 'notification-expired-at');
+      const reason = requiredString(entry?.reason ?? 'notification-reply-expired',
+        'notification-expiry-reason', 256);
+      const expectedJob = entry?.expectedReplyJob ?? null;
+      const jobUpdate = entry?.replyJobUpdate ?? null;
+      if (jobUpdate) {
+        if (!expectedJob || expectedJob.id !== jobUpdate.id ||
+            expectedJob.kind !== 'notification-reply' || jobUpdate.kind !== 'notification-reply' ||
+            !['queued', 'deferred', 'held'].includes(expectedJob.state) ||
+            jobUpdate.state !== 'failed' || jobUpdate.reason !== 'notification-reply-expired') {
+          throw new Error('invalid-notification-expiry-job-transition');
+        }
+      }
+      const notification = this._getNotificationState('notification', id);
+      let notificationExpired = false;
+      let replyJobExpired = false;
+      if (notification && !notification.acknowledgedAt &&
+          !notification.expiredAt && !notification.retiredAt) {
+        this._putNotificationState('notification', id, {
+          ...notification, state: 'expired', expiredAt: at, expiryReason: reason
+        }, { state: 'expired', updatedAt: at });
+        notificationExpired = true;
+      }
+      if (jobUpdate) {
+        const currentJob = this._getNotificationState('job', jobUpdate.id);
+        if (currentJob && currentJob.kind === 'notification-reply' &&
+            currentJob.state === expectedJob.state &&
+            (currentJob.reason ?? null) === (expectedJob.reason ?? null)) {
+          this._putNotificationState('job', jobUpdate.id, structuredClone(jobUpdate), {
+            state: jobUpdate.state, updatedAt: at,
+            createdAt: jobUpdate.createdAt ?? at
+          });
+          replyJobExpired = true;
+        }
+      }
+      return {
+        notificationId: id,
+        notificationExpired,
+        replyJobExpired,
+        replyJobId: replyJobExpired ? jobUpdate.id : null
+      };
+    }));
+  }
+
   saveNotification(notification) {
     this._assertNotificationStateDay();
     const id = requiredString(notification?.id, 'notification-id', 256);
