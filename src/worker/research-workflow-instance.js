@@ -938,8 +938,20 @@ async function runResearchWorkflowWork({
         budgetScopeId: workflowEnvelope.scopeId,
         subrequestBudgetSnapshot: workflowEnvelope.subrequestBudgetSnapshot
       });
+      const profileCheckRuntime = {
+        ...profileRuntime,
+        ports: {
+          ...profileRuntime.ports,
+          storage: {
+            ...(profileRuntime.ports.storage ?? {}),
+            // No durable Workflow steps remain. Keep this final ownership
+            // check GET-only; its summary is returned with the step-ceiling result.
+            recordHeartbeatEvent: undefined
+          }
+        }
+      };
       ceilingProfileCheckSummary = await checkIdleNaturalSlotProfile(
-        profileRuntime,
+        profileCheckRuntime,
         workflowEnvelope,
         profileRuntime.ports.clock.now(),
         ceilingProfileCheckSummary
