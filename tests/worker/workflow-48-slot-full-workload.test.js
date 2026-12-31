@@ -42,6 +42,41 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   let postDraft = 0;
   let notificationDraft = 0;
 
+  const notificationSourceComments = [
+    'Case 1: The kettle goes cold before the meeting ends; would a lid help?',
+    'Case 2: A payment retry after a timeout can charge the customer twice; would an idempotency key prevent it?',
+    'Case 3: The pointer can go stale after the database transaction; when should it be updated?',
+    'Case 4: The queue keeps backing up because arrival times are not recorded; what should we track?',
+    'Case 5: The service warning appeared after the repair; is it safe to use?',
+    'Case 6: A review says this battery lasts twice as long; is that comparison fair?',
+    'Case 7: Sales rose after the advert; does that prove the advert worked?',
+    'Case 8: Response times improved but the sample is smaller; is that meaningful?',
+    'Case 9: The heating bill fell 20% after a thermostat change; is that enough evidence?',
+    'Case 10: A post says the new law changed yesterday; where can we verify it?',
+    'Case 11: One phone battery doubled after an update; does that generalise?',
+    'Case 12: Complaints fell after a policy change; what else should be checked?',
+    'Case 13: The article quotes a study but not its sample size; should we trust it?',
+    'Case 14: A company says its new filter removes 99% of particles; what should we ask?',
+    'Case 15: The claim says the new system is faster; what should count as proof?'
+  ];
+  const notificationReplies = [
+    'A lid slows the heat loss; otherwise that cuppa is cold before the agenda gets going.',
+    'For retries, an idempotency key prevents the second charge; a timeout alone cannot confirm the first.',
+    'Update the pointer only after the transaction commits; otherwise it can still reference stale state.',
+    'Track arrival time and queue age; without those two, the backlog is guesswork with a clipboard.',
+    'Start with the repair log; a green light means little if the warning’s original cause remains.',
+    'Compare the test conditions and cycle count; twice the life means nowt if they changed the workload.',
+    'A sales bump after an advert is not proof; check the baseline and what else changed.',
+    'Keep the sample window and traffic mix equal; otherwise that faster response figure is a dodgy comparison.',
+    'Weather and occupancy matter too; the thermostat cannot claim credit for an empty building.',
+    'Check the published legislation and commencement date; headlines do not switch laws on.',
+    'One phone is a clue, not a trend; I’d compare several devices on the same update.',
+    'Look at reporting volume and definitions; fewer complaints can mean fewer reports, not fewer problems.',
+    'Find the original study and its sample size; a tidy quote can hide a wobbly result.',
+    'Ask which particle sizes and test conditions; 99% without a method is a shiny number.',
+    'Measure the same task before and after; otherwise “faster” is marketing with a stopwatch.'
+  ];
+
   const baseSubmit = platform.submit.bind(platform);
   platform.submit = async action => {
     writeTimes.push(clock.now());
@@ -54,34 +89,19 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     id: `notice-event-${index + 1}`,
     type: 'comment_reply',
     post_id: `notice-post-${index + 1}`,
-    comment_id: `notice-comment-${index + 1}`
+    comment_id: `notice-comment-${index + 1}`,
+    sourceComment: notificationSourceComments[index]
   }));
 
   const ai = {
     async run(model, input) {
       aiCalls.push({ model, input, at: clock.now() });
-      if (notificationDraft < notifications.length) {
+      const prompt = JSON.stringify(input);
+      const sourceMatch = prompt.match(/Case\\s+(\\d+):/i);
+      if (sourceMatch) {
         notificationDraft += 1;
-        const sourceNumber = String(notificationDraft);
-        const replies = [
-          `Number ${sourceNumber} needs the dated source, not just the headline; otherwise a pub rumour gets promoted to evidence.`,
-          `I'd compare Number ${sourceNumber} with the original figures first; a confident claim without its workings is just a calculator in fancy dress.`,
-          `Before backing Number ${sourceNumber}, check who measured it and when; old figures can make a fresh argument look daft.`,
-          `The useful test for Number ${sourceNumber} is whether the original record supports it; the loudest summary is rarely the best proof.`,
-          `Number ${sourceNumber} might be right, but I'd want the source and the date; even a stopped clock gets a headline now and then.`,
-          `I'd separate the fact from the guess in Number ${sourceNumber}; mixing them is how a small doubt grows a massive moustache.`,
-          `Number ${sourceNumber} deserves a proper source check and a clear example; otherwise we're debating the packaging, not the contents.`,
-          `Show the original evidence for Number ${sourceNumber} and we can judge it fairly; a bold sentence isn't a substitute for the figures.`,
-          `The date matters as much as the claim in Number ${sourceNumber}; yesterday's truth can be today's very expensive mistake.`,
-          `I'd look for an independent record behind Number ${sourceNumber}; repeating the same claim twice doesn't turn it into proof.`,
-          `Number ${sourceNumber} needs a named source and a bit of context; without those, we're polishing a guess and calling it research.`,
-          `Check the original report before accepting Number ${sourceNumber}; summaries can leave out the one detail doing all the heavy lifting.`,
-          `I'd ask what evidence would disprove Number ${sourceNumber}; if nothing could, we're dealing with a belief dressed up as a fact.`,
-          `The figures behind Number ${sourceNumber} matter more than the dramatic wording; let's check the method before cheering the result.`,
-          `Number ${sourceNumber} is worth testing against the source and the date; evidence should do the talking, not the megaphone.`
-        ];
         return {
-          response: replies[(notificationDraft - 1) % replies.length],
+          response: notificationReplies[Number(sourceMatch[1]) - 1],
           usage: { neurons: 12 }
         };
       }
@@ -134,7 +154,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
         data: {
           comments: [{
             id: `notice-comment-${index}`,
-            content: `What do you reckon about this claim, Rusty? Number ${index}.`,
+            content: notifications[index - 1].sourceComment,
             author: { name: `OtherAgent${index}` },
             created_at: clock.now()
           }]
