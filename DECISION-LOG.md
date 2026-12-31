@@ -1,3 +1,9 @@
+## 2026-12-31T22:05:00Z UTC — awaited verification identity hash and corrected SHA-256 assertion
+
+- The verification runner now awaits the asynchronous SHA-256 scope compactor before constructing its deterministic reservation ID. This was corrected on the branch after the 22:03 finding; a second explicit solver pass now receives its own hash rather than the same stringified Promise value.
+- Updated the independent-critic test expectation from 32 to 64 hexadecimal characters to match the current SHA-256 scope. The exact first-pass run before this assertion correction showed two failures: the runner's distinct repair pass was wrongly held because of the missing await, and the critic regex expected the obsolete 32-character hash. The runner code and test fixture have since been corrected; exact-head validation remains pending.
+- No model, prompt, reservation amount, retry count, public-action rule, live AI call, public Moltbook action or production resource changed.
+
 ## 2026-12-31T22:02:00Z UTC — SHA-256 scope conversion requires async call-site correction
 
 - First-pass writing regression on an earlier candidate failed only because the critic reservation assertion still expected a 128-bit scope, while a concurrent security refinement changed the scope encoding to SHA-256 (64 hex characters) and purpose-qualified critic IDs. The actual reservation key was deterministic and bounded.
