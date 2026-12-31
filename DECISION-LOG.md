@@ -1,3 +1,14 @@
+## 2027-01-01T00:40:00Z UTC — prevent post-claim thread reservation release
+
+- Re-read the final-cap claim pacing adjustment, reservation/action linkage, release transition and new offline regression at exact PR head b8e7a24cbc51764f7b23f01193a547ce7bd76be5.
+- The reserved thread slot is now excluded from the separate pacing-opportunity count while remaining included in the hard 50/day committed total. The final-slot test claims at the final :45 opportunity and verifies the combined total remains 50; a competing ordinary comment is still blocked.
+- `releaseCommunityAction` now checks the reservation's persisted owner job and matching thread action row. It refuses release when the action is `started`, `verified` or `quarantined`; a thread reservation with no persisted owner also fails closed. Added checks for both started and quarantined actions. Pre-claim release remains possible only with verified not-visible evidence and explicit not-sent/rejected transport.
+- Existing atomic result handling remains: fully verified rendered proof settles the reservation; any unverified result quarantines the action and marks the reservation uncertain, keeping its slot charged. Seed-time thread manifests and runtime wiring remain disabled.
+- A prior audit write returned HTTP 409 after the branch advanced; no overwrite occurred. This entry is based on a fresh DECISION-LOG.md SHA. Exact-head Source CI and focused regressions are still required; no pass is claimed.
+- No live D1, Worker/Workflow, AI inference, namespace/binding, deployment or Moltbook activity.
+
+---
+
 ## 2027-01-01T00:41:00Z UTC — offline atomic thread reservation lifecycle slice
 
 - Re-read the current Activity-Control state machine, SQLite reservation schema/snapshot, community executor reservation-key logic, offline test fixtures and the architecture contract before and after the changes.
