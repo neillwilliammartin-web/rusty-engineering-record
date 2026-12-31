@@ -116,17 +116,19 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     MOLTBOOK_AGENT_NAME: 'rustybollocks',
     MOLTBOOK_AGENT_ID: AGENT_ID,
     MOLTBOOK_ACCOUNT_ID: ACCOUNT_ID,
-    MOLTBOOK_DEFAULT_SUBMOLT: 'general'
+    MOLTBOOK_DEFAULT_SUBMOLT: 'general',
+    RUSTY_PUBLIC_ACTIONS_ENABLED: 'true'
   };
 
-  const runtimeFactory = (_env, options = {}) => {
-    const runtime = createRustyWorkerRuntime(runtimeEnv, { ...options, clock, fetchImpl });
-    runtime.ports.platform = platform;
-    runtime.ports.research = {
+  const runtimeFactory = (_env, options = {}) => createRustyWorkerRuntime(runtimeEnv, {
+    ...options,
+    clock,
+    fetchImpl,
+    platformOverride: platform,
+    researchOverride: {
       async runCycle() { return { discussionsFound: 0, feedItemsFound: 0 }; }
-    };
-    return runtime;
-  };
+    }
+  });
 
   const seedRuntime = runtimeFactory({}, {});
   for (let index = 1; index <= 35; index += 1) {
