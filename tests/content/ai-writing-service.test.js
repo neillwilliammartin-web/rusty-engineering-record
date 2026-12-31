@@ -3719,8 +3719,22 @@ test('initial discussion prompts use a minimal source-first fallback when the re
 });
 
 
-test('strict AI writing reservations require a durable scope and reuse the same ID on replay', async () => {
-  const repo = repository();
+test('strict AI writing reservations require durable scope and hold exact Workflow replay before inference', async () => {
+  const calls = [];
+  const reserved = new Set();
+  const repo = {
+    calls,
+    async reserveUsage(...args) {
+      calls.push(['reserve', ...args]);
+      const id = args[2];
+      if (reserved.has(id)) return { ok: false, reason: 'ai-reservation-replay-held', reservation: { id, status: 'pending' } };
+      reserved.add(id);
+      return { ok: true, reservation: { id, status: 'pending' } };
+    },
+    async settleUsage(...args) { calls.push(['settle', ...args]); return true; },
+    async getAiQuotaLock() { return null; },
+    async saveAiQuotaLock(lock) { return { saved: true, lock }; }
+  };
   let inferenceCalls = 0;
   const writer = createAccountedAiWritingService({
     ai: { async run() {
@@ -3744,12 +3758,16 @@ test('strict AI writing reservations require a durable scope and reuse the same 
 
   const scopedRequest = { ...request, reservationScopeId: 'r:heartbeat-15:comment:job-123' };
   const first = await writer.draft(scopedRequest);
-  const replay = await writer.draft(scopedRequest);
   assert.equal(first.accepted, true, JSON.stringify(first));
-  assert.equal(replay.accepted, true, JSON.stringify(replay));
-  const reservationIds = repo.calls.filter(call => call[0] === 'reserve').map(call => call[3]);
-  assert.deepEqual(reservationIds, [
-    'ai-writing:community-comment:r:heartbeat-15:comment:job-123:attempt-0',
-    'ai-writing:community-comment:r:heartbeat-15:comment:job-123:attempt-0'
-  ]);
+  await assert.rejects(() => writer.draft(scopedRequest), /ai-neuron-budget-reservation-denied/u);
+  assert.equal(inferenceCalls, 1, 'an exact Workflow replay must not invoke the model again');
+
+  const nextAttempt = await writer.draft({ ...scopedRequest, reservationScopeId: 'r:heartbeat-15:comment:job-123:retry-1' });
+  assert.equal(nextAttempt.accepted, true, JSON.stringify(nextAttempt));
+  assert.equal(inferenceCalls, 2, 'a genuinely new persisted attempt receives a distinct reservation');
+  const reservationIds = calls.filter(call => call[0] === 'reserve').map(call => call[3]);
+  assert.equal(reservationIds.length, 3);
+  assert.equal(reservationIds[0], reservationIds[1], 'Workflow replay must reuse exactly the same reservation ID');
+  assert.notEqual(reservationIds[0], reservationIds[2], 'a new persisted attempt must not collide with the earlier reservation');
+  assert.match(reservationIds[0], /^ai-writing:community-comment:scope-[0-9a-f]{32}:attempt-0$/u);
 });
