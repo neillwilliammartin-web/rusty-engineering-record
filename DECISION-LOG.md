@@ -1,3 +1,13 @@
+## 2026-12-31T22:48:12.447Z UTC — saved-intent due jobs enter recovery ordering, never fresh submission
+
+- Updated the offline SQLite due-job selector to match the D1 distinction between fresh work and recovery work. Queued/deferred jobs with saved action intents are now returned in the recovery lane; they are no longer silently stranded. A running public job with a saved intent and no submission marker is also returned for interrupted-preparation reconciliation.
+- Recovery items sort after fresh items at the same priority, while retaining priority, scheduled-time and ID ordering. Existing due-time and notification/comment/follow freshness checks remain in force. Running jobs without an intent remain excluded.
+- Regression now covers queued, deferred and interrupted-running saved-intent cases, recovery reason records, fresh-before-recovery ordering and result limits.
+- **Safety boundary:** this is selector visibility only. The caller must use the saved intent for GET-only reconciliation; this does not authorise a public POST. Prepared/started submission marker parity and held-job exact-proof parity remain incomplete. No public action or AI inference occurred.
+- **Validation:** pending exact-head CI.
+
+---
+
 ## 2026-12-31T22:47:44.442Z UTC — align offline due-job recovery with D1 saved-intent semantics
 
 - **Finding:** the current SQLite `listDueJobs` excluded every job with a saved action intent. The D1 selector deliberately includes queued/deferred jobs with intents in the recovery lane, and also admits running public jobs interrupted after intent persistence but before a submission marker. The heartbeat engine must see these jobs to perform GET-only reconciliation; excluding them strands recoverable work. Returning them must never authorise a new POST.
