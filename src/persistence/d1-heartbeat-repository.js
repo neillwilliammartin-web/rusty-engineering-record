@@ -470,7 +470,15 @@ const HEARTBEAT_STALE_COMMUNITY_RESERVATION_CANDIDATES_READ_SQL = `WITH communit
 // permits a retry only after the previous attempt is confirmed not-visible and retryable.
 // Use the parent/attempt index for one reverse-ordered lookup per owner instead of
 // joining every historical attempt before applying the final result limit.
-const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH owner_candidates(record_id) AS (
+const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH terminal_job_candidates AS MATERIALIZED (
+           SELECT record_id,created_at,updated_at
+           FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_terminal_jobs_updated
+           WHERE record_type='job' AND state IN ('held','completed','failed')
+             AND updated_at>=?
+           ORDER BY updated_at DESC,record_id DESC
+           LIMIT 2001
+         ),
+         owner_candidates(record_id) AS (
            SELECT value FROM json_each(?)
            UNION
            SELECT record_id FROM (
@@ -492,14 +500,7 @@ const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH owner_candidates(rec
            UNION
            SELECT value FROM json_each(?)
            UNION
-           SELECT job.record_id FROM (
-             SELECT record_id,created_at,updated_at
-             FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_terminal_jobs_updated
-             WHERE record_type='job' AND state IN ('held','completed','failed')
-               AND updated_at>=?
-             ORDER BY updated_at DESC,record_id DESC
-             LIMIT 2001
-           ) AS job
+           SELECT job.record_id FROM terminal_job_candidates AS job
            CROSS JOIN rusty_runtime_records AS intent INDEXED BY sqlite_autoindex_rusty_runtime_records_1
            CROSS JOIN rusty_runtime_records AS outcome INDEXED BY sqlite_autoindex_rusty_runtime_records_1
            WHERE intent.record_type='action_intent' AND intent.parent_id=job.record_id
@@ -514,7 +515,8 @@ const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH owner_candidates(rec
              AND COALESCE(json_extract(outcome.payload_json,'$.publicReadbackEvidence.staleRecoveryReadback'),0) != 1
          ),
          owner_counts AS (
-           SELECT COUNT(*) AS owner_count FROM owner_candidates
+           SELECT MAX(COUNT(*), (SELECT COUNT(*) FROM terminal_job_candidates)) AS owner_count
+           FROM owner_candidates
          ),
          action_owners(record_id) AS (
            SELECT record_id FROM owner_candidates LIMIT 2001
@@ -1073,9 +1075,9 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
       validateBindings: values => values.length === 0 },
     { id: 'heartbeat-stale-action-intent-owners-read', sql: HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL,
       validateBindings: values => values.length === 5 &&
-        validRuntimeRecordIdArrayJson(values[0]) && validTimestamp(values[1]) &&
-        validRuntimeRecordIdArrayJson(values[2]) && validRuntimeRecordIdArrayJson(values[3]) &&
-        values[4] === values[1] },
+        validTimestamp(values[0]) && validRuntimeRecordIdArrayJson(values[1]) &&
+        values[2] === values[0] &&
+        validRuntimeRecordIdArrayJson(values[3]) && validRuntimeRecordIdArrayJson(values[4]) },
     { id: 'heartbeat-recoverable-held-jobs-read', sql: HEARTBEAT_RECOVERABLE_HELD_JOBS_READ_SQL,
       validateBindings: values => values.length === RECOVERABLE_HELD_JOB_KINDS.length +
         RECOVERABLE_HELD_JOB_REASONS.length + 3 &&
@@ -1860,8 +1862,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // allowance or pin its lease. Terminal uncertain community reservations
       // remain conservatively charged but are not in-flight work.
       const intentRows=await allAdmitted('heartbeat-stale-action-intent-owners-read',
-        JSON.stringify(runningIds),runStartedAt,
-        JSON.stringify(reservationJobIds),JSON.stringify(communityOwnerJobIds),runStartedAt);
+        runStartedAt,JSON.stringify(runningIds),runStartedAt,
+        JSON.stringify(reservationJobIds),JSON.stringify(communityOwnerJobIds));
       const ownerCount = Number(intentRows.find(row => row.record_id === null)?.owner_count);
       const actionRows = intentRows.filter(row => row.record_id !== null);
       const actionOverflow = !Number.isSafeInteger(ownerCount) || ownerCount > 2000 ||
