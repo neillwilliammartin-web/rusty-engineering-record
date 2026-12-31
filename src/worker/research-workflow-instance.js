@@ -891,12 +891,14 @@ async function runResearchWorkflowWork({
       (Number.isInteger(postQueueOutcome.remainingCount) && postQueueOutcome.remainingCount > 0);
     const postWorkBlocksInboxCursor =
       ['deferred', 'held', 'step-ceiling', 'failed', 'unavailable'].includes(postQueueOutcome.status) ||
-      // The post scan cursor checkpoints only the last selected post; it does
-      // not persist the remaining IDs from this inbox page as a separate queue.
-      // Keep the inbox page open until every post ID has been selected and
-      // scanned, so the next natural wake can reread this page and resume after
-      // the durable post cursor without stranding its unselected remainder.
-      postWorkRemains;
+      // The post queue includes saved work from both profiles. Only current-page
+      // post IDs may hold this inbox cursor; unrelated queue remainder must not
+      // pin a five-item page forever. The selector's durable result records the
+      // current-page intersection, and completed posts are subtracted only after
+      // their comment cursors and forward scan cursor have been committed.
+      (Number.isInteger(postQueueOutcome.currentPageRemainingCount)
+        ? postQueueOutcome.currentPageRemainingCount > 0
+        : postWorkRemains && postQueueOutcome.cursorCheckpointed !== true);
     // Saved notification replies are independently selected on later wakes.
     pageCursorOutcome = notificationOutcome.pageCommit &&
         !postWorkBlocksInboxCursor
