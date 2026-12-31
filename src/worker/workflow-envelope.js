@@ -160,10 +160,32 @@ function validateWorkUnit(workUnit) {
     : workUnit.reservationId === null
       ? null
       : requireText(workUnit.reservationId, 'workUnit.reservationId', 160);
+  let sourcePostReadback;
+  if (workUnit.sourcePostReadback !== undefined) {
+    const proof = workUnit.sourcePostReadback;
+    if (kind !== 'public-submit' || !plainObject(proof) || proof.status !== 'available') {
+      throw new TypeError('sourcePostReadback must be an available proof on a public-submit workUnit');
+    }
+    const postId = requireText(proof.postId, 'sourcePostReadback.postId', 128);
+    if (!Number.isInteger(proof.contentLength) || proof.contentLength < 1) {
+      throw new TypeError('sourcePostReadback.contentLength must be a positive integer');
+    }
+    const checkedAt = requireText(proof.checkedAt, 'sourcePostReadback.checkedAt', 64);
+    if (!Number.isFinite(Date.parse(checkedAt))) {
+      throw new TypeError('sourcePostReadback.checkedAt must be a valid timestamp');
+    }
+    sourcePostReadback = Object.freeze({
+      status: 'available',
+      postId,
+      contentLength: proof.contentLength,
+      checkedAt
+    });
+  }
   return Object.freeze({
     kind,
     recordId,
-    ...(reservationId === undefined ? {} : { reservationId })
+    ...(reservationId === undefined ? {} : { reservationId }),
+    ...(sourcePostReadback ? { sourcePostReadback } : {})
   });
 }
 
