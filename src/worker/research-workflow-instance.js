@@ -948,7 +948,7 @@ async function runResearchWorkflowWork({
     });
   }
 
-  if (publicActionWorkflowAvailable && workflowEnvelope.stepCount <= 38) {
+  if (publicActionWorkflowAvailable && workflowEnvelope.stepCount <= 48) {
     publicActionOutcome = await publicActionPreparationStep({
       step,
       envelope: workflowEnvelope,
@@ -959,6 +959,7 @@ async function runResearchWorkflowWork({
         replyOutcome,
         wakeSlot: payload.scheduledAt
       }),
+      profileCheckOnly: workflowEnvelope.stepCount > 38,
       runtimeFactory
     });
     workflowEnvelope = publicActionOutcome.envelope;
