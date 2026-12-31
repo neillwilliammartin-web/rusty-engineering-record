@@ -236,8 +236,15 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
   }
 
   const rawStatements = new WeakMap();
+  const statementCosts = new WeakMap();
+  const reserveCost = cost => {
+    if (!cost) return;
+    if (typeof meter.reserveCost !== 'function') throw new Error('d1-query-cost-budget-unavailable');
+    meter.reserveCost(cost);
+  };
+  const isMeterPolicyError = error => ['d1-query-cost-bound-violated', 'd1-query-usage-metadata-unknown'].includes(error?.code);
 
-  function wrapStatement(initialStatement, { alreadyBound = false } = {}) {
+  function wrapStatement(initialStatement, { alreadyBound = false, costBound = null } = {}) {
     let statement = initialStatement;
     const wrapped = {
       bind(...values) {
@@ -249,10 +256,10 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
       async all(...args) {
         try {
           const result = await statement.all(...args);
-          meter.recordResult(result);
+          meter.recordResult(result, costBound);
           return result;
         } catch (error) {
-          meter.recordUnknown();
+          if (!isMeterPolicyError(error)) meter.recordUnknown();
           throw error;
         }
       },
@@ -283,6 +290,7 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
       }
     };
     rawStatements.set(wrapped, statement);
+    if (costBound) statementCosts.set(wrapped, costBound);
     return wrapped;
   }
 
@@ -297,9 +305,11 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
       // same pre-provider catalogue checks used by prepareAdmitted().
       const prepareBound = values => {
         const admittedSql = queryCatalogue.admitSql(sql, values);
+        const costBound = typeof queryCatalogue.costSql === 'function' ? queryCatalogue.costSql(sql, values) : null;
+        reserveCost(costBound);
         const statement = db.prepare(admittedSql);
         const bound = values.length > 0 ? statement.bind(...values) : statement;
-        return wrapStatement(bound, { alreadyBound: true });
+        return wrapStatement(bound, { alreadyBound: true, costBound });
       };
       return {
         bind(...values) {
@@ -324,8 +334,10 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
         throw new Error('d1-query-catalogue-unavailable');
       }
       const sql = queryCatalogue.admit(queryId, values);
+      const costBound = typeof queryCatalogue.cost === 'function' ? queryCatalogue.cost(queryId, values) : null;
+      reserveCost(costBound);
       const statement = db.prepare(sql).bind(...values);
-      return wrapStatement(statement, { alreadyBound: true });
+      return wrapStatement(statement, { alreadyBound: true, costBound });
     },
     async batchAdmitted(specifications) {
       if (!queryCatalogue || typeof queryCatalogue.admit !== 'function') {
@@ -342,11 +354,22 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
         }
         return {
           sql: queryCatalogue.admit(specification.queryId, specification.values),
-          values: specification.values
+          values: specification.values,
+          costBound: typeof queryCatalogue.cost === 'function'
+            ? queryCatalogue.cost(specification.queryId, specification.values)
+            : null
         };
       });
-      const statements = admitted.map(({ sql, values }) =>
-        wrapStatement(db.prepare(sql).bind(...values), { alreadyBound: true }));
+      const presentCosts = admitted.map(entry => entry.costBound).filter(Boolean);
+      if (presentCosts.length > 0) {
+        reserveCost({
+          rowsRead: presentCosts.reduce((sum, cost) => sum + cost.rowsRead, 0),
+          rowsWritten: presentCosts.reduce((sum, cost) => sum + cost.rowsWritten, 0),
+          basis: 'admitted-batch-sum'
+        });
+      }
+      const statements = admitted.map(({ sql, values, costBound }) =>
+        wrapStatement(db.prepare(sql).bind(...values), { alreadyBound: true, costBound }));
       return metered.batch(statements);
     },
     async batch(statements) {
@@ -366,13 +389,22 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
           meter.recordUnknown(Math.max(1, statements.length));
           return results;
         }
-        for (const result of results) meter.recordResult(result);
+        let policyError = null;
+        for (let index = 0; index < results.length; index += 1) {
+          try {
+            meter.recordResult(results[index], statementCosts.get(statements[index]) ?? null);
+          } catch (error) {
+            if (isMeterPolicyError(error)) policyError ??= error;
+            else throw error;
+          }
+        }
         if (results.length < statements.length) {
           meter.recordUnknown(statements.length - results.length);
         }
+        if (policyError) throw policyError;
         return results;
       } catch (error) {
-        meter.recordUnknown(Math.max(1, statements.length));
+        if (!isMeterPolicyError(error)) meter.recordUnknown(Math.max(1, statements.length));
         throw error;
       }
     },
