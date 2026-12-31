@@ -1,9 +1,8 @@
-# Current handover pointer — 2026-12-31T04:03:15Z UTC
+# Current handover pointer — 2026-12-31T09:06:04.750Z UTC
 
-Latest operational checkpoint: [CURRENT-HANDOVER-2026-12-31-0359.md](CURRENT-HANDOVER-2026-12-31-0359.md). It supersedes the 29 December handover for current production/release status. Migration 0013 is independently verified in production; PR #1611 has five of six checks green on its latest head and remains draft pending the final check and separate Worker-deployment approval.
+Latest operational checkpoint: [CURRENT-HANDOVER-2026-12-31-0906.md](CURRENT-HANDOVER-2026-12-31-0906.md). PR #1668 is merged and validated at the source/test level; its controlled release failed because the verifier misclassified the exact 05:15 safe pre-Workflow D1 deferral. PR #1669 is the sole open candidate fixing that exact evidence gap.
 
-**Release status:** Migrations 0012 and 0013 are applied and verified. No Worker deployment has occurred. Do not merge PR #1611 until exact-head checks, fresh D1 snapshot and separate owner approval are confirmed.
-
+**Release status:** production Worker version `d9035d8e-8cb4-4d2d-844d-a649979ecad5` remains live at 100%; no deployment of PR #1668 or #1669 has occurred. The 05:15 stale-snapshot guard remains fail-closed. PR #1669 must pass all exact-head checks and the normal controlled release gate before deployment.
 
 ---
 
