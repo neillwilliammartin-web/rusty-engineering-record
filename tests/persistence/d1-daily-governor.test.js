@@ -101,6 +101,16 @@ test('D1 governor rejects missing, stale, regressed or incomplete account snapsh
   }));
 });
 
+test('D1 snapshot freshness covers the 30-minute poller cadence and fails closed beyond 35 minutes', () => {
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.snapshotMaxAgeMs, 35 * 60_000);
+  assert.doesNotThrow(() => validateD1AccountUsageSnapshot(snapshot(), {
+    dayUtc: '2026-12-30', now: '2026-12-30T01:35:00.000Z'
+  }));
+  assert.throws(() => validateD1AccountUsageSnapshot(snapshot(), {
+    dayUtc: '2026-12-30', now: '2026-12-30T01:35:00.001Z'
+  }), error => error.code === 'd1-account-usage-snapshot-stale');
+});
+
 test('D1 governor estimates a fresh unverified snapshot without inventing a provider watermark', () => {
   const options = { dayUtc: '2026-12-30', now: '2026-12-30T01:00:00.000Z' };
   const legacy = snapshot({
@@ -114,6 +124,7 @@ test('D1 governor estimates a fresh unverified snapshot without inventing a prov
   assert.equal(validated.completenessStatus, 'estimated');
   assert.equal(validated.completenessWatermark, null);
   assert.equal(validated.estimate.method, D1_DAILY_GOVERNOR_ESTIMATION.method);
+  assert.equal(validated.estimate.tailHorizonMs, 40 * 60_000);
   assert.equal(validated.estimatedAccountWideRowsRead,
     legacy.accountWideRowsRead + validated.estimate.tailAllowanceRowsRead);
   assert.ok(validated.estimate.tailAllowanceRowsRead >= 616_164);
