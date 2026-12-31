@@ -3047,3 +3047,12 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - No test assertion, runtime code, page size, public-action limit, cursor condition, verification requirement or production configuration was changed.
 - Next action: inspect the exact current-head full-workload failure payload. Only then decide whether a runtime correction is justified.
 - No production Worker, D1, KV, Durable Object, Cron, AI service, public Moltbook action, binding, budget, or secret was touched.
+
+## 2026-12-31T19:29:00Z UTC — duplicate inbox reads within one heartbeat confirmed (pre-fix)
+
+- Re-read the current Workflow coordinator, `createWorkflowNotificationSyncSummary`, `public-action-workflow-coordinator.js`, and heartbeat-engine inbox gating.
+- The 48-slot trace records two independent inbox GETs in the same natural heartbeat: the Workflow-owned 5/10-item page read and the legacy heartbeat synchroniser's 50-item read. The helper passed to the heartbeat engine returns `available` and backlog status but omits the exact `wakeSlot`. The heartbeat engine therefore cannot recognise that the Workflow already checked the inbox; on a continuation it repeats the GET.
+- The duplicate reads are not a valid way to finish the current page: both use the same unchanged durable cursor, and the Workflow owns per-item persistence, post processing and page commit. The second reader competes with that owner and adds unneeded requests. The replay still creates and acknowledges only 10 of 15 replies; no production inference is made from this offline test.
+- Decision: pass the exact scheduled wake timestamp into the Workflow notification summary so the heartbeat engine can suppress its duplicate same-wake inbox read. Do not claim this alone fixes the 10/15 failure. Add a regression that each natural heartbeat performs at most one inbox GET, then rerun the 48-slot workload to see whether later notification records progress.
+- Preserve the 5/10 Workflow page bounds, durable per-item saves, page cursor holds until complete, reply queue limits, 50/day cap, 3-per-heartbeat cap, 21-second spacing, profile ownership and rendered verification.
+- No production Worker, D1, KV, Durable Object, Cron, AI service, public Moltbook action, binding, budget or secret was touched.
