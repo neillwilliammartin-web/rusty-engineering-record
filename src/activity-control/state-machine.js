@@ -155,11 +155,10 @@ export class RustyActivityControlStateMachine {
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_heartbeat_kind_status ON rusty_activity_actions(day_utc, heartbeat_id, kind, status)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_pacing (singleton INTEGER PRIMARY KEY CHECK(singleton=1), last_started_at TEXT NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_heartbeat_counts (day_utc TEXT NOT NULL, heartbeat_id TEXT NOT NULL, comment_reply_count INTEGER NOT NULL, PRIMARY KEY(day_utc, heartbeat_id))");
-  }
-
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_ai_budget (day_utc TEXT PRIMARY KEY, daily_neuron_limit INTEGER NOT NULL, working_neuron_limit INTEGER NOT NULL, invocation_limit INTEGER NOT NULL, bucket_limits_json TEXT NOT NULL, quota_lock_json TEXT)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_ai_reservations (reservation_id TEXT PRIMARY KEY, day_utc TEXT NOT NULL, bucket TEXT NOT NULL, estimated_neurons INTEGER NOT NULL, actual_neurons INTEGER, purpose TEXT NOT NULL, reserved_at TEXT NOT NULL, settled_at TEXT, usage_source TEXT, status TEXT NOT NULL CHECK(status IN ('pending','settled')))");
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_ai_day_bucket ON rusty_activity_ai_reservations(day_utc,bucket,status)");
+  }
 
   seedDay({
     dayUtc,
