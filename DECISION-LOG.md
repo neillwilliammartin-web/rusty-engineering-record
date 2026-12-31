@@ -2937,3 +2937,12 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Changed only the stale assertion in `tests/platform/moltbook-notification-sync.test.js` to expect priority 1 for an accepted notification reply. This matches the existing production code and its documented intent: notification replies outrank ordinary comments so they do not expire while waiting.
 - Source change commit: `f808c28b630eef0e09a1ff4ecfeb9f586e025a8e`. No production runtime code, expiry window, public-action policy, model, AI allowance or Workflow budget changed. Exact-head checks are required.
 - The 12 ordinary-comment expiries in the full-day replay remain unresolved and are still a hard blocker. No production services, public actions, deployment, binding or secret touched.
+
+
+## 2026-12-31T17:16:00Z UTC — expanded full-day replay diagnosis
+
+- Re-read the full failure payload from Source CI job `164090118165`, not only the assertion summary.
+- The 48-slot replay's 35 ordinary comments: 12 failed the existing 30-minute immediate-publish window; 23 were marked completed through exact readback recovery. The 15 notification jobs: 12 completed through readback recovery, two expired before immediate publish, and one failed first-pass drafting. The fake platform recorded 35 writes total, so the required 55-write workload was not reached.
+- All 24 Profile A slots report `postScheduling.status=failed`, with no local date, slots checked or jobs created; all Profile B slots correctly report not applicable. Consequently all five post jobs are absent. The error's safe source code fell back to generic `post-slot-scheduling-failed`; exact exception detail is not present in the test output. The current offline fixture uses `createD1()` and the production D1 repository adapter; this needs a focused isolated diagnostic of `ensureDailyPostJobs` before any scheduling code is changed.
+- The failure is therefore broader than comment fairness: post-slot scheduling fails on the A lane, and comment/reply expiry/first-pass drafting also prevents full workload completion. Keep all safety limits and the 30-minute expiry intact until the precise causes are proven. Do not mark the candidate ready or deploy.
+- The latest candidate after the notification-priority assertion correction is `f9c4ed331e6ba1473ebd5fa9d1fc8ffe36f7738f`; no CI run was yet visible at this head when this note was written. No production resource, Worker, D1, KV, DO, AI, Cron, public Moltbook activity, binding or secret was touched.
