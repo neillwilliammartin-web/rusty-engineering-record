@@ -150,12 +150,29 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   ];
 
   const baseSubmit = platform.submit.bind(platform);
+  const baseReadPublic = platform.readPublic.bind(platform);
+  const remoteIdFor = actionId => `remote-${String(actionId).replace(/[^A-Za-z0-9_-]/gu, '-')}`;
   platform.submit = async action => {
     writeTimes.push(clock.now());
     writeEvents.push({ at: clock.now(), kind: action.kind ?? null, id: action.id ?? null });
     const result = await baseSubmit(action);
     if (typeof action.id === 'string') platform.readbacks.push(action.id);
-    return result;
+    return { ...result, remoteId: remoteIdFor(action.id) };
+  };
+  platform.readPublic = async (actionId, intent) => {
+    const result = await baseReadPublic(actionId, intent);
+    if (result.visible !== true) return result;
+    const remoteId = remoteIdFor(actionId);
+    return {
+      ...result,
+      remoteId,
+      ...(result.renderedBadgeEvidence ? {
+        renderedBadgeEvidence: {
+          ...result.renderedBadgeEvidence,
+          commentId: remoteId
+        }
+      } : {})
+    };
   };
 
   // Notifications arrive across the day. The two overlap slots (23 and 24)
