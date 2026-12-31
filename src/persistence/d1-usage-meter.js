@@ -173,7 +173,9 @@ export function createD1UsageMeter({ maxRowsRead = null, maxRowsWritten = null }
       queryCost.maxActualRowsWritten = Math.max(queryCost.maxActualRowsWritten, meta.rows_written);
     }
     if (costBound && (meta.rows_read > costBound.rowsRead || meta.rows_written > costBound.rowsWritten)) {
-      unknownMetadataCount += 1;
+      // Provider metadata is valid: retain the exact actual usage so the daily
+      // governor can settle within the reservation, while this error still
+      // stops further business work and records the under-bound query.
       if (queryCost) queryCost.overBoundCount += 1;
       throw policyError('d1-query-cost-bound-violated', [
         'query=' + (costBound.queryId ?? 'unidentified'),
