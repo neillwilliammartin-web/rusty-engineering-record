@@ -110,7 +110,7 @@ const writeOverrides = Object.freeze({
   'research-learning-record-save': bound(1, 4, 'learning-row-primary-unique-post-and-observed-index-writes'),
   'research-schedule-by-name-update': bound(1, 2, 'schedule-row-and-primary-key-index'),
   'research-record-create-if-absent': bound(1, 7, 'research-row-primary-three-secondary-and-generation-trigger-writes'),
-  'research-record-upsert': bound(1, 7, 'research-row-index-updates-and-old-new-generation-trigger-writes'),
+  'research-record-upsert': bound(2, 7, 'primary-key conflict lookup and update row; research-row indexes and old-new generation trigger writes'),
   'research-vote-decision-claim': bound(1, 5, 'vote-record-plus-primary-and-three-secondary-indexes'),
   'research-task-claim': bound(1, 3, 'research-row-and-generation-row-plus-primary-index'),
   'research-deferred-retry-claim': bound(1, 3, 'research-row-and-generation-row-plus-primary-index'),
