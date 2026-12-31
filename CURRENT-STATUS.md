@@ -13,7 +13,7 @@
 
 ---
 
-[Previous status history follows unchanged]
+---
 
 ## 2026-12-29T22:13:50.536Z UTC — D1 candidate prompt-version mismatch fixed
 
