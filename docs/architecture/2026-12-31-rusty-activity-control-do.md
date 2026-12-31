@@ -427,3 +427,39 @@ The fixture also does not yet cover every protected research/discovery lane, all
 The measured one-per-heartbeat public-write fixture uses 1,068 steps/day and reaches 28 steps at its busiest slot. That is below the proposed 2,250 daily working ceiling and 44-step per-heartbeat planning cap for this fixture. The three-shard proposal estimates 2,172 steps/day and adds 48 event waits, handoff, deduplication and rollover complexity. There is no evidence that three-shard coordination is required for this **tested public-write fixture**; the full AI workload still needs measurement before choosing the architecture.
 
 **Next proof:** extend the offline workload model to include the full AI first-draft/repair/verification/research envelope and the omitted community/thread lanes, then compare one-per-heartbeat and three-shard models against the same complete workload, with one authority for action caps, AI reservations and exact-once public POST/readback. Keep the 44-step and 2,250-step ceilings as hard planning limits; if the full scenario exceeds either, carry safe work forward or redesign the schedule rather than increasing the allowance. Production Workflow, Cron, D1, Durable Object bindings and public activity remain unchanged.
+
+
+### Exact D1 thread/community reservation port contract — 2026-12-31
+
+The D1 source of truth is migration `0002_community_action_budgets.sql` and `createD1CommunityActionBudgetRepository`:
+
+| Field | D1 contract |
+|---|---|
+| Identity | `idempotency_key` primary key |
+| Day and class | `day_utc`, `bucket`, `action_type` |
+| Amount | Always exactly one |
+| States | `pending`, `uncertain`, `settled`, `released` |
+| Timestamps | `created_at`, `updated_at`, `settled_at` |
+| Mapping | `thread-participation` → `ordinary_comment`; `follow-agent` → `follow` |
+
+The 50/day shared comment/reply calculation combines D1 usage reservations whose chain includes `commentReplyAttempts` with community reservations in `ordinary_comment`. Pending, uncertain and settled community reservations all consume one unit; released reservations do not. The community INSERT is conditional and atomic, after bounded MAX+1 history checks. A reused key must match the original action type/day; a released key cannot be reused for a later attempt.
+
+For thread participation the stable key is:
+
+```text
+<job.idempotencyKey>:community:<UTC-day>:<attempt>
+```
+
+The D1 community table has no owner-job column. The DO seed adapter must resolve the exact owner through the persisted job's idempotency key, then confirm the action intent ID, kind, source and reservation key. It must not accept a caller-supplied owner association without verifying that chain.
+
+**Seed accounting rule:** the verified D1 shared committed count includes pending community reservations. If the DO imports pending reservations attached to prepared thread manifests, subtract those exact pending units from the DO's base seeded count and persist them in the DO reservation table. Before claim, each imported pending reservation counts against the shared 50/day cap. The atomic thread claim changes that reservation from pending to started while changing the manifest from prepared to started; the action count then replaces the pending-reservation count, so the total does not jump or fall. Any pending reservation without exactly one matching prepared manifest, any duplicate key/owner, any uncertain reservation, or any follow reservation that the lane cannot execute must fail the seed closed. Settled community reservations remain represented in the verified base daily count and need not be imported as actionable reservations.
+
+**Lifecycle parity:**
+
+1. Reserve exactly one unit with an idempotency key and UTC day; enforce the community bucket and shared 50/day cap in the same durable transaction.
+2. Claim the exact pending reservation atomically with the action manifest, profile, heartbeat count and shared pacing check. No public POST is possible without this claim.
+3. A confirmed rendered public result settles the reservation.
+4. Release is allowed only when authoritative public readback confirms not-visible **and** the original transport is proven not-sent or rejected. A merely absent item after accepted, timeout or unknown transport remains uncertain and charged.
+5. Recovery of a reused/uncertain reservation is GET-only. It must never re-enter the POST path.
+
+The current SQLite prototype does not yet implement this contract: thread manifests are rejected; pending community reservations are refused at seed; no community reservation records are imported; claim does not atomically consume one; and result handling does not settle/poison one. The generic D1 `ordinaryComments`/`notificationReplies` usage-reservation chain and the full prepared/started/receipt/readback lifecycle are separate required ports. This section is an implementation contract, not an enablement or release approval.
