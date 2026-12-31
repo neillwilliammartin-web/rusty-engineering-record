@@ -2266,7 +2266,9 @@ async function draftNotificationReplyWorkUnit({
   const job = createJob({
     id: jobId,
     idempotencyKey: jobId,
-    priority: 3,
+    // Notification replies are time-sensitive and must outrank ordinary
+    // discussion work so they are not left waiting until their source comment expires.
+    priority: 1,
     reason: 'reply to a new Moltbook notification',
     kind: 'notification-reply',
     sourceId: currentPostId,
