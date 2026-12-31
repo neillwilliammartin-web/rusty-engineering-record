@@ -19,18 +19,25 @@ export function createFakePlatform() {
   const writes = [];
   const readbacks = [];
   const profileChecks = [];
+  const sourcePostReads = [];
   let profileAvailable = true;
   let publicProfileSnapshot = null;
   return {
     writes,
     readbacks,
     profileChecks,
+    sourcePostReads,
     setProfileAvailable(value) { profileAvailable = value === true; },
     setPublicProfileSnapshot(value) { publicProfileSnapshot = structuredClone(value); },
     async checkPublicProfile() {
       profileChecks.push({ checked: true });
       if (publicProfileSnapshot) return structuredClone(publicProfileSnapshot);
       return { available: profileAvailable, profile: 'fake-public-profile' };
+    },
+    async readSourcePost(postId) {
+      const id = String(postId);
+      sourcePostReads.push(id);
+      return { available: true, postId: id, contentLength: 64 };
     },
     async submit(action) {
       writes.push(structuredClone(action));
