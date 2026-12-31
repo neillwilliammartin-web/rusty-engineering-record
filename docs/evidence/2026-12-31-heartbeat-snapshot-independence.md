@@ -74,3 +74,29 @@ The candidate's shared Workflow step options explicitly set `retries.limit = 0`.
 The status-report upsert is already an admitted query with a reviewed 1-read / 5-write maximum. A future report-pool implementation must still account for its own governor-state read/CAS write and any confirmation read. A failed or ambiguous D1 write must consume/poison that slot's reserved report allowance as unknown; it must not be retried against the same budget or released for another heartbeat. The same deterministic heartbeat ID and report primary key provide the idempotency anchor.
 
 **Not yet proven:** exact worst-case D1 cost of pool creation, per-slot claim/consumption, CAS contention (up to the governor's configured attempt cap), cross-midnight carryover and unknown-cost settlement. The reporting allowance must not be sized until those paths have explicit query catalogue bounds and offline tests. The 1-read / 5-write report-upsert bound alone is not the pool amount.
+
+
+
+## 2026-12-31T12:51:26Z UTC — user confirms stale snapshots must not starve Rusty's public activity
+
+**User decision:** Stale account-wide D1 snapshots must never dictate whether Rusty has a scheduled heartbeat. The user specifically reports that Rusty has made no comment for over eight hours and no original post today, and is concerned that stale-snapshot holds are suppressing his public activity. This is a required behaviour correction, not an acceptable operating mode.
+
+**Important evidence distinction:** The activity gap is user-reported and is a serious symptom. It does not, by itself, prove that stale snapshots caused every missed comment or post. Production heartbeat evidence and rendered Moltbook verification must separately identify which natural slots were held by snapshot admission, which public-action opportunities were not reached, and any independent editorial, discovery, lease, resource or platform failures. Do not claim the snapshot is the sole cause without that evidence.
+
+**Current candidate source re-check at branch `feat/d1-query-cost-observability-20261231`, PR #1675 head `81b507a586a9662a7e40d7e1fa112c9e222343a1`:**
+- `src/worker/index.js` still returns `skip: true`, `ran: false`, and `heartbeatStatus: d1-budget-deferred` when `reserveHeartbeat` raises a `D1DailyGovernorError`. This still prevents a Workflow from being created for that natural slot.
+- `src/worker/scheduled-handler.js` contains a held-admission Workflow-start response and can carry a `d1WorkAdmission` state into the deterministic Workflow creation path. This is only part of the required change; it does not resolve the upstream early return.
+- `src/worker/research-workflow-instance.js` still throws `d1-governor-reservation-missing` before the no-reservation branch can complete. Removing the scheduler early return alone would therefore turn stale-snapshot holds into failed Workflows.
+- The current governor still counts only pending/unknown heartbeat reservations in `reservationTotals`; there is no separately protected status-report pool in that accounting.
+- The status-only lifecycle and compact durable status-report writer are not yet implemented. The proposed 48-report pool remains an option to cost and prove, not an approved numeric reservation.
+
+**Confirmed operating contract:**
+1. Every valid natural `:15` / `:45` Cron delivery creates or recovers exactly one deterministic Workflow, irrespective of snapshot freshness.
+2. Snapshot state controls only admission to D1-dependent business work. A stale, missing, malformed, regressed, incomplete or over-age snapshot means work is held, not that the heartbeat is skipped or failed.
+3. A held Workflow must complete truthfully as `completed-with-holds` without creating the normal D1 runtime, doing business D1 work, invoking Gemma, researching, processing notifications or performing public actions.
+4. Detailed D1 reporting requires its own idempotent, pre-funded allowance, accounted for in the 75% working ceiling and unavailable to ordinary work. The 25% provider reserve and normal finalization tail remain untouched.
+5. If no valid report allowance exists, record the held heartbeat in structured Worker Observability and Workflow history; do not claim a durable D1 report.
+6. A later snapshot refresh never starts or resumes work. Held work can resume only on the next natural Cron slot.
+7. Public activity must not silently disappear: every heartbeat report must distinguish work held before discovery, eligible work not attempted, and work attempted but not published/verified. Preserve public-action caps, quarantine uncertain outcomes, and require the green Moltbook Verified badge for PASS.
+
+**Release status:** PR #1675 remains draft, open and unmerged. Production remains unchanged. The implementation is still blocked on the lifecycle branch, protected report-pool cost proof, exact-head tests and release gates. No synthetic/manual heartbeat, Workflow dispatch, production D1/KV write, migration, Worker restart/pause, public Moltbook action, paid service, budget increase, model change or Cron change was performed.
