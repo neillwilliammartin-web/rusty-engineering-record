@@ -7,11 +7,25 @@ function validCounter(value) {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
-export function createD1UsageMeter() {
+export function createD1UsageMeter({ maxRowsRead = null, maxRowsWritten = null } = {}) {
+  if ((maxRowsRead !== null && !validCounter(maxRowsRead)) ||
+      (maxRowsWritten !== null && !validCounter(maxRowsWritten))) {
+    throw new TypeError('D1 query cost budget is invalid');
+  }
+  const baseBudget = Object.freeze({ maxRowsRead, maxRowsWritten });
+  let budget = baseBudget;
+  let reservedRowsRead = 0;
+  let reservedRowsWritten = 0;
   let rowsRead = 0;
   let rowsWritten = 0;
   let queryCount = 0;
   let unknownMetadataCount = 0;
+
+  function policyError(code) {
+    const error = new Error(code);
+    error.code = code;
+    return error;
+  }
 
   function recordUnknown(count = 1) {
     const increment = Number.isSafeInteger(count) && count > 0 ? count : 1;
@@ -19,11 +33,45 @@ export function createD1UsageMeter() {
     unknownMetadataCount += increment;
   }
 
-  function recordResult(result) {
+  function reserveCost(cost) {
+    if (!cost || !validCounter(cost.rowsRead) || !validCounter(cost.rowsWritten) ||
+        typeof cost.basis !== 'string' || !cost.basis.trim()) {
+      throw policyError('d1-query-cost-bound-invalid');
+    }
+    if (budget.maxRowsRead === null || budget.maxRowsWritten === null) {
+      throw policyError('d1-query-cost-budget-unconfigured');
+    }
+    const nextRead = reservedRowsRead + cost.rowsRead;
+    const nextWrite = reservedRowsWritten + cost.rowsWritten;
+    if (!Number.isSafeInteger(nextRead) || !Number.isSafeInteger(nextWrite) ||
+        nextRead > budget.maxRowsRead || nextWrite > budget.maxRowsWritten) {
+      throw policyError('d1-query-cost-budget-exhausted');
+    }
+    reservedRowsRead = nextRead;
+    reservedRowsWritten = nextWrite;
+  }
+
+  function setCostBudget(nextBudget) {
+    if (!nextBudget || !validCounter(nextBudget.maxRowsRead) || !validCounter(nextBudget.maxRowsWritten) ||
+        reservedRowsRead > nextBudget.maxRowsRead || reservedRowsWritten > nextBudget.maxRowsWritten) {
+      throw policyError('d1-query-cost-budget-invalid');
+    }
+    budget = Object.freeze({
+      maxRowsRead: nextBudget.maxRowsRead,
+      maxRowsWritten: nextBudget.maxRowsWritten
+    });
+  }
+
+  function reservedCostSnapshot() {
+    return Object.freeze({ rowsRead: reservedRowsRead, rowsWritten: reservedRowsWritten });
+  }
+
+  function recordResult(result, costBound = null) {
     queryCount += 1;
     const meta = result?.meta;
     if (!meta || !validCounter(meta.rows_read) || !validCounter(meta.rows_written)) {
       unknownMetadataCount += 1;
+      if (costBound) throw policyError('d1-query-usage-metadata-unknown');
       return snapshot();
     }
 
@@ -31,11 +79,16 @@ export function createD1UsageMeter() {
     const nextRowsWritten = rowsWritten + meta.rows_written;
     if (!Number.isSafeInteger(nextRowsRead) || !Number.isSafeInteger(nextRowsWritten)) {
       unknownMetadataCount += 1;
+      if (costBound) throw policyError('d1-query-usage-metadata-unknown');
       return snapshot();
     }
 
     rowsRead = nextRowsRead;
     rowsWritten = nextRowsWritten;
+    if (costBound && (meta.rows_read > costBound.rowsRead || meta.rows_written > costBound.rowsWritten)) {
+      unknownMetadataCount += 1;
+      throw policyError('d1-query-cost-bound-violated');
+    }
     return snapshot();
   }
 
@@ -66,9 +119,7 @@ export function createD1UsageMeter() {
     rowsWritten = nextRowsWritten;
     queryCount = nextQueryCount;
     unknownMetadataCount = nextUnknownCount;
-    if (value.status !== expectedStatus) {
-      recordUnknown();
-    }
+    if (value.status !== expectedStatus) recordUnknown();
     return snapshot();
   }
 
@@ -88,13 +139,19 @@ export function createD1UsageMeter() {
     rowsWritten = 0;
     queryCount = 0;
     unknownMetadataCount = 0;
+    reservedRowsRead = 0;
+    reservedRowsWritten = 0;
+    budget = baseBudget;
     return snapshot();
   }
 
-  return Object.freeze({ recordResult, recordUnknown, addSnapshot, snapshot, reset });
+  return Object.freeze({
+    recordResult, recordUnknown, addSnapshot, snapshot, reset,
+    reserveCost, setCostBudget, reservedCostSnapshot
+  });
 }
 
-export function createD1QueryCatalogue(entries) {
+export function createD1QueryCatalogue(entries, { requireCostBounds = false } = {}) {
   if (!Array.isArray(entries) || entries.length === 0) {
     throw new TypeError('D1 query catalogue entries are required');
   }
@@ -106,40 +163,66 @@ export function createD1QueryCatalogue(entries) {
         typeof entry.validateBindings !== 'function' || byId.has(entry.id)) {
       throw new TypeError('D1 query catalogue entry is invalid or duplicated');
     }
+    const costBound = entry.costBound ?? (requireCostBounds ? getD1QueryCostBound(entry.id) : null);
+    if (requireCostBounds && (!costBound || !validCounter(costBound.rowsRead) ||
+        !validCounter(costBound.rowsWritten) || typeof costBound.basis !== 'string' ||
+        !costBound.basis.trim())) {
+      throw new TypeError('D1 query cost bound is missing or invalid: ' + entry.id);
+    }
+    if (costBound?.basis === 'validated-catalogue-read-window' && !/\\bLIMIT\\b/i.test(entry.sql)) {
+      throw new TypeError('D1 query cost bound requires a SQL LIMIT or explicit override: ' + entry.id);
+    }
     const admittedEntry = Object.freeze({
       id: entry.id,
       sql: entry.sql,
-      validateBindings: entry.validateBindings
+      validateBindings: entry.validateBindings,
+      costBound
     });
     byId.set(entry.id, admittedEntry);
     const sqlEntries = bySql.get(entry.sql) ?? [];
     sqlEntries.push(admittedEntry);
     bySql.set(entry.sql, sqlEntries);
   }
-  return Object.freeze({
-    admit(id, values) {
-      const entry = byId.get(id);
-      if (!entry) throw new Error('d1-query-not-admitted:' + String(id));
-      if (!Array.isArray(values) || entry.validateBindings(values) !== true) {
-        throw new Error('d1-query-bindings-not-admitted:' + id);
-      }
-      return entry.sql;
-    },
-    admitSql(sql, values) {
-      if (typeof sql !== 'string' || !Array.isArray(values)) {
-        throw new Error('d1-sql-bindings-not-admitted');
-      }
-      const candidates = bySql.get(sql);
-      if (!candidates) throw new Error('d1-sql-not-admitted');
-      for (const entry of candidates) {
-        try {
-          if (entry.validateBindings(values) === true) return entry.sql;
-        } catch {
-          // A validator must not make another same-SQL catalogue entry unusable.
-        }
-      }
+
+  function validEntry(id, values) {
+    const entry = byId.get(id);
+    if (!entry) throw new Error('d1-query-not-admitted:' + String(id));
+    if (!Array.isArray(values) || entry.validateBindings(values) !== true) {
+      throw new Error('d1-query-bindings-not-admitted:' + id);
+    }
+    return entry;
+  }
+
+  function matchingSqlEntry(sql, values) {
+    if (typeof sql !== 'string' || !Array.isArray(values)) {
       throw new Error('d1-sql-bindings-not-admitted');
     }
+    const candidates = bySql.get(sql);
+    if (!candidates) throw new Error('d1-sql-not-admitted');
+    for (const entry of candidates) {
+      try {
+        if (entry.validateBindings(values) === true) return entry;
+      } catch {
+        // A validator must not make another same-SQL catalogue entry unusable.
+      }
+    }
+    throw new Error('d1-sql-bindings-not-admitted');
+  }
+
+  return Object.freeze({
+    admit(id, values) {
+      return validEntry(id, values).sql;
+    },
+    cost(id, values) {
+      return validEntry(id, values).costBound;
+    },
+    admitSql(sql, values) {
+      return matchingSqlEntry(sql, values).sql;
+    },
+    costSql(sql, values) {
+      return matchingSqlEntry(sql, values).costBound;
+    },
+    hasCostBounds: requireCostBounds
   });
 }
 
