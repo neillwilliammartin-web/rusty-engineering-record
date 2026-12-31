@@ -1,3 +1,12 @@
+## 2027-01-01T00:10:00Z UTC — pending community reservations must count at action claim
+
+- Re-read the current `claimAction` transaction, `getSharedCommentReplyBudgetSnapshot`, community reservation state methods, `getDayStatus`, and the shared-cap regressions at exact head 97ff6f3f68741ae771c2c836936d06e6e7116eeb.
+- Found a cap gap: `reserveCommunityAction` correctly counts an unclaimed pending thread reservation, but `claimAction` calculates the 50/day cap using only the D1 seed plus started action rows. A different comment/reply action could therefore claim the last slot while a pending community reservation already occupies it. `getDayStatus` also omits pending community reservations from its committed total.
+- Decision: use the same combined shared-budget snapshot inside the atomic claim transaction for every comment/reply/thread claim, fail closed if that snapshot is unavailable, and derive day-status committed/reserved totals from the same calculation. Add a regression: seed 49, reserve one thread slot, prove a comment claim is held at 50; release only with verified not-visible plus not-sent transport, then prove the freed slot is available.
+- Thread manifests remain rejected; this only protects the shared cap across the currently isolated reservation and action records. No live D1, Worker, AI inference, Moltbook request, namespace/binding or deployment.
+
+---
+
 ## 2026-12-31T23:26:41Z UTC — workflow log retrieval temporarily unavailable
 
 - Re-read the offline CPU-profile workflow and current exact-head run metadata. The CPU profile job was still running its offline profiling step when GitHub's job-log endpoint returned a 404 BlobNotFound response; this is an unavailable in-progress log artifact, not a source test failure.
