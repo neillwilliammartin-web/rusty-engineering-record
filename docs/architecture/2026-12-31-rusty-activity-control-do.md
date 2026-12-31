@@ -174,20 +174,27 @@ A. Add the isolated host Worker and pure SQLite state-machine tests with no prod
 The source trace confirms this is a multi-port runtime refactor, not a small binding patch. The current PR's four green checks do not exercise any of these new paths.
 
 
-## Observability gap: account-wide SQLite row usage
+## Account-wide SQLite usage: source found, freshness still unproven
 
-A second, independent release blocker was confirmed against the current published Cloudflare documentation on 2026-12-31T14:18:04.818Z UTC:
+A read-only GraphQL schema and settings inspection on 2026-12-31 found that the account-level `durableObjectsPeriodicGroups` dataset exposes `sum_rowsRead` and `sum_rowsWritten`, alongside CPU and duration. The published Durable Objects metrics example does not list those fields, but the live schema does. The account settings report the dataset as enabled, with a 10,000-row page limit, a 32-day maximum query window and 90-day query retention. These retention/query limits are not a freshness guarantee.
 
-- The Durable Objects pricing page confirms the Free limits of 5,000,000 SQLite rows read/day, 100,000 rows written/day and 5 GB total storage. It states that exceeding the account's daily SQLite read or write limit prevents SQLite-backed Durable Objects in the account from starting until the daily reset at 00:00 UTC.
-- The Durable Objects Metrics and Analytics page documents the GraphQL datasets `durableObjectsInvocationsAdaptiveGroups`, `durableObjectsPeriodicGroups`, `durableObjectsStorageGroups` and `durableObjectsSubrequestsAdaptiveGroups`. Its example exposes request counts, response bytes, CPU time and stored bytes. It does not document an account-wide SQLite rows-read/rows-written dataset or field.
-- The 15 December 2026 Cloudflare tracing change explicitly removed synchronous SQLite storage spans and their `rows_read`/`rows_written` attributes. The `sql.exec()` cursor still exposes per-query `rowsRead` and `rowsWritten`, so Rusty can count its own successful calls, but this cannot account for other namespaces or activity that occurred while the object was unavailable.
-- The documented analytics also have normal ingestion delay and sampling. They cannot be treated as an instantaneous admission lock.
+Grouping by date across the account reproduced the previously recorded daily figures exactly:
 
-**Decision:** do not provision or activate the new namespace until a trustworthy way to establish account-wide remaining SQLite row-read and row-write headroom is demonstrated. A Rusty-local counter, historical namespace peak, missing GraphQL result or sampled request metric is not enough to prove the 25% provider reserve. If account-wide row usage cannot be observed with sufficient freshness and completeness, the DO control plane remains a design-only candidate under the £0/Free constraint. Do not solve this by assuming other namespaces use zero, by increasing the budget, or by switching to a paid plan.
+| UTC date | SQLite rows read | SQLite rows written |
+| --- | ---: | ---: |
+| 2 Dec | 232,684 | 6,599 |
+| 3 Dec | 555,456 | 14,054 |
+| 4 Dec | 366,704 | 4,746 |
+| 5 Dec | 408,406 | 7,841 |
+| 6 Dec | 441,005 | 9,347 |
+| 7 Dec | 730,462 | 33,834 |
+| 8 Dec | 8 | 0 |
 
-A possible future approach is a conservative account-level pre-provisioned allocation backed by a fresh authoritative billing signal and an explicit bound for every other namespace. That signal and bound have not yet been identified. Until then, no production class, namespace, cross-script binding or public activity lane may be created.
+The corresponding account-wide invocation dataset returned 41,470 requests on 3 December and only 6 on 8 December. Both datasets returned no activity rows for 9–31 December. The last observed 15-minute activity is therefore in the 8 December data. An empty later result cannot distinguish genuinely zero activity from delayed, missing or incomplete ingestion, and Cloudflare's documented `notOlderThan` value is a query-retention boundary, not a publication watermark.
 
+The restricted Billable Usage v2 API describes account-level metered usage including free-tier quantities, but read-only GET attempts to its usage and info endpoints returned HTTP 403 authentication/permission errors for the connected credential. The alpha Billable Usage v1 endpoint returned the same permission error. These endpoints cannot currently be used by this integration.
 
+**Decision:** the account-wide SQLite row metrics are now a proven historical source, correcting the earlier assumption that no such GraphQL fields existed. They are not yet a safe live admission signal. Keep the production budget verifier closed until a fresh, complete account-wide signal or an explicitly defensible worst-case bound is available for every existing namespace, and the full Rusty envelope preserves the 25% provider reserve. Never interpret missing points as zero.
 
 ## Offline prototype checkpoint — 2026-12-31
 
