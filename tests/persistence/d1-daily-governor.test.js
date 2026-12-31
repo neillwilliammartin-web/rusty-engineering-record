@@ -320,7 +320,7 @@ test('D1 governor carries the estimated reporting tail into reservations without
   assert.ok(decision.reservation.estimatedRowsRead > decision.reservation.snapshotAccountWideRowsRead);
 });
 
-test('D1 stale fallback keeps other-database usage inside the account-wide working ceiling', () => {
+test('D1 stale account-wide snapshot cannot authorize a reservation, even with historical estimates', () => {
   const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
   const stale = snapshot({
     status: 'unverified',
@@ -333,14 +333,10 @@ test('D1 stale fallback keeps other-database usage inside the account-wide worki
     primaryRowsRead: 100_000,
     otherDbRowsRead: 2_800_000
   });
-  const decision = calculateD1DailyReservation(state, stale, {
+  assert.throws(() => calculateD1DailyReservation(state, stale, {
     slotIndex: 3,
-    now: '2026-12-30T01:51:00.000Z',
-    allowStaleFallback: true
-  });
-  assert.equal(decision.allowed, false);
-  assert.equal(decision.reason, 'daily-working-budget-exhausted');
-  assert.ok(decision.estimatedRowsRead > D1_DAILY_GOVERNOR_LIMITS.workingRowsRead);
+    now: '2026-12-30T01:51:00.000Z'
+  }), error => error.code === 'd1-account-usage-snapshot-stale');
 });
 
 test('D1 governor blocks new work when the conservative estimate crosses the working ceiling', () => {
@@ -455,7 +451,7 @@ function createMockD1() {
   };
 }
 
-test('D1 reservation and Workflow refresh retain a bounded stale-fallback snapshot', async () => {
+test('D1 reservation rejects a stale snapshot before creating any reservation', async () => {
   const db = createMockD1();
   const stale = snapshot({
     status: 'unverified',
@@ -467,21 +463,13 @@ test('D1 reservation and Workflow refresh retain a bounded stale-fallback snapsh
   });
   db.seed('d1_account_usage_snapshot', 'latest', stale);
   const governor = createD1DailyGovernor(db);
-  const reservation = (await governor.reserveHeartbeat({
+  await assert.rejects(governor.reserveHeartbeat({
     heartbeatId: 'rusty-online-20261230011500000',
     scheduledAt: '2026-12-30T01:15:00.000Z',
     now: '2026-12-30T01:51:00.000Z'
-  })).reservation;
-  assert.equal(reservation.snapshotFreshness, 'stale-fallback');
-  assert.equal(reservation.snapshotAgeMs, 51 * 60_000);
-  assert.equal(reservation.snapshotTailHorizonMs, 61 * 60_000);
-  const refreshed = await governor.readLatestSnapshot({
-    reservation,
-    now: '2026-12-30T01:52:00.000Z'
-  });
-  assert.equal(refreshed.freshnessMode, 'stale-fallback');
-  assert.equal(refreshed.snapshotAgeMs, 52 * 60_000);
-  assert.ok(refreshed.estimatedAccountWideRowsRead >= reservation.estimatedRowsRead);
+  }), error => error.code === 'd1-account-usage-snapshot-stale');
+  assert.equal(db.records.has('d1_daily_governor:2026-12-30'), false,
+    'a stale snapshot must not create a pending D1 reservation');
 });
 
 function lateDaySnapshot() {
