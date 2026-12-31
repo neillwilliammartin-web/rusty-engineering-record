@@ -1,3 +1,13 @@
+## 2027-01-01T00:25:00Z UTC — align SQLite repository aliases with executor contract
+
+- Re-read the D1 repository's `saveIntent(intent)` and `recordOutcome(outcome)` contracts, community executor call sites, SQLite intent/outcome storage methods, wrapper exports and architecture release gates at exact PR head 1bd9df9392b8e7f8143cfa4c87fd7fcde7e5918d.
+- Confirmed the executor calls `storage.saveIntent(intent)` and `storage.recordOutcome(outcome)`. The SQLite state machine has aliases but its wrapper exposes only `savePublicActionIntent` / `recordPublicOutcome`; its existing `recordOutcome` alias also takes two arguments unlike D1's one-object contract.
+- Decision: expose the exact D1-shaped methods on the isolated wrapper. Make SQLite `saveIntent` match D1 semantics: verify an existing intent's full identity, return retryable only for an explicitly retryable not-visible outcome, otherwise only allow an existing queued/deferred owner job; create a new first intent through the persisted owner job. Make `recordOutcome(outcome)` persist by outcome.actionId and return the D1-compatible success boolean.
+- Add offline tests for the wrapper method presence, first save, idempotent save, conflicting intent, non-retryable/retryable prior outcomes, and outcome persistence. Preserve all production budget gates and public-action restrictions.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2027-01-01T00:14:00Z UTC — enforce intent parent linkage for community reservation owners
 
 - Re-read the saved action-intent record shape, the reservation owner guard, and the new cross-link regression at exact PR head ff94ddbbbcbdf7f8d4a51e48754b90be9a4ec33f.
