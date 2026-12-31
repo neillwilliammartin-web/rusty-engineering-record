@@ -2649,7 +2649,7 @@ async function persistD1StatusReportFromPool({
   return Object.freeze({ status: 'saved', persisted: true, usage: measured });
 }
 
-async function runD1StatusOnlyWorkflow({ step, payload, logger = console } = {}) {
+async function runD1StatusOnlyWorkflow({ step, payload, env, logger = console } = {}) {
   if (!step || typeof step.do !== 'function') {
     throw new TypeError('D1-held heartbeat requires a durable Workflow status-only step');
   }
@@ -2666,6 +2666,27 @@ async function runD1StatusOnlyWorkflow({ step, payload, logger = console } = {})
       queryCount: null,
       unknownMetadataCount: null
     });
+    let reportOutcome;
+    try {
+      reportOutcome = await persistD1StatusReportFromPool({
+        env,
+        payload,
+        admission: payload.d1ReportPoolAdmission,
+        preflightUsage
+      });
+    } catch {
+      reportOutcome = Object.freeze({
+        status: 'unknown',
+        persisted: false,
+        usage: null,
+        poisonStatus: 'unknown'
+      });
+    }
+    const reportPersisted = reportOutcome.persisted === true;
+    const reportStatus = reportOutcome.status === 'saved-usage-unknown'
+      ? 'persisted-usage-unknown'
+      : reportPersisted ? 'persisted'
+        : reportOutcome.status === 'unknown' ? 'unknown' : 'observability-only';
     const result = Object.freeze({
       status: 'completed-with-holds',
       heartbeatStatus: 'completed-with-holds',
@@ -2685,9 +2706,12 @@ async function runD1StatusOnlyWorkflow({ step, payload, logger = console } = {})
       errorCode: admission.errorCode,
       reason: admission.reason,
       resumeCondition: admission.resumeCondition,
-      reportDurability: 'cloudflare-worker-observability',
-      heartbeatReportStatus: 'observability-only',
-      heartbeatReportPersisted: false,
+      reportDurability: reportPersisted ? 'd1-status-report' : 'cloudflare-worker-observability',
+      heartbeatReportStatus: reportStatus,
+      heartbeatReportPersisted: reportPersisted,
+      statusReportPoolStatus: reportOutcome.status,
+      statusReportPoolPoisonStatus: reportOutcome.poisonStatus ?? null,
+      statusReportPoolUsage: reportOutcome.usage ?? null,
       heartbeatCompletionStatus: 'not-required',
       d1GovernorStatus: 'held-no-reservation',
       d1Usage: preflightUsage,
@@ -2719,10 +2743,17 @@ async function runD1StatusOnlyWorkflow({ step, payload, logger = console } = {})
         workflowD1WorkStarted: false,
         publicActionsStarted: false,
         publicWrites: 0,
-        reportDurability: 'cloudflare-worker-observability',
-        heartbeatReportPersisted: false,
+        reportDurability: result.reportDurability,
+        heartbeatReportStatus: result.heartbeatReportStatus,
+        heartbeatReportPersisted: result.heartbeatReportPersisted,
+        statusReportPoolStatus: result.statusReportPoolStatus,
+        statusReportPoolPoisonStatus: result.statusReportPoolPoisonStatus,
         resumeCondition: result.resumeCondition,
         d1UsageStatus: result.d1Usage?.status ?? 'unknown',
+        statusReportRowsRead: Number.isSafeInteger(result.statusReportPoolUsage?.rowsRead)
+          ? result.statusReportPoolUsage.rowsRead : null,
+        statusReportRowsWritten: Number.isSafeInteger(result.statusReportPoolUsage?.rowsWritten)
+          ? result.statusReportPoolUsage.rowsWritten : null,
         d1RowsRead: Number.isSafeInteger(result.d1Usage?.rowsRead) ? result.d1Usage.rowsRead : null,
         d1RowsWritten: Number.isSafeInteger(result.d1Usage?.rowsWritten) ? result.d1Usage.rowsWritten : null,
         d1QueryCount: Number.isSafeInteger(result.d1Usage?.queryCount) ? result.d1Usage.queryCount : null,
@@ -2756,6 +2787,7 @@ export async function runResearchWorkflowInstance(input = {}) {
     return runD1StatusOnlyWorkflow({
       step: input.step,
       payload,
+      env: input.env,
       logger: input.logger ?? console
     });
   }
