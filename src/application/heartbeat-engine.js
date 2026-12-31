@@ -1892,9 +1892,8 @@ export function selectRunnablePublicActionJob({
           candidate.payload.postDraftAttemptCount > 0)) {
       return Math.max(candidate.priority, 4);
     }
-    // Age a waiting notification reply into the ordinary-comment band after
-    // one official :15/:45 interval. Math.max is intentional: priority 1 is
-    // more urgent than priority 2, so Math.min would never age a fresh reply.
+    // Age every waiting notification reply into the ordinary-comment
+    // priority band after one official :15/:45 interval.
     if (candidate.kind === 'notification-reply') {
       const createdAt = Date.parse(candidate.createdAt ?? candidate.scheduledAt ?? '');
       if (Number.isFinite(createdAt) && nowMs - createdAt >= NOTIFICATION_REPLY_FAIRNESS_DELAY_MS) {
