@@ -3717,3 +3717,39 @@ test('initial discussion prompts use a minimal source-first fallback when the re
   assert.ok(system.length + user.length <= 2_500,
     'system instructions and the retained source fit the exact reserved input budget');
 });
+
+
+test('strict AI writing reservations require a durable scope and reuse the same ID on replay', async () => {
+  const repo = repository();
+  let inferenceCalls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      inferenceCalls += 1;
+      return { response: 'The queue needs a clear owner; otherwise every delay becomes somebody else’s problem.', usage: { neurons: 12 } };
+    } },
+    repository: repo,
+    clock,
+    requireStableReservationIds: true
+  });
+  const request = {
+    kind: 'comment',
+    purpose: 'community-comment',
+    subject: 'Who owns the delayed queue?',
+    context: 'The discussion asks who should own delays in the queue.',
+    sourceText: 'The discussion asks who should own delays in the queue.',
+    maxRewriteAttempts: 0
+  };
+  await assert.rejects(() => writer.draft(request), /stable AI reservation scope is required/u);
+  assert.equal(inferenceCalls, 0, 'missing durable identity must fail before inference');
+
+  const scopedRequest = { ...request, reservationScopeId: 'r:heartbeat-15:comment:job-123' };
+  const first = await writer.draft(scopedRequest);
+  const replay = await writer.draft(scopedRequest);
+  assert.equal(first.accepted, true, JSON.stringify(first));
+  assert.equal(replay.accepted, true, JSON.stringify(replay));
+  const reservationIds = repo.calls.filter(call => call[0] === 'reserve').map(call => call[3]);
+  assert.deepEqual(reservationIds, [
+    'ai-writing:community-comment:r:heartbeat-15:comment:job-123:attempt-0',
+    'ai-writing:community-comment:r:heartbeat-15:comment:job-123:attempt-0'
+  ]);
+});
