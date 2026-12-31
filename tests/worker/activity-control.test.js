@@ -121,7 +121,7 @@ function claim(control, actionId, profile, heartbeatId, now) {
 
 function validProof(action, overrides = {}) {
   return {
-    verificationSource: 'rendered-public-profile',
+    verificationSource: action.kind === 'post' ? 'rendered-public-profile' : 'rendered-public-post-page',
     profile: action.profile,
     kind: action.kind,
     targetId: action.targetId,
@@ -269,6 +269,29 @@ test('D1-independent action queue refuses an expired budget grant and a missing 
   assert.throws(() => control.listPreparedActions({
     dayUtc, profile: 'a', now: '2026-12-31T14:30:00.000Z'
   }), /account-wide-durable-object-budget-grant-expired/u);
+});
+
+test('public action result requires the correct rendered badge surface for each action kind', () => {
+  const { control } = machine();
+  seed(control, [
+    manifest('source-comment', { kind: 'comment' }),
+    manifest('source-post', { kind: 'post' })
+  ]);
+  const comment = claim(control, 'source-comment', 'a', 'heartbeat-source-comment', '2026-12-31T14:30:00.000Z');
+  assert.deepEqual(control.recordActionResult({
+    actionId: comment.actionId,
+    claimToken: comment.claimToken,
+    proof: validProof(comment, { verificationSource: 'rendered-public-profile' })
+  }), { status: 'quarantined', actionId: comment.actionId, idempotent: false },
+  'comments require the rendered public parent-post page, not the profile Posts tab');
+
+  const post = claim(control, 'source-post', 'a', 'heartbeat-source-post', '2026-12-31T14:30:21.000Z');
+  assert.deepEqual(control.recordActionResult({
+    actionId: post.actionId,
+    claimToken: post.claimToken,
+    proof: validProof(post, { verificationSource: 'rendered-public-post-page' })
+  }), { status: 'quarantined', actionId: post.actionId, idempotent: false },
+  'original posts require the rendered public-profile Posts tab, not a parent-post page');
 });
 
 test('public action result quarantines pre-claim and future rendered readback timestamps', () => {
