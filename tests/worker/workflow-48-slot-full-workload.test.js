@@ -111,6 +111,9 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   const fetchPaths = [];
   const notificationReadTimes = [];
   const notificationPageTrace = [];
+  const notificationQueueTrace = [];
+  const notificationCursorCommitTrace = [];
+  const notificationInboxCommitTrace = [];
   let postDraft = 0;
   let notificationDraft = 0;
 
@@ -309,15 +312,79 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     RUSTY_PUBLIC_ACTIONS_ENABLED: 'true'
   };
 
-  const runtimeFactory = (_env, options = {}) => createRustyWorkerRuntime(runtimeEnv, {
-    ...options,
-    clock,
-    fetchImpl,
-    platformOverride: platform,
-    researchOverride: {
-      async runCycle() { return { discussionsFound: 0, feedItemsFound: 0 }; }
-    }
-  });
+  const runtimeFactory = (_env, options = {}) => {
+    const runtime = createRustyWorkerRuntime(runtimeEnv, {
+      ...options,
+      clock,
+      fetchImpl,
+      platformOverride: platform,
+      researchOverride: {
+        async runCycle() { return { discussionsFound: 0, feedItemsFound: 0 }; }
+      }
+    });
+    const notificationPorts = runtime.ports.notifications;
+    const wrappedNotificationPorts = {
+      ...notificationPorts,
+      async selectPostQueueWorkUnit(input = {}) {
+        const result = await notificationPorts.selectPostQueueWorkUnit(input);
+        notificationQueueTrace.push({
+          at: clock.now(),
+          pageCursor: input.pageCursor ?? null,
+          currentPagePostIds: Array.isArray(input.currentPagePostIds)
+            ? [...input.currentPagePostIds] : [],
+          result: {
+            status: result.status,
+            reason: result.reason ?? null,
+            posts: (result.posts ?? []).map(post => ({
+              postId: post.postId,
+              isPrioritizedRetry: post.isPrioritizedRetry === true,
+              pendingNotificationCount: post.pendingNotificationCount ?? 0
+            })),
+            currentPagePendingPostIds: [...(result.currentPagePendingPostIds ?? [])],
+            pagePostIds: [...(result.pagePostIds ?? [])],
+            nextScanCursor: result.nextScanCursor ?? null,
+            hasMore: result.hasMore === true,
+            remainingCount: result.remainingCount ?? null
+          }
+        });
+        return result;
+      },
+      async commitPostQueueWorkUnit(input = {}) {
+        const result = await notificationPorts.commitPostQueueWorkUnit(input);
+        notificationCursorCommitTrace.push({
+          at: clock.now(),
+          input: {
+            nextScanCursor: input.nextScanCursor ?? null,
+            pageCursor: input.pageCursor ?? null,
+            pagePostIds: [...(input.pagePostIds ?? [])]
+          },
+          result
+        });
+        return result;
+      },
+      async commitInboxPageWorkUnit(input = {}) {
+        const result = await notificationPorts.commitInboxPageWorkUnit(input);
+        notificationInboxCommitTrace.push({
+          at: clock.now(),
+          input: {
+            pageCursor: input.pageCursor ?? null,
+            nextCursor: input.nextCursor ?? null,
+            hasMore: input.hasMore === true,
+            pageFullyProcessed: input.pageFullyProcessed === true
+          },
+          result
+        });
+        return result;
+      }
+    };
+    return {
+      ...runtime,
+      ports: {
+        ...runtime.ports,
+        notifications: wrappedNotificationPorts
+      }
+    };
+  };
 
   const wakeTimes = Array.from({ length: 48 }, (_, index) => {
     const halfHourIndex = index;
@@ -519,6 +586,9 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
         continuation: slot.continuation
       })),
       notificationPageTrace,
+      notificationQueueTrace: notificationQueueTrace.slice(-18),
+      notificationCursorCommitTrace: notificationCursorCommitTrace.slice(-18),
+      notificationInboxCommitTrace: notificationInboxCommitTrace.slice(-18),
       publicActionStates: notificationPublicActionStates.map(state => ({
         jobId: state?.jobId ?? null,
         intentId: state?.intent?.id ?? null,
