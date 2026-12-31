@@ -1840,12 +1840,23 @@ test('SQLite completed thread participation is admitted only for exact uncertain
         idempotencyKey: options.submissionKey ?? job.idempotencyKey
       }));
     }
-    rpc.recordPublicOutcome(intent.id, {
+    const outcome = {
       actionId: options.outcomeActionId ?? intent.id,
       idempotencyKey: options.outcomeKey ?? job.idempotencyKey,
       transportOutcome,
       resolution: { state: options.resolution ?? 'uncertain' }
-    });
+    };
+    if (options.outcomeActionId) {
+      // Deliberately corrupt persisted evidence for this negative selector case;
+      // the validated outcome writer correctly refuses an action-ID mismatch.
+      storage.db.prepare(
+        "INSERT INTO rusty_activity_notification_records " +
+        "(record_type,record_id,state,created_at,updated_at,parent_id,attempt_number,payload_json) " +
+        "VALUES ('action_outcome',?,'uncertain',?,?,?,1,?)"
+      ).run(intent.id, at, at, job.id, JSON.stringify(outcome));
+    } else {
+      rpc.recordPublicOutcome(intent.id, outcome);
+    }
     return rpc;
   };
 
