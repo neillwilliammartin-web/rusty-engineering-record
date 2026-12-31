@@ -707,8 +707,20 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   assert.ok(aiCalls.length <= 30,
     'the offline workload must stay within 15 notification drafts plus five posts, repairs and critics');
   assert.equal(fetchPaths.includes('/api/v1/notifications'), true);
-  assert.equal(fetchPaths.filter(path => path.startsWith('/api/v1/posts/community-post-') && /^[1-9][0-9]*$/u.test(path.slice('/api/v1/posts/community-post-'.length))).length, 35,
-    'each ordinary comment must receive its exact source-post GET before publication');
+  const ordinarySourcePostGets = fetchPaths.filter(path =>
+    path.startsWith('/api/v1/posts/community-post-') &&
+    /^[1-9][0-9]*$/u.test(path.slice('/api/v1/posts/community-post-'.length)));
+  assert.equal(ordinarySourcePostGets.length, 35,
+    'each ordinary comment must receive its exact source-post GET before publication: ' +
+      JSON.stringify({
+        sourcePostGets: ordinarySourcePostGets,
+        publicWriteKinds: writeEvents.reduce((counts, event) => {
+          counts[event.kind] = (counts[event.kind] ?? 0) + 1;
+          return counts;
+        }, {}),
+        notificationReadCount: notificationReadTimes.length,
+        notificationQueueTrace: notificationQueueTrace.slice(0, 8)
+      }));
   assert.equal(fetchPaths.some(path => path.includes('/agents/dm')), false);
   assert.ok(perSlotSteps.every(slot => slot.envelopeSteps <= 48),
     'the full workload must stay within the existing 48-work-step envelope: ' +
