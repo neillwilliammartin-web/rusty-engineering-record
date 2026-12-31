@@ -2557,3 +2557,9 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 
 - The first integration attempt to add `aiNotificationReplyRepairs` to `createLimits()` failed validation because `AI_DAILY_BUDGET.aiNotificationReplyRepairs` was undefined. The workload calculator currently assigns the 15 notification repair calls to `aiNotificationReplies` as well, so it never creates a separate repair allocation.
 - Decision: change only the repair workload row to bucket `aiNotificationReplyRepairs`. The same 15 repair calls are already included in the total workload estimate, so this is a bucket split, not an increase in the 10,000-neuron free allowance or the 9,670 working allocation. Keep the first-draft and repair caps separate and preserve the existing total/safety reserve.
+
+
+## 2026-12-31T15:51:11.891Z UTC — update runtime budget regression for the split repair bucket (pre-change)
+
+- The latest offline CPU profile on candidate `53e798102076b8390fd0d99dbb7c5435b414a837` now reaches the runtime tests. Two failures are test-only: the new repair-budget assertion uses an undefined `now` variable, and the full-capacity test's `coreBuckets` list omits the newly separate `aiNotificationReplyRepairs` bucket, so it sums 6,313 instead of the unchanged 6,748 total workload allocation.
+- Decision: use the test's existing fixed timestamp for the repair-budget snapshot and include `aiNotificationReplyRepairs` in the core bucket reservation list. Preserve the 6,748 working allocation and 3,252 safety reserve; do not increase the total budget.
