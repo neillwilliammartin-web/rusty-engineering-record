@@ -1,3 +1,11 @@
+## 2026-12-31T23:46:00Z UTC — exact-head regression suite green after model-order fix
+
+- Re-fetched PR #1675 and all five workflow results at source/test head f4522fd8e1e8dcb7b3cb0e166e38d2cc4ddd5180. Source CI, fast PR feedback, first-pass writing regression, offline verification regression and offline CPU profile all completed successfully.
+- The source CI run that previously had one failure was rerun after the order-independent test correction and is now green. The focused verification test and full source CI both pass on the corrected source/test head. The model assignments were not changed.
+- PR remains open and draft. No merge, deployment, live D1, production Worker, AI inference, Moltbook public action or resource creation.
+
+---
+
 ## 2026-12-31T23:45:00Z UTC — implement bounded stale-heartbeat inspection in offline Activity-Control
 
 - Re-read the D1 `inspectStaleRun` / `releaseStaleLeaseAfterInspection` contract, current Activity-Control architecture note, SQLite state machine, wrapper and lease tests at exact head 4109024f441679cbd5867ce328d7c3d480f38a1c.
