@@ -217,7 +217,8 @@ function hasExactPublicListing(kind, saved) {
 export function createWorkflowNotificationSyncSummary({
   notificationOutcome,
   postQueueOutcome,
-  replyOutcome
+  replyOutcome,
+  wakeSlot = null
 } = {}) {
   const available = notificationOutcome?.status === 'pending-cursor-commit';
   // replyWorkPendingCount is captured before eligibility/expiry filtering. Once
@@ -229,7 +230,11 @@ export function createWorkflowNotificationSyncSummary({
     (Array.isArray(replyOutcome?.jobIds) && replyOutcome.jobIds.length > 0) ||
     (!replySelectionCompletedEmpty && Number.isInteger(postQueueOutcome?.replyWorkPendingCount) &&
       postQueueOutcome.replyWorkPendingCount > 0);
-  return Object.freeze({ available, durableBacklogAvailable });
+  return Object.freeze({
+    available,
+    durableBacklogAvailable,
+    ...(typeof wakeSlot === 'string' && wakeSlot.trim() ? { wakeSlot: wakeSlot.trim() } : {})
+  });
 }
 
 export function validatePreflightD1Usage(value) {
@@ -968,7 +973,8 @@ async function runResearchWorkflowWork({
       notificationSyncSummary: createWorkflowNotificationSyncSummary({
         notificationOutcome,
         postQueueOutcome,
-        replyOutcome
+        replyOutcome,
+        wakeSlot: payload.scheduledAt
       }),
       runtimeFactory
     });
@@ -1197,7 +1203,8 @@ async function runResearchWorkflowWork({
       notificationSyncSummary: createWorkflowNotificationSyncSummary({
         notificationOutcome,
         postQueueOutcome,
-        replyOutcome
+        replyOutcome,
+        wakeSlot: payload.scheduledAt
       }),
       leaseContinuation: {
         runId: payload.heartbeatId,
@@ -1380,10 +1387,11 @@ async function runResearchWorkflowWork({
           envelope: workflowEnvelope,
           env,
           notificationSyncSummary: createWorkflowNotificationSyncSummary({
-            notificationOutcome,
-            postQueueOutcome,
-            replyOutcome
-          }),
+        notificationOutcome,
+        postQueueOutcome,
+        replyOutcome,
+        wakeSlot: payload.scheduledAt
+      }),
           leaseContinuation: {
             runId: payload.heartbeatId,
             startedAt: followOnActiveRun.startedAt,
