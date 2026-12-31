@@ -750,8 +750,8 @@ test('open-job recovery uses one indexed latest intent and outcome per candidate
   assert.match(plan, /MATERIALIZE latest_intents/u);
   assert.match(plan, /SEARCH intent USING INDEX idx_rusty_runtime_parent/u);
   assert.match(plan, /SEARCH outcome USING INDEX sqlite_autoindex_rusty_runtime_records_1/u);
-  assert.doesNotMatch(plan, /SCAN intent\\b/u, plan);
-  assert.doesNotMatch(plan, /SCAN outcome\\b/u, plan);
+  assert.ok(!plan.includes('SCAN intent'), plan);
+  assert.ok(!plan.includes('SCAN outcome'), plan);
 });
 
 test('due jobs schedule fresh same-priority work before held readback recovery', async () => {
