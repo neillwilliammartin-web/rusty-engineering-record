@@ -2448,3 +2448,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Re-read the current status-report pool implementation, the corrected report-pool tests, and the exact-head validation results. The current source requires the complete 10,800-read / 1,104-write pool to fit before it is funded.
 - **Decision:** add a negative regression test for both insufficient-read and insufficient-write snapshots. It must prove that the pool remains unfunded and no heartbeat reservation is created if either dimension is even slightly below the complete pool requirement. This protects against accidentally funding a partial pool.
 - This test-only addition is intended to trigger all four exact-head release checks again. No production runtime/configuration, D1/KV data, Cloudflare resource, deployment, public action, Cron, secret, model or budget changed before this test.
+
+
+## 2026-12-31T14:13:27.840Z UTC — negative report-pool funding test added
+
+- Added a focused Node test with two cases: insufficient read headroom and insufficient write headroom. Each case uses a fresh verified snapshot but leaves one resource dimension below the full 10,800/1,104 daily pool.
+- The test asserts the pool is reported unavailable, remains unfunded with zero reserved rows, and no heartbeat reservation is created. This proves the governor cannot fund a partial report/preflight pool.
+- The implementation and reserve amounts are unchanged. This is an offline regression test only; all four exact-head checks must pass on the new candidate before any release decision. No production D1/KV operation, Cloudflare resource, deployment, public action, Cron, secret, model or budget changed.
