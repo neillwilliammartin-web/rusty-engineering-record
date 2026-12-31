@@ -1,3 +1,14 @@
+## 2026-12-31T22:31:56.497Z UTC — offline public-action intent/outcome RPC implementation
+
+- Added `savePublicActionIntent`, `getPublicActionIntent`, `recordPublicOutcome`, `getPublicOutcome` and `getPublicOutcomeHistory` to the isolated SQLite state machine and exposed them through the private Durable Object class wrapper.
+- Intent writes require an existing parent job, stable intent ID/idempotency key, valid attempt number, same-profile retry history and a prior explicitly retryable `not-visible` outcome before a later attempt. Exact duplicate ID/key submissions are idempotent; conflicting reuse is rejected.
+- Outcome writes append ordered history, return an existing matching history entry on exact replay, cap history at 1,000 entries and expose the latest outcome separately from internal history. Accepted/uncertain outcomes remain uncertain; these methods do not infer rendered visibility or green Verified status.
+- Added a wrapper-level regression using the public RPC surface for exact replay, conflicting IDs/keys, missing parent, profile mismatch, retry gate, outcome-history replay, latest-attempt reconciliation and unresolved-outcome hold.
+- **Validation status:** no GitHub Actions run is visible for the latest contents-API commits. The new test has not yet been executed in CI; this implementation is **not test-accepted**. Re-run all required checks on the exact branch head before relying on it.
+- **Safety:** offline source only. No production binding/namespace, D1 access, Workers AI call, Moltbook request, public action, merge or deployment.
+
+---
+
 ## 2026-12-31T22:43:12.000Z UTC — port notification draft pacing checkpoints
 
 - Re-read the updated Durable Object architecture and the D1 `getNotificationDraftPacing`, `setNotificationDraftPacing`, and `releaseNotificationDraftPacing` contract. The notification state port still lacks this shared draft pacing record.
