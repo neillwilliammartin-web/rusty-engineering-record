@@ -1,3 +1,11 @@
+## 2026-12-31T22:33:10.201Z UTC — structural replay equality implemented and covered
+
+- Added a recursive JSON equality helper matching the D1 repository's object-key-order-independent and number-normalising comparison. Intent-ID replay, idempotency-key replay and outcome-history replay now use it.
+- Extended the wrapper-level regression to replay the same intent and outcome with reordered object keys and require the existing durable record to be returned without duplication.
+- Exact-head CI remains unavailable; these tests are not yet executed or accepted. No external calls, production resource changes or public activity.
+
+---
+
 ## 2026-12-31T22:32:53.908Z UTC — use D1-equivalent structural equality for replay keys
 
 - **Finding:** the D1 repository's `same()` helper compares nested JSON structurally, independent of object-key order, and normalises JSON number edge cases. The new SQLite intent/outcome writer initially used raw `JSON.stringify` equality, which was stricter than the existing replay contract.
