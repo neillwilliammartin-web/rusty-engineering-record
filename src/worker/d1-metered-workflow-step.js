@@ -8,6 +8,21 @@ function validMeter(meter) {
     typeof meter.recordUnknown === 'function';
 }
 
+function stepCostContext(stepName) {
+  const value = typeof stepName === 'string' ? stepName : '';
+  const parts = value.split(':');
+  if (parts.length >= 4 && /^\\d+$/u.test(parts[1])) {
+    let workUnitKind = parts[3].split(':')[0];
+    try { workUnitKind = decodeURIComponent(workUnitKind); } catch { workUnitKind = 'unknown'; }
+    return { phase: parts[2], workUnitKind: workUnitKind === 'no-unit' ? 'none' : workUnitKind };
+  }
+  if (parts[0] === 'rusty-research' && parts.length >= 3) {
+    return { phase: parts[2], workUnitKind: 'none' };
+  }
+  if (value === 'rusty-d1-governor-settle-v1') return { phase: 'settlement', workUnitKind: 'none' };
+  return { phase: 'unknown', workUnitKind: 'none' };
+}
+
 function makeEnvelope(value, usage) {
   return {
     kind: ENVELOPE_KIND,
@@ -57,6 +72,7 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
     // Start with a clean per-step meter so stale counters cannot leak across
     // different step identities in the same Workflow execution.
     stepMeter.reset();
+    stepMeter.setContext?.(stepCostContext(stepName));
     let callbackExecuted = false;
     const wrappedCallback = async (...callbackArgs) => {
       // This runs only for a new durable step, never for a replayed result.
@@ -67,20 +83,20 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
         } catch (error) {
           // Guard reads are real D1 usage too. Preserve them even when the
           // guard denies the business callback before it starts.
-          aggregateMeter.addSnapshot(stepMeter.snapshot());
+          aggregateMeter.addSnapshot(stepMeter.snapshot({ includeQueryCosts: true }));
           throw error;
         }
       }
       callbackExecuted = true;
       try {
         const value = await callback(...callbackArgs);
-        const usage = stepMeter.snapshot();
+        const usage = stepMeter.snapshot({ includeQueryCosts: true });
         aggregateMeter.addSnapshot(usage);
         return makeEnvelope(value, usage);
       } catch (error) {
         // Preserve every successful query before a failed step. If the failed
         // D1 operation had no metadata, its meter snapshot is already unknown.
-        aggregateMeter.addSnapshot(stepMeter.snapshot());
+        aggregateMeter.addSnapshot(stepMeter.snapshot({ includeQueryCosts: true }));
         throw error;
       }
     };
