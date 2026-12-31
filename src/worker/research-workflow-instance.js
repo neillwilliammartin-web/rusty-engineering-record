@@ -55,7 +55,8 @@ import {
 import {
   runPublicActionPreparationStep,
   runPublicActionSubmissionStep,
-  runPublicActionReadbackStep
+  runPublicActionReadbackStep,
+  checkIdleNaturalSlotProfile
 } from './public-action-workflow-coordinator.js';
 
 function safePostSchedulingFailureClass(error) {
@@ -929,6 +930,28 @@ async function runResearchWorkflowWork({
   // readback, at least one research unit, and heartbeat completion. When the
   // notification lane has consumed that allowance, defer public work safely.
   if (workflowEnvelope.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
+    let ceilingProfileCheckSummary = publicActionOutcome?.profileCheckSummary ?? null;
+    if (publicActionWorkflowAvailable &&
+        workflowEnvelope.stepCount === HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
+      const profileRuntime = runtimeFactory(env, {
+        workProfile: workflowEnvelope.workProfile,
+        budgetScopeId: workflowEnvelope.scopeId,
+        subrequestBudgetSnapshot: workflowEnvelope.subrequestBudgetSnapshot
+      });
+      ceilingProfileCheckSummary = await checkIdleNaturalSlotProfile(
+        profileRuntime,
+        workflowEnvelope,
+        profileRuntime.ports.clock.now(),
+        ceilingProfileCheckSummary
+      );
+      const profileBudgetSnapshot = profileRuntime.getSubrequestBudgetSnapshot?.() ?? null;
+      if (profileBudgetSnapshot) {
+        workflowEnvelope = Object.freeze({
+          ...workflowEnvelope,
+          subrequestBudgetSnapshot: profileBudgetSnapshot
+        });
+      }
+    }
     return Object.freeze({
       status: 'step-ceiling',
       postScheduling,
@@ -941,7 +964,7 @@ async function runResearchWorkflowWork({
       notificationLaneDeferredReason,
       notificationPageCursorStatus: pageCursorOutcome.status,
       publicActionStatus: 'deferred-step-ceiling',
-      profileCheckSummary: publicActionOutcome?.profileCheckSummary ?? null,
+      profileCheckSummary: ceilingProfileCheckSummary,
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
       executedSteps: workflowEnvelope.stepCount - envelope.stepCount,
