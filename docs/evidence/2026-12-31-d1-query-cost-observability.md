@@ -122,6 +122,15 @@ The final code/test head `5ee02ed263b3815c80b2b73271eacbe8e2695589` passed all f
 - PR #1675 remains draft, open and unmerged. The exact code/test SHA above is the validated head; any later audit-only commits do not change source or tests.
 - No Worker deployment, production D1/KV write, migration, manual/synthetic heartbeat, Workflow dispatch, public Moltbook action, secret change or model/plan/budget change occurred.
 
+
+## Bounded stale-recovery cleanup — 2026-12-31T10:40:51Z
+
+Candidate commit `96e64253baa08e957d0a2b1fe1638ed9dc8242e0` caps stale recovery at two action recoveries, two pre-publication post drafts and 100 usage-reservation settlements per natural recovery pass. Unprocessed reservations/posts remain pending and keep the stale lease held for the next pass; no public action is replayed. Regression tests `f04754b50d51aba8b3bfe791f5dba7810a15e9de` and `862bdfe8499396685d04f1ca369f7d458a1209a0` prove 101 AI reservations settle 100+1 over two passes and three unsubmitted posts are abandoned 2+1 over two passes. Cost-envelope test commit `3a4bbcc6b616da9a6f9e9b4bbb2c2a1df24756d0` raises startup write composition to 176 and verifies stale recovery at 42,099 reads / 6,542 writes. The 7,400-write public-action budget retains 858 rows of headroom. The previous 6,062-write estimate is superseded by this bounded calculation.
+
+## Final validation of bounded recovery — 2026-12-31T10:40:51Z
+
+Exact code/test head `3a4bbcc6b616da9a6f9e9b4bbb2c2a1df24756d0` passed Source CI run `52949597912`: 2,865/2,865 full offline tests, 199/199 targeted research/editorial regressions, 11/11 release-approval fixtures, exact-commit offline proof, reproducible production build/archive and isolated build/runtime validation. Offline CPU profile `52949597894`, first-pass writing `52949597844` and fast PR feedback `52949597799` also passed. PR #1675 remains draft and unmerged; no production deployment or live D1/public activity occurred.
+
 ## Guardrails
 
 - Keep the 128 fixed plus 12 generated cost bounds unchanged unless a reviewed query-plan proof requires a higher bound.
