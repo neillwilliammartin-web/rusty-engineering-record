@@ -56,6 +56,7 @@ function validateManifest(manifest, dayUtc) {
   if (!['a', 'b'].includes(profile)) throw new Error('invalid-profile');
   const kind = requiredString(manifest.kind, 'action-kind', 16);
   if (!ACTION_KINDS.has(kind)) throw new Error('invalid-action-kind');
+  if (kind === 'thread') throw new Error('thread-community-reservation-port-not-implemented');
   if (kind === 'thread') throw new Error('thread-community-reservation-port-required');
   const targetId = COMMENT_KINDS.has(kind)
     ? requiredString(manifest.targetId, 'target-id', 256)
