@@ -1,3 +1,9 @@
+## 2026-12-31T22:23:49.000Z UTC — align notification checkpoint timestamps
+
+- The SQLite state writer now accepts a supplied update timestamp. The inbox page cursor and reset scan cursor in one continuation checkpoint are written with the exact same timestamp inside one `transactionSync` block.
+- The regression checks that the returned checkpoint timestamp matches the stored scan checkpoint. Exact-head CI is required to validate this and the broader notification-state tests.
+- Offline consistency fix only. No live notification, public action, AI inference, production Worker/resource, D1/DO/KV binding or deployment changed.
+
 ## 2026-12-31T22:23:40.000Z UTC — add offline regression coverage for SQLite notification state
 
 - Added focused tests for inbox cursor compare-and-set, page-bound scan cursor prefix expansion, conflicting inventory rejection, atomic continuation checkpoint and scan reset on page advance.
