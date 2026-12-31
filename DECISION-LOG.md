@@ -1,3 +1,13 @@
+## 2026-12-31T23:59:00Z UTC — distinguish queued prepared actions from in-flight sends during stale lease recovery
+
+- Re-read the architecture contract for prepared manifests, atomic claim-before-POST, started-action GET-only recovery, current stale lease inspection implementation and new offline tests at exact head 8e784b3989ffc471216803cd0e2ddc0ec208e369.
+- The inspection currently treats prepared, started and quarantined action manifests as blockers to stale lease release. This conflates three different states: prepared is queued and has not passed the atomic send claim; started is the only state that proves a POST may be in flight/ambiguous; quarantined is terminal and must never be resent.
+- Decision: only started action records should block lease release at the manifest-state layer. Keep unresolved D1 action intents/outcomes and pending AI reservations as independent blockers. Prepared actions remain durable and queued for the next heartbeat; quarantined actions remain terminal and continue consuming their daily cap, but neither should strand the heartbeat lease. Add a regression proving prepared work survives a clean lease release, and a started action still blocks.
+- This changes lease recovery only; it does not change public-action claim, cap, pacing, verification, or no-resend rules. No production runtime is wired to these methods.
+- No live D1, Worker, AI inference, namespace, deployment or Moltbook activity.
+
+---
+
 ## 2026-12-31T23:20:18.302Z — reconcile overlapping community-reservation edits safely
 
 - Re-fetched the latest branch after a test-file update conflict. The concurrent branch already contains its own D1-aligned community reservation implementation and tests/design contract. My earlier offline patch added a second, incompatible table and duplicate state-machine/wrapper methods, plus a caller-supplied jobId field that conflicts with the documented owner-derivation rule.
