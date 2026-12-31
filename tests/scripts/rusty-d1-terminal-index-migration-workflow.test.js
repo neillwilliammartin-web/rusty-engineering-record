@@ -22,7 +22,7 @@ test('terminal-job migration workflow pins and stages only the reviewed SQL', ()
   assert.match(workflow, new RegExp(expectedHash, 'u'));
   assert.match(workflow, /test "\$\(find .* -name '\*\.sql' \| wc -l\)" -eq 1/u);
   assert.match(workflow, /cp migrations\/0013_rusty_terminal_job_updated_index\.sql/u);
-  assert.match(workflow, /migrations_dir:/u);
+  assert.match(workflow, /"migrations_dir":/u);
 });
 
 test('terminal-job migration workflow preflights the 0012 ledger and Free-plan reserve before applying', () => {

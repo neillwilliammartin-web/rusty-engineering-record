@@ -27,3 +27,10 @@ Repository-only CI wiring and evidence. No live D1 query, Cloudflare API call, p
 Added an explicit pre-Cloudflare source-CI step that runs all three migration 0013 offline regressions with Node's built-in test runner. The test files validate the partial index's SQLite query plan and state scope, account-wide reserve/index-build preflight failure modes, and the manual-only exact-phrase/hash-pinned workflow. This step executes even when the documentation/migration branch has no package lockfile and the full npm suite is skipped.
 
 No production query, migration, Workflow dispatch, Worker deployment or public action occurred. Exact-head CI must pass before treating the migration PR as validated.
+
+
+## 2026-12-31T03:27:00Z UTC — first execution found a test-only workflow syntax mismatch
+
+The new CI step executed all three migration 0013 regression files. Two completed, while the workflow-structure test failed because its assertion expected YAML key syntax `migrations_dir:`. The actual workflow writes a JSONC config heredoc, where the correct syntax is `"migrations_dir":`. The workflow itself contains the expected one-file staging path; this was an assertion mismatch, not a missing migration directory or a production action.
+
+Correction: match the JSONC property spelling exactly. Re-run the same explicit pre-Cloudflare migration test step and verify all tests pass.
