@@ -178,6 +178,30 @@ test('D1 governor reserves a bounded single-heartbeat burst so worst-case steps 
   assert.equal(initialization.allowed, true, JSON.stringify(initialization));
 });
 
+test('D1 preflight reserves the complete three-attempt governor carryover retry cost', () => {
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.preflightRowsWrittenReserve, 12);
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat, 18_440);
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsWritten, 18_440);
+
+  const insert = getD1QueryCostBound('daily-governor-insert-state');
+  const update = getD1QueryCostBound('daily-governor-update-state-cas');
+  assert.equal(insert.rowsWritten, 5);
+  assert.equal(update.rowsWritten, 1);
+
+  // Attempt 1: current-day insert succeeds; next-day insert loses a race.
+  // Attempt 2: the existing-reservation path retries only the next-day CAS.
+  // Attempt 3: the existing-reservation path retries only the next-day CAS.
+  const retryCosts = [insert, insert, update, update];
+  const undersized = createD1UsageMeter({ maxRowsRead: 200, maxRowsWritten: 11 });
+  assert.throws(() => {
+    for (const cost of retryCosts) undersized.reserveCost(cost);
+  }, error => error.code === 'd1-query-cost-budget-exhausted');
+
+  const admitted = createD1UsageMeter({ maxRowsRead: 200, maxRowsWritten: 12 });
+  for (const cost of retryCosts) admitted.reserveCost(cost);
+  assert.deepEqual(admitted.reservedCostSnapshot(), { rowsRead: 4, rowsWritten: 12 });
+});
+
 test('D1 governor admits the complete worst-case initialization, work, finalization and settlement sequence', () => {
   const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
   const decision = calculateD1DailyReservation(state, snapshot(), {
@@ -186,13 +210,13 @@ test('D1 governor admits the complete worst-case initialization, work, finalizat
   });
   assert.equal(decision.allowed, true);
   const preflightUsage = {
-    status: 'complete', rowsRead: 200, rowsWritten: 11, queryCount: 3, unknownMetadataCount: 0
+    status: 'complete', rowsRead: 200, rowsWritten: 12, queryCount: 3, unknownMetadataCount: 0
   };
   const steps = [
-    { stepClass: 'initialization', rowsRead: 200, rowsWritten: 11 },
-    { stepClass: 'work-unit', rowsRead: 150_200, rowsWritten: 7_011 },
-    { stepClass: 'finalization', rowsRead: 165_200, rowsWritten: 7_811 },
-    { stepClass: 'settlement', rowsRead: 175_100, rowsWritten: 18_434 }
+    { stepClass: 'initialization', rowsRead: 200, rowsWritten: 12 },
+    { stepClass: 'work-unit', rowsRead: 150_200, rowsWritten: 7_012 },
+    { stepClass: 'finalization', rowsRead: 165_200, rowsWritten: 7_812 },
+    { stepClass: 'settlement', rowsRead: 175_100, rowsWritten: 18_435 }
   ];
   for (const step of steps) {
     const checked = evaluateD1StepBudget({
@@ -538,7 +562,7 @@ test('D1 governor allows a bounded initialization step while preserving the acco
       estimatedRowsRead: 1_750_000,
       estimatedRowsWritten: 10_000,
       reservedRowsRead: 200_000,
-      reservedRowsWritten: 18_439
+      reservedRowsWritten: 18_440
     },
     preflightUsage: {
       status: 'complete',
@@ -566,7 +590,7 @@ test('D1 governor blocks a work unit before it can cross the protected account c
       estimatedRowsRead: 4_300_000,
       estimatedRowsWritten: 80_000,
       reservedRowsRead: 80_000,
-      reservedRowsWritten: 18_439
+      reservedRowsWritten: 18_440
     },
     preflightUsage: {
       status: 'complete',
@@ -593,7 +617,7 @@ test('D1 governor fails closed for unknown step classes or incomplete usage meta
       estimatedRowsRead: 1000,
       estimatedRowsWritten: 100,
       reservedRowsRead: 80_000,
-      reservedRowsWritten: 18_439
+      reservedRowsWritten: 18_440
     },
     preflightUsage: {
       status: 'complete',
@@ -634,7 +658,7 @@ test('D1 governor enforces a total per-heartbeat execution ceiling across repeat
       estimatedRowsRead: 100_000,
       estimatedRowsWritten: 100,
       reservedRowsRead: 200_000,
-      reservedRowsWritten: 18_439
+      reservedRowsWritten: 18_440
     },
     preflightUsage: {
       status: 'complete',
@@ -710,7 +734,7 @@ test('D1 step guard uses the latest account-wide total and preserves the daily w
       estimatedRowsRead: 1_000_000,
       estimatedRowsWritten: 10_000,
       reservedRowsRead: 80_000,
-      reservedRowsWritten: 18_439
+      reservedRowsWritten: 18_440
     },
     preflightUsage: {
       status: 'complete',
