@@ -2899,3 +2899,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The candidate change correctly creates a separate protected repair bucket and routes notification repairs to it. Do not collapse it back into the first-draft bucket or increase the total AI working ceiling.
 - Planned minimal correction: use the existing explicit timestamp for the snapshot assertion and include `aiNotificationReplyRepairs` in the full-lane reservation list. No runtime code or allowance changes.
 - Exact head before fix: `53e798102076b8390fd0d99dbb7c5435b414a837`. CPU profile failed; Source CI and fast feedback were still running. No production services, secrets, live AI, or public actions touched.
+
+## 2026-12-31T15:51:05Z UTC — notification repair budget regression test corrected (post-fix)
+
+- Updated only `tests/worker/runtime-factory.test.js` in commit `e3a1af7802488de2d90e411076be704ae9519063`.
+- The repair-budget snapshot now uses the same explicit `2026-12-07T23:00:00.000Z` timestamp as the other assertions in that fixture. The complete AI allocation test now reserves the separate `aiNotificationReplyRepairs` bucket before checking that all 6,748 working units are committed.
+- No production runtime code, model assignment, AI budget, safety reserve, public-action limit, Workflow limit or deployment setting changed. Exact-head CI is required before treating this as resolved.
+- No production or live service, AI request, D1/KV/DO, Cron, public Moltbook action, binding or secret was touched.
