@@ -1,3 +1,10 @@
+## 2026-12-31T21:46:00Z UTC — critic eligibility correction after council-path review
+
+- Follow-up review corrected the 21:43 finding: the three-stage improvement council uses recommendation-kind calls, while the independent critic is eligible only for `scheduled-post` and `initial-discussion-comment`. Therefore council stages do not invoke the critic, and the shared critic ID was not blocking the skeptic stage. The 21:43 explanation overstated that impact.
+- Kept the small purpose-qualified critic ID change because it makes identity unambiguous across all eligible writing purposes and preserves deterministic replay. It does not change eligibility, provider calls, model selection or budgets. No council-specific critic test is required; council stages remain distinct through their purpose-qualified main reservation IDs.
+- Verified notification replies use the durable synchronizer job ID as `reservationScopeId`; scheduled posts use heartbeat + persisted post job + draft attempt; conversation and initial discussion comments use heartbeat + durable conversation/thread/comment IDs; recommendations use heartbeat + persisted recommendation ID. The research Workflow passes its heartbeat ID into the research cycle.
+- Current PR head `ba0f48446665a60471c98597ee6aa0c1454d903d`: first-pass writing and offline verification checks passed; full Source CI and offline CPU profile are running; fast feedback is queued. No production resources, live AI inference, Moltbook activity or deployment touched.
+
 ## 2026-12-31T21:43:00Z UTC — council critic reservation collision identified
 
 - Review of the three-stage self-improvement council found that scout, skeptic and synthesizer correctly have distinct main reservation IDs because the purpose is part of each ID, but their separate critic reservations shared the same ID: `ai-writing-critic:<scope>:attempt-0`. The second council stage would therefore be held as a duplicate before its critic inference, despite being a distinct, budgeted call.
