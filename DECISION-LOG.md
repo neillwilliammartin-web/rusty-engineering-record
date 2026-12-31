@@ -1,3 +1,11 @@
+## 2026-12-31T23:36:00Z UTC — refresh activity-control coverage inventory against current source
+
+- Re-read the activity-control architecture document, Durable Object wrapper and SQLite state machine at PR head 8bee8d4304e36c6b2f975479656be485ab8f82e0. The document's method inventory has fallen behind code added during this branch: current source now includes heartbeat lease acquire/complete, notification draft pacing, research-record get/save/list, public-action intent/outcome persistence, and bounded notification/job lifecycle operations.
+- Current source method scan confirms the host wrapper/state machine still lacks the D1 public-action submission lifecycle (savePublicActionPreparation, beginPublicActionSubmission, savePublicActionSubmissionReceipt, completePublicActionSubmissionReadback, getPublicActionSubmission, listPendingPublicActionSubmissions). It also lacks a complete public discovery/candidate queue, D1 notification-state import, heartbeat reporting/event persistence, post/public-action history and a D1-independent runtime factory/Workflow entrypoint. Production AI and public-action budget seeding remain deliberately rejected.
+- Decision: add a source-backed correction to the architecture document so the next implementation step is not chosen from stale inventory. Keep the runtime and release gates unchanged. No production Worker, D1, AI inference, namespace, deployment or public action used.
+
+---
+
 ## 2026-12-31T23:31:00Z UTC — verify completed thread recovery cannot resubmit
 
 - Re-read the due-job selector, Worker public-action coordinator, heartbeat engine, and community-action executor at exact head 1665d33b27253e7bcffd87b7609d4770d9242ce9.
