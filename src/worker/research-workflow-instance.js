@@ -2424,7 +2424,7 @@ export async function runResearchWorkflowInstance(input = {}) {
     });
     return Object.freeze({
       ...result,
-      d1Usage: heartbeatUsageMeter.snapshot(),
+      d1Usage: heartbeatUsageMeter.snapshot({ includeQueryCosts: true }),
       d1GovernorStatus: d1GovernorSettlement?.status ?? 'not-required',
       heartbeatReportStatus: finalization.reportStatus,
       heartbeatCompletionStatus: finalization.heartbeatCompletionStatus,
@@ -2462,7 +2462,7 @@ export async function runResearchWorkflowInstance(input = {}) {
     if (error !== null && (typeof error === 'object' || typeof error === 'function')) {
       try {
         Object.defineProperty(error, 'd1UsageSnapshot', {
-          value: heartbeatUsageMeter.snapshot(),
+          value: heartbeatUsageMeter.snapshot({ includeQueryCosts: true }),
           enumerable: false,
           configurable: true
         });
