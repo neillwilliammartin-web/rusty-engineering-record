@@ -2551,3 +2551,9 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 
 - The notification-repair routing patch correctly requests `aiNotificationReplyRepairs`, but the production runtime's `createLimits()` table defines `aiNotificationReplies` and omits `aiNotificationReplyRepairs`, despite the daily workload allocation containing a reserved repair amount. The D1 repository therefore rejects the repair reservation with `TypeError: unknown resource bucket`, which the full runtime regression surfaces as `draft-repair-pipeline-failed`.
 - Decision: add `aiNotificationReplyRepairs` to the runtime limit table with `dailyLimit: AI_DAILY_BUDGET.aiNotificationReplyRepairs` and parent `aiNeurons`. Keep it separate from the first-draft lane; do not merge the two caps or increase the total working allowance.
+
+
+## 2026-12-31T15:49:06.378Z UTC — notification repair allocation must be split, not duplicated (pre-change)
+
+- The first integration attempt to add `aiNotificationReplyRepairs` to `createLimits()` failed validation because `AI_DAILY_BUDGET.aiNotificationReplyRepairs` was undefined. The workload calculator currently assigns the 15 notification repair calls to `aiNotificationReplies` as well, so it never creates a separate repair allocation.
+- Decision: change only the repair workload row to bucket `aiNotificationReplyRepairs`. The same 15 repair calls are already included in the total workload estimate, so this is a bucket split, not an increase in the 10,000-neuron free allowance or the 9,670 working allocation. Keep the first-draft and repair caps separate and preserve the existing total/safety reserve.
