@@ -643,6 +643,37 @@ test('post readback falls back to the exact unauthenticated public post when aut
   assert.equal(result.evidence, 'individual-post-visible-but-not-profile-listed');
 });
 
+test('individual-post readback propagates not-sent recovery budget exhaustion', async () => {
+  const exhausted = Object.assign(
+    new Error('Cloudflare Worker external subrequest budget exhausted (readback-recovery).'),
+    { code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED', notSent: true }
+  );
+  const recoveryReadClient = readClient({
+    async getPublicPost(id) {
+      assert.equal(id, 'post-budget');
+      throw exhausted;
+    }
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1',
+    defaultSubmolt: 'general',
+    readClient: readClient(),
+    readbackClient: readClient(),
+    readbackRecoveryClient: recoveryReadClient,
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('post', 'post-slot-budget', {
+    text: 'The exact uncertain original post.',
+    title: 'Budget-safe post readback'
+  });
+
+  await assert.rejects(
+    () => platform.readPublic(action.id, action, { remoteId: 'post-budget' }, { recovery: true }),
+    error => error === exhausted,
+    'an individual-post request rejected before network I/O must reach heartbeat-engine unchanged'
+  );
+});
+
 test('individual post readback accepts exact author ID without a display name but rejects a conflicting name', async () => {
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
