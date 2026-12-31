@@ -2652,3 +2652,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The connected credential's v2 usage GET returned HTTP 403; the v1 alpha info GET also returned HTTP 403. The v1 usage endpoint itself was not called. Corrected the architecture note to distinguish these exact results and identify Billing Read as the next evidence path.
 - A Billing Read-enabled connection would still need read-only verification of Durable Objects requests, SQLite rows read/written, compute and storage coverage, and actual data freshness/completeness. Do not open the production budget gate from permission alone.
 - No production Worker, namespace, binding, D1/KV data, deployment, public action, Cron, secret, model or budget changed.
+
+## 2026-12-31T14:42:13.592Z UTC — latest PR-head validation and release-description reconciliation (pre-change)
+
+- Re-read the exact PR head, architecture note, activity-control source, current PR description and all four GitHub Actions job logs.
+- Exact PR head `d7298ffa8417e5393837f7dd4e657ce4a26dfca0` has four successful checks: Source CI `52983469472` (2,907/2,907 tests passed, zero failures; 11/11 release approval fixtures; production, isolated runtime and activity-control dry-runs passed); fast feedback `52983469479` (2,907/2,907, zero failures); first-pass writing `52983469429` (157/157, zero failures); offline CPU profile `52983469374` (success, 47 profile files uploaded). All deploy commands were dry-runs only.
+- The current source explicitly rejects `kind=thread` with `thread-community-reservation-port-required`. The PR description was stale: it said thread manifests were still accepted and also listed the missing port without stating the active fail-closed guard. Update the description to distinguish the current safe hold from the still-missing community reservation implementation.
+- Decision: keep PR #1675 draft and unmerged. The checks prove offline regression and dry-run only; they do not prove a live DO namespace, account-wide DO headroom, D1-independent runtime, AI reservations, or stale-D1 public activity. No production change.
+- No production Worker, namespace, binding, D1/KV state, deployment, public Moltbook action, Cron, secret, model or budget changed.
