@@ -387,7 +387,7 @@ test('ordinary comments, repairs and follow-ups share one parent AI allowance', 
   const { control } = machine();
   seed(control, []);
   control.seedAiAllowance({
-    dayUtc, verified: true, dailyNeuronLimit: 10_000, workingNeuronLimit: 1_000,
+    dayUtc, verified: true, dailyNeuronLimit: 10_000, workingNeuronLimit: 1_500,
     invocationLimit: 189,
     bucketLimits: {
       aiCommunityWriting: 400,
@@ -395,7 +395,7 @@ test('ordinary comments, repairs and follow-ups share one parent AI allowance', 
       aiCommunityCommentRepairs: 300,
       aiConversationReturns: 300,
       aiInitialDiscussionComments: 300,
-      aiOtherProtectedLane: 400
+      aiOtherProtectedLane: 300
     }
   });
   assert.equal(control.reserveUsage('aiCommunityComments', 250, 'ai-community-comment:first', seededAt).ok, true);
