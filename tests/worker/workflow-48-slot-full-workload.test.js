@@ -142,6 +142,24 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
         headers: { 'content-type': 'application/json' }
       });
     }
+    const ordinaryPostPrefix = '/api/v1/posts/community-post-';
+    if (target.pathname.startsWith(ordinaryPostPrefix)) {
+      const index = Number(target.pathname.slice(ordinaryPostPrefix.length));
+      if (!Number.isSafeInteger(index) || index < 1 || index > 35) {
+        throw new Error('unexpected offline ordinary discussion post ID');
+      }
+      return new Response(JSON.stringify({
+        success: true,
+        data: {
+          post: {
+            id: `community-post-${index}`,
+            content: `A useful discussion about topic ${index}.`,
+            created_at: clock.now(),
+            author: { name: `DiscussionAgent${index}` }
+          }
+        }
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
     const prefix = '/api/v1/posts/notice-post-';
     const suffix = '/comments';
     if (target.pathname.startsWith(prefix) && target.pathname.endsWith(suffix)) {
@@ -323,6 +341,8 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   assert.equal(notificationDraft, 15);
   assert.equal(aiCalls.length, 20);
   assert.equal(fetchPaths.includes('/api/v1/notifications'), true);
+  assert.equal(fetchPaths.filter(path => /^\\/api\\/v1\\/posts\\/community-post-[1-9][0-9]*$/u.test(path)).length, 35,
+    'each ordinary comment must receive its exact source-post GET before publication');
   assert.equal(fetchPaths.some(path => path.includes('/agents/dm')), false);
   assert.ok(perSlotSteps.every(slot => slot.envelopeSteps <= 48),
     'the full workload must stay within the existing 48-work-step envelope: ' +
