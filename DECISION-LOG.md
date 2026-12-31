@@ -2815,3 +2815,8 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Confirmed stale-D1 admission is still status-only: `runResearchWorkflowInstance` has a dedicated stale-snapshot branch/test that deliberately avoids runtime construction and business work. The current candidate therefore does not yet keep comments, replies, discovery, Gemma drafting or original posts moving when the D1 snapshot is stale.
 - Decision: do not simply lower the existing 50/48 caps to 44. That could interrupt the required four-step public-action completion/readback sequence or leave selected work in an unsafe state. First add an offline full-day replay against the actual durable Workflow path and prove the real per-slot and aggregate step counts, then design a safe enforced cap and complete D1-independent activity authority. No three-shard event transport is justified by this evidence.
 - Exact PR head before this audit update: `cf62e4c03bf8634bcd6f16e1fd6b3581c75f0c31`; all five required checks had completed successfully on that head. No production service, live Workflow, DO namespace, D1/KV, Cron, public action, model, budget or secret was changed.
+
+## 2026-12-31T15:24:05Z UTC — workload-gap audit recorded
+
+- Added the preceding source/test findings and the explicit no-cap-change decision to `DECISION-LOG.md` on the sole candidate branch. This is documentation-only; no runtime code or limits changed.
+- The new commit is `39a42c1e7cd8b72be601d72b407aee9882fdfec9`. Required CI must rerun on this exact head. PR #1675 remains draft/unmerged; production remains untouched.
