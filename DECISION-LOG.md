@@ -2644,3 +2644,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Tested the read-only Billable Usage v2 `GET /accounts/{account_id}/billable/usage` and v1 `GET /accounts/{account_id}/billable-usage/info` endpoints. Both returned HTTP 403 authentication/permission errors for the connected credential; no data was changed.
 - Corrected the architecture note: account-wide historical SQLite row metrics do exist in GraphQL, but freshness and completeness are not established. Keep the production budget verifier closed until a fresh, complete account-wide source or defensible worst-case bound protects the 25% provider reserve.
 - No production Worker, Durable Object namespace, binding, D1/KV data, deployment, public action, Cron, secret, model or budget changed.
+
+## 2026-12-31T14:39:28.218Z UTC — billing usage permission path clarified
+
+- Re-read Cloudflare's Billing Permissions documentation and the Billable Usage v2 OpenAPI contract.
+- The v2 account-level usage endpoint describes one record per billable metric per day and explicitly includes usage within free-tier allowances. Cloudflare documents that billing API tokens require Account → Billing → Read (or Billing Edit).
+- The connected credential's v2 usage GET returned HTTP 403; the v1 alpha info GET also returned HTTP 403. The v1 usage endpoint itself was not called. Corrected the architecture note to distinguish these exact results and identify Billing Read as the next evidence path.
+- A Billing Read-enabled connection would still need read-only verification of Durable Objects requests, SQLite rows read/written, compute and storage coverage, and actual data freshness/completeness. Do not open the production budget gate from permission alone.
+- No production Worker, namespace, binding, D1/KV data, deployment, public action, Cron, secret, model or budget changed.
