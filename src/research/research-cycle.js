@@ -1355,7 +1355,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               summary.conversationRepliesAttempted += 1;
               try {
                 drafted = await writing.draftComment({
-                   maxRewriteAttempts: settings.firstPassOnly ? 0 : undefined,
+                  reservationScopeId: `r:${heartbeatId ?? 'unscoped'}:conversation:${conversation.id ?? threadId}:${replyToId}`,
+                  maxRewriteAttempts: settings.firstPassOnly ? 0 : undefined,
                   purpose: 'conversation-follow-up',
                   maxOutputTokens: 256,
                   subject: `Continue discussion: ${threadContext.title}`,
@@ -1992,7 +1993,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           };
           let drafted;
           try { drafted = await writing.draftComment({
-                   maxRewriteAttempts: settings.firstPassOnly ? 0 : undefined,
+            reservationScopeId: `r:${heartbeatId ?? 'unscoped'}:discussion:${item.id}`,
+            maxRewriteAttempts: settings.firstPassOnly ? 0 : undefined,
             purpose: 'initial-discussion-comment',
             maxOutputTokens: 384,
             maxInputChars: 2_500,
@@ -2584,6 +2586,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       if (source) {
         const recommendation = buildRecommendationRecord({ source, now: observedAt });
         const recommendationInput = {
+          reservationScopeId: `r:${heartbeatId ?? 'unscoped'}:recommendation:${recommendation.id}`,
           purpose: 'research-recommendation',
           subject: `Assess a possible improvement for ${recommendation.targetLabel}: ${source.title}`,
           context: JSON.stringify({
