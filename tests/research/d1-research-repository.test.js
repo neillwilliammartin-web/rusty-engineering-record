@@ -703,6 +703,54 @@ test('candidate cursor restarts from the first page when completed candidate key
     'a changed completed-key definition restarts at the same fixed source boundary and steps past the completed ID');
 });
 
+test('candidate cursor resumes after its bounded mutation defer instead of deferring forever', async () => {
+  const db = createD1();
+  const now = '2026-12-29T22:00:00.000Z';
+  const createdAt = '2026-12-29T20:00:00.000Z';
+  const id = 'discussion-candidate:defer-recovery';
+  let payload = {
+    id, status: 'join-queued', score: 5, submolt: 'science',
+    sourceCreatedAt: createdAt, firstDiscoveredAt: createdAt, createdAt,
+    draftQaAttemptCount: 0, draftAttemptCount: 0, terminalSkip: false,
+    skipUntil: null, nextAttemptAt: null, lastDraftAttemptAt: null
+  };
+  await db.prepare(`INSERT INTO rusty_research_records
+    (id,kind,lane,subject_id,created_at,updated_at,payload_json)
+    VALUES (?,?,?,?,?,?,?)`).bind(
+      id, 'discussion-candidate', 'moltbook', id, createdAt, createdAt, JSON.stringify(payload)
+    ).run();
+  const repository = createD1ResearchRepository(db);
+  const initial = await repository.scanNextDiscussionCandidateWorkUnit({ now, limit: 24 });
+  assert.deepEqual(initial, { status: 'complete', candidate: null });
+
+  const update = async status => {
+    payload = { ...payload, status };
+    await db.prepare('UPDATE rusty_research_records SET updated_at = ?, payload_json = ? WHERE id = ?')
+      .bind(now, JSON.stringify(payload), id).run();
+  };
+  await update('discovered');
+  const first = await repository.scanNextDiscussionCandidateWorkUnit({ now, limit: 24 });
+  assert.equal(first.status, 'selected');
+
+  await update('join-queued');
+  await update('discovered');
+  const second = await repository.scanNextDiscussionCandidateWorkUnit({ now, limit: 24 });
+  assert.equal(second.status, 'selected');
+
+  await update('join-queued');
+  await update('discovered');
+  const deferred = await repository.scanNextDiscussionCandidateWorkUnit({ now, limit: 24 });
+  assert.deepEqual(deferred, { status: 'pending', candidate: null },
+    'more than two rapid generation changes cause a bounded 60-second defer');
+
+  const resumed = await repository.scanNextDiscussionCandidateWorkUnit({
+    now: '2026-12-29T22:01:01.000Z', limit: 24
+  });
+  assert.equal(resumed.status, 'selected',
+    'the retry resets the restart budget and resumes with the latest generation');
+  assert.equal(resumed.candidate.id, id);
+});
+
 test('candidate cursor respects a competing lease and safely takes over an expired claim', async () => {
   const db = createD1();
   const now = '2026-12-29T22:00:00.000Z';
