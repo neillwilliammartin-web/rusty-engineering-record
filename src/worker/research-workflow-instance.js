@@ -348,16 +348,47 @@ function validateWorkflowPayload(event) {
   if (preflightD1Reservation && !preflightD1Usage) {
     throw new TypeError('research Workflow D1 reservation requires a complete preflight usage snapshot');
   }
+  const d1WorkAdmission = validateD1WorkAdmission(
+    payload.d1WorkAdmission, preflightD1Reservation
+  );
   return Object.freeze({
     heartbeatId: expectedHeartbeatId,
     scopeId: expectedHeartbeatId,
     scheduledAt: normalizedScheduledAt,
     workProfile: expectedProfile,
     ...(preflightD1Usage ? { preflightD1Usage } : {}),
-    ...(preflightD1Reservation ? { preflightD1Reservation } : {})
+    ...(preflightD1Reservation ? { preflightD1Reservation } : {}),
+    ...(d1WorkAdmission ? { d1WorkAdmission } : {})
   });
 }
 
+
+function validateD1WorkAdmission(value, reservation) {
+  if (value === undefined || value === null) {
+    return reservation ? Object.freeze({ status: 'reserved' }) : null;
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new TypeError('research Workflow D1 work-admission state must be an object');
+  }
+  if (value.status === 'reserved') {
+    if (!reservation) throw new TypeError('reserved D1 work-admission requires a confirmed reservation');
+    return Object.freeze({ status: 'reserved' });
+  }
+  if (value.status !== 'held' || reservation ||
+      typeof value.reason !== 'string' ||
+      !/^[a-z][a-z0-9-]{0,95}$/u.test(value.reason) ||
+      typeof value.errorCode !== 'string' ||
+      !/^[A-Z0-9-]{1,32}$/u.test(value.errorCode) ||
+      value.resumeCondition !== 'fresh-account-wide-d1-snapshot') {
+    throw new TypeError('research Workflow D1 held work-admission state is invalid');
+  }
+  return Object.freeze({
+    status: 'held',
+    reason: value.reason,
+    errorCode: value.errorCode,
+    resumeCondition: value.resumeCondition
+  });
+}
 
 function validatePreflightD1Reservation(value, heartbeatId, scheduledAt) {
   if (value === undefined || value === null) return null;
