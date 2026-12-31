@@ -1,6 +1,7 @@
 const COMMENT_KINDS = new Set(['comment', 'reply', 'thread']);
 const ACTION_KINDS = new Set([...COMMENT_KINDS, 'post']);
 const MAX_MANIFESTS = 100;
+const PUBLIC_ACTION_MIN_SPACING_MS = 21_000;
 
 function validDay(value) {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(value) &&
@@ -82,7 +83,9 @@ export class RustyActivityControlStateMachine {
         day_utc TEXT NOT NULL,
         fingerprint TEXT NOT NULL,
         seeded_at TEXT NOT NULL
-      );
+      )
+    `);
+    this.sql.exec(`
       CREATE TABLE IF NOT EXISTS rusty_activity_actions (
         action_id TEXT PRIMARY KEY,
         day_utc TEXT NOT NULL,
@@ -98,15 +101,21 @@ export class RustyActivityControlStateMachine {
         started_at TEXT,
         outcome_ref TEXT,
         verified_badge INTEGER NOT NULL DEFAULT 0
-      );
+      )
+    `);
+    this.sql.exec(`
       CREATE INDEX IF NOT EXISTS idx_rusty_activity_day_kind_status
-        ON rusty_activity_actions(day_utc, kind, status);
+        ON rusty_activity_actions(day_utc, kind, status)
+    `);
+    this.sql.exec(`
       CREATE INDEX IF NOT EXISTS idx_rusty_activity_heartbeat_kind_status
-        ON rusty_activity_actions(day_utc, heartbeat_id, kind, status);
+        ON rusty_activity_actions(day_utc, heartbeat_id, kind, status)
+    `);
+    this.sql.exec(`
       CREATE TABLE IF NOT EXISTS rusty_activity_profile_pacing (
         profile TEXT PRIMARY KEY CHECK(profile IN ('a','b')),
         last_started_at TEXT NOT NULL
-      );
+      )
     `);
   }
 
@@ -153,14 +162,11 @@ export class RustyActivityControlStateMachine {
     });
   }
 
-  claimAction({ actionId, profile, heartbeatId, now, minimumSpacingMs }) {
+  claimAction({ actionId, profile, heartbeatId, now }) {
     actionId = requiredString(actionId, 'action-id', 128);
     heartbeatId = requiredString(heartbeatId, 'heartbeat-id', 128);
     if (!['a', 'b'].includes(profile)) throw new Error('invalid-profile');
     const nowMs = isoTime(now, 'now');
-    if (!Number.isSafeInteger(minimumSpacingMs) || minimumSpacingMs < 0 || minimumSpacingMs > 3_600_000) {
-      throw new Error('invalid-minimum-spacing');
-    }
     return this.storage.transactionSync(() => {
       const day = one(this.sql, 'SELECT day_utc FROM rusty_activity_day WHERE singleton=1');
       if (!day || day.day_utc !== now.slice(0, 10)) throw new Error('activity-day-not-seeded');
@@ -191,7 +197,7 @@ export class RustyActivityControlStateMachine {
 
       const pacing = one(this.sql,
         'SELECT last_started_at FROM rusty_activity_profile_pacing WHERE profile=?', profile);
-      if (pacing && nowMs - Date.parse(pacing.last_started_at) < minimumSpacingMs) {
+      if (pacing && nowMs - Date.parse(pacing.last_started_at) < PUBLIC_ACTION_MIN_SPACING_MS) {
         throw new Error('profile-public-action-spacing-not-met');
       }
 
