@@ -681,10 +681,13 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     'all five scheduled original posts must complete');
   assert.equal(platform.writes.length, 55,
     'the full daily workload is 50 comments/replies plus five original posts');
-  assert.equal(platform.profileChecks.length, platform.writes.length,
-    'every public action must have exactly one profile check');
-  assert.ok(perSlotSteps.every(slot => slot.profileChecks === slot.writes.length),
-    'each natural slot must profile-check every public action it starts: ' +
+  const expectedProfileChecks = perSlotSteps.reduce(
+    (total, slot) => total + Math.max(1, slot.writes.length), 0
+  );
+  assert.equal(platform.profileChecks.length, expectedProfileChecks,
+    'every natural slot gets one profile check, plus one for each additional public action');
+  assert.ok(perSlotSteps.every(slot => slot.profileChecks === Math.max(1, slot.writes.length)),
+    'each natural slot must check its assigned profile even when idle, and check again for every additional public action: ' +
       JSON.stringify(perSlotSteps.map(slot => ({
         heartbeatId: slot.heartbeatId,
         workProfile: slot.workProfile,
