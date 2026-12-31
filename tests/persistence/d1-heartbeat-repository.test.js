@@ -3788,8 +3788,8 @@ test('stale-run intent recovery probes the parent index from bounded owners inst
   assert.equal(details.some(detail =>
     /SCAN (?:intent|candidate)\\b/u.test(detail)
   ), false, `no full action_intent history scan is allowed:\n${details.join('\n')}`);
-  assert.ok(details.some(detail => detail.includes('SCAN action_owners')),
-    `the bounded owner set must drive the outer lookup:\n${details.join('\n')}`);
+  assert.ok(details.some(detail => detail.includes('SCAN latest_action_intents')),
+    `the materialized bounded latest-intent set must drive exact primary-key reads:\n${details.join('\n')}`);
 });
 
 test('stale recovery fails closed when the combined owner set exceeds 2,000', async () => {
