@@ -1,3 +1,11 @@
+## 2026-12-31T20:15:45Z UTC — update terminal-page pagination regression to retained-tail semantics
+
+- The exact-candidate offline CPU profile reached the notification tests: 156/157 passed. The sole failure was an older two-page pagination test still expecting the saved cursor to become null after reading the terminal second page.
+- Re-read that test and the cursor commit implementation. The first page must advance from null to `page-2`; after the terminal page is fully processed, the new contract deliberately retains `page-2` so later inbox polls can discover appended events. The implementation and new dedicated terminal-cursor tests are consistent; this assertion is stale.
+- Update the pagination regression to expect the retained cursor and perform a third poll proving it requests the terminal page again without duplicating the two saved reply jobs. Keep all page-completion and fail-closed assertions. No production or live activity changed.
+
+---
+
 ## 2026-12-31T20:14:41Z UTC — retain the terminal inbox cursor for new arrivals
 
 - Re-read the latest exact-head 48-slot replay, the inbox-page trace, `commitNotificationInboxPageWorkUnit`, `runNotificationInboxPageCursorCommitStep` and the paired cursor tests.
