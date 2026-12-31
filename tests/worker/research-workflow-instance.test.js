@@ -1182,7 +1182,7 @@ test('commits a persisted inbox page before current-page comment scanning finish
               status: 'available',
               orderedPostIds: ['post-queue-1', 'unrelated-saved-post'],
               posts: [{
-                postId: 'post-queue-1',
+                postId: 'unrelated-saved-post',
                 postNotifiedCommentIds: [],
                 homeReportedCount: 0,
                 homeLatestAt: null,
@@ -1225,11 +1225,11 @@ test('commits a persisted inbox page before current-page comment scanning finish
           },
           async commitPostQueueWorkUnit(input) {
             events.push('post-scan-cursor-commit');
-            assert.equal(input.nextScanCursor, 'post-queue-1');
+            assert.equal(input.nextScanCursor, 'unrelated-saved-post');
             return {
               status: 'committed',
               committed: true,
-              scanCursor: 'post-queue-1'
+              scanCursor: 'unrelated-saved-post'
             };
           },
           async selectReplyAcknowledgementWorkUnit() {
