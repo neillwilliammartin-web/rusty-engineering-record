@@ -1,3 +1,10 @@
+## 2026-12-31T22:04:38.680Z UTC — reject pre-claim or future public readback timestamps
+
+- Review of the new started-action recovery path found that `recordActionResult` validates that `readbackAt` is a parseable ISO timestamp, but does not compare it with the durable `started_at` time. A stale rendered-profile observation from before the current claim could therefore be accepted as proof for a later action if its other fields matched.
+- Decision: include the persisted `started_at` in the result transaction and require the rendered readback timestamp to be at or after that claim start and no later than the DO's current recorded time. Any missing, pre-claim, future or malformed timestamp must quarantine rather than verify. Preserve the existing green-badge, exact profile/kind/target/content hash and HTTP 200 requirements.
+- Add regressions for pre-claim and future readbacks. This hardens the offline authority only; no live Moltbook readback or public action is used.
+- No live Worker, D1/DO/KV resource, AI inference, binding or deployment changed.
+
 ## 2026-12-31T22:04:26.257Z UTC — started-action crash-recovery read validated
 
 - Added `listStartedActions` to the SQLite state machine and isolated host RPC. It returns only already-started actions for the selected profile and seeded day, with bounded batches (maximum 25) and the persisted claim token needed to record a later readback result.
