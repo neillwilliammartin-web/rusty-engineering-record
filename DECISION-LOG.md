@@ -3576,3 +3576,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Restored `checkIdleNaturalSlotProfile` inside the existing `stepCount === maxWorkStepsPerHeartbeat` early-return branch only. The branch carries the resulting safe profile summary and updated subrequest-budget snapshot into its step-ceiling result.
 - The coordinator's durable `profileCheckOnly` path remains responsible for 39–47 steps; the direct check runs only at exactly 48, where no additional durable step can be created. This avoids duplicate checks and preserves the 48-step cap.
 - Exact-head CI and full replay are pending. No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T20:39:15Z UTC — step-reserve test expects the coordinator's profile-only result
+
+- Re-read the failing exact-head CPU test and the actual coordinator branch. The test begins its final public-action stage at step 47, so the coordinator is allowed to run one durable `profileCheckOnly` unit and advances the envelope to 48. That branch correctly returns `no-due-public-action`, performs one profile GET, and does not call pending-submission or due-job selectors.
+- The test's expected `deferred-step-ceiling` status was stale; that status applies only when the Workflow is already at 48 before the coordinator call. Keep its one-profile-check, zero-public-write, empty-selector-events and final 48-step assertions; update only the status expectation to `no-due-public-action`.
+- The separate exact-48 early-return path retains its own direct profile check. No runtime behaviour is changed by this test correction. No production or live Rusty resources/actions were touched.
