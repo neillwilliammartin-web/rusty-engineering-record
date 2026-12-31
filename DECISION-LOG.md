@@ -1,3 +1,9 @@
+## 2026-12-31T22:35:00Z UTC — D1-free verification runner adapter test added
+
+- Extended the isolated SQLite writer/adapter integration test with a separate bounded `aiVerificationChecks` allowance and the real `createAccountedAiRunner`. The runner receives the same D1-free Durable Object adapter, reserves against a stable action/pass/repair scope, settles measured Neurons, and rejects exact replay before a second provider call.
+- The working allowance remains 6,748 Neurons: 5,748 for the shared community-writing parent/child pool plus 1,000 for verification. No total or bucket ceiling was increased. Production host allowance seeding remains closed; the test uses only its in-memory state-machine fixture.
+- Validation pending on the new exact source head. No live AI inference, challenge replay, public Moltbook action or production resource touched.
+
 ## 2026-12-31T22:32:00Z UTC — add no-D1 verification runner adapter coverage
 
 - The offline Durable Object adapter integration currently proves the accounted writing service can reserve and settle Gemma writing usage without a D1 repository. The architecture contract also requires the accounted verification runner to use the same adapter.
