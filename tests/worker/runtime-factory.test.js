@@ -374,7 +374,7 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(conversationBudget.dailyLimit, null);
   assert.equal(conversationBudget.workingLimit, null);
   assert.equal(notificationBudget.dailyLimit, calculateAiDailyBudget().aiNotificationReplies);
-  const notificationRepairBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplyRepairs', now);
+  const notificationRepairBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplyRepairs', '2026-12-07T23:00:00.000Z');
   assert.equal(notificationRepairBudget.dailyLimit, calculateAiDailyBudget().aiNotificationReplyRepairs);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, calculateAiDailyBudget().aiScheduledPosts);
   assert.equal(verificationBudget.dailyLimit, calculateAiDailyBudget().aiVerificationChecks);
@@ -1726,6 +1726,7 @@ test('two private research recommendations cannot consume the reserved capacity 
     'aiScheduledPosts',
     'aiCommunityWriting',
     'aiNotificationReplies',
+    'aiNotificationReplyRepairs',
     'aiVerificationChecks',
     'aiWritingCritiques'
   ];
