@@ -3116,3 +3116,14 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - First run of the new stale notification recovery integration test failed at public-action preparation with `reservation-mismatch`. Inspection of the repository contract showed this was a test-fixture omission: notification-reply actions require a pending `notificationReplies` usage reservation before preparation/submission can be marked started.
 - Corrected the offline fixture to create that reservation and pass its exact ID to both preparation and submission-start transitions. No production code was changed for this test failure.
 - Follow-up test commit: `e6baadd91f37a5d9058ca16a4bbf9df8bfbd3da4`. Fresh exact-head CI is required; previous CI run for `4ef8e733` failed only this new test, with the missing fixture reservation identified as the cause.
+
+## 2026-12-31T01:01:10Z UTC — notification stale-recovery-to-acknowledgement chain validated
+
+- The new end-to-end offline regression now passes. It creates a real-shaped pending notification and reply job, persists the public-action intent and notification-reply allowance reservation, marks the public submission as started, then lets the lease expire.
+- Stale recovery correctly uses the public platform readback port for a `notification-reply` (the community-action readback port is reserved for joined-thread/community actions). The test confirms the saved reply is completed after one authoritative rendered public readback.
+- The separate notification acknowledgement selector then finds the completed linked job and its saved rendered proof. Acknowledgement succeeds without a second public submission or another public read. The test also checks the notification is durably acknowledged against the same reply job.
+- Initial failures were test-fixture issues, not evidence of a production defect: first the fixture omitted the required notification-reply allowance reservation; next it routed readback through the wrong port; finally it omitted the synchronizer's required read client and guarded draft writer. Each was corrected to match the actual production interfaces. No production code was changed for these fixture corrections.
+- Final source/test commit: `c27d60c088c61d04c8a75a8dde503476b15758f6`.
+- Exact-head CI: **all six workflows passed** — full source CI/dry run, fast PR feedback, offline verification regressions, first-pass writing regression, independent Cron wake watchdog and offline CPU profile.
+- Full source CI and fast PR feedback each reported **2,811 tests passed, 0 failed**. Source CI also completed production build dry-run and reproducibility checks. Offline CPU profile remains diagnostic only.
+- No production D1 query/write/migration, Worker deployment, Workflow dispatch, synthetic heartbeat or Moltbook action occurred. PR #1611 remains open, draft and unmerged; migration 0010 remains unapplied.
