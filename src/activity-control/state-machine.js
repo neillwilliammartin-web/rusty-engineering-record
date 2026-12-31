@@ -470,9 +470,11 @@ export class RustyActivityControlStateMachine {
         readbackAt <= Date.now();
       const safeOutcomeRef = typeof proof?.outcomeRef === 'string' &&
         proof.outcomeRef.length > 0 && proof.outcomeRef.length <= 256 ? proof.outcomeRef : null;
+      const expectedVerificationSource = action.kind === 'post'
+        ? 'rendered-public-profile' : 'rendered-public-post-page';
       const confirmed = proof?.visible === true &&
         proof?.verifiedBadge === true &&
-        proof?.verificationSource === 'rendered-public-profile' &&
+        proof?.verificationSource === expectedVerificationSource &&
         proof?.profile === action.profile &&
         proof?.kind === action.kind &&
         (proof?.targetId ?? null) === (action.target_id ?? null) &&
@@ -482,7 +484,7 @@ export class RustyActivityControlStateMachine {
         safeOutcomeRef !== null;
       const status = confirmed ? 'verified' : 'quarantined';
       const proofSummary = {
-        verificationSource: proof?.verificationSource === 'rendered-public-profile' ? proof.verificationSource : null,
+        verificationSource: ['rendered-public-profile', 'rendered-public-post-page'].includes(proof?.verificationSource) ? proof.verificationSource : null,
         visible: proof?.visible === true,
         verifiedBadge: proof?.verifiedBadge === true,
         profile: ['a', 'b'].includes(proof?.profile) ? proof.profile : null,
