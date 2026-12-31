@@ -919,6 +919,11 @@ test('thread action claim atomically consumes its exact pending community reserv
   assert.equal(control.getCommunityActionReservation(owner.reservationKey).status, 'pending');
   assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 1,
     'the started action replaces its pending reservation without changing the shared total');
+  assert.throws(() => control.releaseCommunityAction(owner.reservationKey, {
+    now: '2026-12-31T14:30:01.000Z',
+    verifiedNotVisible: true,
+    transportOutcome: 'not-sent'
+  }), /claimed-community-reservation-cannot-be-released/u);
 
   assert.deepEqual(control.recordActionResult({
     actionId: action.actionId, claimToken: claimed.claimToken,
@@ -976,6 +981,11 @@ test('unverified thread result quarantines the action and keeps its reservation 
   }), { status: 'quarantined', actionId: action.actionId, idempotent: false });
   assert.equal(control.getCommunityActionReservation(owner.reservationKey).status, 'uncertain');
   assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 1);
+  assert.throws(() => control.releaseCommunityAction(owner.reservationKey, {
+    now: '2026-12-31T14:30:03.000Z',
+    verifiedNotVisible: true,
+    transportOutcome: 'rejected'
+  }), /claimed-community-reservation-cannot-be-released/u);
   assert.throws(() => claim(
     control, action.actionId, 'a', 'heartbeat-thread-no-resend',
     '2026-12-31T14:30:21.000Z'
