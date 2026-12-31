@@ -405,6 +405,9 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   const notificationsSaved = await Promise.all(Array.from({ length: 15 }, (_, index) =>
     finalRuntime.repository.getNotification(`moltbook-notification:notice-comment-${index + 1}`)
   ));
+  const notificationPublicActionStates = await finalRuntime.repository.listPublicActionStatesForJobs(
+    notificationJobs.filter(Boolean).map(job => job.id)
+  );
 
   const dailyWorkflowSteps = perSlotSteps.reduce((total, slot) => total + slot.envelopeSteps + 1, 0);
   const maximumHeartbeatSteps = Math.max(...perSlotSteps.map(slot => slot.envelopeSteps));
@@ -444,6 +447,27 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
       })),
       notificationReadTimes,
       notificationPageTrace,
+      publicActionStates: notificationPublicActionStates.map(state => ({
+        jobId: state?.jobId ?? null,
+        intentId: state?.intent?.id ?? null,
+        intentKind: state?.intent?.kind ?? null,
+        intentNotificationId: state?.intent?.payload?.notificationId ?? null,
+        resolutionState: state?.outcome?.resolution?.state ?? null,
+        publicReadback: state?.outcome?.publicReadback ?? null,
+        submissionRemoteId: state?.outcome?.submissionEvidence?.remoteId ?? null,
+        evidence: {
+          remoteId: state?.outcome?.publicReadbackEvidence?.remoteId ?? null,
+          available: state?.outcome?.publicReadbackEvidence?.available ?? null,
+          authoritative: state?.outcome?.publicReadbackEvidence?.authoritative ?? null,
+          visible: state?.outcome?.publicReadbackEvidence?.visible ?? null,
+          threadListed: state?.outcome?.publicReadbackEvidence?.threadListed ?? null,
+          readbackSource: state?.outcome?.publicReadbackEvidence?.readbackSource ?? null,
+          readbackAt: state?.outcome?.publicReadbackEvidence?.readbackAt ?? null,
+          badgeSource: state?.outcome?.publicReadbackEvidence?.renderedBadgeEvidence?.source ?? null,
+          badgeFound: state?.outcome?.publicReadbackEvidence?.renderedBadgeEvidence?.found ?? null,
+          badgeCommentId: state?.outcome?.publicReadbackEvidence?.renderedBadgeEvidence?.commentId ?? null
+        }
+      })),
       notifications: notificationsSaved.map(item => ({
         id: item?.id,
         source: item?.source,
