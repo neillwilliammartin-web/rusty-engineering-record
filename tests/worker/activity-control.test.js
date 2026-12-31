@@ -1618,6 +1618,48 @@ test('SQLite notification expiry batch atomically closes only the matching linke
   }]), /invalid-notification-expiry-job-transition/u);
 });
 
+
+test('SQLite outstanding jobs are bounded and public-action reconciliation returns latest intent and outcome', () => {
+  const { control } = machine();
+  seed(control, []);
+  const makeJob = (id, state, priority, scheduledAt) => ({
+    id, idempotencyKey: `job:${id}`, kind: 'notification-reply',
+    state, priority, scheduledAt, createdAt: '2026-12-31T14:00:00.000Z'
+  });
+  control.saveJob(makeJob('job-later', 'queued', 3, '2026-12-31T14:03:00.000Z'));
+  control.saveJob(makeJob('job-first', 'deferred', 1, '2026-12-31T14:02:00.000Z'));
+  control.saveJob(makeJob('job-held', 'held', 2, '2026-12-31T14:01:00.000Z'));
+  control.saveJob(makeJob('job-done', 'completed', 0, '2026-12-31T14:00:00.000Z'));
+  assert.deepEqual(control.listOutstandingJobs().map(job => job.id),
+    ['job-first', 'job-held', 'job-later']);
+  assert.throws(() => control.listOutstandingJobs(2001), /invalid-outstanding-job-limit/u);
+
+  const intentOne = {
+    jobId: 'job-first', attemptNumber: 1, savedAt: '2026-12-31T14:02:00.000Z',
+    intent: { id: 'action-old', kind: 'notification-reply', profile: 'a' }
+  };
+  const intentTwo = {
+    jobId: 'job-first', attemptNumber: 2, savedAt: '2026-12-31T14:03:00.000Z',
+    intent: { id: 'action-latest', kind: 'notification-reply', profile: 'a' }
+  };
+  control._putNotificationState('action_intent', 'action-old', intentOne, {
+    state: 'active', parentId: 'job-first', attemptNumber: 1
+  });
+  control._putNotificationState('action_intent', 'action-latest', intentTwo, {
+    state: 'active', parentId: 'job-first', attemptNumber: 2
+  });
+  control._putNotificationState('action_outcome', 'action-latest', {
+    transportOutcome: 'accepted', resolution: { state: 'uncertain' }, _history: [{ sequence: 1 }]
+  });
+  assert.deepEqual(control.listPublicActionStatesForJobs(['job-first', 'job-later']), [{
+    jobId: 'job-first',
+    intent: intentTwo.intent,
+    outcome: { transportOutcome: 'accepted', resolution: { state: 'uncertain' } }
+  }]);
+  assert.throws(() => control.listPublicActionStatesForJobs(Array(501).fill('job-first')),
+    /invalid-public-action-state-job-ids/u);
+});
+
 test('daily GET-only recovery resolves the exact UTC Durable Object and never submits a POST', async () => {
   const { control } = machine();
   const action = {
