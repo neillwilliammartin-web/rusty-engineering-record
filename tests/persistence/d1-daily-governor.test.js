@@ -453,6 +453,30 @@ function createMockD1() {
   };
 }
 
+test('D1 Workflow snapshot refresh accepts a valid stale fallback and recalculates its full tail', async () => {
+  const db = createMockD1();
+  db.seed('d1_account_usage_snapshot', 'latest', snapshot({
+    retrievedAt: '2026-12-30T01:00:00.000Z',
+    queryWindow: {
+      from: '2026-12-30T00:00:00.000Z',
+      to: '2026-12-30T01:00:00.000Z'
+    }
+  }));
+  const governor = createD1DailyGovernor(db);
+  const latest = await governor.readLatestSnapshot({
+    reservation: {
+      dayUtc: '2026-12-30',
+      snapshotAccountWideRowsRead: 40_000,
+      snapshotAccountWideRowsWritten: 500,
+      snapshotWindowTo: '2026-12-30T01:00:00.000Z'
+    },
+    now: '2026-12-30T01:45:00.000Z'
+  });
+  assert.equal(latest.snapshotMode, 'stale-fallback');
+  assert.equal(latest.estimate.tailHorizonMs, 50 * 60_000);
+  assert.ok(latest.estimatedAccountWideRowsRead > latest.accountWideRowsRead);
+});
+
 function lateDaySnapshot() {
   return snapshot({
     retrievedAt: '2026-12-30T23:40:00.000Z',
