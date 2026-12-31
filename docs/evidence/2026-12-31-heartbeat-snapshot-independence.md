@@ -238,3 +238,18 @@ No source change has been made in this entry. Production remains untouched.
 The offline CPU profile run `52971265367` failed in its full offline heartbeat/fake-D1 regression step with 66/67 tests passing. The sole failure was the new funded-report-pool replay test: it used scheduled slot `2026-12-31T12:15:00.000Z` (Profile A) but supplied `workProfile: 'b'`, so payload validation correctly rejected the fixture before exercising the report pool. This is a test-data mismatch, not evidence of a production-path failure. The current branch already includes the healthy-snapshot headroom-return correction in `d1-daily-governor.js`; the existing governor test verifies pool funding on a healthy fresh snapshot and the full heartbeat reservation remains available.
 
 **Planned correction:** change only that test fixture to `workProfile: 'a'`, retain slot index 24 and the :15 timestamp, then rerun exact-head Source CI, fast PR feedback and offline CPU profile. No production operation was performed.
+
+
+## 2026-12-31T13:17:18.633Z UTC — estimate-only admission guard and report-pool funding correction applied
+
+**Candidate changes on the existing PR #1675 branch:**
+- `calculateD1DailyReservation` now refuses any validated snapshot unless its status is `complete`, completeness is `verified`, and freshness mode is `fresh`. Diagnostic estimate generation remains available, but estimates and unverified snapshots cannot admit normal D1 work or fund a new status-report pool.
+- The allowed reservation result now exposes the already-computed non-negative remaining read/write headroom at the top level. This fixes the report-pool allocator, which previously looked for these values there even though the successful result exposed them only inside `reservation`; as a result, a fresh healthy snapshot could not actually fund the pool.
+- Added regression coverage proving fresh legacy-unverified and persisted estimate-only snapshots are denied and do not create/fund a governor row or report pool.
+- Corrected the funded status-report Workflow test fixture to use Profile A for its natural :15 slot (slot index 24), resolving the earlier profile/slot mismatch seen in the offline CPU-profile run.
+
+**Important distinction:** A pool already funded using a provider-verified fresh snapshot remains available for its pre-reserved status-only report slots during later stale/unverified windows. The new guard prevents estimate-only snapshots from creating or replenishing the pool; it does not disable a previously funded reserve. The report pool remains 1,200 reads / 528 writes per UTC day, 25 reads / 11 writes per slot, and is never available to public activity.
+
+**Validation status:** Changes are committed on the single existing candidate branch. Exact-head CI, fast feedback, writing regression and offline CPU profiling must be checked after the final documentation commit; no pass is claimed yet.
+
+**Production safety:** No Worker deployment, production D1 write/migration, synthetic/manual heartbeat, Workflow dispatch, restart/pause, public Moltbook action, paid service, model change, Cron change or budget change was performed.
