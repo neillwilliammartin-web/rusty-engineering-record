@@ -58,6 +58,19 @@ import {
   runPublicActionReadbackStep
 } from './public-action-workflow-coordinator.js';
 
+function safePostSchedulingFailureClass(error) {
+  const sourceCode = safeErrorSourceCodeFromError(error);
+  if (typeof sourceCode === 'string' && /^[A-Z0-9_-]{1,64}$/u.test(sourceCode)) return sourceCode;
+  const message = String(error?.message ?? error ?? '').toLowerCase();
+  if (/is not a function|missing .* method|method .* unavailable/u.test(message)) return 'missing-repository-method';
+  if (/no such table|no such column|sqlite|d1_error|sql syntax/u.test(message)) return 'database-schema-or-sql';
+  if (/invalid job state transition/u.test(message)) return 'invalid-job-state-transition';
+  if (/unique constraint|constraint failed/u.test(message)) return 'database-constraint';
+  if (/must be|invalid |requires /u.test(message)) return 'validation-error';
+  const name = String(error?.name ?? 'Error');
+  return /^[A-Za-z][A-Za-z0-9_$]{0,39}$/u.test(name) ? name : 'unknown-error';
+}
+
 const COMMENT_PUBLIC_ACTION_KINDS = new Set([
   'ordinary-comment', 'notification-reply', 'thread-participation'
 ]);
@@ -571,6 +584,7 @@ async function runResearchWorkflowWork({
             postScheduling = {
               status: 'failed',
               reason: safeErrorSourceCodeFromError(error) ?? 'post-slot-scheduling-failed',
+              failureClass: safePostSchedulingFailureClass(error),
               localDate: null,
               slotsChecked: 0,
               jobsCreated: 0
