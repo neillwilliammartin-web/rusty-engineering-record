@@ -1678,7 +1678,12 @@ test('isolated DO action intent and outcome writers are replay-safe and reconcil
   assert.deepEqual(savedOne.intent, intentOne);
   assert.equal(savedOne.jobId, 'intent-parent-job');
   assert.equal(savedOne.attemptNumber, 1);
-  assert.deepEqual(rpc.savePublicActionIntent(intentOne, 'intent-parent-job', 1), savedOne);
+  const reorderedIntentOne = {
+    payload: intentOne.payload, workProfile: intentOne.workProfile,
+    sourceId: intentOne.sourceId, kind: intentOne.kind,
+    idempotencyKey: intentOne.idempotencyKey, id: intentOne.id
+  };
+  assert.deepEqual(rpc.savePublicActionIntent(reorderedIntentOne, 'intent-parent-job', 1), savedOne);
   assert.deepEqual(rpc.getPublicActionIntent(intentOne.id), intentOne);
   assert.throws(() => rpc.savePublicActionIntent({
     ...intentOne, payload: { text: 'conflicting payload' }
@@ -1702,7 +1707,10 @@ test('isolated DO action intent and outcome writers are replay-safe and reconcil
     resolution: { state: 'not-visible', retryable: true }
   };
   const firstOutcome = rpc.recordPublicOutcome(intentOne.id, retryable);
-  assert.deepEqual(rpc.recordPublicOutcome(intentOne.id, retryable), firstOutcome);
+  assert.deepEqual(rpc.recordPublicOutcome(intentOne.id, {
+    resolution: retryable.resolution, transportOutcome: retryable.transportOutcome,
+    actionId: retryable.actionId
+  }), firstOutcome);
   assert.equal(rpc.getPublicOutcomeHistory(intentOne.id).length, 1);
   assert.deepEqual(rpc.getPublicOutcome(intentOne.id), firstOutcome);
 
