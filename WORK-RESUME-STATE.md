@@ -3066,3 +3066,12 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Conservative D1 planning: up to four 24-row pages (96 returned source rows) plus up to 50 completed IDs stepped past within the scan, plus small cursor/generation metadata reads and writes. This is an allowance, not measured Cloudflare billing. The 24-row per-query limit is unchanged.
 - Exact-head CI at `bf0a69da0499ca3d0c952e7e7900c9760bf39c50`: all six workflows passed; full offline suite **2,807 passed, 0 failed**. Candidate cursor tests passed for 24-row page cap, four-page resume, completed-key changes, future retry eligibility, candidate mutation, competing lease takeover and coordinator priority.
 - Migration 0010 remains unapplied in production. The conversation and candidate paging improvements are not active until the migration is separately authorised/applied and the Worker is deployed/restarted. No production D1 migration, Worker deployment, live D1 query/write, Workflow dispatch or Moltbook action occurred.
+
+
+## 2026-12-31T00:09:49.317Z UTC — cursor restart boundaries and due-time wake correction validated
+
+- Candidate cursor stress testing exposed that the first creation of an empty cursor was being counted as a mutation restart. Corrected the restart budget: initial/definition resets start at zero; only actual candidate-generation changes consume the two-restart allowance. After repeated concurrent mutations, the cursor defers for 60 seconds, then resets its budget and resumes even if the generation changed again during the defer.
+- Added regression covering initial scan, two rapid generation changes, bounded defer after the next change, and successful resume after 61 seconds.
+- Joined-conversation cursor now processes a future follow-up that becomes due during a natural wake in that same wake, instead of returning pending and waiting another 30-minute slot. Updated its regression to require same-wake selection.
+- Exact head `3d3ea29470c24b2af2778cd078b9470ebe865fd2`: all six workflows passed; full offline suite **2,808 passed, 0 failed**. Targeted research/coordinator tests **198 passed, 0 failed**. Production build dry-run and reproducibility stages passed; offline CPU profile passed (diagnostic only).
+- No production migration, Worker deployment, manual D1 query/write, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed. Migration 0010 remains unapplied; natural scheduled reconciliation continues independently.

@@ -30,3 +30,10 @@ All six workflows passed at `bf0a69da0499ca3d0c952e7e7900c9760bf39c50`. Full off
 ## Production activation boundary
 
 Migration 0010 is not applied in production. If its tables are missing, the code caches that fact per Worker isolate and uses the existing bounded one-shot candidate selector. The cursor becomes active only after separate owner authorisation to apply migration 0010 and a Worker deployment/restart afterwards.
+
+
+## Restart-budget and defer-recovery regression — 2026-12-31T00:09:49.317Z UTC
+
+Initial cursor creation/definition changes are not mutation restarts. Only real candidate-generation changes consume the two-restart allowance. After repeated changes, the cursor defers for 60 seconds; on retry it resets the restart budget and continues from the latest generation, avoiding a permanent defer loop. Regression covers two rapid generation changes, a third change that triggers the bounded defer, and successful selection after 61 seconds.
+
+Exact head `3d3ea29470c24b2af2778cd078b9470ebe865fd2`: all six workflows passed; full suite 2,808/2,808.

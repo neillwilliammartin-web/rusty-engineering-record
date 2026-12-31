@@ -40,3 +40,10 @@ All six exact-head workflows passed; full offline suite 2,799/2,799, targeted re
 Migration 0010's cursor table is now used by two separate algorithms: joined-conversation paging (2,000 rows/page) and Profile B discussion-candidate paging (24 rows/page). Both use mutation generations and fenced claims; the candidate cursor also tracks completed candidate keys, recent community history, freshness/prompt definition and future retry eligibility. Candidate scan pending yields before conversations/RSS. The migration remains unapplied in production.
 
 Exact candidate head `bf0a69da0499ca3d0c952e7e7900c9760bf39c50`: six workflows passed; full offline suite 2,807 passed, zero failed.
+
+
+## Same-wake scheduled follow-up restart — 2026-12-31T00:09:49.317Z UTC
+
+A completed conversation cursor whose earliest future follow-up has just become due now restarts and scans its first page in the same natural Workflow wake. It no longer checkpoints a fresh scan as pending and waits for another :15/:45 slot before selecting the due conversation. The regression now requires same-wake selection.
+
+Exact head `3d3ea29470c24b2af2778cd078b9470ebe865fd2`: all six workflows passed; full suite 2,808/2,808. Offline CPU profile remains diagnostic only.
