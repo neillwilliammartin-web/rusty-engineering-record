@@ -113,3 +113,22 @@ test('migration preflight rejects a D1 preflight that wrote rows', () => {
   data.d1Preflight.result[0].meta.rows_written = 1;
   assert.throws(() => evaluate(data), /unexpectedly wrote rows/u);
 });
+
+
+test('migration preflight refuses an existing terminal index name with the wrong definition', () => {
+  const data = fixtures();
+  data.d1Preflight.result[0].results.push({
+    kind: 'index',
+    value: "CREATE INDEX idx_rusty_runtime_terminal_jobs_updated ON rusty_runtime_records(record_id) WHERE record_type = 'job'"
+  });
+  assert.throws(() => evaluate(data), /unexpected definition/u);
+});
+
+test('migration preflight accepts an existing terminal index only when its definition matches', () => {
+  const data = fixtures();
+  data.d1Preflight.result[0].results.push({
+    kind: 'index',
+    value: "CREATE INDEX idx_rusty_runtime_terminal_jobs_updated ON rusty_runtime_records(updated_at DESC, record_id DESC) WHERE record_type = 'job' AND state IN ('held', 'completed', 'failed')"
+  });
+  assert.doesNotThrow(() => evaluate(data));
+});

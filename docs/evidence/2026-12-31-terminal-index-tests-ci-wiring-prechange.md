@@ -34,3 +34,10 @@ No production query, migration, Workflow dispatch, Worker deployment or public a
 The new CI step executed all three migration 0013 regression files. Two completed, while the workflow-structure test failed because its assertion expected YAML key syntax `migrations_dir:`. The actual workflow writes a JSONC config heredoc, where the correct syntax is `"migrations_dir":`. The workflow itself contains the expected one-file staging path; this was an assertion mismatch, not a missing migration directory or a production action.
 
 Correction: match the JSONC property spelling exactly. Re-run the same explicit pre-Cloudflare migration test step and verify all tests pass.
+
+
+## 2026-12-31T03:28:00Z UTC — exact terminal-index definition guard
+
+A safety review found that the migration workflow verified the index name and query-plan use, but did not prove that an index with that name had the exact reviewed partial predicate and column ordering. Because `CREATE INDEX IF NOT EXISTS` would silently leave a pre-existing wrong definition unchanged, name-only verification was insufficient.
+
+The preflight now reads any existing `sqlite_master.sql` definition and refuses to proceed unless it matches the exact normalized migration definition. Post-apply verification checks the exact stored definition as well as the migration ledger, index name and EXPLAIN access path. Two offline tests cover acceptance of the exact existing definition and refusal of a mismatched definition. No production query or migration was run.

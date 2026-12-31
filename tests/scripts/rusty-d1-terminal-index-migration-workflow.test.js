@@ -42,5 +42,8 @@ test('terminal-job migration verifies the exact migration ledger and indexed acc
   assert.match(workflow, /idx_rusty_runtime_terminal_jobs_updated/u);
   assert.match(workflow, /EXPLAIN QUERY PLAN/u);
   assert.match(workflow, /INDEXED BY idx_rusty_runtime_terminal_jobs_updated/u);
+  assert.match(workflow, /SELECT 'index' AS kind,sql AS value FROM sqlite_master/u);
+  assert.match(workflow, /SELECT 'definition',sql FROM sqlite_master/u);
+  assert.match(workflow, /gsub\("\\\\s\+"/u);
   assert.doesNotMatch(workflow, /deploy-live-release|deploy-isolated-runtime/u);
 });
