@@ -1,3 +1,9 @@
+## 2026-12-31T22:01:00Z UTC — offline adapter fixture also needs a seeded day row
+
+- The adapter contract test was separated from the production DO wrapper, but its direct offline state-machine fixture still calls `seedAiAllowance` before creating the required `rusty_activity_day` row. The state machine correctly rejects an allowance without a matching day seed.
+- Decision: seed an empty verified day in that offline fixture before testing the adapter RPCs. Do not alter the production host's rejecting `seedAiAllowance` method or the state-machine day requirement.
+- Test-only setup correction; no live AI/public activity or production resources touched.
+
 ## 2026-12-31T22:03:00Z UTC — verification runner async identity hash bug isolated
 
 - Exact first-pass CI exposed a second failure in the strict accounted verification-runner replay test. The shared scope compactor was upgraded to asynchronous SHA-256, and the writer correctly awaits it, but the verification runner interpolated the returned Promise without awaiting it. Different solver pass scopes therefore collapsed to the same string representation and the legitimate correction pass was incorrectly held as a duplicate.
