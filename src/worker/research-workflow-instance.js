@@ -235,7 +235,9 @@ function validatePreflightD1Usage(value) {
   if (value.queryCosts !== undefined) {
     if (!Array.isArray(value.queryCosts) || value.queryCosts.length > 32 ||
         !Number.isSafeInteger(value.queryCostCount) || value.queryCostCount < value.queryCosts.length ||
-        typeof value.queryCostSummaryIncomplete !== 'boolean') {
+        typeof value.queryCostSummaryIncomplete !== 'boolean' ||
+        (!value.queryCostSummaryIncomplete && value.queryCostCount !== value.queryCosts.length) ||
+        (value.queryCount > 0 && value.queryCosts.length === 0 && !value.queryCostSummaryIncomplete)) {
       throw new TypeError('research Workflow preflight D1 query-cost summary is invalid');
     }
     const queryCosts = value.queryCosts.map(item => {
