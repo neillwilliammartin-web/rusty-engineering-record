@@ -4205,7 +4205,7 @@ test('bulk public action state lookup returns only the latest indexed intent and
 
   const query = queries.find(item => item.sql.includes('WITH requested_jobs AS'));
   assert.ok(query, 'bulk public action state lookup must use the parent/attempt index');
-  assert.deepEqual(JSON.parse(query.values[1]), [owner.id, 'job-without-intent']);
+  assert.deepEqual(JSON.parse(query.values[0]), [owner.id, 'job-without-intent']);
   const plan = explainPlan(db.database, query);
   assert.match(plan, /idx_rusty_runtime_parent/u);
   assert.doesNotMatch(plan, /SCAN candidate/u);
