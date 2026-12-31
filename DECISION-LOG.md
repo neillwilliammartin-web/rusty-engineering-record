@@ -1,3 +1,13 @@
+## 2027-01-01T00:46:00Z UTC — audit started reservation state migration and regression alignment
+
+- Re-read the current SQLite reservation table schema, additive legacy-table rebuild, atomic claim/result SQL, shared budget snapshot, stale-run reservation query, release guard, test fixtures and architecture status at exact PR head 06eb4773086a724352223ad8d2aa85ae29afe9bc.
+- Confirmed the implementation has now moved the reservation state explicitly through `pending → started → settled` or `pending → started → uncertain`. The claim transaction updates the action and reservation together; the shared daily snapshot counts a started reservation exactly once via the started action; stale-run inspection includes started reservations; release rejects a reservation after its linked action is started/terminal.
+- Corrected the new successful-claim regression to expect reservation status `started`, and aligned the architecture text with the explicit reservation-state transition and stale-run/release safeguards.
+- Exact-head validation observed: offline verification regression and first-pass writing checks succeeded; fast feedback and offline CPU profile were still running; Source CI was cancelled during a concurrent branch update. Do not infer full suite or CPU pass from the focused checks.
+- PR remains draft/unmerged. No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment, production resource or public action.
+
+---
+
 ## 2027-01-01T00:42:00Z UTC — align shared-cap release test with paced opportunity
 
 - Re-read the failing exact-head fast-feedback trace, the pending-reservation shared-cap test, and `getProfileCommentPacingHold` / paced allowance rules at PR head 10e11f7112336ddc98db63b44de939965a74a653.
