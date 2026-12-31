@@ -102,10 +102,7 @@ test('ordinary comments require an exact current source-post GET before intent a
 
 test('ordinary comments fail closed when the exact source post is missing or mismatched', async () => {
   const now = '2026-12-22T00:45:00.000Z';
-  for (const [label, response] of [
-    ['mismatch', { post: { id: 'different-post', content: 'Not the requested source.' } }],
-    ['missing-content', { post: { id: 'source-post-' + label, content: '   ' } }]
-  ]) {
+  for (const label of ['mismatch', 'missing-content']) {
     const h = createHarness({ now });
     const postId = label === 'mismatch' ? 'source-post-mismatch' : 'source-post-missing-content';
     const candidate = createJob({
