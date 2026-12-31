@@ -2337,6 +2337,26 @@ export async function runResearchWorkflowInstance(input = {}) {
           );
         }
         const latestSnapshot = await createD1DailyGovernor(createMeteredD1GovernorDatabase(input.env.DB, stepMeter)).readLatestSnapshot({ reservation: payload.preflightD1Reservation });
+        const stepClass = d1StepClassForName(stepName);
+        const stepCostBudget = {
+          initialization: {
+            maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead,
+            maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsWritten
+          },
+          'work-unit': {
+            maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsRead,
+            maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsWritten
+          },
+          finalization: {
+            maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.finalizationStepRowsRead,
+            maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.finalizationStepRowsWritten
+          },
+          settlement: {
+            maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve,
+            maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve
+          }
+        }[stepClass];
+        if (stepCostBudget) stepMeter.setCostBudget(stepCostBudget);
         const aggregateUsage = aggregateMeter.snapshot();
         const guardUsage = stepMeter.snapshot();
         const usageSnapshot = {
@@ -2351,7 +2371,7 @@ export async function runResearchWorkflowInstance(input = {}) {
           reservation: payload.preflightD1Reservation,
           usageSnapshot,
           preflightUsage: payload.preflightD1Usage,
-          stepClass: d1StepClassForName(stepName),
+          stepClass,
           latestAccountWideRowsRead: latestSnapshot.estimatedAccountWideRowsRead,
           latestAccountWideRowsWritten: latestSnapshot.estimatedAccountWideRowsWritten
         });
