@@ -308,7 +308,12 @@ test('GET-only recovery adapter verifies a started comment using the rendered pu
   const startedAt = '2026-12-31T14:30:00.000Z';
   const started = claim(control, action.actionId, 'a', 'heartbeat-recovery-adapter', startedAt);
   const calls = [];
+  let submitCalls = 0;
   const platform = {
+    async submit() {
+      submitCalls += 1;
+      throw new Error('GET-only recovery must never submit a public action');
+    },
     async readPublic(...args) {
       calls.push(args);
       return {
@@ -344,6 +349,7 @@ test('GET-only recovery adapter verifies a started comment using the rendered pu
   assert.deepEqual(calls[0][1].payload, JSON.parse(action.payloadJson));
   assert.equal(calls[0][2], null);
   assert.deepEqual(calls[0][3], { recovery: true });
+  assert.equal(submitCalls, 0);
   assert.equal(started.status, 'started');
   assert.equal(control.getDayStatus().quarantined, 0);
   assert.deepEqual(control.listStartedActions({ dayUtc, profile: 'a', now: '2026-12-31T14:30:03.000Z' }), []);
