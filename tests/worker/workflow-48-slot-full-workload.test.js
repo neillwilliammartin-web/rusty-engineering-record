@@ -158,26 +158,27 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     return `${DAY}T${String(hour).padStart(2, '0')}:${minute}:00.000Z`;
   });
   const seedRuntime = runtimeFactory({}, {});
-  for (let index = 1; index <= 35; index += 1) {
-    const receivedAt = wakeTimes[index - 1];
-    await seedRuntime.repository.saveJob(createJob({
-      id: `community-comment-${index}`,
-      idempotencyKey: `community-comment-${index}-key`,
-      priority: 2,
-      reason: 'join a useful discussion',
-      kind: 'ordinary-comment',
-      sourceId: `community-post-${index}`,
-      payload: { text: `A short, useful contribution about topic ${index}.` },
-      createdAt: receivedAt,
-      scheduledAt: receivedAt
-    }));
-  }
-
   const outcomes = [];
   const perSlotSteps = [];
 
-  for (const scheduledAt of wakeTimes) {
+  for (const [slotIndex, scheduledAt] of wakeTimes.entries()) {
     clock.set(scheduledAt);
+    // New discussion work arrives at its natural heartbeat rather than being
+    // preloaded at 00:15 and allowed to expire while waiting in the queue.
+    if (slotIndex < 35) {
+      const index = slotIndex + 1;
+      await seedRuntime.repository.saveJob(createJob({
+        id: `community-comment-${index}`,
+        idempotencyKey: `community-comment-${index}-key`,
+        priority: 2,
+        reason: 'join a useful discussion',
+        kind: 'ordinary-comment',
+        sourceId: `community-post-${index}`,
+        payload: { text: `A short, useful contribution about topic ${index}.` },
+        createdAt: clock.now(),
+        scheduledAt: clock.now()
+      }));
+    }
     const heartbeatId = 'rusty-online-' + scheduledAt.replace(/[-:.TZ]/gu, '');
     const workProfile = scheduledAt.slice(14, 16) === '15' ? 'a' : 'b';
     const step = durableStepStore(clock);
