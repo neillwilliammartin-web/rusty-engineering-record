@@ -2533,3 +2533,16 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Found the prototype's invalid-day validator can throw `RangeError` before returning `invalid-day-utc`, and the terminal result accepts only booleans/ref without binding proof to profile, kind, target, content hash, rendered-page source, HTTP status or readback time.
 - **Decision:** keep the existing 21-second shared gap and 30-minute post cooldown; add mandatory verified daily seed counts and current heartbeat counters; use the existing `getProfileCommentPacingHold` policy; fail closed on unavailable post-count readback or unresolved pending/unknown reservations; validate calendar dates safely; and require a complete rendered-profile verification proof before marking an action verified. Quarantined actions continue consuming their cap slot and cannot be resent.
 - This is an offline state-machine correction only. The budget grant verifier remains permanently rejecting; no production Worker binding, Cloudflare namespace/resource, D1/KV data, deployment, public action, Cron, secret, model or budget changes are authorised.
+
+
+## 2026-12-31T14:27:23.249Z UTC — isolated activity-control prototype validation result
+
+- Exact source/test/config head `e75b7095d38925c20401f0b98eb6c67ca0f42e06` completed all four checks successfully:
+  - Source CI `52981399740`: **2,899/2,899 tests passed**, zero failures; isolated Durable Object host Wrangler dry-run passed; no deployment.
+  - Fast PR feedback `52981399800`: **2,899/2,899 passed**, zero failures.
+  - Offline CPU profile `52981399760`: passed; 46 offline profiles summarised.
+  - First-pass writing regression `52981399812`: **157/157 passed**.
+- The subsequent PR head `aeaa2e85db5cef5e38ad27a3a736a4b62f645dd4` adds only a decision-log audit entry; it does not change source, tests or configuration. The successful runs above therefore validate the current executable candidate as well as the docs-only head.
+- The prototype is **not production-ready**. Its production Durable Object constructor deliberately rejects all seed/budget grants. It has no authoritative account-wide Durable Object usage signal, no measured local Free-plan budget enforcement, no live Worker binding, no D1-independent runtime integration, no Workers AI usage reservation, and no live namespace. The seed and claim tests exercise only the offline state machine with an injected test verifier.
+- Next implementation gate: add measured per-RPC/SQL row accounting and strict Rusty-local ceilings as defence in depth, then prove the complete end-to-end normal/stale runtime and D1 mirroring. This must not open the permanent production budget gate without trustworthy account-wide headroom evidence and the 25% provider reserve.
+- No Cloudflare namespace/Worker was created or deployed, no existing namespace was touched, no live Worker binding or D1/KV state changed, and no public Moltbook action, Cron, secret, model or budget changed.
