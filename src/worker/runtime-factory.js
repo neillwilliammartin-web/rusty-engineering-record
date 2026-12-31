@@ -520,8 +520,11 @@ export function createRustyWorkerRuntime(env, {
   });
   const publicWritesEnabled = env.RUSTY_PUBLIC_ACTIONS_ENABLED === 'true';
   const selectedPlatform = platformOverride ?? liveHeartbeatPlatform;
-  const readSourcePost = typeof selectedPlatform.readSourcePost === 'function'
-    ? selectedPlatform.readSourcePost.bind(selectedPlatform)
+  // Ordinary-comment source verification must use the protected discussion
+  // thread pool (three reads per heartbeat), not the broader core-read pool.
+  // Explicit offline platform overrides may provide a deterministic reader.
+  const readSourcePost = typeof platformOverride?.readSourcePost === 'function'
+    ? platformOverride.readSourcePost.bind(platformOverride)
     : async postId => {
       const response = await researchThreadReadClient.getPost(postId);
       const post = response?.post ?? response?.data?.post ?? response?.data ?? response;
