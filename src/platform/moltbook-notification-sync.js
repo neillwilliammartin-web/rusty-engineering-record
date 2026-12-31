@@ -1401,7 +1401,7 @@ async function readNotificationReplyPublicActionState(repository, jobId) {
   } : null;
 }
 
-function isVerifiedRenderedNotificationReply(notification, job, outcome, checkedAt) {
+function isConfirmedVisibleNotificationReply(notification, job, outcome, checkedAt) {
   const evidence = outcome?.publicReadbackEvidence ?? {};
   const replyId = evidence.remoteId ?? null;
   const submittedId = outcome?.submissionEvidence?.remoteId ?? null;
@@ -2814,7 +2814,7 @@ export function createMoltbookNotificationSynchronizer({
             /[\u0000-\u001f]/u.test(intent.id) ||
             intent.kind !== 'notification-reply' ||
             intent.payload?.notificationId !== notification.id ||
-            !isVerifiedRenderedNotificationReply(notification, notification.linkedReplyJob, outcome, at)) continue;
+            !isConfirmedVisibleNotificationReply(notification, notification.linkedReplyJob, outcome, at)) continue;
         return Object.freeze({
           status: 'available',
           notificationId: notification.id,
@@ -3093,8 +3093,8 @@ export function createMoltbookNotificationSynchronizer({
       const outcome = publicActionState?.outcome;
       if (!publicActionState || publicActionState.intent?.kind !== 'notification-reply' ||
           publicActionState.intent?.payload?.notificationId !== safeNotificationId ||
-          !isVerifiedRenderedNotificationReply(notification, job, outcome, at)) {
-        return Object.freeze({ status: 'held', reason: 'rendered-verified-public-readback-not-confirmed' });
+          !isConfirmedVisibleNotificationReply(notification, job, outcome, at)) {
+        return Object.freeze({ status: 'held', reason: 'exact-public-visible-readback-not-confirmed' });
       }
 
       const saved = await repository.acknowledgeNotification(
