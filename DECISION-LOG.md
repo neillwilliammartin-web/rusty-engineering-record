@@ -1,3 +1,14 @@
+## 2026-12-31T22:22:00Z UTC — exact-head AI identity and DO adapter checks all green
+
+- Exact PR head `d3337f81b34e726e7372e79ebb5c3652eb5e5b2c` completed all five required offline checks successfully:
+  - Rusty Source CI run `53043757665`: **2,962 passed, 0 failed**, including the SQLite AI ledger, adapter, wrapper, writer replay and malformed RPC tests; production/isolated build dry-runs completed successfully.
+  - Rusty fast PR feedback run `53043757610`: passed.
+  - Offline verification regression run `53043757617`: passed.
+  - Offline CPU profile run `53043757625`: passed.
+  - First-pass writing regression run `53043757659`: passed.
+- This clears the current offline code/test slice: deterministic stable AI reservation IDs across drafts, repairs, critic and verification runner; the AI ledger RPC adapter; and the no-D1 writer integration test. It does not wire the adapter into a D1-independent runtime or prove stale-D1 public activity.
+- PR #1675 remains open and draft. Release blockers remain: no D1-independent discovery/notification/community/action runtime, no shared DO public-action authority wired into both healthy/stale paths, no full stale-D1 workload proof, and no authoritative fresh account-wide DO usage/headroom signal with the 25% reserve. Production budget verifier remains closed. No production resource, binding, deployment, live AI inference or public Moltbook activity changed.
+
 ## 2026-12-31T22:28:00Z UTC — exact-head offline validation green; release blockers unchanged
 
 - Exact candidate `808568d629a3d06dd96769ee4722938991e78c81` passed full Rusty Source CI: **2,962 tests passed, 0 failed**. The workflow also passed exact-commit offline acceptance proof generation, reproducible production build, deployable-asset/archive hashing, dry-run exact-prebuilt upload, isolated build, isolated runtime build and isolated activity-control Durable Object host build. No deployment was performed.
