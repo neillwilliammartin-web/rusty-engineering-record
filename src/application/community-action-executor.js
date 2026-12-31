@@ -410,10 +410,11 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   }
 
   // The Activity-Control store has a separate manifest claim state machine.
-  // This shared executor currently has no atomic reservation-to-claim handoff,
-  // so never let it bypass that authority and submit directly through the
-  // community port. The D1-backed path has no claimAction method and is unchanged.
-  if (job.kind === 'thread-participation' && typeof storage.claimAction === 'function') {
+  // This shared executor currently has no atomic reservation-to-claim handoff
+  // for either community action kind, so never let it bypass that authority
+  // and submit directly through the community port. The D1-backed path has no
+  // claimAction method and is unchanged.
+  if (typeof storage.claimAction === 'function') {
     return {
       status: 'safe-work-pending',
       reason: 'atomic-community-action-claim-not-integrated',
