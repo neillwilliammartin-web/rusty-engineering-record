@@ -178,9 +178,9 @@ export class RustyActivityControlStateMachine {
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_day_kind_status ON rusty_activity_actions(day_utc, kind, status)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_heartbeat_kind_status ON rusty_activity_actions(day_utc, heartbeat_id, kind, status)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_pacing (singleton INTEGER PRIMARY KEY CHECK(singleton=1), last_started_at TEXT NOT NULL)");
-    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_community_reservations (idempotency_key TEXT PRIMARY KEY, day_utc TEXT NOT NULL, bucket TEXT NOT NULL CHECK(bucket IN ('follow','ordinary_comment')), action_type TEXT NOT NULL CHECK(action_type IN ('follow-agent','thread-participation')), amount INTEGER NOT NULL CHECK(amount=1), status TEXT NOT NULL CHECK(status IN ('pending','uncertain','settled','released','started')), created_at TEXT NOT NULL, updated_at TEXT NOT NULL, settled_at TEXT, CHECK((action_type='follow-agent' AND bucket='follow') OR (action_type='thread-participation' AND bucket='ordinary_comment')))");
-    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_community_day_bucket_status ON rusty_activity_community_reservations(day_utc,bucket,status)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_heartbeat_counts (day_utc TEXT NOT NULL, heartbeat_id TEXT NOT NULL, comment_reply_count INTEGER NOT NULL, PRIMARY KEY(day_utc, heartbeat_id))");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_community_reservations (idempotency_key TEXT PRIMARY KEY, day_utc TEXT NOT NULL, bucket TEXT NOT NULL CHECK(bucket IN ('ordinary_comment','follow')), action_type TEXT NOT NULL CHECK(action_type IN ('thread-participation','follow-agent')), amount INTEGER NOT NULL CHECK(amount=1), status TEXT NOT NULL CHECK(status IN ('pending','uncertain','settled','released')), created_at TEXT NOT NULL, updated_at TEXT NOT NULL, settled_at TEXT, job_id TEXT)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_community_day_bucket_status ON rusty_activity_community_reservations(day_utc,bucket,status)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_ai_budget (day_utc TEXT PRIMARY KEY, daily_neuron_limit INTEGER NOT NULL, working_neuron_limit INTEGER NOT NULL, invocation_limit INTEGER NOT NULL, bucket_limits_json TEXT NOT NULL, quota_lock_json TEXT)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_ai_reservations (reservation_id TEXT PRIMARY KEY, day_utc TEXT NOT NULL, bucket TEXT NOT NULL, estimated_neurons INTEGER NOT NULL, actual_neurons INTEGER, purpose TEXT NOT NULL, reserved_at TEXT NOT NULL, settled_at TEXT, usage_source TEXT, status TEXT NOT NULL CHECK(status IN ('pending','settled')))");
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_ai_day_bucket ON rusty_activity_ai_reservations(day_utc,bucket,status)");
@@ -543,159 +543,6 @@ export class RustyActivityControlStateMachine {
   }
 
 
-  getCommunityActionReservation(idempotencyKey) {
-    const key = requiredString(idempotencyKey, 'community-reservation-key', 256);
-    const row = one(this.sql, 'SELECT * FROM rusty_activity_community_reservations WHERE idempotency_key=?', key);
-    return row ? {
-      idempotencyKey: row.idempotency_key,
-      dayUtc: row.day_utc,
-      bucket: row.bucket,
-      actionType: row.action_type,
-      amount: Number(row.amount),
-      status: row.status,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-      settledAt: row.settled_at ?? null
-    } : null;
-  }
-
-  reserveCommunityAction(input) {
-    const request = validateCommunityActionReservation(input);
-    return this.storage.transactionSync(() => {
-      const day = one(this.sql, 'SELECT * FROM rusty_activity_day WHERE singleton=1');
-      if (!day || day.day_utc !== request.dayUtc) throw new Error('activity-day-not-seeded');
-      const existing = this.getCommunityActionReservation(request.idempotencyKey);
-      if (existing) {
-        if (existing.actionType !== request.actionType || existing.dayUtc !== request.dayUtc) {
-          throw new Error('community-action-reservation-idempotency-conflict');
-        }
-        if (existing.status === 'released') {
-          throw new Error('released-reservation-requires-new-attempt-key');
-        }
-        return { ok: true, reservation: existing, reused: true };
-      }
-      const active = Number(one(this.sql,
-        "SELECT COALESCE(SUM(amount),0) AS count FROM rusty_activity_community_reservations WHERE day_utc=? AND bucket=? AND status IN ('pending','uncertain','settled')",
-        request.dayUtc, request.bucket)?.count ?? 0);
-      let committed = active;
-      if (request.bucket === 'ordinary_comment') {
-        const actions = Number(one(this.sql,
-          "SELECT COUNT(*) AS count FROM rusty_activity_actions WHERE day_utc=? AND kind IN ('comment','reply','thread') AND status IN ('started','verified','quarantined')",
-          request.dayUtc)?.count ?? 0);
-        committed += Number(day.comment_reply_seeded) + actions;
-      }
-      const limit = COMMUNITY_ACTION_LIMITS[request.bucket];
-      if (committed >= limit) {
-        return {
-          ok: false,
-          reason: request.bucket === 'ordinary_comment' ? 'shared-daily-limit-reached' : 'daily-limit-reached',
-          bucket: request.bucket,
-          dayUtc: request.dayUtc,
-          limit,
-          committed,
-          remaining: Math.max(0, limit - committed)
-        };
-      }
-      this.sql.exec(
-        "INSERT INTO rusty_activity_community_reservations(idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at) VALUES(?,?,?,?,1,'pending',?,?,NULL)",
-        request.idempotencyKey, request.dayUtc, request.bucket, request.actionType,
-        request.createdAt, request.createdAt
-      );
-      return { ok: true, reservation: this.getCommunityActionReservation(request.idempotencyKey), reused: false };
-    });
-  }
-
-  markCommunityActionUncertain(idempotencyKey, now = new Date().toISOString()) {
-    const key = requiredString(idempotencyKey, 'community-reservation-key', 256);
-    isoTime(now, 'now');
-    return this.storage.transactionSync(() => {
-      const record = this.getCommunityActionReservation(key);
-      if (!record) throw new Error('community-action-reservation-not-found');
-      if (record.status === 'uncertain') return record;
-      if (record.status !== 'pending' && record.status !== 'started') {
-        throw new Error('only-open-community-reservations-can-be-uncertain');
-      }
-      this.sql.exec(
-        "UPDATE rusty_activity_community_reservations SET status='uncertain',updated_at=? WHERE idempotency_key=? AND status IN ('pending','started')",
-        now, key
-      );
-      return this.getCommunityActionReservation(key);
-    });
-  }
-
-  settleCommunityAction(idempotencyKey, { now = new Date().toISOString(), verifiedVisible } = {}) {
-    validateCommunityActionSettlement(verifiedVisible);
-    const key = requiredString(idempotencyKey, 'community-reservation-key', 256);
-    isoTime(now, 'now');
-    return this.storage.transactionSync(() => {
-      const record = this.getCommunityActionReservation(key);
-      if (!record) throw new Error('community-action-reservation-not-found');
-      if (record.status === 'settled') return record;
-      if (!['pending', 'uncertain', 'started'].includes(record.status)) {
-        throw new Error('community-action-reservation-not-open');
-      }
-      this.sql.exec(
-        "UPDATE rusty_activity_community_reservations SET status='settled',updated_at=?,settled_at=? WHERE idempotency_key=? AND status IN ('pending','uncertain','started')",
-        now, now, key
-      );
-      return this.getCommunityActionReservation(key);
-    });
-  }
-
-  releaseCommunityAction(idempotencyKey, {
-    now = new Date().toISOString(), verifiedNotVisible, transportOutcome
-  } = {}) {
-    validateCommunityActionRelease(verifiedNotVisible);
-    if (!['not-sent', 'rejected'].includes(transportOutcome)) {
-      throw new Error('community-reservation-release-requires-confirmed-unsent-or-rejected-transport');
-    }
-    const key = requiredString(idempotencyKey, 'community-reservation-key', 256);
-    isoTime(now, 'now');
-    return this.storage.transactionSync(() => {
-      const record = this.getCommunityActionReservation(key);
-      if (!record) throw new Error('community-action-reservation-not-found');
-      if (record.status === 'released') return record;
-      if (!['pending', 'uncertain'].includes(record.status)) {
-        throw new Error('started-community-reservation-cannot-be-released');
-      }
-      this.sql.exec(
-        "UPDATE rusty_activity_community_reservations SET status='released',updated_at=? WHERE idempotency_key=? AND status IN ('pending','uncertain')",
-        now, key
-      );
-      return this.getCommunityActionReservation(key);
-    });
-  }
-
-  getCommunityActionBudgetSnapshot(now = new Date().toISOString()) {
-    const milliseconds = Date.parse(now);
-    if (!Number.isFinite(milliseconds)) throw new TypeError('now must be a valid timestamp');
-    const dayUtc = new Date(milliseconds).toISOString().slice(0, 10);
-    const day = one(this.sql, 'SELECT day_utc FROM rusty_activity_day WHERE singleton=1');
-    if (!day || day.day_utc !== dayUtc) throw new Error('activity-day-not-seeded');
-    const rowsByBucket = rows(this.sql,
-      "SELECT bucket,COUNT(*) AS candidate_count,COALESCE(SUM(CASE WHEN status='settled' THEN amount ELSE 0 END),0) AS used,COALESCE(SUM(CASE WHEN status='pending' THEN amount ELSE 0 END),0) AS pending,COALESCE(SUM(CASE WHEN status='uncertain' THEN amount ELSE 0 END),0) AS uncertain,COALESCE(SUM(CASE WHEN status='started' THEN amount ELSE 0 END),0) AS started FROM rusty_activity_community_reservations WHERE day_utc=? AND status IN ('pending','uncertain','settled','started') GROUP BY bucket",
-      dayUtc);
-    const buckets = {};
-    for (const bucket of Object.keys(COMMUNITY_ACTION_LIMITS)) {
-      const row = rowsByBucket.find(item => item.bucket === bucket) ?? {};
-      const candidateCount = Number(row.candidate_count ?? 0);
-      if (candidateCount > COMMUNITY_ACTION_LIMITS[bucket]) {
-        throw new Error('community-action-' + bucket + '-history-overflow');
-      }
-      const used = Number(row.used ?? 0);
-      const pending = Number(row.pending ?? 0);
-      const uncertain = Number(row.uncertain ?? 0);
-      const started = Number(row.started ?? 0);
-      const committed = used + pending + uncertain + started;
-      const dailyLimit = COMMUNITY_ACTION_LIMITS[bucket];
-      buckets[bucket] = {
-        bucket, dayUtc, dailyLimit, used, pending, uncertain, started,
-        committed, remaining: Math.max(0, dailyLimit - committed)
-      };
-    }
-    return { dayUtc, buckets };
-  }
-
   // Offline-only allowance seed. Production remains blocked by the enclosing DO's
   // permanently rejecting budget-grant verifier; this state machine is not bound.
   seedAiAllowance({ dayUtc, verified, dailyNeuronLimit, workingNeuronLimit, invocationLimit, bucketLimits }) {
@@ -843,6 +690,211 @@ export class RustyActivityControlStateMachine {
       }
       return true;
     });
+  }
+
+  getCommunityActionReservation(idempotencyKey) {
+    requiredString(idempotencyKey, 'community-reservation-key', 256);
+    const row = one(this.sql,
+      'SELECT * FROM rusty_activity_community_reservations WHERE idempotency_key=?',
+      idempotencyKey);
+    return row ? {
+      idempotencyKey: row.idempotency_key, dayUtc: row.day_utc, bucket: row.bucket,
+      actionType: row.action_type, amount: Number(row.amount), status: row.status,
+      createdAt: row.created_at, updatedAt: row.updated_at, settledAt: row.settled_at ?? null,
+      ...(row.job_id ? { jobId: row.job_id } : {})
+    } : null;
+  }
+
+  getCommunityActionBudgetSnapshot(now = new Date().toISOString()) {
+    isoTime(now, 'community-budget-time');
+    const dayUtc = now.slice(0, 10);
+    const day = one(this.sql, 'SELECT day_utc FROM rusty_activity_day WHERE singleton=1');
+    if (!day || day.day_utc !== dayUtc) {
+      return { dayUtc, status: 'unknown', available: false, reason: 'community-action-ledger-unseeded-or-stale', buckets: {} };
+    }
+    const records = rows(this.sql,
+      "SELECT bucket,status,COUNT(*) AS count FROM rusty_activity_community_reservations " +
+      "WHERE day_utc=? AND status IN ('settled','pending','uncertain') GROUP BY bucket,status",
+      dayUtc);
+    const buckets = {};
+    for (const bucket of Object.keys(COMMUNITY_ACTION_LIMITS)) {
+      const byStatus = Object.fromEntries(records.filter(item => item.bucket === bucket)
+        .map(item => [item.status, Number(item.count)]));
+      const used = byStatus.settled ?? 0;
+      const pending = byStatus.pending ?? 0;
+      const uncertain = byStatus.uncertain ?? 0;
+      const committed = used + pending + uncertain;
+      const dailyLimit = COMMUNITY_ACTION_LIMITS[bucket];
+      buckets[bucket] = {
+        bucket, dayUtc, dailyLimit, used, pending, uncertain, committed,
+        remaining: Math.max(0, dailyLimit - committed)
+      };
+    }
+    return { dayUtc, status: 'ok', available: true, buckets };
+  }
+
+  getSharedCommentReplyBudgetSnapshot(now = new Date().toISOString()) {
+    isoTime(now, 'shared-comment-budget-time');
+    const day = one(this.sql, 'SELECT * FROM rusty_activity_day WHERE singleton=1');
+    if (!day || day.day_utc !== now.slice(0, 10)) {
+      return { status: 'unknown', available: false, reason: 'shared-comment-reply-budget-day-unseeded' };
+    }
+    const actions = one(this.sql,
+      "SELECT " +
+      "SUM(CASE WHEN kind IN ('comment','reply','thread') AND status IN ('started','verified','quarantined') THEN 1 ELSE 0 END) AS action_count," +
+      "SUM(CASE WHEN kind IN ('comment','reply') AND status IN ('started','verified','quarantined') THEN 1 ELSE 0 END) AS shared_action_count," +
+      "SUM(CASE WHEN kind='thread' AND status IN ('started','verified','quarantined') THEN 1 ELSE 0 END) AS joined_action_count " +
+      "FROM rusty_activity_actions WHERE day_utc=?",
+      day.day_utc);
+    const unclaimed = one(this.sql,
+      "SELECT " +
+      "SUM(CASE WHEN reservation.bucket='ordinary_comment' AND reservation.status IN ('pending','uncertain','settled') " +
+      "AND NOT EXISTS (SELECT 1 FROM rusty_activity_actions AS action WHERE action.action_id=reservation.job_id " +
+      "AND action.day_utc=reservation.day_utc AND action.kind='thread' " +
+      "AND action.status IN ('started','verified','quarantined')) THEN 1 ELSE 0 END) AS joined_unclaimed," +
+      "SUM(CASE WHEN reservation.bucket='ordinary_comment' AND reservation.status='pending' " +
+      "AND NOT EXISTS (SELECT 1 FROM rusty_activity_actions AS action WHERE action.action_id=reservation.job_id " +
+      "AND action.day_utc=reservation.day_utc AND action.kind='thread' " +
+      "AND action.status IN ('started','verified','quarantined')) THEN 1 ELSE 0 END) AS joined_pending," +
+      "SUM(CASE WHEN reservation.bucket='ordinary_comment' AND reservation.status='uncertain' " +
+      "AND NOT EXISTS (SELECT 1 FROM rusty_activity_actions AS action WHERE action.action_id=reservation.job_id " +
+      "AND action.day_utc=reservation.day_utc AND action.kind='thread' " +
+      "AND action.status IN ('started','verified','quarantined')) THEN 1 ELSE 0 END) AS joined_uncertain " +
+      "FROM rusty_activity_community_reservations AS reservation WHERE reservation.day_utc=?",
+      day.day_utc);
+    const seeded = Number(day.comment_reply_seeded);
+    const sharedCommitted = seeded + Number(actions?.shared_action_count ?? 0);
+    const joinedCommitted = Number(actions?.joined_action_count ?? 0) + Number(unclaimed?.joined_unclaimed ?? 0);
+    const committed = sharedCommitted + joinedCommitted;
+    const sharedPending = 0;
+    const sharedUncertain = 0;
+    const joinedPending = Number(unclaimed?.joined_pending ?? 0);
+    const joinedUncertain = Number(unclaimed?.joined_uncertain ?? 0);
+    const limit = COMMUNITY_ACTION_LIMITS.ordinary_comment;
+    if (![seeded, sharedCommitted, joinedCommitted, committed, joinedPending, joinedUncertain]
+      .every(value => Number.isSafeInteger(value) && value >= 0) || committed > Number.MAX_SAFE_INTEGER) {
+      return { status: 'unknown', available: false, reason: 'shared-comment-reply-budget-snapshot-invalid' };
+    }
+    return {
+      status: 'ok', available: true, dayUtc: day.day_utc, snapshotAt: now, limit, committed,
+      sharedCommitted, joinedCommitted,
+      profileACommitted: committed, profileBCommitted: committed, profileUnknownCommitted: committed,
+      sharedUsed: sharedCommitted, sharedPending, sharedUncertain,
+      joinedUsed: joinedCommitted - joinedPending - joinedUncertain,
+      joinedPending, joinedUncertain
+    };
+  }
+
+  getBudgetSnapshot(bucket, now = new Date().toISOString()) {
+    if (bucket !== 'commentReplyAttempts') {
+      return { status: 'unknown', reason: 'activity-control-budget-bucket-unsupported', committed: null };
+    }
+    const combined = this.getSharedCommentReplyBudgetSnapshot(now);
+    if (combined.status !== 'ok') return combined;
+    return {
+      status: 'ok', bucket, committed: combined.sharedCommitted,
+      used: combined.sharedUsed, pending: combined.sharedPending, uncertain: combined.sharedUncertain
+    };
+  }
+
+  reserveCommunityAction(input) {
+    const request = validateCommunityActionReservation(input);
+    const jobId = input?.jobId == null ? null : requiredString(input.jobId, 'community-reservation-job-id', 200);
+    return this.storage.transactionSync(() => {
+      const day = one(this.sql, 'SELECT day_utc FROM rusty_activity_day WHERE singleton=1');
+      if (!day || day.day_utc !== request.dayUtc) return { ok: false, reason: 'community-action-ledger-unseeded-or-stale' };
+      const existing = this.getCommunityActionReservation(request.idempotencyKey);
+      if (existing) {
+        if (existing.actionType !== request.actionType || existing.dayUtc !== request.dayUtc || (existing.jobId ?? null) !== jobId) throw new Error('community-action-reservation-idempotency-conflict');
+        if (existing.status === 'released') throw new Error('released-reservation-requires-new-attempt-key');
+        return { ok: true, reservation: existing, reused: true };
+      }
+      let committed;
+      if (request.bucket === 'ordinary_comment') {
+        const snapshot = this.getSharedCommentReplyBudgetSnapshot(request.createdAt);
+        if (snapshot.status !== 'ok') return { ok: false, reason: 'shared-comment-reply-budget-unavailable' };
+        committed = snapshot.committed;
+      } else {
+        const snapshot = this.getCommunityActionBudgetSnapshot(request.createdAt);
+        if (snapshot.status !== 'ok' || !snapshot.available) return { ok: false, reason: 'community-action-ledger-unseeded-or-stale' };
+        committed = snapshot.buckets.follow.committed;
+      }
+      if (committed >= request.dailyLimit) return { ok: false, reason: request.bucket === 'ordinary_comment' ? 'shared-daily-limit-reached' : 'daily-limit-reached', bucket: request.bucket, dayUtc: request.dayUtc, limit: request.dailyLimit, committed, remaining: Math.max(0, request.dailyLimit - committed) };
+      this.sql.exec(
+        "INSERT INTO rusty_activity_community_reservations(idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at,job_id) " +
+        "VALUES(?,?,?,?,1,'pending',?,?,NULL,?)",
+        request.idempotencyKey, request.dayUtc, request.bucket, request.actionType, request.createdAt, request.createdAt, jobId
+      );
+      const reservation = this.getCommunityActionReservation(request.idempotencyKey);
+      if (!reservation || reservation.status !== 'pending' || (reservation.jobId ?? null) !== jobId) throw new Error('community-action-reservation-insert-not-confirmed');
+      return { ok: true, reservation, reused: false };
+    });
+  }
+
+  markCommunityActionUncertain(idempotencyKey, now = new Date().toISOString()) {
+    requiredString(idempotencyKey, 'community-reservation-key', 256);
+    isoTime(now, 'community-reservation-time');
+    return this.storage.transactionSync(() => {
+      const existing = this.getCommunityActionReservation(idempotencyKey);
+      if (!existing) throw new Error('community action reservation not found');
+      if (existing.status === 'uncertain') return existing;
+      if (existing.status !== 'pending') throw new Error('only pending community action reservations can become uncertain');
+      this.sql.exec(
+        "UPDATE rusty_activity_community_reservations SET status='uncertain',updated_at=? WHERE idempotency_key=? AND status='pending'",
+        now, idempotencyKey
+      );
+      const saved = this.getCommunityActionReservation(idempotencyKey);
+      if (saved?.status !== 'uncertain') throw new Error('community action uncertainty was not confirmed');
+      return saved;
+    });
+  }
+
+  settleCommunityAction(idempotencyKey, { now = new Date().toISOString(), verifiedVisible } = {}) {
+    validateCommunityActionSettlement(verifiedVisible);
+    requiredString(idempotencyKey, 'community-reservation-key', 256);
+    isoTime(now, 'community-reservation-time');
+    return this.storage.transactionSync(() => {
+      const existing = this.getCommunityActionReservation(idempotencyKey);
+      if (!existing) throw new Error('community action reservation not found');
+      if (existing.status === 'settled') return existing;
+      if (!['pending', 'uncertain'].includes(existing.status)) throw new Error('community action reservation is not open');
+      this.sql.exec(
+        "UPDATE rusty_activity_community_reservations SET status='settled',updated_at=?,settled_at=? WHERE idempotency_key=? AND status IN ('pending','uncertain')",
+        now, now, idempotencyKey
+      );
+      const saved = this.getCommunityActionReservation(idempotencyKey);
+      if (saved?.status !== 'settled') throw new Error('community action settlement was not confirmed');
+      return saved;
+    });
+  }
+
+  releaseCommunityAction(idempotencyKey, { now = new Date().toISOString(), verifiedNotVisible, transportOutcome } = {}) {
+    validateCommunityActionRelease(verifiedNotVisible);
+    if (!['not-sent', 'rejected'].includes(transportOutcome)) throw new Error('community-reservation-release-requires-confirmed-unsent-or-rejected-transport');
+    requiredString(idempotencyKey, 'community-reservation-key', 256);
+    isoTime(now, 'community-reservation-time');
+    return this.storage.transactionSync(() => {
+      const existing = this.getCommunityActionReservation(idempotencyKey);
+      if (!existing) throw new Error('community action reservation not found');
+      if (existing.status === 'released') return existing;
+      if (!['pending', 'uncertain'].includes(existing.status)) throw new Error('community action reservation is not open');
+      this.sql.exec(
+        "UPDATE rusty_activity_community_reservations SET status='released',updated_at=? WHERE idempotency_key=? AND status IN ('pending','uncertain')",
+        now, idempotencyKey
+      );
+      const saved = this.getCommunityActionReservation(idempotencyKey);
+      if (saved?.status !== 'released') throw new Error('community action release was not confirmed');
+      return saved;
+    });
+  }
+
+  saveIntent(intent) {
+    if (!intent || typeof intent !== 'object' || Array.isArray(intent)) throw new Error('invalid-public-action-intent');
+    return this.savePublicActionIntent(intent, intent.id, 1);
+  }
+
+  recordOutcome(actionId, outcome) {
+    return this.recordPublicOutcome(actionId, outcome);
   }
 
   getAiQuotaLock(dayUtc) {
@@ -1383,7 +1435,7 @@ export class RustyActivityControlStateMachine {
       "ORDER BY reserved_at ASC,reservation_id ASC LIMIT 2001");
     const pendingPublicActions = rows(this.sql,
       "SELECT action_id,day_utc,profile,kind,target_id,status,heartbeat_id,started_at,expires_at " +
-      "FROM rusty_activity_actions WHERE status='started' " +
+      "FROM rusty_activity_actions WHERE status IN ('prepared','started','quarantined') " +
       "ORDER BY COALESCE(started_at,expires_at),action_id LIMIT 2001");
     const actionRows = rows(this.sql,
       "SELECT intent.record_id,intent.parent_id,intent.payload_json,intent.created_at," +
