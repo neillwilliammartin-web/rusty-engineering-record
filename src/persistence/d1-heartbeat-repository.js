@@ -498,7 +498,7 @@ const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH owner_candidates(rec
              WHERE record_type='job' AND state IN ('held','completed','failed')
                AND updated_at>=?
              ORDER BY updated_at DESC,record_id DESC
-             LIMIT 2000
+             LIMIT 2001
            ) AS job
            CROSS JOIN rusty_runtime_records AS intent INDEXED BY sqlite_autoindex_rusty_runtime_records_1
            CROSS JOIN rusty_runtime_records AS outcome INDEXED BY sqlite_autoindex_rusty_runtime_records_1

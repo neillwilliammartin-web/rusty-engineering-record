@@ -171,7 +171,7 @@ The table lists all 128 fixed query IDs and the single generated-family pattern 
 - Exact-head CI passed on source head `60702a5665ff79acd6b9ee5a3d93c6c3d549e1ad`: 2,822 tests passed, zero failed; the workflow also passed 199 workflow tests, 11 YAML checks, two byte-identical production builds and all isolated dry-runs. The six required workflows are green. Offline CPU profiles are diagnostic only.
 - The explicit pre-prepare cost contract is implemented for all catalogue entries. Final SQL-plan/index evidence review remains focused on the multi-join recovery and aggregate queries; any query whose real plan can exceed its declared bound must be corrected or denied before prepare. Do not claim a query-plan guarantee beyond the reviewed SQL/index evidence.
 - Account-wide Insights coverage is checked using Cloudflare's D1 Insights databases endpoint, exact UTC query window, returned count and 1,000-database truncation guard. It includes usage across all batches and databases with usage, including deleted databases. Cloudflare says usage appears a few minutes after a batch but publishes no maximum delay or completeness watermark; snapshots therefore remain explicitly `estimated`, not provider-certified temporally complete. Provider reference: https://developers.cloudflare.com/api/d1/insights/methods/databases/
-- Migrations 0010 and 0011 are already applied and verified in production: [0010 workflow](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52675610715) and [0011 workflow](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52677997669). Paging migration 0012 is merged to `main` through PR #1634 but has not been dispatched or applied. It still requires fresh explicit approval and current account-wide headroom evidence before activation; the Worker must not be deployed until 0012 is verified.
+- Migrations 0010 and 0011 are already applied and verified in production: [0010 workflow](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52675610715) and [0011 workflow](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52677997669). Paging migration 0012 is merged to `main` through PR #1634 and was applied and verified by the separately approved manual workflow run [52890261035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52890261035) at 2026-12-31T02:58:48Z UTC. The Worker must not be deployed until every additional supporting migration is separately applied and verified.
 
 ## Safety
 
@@ -190,3 +190,14 @@ No live Cloudflare/D1 query, production migration, Worker deployment, Workflow d
 The terminal uncertain-owner branch now uses explicit `CROSS JOIN` order for intent and outcome lookups, forcing the bounded 2,000-job window to drive exact primary-key reads. The latest-attempt lookup remains a one-row parent-index seek. The current-run created-at range and final materialized latest-intent exact-key lookup remain separate, unchanged paths.
 
 The plan regression now rejects a type-only primary-index lookup for the intent alias, while retaining the exact-key count, created-at range and bounded latest-intent driver checks. Acceptance remains pending exact-head local SQLite plan and full-suite CI.
+
+
+## 2026-12-31T03:22:41Z UTC — terminal-owner overflow sentinel correction
+
+The terminal uncertain-owner source used the supporting partial index and an ordered 2,000-row window, but its own source cap lacked the extra row needed to prove overflow. The downstream `owner_candidates` count could therefore never see a 2,001st terminal owner, even though later combined owner sources used a 2,001-row sentinel. A 2,001st eligible terminal job could be silently omitted and the set misreported as complete.
+
+The terminal indexed window now fetches 2,001 rows. A new local SQLite regression inserts 2,001 eligible terminal jobs, each with a latest uncertain intent and matching outcome, then proves inspection reports `overflow`, marks the set unsafe, and refuses stale-lease release. The test fixture uses the same partial index from supporting migration PR #1635; that migration remains draft and is not applied to production.
+
+This raises the terminal source's worst-case candidate window by one row only. The existing 30,000-row pre-prepare ceiling still needs confirmation against the exact-head full query accounting and tests; this note does not claim that confirmation. Migration 0012 remains applied and verified by run 52890261035.
+
+No live D1 query, production migration, Cloudflare API call, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed.

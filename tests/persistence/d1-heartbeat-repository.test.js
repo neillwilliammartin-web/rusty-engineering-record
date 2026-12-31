@@ -3832,6 +3832,57 @@ test('stale recovery fails closed when the combined owner set exceeds 2,000', as
   assert.equal(release.released, false);
 });
 
+test('stale recovery fails closed when the terminal-job window has a 2,001st eligible owner', async () => {
+  const f = fixture();
+  await f.repository.acquireHeartbeatLease(
+    'terminal-owner-overflow-run', '2026-12-07T12:00:00.000Z', 1_000
+  );
+  const updatedAt = '2026-12-07T12:00:00.500Z';
+  const insertJob = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,state,priority,created_at,updated_at,payload_json)
+    VALUES ('job',?,'held',2,?,?,?)`);
+  const insertIntent = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,parent_id,attempt_number,created_at,updated_at,payload_json)
+    VALUES ('action_intent',?,?,1,?,?,?)`);
+  const insertOutcome = f.database.prepare(`INSERT INTO rusty_runtime_records
+    (record_type,record_id,created_at,updated_at,payload_json)
+    VALUES ('action_outcome',?,?,?,?)`);
+  for (let index = 0; index < 2001; index += 1) {
+    const jobId = `terminal-owner-overflow-${index}`;
+    const actionId = `terminal-owner-overflow-action-${index}`;
+    const jobPayload = {
+      id: jobId, idempotencyKey: `terminal-owner-overflow-key-${index}`,
+      kind: 'ordinary-comment', priority: 2, state: 'held',
+      createdAt: updatedAt, updatedAt, reason: 'terminal owner overflow fixture'
+    };
+    const intentPayload = {
+      intent: {
+        id: actionId, idempotencyKey: jobPayload.idempotencyKey,
+        kind: 'ordinary-comment', sourceId: jobId,
+        payload: { commentText: 'terminal owner overflow fixture' }, createdAt: updatedAt
+      },
+      jobId, attemptNumber: 1, savedAt: updatedAt
+    };
+    const outcomePayload = {
+      resolution: { state: 'uncertain', retryable: false, reason: 'readback-pending' },
+      publicReadback: 'unavailable',
+      publicReadbackEvidence: { staleRecoveryReadback: false }
+    };
+    insertJob.run(jobId, updatedAt, updatedAt, JSON.stringify(jobPayload));
+    insertIntent.run(actionId, jobId, updatedAt, updatedAt, JSON.stringify(intentPayload));
+    insertOutcome.run(actionId, updatedAt, updatedAt, JSON.stringify(outcomePayload));
+  }
+
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+  assert.equal(inspection.status, 'overflow');
+  assert.equal(inspection.overflowSource, 'action-intent-owners');
+  assert.equal(inspection.safeToReleaseLease, false);
+  const release = await f.repository.releaseStaleLeaseAfterInspection(
+    'terminal-owner-overflow-run', '2026-12-07T12:02:00.000Z'
+  );
+  assert.equal(release.released, false);
+});
+
 test('stale recovery reads only the latest intent for an owner with a long retry history', async () => {
   const f = fixture();
   const owner = { ...job('latest-action-intent-owner', 'ordinary-comment', 2), state: 'running' };
