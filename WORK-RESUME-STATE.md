@@ -3371,3 +3371,12 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - Release preflight and postactivation checks all passed. The five historical readback errors remain recorded and charged at 245 estimated steps total.
 - Pre-deploy Cron CPU was p95 11.203 ms / max 12.364 ms. Wait for natural :15/:45 heartbeats for real post-deployment CPU and readback evidence; no manual heartbeat/dispatch. Direct production logs require fresh explicit authorization.
 - PR #1658 is the only open follow-up candidate for the individual-post notSent readback path; validate exact head before merge and use controlled release if safe.
+
+
+## 2026-12-31T05:02:48Z UTC — second production release confirmed
+
+- Release run 52905306358 succeeded at 05:02:53 UTC against source commit d99593ebd07ab1d795d753768df62f68b95d1f8f.
+- Worker version d9035d8e-8cb4-4d2d-844d-a649979ecad5 is at 100% traffic. Bundle SHA-256: 5d4a5fbf28f5fda314ccc1d061a8dceb7639026bce0312b97a236b9c3fa59d83.
+- Workflow resource 1d58ffe8-1579-4833-a57d-19ac3c3337d8; version da65d955-0d89-409b-89d5-fac30d2faa50. Cron unchanged at 15,45 * * * *.
+- The individual-post notSent budget fix is now deployed, alongside the comment readback fix and exact five-instance historical reconciliation. The eight-request lane and 49-request total remain unchanged; five historical errors remain recorded at 245 estimated steps.
+- No natural Cron slot has occurred after either deployment. Wait for natural :15/:45 heartbeats for real CPU and public-action evidence; do not synthesize or manually dispatch. Direct production observability reads require fresh explicit authorization.
