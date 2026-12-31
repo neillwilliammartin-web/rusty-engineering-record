@@ -1,3 +1,13 @@
+## 2026-12-31T20:44:29Z UTC — wire and test the protected ordinary-comment source-post preflight
+
+- Added a dedicated source-post reader to the runtime ports, backed by the existing protected research-thread GET lane (three requests per heartbeat). It does not borrow the optional research pool.
+- The heartbeat engine now performs one exact GET for each new ordinary-comment action before saving its public intent. It checks the returned post ID and non-empty public content. Missing reader, mismatched ID or unusable content holds the job; unavailable/budget-exhausted reads defer it to the next natural :15/:45 slot. No public POST is authorised on these paths.
+- Existing saved intents/outcomes bypass the new source preflight and remain on the GET-only reconciliation path. Notification replies and original posts are unchanged. The unsafe-payment guard runs before the source GET so rejected content does not consume the protected read allowance.
+- Added unit coverage for source GET ordering, mismatched/missing source rejection and budget-exhausted deferral; the shared unit harness now supplies a deterministic source reader. The full 48-slot replay already checks for exactly 35 ordinary source-post GETs. Validation is pending on the latest candidate.
+- Source commits: `37bf1789` (preflight), `19803c0e` (runtime port), `caf0b7e4` (unit harness), `01991bc5` / `14280066` (regressions), `2e9abbf5` (guard ordering). No production or live activity/resources changed.
+
+---
+
 ## 2026-12-31T20:44:22Z UTC — ordinary comments need a fresh source-post GET before submission
 
 - The latest full workload replay reaches the 55 public actions and all notification/post workload checks, but the source-read assertion reports zero GETs for 35 ordinary-comment source posts. The fake HTTP client already has an exact GET fixture for each community-post ID, but the action path never calls it.
