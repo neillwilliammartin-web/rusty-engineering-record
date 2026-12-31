@@ -36,6 +36,12 @@ export function calculateDailyWorkflowStepEnvelope({
   positiveInteger(overheadStepsPerShard, 'shard-overhead-steps');
   positiveInteger(dailyWorkingLimit, 'daily-working-limit');
   positiveInteger(instanceLimit, 'instance-step-limit');
+  if (dailyWorkingLimit > DAILY_WORKING_STEPS) {
+    throw new Error('daily-working-limit-exceeds-free-reserve');
+  }
+  if (instanceLimit > FREE_INSTANCE_STEPS) {
+    throw new Error('instance-step-limit-exceeds-free-limit');
+  }
 
   const shards = Array.from({ length: SHARDS_PER_DAY }, (_, index) => {
     const start = index * HEARTBEATS_PER_SHARD;
@@ -76,6 +82,9 @@ export function calculateDailyWorkflowStepEnvelope({
 export function canStartPublicAction({ stepsRemaining, requiredSteps = PUBLIC_ACTION_COMPLETION_STEPS } = {}) {
   positiveInteger(stepsRemaining, 'steps-remaining');
   positiveInteger(requiredSteps, 'required-steps');
+  if (requiredSteps < PUBLIC_ACTION_COMPLETION_STEPS) {
+    throw new Error('public-action-completion-reserve-too-small');
+  }
   return stepsRemaining >= requiredSteps;
 }
 

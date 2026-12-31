@@ -383,10 +383,19 @@ test('two-shard Workflow planner rejects a shard or daily envelope above its har
   }).withinInstanceLimits, false);
 });
 
+test('two-shard Workflow planner cannot raise the Free-plan daily or per-instance ceiling', () => {
+  assert.throws(() => calculateDailyWorkflowStepEnvelope({ dailyWorkingLimit: 2_251 }),
+    /daily-working-limit-exceeds-free-reserve/u);
+  assert.throws(() => calculateDailyWorkflowStepEnvelope({ instanceLimit: 1_025 }),
+    /instance-step-limit-exceeds-free-limit/u);
+});
+
 test('public action cannot start without four durable completion steps reserved', () => {
   assert.equal(canStartPublicAction({ stepsRemaining: 4 }), true);
   assert.equal(canStartPublicAction({ stepsRemaining: 3 }), false);
   assert.equal(canStartPublicAction({ stepsRemaining: 0 }), false);
   assert.throws(() => canStartPublicAction({ stepsRemaining: -1 }), /invalid-steps-remaining/u);
+  assert.throws(() => canStartPublicAction({ stepsRemaining: 4, requiredSteps: 3 }),
+    /public-action-completion-reserve-too-small/u);
 });
 

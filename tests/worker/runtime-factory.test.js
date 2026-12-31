@@ -148,6 +148,32 @@ test('daily AI invocation ceiling exactly covers the configured maximum workload
     'update the durable D1 invocation ceiling whenever the configured maximum AI workload changes');
 });
 
+test('daily AI reservations cover all 50 comment/reply first drafts, repairs and five posts', () => {
+  const firstDraftLanes = new Set([
+    'communityComments', 'conversationFollowUps',
+    'initialDiscussionComments', 'notificationReplies'
+  ]);
+  const repairLanes = new Set([
+    'communityCommentRepairs', 'conversationFollowUpRepairs',
+    'initialDiscussionCommentRepairs', 'notificationReplyRepairs'
+  ]);
+  const callsFor = lanes => AI_DAILY_WORKLOAD
+    .filter(item => lanes.has(item.modelLane))
+    .reduce((total, item) => total + item.calls, 0);
+  assert.equal(callsFor(firstDraftLanes), 50);
+  assert.equal(callsFor(repairLanes), 50);
+  assert.equal(AI_DAILY_WORKLOAD.find(item => item.modelLane === 'scheduledPosts')?.calls, 5);
+  for (const lane of firstDraftLanes) {
+    const item = AI_DAILY_WORKLOAD.find(row => row.modelLane === lane);
+    assert.equal(AI_MODEL_ASSIGNMENTS[lane], '@cf/google/gemma-4-26b-a4b-it');
+    assert.equal(item?.maxOutputTokens, COMMENT_OUTPUT_TOKEN_LIMIT);
+  }
+  const budget = calculateAiDailyBudget();
+  assert.equal(budget.workingLimit, 6_748);
+  assert.equal(budget.safetyReserve, 3_252);
+  assert.ok(budget.safetyReserve >= 2_500, 'preserve at least 25% of the 10,000 daily Free Neuron allowance');
+});
+
 test('daily AI reservations match the actual production comment output cap', () => {
   const commentLanes = new Set([
     'communityComments',
