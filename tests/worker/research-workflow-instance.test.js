@@ -1282,6 +1282,7 @@ test('commits the inbox cursor when remaining post work has its own durable chec
   assert.equal(events.includes('reply-draft'), true);
   assert.equal(outcome.notificationPageCursorStatus, 'committed');
   assert.equal(outcome.envelope.cursor.notificationPageCursor, 'saved-page-2');
+  assert.equal(outcome.postQueueCurrentPageRemainingCount, 0);
   assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, null);
   assert.equal(outcome.envelope.cursor.notificationPageHasMore, false);
   assert.equal(events.includes('inbox-page-cursor-commit'), true);
