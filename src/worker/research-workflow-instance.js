@@ -2359,6 +2359,55 @@ export function d1StepCostBudgetForClass(stepClass) {
   return budget ? Object.freeze(budget) : null;
 }
 
+function createD1BudgetHoldWorkflowResult(payload, checkpoint, error) {
+  const envelope = checkpoint?.envelope;
+  if (!envelope || typeof envelope !== 'object') return null;
+  const phase = typeof envelope.phase === 'string' ? envelope.phase : 'unknown';
+  const publicWrites = Number.isSafeInteger(envelope.publicWrites)
+    ? envelope.publicWrites : null;
+  const publicReadbackPending = phase === 'public-readback' ||
+    checkpoint.pendingHeartbeatCompletion !== null;
+  const publicActionStatus = checkpoint.publicActionStatus ??
+    (publicReadbackPending ? 'readback-recovery-pending' : 'deferred');
+  const publicActionReadbackStatus = checkpoint.publicActionReadbackStatus ??
+    (phase === 'public-readback' ? 'readback-recovery-pending' : 'not-run');
+  const hold = error?.d1PreExecutionHold;
+  return Object.freeze({
+    ...(checkpoint.latestStepResult ?? {}),
+    status: 'deferred',
+    notificationStatus: checkpoint.notificationStatus ?? 'deferred',
+    postQueueStatus: checkpoint.postQueueStatus ?? 'deferred',
+    notificationReplyStatus: checkpoint.notificationReplyStatus ?? 'deferred',
+    notificationReplyAcknowledgementStatus:
+      checkpoint.notificationReplyAcknowledgementStatus ?? 'deferred',
+    notificationPageCursorStatus: checkpoint.notificationPageCursorStatus ?? 'deferred',
+    notificationDeferredWorkUnits: checkpoint.notificationDeferredWorkUnits ?? [],
+    publicActionStatus,
+    publicActionReadbackStatus,
+    publicActionWrites: publicWrites,
+    publicActionEvidence: checkpoint.publicActionEvidence,
+    publicActionEvidenceHistory: checkpoint.publicActionEvidenceHistory,
+    publicActionRecoveryEvidence: checkpoint.publicActionRecoveryEvidence,
+    publicActionJobIds: checkpoint.publicActionJobIds,
+    publicActionJobId: checkpoint.publicActionJobIds.at(-1) ?? null,
+    researchJobIds: checkpoint.researchJobIds,
+    pendingHeartbeatCompletion: null,
+    heartbeatState: checkpoint.heartbeatState,
+    heartbeatCompletionStatus: 'not-pending',
+    notificationInboxReadStatus: 'not-recorded',
+    researchPhaseCheckpointed: false,
+    researchStepStatus: 'deferred',
+    researchStepsExecuted: Number.isSafeInteger(envelope.stepCount) ? envelope.stepCount : null,
+    protectedResearchStatus: 'deferred',
+    heartbeatId: payload.heartbeatId,
+    workProfile: payload.workProfile,
+    executedSteps: Number.isSafeInteger(envelope.stepCount) ? envelope.stepCount : 0,
+    budgetHoldReason: hold?.reason ?? error?.code ?? 'd1-budget-held',
+    budgetHoldStepClass: hold?.stepClass ?? 'unknown',
+    envelope
+  });
+}
+
 async function settleD1GovernorReservation({ step, env, reservation, usageSnapshot, stepMeter } = {}) {
   if (!reservation) return null;
   if (!env?.DB || !step || typeof step.do !== 'function') {
@@ -2477,7 +2526,8 @@ export async function runResearchWorkflowInstance(input = {}) {
         .filter(id => typeof id === 'string').slice(0, 12);
     }
     const phase = typeof stepName === 'string' ? stepName.split(':')[2] : null;
-    if (phase === 'public-submit' && typeof value.status === 'string') {
+    if (['public-write', 'public-submit'].includes(phase) &&
+        typeof value.status === 'string') {
       checkpoint.publicActionStatus = value.status;
     }
     if (phase === 'public-readback' && typeof value.status === 'string') {
@@ -2610,6 +2660,65 @@ export async function runResearchWorkflowInstance(input = {}) {
       executedSteps: result.executedSteps + 1 + (d1GovernorSettlement ? 1 : 0)
     });
   } catch (error) {
+    const preExecutionHold = error?.d1PreExecutionHold;
+    if (preExecutionHold?.version === 1 &&
+        preExecutionHold.reason === error.code &&
+        checkpoint.envelope) {
+      try {
+        const heldResult = createD1BudgetHoldWorkflowResult(payload, checkpoint, error);
+        const canCompleteWithoutPublicUncertainty =
+          heldResult?.publicActionWrites === 0 &&
+          checkpoint.pendingHeartbeatCompletion === null;
+        const holdCompletion = canCompleteWithoutPublicUncertainty
+          ? {
+            finishedAt: new Date().toISOString(),
+            finalStatus: 'partial',
+            completionReason: 'd1-budget-held',
+            deadlineReached: false
+          }
+          : null;
+        const finalization = await runWorkflowHeartbeatReportStep({
+          step: meteredStep,
+          envelope: heldResult.envelope,
+          env: input.env,
+          runtimeFactory: meteredRuntimeFactory,
+          result: heldResult,
+          pendingHeartbeatCompletion: holdCompletion,
+          heartbeatState: heldResult.heartbeatState,
+          researchPhaseCheckpointed: false,
+          stepNameOverride: 'rusty-research:' + payload.heartbeatId + ':budget-hold-report'
+        });
+        if (finalization.reportStatus !== 'completed-with-holds' ||
+            finalization.heartbeatCompletionStatus === 'failed') {
+          throw new D1DailyGovernorError(
+            'd1-governor-hold-report-unconfirmed',
+            'The D1 budget hold report could not be confirmed.'
+          );
+        }
+        const d1GovernorSettlement = await settleD1GovernorReservation({
+          step: meteredStep,
+          env: input.env,
+          reservation: payload.preflightD1Reservation,
+          usageSnapshot: heartbeatUsageMeter.snapshot(),
+          stepMeter: stepUsageMeter
+        });
+        return Object.freeze({
+          ...heldResult,
+          d1Usage: heartbeatUsageMeter.snapshot({ includeQueryCosts: true }),
+          d1GovernorStatus: d1GovernorSettlement?.status ?? 'not-required',
+          heartbeatReportStatus: finalization.reportStatus,
+          heartbeatCompletionStatus: finalization.heartbeatCompletionStatus,
+          heartbeatState: finalization.heartbeatState ?? heldResult.heartbeatState ?? null,
+          pendingHeartbeatCompletion: null,
+          heartbeatReport: finalization.heartbeatReport,
+          envelope: finalization.envelope,
+          executedSteps: heldResult.executedSteps + 1 + (d1GovernorSettlement ? 1 : 0)
+        });
+      } catch {
+        // If the protected finalization or settlement cannot be confirmed,
+        // fall through to the existing fail-closed error report and reservation hold.
+      }
+    }
     try {
       await runWorkflowHeartbeatFailureReportStep({
         step: meteredStep,
