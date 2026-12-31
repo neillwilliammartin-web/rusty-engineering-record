@@ -1467,7 +1467,7 @@ test('daily GET-only recovery resolves the exact UTC Durable Object and never su
   assert.deepEqual(control.listStartedActions({
     dayUtc, profile: 'a', now: '2026-12-31T14:30:03.000Z'
   }), []);
-  assert.throws(() => adapter.recoverStartedActions({
+  await assert.rejects(() => adapter.recoverStartedActions({
     dayUtc: '2026-02-30', profile: 'a'
   }), /invalid-recovery-day-utc/u);
 });
