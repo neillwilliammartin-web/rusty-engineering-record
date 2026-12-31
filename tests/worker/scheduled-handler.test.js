@@ -147,6 +147,7 @@ test('workflow-required Cron preflight holds emit a truthful status-only heartbe
   assert.equal(logs.length, 1);
   assert.equal(logs[0].statusOnly, true);
   assert.equal(logs[0].workflowStarted, false);
+  assert.equal(logs[0].heartbeatId, 'rusty-online-20261222041500000');
 });
 
 test('non-duplicate Workflow creation errors stop the wake without falling back to legacy work', async () => {

@@ -854,7 +854,7 @@ export function createScheduledHandler({
             operationMode: last.operationMode ?? 'online',
             status: last.heartbeatStatus ?? last.status ?? 'waiting',
             reason: last.reason ?? last.pauseReason ?? null,
-            heartbeatId: null,
+            heartbeatId: statusOnlyResult.heartbeatId,
             errorCode: last.errorCode ?? null,
             errorDescription: last.errorDescription ?? null,
             statusOnly: true,
