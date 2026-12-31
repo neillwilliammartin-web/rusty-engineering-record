@@ -90,7 +90,6 @@ function validateManifest(manifest, dayUtc) {
   const kind = requiredString(manifest.kind, 'action-kind', 16);
   if (!ACTION_KINDS.has(kind)) throw new Error('invalid-action-kind');
   if (kind === 'post' && profile !== 'a') throw new Error('profile-post-ownership-mismatch');
-  if (kind === 'thread') throw new Error('thread-community-reservation-port-required');
   const targetId = COMMENT_KINDS.has(kind)
     ? requiredString(manifest.targetId, 'target-id', 256)
     : (manifest.targetId == null ? null : requiredString(manifest.targetId, 'target-id', 256));
@@ -258,6 +257,9 @@ export class RustyActivityControlStateMachine {
       throw new Error('account-wide-durable-object-budget-unverified');
     }
     const validated = manifests.map(item => validateManifest(item, dayUtc));
+    if (validated.some(item => item.kind === 'thread')) {
+      throw new Error('thread-community-reservation-port-required');
+    }
     const ids = new Set(validated.map(item => item.actionId));
     if (ids.size !== validated.length) throw new Error('duplicate-action-id');
 
@@ -407,6 +409,40 @@ export class RustyActivityControlStateMachine {
     }));
   }
 
+  _getThreadReservationForAction(action, expectedStatus = 'pending') {
+    let payload;
+    try { payload = JSON.parse(action?.payload_json ?? ''); } catch {
+      throw new Error('thread-community-reservation-manifest-payload-invalid');
+    }
+    const reservationKey = requiredString(payload?.communityReservationKey,
+      'thread-community-reservation-key', 256);
+    const reservation = this.getCommunityActionReservation(reservationKey);
+    const job = this.getJob(action.action_id);
+    const intentRecord = this._getNotificationState('action_intent', action.action_id);
+    const intent = intentRecord?.intent ?? null;
+    const expectedKey = job
+      ? `${job.idempotencyKey}:community:${action.day_utc}:${job.nextAttemptAt ?? 'first-attempt'}`
+      : null;
+    if (!reservation || reservation.idempotencyKey !== reservationKey ||
+        reservation.dayUtc !== action.day_utc ||
+        reservation.bucket !== 'ordinary_comment' ||
+        reservation.actionType !== 'thread-participation' ||
+        reservation.status !== expectedStatus ||
+        reservation.jobId !== action.action_id ||
+        !job || job.id !== action.action_id || job.kind !== 'thread-participation' ||
+        job.payload?.communityReservationKey !== reservationKey ||
+        expectedKey !== reservationKey || job.sourceId !== action.target_id ||
+        !intentRecord || intentRecord.jobId !== action.action_id ||
+        !intent || intent.id !== action.action_id ||
+        intent.idempotencyKey !== job.idempotencyKey ||
+        intent.kind !== 'thread-participation' ||
+        intent.sourceId !== job.sourceId ||
+        intent.workProfile !== action.profile) {
+      throw new Error('thread-community-reservation-owner-or-state-mismatch');
+    }
+    return reservation;
+  }
+
   claimAction({ actionId, profile, heartbeatId, now }) {
     actionId = requiredString(actionId, 'action-id', 128);
     heartbeatId = requiredString(heartbeatId, 'heartbeat-id', 128);
@@ -435,11 +471,18 @@ export class RustyActivityControlStateMachine {
       if (commentAction && sharedCommentBudget?.status !== 'ok') {
         throw new Error('shared-comment-reply-budget-unavailable');
       }
+      const threadReservation = action.kind === 'thread'
+        ? this._getThreadReservationForAction(action, 'pending')
+        : null;
       const dailyCommitted = commentAction
         ? sharedCommentBudget.committed
         : Number(day.posts_seeded) + dailyActions;
       const dailyLimit = commentAction ? 50 : 5;
-      if (dailyCommitted >= dailyLimit) {
+      // A thread's exact pending reservation already occupies its one daily
+      // slot. It may consume that reserved slot at 50/50, but cannot exceed it.
+      if (commentAction
+        ? (threadReservation ? dailyCommitted > dailyLimit : dailyCommitted >= dailyLimit)
+        : dailyCommitted >= dailyLimit) {
         throw new Error(commentAction ? 'daily-comment-reply-cap-reached' : 'daily-post-cap-reached');
       }
 
@@ -489,6 +532,12 @@ export class RustyActivityControlStateMachine {
       if (action.kind === 'post') {
         this.sql.exec('UPDATE rusty_activity_day SET last_post_attempt_at=? WHERE singleton=1', now);
       }
+      if (threadReservation) {
+        const afterClaim = this.getSharedCommentReplyBudgetSnapshot(now);
+        if (afterClaim.status !== 'ok' || afterClaim.committed !== dailyCommitted) {
+          throw new Error('thread-community-reservation-claim-budget-parity-failed');
+        }
+      }
       return {
         status: 'started',
         actionId,
@@ -502,17 +551,21 @@ export class RustyActivityControlStateMachine {
     });
   }
 
-  recordActionResult({ actionId, claimToken, proof = null }) {
+  recordActionResult({ actionId, claimToken, proof = null, now = new Date().toISOString() }) {
     actionId = requiredString(actionId, 'action-id', 128);
     claimToken = requiredString(claimToken, 'claim-token', 128);
     return this.storage.transactionSync(() => {
       const action = one(this.sql,
-        'SELECT status, claim_token, profile, kind, target_id, content_hash, started_at FROM rusty_activity_actions WHERE action_id=?',
+        'SELECT status, claim_token, profile, kind, target_id, content_hash, started_at, day_utc, payload_json FROM rusty_activity_actions WHERE action_id=?',
         actionId);
       if (!action || action.claim_token !== claimToken) throw new Error('action-claim-mismatch');
       if (action.status === 'verified') return { status: 'verified', actionId, idempotent: true };
       if (action.status === 'quarantined') return { status: 'quarantined', actionId, idempotent: true };
       if (action.status !== 'started') throw new Error('action-not-started');
+      const threadReservation = action.kind === 'thread'
+        ? this._getThreadReservationForAction(action, 'pending')
+        : null;
+      const resultAtMs = isoTime(now, 'action-result-time');
 
       let readbackAt = null;
       try { readbackAt = isoTime(proof?.readbackAt, 'readback-at'); } catch { readbackAt = null; }
@@ -558,6 +611,22 @@ export class RustyActivityControlStateMachine {
         status, safeOutcomeRef, proof?.verifiedBadge === true ? 1 : 0,
         JSON.stringify(proofSummary), actionId, claimToken
       );
+      if (threadReservation) {
+        const reservationStatus = confirmed ? 'settled' : 'uncertain';
+        const settledAt = confirmed ? proof.readbackAt : null;
+        this.sql.exec(
+          "UPDATE rusty_activity_community_reservations SET status=?,updated_at=?,settled_at=? WHERE idempotency_key=? AND status='pending'",
+          reservationStatus, confirmed ? settledAt : now, settledAt, threadReservation.idempotencyKey
+        );
+        const savedReservation = this.getCommunityActionReservation(threadReservation.idempotencyKey);
+        if (savedReservation?.status !== reservationStatus) {
+          throw new Error('thread-community-reservation-result-not-confirmed');
+        }
+        const afterResult = this.getSharedCommentReplyBudgetSnapshot(confirmed ? proof.readbackAt : now);
+        if (afterResult.status !== 'ok' || afterResult.committed !== this.getSharedCommentReplyBudgetSnapshot(now).committed) {
+          throw new Error('thread-community-reservation-result-budget-parity-failed');
+        }
+      }
       return { status, actionId, idempotent: false };
     });
   }
