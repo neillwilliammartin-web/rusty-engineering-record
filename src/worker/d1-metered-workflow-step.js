@@ -1,5 +1,13 @@
 const ENVELOPE_KIND = 'rusty-d1-usage-step-result';
 const ENVELOPE_VERSION = 1;
+const PRE_EXECUTION_HOLD_KIND = 'rusty-d1-pre-execution-hold';
+const PRE_EXECUTION_HOLD_REASONS = new Set([
+  'd1-account-usage-snapshot-stale',
+  'd1-governor-heartbeat-read-budget-exhausted',
+  'd1-governor-heartbeat-write-budget-exhausted',
+  'd1-governor-step-read-budget-exhausted',
+  'd1-governor-step-write-budget-exhausted'
+]);
 
 function validMeter(meter) {
   return meter && typeof meter.reset === 'function' &&
@@ -36,6 +44,26 @@ function makeEnvelope(value, usage) {
 function isEnvelope(value) {
   return value !== null && typeof value === 'object' &&
     !Array.isArray(value) && value.kind === ENVELOPE_KIND;
+}
+
+function validPreExecutionHold(value) {
+  return value !== null && typeof value === 'object' &&
+    !Array.isArray(value) && value.kind === PRE_EXECUTION_HOLD_KIND &&
+    value.version === 1 && PRE_EXECUTION_HOLD_REASONS.has(value.hold?.reason) &&
+    value.hold?.version === 1 && value.hold.reason === value.hold.reason &&
+    typeof value.hold.stepName === 'string' &&
+    typeof value.hold.stepClass === 'string';
+}
+
+function createPreExecutionHoldSignal(hold) {
+  const error = new Error('D1 budget held before the durable Workflow step callback started.');
+  error.name = 'D1WorkflowStepBudgetHoldError';
+  error.code = hold.reason;
+  Object.defineProperty(error, 'd1PreExecutionHold', {
+    value: hold,
+    enumerable: false
+  });
+  return error;
 }
 
 /**
@@ -90,6 +118,28 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
         try {
           await beforeStep({ stepName, stepMeter, aggregateMeter });
         } catch (error) {
+          const hold = error?.d1PreExecutionHold;
+          if (hold?.version === 1 && hold.reason === error.code &&
+              PRE_EXECUTION_HOLD_REASONS.has(hold.reason) &&
+              typeof hold.stepName === 'string' &&
+              typeof hold.stepClass === 'string') {
+            // Store the denial as a successful, replayable step result. The
+            // local signal is thrown only after step.do returns, outside the
+            // Workflow engine boundary, so custom Error fields cannot be lost.
+            const usage = stepMeter.snapshot({ includeQueryCosts: true });
+            aggregateMeter.addSnapshot(usage);
+            callbackExecuted = true;
+            return makeEnvelope({
+              kind: PRE_EXECUTION_HOLD_KIND,
+              version: 1,
+              hold: {
+                version: 1,
+                reason: hold.reason,
+                stepName: hold.stepName,
+                stepClass: hold.stepClass
+              }
+            }, usage);
+          }
           // Guard reads are real D1 usage too. Preserve them even when the
           // guard denies the business callback before it starts.
           aggregateMeter.addSnapshot(stepMeter.snapshot({ includeQueryCosts: true }));
@@ -121,6 +171,9 @@ export function createD1MeteredWorkflowStep(step, stepMeter, aggregateMeter, { b
         aggregateMeter.recordUnknown();
       }
       if (result.hasValue === true) {
+        if (validPreExecutionHold(result.value)) {
+          throw createPreExecutionHoldSignal(result.value.hold);
+        }
         observeStepResult(result.value, stepName);
         return result.value;
       }
