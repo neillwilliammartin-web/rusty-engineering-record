@@ -1660,6 +1660,81 @@ test('SQLite outstanding jobs are bounded and public-action reconciliation retur
     /invalid-public-action-state-job-ids/u);
 });
 
+test('isolated DO action intent and outcome writers are replay-safe and reconcile the latest attempt', () => {
+  const { storage, control } = machine();
+  seed(control, []);
+  const rpc = new RustyActivityControl({ storage });
+  rpc.saveJob({
+    id: 'intent-parent-job', idempotencyKey: 'job:intent-parent',
+    kind: 'ordinary-comment', state: 'running', priority: 1,
+    createdAt: '2026-12-31T14:30:00.000Z'
+  });
+  const intentOne = {
+    id: 'intent-action-1', idempotencyKey: 'intent-key-1',
+    kind: 'ordinary-comment', sourceId: 'source-post-1',
+    workProfile: 'a', payload: { text: 'A source-grounded reply.' }
+  };
+  const savedOne = rpc.savePublicActionIntent(intentOne, 'intent-parent-job', 1);
+  assert.deepEqual(savedOne.intent, intentOne);
+  assert.equal(savedOne.jobId, 'intent-parent-job');
+  assert.equal(savedOne.attemptNumber, 1);
+  assert.deepEqual(rpc.savePublicActionIntent(intentOne, 'intent-parent-job', 1), savedOne);
+  assert.deepEqual(rpc.getPublicActionIntent(intentOne.id), intentOne);
+  assert.throws(() => rpc.savePublicActionIntent({
+    ...intentOne, payload: { text: 'conflicting payload' }
+  }, 'intent-parent-job', 1), /public action intent ID conflict/u);
+  assert.throws(() => rpc.savePublicActionIntent({
+    ...intentOne, id: 'intent-action-other'
+  }, 'intent-parent-job', 1), /public action intent idempotency conflict/u);
+  assert.throws(() => rpc.savePublicActionIntent({
+    ...intentOne, id: 'intent-missing-parent', idempotencyKey: 'intent-key-missing'
+  }, 'missing-parent-job', 1), /public action intent job does not exist/u);
+  assert.throws(() => rpc.savePublicActionIntent({
+    ...intentOne, id: 'intent-profile-change', idempotencyKey: 'intent-key-profile',
+    workProfile: 'b'
+  }, 'intent-parent-job', 2), /public action intent profile ownership conflict/u);
+  assert.throws(() => rpc.savePublicActionIntent({
+    ...intentOne, id: 'intent-too-early', idempotencyKey: 'intent-key-too-early'
+  }, 'intent-parent-job', 2), /previous public action outcome is unresolved or not retryable/u);
+
+  const retryable = {
+    actionId: intentOne.id, transportOutcome: 'rejected',
+    resolution: { state: 'not-visible', retryable: true }
+  };
+  const firstOutcome = rpc.recordPublicOutcome(intentOne.id, retryable);
+  assert.deepEqual(rpc.recordPublicOutcome(intentOne.id, retryable), firstOutcome);
+  assert.equal(rpc.getPublicOutcomeHistory(intentOne.id).length, 1);
+  assert.deepEqual(rpc.getPublicOutcome(intentOne.id), retryable);
+
+  const intentTwo = {
+    ...intentOne, id: 'intent-action-2', idempotencyKey: 'intent-key-2',
+    payload: { text: 'A revised source-grounded reply.' }
+  };
+  const savedTwo = rpc.savePublicActionIntent(intentTwo, 'intent-parent-job', 2);
+  assert.equal(savedTwo.attemptNumber, 2);
+  const uncertain = {
+    actionId: intentTwo.id, transportOutcome: 'accepted',
+    resolution: { state: 'uncertain' }
+  };
+  const uncertainOutcome = rpc.recordPublicOutcome(intentTwo.id, uncertain);
+  const laterReadback = {
+    actionId: intentTwo.id, transportOutcome: 'accepted',
+    resolution: { state: 'uncertain', reason: 'rendered-profile-readback-pending' }
+  };
+  rpc.recordPublicOutcome(intentTwo.id, laterReadback);
+  assert.deepEqual(rpc.recordPublicOutcome(intentTwo.id, uncertain), uncertainOutcome);
+  assert.equal(rpc.getPublicOutcomeHistory(intentTwo.id).length, 2);
+  assert.deepEqual(rpc.getPublicOutcome(intentTwo.id), laterReadback);
+  assert.equal(rpc.getPublicOutcome(intentTwo.id).resolution.state, 'uncertain');
+  assert.throws(() => rpc.savePublicActionIntent({
+    ...intentTwo, id: 'intent-action-3', idempotencyKey: 'intent-key-3'
+  }, 'intent-parent-job', 3), /previous public action outcome is unresolved or not retryable/u);
+
+  assert.deepEqual(rpc.listPublicActionStatesForJobs(['intent-parent-job']), [{
+    jobId: 'intent-parent-job', intent: intentTwo, outcome: laterReadback
+  }]);
+});
+
 test('daily GET-only recovery resolves the exact UTC Durable Object and never submits a POST', async () => {
   const { control } = machine();
   const action = {
