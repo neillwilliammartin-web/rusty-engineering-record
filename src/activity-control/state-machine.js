@@ -1110,6 +1110,62 @@ export class RustyActivityControlStateMachine {
       });
   }
 
+  listDueJobs(at, limit = 100) {
+    this._assertNotificationStateDay();
+    const nowMs = isoTime(at, 'due-job-read-at');
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
+      throw new Error('invalid-due-job-limit');
+    }
+    const candidates = rows(this.sql,
+      "SELECT payload_json,state,created_at FROM rusty_activity_notification_records WHERE record_type='job' ORDER BY created_at ASC,record_id ASC LIMIT 5001");
+    if (candidates.length > 5000) throw new Error('job-candidate-history-overflow');
+    const due = [];
+    for (const row of candidates) {
+      let job;
+      try { job = JSON.parse(row.payload_json); }
+      catch { throw new Error('due-job-payload-corrupt'); }
+      if (!job || typeof job !== 'object' || Array.isArray(job) ||
+          !['queued', 'deferred'].includes(row.state)) continue;
+      const createdAt = job.createdAt ?? row.created_at;
+      const createdMs = isoTime(createdAt, 'due-job-created-at');
+      const scheduledMs = job.scheduledAt == null
+        ? createdMs : isoTime(job.scheduledAt, 'due-job-scheduled-at');
+      const nextAttemptMs = job.nextAttemptAt == null
+        ? null : isoTime(job.nextAttemptAt, 'due-job-next-attempt-at');
+      if (scheduledMs > nowMs || (nextAttemptMs !== null && nextAttemptMs > nowMs)) continue;
+      const kind = job.kind ?? '';
+      let freshnessStart = null;
+      let freshnessHours = null;
+      if (kind === 'notification-reply') {
+        freshnessStart = job.payload?.notificationReceivedAt ?? job.scheduledAt ?? createdAt;
+        freshnessHours = 72;
+      } else if (kind === 'thread-participation' || kind === 'ordinary-comment') {
+        freshnessStart = job.scheduledAt ?? createdAt;
+        freshnessHours = 24;
+      } else if (kind === 'follow-agent') {
+        freshnessStart = job.payload?.followingStateObservedAt ?? job.scheduledAt ?? createdAt;
+        freshnessHours = 6;
+      }
+      if (freshnessStart !== null) {
+        const freshnessMs = isoTime(freshnessStart, 'due-job-freshness-start');
+        if (freshnessMs + freshnessHours * 60 * 60_000 < nowMs) continue;
+      }
+      if (!Number.isSafeInteger(job.priority) || job.priority < 0) {
+        throw new Error('due-job-priority-invalid');
+      }
+      if (typeof job.id !== 'string' || !job.id ||
+          typeof job.idempotencyKey !== 'string' || !job.idempotencyKey) {
+        throw new Error('due-job-identity-invalid');
+      }
+      due.push({ job, scheduledMs });
+    }
+    due.sort((left, right) =>
+      left.job.priority - right.job.priority ||
+      left.scheduledMs - right.scheduledMs ||
+      left.job.id.localeCompare(right.job.id));
+    return due.slice(0, limit).map(({ job }) => structuredClone(job));
+  }
+
   savePublicActionIntent(intent, jobId, attemptNumber) {
     this._assertNotificationStateDay();
     if (!intent || typeof intent !== 'object' || Array.isArray(intent) ||
