@@ -1,3 +1,10 @@
+## 2026-12-31T21:00:02Z UTC — validate proof against the original job, not the redacted display copy
+
+- Full Source CI and fast feedback now reach coordinator validation but reject two mocked ordinary-comment preparations. Inspection shows safeJob() intentionally strips sourceId before returning a UI-safe job summary, while the proof check compares against that redacted copy. The original result.job still contains the exact source ID.
+- Decision: compare sourcePostReadback.postId against result.job.payload.postId ?? result.job.sourceId, retaining safeJob() redaction. Add the required source proof to the remaining Profile B mocked ordinary-comment fixture. Keep strict exact-ID and positive-content validation. No live/production activity or resources changed.
+
+---
+
 ## 2026-12-31T21:01:00Z UTC — hold candidate after exact-head source-proof failures
 
 - Exact-head Source CI on `72db86dcf0d82cf5faf26661f7708bef11d5f03f` completed with 2,935 passed and 3 failed. Fast PR feedback also failed its focused selection stage. Offline CPU profile and offline verification regression checks passed; first-pass writing regression passed.
