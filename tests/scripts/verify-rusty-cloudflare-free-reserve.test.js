@@ -2116,11 +2116,12 @@ test('reconciles only the exact 07:45 Profile B readback-only permission-guard f
   }, expected, '2026-12-28T10:00:00.000Z'), /exact approved historical incident/u);
 });
 
-test('reconciles only the three exact 31 December D1 initialization-step failures', () => {
+test('reconciles only the four exact 31 December D1 initialization-step failures', () => {
   const expectedIds = [
     'rusty-online-20261231054500000',
     'rusty-online-20261231064500000',
-    'rusty-online-20261231081500000'
+    'rusty-online-20261231081500000',
+    'rusty-online-20261231091500000'
   ];
   assert.equal(
     KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.some(item => item.id === 'rusty-online-20261231051500000'),
@@ -2166,7 +2167,7 @@ test('reconciles only the three exact 31 December D1 initialization-step failure
     };
 
     assert.equal(
-      verifyHistoricalWorkflowInstance(instance, expected, '2026-12-31T09:00:00.000Z'),
+      verifyHistoricalWorkflowInstance(instance, expected, '2026-12-31T09:30:00.000Z'),
       id
     );
 
@@ -2184,7 +2185,7 @@ test('reconciles only the three exact 31 December D1 initialization-step failure
     ];
     for (const mismatch of mismatches) {
       assert.throws(
-        () => verifyHistoricalWorkflowInstance(mismatch, expected, '2026-12-31T09:00:00.000Z'),
+        () => verifyHistoricalWorkflowInstance(mismatch, expected, '2026-12-31T09:30:00.000Z'),
         /exact approved historical incident/u
       );
     }
