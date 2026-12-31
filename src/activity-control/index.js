@@ -14,6 +14,14 @@ export class RustyActivityControl {
     return this.machine.seedDay(input);
   }
 
+  prepareAction(input) {
+    return this.machine.prepareAction(input);
+  }
+
+  listPreparedActions(input) {
+    return this.machine.listPreparedActions(input);
+  }
+
   claimAction(input) {
     return this.machine.claimAction(input);
   }
