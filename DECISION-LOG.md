@@ -1,3 +1,13 @@
+## 2026-12-31T23:31:00Z UTC — verify completed thread recovery cannot resubmit
+
+- Re-read the due-job selector, Worker public-action coordinator, heartbeat engine, and community-action executor at exact head 1665d33b27253e7bcffd87b7609d4770d9242ce9.
+- The normal engine rebuilds a readback-only set from saved intent/outcome evidence immediately before selection. It includes queued/deferred/running/held/completed jobs; uncertain accepted/timeout/unknown outcomes are readback-only. The dedicated thread recovery lane selects completed jobs from that set and calls executeCommunityActionJob with readbackOnly=true.
+- The executor's readback-only branch does not call communityActions.submit. It requires the existing community reservation; if missing/released it holds without a write. If reused, it calls reconcileReusedReservation, which performs communityActions.readback and returns publicWrites=0/readbackOnlyRecovery=true. The separate public-action readback step calls reconcileUncertainPublicAction, which uses only the public GET/readback client for uncertain outcomes.
+- Conclusion: the current D1 execution path protects the completed-thread recovery lane from a second POST. This is distinct from the offline Activity-Control SQLite selector; that prototype is not yet bound into production. No source change made during this check.
+- No live D1, AI inference, public Moltbook action, live Worker, resource creation, or deployment.
+
+---
+
 ## 2026-12-31T23:29:00Z UTC — exact-head CI passed for both D1 thread recovery lanes
 
 - Re-fetched PR #1675 and confirmed exact head 9ec72bc36d9dd87f06aa3c20920e25f93d13279a; PR remains open and draft.
