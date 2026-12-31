@@ -31,7 +31,7 @@ const MAX_HEARTBEAT_MS = 30 * 60_000;
 // authorise a new POST unless that full bounded path remains available.
 const MINIMUM_IMMEDIATE_PUBLIC_READBACK_REQUESTS = 4;
 
-async function checkIdleNaturalSlotProfile(runtime, current, now, existingSummary = null) {
+export async function checkIdleNaturalSlotProfile(runtime, current, now, existingSummary = null) {
   if (existingSummary && typeof existingSummary.available === 'boolean' &&
       existingSummary.wakeSlot === current.scheduledAt) {
     return existingSummary;
