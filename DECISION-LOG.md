@@ -2188,3 +2188,8 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Changed `isConfirmedVisibleNotificationReply` to require authoritative exact public-thread visibility, not challenge verification. Exact thread listing, valid remote ID, submission/readback ID agreement, notification/job/post/parent identity agreement and a valid non-future readback timestamp remain mandatory.
 - Tests now prove a pending/unverified but exactly listed public reply can be acknowledged, while uncertain outcomes, missing exact thread listing, non-authoritative readback and mismatched submission ID remain held. The D1-backed stale-recovery chain now uses a pending challenge state and still verifies no duplicate submission.
 - No production/public actions or D1 operations were performed. Exact source head `77b2773699bac3de09754503ec027a854cbf326f`; CI pending.
+
+## 2026-12-31T01:21:35Z UTC — CI fixture correction after authoritative-readback guard
+
+- The first exact-source workflow run failed one notification acknowledgement test because its positive fixture did not set `authoritative: true`, now required by the public-action executor's evidence contract. The production guard was correct; the fixture was incomplete.
+- Corrected only the fixture to include authoritative evidence. Retained explicit negative coverage for non-authoritative readback. New exact-source CI for `7c097c08d0fd8795829e2925ab28b69cb565788f` is pending.
