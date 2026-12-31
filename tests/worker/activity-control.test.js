@@ -1567,6 +1567,52 @@ test('SQLite notification reply lifecycle requires a saved reply job and keeps t
     /terminal-notification-cannot-be-acknowledged-by-reply/u);
 });
 
+
+test('SQLite notification expiry batch atomically closes only the matching linked reply job', () => {
+  const { control } = machine();
+  seed(control, []);
+  const receivedAt = '2026-12-31T14:00:00.000Z';
+  const at = '2026-12-31T15:00:00.000Z';
+  const notification = {
+    id: 'notification-batch-expiry', receivedAt, postId: 'post-expire',
+    commentId: 'comment-expire', source: 'moltbook-post-comment',
+    eventType: 'comment_reply', authorName: 'Ada',
+    content: 'This reply is now too old.', parentCommentId: null
+  };
+  control.saveNotification(notification);
+  const job = {
+    id: 'reply-job-expiry', idempotencyKey: 'notification-reply:expiry',
+    kind: 'notification-reply', state: 'queued', reason: null, priority: 2,
+    createdAt: receivedAt, payload: { notificationId: notification.id }
+  };
+  control.saveJob(job);
+  control.linkNotificationReplyJob(notification.id, job.id);
+  const update = { ...job, state: 'failed', reason: 'notification-reply-expired', nextAttemptAt: null };
+  const result = control.expireNotifications([{
+    notification: control.getNotification(notification.id),
+    at, reason: 'notification-older-than-72-hours',
+    expectedReplyJob: job, replyJobUpdate: update
+  }]);
+  assert.deepEqual(result, [{
+    notificationId: notification.id, notificationExpired: true,
+    replyJobExpired: true, replyJobId: job.id
+  }]);
+  assert.equal(control.getNotification(notification.id).expiredAt, at);
+  assert.equal(control.getJob(job.id).state, 'failed');
+  assert.deepEqual(control.expireNotifications([{
+    notification: control.getNotification(notification.id),
+    at, reason: 'notification-older-than-72-hours',
+    expectedReplyJob: job, replyJobUpdate: update
+  }]), [{
+    notificationId: notification.id, notificationExpired: false,
+    replyJobExpired: false, replyJobId: null
+  }]);
+  assert.throws(() => control.expireNotifications([{
+    notification, at, expectedReplyJob: job,
+    replyJobUpdate: { ...update, kind: 'post' }
+  }]), /invalid-notification-expiry-job-transition/u);
+});
+
 test('daily GET-only recovery resolves the exact UTC Durable Object and never submits a POST', async () => {
   const { control } = machine();
   const action = {
