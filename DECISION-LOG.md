@@ -1,3 +1,13 @@
+## 2027-01-01T00:42:00Z UTC — align shared-cap release test with paced opportunity
+
+- Re-read the failing exact-head fast-feedback trace, the pending-reservation shared-cap test, and `getProfileCommentPacingHold` / paced allowance rules at PR head 10e11f7112336ddc98db63b44de939965a74a653.
+- The only focused fast-lane failure is the final assertion in the pending-reservation release test. It releases one reserved slot at 14:30 and immediately expects an ordinary comment to claim it. At that time the daily paced allowance is only about 31, so the claim correctly returns `profile-comment-pacing`; this is not a source defect.
+- Decision: keep pacing enforcement unchanged and move the fixture's reserve, release and post-release claim to the final 23:45 opportunity, where the paced allowance reaches 50. The test will continue to prove that the reserved slot blocks a 50th action and that a safely released slot can be claimed, without bypassing the pacing schedule.
+- The first audit update returned GitHub 409 after the branch advanced; no overwrite occurred. This entry uses a fresh file SHA.
+- No source behavior change. No live D1, Worker/Workflow, AI inference, namespace/binding, deployment or Moltbook activity.
+
+---
+
 ## 2027-01-01T00:49:00Z UTC — reconcile started reservation test and result-time fence
 
 - A prior DECISION-LOG update returned HTTP 409 because the PR branch advanced from the fetched file SHA. The rejected write did not overwrite the newer record. Refreshed the PR head and DECISION-LOG SHA before recording this follow-up.
