@@ -408,7 +408,7 @@ function reservationTotals(state, field) {
   return Number.isSafeInteger(pending) ? pending : Number.MAX_SAFE_INTEGER;
 }
 
-export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = new Date().toISOString(), allowStaleFallback = false } = {}) {
+export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = new Date().toISOString() } = {}) {
   if (!state || state.version !== VERSION || state.unknown || state.overdrawn || state.status !== 'active') {
     return Object.freeze({ allowed: false, reason: 'governor-state-unknown' });
   }
