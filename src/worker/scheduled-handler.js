@@ -798,6 +798,7 @@ export function createScheduledHandler({
       maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.preflightRowsReadReserve,
       maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.preflightRowsWrittenReserve
     });
+    preflightD1UsageMeter.setContext?.({ phase: 'preflight', workUnitKind: 'none' });
     let early = null;
     if (preflight) {
       try {
@@ -808,7 +809,7 @@ export function createScheduledHandler({
         });
         early = await preflight(preflightOptions);
       } catch (error) {
-        if (preflightD1UsageMeter.snapshot().queryCount === 0) preflightD1UsageMeter.recordUnknown();
+        if (preflightD1UsageMeter.snapshot({ includeQueryCosts: true }).queryCount === 0) preflightD1UsageMeter.recordUnknown();
         // A D1 daily row-read limit is a real resource lock, not a failed
         // optimisation. Do not construct the runtime after error 7500.
         if (getD1DailyResource(error)) {
@@ -862,16 +863,16 @@ export function createScheduledHandler({
             preflight: true
           });
         }
-        return { ...statusOnlyResult, preflight: true, d1Usage: preflightD1UsageMeter.snapshot(), stepBatch: batch, steps: [] };
+        return { ...statusOnlyResult, preflight: true, d1Usage: preflightD1UsageMeter.snapshot({ includeQueryCosts: true }), stepBatch: batch, steps: [] };
       }
     }
 
     if (env.RUSTY_WORKFLOW_REQUIRED === 'true') {
       return startScheduledWorkflow({
         controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs,
-        preflightD1Usage: preflightD1UsageMeter.snapshot(),
+        preflightD1Usage: preflightD1UsageMeter.snapshot({ includeQueryCosts: true }),
         preflightD1Reservation: early?.d1Reservation ?? null
-      }).then(result => ({ ...result, d1Usage: preflightD1UsageMeter.snapshot() }));
+      }).then(result => ({ ...result, d1Usage: preflightD1UsageMeter.snapshot({ includeQueryCosts: true }) }));
     }
 
     preflightD1UsageMeter.setCostBudget({
@@ -925,7 +926,7 @@ export function createScheduledHandler({
             preflight: false
           });
         }
-        return { ...last, d1Usage: preflightD1UsageMeter.snapshot(), stepBatch: batch, steps: [] };
+        return { ...last, d1Usage: preflightD1UsageMeter.snapshot({ includeQueryCosts: true }), stepBatch: batch, steps: [] };
       }
       const last = d1DailyResourceLimitResult(scheduledTime, getD1DailyResource(error));
       const batch = {
@@ -954,7 +955,7 @@ export function createScheduledHandler({
           preflight: false
         });
       }
-      return { ...last, d1Usage: preflightD1UsageMeter.snapshot(), stepBatch: batch, steps: [] };
+      return { ...last, d1Usage: preflightD1UsageMeter.snapshot({ includeQueryCosts: true }), stepBatch: batch, steps: [] };
     }
     if (!runtime || typeof runtime.runScheduledStep !== 'function') {
       const error = new TypeError('runtime must expose runScheduledStep');
@@ -979,7 +980,7 @@ export function createScheduledHandler({
           errorDescription: last.errorDescription, heartbeatId: null
         });
       }
-      return { ...last, d1Usage: preflightD1UsageMeter.snapshot(), stepBatch: batch, steps: [] };
+      return { ...last, d1Usage: preflightD1UsageMeter.snapshot({ includeQueryCosts: true }), stepBatch: batch, steps: [] };
     }
 
     const steps = [];
@@ -1112,7 +1113,7 @@ export function createScheduledHandler({
       heartbeatId,
       observabilityEventTimestampMs,
       d1Usage: typeof runtime.getD1UsageSnapshot === 'function'
-        ? runtime.getD1UsageSnapshot() : preflightD1UsageMeter.snapshot(),
+        ? runtime.getD1UsageSnapshot() : preflightD1UsageMeter.snapshot({ includeQueryCosts: true }),
       stepBatch: batch,
       steps
     };
