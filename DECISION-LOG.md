@@ -1,3 +1,10 @@
+## 2026-12-31T21:43:00Z UTC — bounded stable reservation IDs and replay regression added
+
+- Deterministic writer reservation scopes are now compacted to a fixed 128-bit hexadecimal identity before building the reservation key. This accepts long durable caller IDs while keeping the final SQLite reservation ID within the existing 160-character limit. Scope is still derived from the durable caller value; it is not random or prompt-derived.
+- Main draft reservations use purpose + compact scope + repair attempt. The independent critic reservation now also includes the repair attempt, preventing a critic reservation collision if the first draft is retried through a separate bounded attempt.
+- Replaced the permissive replay fixture with a duplicate-aware reservation fake. The regression now asserts: missing scope fails before inference; exact Workflow replay is denied before a second model call; a distinct persisted retry scope receives a distinct reservation; and the stored key is bounded and deterministic.
+- Validation is pending on the exact new head. The stable identity path is not yet declared complete: the production call sites, council stages, notification retry attempt, scheduled-post retry counter and all AI runner paths still require end-to-end tests. No production or live Rusty resource/action was touched.
+
 ## 2026-12-31T21:46:00Z UTC — isolate strict reservation identity from legacy wiring fixtures
 
 - The first offline CPU-profile run after strict runtime enforcement failed because older runtime-factory unit fixtures call draft methods directly without durable task IDs. The failures were pre-inference identity holds surfaced as unrelated draft-pipeline failures; they do not establish a production caller failure, but they do show the test harness was not distinguishing legacy wiring fixtures from production runtime behaviour.
