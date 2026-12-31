@@ -1,3 +1,12 @@
+## 2026-12-31T01:38:09.623Z UTC — migration 0012 adds ordered-history index proofs
+
+- Exact source review found two index-order gaps: research-by-lane and learning-history reads sorted by a stable ID tie-breaker not present in their prior indexes.
+- Migration PR #1634 now replaces the redundant prefix indexes with `idx_rusty_research_lane_created_id(lane,created_at DESC,id DESC)` and `idx_rusty_learning_observed_id(observed_at DESC,id DESC)`, while adding the paging cursor/generation tables and four mutation triggers.
+- PR #1611's offline schema fixture was updated byte-for-byte to match migration 0012. Added an SQLite `EXPLAIN QUERY PLAN` regression asserting both indexes are used and no temporary ORDER BY B-tree appears. Commit: `7fc3e08c4d780e7284699e5d396096e34317146d`; fixture commit: `8a2546ac5aa75e7fb0f4053c77b5bec135f1974e`.
+- Migration PR #1634 exact head `7fba30e225672412d4e9ca6ef7a5838dbcf698c2` has Source CI running; previous head passed but is superseded. PR #1611 exact head `7fc3e08c4d780e7284699e5d396096e34317146d` has all six required checks queued/pending; do not claim results until complete.
+- Workflow checksum updated to `cc8a83628bfa5e26ff83d1f4dc58314dba7ef67045870973a06c3a6fc71c8599`; migration and test fixture content verified byte-identical. Manual workflow remains undispatched.
+- No production D1 calls, migration, deployment, Workflow dispatch or public action. Continue the full D1 query cost inventory and pre-execution guard design; this index slice does not close universal per-query maximum-cost enforcement.
+
 ## 2026-12-31T01:35:49.215Z UTC — D1 blocker work: exact-head CI green; paging migration sequence corrected
 
 - Before this slice, all six required PR #1611 checks passed on exact head `124c52af04eaabadec14c7ddf8eeefec5c599798`: source CI, fast PR feedback, first-pass writing, offline verification, offline CPU profile and independent Cron wake watchdog. Offline CPU is not production CPU evidence.
