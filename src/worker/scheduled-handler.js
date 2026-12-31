@@ -311,12 +311,25 @@ function isExistingWorkflowInstanceError(error) {
 }
 
 function scheduledWorkflowResult({ payload, instance, duplicate, workflowStatus = 'created', maxStepsPerCron, publicWriteGapMs }) {
+  const held = payload.d1WorkAdmission?.status === 'held';
   return {
     ran: false,
     action: duplicate ? 'workflow-already-exists' : 'workflow-started',
     operationMode: 'online',
-    heartbeatStatus: duplicate ? 'workflow-already-exists' : 'workflow-started',
-    status: duplicate ? 'workflow-already-exists' : 'workflow-started',
+    heartbeatStatus: duplicate ? 'workflow-already-exists' : held
+      ? 'workflow-started-with-work-held' : 'workflow-started',
+    status: duplicate ? 'workflow-already-exists' : held
+      ? 'workflow-started-with-work-held' : 'workflow-started',
+    workflowStarted: true,
+    statusOnly: held,
+    workflowD1WorkStarted: !held,
+    publicActionsStarted: !held,
+    ...(held ? {
+      d1WorkAdmissionStatus: 'held',
+      d1WorkAdmissionReason: payload.d1WorkAdmission.reason,
+      reportDurability: 'cloudflare-worker-observability',
+      resumeCondition: payload.d1WorkAdmission.resumeCondition
+    } : {}),
     publicWrites: 0,
     logicalHeartbeatId: payload.heartbeatId,
     workflowInstanceId: instance.id,
@@ -328,7 +341,10 @@ function scheduledWorkflowResult({ payload, instance, duplicate, workflowStatus 
   };
 }
 
-async function startScheduledWorkflow({ controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs, preflightD1Usage, preflightD1Reservation }) {
+async function startScheduledWorkflow({
+  controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs,
+  preflightD1Usage, preflightD1Reservation, d1WorkAdmission
+}) {
   const binding = env?.RUSTY_RESEARCH_WORKFLOW;
   if (!binding || typeof binding.create !== 'function' || typeof binding.get !== 'function') {
     const details = recordScheduledError(logger,
@@ -338,7 +354,9 @@ async function startScheduledWorkflow({ controller, env, scheduledTime, logger, 
   }
   let payload;
   try {
-    payload = createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Usage, preflightD1Reservation);
+    payload = createScheduledWorkflowPayload(
+      controller, scheduledTime, preflightD1Usage, preflightD1Reservation, d1WorkAdmission
+    );
   } catch (error) {
     const details = recordScheduledError(logger, error, 'workflow-schedule');
     return failedWakeResult(details, 'workflow-schedule-invalid');
@@ -382,7 +400,15 @@ async function startScheduledWorkflow({ controller, env, scheduledTime, logger, 
       workflowInstanceId: instance.id,
       workProfile: payload.workProfile,
       duplicate,
-      workflowStatus
+      workflowStatus,
+      d1WorkAdmissionStatus: payload.d1WorkAdmission?.status ?? 'not-supplied',
+      d1WorkAdmissionReason: payload.d1WorkAdmission?.reason ?? null,
+      statusOnly: payload.d1WorkAdmission?.status === 'held',
+      workflowD1WorkStarted: payload.d1WorkAdmission?.status !== 'held',
+      publicActionsStarted: payload.d1WorkAdmission?.status !== 'held',
+      reportDurability: payload.d1WorkAdmission?.status === 'held'
+        ? 'cloudflare-worker-observability' : null,
+      resumeCondition: payload.d1WorkAdmission?.resumeCondition ?? null
     });
   }
   return scheduledWorkflowResult({ payload, instance, duplicate, workflowStatus, maxStepsPerCron, publicWriteGapMs });
