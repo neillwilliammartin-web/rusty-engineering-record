@@ -383,8 +383,8 @@ function validateD1ReportPoolAdmission(value, heartbeatId, scheduledAt, d1WorkAd
       value.status !== 'available' || value.poolId !== 'daily-status-report-v1' ||
       value.dayUtc !== scheduledAt.slice(0, 10) || value.heartbeatId !== heartbeatId ||
       value.slotIndex !== expectedSlot ||
-      value.reservedRowsRead !== D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsRead ||
-      value.reservedRowsWritten !== D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsWritten ||
+      value.reservedRowsRead !== D1_DAILY_GOVERNOR_LIMITS.statusReportSlotTotalRowsRead ||
+      value.reservedRowsWritten !== D1_DAILY_GOVERNOR_LIMITS.statusReportSlotTotalRowsWritten ||
       value.expiresAt !== expectedExpiry) {
     throw new TypeError('research Workflow status report pool admission is invalid');
   }
