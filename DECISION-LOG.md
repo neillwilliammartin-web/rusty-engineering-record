@@ -1,3 +1,9 @@
+## 2026-12-31T21:55:00Z UTC — AI adapter test must seed the offline day first
+
+- Review of the new Durable Object AI adapter test found it calls `seedAiAllowance` on a fresh wrapper without first creating the matching day row. The state machine correctly rejects this with `ai-allowance-day-not-seeded`; the production wrapper also intentionally keeps its budget verifier closed.
+- Decision: make the adapter test explicitly use a test-only verifier override and seed an empty, verified offline day before exercising the AI allowance RPC. Keep the separate production-gate test unchanged to prove the shipped constructor still rejects all grants. No production verifier or state-machine behaviour is to be weakened.
+- This is a test-fixture correction only. Exact-head Source CI, adapter tests and CPU profile remain required. No live AI/public action, DO namespace, binding, D1 or production resource touched.
+
 ## 2026-12-31T21:56:00Z UTC — duplicate AI RPC delegates removed
 
 - Removed the second duplicate set of AI RPC methods from `RustyActivityControl`. The class now has one documented delegate for each of seed, reserve, settle, quota-lock read/write and verified-comment history.
