@@ -656,3 +656,115 @@ test('research discovery without candidates reserves all three 2,001-row source 
     basis: 'three-bounded-2001-history-windows-including-overflow-sentinels'
   });
 });
+
+
+test('D1 usage meter records reserved and actual costs by workflow phase and work-unit kind', () => {
+  const meter = createD1UsageMeter({ maxRowsRead: 20, maxRowsWritten: 5 });
+  meter.setContext({ phase: 'discussion-discovery', workUnitKind: 'discussion-source' });
+  const cost = {
+    queryId: 'research-discussion-discovery-context-with-candidates-read',
+    rowsRead: 10,
+    rowsWritten: 0,
+    basis: 'four-bounded-history-windows'
+  };
+  meter.reserveCost(cost);
+  meter.recordResult(providerResult(7, 0), cost);
+
+  const stepUsage = meter.snapshot({ includeQueryCosts: true });
+  assert.equal(stepUsage.queryCostCount, 1);
+  assert.equal(stepUsage.queryCostSummaryIncomplete, false);
+  assert.deepEqual(stepUsage.queryCosts[0], {
+    queryId: cost.queryId,
+    phase: 'discussion-discovery',
+    workUnitKind: 'discussion-source',
+    calls: 1,
+    reservedRowsRead: 10,
+    reservedRowsWritten: 0,
+    actualRowsRead: 7,
+    actualRowsWritten: 0,
+    maxActualRowsRead: 7,
+    maxActualRowsWritten: 0,
+    maxBoundRowsRead: 10,
+    maxBoundRowsWritten: 0,
+    unknownMetadataCount: 0,
+    overBoundCount: 0
+  });
+
+  const aggregate = createD1UsageMeter();
+  aggregate.addSnapshot(stepUsage);
+  aggregate.addSnapshot(stepUsage);
+  const combined = aggregate.snapshot({ includeQueryCosts: true });
+  assert.equal(combined.rowsRead, 14);
+  assert.equal(combined.queryCount, 2);
+  assert.equal(combined.queryCosts[0].calls, 2);
+  assert.equal(combined.queryCosts[0].reservedRowsRead, 20);
+  assert.equal(combined.queryCosts[0].actualRowsRead, 14);
+  assert.equal(combined.queryCosts[0].maxActualRowsRead, 7);
+  assert.equal(combined.queryCostSummaryIncomplete, false);
+});
+
+test('D1 admitted batches retain each query cost instead of only the aggregate batch ceiling', async () => {
+  const db = {
+    prepare(sql) {
+      return { sql, bind(...values) { return { sql, values }; } };
+    },
+    async batch() {
+      return [providerResult(2, 1), providerResult(3, 2)];
+    }
+  };
+  const catalogue = createD1QueryCatalogue([
+    {
+      id: 'test-query-one',
+      sql: 'SELECT * FROM one WHERE id=?',
+      validateBindings: values => values.length === 1,
+      costBound: { rowsRead: 5, rowsWritten: 1, basis: 'bounded-test-query-one' }
+    },
+    {
+      id: 'test-query-two',
+      sql: 'UPDATE two SET value=? WHERE id=?',
+      validateBindings: values => values.length === 2,
+      costBound: { rowsRead: 6, rowsWritten: 3, basis: 'bounded-test-query-two' }
+    }
+  ]);
+  const meter = createD1UsageMeter({ maxRowsRead: 11, maxRowsWritten: 4 });
+  meter.setContext({ phase: 'public-write', workUnitKind: 'public-action' });
+  const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
+
+  await metered.batchAdmitted([
+    { queryId: 'test-query-one', values: ['one'] },
+    { queryId: 'test-query-two', values: ['value', 'two'] }
+  ]);
+  const summary = meter.snapshot({ includeQueryCosts: true });
+  assert.equal(summary.rowsRead, 5);
+  assert.equal(summary.rowsWritten, 3);
+  assert.equal(summary.queryCostCount, 2);
+  assert.deepEqual(summary.queryCosts.map(item => item.queryId).sort(), ['test-query-one', 'test-query-two']);
+  const first = summary.queryCosts.find(item => item.queryId === 'test-query-one');
+  const second = summary.queryCosts.find(item => item.queryId === 'test-query-two');
+  assert.deepEqual(
+    [first.reservedRowsRead, first.reservedRowsWritten, first.actualRowsRead, first.actualRowsWritten],
+    [5, 1, 2, 1]
+  );
+  assert.deepEqual(
+    [second.reservedRowsRead, second.reservedRowsWritten, second.actualRowsRead, second.actualRowsWritten],
+    [6, 3, 3, 2]
+  );
+});
+
+test('D1 query-cost history is visibly incomplete when it exceeds the bounded summary size', () => {
+  const meter = createD1UsageMeter({ maxRowsRead: 100, maxRowsWritten: 0 });
+  for (let index = 0; index < 33; index += 1) {
+    const cost = {
+      queryId: 'test-query-' + index,
+      rowsRead: 1,
+      rowsWritten: 0,
+      basis: 'bounded-test'
+    };
+    meter.reserveCost(cost);
+    meter.recordResult(providerResult(1, 0), cost);
+  }
+  const summary = meter.snapshot({ includeQueryCosts: true });
+  assert.equal(summary.queryCostCount, 33);
+  assert.equal(summary.queryCosts.length, 32);
+  assert.equal(summary.queryCostSummaryIncomplete, true);
+});
