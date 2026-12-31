@@ -3338,3 +3338,14 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - The last observed scheduled snapshot (run 52893835141, retrieved 03:26:44Z) is stale and explicitly unverified/estimated. No newer natural poller run was present at 03:59:57Z. Next scheduled poll slot from the configured cron is 04:10Z. Do not manually dispatch.
 - Both production migrations 0012 and 0013 remain applied and verified. Do not rerun either.
 - PR #1611 remains draft/open/unmerged/undeployed. Fresh explicit approval is still required for Worker deployment. No production or public Moltbook action occurred.
+
+
+## 2026-12-31T04:34Z UTC — current checkpoint: re-trigger the guarded release after diagnostics merge
+
+- PR #1641 merged as `c1ef339be63fea521d6997b3f1ef6d6de61f2144`. Its exact tested code head passed Source CI (2,834/2,834), fast PR feedback, first-pass writing regression and offline CPU profile. It adds read-only, sanitised diagnostics for unknown errored Workflow instances while preserving exact allowlist verification and fail-closed release behavior.
+- PR #1642 was identified as a duplicate and closed. Do not reopen or merge it.
+- Controlled release workflow excludes `scripts/verify-rusty-d1-free-reserve.mjs` from push paths. Consequently PR #1641 did not trigger a new release preflight.
+- Current repository-only candidate branch: `fix/rusty-release-gate-trigger-20261231`. It removes only that one path exclusion and documents that changes to this critical reserve gate should run the controlled release. No runtime behavior, quota, allowlist or deployment guard is changed.
+- After exact-head checks pass, merge this PR using the owner-approved path. The release workflow should run automatically from the resulting owner merge push. Do not manually dispatch a Cloudflare Workflow, poller or heartbeat.
+- If the new preflight identifies an unknown failed natural heartbeat, keep deployment blocked; investigate and repair the actual incident. Do not add it to the historical allowlist without exact evidence and a verified root-cause fix.
+- Production remains on the existing Worker version at 100% traffic; PR #1611's candidate has not been deployed. No D1 migration is to be rerun; migrations 0012 and 0013 remain applied and verified.

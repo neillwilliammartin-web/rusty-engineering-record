@@ -2228,3 +2228,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 **Validation:** Added exact boundary tests (35 minutes accepted; 35 minutes + 1 ms rejected) and a 40-minute estimate-horizon assertion. Do not treat this change as validated until exact-head CI completes successfully.
 
 **Production:** No live Cloudflare request, D1 query/migration, Worker deployment, Workflow dispatch, heartbeat or public Moltbook action was performed. Current usage snapshot remains stale; wait for the next natural poller run.
+
+
+## 2026-12-31T04:34Z UTC — make reserve-gate changes trigger controlled release
+
+- PR #1641 merged the unknown errored-Workflow diagnostic into the release branch; its tested code passed Source CI (2,834/2,834), fast feedback, first-pass writing regression and offline CPU profile.
+- Found that `.github/workflows/deploy-live-release.yml` explicitly excluded `scripts/verify-rusty-d1-free-reserve.mjs` from push paths. The diagnostic fix therefore merged without rerunning the controlled production preflight.
+- Decision: remove only that exclusion and document that changes to the reserve checker must trigger the existing controlled release process. Other exclusions, exact owner-merged-PR authorization, all Cloudflare Free reserve checks and the unknown-error fail-closed gate remain unchanged.
+- This is not a manual Workflow dispatch, poller trigger or heartbeat. It uses the existing owner-merged PR push path. No production API call or mutation occurred in this repository change.
+- The next release run must surface the exact unknown Workflow incident and continue to fail closed until that incident is understood and resolved; no allowlist exception is being added.

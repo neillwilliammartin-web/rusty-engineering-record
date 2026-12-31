@@ -10,10 +10,10 @@ on:
     branches:
       - rusty-production-release-20261211
     paths:
+      # The D1 reserve checker is a release gate; changes to it must rerun the controlled preflight.
       - "src/**"
       - "staging/**"
       - "scripts/**"
-      - "!scripts/verify-rusty-d1-free-reserve.mjs"
       - "!scripts/verify-rusty-cloudflare-free-reserve.mjs"
       - "!scripts/verify-rusty-release-approval.mjs"
       - "wrangler*.jsonc"
