@@ -1,3 +1,10 @@
+## 2026-12-31T22:23:40.000Z UTC — add offline regression coverage for SQLite notification state
+
+- Added focused tests for inbox cursor compare-and-set, page-bound scan cursor prefix expansion, conflicting inventory rejection, atomic continuation checkpoint and scan reset on page advance.
+- Added coverage for per-post comment-page retry persistence/deletion, ordered bounded pending-notification retrieval and idempotent duplicate notification save.
+- These tests exercise the SQLite state machine directly. They do not prove that the notification synchronizer or stale-D1 Workflow runtime uses this store; that integration remains a separate blocker.
+- No live Moltbook read/POST, AI inference, production Worker/resource, D1/DO/KV binding or deployment changed. Exact-head CI is required before treating the storage port as validated.
+
 ## 2026-12-31T22:23:12.000Z UTC — preserve one timestamp across atomic notification continuation checkpoints
 
 - Review of the new checkpoint regression exposed a consistency issue: the two record writes in `setNotificationContinuationCheckpoint` each generated their own timestamp, while the method returned one shared timestamp. This could make the page and scan checkpoint appear to come from different commits.
