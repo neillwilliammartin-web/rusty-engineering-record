@@ -111,7 +111,7 @@ test('pre-execution D1 budget holds are durable and replay without running the b
   const reason = 'd1-governor-step-read-budget-exhausted';
   let beforeStepCalls = 0;
   let businessCallbackCalls = 0;
-  const beforeStep = async ({ stepName, stepClass, stepMeter }) => {
+  const beforeStep = async ({ stepName, stepMeter }) => {
     beforeStepCalls += 1;
     stepMeter.recordResult(providerResult(7, 0));
     const error = Object.assign(new Error('reserved step budget exhausted'), { code: reason });
