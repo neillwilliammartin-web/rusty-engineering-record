@@ -33,3 +33,8 @@ On source head `f43d138b4804ea44a813403d88eeffb9031d0acc`, the independent Cron 
 ## Production safety
 
 No production D1 query, migration, Worker deployment, Workflow dispatch, synthetic heartbeat, public Moltbook post/comment/reply or live CPU experiment occurred during this review. Production migration 0012 was applied separately by the owner-approved manual workflow and verified. Supporting migration PR #1635 was merged to main at `eceaa53c50e703321fe13b48c7789044a51ea6ed` at 2026-12-31T03:28:47Z. This made the manual-only workflow available on main; no `workflow_dispatch` run exists on main head, and migration 0013 remains unapplied. Supporting preflight storage-estimate hardening is open in PR #1638 and is still under validation. PR #1611 remains draft, unmerged and undeployed.
+
+
+## 2026-12-31T03:33:54Z UTC — migration 0013 preflight follow-up
+
+Supporting PR #1638 was merged to main at `b2843eb49c81ad46163c070c6acacbc6a4010882`. The preflight now estimates a full runtime-table scan, two writes per terminal entry, and variable-length index storage using the maximum observed terminal job ID length. The 0013 manual workflow on main uses this hardened script. A read-only check of workflow-dispatch runs on main head found none; migration 0013 remains unapplied. No production query, migration, deployment or public action was performed.
