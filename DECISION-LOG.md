@@ -3093,3 +3093,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Decision: keep home activity at the front of the queue, but rotate it using the existing durable forward cursor. Only choose a home-priority post that lies after the cursor; treat home activity as normal forward-scan work for cursor advancement. Keep saved notification and comment-page retry records in the retry lane. Add a focused multi-wake regression proving the same home snapshot advances home-1 → home-2 → home-3, and update the queue-priority test to preserve retry interleaving.
 - This is a source-level root cause supported by the exact code and replay pattern; the fix is not yet applied or validated. No cursor/page-size relaxation, cap increase, editorial weakening, verification bypass, or live action is proposed.
 - No production Worker, D1, KV, Durable Object, Cron, Workers AI service, public Moltbook activity, binding, budget, or secret was touched.
+
+
+## 2026-12-31T19:38:00Z UTC — home-priority cursor rotation fix applied (validation pending)
+
+- Runtime source commit `f488fc45b97f51e9f2cde6456336db6371469ea2` changes the notification post selector so home-activity candidates are chosen only from the forward scan after the saved cursor. Home activity remains first-priority work, but is no longer labelled as a durable retry; completing it can advance the existing scan cursor. Saved notification records and comment-page retry states remain in the retry-priority set.
+- Regression test commit `d0806e9a2312a0a42b02233ed2617cc9fdf9345d` updates the queue-priority expectations and adds a three-wake test proving a persistent home snapshot advances `home-post-1` → `home-post-2` → `home-post-3` with the cursor.
+- This patch does not alter inbox cursor rules, page sizes, daily action caps, profile ownership, AI budgets, editorial checks, public verification, or retry safety. No live activity or production resources were changed.
+- Validation is pending on the new exact candidate head. Do not treat this as a fix until the focused selector test and full 48-slot workload replay pass, followed by all required exact-head checks.
