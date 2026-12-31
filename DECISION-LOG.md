@@ -2377,3 +2377,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Cloudflare documents GraphQL Analytics as not being a measure of usage used for billing; sampling and ingestion delay apply. The connected Cloudflare OpenAPI spec exposed namespace inventory and general billing usage, but no unrestricted authoritative current endpoint for all Durable Object Free quota dimensions was identified.
 - **Decision:** treat the observed metrics as historical diagnostics only. Do not use GraphQL values or missing rows to authorise new Durable Object activity. The new control plane must have strict local ceilings for requests, GB-s, SQLite rows and storage, plus a demonstrated account-wide 25% reserve under a defensible external-namespace envelope. If that cannot be proven, keep the public-action binding inactive.
 - Updated the architecture design record with the inventory, historical maxima, current stored bytes and telemetry limitation. No source runtime, production config, Cloudflare namespace, D1/KV data, deployment, public action, Cron, secret, model or budget changed.
+
+
+## 2026-12-31T14:05:58.225Z UTC — fast-feedback cancellation diagnosis (pre-change)
+
+- Re-read `.github/workflows/rusty-fast-feedback.yml` and the exact-head run/job results for PR #1675. The job was cancelled during checkout/test selection while the PR branch was receiving successive commits; the workflow concurrency group is keyed only by PR number with `cancel-in-progress: true`.
+- **Decision:** scope fast-feedback concurrency to both PR number and exact head SHA. A later commit must not cancel validation for an earlier exact commit; duplicate runs for the same commit may still supersede one another. This changes only CI scheduling, not Rusty runtime or production behaviour.
+- No source runtime, production config, Cloudflare resource, D1/KV data, deployment, public action, Cron, secret, model or budget changed before this patch.
