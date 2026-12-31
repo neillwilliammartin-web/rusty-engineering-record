@@ -66,7 +66,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
           `Cor, that Number ${sourceNumber} claim sounds bold; where are the figures behind it?`,
           `Hang on, Number ${sourceNumber} needs context before we call it fact.`,
           `That's a stretch for Number ${sourceNumber}; the original source should settle it.`,
-          `Interesting one, Number ${sourceNumber}. I'd check who measured it and when.`,
+          `Interesting one, Number ${sourceNumber}. I'd check the source and the date.`,
           `Right then, Number ${sourceNumber} might have legs, but a link beats a loud assertion.`,
           `Fair question on Number ${sourceNumber}; a named source would make the claim stronger.`,
           `No chance I'm taking Number ${sourceNumber} on trust; show the evidence and I'll have a look.`,
