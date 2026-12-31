@@ -208,3 +208,12 @@ No live D1 query, production migration, Cloudflare API call, Worker deployment, 
 The terminal-job source is now materialized once from the 2,001-row partial-index window, and the owner count takes the larger of the joined owner count and the terminal source count. This ensures a terminal source overflow is visible even when later intent/outcome joins filter rows away.
 
 The local query-plan test now captures the query after its additional CTE and explicitly requires both materialization and the partial updated-at index. The local Worker restart integration test also applies the 0013 SQL mirror to its isolated D1 after migrations 0010–0012. Migration 0013 remains unapplied in production and requires separate approval.
+
+
+## 2026-12-31T03:27:00Z UTC — joined-conversation source index proof
+
+Both due-conversation selectors retain their 2,000-row source windows but now explicitly use the existing `idx_rusty_research_kind_created_id` index from migration 0007. A new local SQLite plan regression executes both repository methods, captures the exact SQL and bindings, requires the named composite index, and rejects a full research-history table scan.
+
+The stale terminal-job source is a materialized 2,001-row window using the partial index from supporting migration 0013. Its owner count preserves the overflow signal even if later intent/outcome filters reduce the qualifying owners. The 30,000-row read reservation remains in place with the bounded owner sources, materialized terminal window, latest-attempt lookups and 2,001 action-row sentinel included in its documented basis; exact-head full CI remains the acceptance gate.
+
+Production migration 0012 remains applied and verified by run 52890261035. Supporting migration 0013 remains in draft PR #1635 and unapplied. No production D1 query, migration, Workflow dispatch, Worker deployment, synthetic heartbeat or public Moltbook action occurred.

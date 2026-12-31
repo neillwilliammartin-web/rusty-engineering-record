@@ -91,7 +91,7 @@ const RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITH_CANDIDATES_SQL = `WITH joined_d
          ),
          joined_conversation_window AS (
            SELECT id, created_at, subject_id, payload_json
-           FROM rusty_research_records
+           FROM rusty_research_records INDEXED BY idx_rusty_research_kind_created_id
            WHERE kind = 'joined-conversation'
            ORDER BY created_at DESC, id DESC
            LIMIT ?
@@ -291,7 +291,7 @@ const RESEARCH_DUE_JOINED_CONVERSATIONS_SQL = `WITH recent_joined AS (
          LIMIT ?`;
 const RESEARCH_NEXT_JOINED_CONVERSATION_WORK_UNIT_SQL = `WITH recent_joined AS (
            SELECT id, created_at, payload_json
-           FROM rusty_research_records
+           FROM rusty_research_records INDEXED BY idx_rusty_research_kind_created_id
            WHERE kind = 'joined-conversation'
            ORDER BY created_at DESC, id DESC
            LIMIT 2000

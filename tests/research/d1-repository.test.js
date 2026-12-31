@@ -815,3 +815,43 @@ test('joined-conversation selectors use the kind/created index for both bounded 
   }
 });
 
+
+
+test('joined-conversation selectors use the bounded kind/created composite index', async () => {
+  const db = createD1();
+  const originalPrepare = db.prepare.bind(db);
+  const captured = [];
+  db.prepare = sql => {
+    const statement = originalPrepare(sql);
+    return {
+      bind(...values) {
+        captured.push({ sql, values });
+        statement.bind(...values);
+        return statement;
+      }
+    };
+  };
+  const repo = createD1ResearchRepository(db);
+  const now = '2026-12-30T18:00:00.000Z';
+  await repo.listDueJoinedConversations({ now, limit: 20, maxFollowUps: 3 });
+  await repo.getNextJoinedConversationWorkUnit({
+    now, maxFollowUps: 3, completedWorkUnitKeys: []
+  });
+
+  const queries = captured.filter(query => query.sql.includes('WITH recent_joined AS'));
+  assert.equal(queries.length, 2,
+    'both due-conversation selectors must execute their exact bounded source query');
+  for (const query of queries) {
+    assert.match(query.sql,
+      /FROM rusty_research_records INDEXED BY idx_rusty_research_kind_created_id/u);
+    const plan = await originalPrepare('EXPLAIN QUERY PLAN ' + query.sql)
+      .bind(...query.values).all();
+    const details = plan.results.map(row => row.detail);
+    assert.ok(details.some(detail =>
+      detail.includes('SEARCH rusty_research_records USING INDEX idx_rusty_research_kind_created_id')
+    ), 'the joined-conversation source must use the kind/created index: ' + details.join(' | '));
+    assert.equal(details.some(detail =>
+      detail.includes('SCAN rusty_research_records')
+    ), false, 'neither joined-conversation selector may scan research history: ' + details.join(' | '));
+  }
+});

@@ -23,7 +23,7 @@ const readOverrides = Object.freeze({
   'heartbeat-stale-running-jobs-read': bound(2001, 0, 'indexed-stale-job-window-overflow-sentinel'),
   'heartbeat-stale-usage-reservation-candidates-read': bound(4002, 0, '2001-reservation-window-plus-owner-job-lookups'),
   'heartbeat-stale-community-reservation-candidates-read': bound(4002, 0, '2001-community-window-plus-owner-job-lookups'),
-  'heartbeat-stale-action-intent-owners-read': bound(30000, 0, 'bounded-10000-owner-sources-and-2001-action-sentinel'),
+  'heartbeat-stale-action-intent-owners-read': bound(30000, 0, 'bounded-owner-sources-materialized-2001-terminal-window-latest-attempts-and-2001-action-sentinel'),
   'heartbeat-recoverable-held-jobs-read': bound(8000, 0, '2000-held-jobs-plus-intent-submission-and-outcome-lookups'),
   'heartbeat-public-action-intent-history-read': bound(1001, 0, 'indexed-history-window-overflow-sentinel'),
   'heartbeat-usage-reservation-by-id-read': bound(1, 0, 'primary-reservation-key'),
