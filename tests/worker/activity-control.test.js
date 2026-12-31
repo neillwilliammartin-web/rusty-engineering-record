@@ -440,6 +440,26 @@ test('Durable Object AI adapter rejects malformed successful reservation receipt
   ), /not durably confirmed/u);
 });
 
+test('Durable Object AI adapter rejects mismatched quota locks and unverified history', async () => {
+  const stub = {
+    seedAiAllowance: async input => ({ status: 'seeded', dayUtc: input.dayUtc }),
+    reserveUsage: async () => ({ ok: false, reason: 'held' }),
+    settleUsage: async () => true,
+    getAiQuotaLock: async () => ({
+      dayUtc: '2026-12-30', lockedAt: '2026-12-30T12:00:00.000Z',
+      resetAt: '2026-12-31T00:00:00.000Z', reason: 'wrong-day', model: null
+    }),
+    saveAiQuotaLock: async () => ({ saved: true }),
+    listRecentPublicComments: async () => [{
+      actionId: 'unverified', publicText: 'Not confirmed on the rendered profile.',
+      publicReadback: { visible: false }
+    }]
+  };
+  const adapter = createActivityControlAiRepository(stub);
+  await assert.rejects(() => adapter.getAiQuotaLock(dayUtc), /quota-lock response is invalid/u);
+  await assert.rejects(() => adapter.listRecentPublicComments(5), /verified public comment history is invalid/u);
+});
+
 test('accounted writer runs through the Durable Object AI adapter with no D1 repository', async () => {
   const storage = createStorage();
   const control = new RustyActivityControl({ storage });
