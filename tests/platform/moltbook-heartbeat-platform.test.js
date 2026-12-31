@@ -789,6 +789,39 @@ test('GET-only recovery uses the dedicated recovery client instead of the fresh 
   assert.equal(authoritativeReads, 1);
 });
 
+test('readback budget exhaustion before send propagates to the Workflow envelope', async () => {
+  const exhausted = Object.assign(
+    new Error('Cloudflare Worker external subrequest budget exhausted (readback-recovery).'),
+    { code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED', notSent: true }
+  );
+  const recoveryReadClient = readClient({
+    async getPublicPostComments() { throw exhausted; }
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1',
+    defaultSubmolt: 'general',
+    readClient: readClient(),
+    readbackClient: readClient(),
+    readbackRecoveryClient: recoveryReadClient,
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('notification-reply', 'post-budget', {
+    text: 'The exact uncertain reply.',
+    postId: 'post-budget',
+    parentCommentId: 'parent-budget'
+  });
+  const submission = {
+    remoteId: 'comment-budget',
+    submittedAt: '2026-12-07T12:02:00.000Z'
+  };
+
+  await assert.rejects(
+    () => platform.readPublic(action.id, action, submission, { recovery: true }),
+    error => error === exhausted,
+    'a request rejected before network I/O must reach heartbeat-engine unchanged'
+  );
+});
+
 test('deeply nested replies remain unverified when the public profile list omits their parent relation', async () => {
   const comment = {
     id: 'deep-profile-reply', post_id: 'post-deep',
