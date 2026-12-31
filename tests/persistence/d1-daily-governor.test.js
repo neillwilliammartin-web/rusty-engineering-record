@@ -201,6 +201,24 @@ test('D1 governor budgets all databases, local primary usage, poller overhead an
   ));
 });
 
+test('D1 governor refuses a partial reservation that cannot cover a complete heartbeat', () => {
+  const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
+  state.primaryRowsRead = D1_DAILY_GOVERNOR_LIMITS.workingRowsRead -
+    D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat / 2;
+  state.primaryRowsWritten = D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten -
+    D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat / 2;
+  const decision = calculateD1DailyReservation(state, snapshot(), {
+    slotIndex: 1,
+    now: '2026-12-30T01:00:00.000Z'
+  });
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.reason, 'daily-working-budget-exhausted');
+  assert.ok(decision.remainingRowsRead >= D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsRead);
+  assert.ok(decision.remainingRowsRead < D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat);
+  assert.ok(decision.remainingRowsWritten >= D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsWritten);
+  assert.ok(decision.remainingRowsWritten < D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat);
+});
+
 test('D1 governor reserves a bounded single-heartbeat burst so worst-case steps can start in the first natural slot', () => {
   const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
   const reservation = calculateD1DailyReservation(state, snapshot(), {
@@ -681,6 +699,31 @@ test('D1 governor allows a bounded initialization step while preserving the acco
   assert.ok(decision.projectedRowsWritten <= decision.safeRowsWritten);
 });
 
+test('D1 governor gives public-action preparation its larger reviewed query-path envelope', () => {
+  const reservation = {
+    version: 1,
+    estimatedRowsRead: 1_000_000,
+    estimatedRowsWritten: 10_000,
+    reservedRowsRead: D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat,
+    reservedRowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat
+  };
+  const usage = {
+    status: 'complete',
+    rowsRead: 100,
+    rowsWritten: 1,
+    unknownMetadataCount: 0
+  };
+  const decision = evaluateD1StepBudget({
+    reservation,
+    preflightUsage: usage,
+    usageSnapshot: usage,
+    stepClass: 'public-action-preparation'
+  });
+  assert.equal(decision.allowed, true, JSON.stringify(decision));
+  assert.ok(decision.projectedHeartbeatRowsRead <= D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsRead);
+  assert.ok(decision.projectedHeartbeatRowsWritten <= D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsWritten);
+});
+
 test('D1 governor blocks a work unit before it can cross the protected account ceiling', () => {
   const decision = evaluateD1StepBudget({
     reservation: {
@@ -897,27 +940,59 @@ test('metered Workflow governor wrapper requires exact daily-governor SQL admiss
     'the exact fixed governor query should prepare once after admission');
 });
 
-test('D1 step ceilings cover the declared worst-case query costs and preserve finalization', () => {
-  const dueJobs = getD1QueryCostBound('heartbeat-due-jobs-fresh-read');
-  const openJobs = getD1QueryCostBound('heartbeat-open-jobs-read');
-  const staleOwners = getD1QueryCostBound('heartbeat-stale-action-intent-owners-read');
-  const communityReconciliation = getD1QueryCostBound('community-reconciliation-update');
-  const finalizationCleanup = getD1QueryCostBound('research-finalization-source-cleanup');
+test('D1 workflow phase envelopes cover bounded startup, public-action and finalization paths', () => {
+  const cost = id => getD1QueryCostBound(id);
+  const startupRead = cost('heartbeat-recoverable-held-jobs-read').rowsRead +
+    cost('heartbeat-post-slots-by-day-read').rowsRead +
+    cost('heartbeat-jobs-by-ids-read').rowsRead +
+    50 * cost('heartbeat-runtime-record-by-type-idempotency-read').rowsRead +
+    cost('heartbeat-post-slots-by-day-read').rowsRead;
+  const dueSelectionRead = cost('heartbeat-job-candidate-window-read').rowsRead +
+    cost('heartbeat-due-jobs-fresh-read').rowsRead +
+    cost('heartbeat-due-jobs-recovery-read').rowsRead +
+    cost('heartbeat-pending-public-action-submissions-read').rowsRead +
+    cost('heartbeat-submitted-post-attempt-count-read').rowsRead +
+    cost('heartbeat-shared-comment-reply-budget-snapshot-read').rowsRead +
+    cost('community-reservation-insert').rowsRead +
+    cost('community-reservation-window-read').rowsRead +
+    cost('daily-usage-reservation-window-read').rowsRead +
+    cost('heartbeat-public-action-states-for-jobs-read').rowsRead +
+    cost('heartbeat-jobs-by-ids-read').rowsRead +
+    cost('heartbeat-public-action-history-read').rowsRead +
+    cost('heartbeat-recent-public-comments-read').rowsRead;
+  const staleRecoveryRead = cost('heartbeat-stale-running-jobs-read').rowsRead +
+    cost('heartbeat-stale-usage-reservation-candidates-read').rowsRead +
+    cost('heartbeat-stale-community-reservation-candidates-read').rowsRead +
+    cost('heartbeat-stale-action-intent-owners-read').rowsRead +
+    cost('heartbeat-jobs-by-ids-read').rowsRead +
+    cost('community-reconciliation-read').rowsRead;
+  const staleRecoveryWrite = cost('community-reconciliation-update').rowsWritten +
+    2 * (
+      cost('heartbeat-runtime-record-replace').rowsWritten +
+      cost('heartbeat-event-insert-returning').rowsWritten +
+      cost('heartbeat-research-record-save').rowsWritten +
+      cost('heartbeat-usage-reservation-settle-write').rowsWritten +
+      cost('community-settle').rowsWritten
+    );
+  const finalizationCleanup = cost('research-finalization-source-cleanup');
 
-  assert.ok(dueJobs.rowsRead <= D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead);
-  assert.ok(openJobs.rowsRead <= D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead);
-  assert.ok(staleOwners.rowsRead <= D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead);
-  assert.ok(communityReconciliation.rowsWritten <= D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsWritten);
+  assert.ok(startupRead <= D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead);
+  assert.ok(dueSelectionRead <= D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsRead);
+  assert.ok(staleRecoveryRead <= D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsRead);
+  assert.ok(staleRecoveryWrite <= D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsWritten);
   assert.ok(finalizationCleanup.rowsWritten + 3 <= D1_DAILY_GOVERNOR_LIMITS.finalizationStepRowsWritten);
-  assert.equal(
-    D1_DAILY_GOVERNOR_LIMITS.finalizationStepRowsWritten +
-      D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve,
-    D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten
-  );
+
+  assert.equal(d1StepClassForName(
+    'rusty-online-20261230011500000:03:public-write:public-action:next-due'
+  ), 'public-action-preparation');
+  assert.equal(d1StepClassForName(
+    'rusty-online-20261230011500000:04:research-discovery:discussion-discovery:1a2b3c4d'
+  ), 'work-unit');
+
   assert.equal(
     D1_DAILY_GOVERNOR_LIMITS.preflightRowsWrittenReserve +
       D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsWritten +
-      D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsWritten +
+      D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsWritten +
       D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten,
     D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsWritten
   );
@@ -926,9 +1001,11 @@ test('D1 step ceilings cover the declared worst-case query costs and preserve fi
     D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat
   );
   assert.ok(
-    D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead +
-      D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsRead +
-      D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead <=
+    D1_DAILY_GOVERNOR_LIMITS.preflightRowsReadReserve +
+      D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead +
+      D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsRead +
+      D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead +
+      D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve <=
       D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsRead
   );
 });
