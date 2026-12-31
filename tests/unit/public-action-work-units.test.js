@@ -41,6 +41,7 @@ test('public submission checkpoint excludes challenge answers and raw response b
       readbackInput = submissionResult;
       return {
         available: true,
+        authoritative: true,
         visible: true,
         verified: true,
         verificationStatus: 'verified',
@@ -82,6 +83,7 @@ test('public submission checkpoint excludes challenge answers and raw response b
     nowProvider: () => '2026-12-22T00:30:02.000Z'
   });
   assert.equal(observed.publicReadback, 'visible');
+  assert.equal(observed.publicReadbackEvidence.authoritative, true);
   assert.equal(readbackInput.verificationAnswerSubmitted, undefined);
   assert.equal(readbackInput.responseBody, undefined);
   assert.equal(JSON.stringify(observed).includes(secretChallengeAnswer), false);
@@ -248,4 +250,33 @@ test('a saved submission receipt is reused without issuing another POST', async 
   assert.equal(result.submissionMarkerStatus, 'receipt-saved');
   assert.equal(result.receiptSaved, true);
   assert.equal(submissions, 0);
+});
+
+
+test('public readback evidence preserves explicit false authority without inventing missing authority', async () => {
+  const intent = {
+    id: 'workflow-public-action-authority-false',
+    idempotencyKey: 'moltbook:workflow-public-action-authority-false',
+    kind: 'notification-reply',
+    sourceId: 'post-1',
+    payload: { postId: 'post-1', parentCommentId: 'parent-1', text: 'A public reply.' }
+  };
+  const observed = await readPublicActionWorkUnit({
+    platform: { async readPublic() {
+      return { available: true, authoritative: false, visible: false, verificationStatus: 'unknown' };
+    } },
+    intent,
+    transportOutcome: 'accepted',
+    nowProvider: () => '2026-12-22T00:30:02.000Z'
+  });
+  assert.equal(observed.publicReadbackEvidence.authoritative, false);
+  const withoutAuthority = await readPublicActionWorkUnit({
+    platform: { async readPublic() {
+      return { available: true, visible: false, verificationStatus: 'unknown' };
+    } },
+    intent,
+    transportOutcome: 'accepted',
+    nowProvider: () => '2026-12-22T00:30:02.000Z'
+  });
+  assert.equal(Object.hasOwn(withoutAuthority.publicReadbackEvidence, 'authoritative'), false);
 });
