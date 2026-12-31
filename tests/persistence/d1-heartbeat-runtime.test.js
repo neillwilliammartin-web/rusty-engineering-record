@@ -2971,7 +2971,13 @@ test('stale notification reply is acknowledged after GET-only recovery without a
       verified: false,
       verificationStatus: 'pending',
       threadListed: true,
-      readbackSource: 'anonymous-public-thread-comments',
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html',
+        found: true,
+        commentId: remoteId,
+        verified: false
+      },
       remoteId
     };
   };
