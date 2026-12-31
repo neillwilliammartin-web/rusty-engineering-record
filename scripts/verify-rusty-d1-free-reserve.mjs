@@ -982,8 +982,8 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
 function safeWorkflowDiagnosticText(value, maxLength = 320) {
   if (typeof value !== 'string') return null;
   return value
-    .replace(/\\bBearer\\s+[A-Za-z0-9._~+/-]+=*/giu, 'Bearer [REDACTED]')
-    .replace(/\\b((?:api[_-]?key|token|secret|password))\\s*[:=]\\s*["']?[^,\\s"' }]+/giu, '$1=[REDACTED]')
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/giu, 'Bearer [REDACTED]')
+    .replace(/\b((?:api[_-]?key|token|secret|password))\s*[:=]\s*["']?[^,\s"' }]+/giu, '$1=[REDACTED]')
     .slice(0, maxLength);
 }
 
@@ -2553,7 +2553,6 @@ export async function runCloudflareFreeReserveCheck({
     const knownHistoricalErrors = new Map(
       KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.map(item => [item.id, item])
     );
-    const actualErroredIds = erroredInstances.map(instance => instance?.id);
     const seenErroredIds = new Set();
     const unverifiedErroredDiagnostics = [];
     for (let index = 0; index < erroredInstances.length; index += 1) {
