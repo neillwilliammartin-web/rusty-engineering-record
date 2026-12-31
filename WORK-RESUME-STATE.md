@@ -3158,3 +3158,13 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Rechecked PR #1611 head `80dfa964c8f39e2e6cf1230aa5758f916dc0e3cd`. Four of six required workflows have completed successfully: first-pass writing regression, independent Cron wake watchdog, offline verification regressions and offline CPU profile.
 - Fast PR feedback remains in progress; full source CI remains pending. No final test count or full green status is claimed.
 - No source change was needed after the authoritative-evidence fixture correction. The candidate remains draft/unmerged. No production actions or D1 operations.
+
+
+## 2026-12-31T01:29:54Z UTC — notification rendered-visibility gate follow-up
+
+- PR #1611 notification acknowledgement now requires both the exact public thread readback and persisted rendered public post-page evidence: source `public-post-page-html`, `found: true`, and rendered comment ID equal to the exact recovered remote reply ID.
+- Green challenge Verified badge is not required. `verified: false` remains acceptable when the exact comment is rendered and matched.
+- Initial exact-head run on `b430131e06db3c59f5c233aa9305523a8a8e688a` found one regression in 2,811 tests: the stale-notification-recovery integration fixture still supplied API-only evidence. The failure was expected under the tightened policy; the production helper was further tightened to validate the rendered evidence object, and the fixture now persists exact page evidence.
+- Fix commits: `a080f03660ce06c5b370542df3a87bb7f74ac280` (guard); `18478ba953b683694ffb8a18e0cf1a024b18bc36` (fixture); evidence update `3c9d026996a2eb4c8ccebf95cfa3de20916fdd4c`.
+- Re-run the complete six-workflow exact-head suite against the latest PR head before considering this correction validated. Do not reuse green results from earlier SHAs.
+- No live Cloudflare/D1 operation, Worker deployment, Workflow dispatch, synthetic heartbeat, challenge replay or public Moltbook action. PR remains draft/unmerged; no production action is authorised by this source-only correction.
