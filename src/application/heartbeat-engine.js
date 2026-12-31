@@ -1892,11 +1892,14 @@ async function readOrdinaryCommentSourcePost(ports, job, now) {
   if (typeof postId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/u.test(postId)) {
     return { status: 'held', reason: 'ordinary-comment-source-post-id-invalid' };
   }
-  const reader = ports.discussionSourceReader;
-  const readSourcePost = typeof reader?.getFullPost === 'function'
-    ? reader.getFullPost.bind(reader)
-    : typeof reader?.readSourcePost === 'function'
-      ? reader.readSourcePost.bind(reader) : null;
+  const platformReader = ports.platform;
+  const discussionReader = ports.discussionSourceReader;
+  const readSourcePost = typeof platformReader?.readSourcePost === 'function'
+    ? platformReader.readSourcePost.bind(platformReader)
+    : typeof discussionReader?.getFullPost === 'function'
+      ? discussionReader.getFullPost.bind(discussionReader)
+      : typeof discussionReader?.readSourcePost === 'function'
+        ? discussionReader.readSourcePost.bind(discussionReader) : null;
   if (!readSourcePost) {
     return { status: 'held', reason: 'ordinary-comment-source-reader-unavailable' };
   }
@@ -1907,7 +1910,8 @@ async function readOrdinaryCommentSourcePost(ports, job, now) {
     if (isD1DailyResourceLimitError(error)) throw error;
     return {
       status: 'deferred',
-      reason: error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error?.notSent === true
+      reason: (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ||
+        error?.transportErrorCode === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED') && error?.notSent === true
         ? 'ordinary-comment-source-read-budget-exhausted'
         : 'ordinary-comment-source-read-unavailable',
       nextAttemptAt: nextNaturalHeartbeatAt(now)
