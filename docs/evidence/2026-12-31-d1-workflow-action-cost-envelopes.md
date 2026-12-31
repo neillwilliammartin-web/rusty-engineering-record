@@ -139,3 +139,44 @@ The report and settlement operations must themselves be proven to fit the protec
 The current preflight status-only path does not start a Workflow and does not persist a D1 heartbeat report. Do not add an unreserved D1 write to make it look durable. Any future durable status report must have its own explicit, pre-reserved cost within the existing working ceiling; otherwise the truthful result is a structured Worker Observability event and no D1 work.
 
 No source code was changed by this decision record. PR #1675 remains draft. Production Worker, D1 data, KV, migrations, schedules, public activity and secrets remain untouched.
+
+
+## Implementation checkpoint — 2026-12-31T12:38:31Z UTC
+
+### Stale snapshot admission
+
+Implemented:
+- `calculateD1DailyReservation` no longer accepts a stale-fallback override.
+- `reserveHeartbeat` validates the newest snapshot as fresh before writing a reservation.
+- `readLatestSnapshot` rejects stale snapshots before another D1-dependent Workflow step.
+- Finalization and settlement skip a later Insights refresh and consume only the separately reserved finalization/settlement tail. They do not start new business work.
+- The 90-minute historical-rate projection remains available only through the explicit diagnostic validator option; no production admission call site enables it.
+- Tests prove a stale snapshot creates no pending reservation and cannot authorize a subsequent metered Workflow step.
+
+### Resumable D1 holds
+
+Implemented:
+- The metered Workflow wrapper can observe the result of completed durable steps, including replayed results, without rerunning the callback.
+- Only the four explicit next-step read/write budget exhaustion codes, plus a stale snapshot detected before a business step, are marked as pre-execution holds.
+- The hold route uses a distinct durable finalization step name and the protected finalization/settlement reserves.
+- A held result is reported as `completed-with-holds`, retains the last completed envelope and pending work, and records the exact budget reason.
+- Public-write counts are preserved from the durable envelope. Unknown counts remain null rather than being silently converted to zero.
+- If no public write has occurred and no public completion is pending, the heartbeat is safely completed as partial and its lease is released so the next natural slot can resume.
+- If any public write or completion/readback remains uncertain, the lease is preserved and no completion is claimed. Existing public-action recovery remains responsible for reconciliation.
+
+### Exact-head validation
+
+At candidate head `6e5a381a050660c015b2b6cf723f57b93bce3048`:
+- Full offline source suite: 2,868 passed, 0 failed.
+- Targeted research/editorial regressions: 199 passed, 0 failed.
+- Offline CPU profile: passed.
+- Fast PR feedback: passed.
+- First-pass writing regression: passed.
+
+These are offline repository checks. They do not prove Cloudflare Insights reporting completeness or live production behaviour.
+
+### Remaining release gate
+
+The preflight stale-snapshot path still intentionally returns a structured status-only result through Worker Observability; it does not persist a D1 heartbeat report because there is no safe D1 reservation. Do not add an unreserved D1 write. A durable status-only record would require a separately accounted and pre-reserved budget within the existing 75% working ceiling.
+
+PR #1675 remains draft. No production deployment, live heartbeat, manual Workflow dispatch, D1/KV write, migration, public Moltbook action, secret change, model switch, budget change, or Cron change occurred.
