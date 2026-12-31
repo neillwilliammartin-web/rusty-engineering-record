@@ -91,6 +91,10 @@ export class RustyActivityControl {
   getJob(jobId) { return this.machine.getJob(jobId); }
   listJobsByIds(ids) { return this.machine.listJobsByIds(ids); }
   listOutstandingJobs(limit) { return this.machine.listOutstandingJobs(limit); }
+  listDueJobs(at, limit) {
+    return this.machine.listDueJobs(at, limit);
+  }
+
   savePublicActionIntent(intent, jobId, attemptNumber) {
     return this.machine.savePublicActionIntent(intent, jobId, attemptNumber);
   }
