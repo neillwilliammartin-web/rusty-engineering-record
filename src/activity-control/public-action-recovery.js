@@ -157,3 +157,49 @@ export function createPublicActionRecoveryAdapter({
     }
   });
 }
+
+const DAILY_ACTIVITY_CONTROL_PREFIX = 'rusty-public-activity-v1';
+
+function validUtcDay(dayUtc) {
+  if (typeof dayUtc !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(dayUtc)) return false;
+  const parsed = new Date(dayUtc + 'T00:00:00.000Z');
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === dayUtc;
+}
+
+/**
+ * Resolve the documented per-day Durable Object and expose only GET-only
+ * started-action recovery. This Worker-side adapter never seeds, claims or
+ * submits actions and has no D1 dependency.
+ */
+export function createDailyPublicActionRecoveryAdapter({
+  namespace,
+  platform,
+  nowProvider = () => new Date().toISOString()
+} = {}) {
+  if (!namespace || typeof namespace.idFromName !== 'function' ||
+      typeof namespace.get !== 'function') {
+    throw new TypeError('daily activity-control Durable Object namespace is required');
+  }
+  if (!platform || typeof platform.readPublic !== 'function') {
+    throw new TypeError('Moltbook public readback client is required');
+  }
+  if (typeof nowProvider !== 'function') throw new TypeError('recovery clock is required');
+
+  return Object.freeze({
+    async recoverStartedActions({ dayUtc, profile, limit = 1 } = {}) {
+      if (!validUtcDay(dayUtc)) throw new TypeError('invalid-recovery-day-utc');
+      const objectName = DAILY_ACTIVITY_CONTROL_PREFIX + ':' + dayUtc;
+      const objectId = namespace.idFromName(objectName);
+      if (objectId === null || objectId === undefined) {
+        throw new TypeError('daily activity-control object identity is unavailable');
+      }
+      const control = namespace.get(objectId);
+      if (!control || typeof control.listStartedActions !== 'function' ||
+          typeof control.recordActionResult !== 'function') {
+        throw new TypeError('daily activity-control recovery RPC is unavailable');
+      }
+      return createPublicActionRecoveryAdapter({ control, platform, nowProvider })
+        .recoverStartedActions({ dayUtc, profile, limit });
+    }
+  });
+}
