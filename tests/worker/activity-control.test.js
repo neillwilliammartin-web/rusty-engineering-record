@@ -98,12 +98,12 @@ test('shared comment/reply/thread cap is atomic across both profiles', () => {
   for (let i = 0; i < 50; i++) {
     control.claimAction({
       actionId: `comment-${i}`, profile: i % 2 ? 'a' : 'b',
-      heartbeatId: `heartbeat-${i}`, now: '2026-12-31T14:30:00.000Z', minimumSpacingMs: 0
+      heartbeatId: `heartbeat-${i}`, now: '2026-12-31T14:30:00.000Z'
     });
   }
   assert.throws(() => control.claimAction({
     actionId: 'comment-50', profile: 'b', heartbeatId: 'heartbeat-last',
-    now: '2026-12-31T14:31:00.000Z', minimumSpacingMs: 0
+    now: '2026-12-31T14:31:00.000Z'
   }), /daily-comment-reply-cap-reached/u);
   assert.equal(control.getDayStatus().commentReplyReserved, 50);
 });
@@ -116,12 +116,12 @@ test('five-post cap is shared across profiles and a started post reserves its sl
   for (let i = 0; i < 5; i++) {
     control.claimAction({
       actionId: `post-${i}`, profile: i % 2 ? 'a' : 'b',
-      heartbeatId: `heartbeat-${i}`, now: '2026-12-31T14:30:00.000Z', minimumSpacingMs: 0
+      heartbeatId: `heartbeat-${i}`, now: '2026-12-31T14:30:00.000Z'
     });
   }
   assert.throws(() => control.claimAction({
     actionId: 'post-5', profile: 'b', heartbeatId: 'heartbeat-last',
-    now: '2026-12-31T14:31:00.000Z', minimumSpacingMs: 0
+    now: '2026-12-31T14:31:00.000Z'
   }), /daily-post-cap-reached/u);
 });
 
@@ -131,12 +131,12 @@ test('three comment/reply starts per heartbeat are enforced across profiles', ()
   for (let i = 0; i < 3; i++) {
     control.claimAction({
       actionId: `c-${i}`, profile: i % 2 ? 'a' : 'b', heartbeatId: 'same-heartbeat',
-      now: '2026-12-31T14:30:00.000Z', minimumSpacingMs: 0
+      now: '2026-12-31T14:30:00.000Z'
     });
   }
   assert.throws(() => control.claimAction({
     actionId: 'c-3', profile: 'b', heartbeatId: 'same-heartbeat',
-    now: '2026-12-31T14:31:00.000Z', minimumSpacingMs: 0
+    now: '2026-12-31T14:31:00.000Z'
   }), /heartbeat-comment-reply-cap-reached/u);
 });
 
@@ -144,13 +144,13 @@ test('a started action cannot be claimed twice and mismatched profile cannot cla
   const { control } = machine();
   seed(control, [manifest('owned', { profile: 'a' })]);
   assert.throws(() => control.claimAction({
-    actionId: 'owned', profile: 'b', heartbeatId: 'hb', now: '2026-12-31T14:30:00.000Z', minimumSpacingMs: 0
+    actionId: 'owned', profile: 'b', heartbeatId: 'hb', now: '2026-12-31T14:30:00.000Z'
   }), /action-ownership-mismatch/u);
   control.claimAction({
-    actionId: 'owned', profile: 'a', heartbeatId: 'hb', now: '2026-12-31T14:30:00.000Z', minimumSpacingMs: 0
+    actionId: 'owned', profile: 'a', heartbeatId: 'hb', now: '2026-12-31T14:30:00.000Z'
   });
   assert.throws(() => control.claimAction({
-    actionId: 'owned', profile: 'a', heartbeatId: 'hb-2', now: '2026-12-31T14:31:00.000Z', minimumSpacingMs: 0
+    actionId: 'owned', profile: 'a', heartbeatId: 'hb-2', now: '2026-12-31T14:31:00.000Z'
   }), /action-not-prepared/u);
 });
 
@@ -159,11 +159,11 @@ test('profile pacing blocks too-soon public actions', () => {
   seed(control, [manifest('first'), manifest('second')]);
   control.claimAction({
     actionId: 'first', profile: 'a', heartbeatId: 'hb-1',
-    now: '2026-12-31T14:30:00.000Z', minimumSpacingMs: 21_000
+    now: '2026-12-31T14:30:00.000Z'
   });
   assert.throws(() => control.claimAction({
     actionId: 'second', profile: 'a', heartbeatId: 'hb-2',
-    now: '2026-12-31T14:30:20.000Z', minimumSpacingMs: 21_000
+    now: '2026-12-31T14:30:20.000Z'
   }), /profile-public-action-spacing-not-met/u);
 });
 
@@ -172,7 +172,7 @@ test('only visible readback with green Verified evidence marks an action verifie
   seed(control, [manifest('verified'), manifest('uncertain')]);
   const claim = control.claimAction({
     actionId: 'verified', profile: 'a', heartbeatId: 'hb',
-    now: '2026-12-31T14:30:00.000Z', minimumSpacingMs: 0
+    now: '2026-12-31T14:30:00.000Z'
   });
   assert.deepEqual(control.recordActionResult({
     actionId: 'verified', claimToken: claim.claimToken,
@@ -180,7 +180,7 @@ test('only visible readback with green Verified evidence marks an action verifie
   }), { status: 'verified', actionId: 'verified', idempotent: false });
   const uncertain = control.claimAction({
     actionId: 'uncertain', profile: 'a', heartbeatId: 'hb-2',
-    now: '2026-12-31T14:31:00.000Z', minimumSpacingMs: 0
+    now: '2026-12-31T14:31:00.000Z'
   });
   assert.deepEqual(control.recordActionResult({
     actionId: 'uncertain', claimToken: uncertain.claimToken,
@@ -188,7 +188,7 @@ test('only visible readback with green Verified evidence marks an action verifie
   }), { status: 'quarantined', actionId: 'uncertain', idempotent: false });
   assert.throws(() => control.claimAction({
     actionId: 'uncertain', profile: 'a', heartbeatId: 'hb-3',
-    now: '2026-12-31T14:32:00.000Z', minimumSpacingMs: 0
+    now: '2026-12-31T14:32:00.000Z'
   }), /action-not-prepared/u);
 });
 
@@ -197,7 +197,7 @@ test('recording the same terminal outcome is idempotent and never resends', () =
   seed(control, [manifest('one')]);
   const claim = control.claimAction({
     actionId: 'one', profile: 'a', heartbeatId: 'hb',
-    now: '2026-12-31T14:30:00.000Z', minimumSpacingMs: 0
+    now: '2026-12-31T14:30:00.000Z'
   });
   const result = {
     actionId: 'one', claimToken: claim.claimToken,
@@ -209,15 +209,22 @@ test('recording the same terminal outcome is idempotent and never resends', () =
   });
 });
 
-test('a stale day, expired prepared item or malformed manifest cannot be claimed', () => {
+test('invalid calendar dates are rejected without throwing a date conversion error', () => {
+  const { control } = machine();
+  assert.throws(() => control.seedDay({
+    dayUtc: '2026-13-99', fingerprint, seededAt, manifests: [], budgetGrant: grant
+  }), /invalid-day-utc/u);
+});
+
+test('a stale day or expired prepared item cannot be claimed', () => {
   const { control } = machine();
   seed(control, [manifest('expired', { expiresAt: '2026-12-31T14:00:00.000Z' })]);
   assert.throws(() => control.claimAction({
     actionId: 'expired', profile: 'a', heartbeatId: 'hb',
-    now: '2026-12-31T14:30:00.000Z', minimumSpacingMs: 0
+    now: '2026-12-31T14:30:00.000Z'
   }), /prepared-action-expired/u);
   assert.throws(() => control.claimAction({
     actionId: 'expired', profile: 'a', heartbeatId: 'hb',
-    now: '2027-01-01T00:01:00.000Z', minimumSpacingMs: 0
+    now: '2027-01-01T00:01:00.000Z'
   }), /activity-day-not-seeded/u);
 });
