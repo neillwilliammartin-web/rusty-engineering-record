@@ -1,3 +1,12 @@
+## 2026-12-31T20:39:24Z UTC — keep the exact-step-ceiling profile check GET-only
+
+- The exact-step-ceiling path at 48 Workflow steps performs a direct profile ownership GET because no durable Workflow step remains. The profile summary is returned with the step-ceiling result; it does not admit public work.
+- The check previously inherited the normal heartbeat-event writer from the runtime. That could add a D1 write outside the durable-step preflight after the Workflow step allowance was exhausted. The runtime passed to this final check now disables recordHeartbeatEvent, while retaining the metered platform GET and updated subrequest-budget snapshot.
+- The 39–47 step path continues through the durable coordinator profileCheckOnly step, after lease/stale-run checks. The exact 48-step path is GET-only; above the ceiling remains fail-closed. No public write or D1 event write is performed by this final check.
+- Source commit 2d4774dfa6df838a8c2e58253832f5fad9e5de52. Exact-head CPU profile and 48-slot replay remain required. No live or production activity/resources changed.
+
+---
+
 ## 2026-12-31T20:38:36Z UTC — correct the Profile A step-ceiling test's read-only expectations
 
 - Exact CPU-profile CI on the current candidate failed one assertion in the Profile A exact-step-ceiling integration test. The test observed the expected two read-only calls, `listPendingPublicActionSubmissions(50)` and `listDueJobs()`, but expected an empty event list.
