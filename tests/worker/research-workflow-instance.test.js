@@ -2260,12 +2260,13 @@ test('a stale-snapshot natural heartbeat completes one durable status-only Workf
     assert.equal(outcome.resumeCondition, 'fresh-account-wide-d1-snapshot');
     assert.deepEqual(outcome.d1Usage, preflightD1Usage);
   }
-  assert.equal(logs.length, 2);
-  assert.ok(logs.every(entry =>
-    entry.event === 'rusty-heartbeat-status-only-completed' &&
-    entry.ran === true && entry.status === 'completed-with-holds' &&
-    entry.publicWrites === 0
-  ));
+  assert.equal(logs.length, 1, 'the durable status-only step emits its Observability record once across replay');
+  assert.equal(logs[0].event, 'rusty-heartbeat-status-only-completed');
+  assert.equal(logs[0].ran, true);
+  assert.equal(logs[0].status, 'completed-with-holds');
+  assert.equal(logs[0].publicWrites, 0);
+  assert.equal(logs[0].d1RowsRead, 18);
+  assert.equal(logs[0].d1RowsWritten, 0);
 });
 
 test('a pre-execution D1 budget denial is saved as a resumable hold without zeroing public-write evidence', async () => {
