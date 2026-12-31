@@ -659,6 +659,13 @@ test('D1 governor classifies known durable Workflow step names and rejects unkno
   assert.equal(d1StepClassForName('rusty-research:rusty-online-20261230011500000:failure-report'), 'finalization');
   assert.equal(d1StepClassForName('rusty-d1-governor-settle-v1'), 'settlement');
   assert.equal(d1StepClassForName('unreviewed-step-name'), null);
+  assert.equal(d1StepClassForName('rusty-research:rusty-online-20261231054500000:initialize'), 'initialization');
+  assert.equal(d1StepClassForName('rusty-research:rusty-online-20261231081500000:initialize'), 'initialization');
+  assert.equal(d1StepClassForName('rusty-research:rusty-online-2026123105450000:initialize'), null);
+  assert.equal(d1StepClassForName('rusty-research:rusty-online-202612310545000000:initialize'), null);
+  assert.equal(d1StepClassForName('rusty-research:rusty-online-2026123105450000x:initialize'), null);
+  assert.equal(d1StepClassForName('rusty-research:unknown:initialize'), null);
+  assert.equal(d1StepClassForName('rusty-research:rusty-online-20261231054500000:other'), null);
 });
 
 
