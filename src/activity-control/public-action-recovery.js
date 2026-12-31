@@ -110,10 +110,12 @@ export function createPublicActionRecoveryAdapter({
         let payload = null;
         let intent = null;
         let readback = null;
+        let readbackAttempted = false;
         let readbackNotSent = false;
         try {
           payload = payloadFromAction(action);
           intent = createReadbackIntent(action, payload);
+          readbackAttempted = true;
           readback = await platform.readPublic(action.actionId, intent, null, { recovery: true });
         } catch (error) {
           readbackNotSent = error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' &&
@@ -139,7 +141,7 @@ export function createPublicActionRecoveryAdapter({
         results.push({
           actionId: action.actionId,
           status: recorded.status,
-          readbackPerformed: readbackNotSent ? false : true
+          readbackPerformed: readbackAttempted && !readbackNotSent
         });
       }
       return Object.freeze({
