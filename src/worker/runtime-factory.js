@@ -230,8 +230,8 @@ export const AI_MODEL_ASSIGNMENTS = Object.freeze({
   writingCritic: '@cf/zai-org/glm-4.7-flash'
 });
 
-// Price first drafts and repairs separately. Several repair attempts share the
-// same durable bucket as their first draft, but may use a different specialist.
+// Price first drafts and repairs separately. Community repairs share the
+// community-writing pool; notification repairs retain their own protected lane.
 export const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiScheduledPosts', modelLane: 'scheduledPosts', calls: 5, maxInputChars: 4_299, maxOutputTokens: 512 },
   { bucket: 'aiScheduledPosts', modelLane: 'scheduledPostRepairs', calls: 5, maxInputChars: 4_299, maxOutputTokens: 512 },
@@ -242,7 +242,7 @@ export const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionComments', calls: 10, maxInputChars: 2_500, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 10, maxInputChars: 2_500, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 15, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
-  { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 15, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
+  { bucket: 'aiNotificationReplyRepairs', modelLane: 'notificationReplyRepairs', calls: 15, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   // Budget fifteen daily challenges: two independent parses plus one bounded correction/retry allowance for each parse.
   { bucket: 'aiVerificationChecks', modelLane: 'verificationReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
   { bucket: 'aiVerificationChecks', modelLane: 'verificationSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
