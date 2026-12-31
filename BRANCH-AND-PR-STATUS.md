@@ -1,3 +1,14 @@
+## 2026-12-31T04:03:15Z UTC — PR #1611 latest exact-head checks and D1 freshness gate
+
+- Latest candidate head observed: `1ce059c408df45b2f80cfb0517852985fee73aa6`; base `rusty-production-release-20261211` remains exactly `b5e0248095ff46fc4933b48b5b759b023c206d50`.
+- Exact-head checks: Source CI 52898132164 passed 2,833 tests, 199 workflow tests and 11 release-approval fixtures, with reproducible production build and isolated dry-runs; offline verification 52898132151, offline CPU profile 52898132152 (diagnostic only), first-pass writing 52898132150 and Cron watchdog 52898132167 passed. Fast PR feedback 52898132189 remains pending. This is 5/6, not full validation.
+- Candidate D1 snapshot freshness was raised from 25 to 35 minutes; the conservative estimate horizon rises from 30 to 40 minutes. The x2 multiplier, 25% reserve and fail-closed checks are unchanged. Exact-head CI passed the source suite, but fast PR feedback remains pending.
+- Latest successful account-wide poller run 52893835141 was retrieved 03:26:44Z and is now older than the 35-minute freshness bound. Do not manually dispatch or query production D1; wait for the next natural scheduled poller run.
+- Migrations 0012 and 0013 are applied and verified. PR #1611 remains open/draft/unmerged/undeployed. Fresh explicit approval is required before merging to the production release branch.
+- No Worker deployment, Workflow dispatch, manual/synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+---
+
 ## 2026-12-31T03:56:30Z UTC — migration 0013 independently verified in production
 
 - Owner manually dispatched the separate read-only verification workflow at 03:51:54Z. Workflow run **52896942002**, attempt 1, succeeded; job **163762258297** completed successfully.
