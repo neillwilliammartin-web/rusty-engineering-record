@@ -147,3 +147,22 @@ test('migration preflight requires a zero maximum ID length when no terminal job
     JSON.stringify({ totalRuntimeRows: 1_000, terminalJobs: 0, maxTerminalRecordIdBytes: 1 });
   assert.throws(() => evaluate(data), /inconsistent with its terminal-job count/u);
 });
+
+
+test('migration preflight refuses a pre-existing terminal index with a different definition', () => {
+  const data = fixtures();
+  data.d1Preflight.result[0].results.push({
+    kind: 'index',
+    value: "CREATE INDEX idx_rusty_runtime_terminal_jobs_updated ON rusty_runtime_records(record_id) WHERE record_type = 'job'"
+  });
+  assert.throws(() => evaluate(data), /unexpected definition/u);
+});
+
+test('migration preflight accepts only the exact existing terminal index definition', () => {
+  const data = fixtures();
+  data.d1Preflight.result[0].results.push({
+    kind: 'index',
+    value: "CREATE INDEX idx_rusty_runtime_terminal_jobs_updated ON rusty_runtime_records(updated_at DESC, record_id DESC) WHERE record_type = 'job' AND state IN ('held', 'completed', 'failed')"
+  });
+  assert.doesNotThrow(() => evaluate(data));
+});
