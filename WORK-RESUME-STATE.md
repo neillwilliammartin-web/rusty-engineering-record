@@ -13,7 +13,7 @@
 
 ---
 
-[Previous work history follows unchanged]
+---
 
 ## 2026-12-30T13:12:23.131Z UTC — D1 first() wrapper regression identified
 
