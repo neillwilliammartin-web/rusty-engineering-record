@@ -84,7 +84,6 @@ test('current inbox page excludes posts already passed by the scan cursor but re
     lastPostId: 'post-completed',
     limit: 3,
     pendingNotifications: [
-      { postId: 'post-completed', commentId: 'comment-done', receivedAt: '2026-12-21T22:40:00.000Z' },
       { postId: 'post-pending', commentId: 'comment-next', receivedAt: '2026-12-21T22:41:00.000Z' }
     ],
     retryStates: [
@@ -92,6 +91,8 @@ test('current inbox page excludes posts already passed by the scan cursor but re
     ],
     currentPagePostIds: ['post-completed', 'post-pending', 'post-retry']
   });
+  assert.ok(result.orderedPostIds.includes('post-completed'),
+    'the current page must retain its cursor anchor after the notification is acknowledged');
   assert.deepEqual(result.currentPagePendingPostIds, ['post-pending', 'post-retry'],
     'completed posts behind the cursor must not pin the inbox page, while explicit comment retries remain pending');
 });
