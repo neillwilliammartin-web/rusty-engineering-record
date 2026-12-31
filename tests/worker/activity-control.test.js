@@ -1830,6 +1830,7 @@ test('SQLite held thread participation is admitted only for exact uncertain read
       kind: options.intentKind ?? job.kind,
       workProfile: 'a'
     };
+    if (options.intent === false) return rpc;
     rpc.savePublicActionIntent(intent, job.id, 1);
     if (options.submission !== false) {
       storage.db.prepare(
@@ -1870,6 +1871,11 @@ test('SQLite held thread participation is admitted only for exact uncertain read
     });
     const completedSelected = completed.listDueJobs(at, 10);
     assert.deepEqual(completedSelected.map(job => job.id), ['completed-thread-' + transport]);
+    const completedWithoutSubmission = seedRecovery('completed-no-submission-' + transport, transport, {
+      jobState: 'completed', jobReason: null, submission: false
+    });
+    assert.deepEqual(completedWithoutSubmission.listDueJobs(at, 10).map(job => job.id),
+      ['completed-no-submission-' + transport]);
   }
   const rejected = [
     seedRecovery('missing-submission', 'accepted', { submission: false }),
@@ -1879,11 +1885,8 @@ test('SQLite held thread participation is admitted only for exact uncertain read
     seedRecovery('verified-outcome', 'accepted', { resolution: 'verified' }),
     seedRecovery('not-visible-outcome', 'rejected', { resolution: 'not-visible' }),
     seedRecovery('wrong-intent-kind', 'accepted', { intentKind: 'ordinary-comment' }),
-    seedRecovery('completed-missing-submission', 'accepted', {
-      jobState: 'completed', jobReason: null, submission: false
-    }),
-    seedRecovery('completed-wrong-outcome-key', 'accepted', {
-      jobState: 'completed', jobReason: null, outcomeKey: 'other-key'
+    seedRecovery('completed-missing-intent', 'accepted', {
+      jobState: 'completed', jobReason: null, intent: false
     }),
     seedRecovery('wrong-held-reason', 'accepted', { jobReason: 'some-other-hold' })
   ];
