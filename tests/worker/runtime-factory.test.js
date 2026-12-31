@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createRustyWorkerRuntime, createSubrequestBudgetFetch, createResearchSubrequestBudgetPools, createReadbackSubrequestBudgetPools, buildNotificationQualityFeedbackRules, calculateAiDailyBudget, AI_MODEL_ASSIGNMENTS, AI_DAILY_WORKLOAD, WORKER_SUBREQUEST_BUDGET_PLAN } from '../../src/worker/runtime-factory.js';
+import { createD1UsageMeter } from '../../src/persistence/d1-usage-meter.js';
 import { createMoltbookCommentDraftAdapter } from '../../src/content/moltbook-performance-guidance.js';
 import { COMMENT_OUTPUT_TOKEN_LIMIT } from '../../src/content/ai-writing-service.js';
 import { AI_DAILY_INVOCATION_LIMIT } from '../../src/domain/ai-invocation-limits.js';
@@ -16,7 +17,15 @@ function createTestRuntime(env, options = {}) {
   // Most runtime-factory tests exercise wiring, persistence and accounting,
   // not editorial scoring. Production release explicitly enables the gate;
   // quality-specific tests opt in below with enforceEditorialScore: true.
-  return createRustyWorkerRuntime(env, { enforceEditorialScore: false, firstPassOnly: false, ...options });
+  return createRustyWorkerRuntime(env, {
+    enforceEditorialScore: false,
+    firstPassOnly: false,
+    ...options,
+    d1UsageMeter: options.d1UsageMeter ?? createD1UsageMeter({
+      maxRowsRead: 10_000_000,
+      maxRowsWritten: 100_000
+    })
+  });
 }
 
 function createD1() {
