@@ -1,3 +1,9 @@
+## 2026-12-31T21:50:00Z UTC — AI ledger RPC surface identified as next offline seam
+
+- The SQLite state machine already implements the exact writer adapter methods: `seedAiAllowance`, `reserveUsage`, `settleUsage`, `getAiQuotaLock`, `saveAiQuotaLock` and bounded `listRecentPublicComments`. The enclosing `RustyActivityControl` Durable Object class currently exposes only public-action methods, so none of the AI ledger methods are callable through a Durable Object stub yet.
+- Decision: expose these existing methods as narrow class RPC delegates only; do not add HTTP routes, create a binding, change the permanently rejecting production budget verifier, or seed/enable a production allowance. Add wrapper-surface tests using offline SQLite state. This is an interface-completeness step, not production integration or proof of available account-wide headroom.
+- Current PR head `831a6c8bdd3cca0f59f975c1c9ea2dd5489d922b`: first-pass writing and offline verification passed; full Source CI and fast feedback are running, CPU profile queued. No live resources/actions touched.
+
 ## 2026-12-31T21:46:00Z UTC — critic eligibility correction after council-path review
 
 - Follow-up review corrected the 21:43 finding: the three-stage improvement council uses recommendation-kind calls, while the independent critic is eligible only for `scheduled-post` and `initial-discussion-comment`. Therefore council stages do not invoke the critic, and the shared critic ID was not blocking the skeptic stage. The 21:43 explanation overstated that impact.
