@@ -3742,3 +3742,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Updated the two failing `tests/unit/heartbeat-engine.test.js` fixtures to return an exact, non-empty source-post result from `platform.readSourcePost` before their mocked submit call.
 - The independent work-unit test still asserts that submission does not perform API readback and that the separate readback call happens once. The legacy submission test still asserts prepare → begin → transport → receipt ordering. Only the test platform contract changed; the production fail-closed source check remains intact.
 - The next exact-head CPU-profile and Source CI runs must confirm these fixtures pass. No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T20:49:59Z UTC — carry verified source-post evidence across Workflow submission
+
+- Exact-head offline tests show the ordinary-comment source check is now present at two boundaries: `runHeartbeat` checks before intent/reservation, and `submitPublicActionWorkUnit` checks again before transport. The Workflow coordinator calls the latter after the former, so a fresh ordinary comment can spend two source GETs. The unit failures also show older direct-submission fixtures now need an explicit source-read stub.
+- Decision: preserve the required pre-intent GET, return its compact exact-ID proof (`postId`, positive `contentLength`, checked time) with the prepared action, carry it through the durable Workflow preparation result, and let the submission unit skip its second GET only when that proof exactly matches the intent source ID. If a workflow resumes from a D1 prepared marker without the proof, the submission unit must perform its own GET before POST. Direct legacy callers without proof also continue to perform their own GET.
+- Update unit fixtures to use the platform `readSourcePost` adapter and assert the single pre-intent read, mismatch/missing-content hold, budget deferral, and direct legacy source-read behaviour. Do not remove source verification, bypass readback, or alter public action limits. No production or live Rusty resources/actions were touched.
