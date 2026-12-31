@@ -683,6 +683,18 @@ export class RustyActivityControlStateMachine {
       if (!action || action.claim_token !== claimToken) throw new Error('action-claim-mismatch');
       if (action.status === 'verified') return { status: 'verified', actionId, idempotent: true };
       if (action.status === 'quarantined' && action.slot_released === 1) {
+        const intent = this.getPublicActionIntent(actionId);
+        const releaseMarker = this.getPublicOutcome(actionId);
+        if (action.kind !== 'thread' || !intent ||
+            releaseMarker?.actionId !== actionId ||
+            releaseMarker?.idempotencyKey !== intent.idempotencyKey ||
+            releaseMarker?.kind !== 'thread-participation' ||
+            releaseMarker?.communityReservationReleased !== true ||
+            releaseMarker?.resolution?.state !== 'not-visible' ||
+            releaseMarker?.resolution?.retryable !== false ||
+            !['not-sent', 'rejected'].includes(releaseMarker?.transportOutcome)) {
+          throw new Error('community-reservation-release-marker-missing-or-mismatched');
+        }
         return { status: 'quarantined', actionId, idempotent: true, slotReleased: true };
       }
       if (!['started', 'quarantined'].includes(action.status)) throw new Error('action-not-started');
@@ -730,19 +742,32 @@ export class RustyActivityControlStateMachine {
         exactIdentity;
       const transportOutcome = ['not-sent', 'rejected', 'accepted', 'timeout', 'unknown-before-recovery', 'disabled']
         .includes(proof?.transportOutcome) ? proof.transportOutcome : null;
+      const threadIntent = threadReservation ? this.getPublicActionIntent(actionId) : null;
+      const outcomeHistory = threadReservation ? this.getPublicOutcomeHistory(actionId) : [];
+      const matchingTransportOutcomes = outcomeHistory.filter(entry =>
+        entry?.actionId === actionId &&
+        entry?.idempotencyKey === threadIntent?.idempotencyKey &&
+        entry?.kind === 'thread-participation' &&
+        typeof entry?.transportOutcome === 'string');
+      const originalTransportOutcome = matchingTransportOutcomes[0]?.transportOutcome ?? null;
+      const transportHistoryConsistent = matchingTransportOutcomes.length > 0 &&
+        matchingTransportOutcomes.every(entry => entry.transportOutcome === originalTransportOutcome);
       const notVisibleConfirmed = threadReservation !== null &&
+        transportHistoryConsistent &&
+        originalTransportOutcome === transportOutcome &&
         proof?.visible === false &&
         proof?.authoritative === true &&
-        ['not-sent', 'rejected'].includes(transportOutcome) &&
+        ['not-sent', 'rejected'].includes(originalTransportOutcome) &&
         exactIdentity;
       // A later GET-only reconciliation may release a quarantined reservation,
-      // but it must preserve the original transport result. It cannot rewrite
-      // accepted/timeout/unknown into a pre-POST rejection.
-      const originalTransportAllowsRelease = action.status === 'started'
-        ? ['not-sent', 'rejected'].includes(transportOutcome)
-        : previousProof?.visible !== true &&
-          previousProof?.transportOutcome === transportOutcome &&
-          ['not-sent', 'rejected'].includes(previousProof?.transportOutcome);
+      // but it must preserve the first durable transport result. It cannot
+      // rewrite accepted/timeout/unknown into a pre-POST rejection.
+      const originalTransportAllowsRelease = transportHistoryConsistent &&
+        originalTransportOutcome === transportOutcome &&
+        ['not-sent', 'rejected'].includes(originalTransportOutcome) &&
+        (action.status === 'started' ||
+          (previousProof?.visible !== true &&
+           previousProof?.transportOutcome === originalTransportOutcome));
       const slotReleased = notVisibleConfirmed && originalTransportAllowsRelease;
       if (action.status === 'quarantined' && !slotReleased) {
         return { status: 'quarantined', actionId, idempotent: true };
@@ -753,7 +778,7 @@ export class RustyActivityControlStateMachine {
         verificationSource: ['rendered-public-profile', 'rendered-public-post-page'].includes(proof?.verificationSource) ? proof.verificationSource : null,
         visible: proof?.visible === true,
         authoritative: proof?.authoritative === true,
-        transportOutcome,
+        transportOutcome: threadReservation ? originalTransportOutcome : transportOutcome,
         verifiedBadge: proof?.verifiedBadge === true,
         profile: ['a', 'b'].includes(proof?.profile) ? proof.profile : null,
         kind: ACTION_KINDS.has(proof?.kind) ? proof.kind : null,
@@ -768,6 +793,16 @@ export class RustyActivityControlStateMachine {
         inspirationIds: confirmed && Array.isArray(proof?.inspirationIds)
           ? proof.inspirationIds.filter(value => typeof value === 'string').slice(0, 6) : []
       };
+      if (slotReleased) {
+        this._appendPublicOutcomeInTransaction(actionId, {
+          actionId,
+          idempotencyKey: threadIntent.idempotencyKey,
+          kind: 'thread-participation',
+          transportOutcome: originalTransportOutcome,
+          resolution: { state: 'not-visible', retryable: false },
+          communityReservationReleased: true
+        }, now);
+      }
       this.sql.exec(
         "UPDATE rusty_activity_actions SET status=?, outcome_ref=?, verified_badge=?, readback_json=?, slot_released=? WHERE action_id=? AND status=? AND claim_token=?",
         status, safeOutcomeRef, proof?.verifiedBadge === true ? 1 : 0,
@@ -2129,6 +2164,35 @@ export class RustyActivityControlStateMachine {
     return record?.intent ? structuredClone(record.intent) : null;
   }
 
+  _appendPublicOutcomeInTransaction(id, body, recordedAt) {
+    if (!this._getNotificationState('action_intent', id)) {
+      throw new Error('public action intent not found');
+    }
+    if ((body.actionId !== undefined && body.actionId !== id) ||
+        JSON.stringify(body).length > 32_768 || containsSensitiveField(body)) {
+      throw new Error('invalid-public-action-outcome');
+    }
+    const current = this._getNotificationState('action_outcome', id);
+    const history = Array.isArray(current?._history) ? current._history : [];
+    const comparable = entry => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+      const { recordedAt: _at, sequence: _seq, ...value } = entry;
+      return value;
+    };
+    const replay = history.find(entry => sameJsonValue(comparable(entry), body));
+    if (replay) return structuredClone(replay);
+    if (history.length >= 1000) throw new Error('public-action-outcome-history-overflow');
+    const at = new Date(isoTime(recordedAt, 'public-action-outcome-recorded-at')).toISOString();
+    const entry = { ...structuredClone(body), recordedAt: at, sequence: history.length + 1 };
+    const stored = { ...entry, _history: [...history, entry] };
+    this._putNotificationState('action_outcome', id, stored, {
+      state: typeof entry.resolution?.state === 'string' ? entry.resolution.state : 'recorded',
+      createdAt: current?.recordedAt ?? at,
+      updatedAt: at
+    });
+    return structuredClone(entry);
+  }
+
   recordPublicOutcome(actionId, outcome) {
     this._assertNotificationStateDay();
     const id = requiredString(actionId, 'public-action-outcome-action-id', 200);
@@ -2136,34 +2200,13 @@ export class RustyActivityControlStateMachine {
       throw new Error('invalid-public-action-outcome');
     }
     const { recordedAt: _recordedAt, sequence: _sequence, _history: _history, ...body } = outcome;
-    if ((body.actionId !== undefined && body.actionId !== id) ||
-        JSON.stringify(body).length > 32_768 || containsSensitiveField(body)) {
-      throw new Error('invalid-public-action-outcome');
-    }
     return this.storage.transactionSync(() => {
-      if (!this._getNotificationState('action_intent', id)) {
-        throw new Error('public action intent not found');
+      const action = one(this.sql,
+        'SELECT slot_released FROM rusty_activity_actions WHERE action_id=?', id);
+      if (action?.slot_released === 1) {
+        throw new Error('public-action-outcome-terminal-after-community-release');
       }
-      const current = this._getNotificationState('action_outcome', id);
-      const history = Array.isArray(current?._history) ? current._history : [];
-      const comparable = entry => {
-        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
-        const { recordedAt: _at, sequence: _seq, ...value } = entry;
-        return value;
-      };
-      const replay = history.find(entry =>
-        sameJsonValue(comparable(entry), body));
-      if (replay) return structuredClone(replay);
-      if (history.length >= 1000) throw new Error('public-action-outcome-history-overflow');
-      const at = new Date().toISOString();
-      const entry = { ...structuredClone(body), recordedAt: at, sequence: history.length + 1 };
-      const stored = { ...entry, _history: [...history, entry] };
-      this._putNotificationState('action_outcome', id, stored, {
-        state: typeof entry.resolution?.state === 'string' ? entry.resolution.state : 'recorded',
-        createdAt: current?.recordedAt ?? at,
-        updatedAt: at
-      });
-      return structuredClone(entry);
+      return this._appendPublicOutcomeInTransaction(id, body, new Date().toISOString());
     });
   }
 
