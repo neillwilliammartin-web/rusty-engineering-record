@@ -14,6 +14,7 @@ import {
   validateD1AccountUsageSnapshot
 } from '../../src/persistence/d1-daily-governor.js';
 import { createD1QueryCatalogue, createD1UsageMeter, createMeteredD1Database } from '../../src/persistence/d1-usage-meter.js';
+import { getD1QueryCostBound } from '../../src/persistence/d1-query-cost-policy.js';
 
 
 test('D1 daily governor catalogue admits only bounded record keys and matching state payloads', () => {
@@ -709,4 +710,39 @@ test('metered Workflow governor wrapper requires exact daily-governor SQL admiss
   await metered.prepare(sql).bind('d1_account_usage_snapshot', 'latest').all();
   assert.equal(providerPrepareCalls, 1,
     'the exact fixed governor query should prepare once after admission');
+});
+
+test('D1 step ceilings cover the declared worst-case query costs and preserve finalization', () => {
+  const dueJobs = getD1QueryCostBound('heartbeat-due-jobs-fresh-read');
+  const openJobs = getD1QueryCostBound('heartbeat-open-jobs-read');
+  const staleOwners = getD1QueryCostBound('heartbeat-stale-action-intent-owners-read');
+  const communityReconciliation = getD1QueryCostBound('community-reconciliation-update');
+  const finalizationCleanup = getD1QueryCostBound('research-finalization-source-cleanup');
+
+  assert.ok(dueJobs.rowsRead <= D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead);
+  assert.ok(openJobs.rowsRead <= D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead);
+  assert.ok(staleOwners.rowsRead <= D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead);
+  assert.ok(communityReconciliation.rowsWritten <= D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsWritten);
+  assert.ok(finalizationCleanup.rowsWritten + 3 <= D1_DAILY_GOVERNOR_LIMITS.finalizationStepRowsWritten);
+  assert.equal(
+    D1_DAILY_GOVERNOR_LIMITS.finalizationStepRowsWritten +
+      D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve,
+    D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten
+  );
+  assert.equal(
+    D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsWritten +
+      D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten,
+    D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsWritten
+  );
+  assert.equal(
+    D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsWritten,
+    D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat
+  );
+  assert.ok(
+    D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead +
+      D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead +
+      D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsRead +
+      D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve <=
+      D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsRead
+  );
 });

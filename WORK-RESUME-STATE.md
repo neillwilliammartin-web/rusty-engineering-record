@@ -1,3 +1,12 @@
+## 2026-12-31T02:02:20.486Z UTC — D1 per-step ceilings aligned with admitted query maxima
+
+- Exact query-cost catalogue review found previous Workflow ceilings below admitted worst-case operations: initialization 30,000/500 versus 30,006-row due/open query bounds and a 2,000-write community reconciliation bound; finalization 145 writes versus a 2,000-write source cleanup plus three one-row finalization writes.
+- Adjusted initialization to 150,000 rows read / 2,000 written, finalization to 9,900 read / 2,003 written, and finalization-plus-settlement reserve to 2,008 writes. Whole-heartbeat write ceiling is 4,008, exactly 2,000 initialization + 2,003 finalization + 5 settlement. Whole-heartbeat read ceiling remains 200,000.
+- Work-unit remains 15,000 reads / 250 writes; settlement remains 100 reads / 5 writes. Daily working ceilings remain 3.75m reads / 75k writes, preserving the 25% provider reserve. The governor still checks total heartbeat and account-wide reservations, so a step cannot spend beyond the reserved daily headroom.
+- Added a regression proving declared due/open/stale read maxima fit initialization, community reconciliation fits initialization writes, finalization cleanup plus its three companion writes fit finalization, and the per-heartbeat write reserves add up exactly.
+- Candidate-only policy alignment. No live D1 query, migration, Worker deployment, Workflow dispatch or public Moltbook action occurred.
+- Exact-head source CI, fast PR feedback, offline CPU profile, writing/verification regressions and Cron watchdog must pass after this commit.
+
 ## 2026-12-31T01:41:57.533Z UTC — official D1 contract cross-check and exact-head CI complete
 
 - Official Cloudflare docs confirm account-wide D1 database Insights totals every batch including imports/exports and successful/failed batches, shares billing/GraphQL data, and is available “a few minutes” after a batch. No maximum delay or completeness watermark is documented. Top-query Insights is sampled and excludes imports/exports. GraphQL analytics omit requests failing before SQL begins. Keep current account-wide windows estimated and preserve the reserve.
