@@ -390,6 +390,10 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
       notificationReplyStatus: outcome.notificationReplyStatus ?? null,
       notificationReplyAcknowledgementStatus: outcome.notificationReplyAcknowledgementStatus ?? null,
       notificationPageCursorStatus: outcome.notificationPageCursorStatus ?? null,
+      postQueueStatus: outcome.postQueueStatus ?? null,
+      postQueuePostsProcessed: outcome.postQueuePostsProcessed ?? null,
+      notificationLaneDeferredReason: outcome.notificationLaneDeferredReason ?? null,
+      notificationDeferredWorkUnits: outcome.notificationDeferredWorkUnits ?? [],
       notificationSyncSummary: outcome.notificationSync ?? null,
       postScheduling: outcome.postScheduling ?? null
     });
@@ -443,6 +447,10 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
         notificationStatus: slot.notificationStatus,
         notificationReplyStatus: slot.notificationReplyStatus,
         notificationPageCursorStatus: slot.notificationPageCursorStatus,
+        postQueueStatus: slot.postQueueStatus,
+        postQueuePostsProcessed: slot.postQueuePostsProcessed,
+        notificationLaneDeferredReason: slot.notificationLaneDeferredReason,
+        notificationDeferredWorkUnits: slot.notificationDeferredWorkUnits,
         notificationSyncSummary: slot.notificationSyncSummary ? {
           postsAvailableInPage: slot.notificationSyncSummary.postsAvailableInPage,
           postsSelected: slot.notificationSyncSummary.postsSelected,
