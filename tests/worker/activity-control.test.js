@@ -92,7 +92,7 @@ test('conflicting day or seed fingerprint cannot overwrite an existing ledger', 
   const { control } = machine();
   seed(control, [manifest('one')]);
   assert.throws(() => control.seedDay({
-    dayUtc, fingerprint: 'c'.repeat(64), seededAt, manifests: [], budgetGrant: grant
+    dayUtc, fingerprint: 'c'.repeat(64), seededAt, manifests: [], lastPublicActionAt: null, budgetGrant: grant
   }), /conflicting-or-previous-day-seed/u);
 });
 
@@ -126,7 +126,7 @@ test('five-post cap is shared across profiles and a started post reserves its sl
     });
   }
   assert.throws(() => control.claimAction({
-    actionId: 'post-5', profile: 'b', heartbeatId: 'heartbeat-last',
+    actionId: 'post-5', profile: 'a', heartbeatId: 'heartbeat-last',
     now: '2026-12-31T14:31:00.000Z'
   }), /daily-post-cap-reached/u);
 });
@@ -141,7 +141,7 @@ test('three comment/reply starts per heartbeat are enforced across profiles', ()
     });
   }
   assert.throws(() => control.claimAction({
-    actionId: 'c-3', profile: 'b', heartbeatId: 'same-heartbeat',
+    actionId: 'c-3', profile: 'a', heartbeatId: 'same-heartbeat',
     now: '2026-12-31T14:31:00.000Z'
   }), /heartbeat-comment-reply-cap-reached/u);
 });
