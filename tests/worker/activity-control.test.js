@@ -121,7 +121,7 @@ function seed(control, manifests, options = {}) {
 
 function saveCommunityReservationOwner(control, {
   jobId, idempotencyKey, actionType = 'thread-participation', now = '2026-12-31T14:30:00.000Z',
-  intentSourceId
+  intentSourceId, workProfile = 'a'
 }) {
   const reservationKey = `${idempotencyKey}:community:${now.slice(0, 10)}:first-attempt`;
   const sourceId = 'source-' + jobId;
@@ -133,9 +133,22 @@ function saveCommunityReservationOwner(control, {
   });
   control.savePublicActionIntent({
     id: jobId, idempotencyKey, kind: actionType,
-    sourceId: intentSourceId ?? sourceId, payload: {}, createdAt: now, state: 'intent-saved'
+    sourceId: intentSourceId ?? sourceId, payload: {}, createdAt: now, state: 'intent-saved',
+    workProfile
   }, jobId, 1);
-  return { jobId, reservationKey, actionType, now };
+  return { jobId, reservationKey, actionType, now, sourceId };
+}
+
+function prepareReservedThreadAction(control, owner, {
+  profile = 'a', expiresAt = '2026-12-31T23:59:00.000Z'
+} = {}) {
+  const action = manifest(owner.jobId, {
+    profile, kind: 'thread', expiresAt,
+    payload: { communityReservationKey: owner.reservationKey, text: 'A useful addition to the discussion.' }
+  });
+  action.targetId = owner.sourceId;
+  control.prepareAction({ manifest: action, now: owner.now });
+  return action;
 }
 
 function reserveOwnedCommunityAction(control, options) {
@@ -874,6 +887,95 @@ test('manifest seed rejects sensitive keys and permits original posts without a 
   assert.equal(seed(control, [manifest('post-without-target', { kind: 'post' })]).status, 'seeded');
   const threadControl = machine().control;
   assert.throws(() => seed(threadControl, [manifest('thread-without-reservation', { kind: 'thread' })]), /thread-community-reservation-port-required/u);
+});
+
+test('thread action claim atomically consumes its exact pending community reservation', () => {
+  const { control } = machine();
+  seed(control, []);
+  const owner = saveCommunityReservationOwner(control, {
+    jobId: 'thread-claim-job', idempotencyKey: 'thread-claim-key', workProfile: 'b'
+  });
+  const action = prepareReservedThreadAction(control, owner, { profile: 'b' });
+
+  assert.throws(() => claim(
+    control, action.actionId, 'b', 'heartbeat-thread-claim', owner.now
+  ), /thread-community-reservation-owner-or-state-mismatch/u,
+  'a prepared thread manifest cannot be claimed before its reservation exists');
+
+  const reserved = control.reserveCommunityAction({
+    idempotencyKey: owner.reservationKey, actionType: owner.actionType,
+    jobId: owner.jobId, now: owner.now
+  });
+  assert.equal(reserved.ok, true);
+  assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 1);
+
+  const claimed = claim(control, action.actionId, 'b', 'heartbeat-thread-claim', owner.now);
+  assert.equal(claimed.status, 'started');
+  assert.equal(claimed.kind, 'thread');
+  assert.equal(control.getCommunityActionReservation(owner.reservationKey).status, 'pending');
+  assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 1,
+    'the started action replaces its pending reservation without changing the shared total');
+
+  assert.deepEqual(control.recordActionResult({
+    actionId: action.actionId, claimToken: claimed.claimToken,
+    proof: validProof(action), now: '2026-12-31T14:30:02.000Z'
+  }), { status: 'verified', actionId: action.actionId, idempotent: false });
+  assert.equal(control.getCommunityActionReservation(owner.reservationKey).status, 'settled');
+  assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 1);
+  assert.deepEqual(control.recordActionResult({
+    actionId: action.actionId, claimToken: claimed.claimToken,
+    proof: validProof(action), now: '2026-12-31T14:30:03.000Z'
+  }), { status: 'verified', actionId: action.actionId, idempotent: true });
+});
+
+test('thread action claim preserves the 50/day cap at the final reserved slot', () => {
+  const { control } = machine();
+  const ordinary = manifest('last-ordinary-comment');
+  seed(control, [ordinary], { dailyCounts: { commentReplyCommitted: 49 } });
+  const owner = saveCommunityReservationOwner(control, {
+    jobId: 'thread-final-slot', idempotencyKey: 'thread-final-slot-key',
+    now: '2026-12-31T23:45:00.000Z'
+  });
+  const reserved = control.reserveCommunityAction({
+    idempotencyKey: owner.reservationKey, actionType: owner.actionType,
+    jobId: owner.jobId, now: owner.now
+  });
+  assert.equal(reserved.ok, true);
+  assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 50);
+  const action = prepareReservedThreadAction(control, owner);
+  const claimed = claim(control, action.actionId, 'a', 'heartbeat-final-thread-slot', owner.now);
+  assert.equal(claimed.status, 'started');
+  assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 50);
+  assert.throws(() => claim(
+    control, ordinary.actionId, 'a', 'heartbeat-after-final-thread-slot',
+    '2026-12-31T23:45:21.000Z'
+  ), /daily-comment-reply-cap-reached/u);
+});
+
+test('unverified thread result quarantines the action and keeps its reservation charged', () => {
+  const { control } = machine();
+  seed(control, []);
+  const owner = saveCommunityReservationOwner(control, {
+    jobId: 'uncertain-thread-job', idempotencyKey: 'uncertain-thread-key'
+  });
+  const reserved = control.reserveCommunityAction({
+    idempotencyKey: owner.reservationKey, actionType: owner.actionType,
+    jobId: owner.jobId, now: owner.now
+  });
+  assert.equal(reserved.ok, true);
+  const action = prepareReservedThreadAction(control, owner);
+  const claimed = claim(control, action.actionId, 'a', 'heartbeat-uncertain-thread', owner.now);
+  assert.equal(claimed.status, 'started');
+  assert.deepEqual(control.recordActionResult({
+    actionId: action.actionId, claimToken: claimed.claimToken,
+    proof: validProof(action, { verifiedBadge: false }), now: '2026-12-31T14:30:02.000Z'
+  }), { status: 'quarantined', actionId: action.actionId, idempotent: false });
+  assert.equal(control.getCommunityActionReservation(owner.reservationKey).status, 'uncertain');
+  assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 1);
+  assert.throws(() => claim(
+    control, action.actionId, 'a', 'heartbeat-thread-no-resend',
+    '2026-12-31T14:30:21.000Z'
+  ), /action-not-prepared/u);
 });
 
 test('shared comment/reply/thread cap includes the D1 committed count and cannot reset at cutover', () => {
