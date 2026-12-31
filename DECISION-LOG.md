@@ -1,3 +1,12 @@
+## 2026-12-31T22:31:01.719Z UTC — add replay-safe SQLite public-action intent/outcome writers
+
+- **Source contract re-read:** `src/persistence/d1-heartbeat-repository.js` defines `savePublicActionIntent(intent, jobId, attemptNumber)` and `recordPublicOutcome(actionId, outcome)`. An intent must reference an existing job, have a positive attempt number, preserve job/profile identity, use a stable idempotency key, and advance attempts only after the prior outcome is explicitly `not-visible` and retryable. Existing intent ID or idempotency-key reuse is accepted only for an exact matching record; conflicting reuse is held. Outcome records append ordered history to the intent ID and are readable as the latest outcome without exposing internal history.
+- **Decision:** add equivalent offline SQLite writer methods on the isolated activity-control state machine and expose them through the DO wrapper. Use one synchronous transaction per write, require an existing parent job, enforce attempt/profile progression and idempotency, and append outcome history without interpreting accepted/ambiguous/visible states as proof of rendered public success. The existing strict green rendered-profile verification remains the only visibility authority.
+- **Tests required:** exercise the public wrapper (not private SQL seeding) for exact intent replay, conflicting ID/key, increasing attempts, prior-outcome retryability, outcome history/replay, missing parent, and latest-state reconciliation.
+- **Safety:** offline-only source work. No D1, Cloudflare, Moltbook, Workers AI, public action, production binding, namespace, merge or deployment operation.
+
+---
+
 ## 2026-12-31T22:40:18.000Z UTC — correct notification acknowledgement regression expectation
 
 - Exact-head fast feedback failed one of 2,987 tests. The test expected a missing-job error when attempting to acknowledge an already-acknowledged notification with a different reply ID. The D1 repository checks the existing acknowledgement first and correctly returns `notification already acknowledged by a different reply`; the SQLite implementation matches that behaviour.
