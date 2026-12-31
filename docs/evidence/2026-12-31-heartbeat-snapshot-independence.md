@@ -497,3 +497,33 @@ The later audit-only commit does not change source or tests. The candidate remai
 **Remaining activity-reserve blocker:** The prepared-action query trace now records a provisional maximum of 3,040 reads / 48 writes for a comment/reply and 3,038 reads / 55 writes for a post, including optional verified-writing-example retry and before up to four extra ambiguous-CAS verification reads. This excludes the pending-action queue retrieval, activity-pool claim/poison, lease acquisition/completion, report/finalization, thread/community action path and external request/AI reserves. These figures are not yet an approved end-to-end pool. No activity pool is allocated and no stale-snapshot public action is authorised.
 
 The PR description was updated to reflect the implemented report pool, the passing source checks and the remaining activity-reserve blocker. No source or production resource changed in that metadata update.
+
+
+## 2026-12-31T13:44:35.262Z UTC — provisional prepared-action cost ledger (not an allocation)
+
+This ledger is for a future stale-gap lane that consumes only an exact already-prepared action (saved job, intent, submission marker and usage reservation). It excludes the ordinary heartbeat's initial discovery/drafting work, which must remain inside a separately funded fresh-snapshot heartbeat. Every amount below is based on explicit query-catalogue maxima, not observed averages.
+
+**Ordinary comment / notification reply, normal prepared-marker success path:**
+- Submission: 21 reads / 5 writes, including the two 1-read lease checks, exact job/intent/marker reads, repeated preparation-marker validation, 4-read/2-write submission-start CAS and 1-read/3-write receipt transition.
+- GET-only readback and durable outcome: up to 20 reads / 43 writes when the optional verified-writing example is saved, including outcome history/insert, usage settlement, job transition and submission-marker closure.
+- Heartbeat completion: 2 reads / 1 write (singleton read plus the bounded lease-completion update).
+- Normal path total: up to **43 reads / 49 writes**. The explicit CAS-loss/receipt/marker reconciliation branches can add several reads; the example saver may make one transient retry. A conservative planning ceiling of **100 reads / 100 writes per prepared comment/reply** therefore leaves room above the normal path, but is not yet approved as a formal code bound.
+
+**Original post, normal prepared-marker success path:**
+- Submission includes the full authoritative post-attempt count refresh: singleton read plus up to 1,000 ledger rows, in addition to marker/job/intent checks and submission receipt writes.
+- Readback may update both the job and its post-slot row; a verified writing example may retry once.
+- Normal path totals approximately **1,042 reads / 56 writes** before race/poison overhead. A provisional planning ceiling of **1,500 reads / 100 writes per post** leaves headroom; the five-post/day count check remains mandatory.
+
+**Illustrative aggregate only:**
+- 50 comments/replies × 100 reads / 100 writes = 5,000 reads / 5,000 writes.
+- 5 original posts × 1,500 reads / 100 writes = 7,500 reads / 500 writes.
+- 55 per-action claim plus poison envelopes at 24 reads / 6 writes = 1,320 reads / 330 writes.
+- 48 public-only lease acquire/complete cycles at 4 reads / 2 writes = 192 reads / 96 writes.
+- Separate status-report pool = 1,200 reads / 528 writes.
+- Combined illustrative total = **15,212 reads / 6,454 writes**. A simple 2× headroom factor would be 30,424 reads / 12,908 writes; rounding that to 35,000 reads / 15,000 writes is a candidate envelope for engineering review only, not a funded reservation or permission to run.
+
+**Why this is not ready to allocate:** the stale-only Workflow still has no public-only lease or exact-action queue claim; the queue population/preparation cost and any extra AI/subrequest allowance have not been bounded; thread participation still uses its separate community executor and cannot safely be treated as an already-prepared split action; and every possible failure/replay branch still needs a strict path test and aggregate proof. The 50-comment cap includes thread participation, so a lane excluding that kind cannot yet claim to cover every eligible comment. The candidate envelope must be revised if any source path exceeds these planning ceilings.
+
+**Budget fit if later proven:** the 35,000 / 15,000 candidate activity envelope plus the separate 1,200 / 528 report pool would be charged against the 75% working ceiling, never the 25% provider reserve. It would be funded only from a fresh, provider-verified account-wide snapshot after preserving outside-DB usage, poller reserves and all pending heartbeat reservations. If the remaining headroom cannot cover the entire protected amount, allocate nothing and keep status-only holds. Do not replenish from stale or estimated snapshots.
+
+**Decision:** Keep the ledger as a planning hypothesis only. Do not add the pool to governor state, do not admit stale-gap public actions, and do not change production until the missing queue/lease, thread-participation, AI/subrequest and replay bounds are resolved and tested.
