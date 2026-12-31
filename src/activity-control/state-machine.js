@@ -751,7 +751,7 @@ export class RustyActivityControlStateMachine {
   setNotificationPageCursor(cursor, options = {}) {
     this._assertNotificationStateDay();
     if (cursor !== null && (typeof cursor !== 'string' || !cursor.trim() ||
-        cursor.length > 512 || /[\\u0000-\\u001f]/u.test(cursor))) {
+        cursor.length > 512 || /[\u0000-\u001f]/u.test(cursor))) {
       throw new Error('invalid-notification-page-cursor');
     }
     if (!options || typeof options !== 'object' || Array.isArray(options)) {
@@ -760,7 +760,7 @@ export class RustyActivityControlStateMachine {
     if (Object.hasOwn(options, 'expectedCursor') &&
         options.expectedCursor !== null &&
         (typeof options.expectedCursor !== 'string' || !options.expectedCursor.trim() ||
-         options.expectedCursor.length > 512 || /[\\u0000-\\u001f]/u.test(options.expectedCursor))) {
+         options.expectedCursor.length > 512 || /[\u0000-\u001f]/u.test(options.expectedCursor))) {
       throw new Error('invalid-notification-page-expected-cursor');
     }
     return this.storage.transactionSync(() => {
@@ -780,16 +780,16 @@ export class RustyActivityControlStateMachine {
   setNotificationScanCursor(postId, { pageCursor = null, pagePostIds = [] } = {}) {
     this._assertNotificationStateDay();
     if (postId !== null && (typeof postId !== 'string' || !postId.trim() ||
-        postId.length > 160 || /[\\u0000-\\u001f]/u.test(postId))) {
+        postId.length > 160 || /[\u0000-\u001f]/u.test(postId))) {
       throw new Error('invalid-notification-scan-post-id');
     }
     if (pageCursor !== null && (typeof pageCursor !== 'string' || pageCursor.length > 512 ||
-        /[\\u0000-\\u001f]/u.test(pageCursor))) {
+        /[\u0000-\u001f]/u.test(pageCursor))) {
       throw new Error('invalid-notification-scan-page-cursor');
     }
     if (!Array.isArray(pagePostIds) || pagePostIds.length > 100 ||
         pagePostIds.some(id => typeof id !== 'string' || !id.trim() || id.length > 160 ||
-          /[\\u0000-\\u001f]/u.test(id))) {
+          /[\u0000-\u001f]/u.test(id))) {
       throw new Error('invalid-notification-scan-page-post-ids');
     }
     const normalizedIds = [...new Set(pagePostIds.map(id => id.trim()))];
@@ -811,23 +811,27 @@ export class RustyActivityControlStateMachine {
     });
   }
 
-  setNotificationContinuationCheckpoint({ pageCursor, scanCursor, expectedPageCursor } = {}) {
+  setNotificationContinuationCheckpoint(input = {}) {
     this._assertNotificationStateDay();
+    const { pageCursor, scanCursor, expectedPageCursor } = input;
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      throw new Error('invalid-notification-continuation-checkpoint');
+    }
     for (const [field, value] of [['page cursor', pageCursor], ['scan cursor', scanCursor]]) {
       if (value !== null && (typeof value !== 'string' || !value.trim() ||
-          value.length > 512 || /[\\u0000-\\u001f]/u.test(value))) {
+          value.length > 512 || /[\u0000-\u001f]/u.test(value))) {
         throw new Error('invalid-notification-' + field.replace(/ /gu, '-') );
       }
     }
-    if (arguments[0] && Object.hasOwn(arguments[0], 'expectedPageCursor') &&
+    if (Object.hasOwn(input, 'expectedPageCursor') &&
         expectedPageCursor !== null && (typeof expectedPageCursor !== 'string' ||
           !expectedPageCursor.trim() || expectedPageCursor.length > 512 ||
-          /[\\u0000-\\u001f]/u.test(expectedPageCursor))) {
+          /[\u0000-\u001f]/u.test(expectedPageCursor))) {
       throw new Error('invalid-notification-expected-page-cursor');
     }
     return this.storage.transactionSync(() => {
       const current = this._getNotificationState('notification_page_cursor', 'singleton');
-      if (arguments[0] && Object.hasOwn(arguments[0], 'expectedPageCursor') &&
+      if (Object.hasOwn(input, 'expectedPageCursor') &&
           (current?.cursor ?? null) !== expectedPageCursor) return false;
       const timestamp = new Date().toISOString();
       this._putNotificationState('notification_page_cursor', 'singleton', {
@@ -890,7 +894,7 @@ export class RustyActivityControlStateMachine {
       const normalizeIds = (raw, maximum, maximumLength) => {
         if (!Array.isArray(raw) || raw.length > maximum ||
             raw.some(value => typeof value !== 'string' || !value.trim() ||
-              value.length > maximumLength || /[\\u0000-\\u001f]/u.test(value))) {
+              value.length > maximumLength || /[\u0000-\u001f]/u.test(value))) {
           throw new Error('invalid-notification-comment-page-id-list');
         }
         return [...new Set(raw.map(value => value.trim()))].slice(-maximum);
@@ -899,7 +903,7 @@ export class RustyActivityControlStateMachine {
       const nextCursor = choose('nextCursor', null);
       for (const value of [cursor, nextCursor]) {
         if (value !== null && (typeof value !== 'string' || !value.trim() ||
-            value.length > 512 || /[\\u0000-\\u001f]/u.test(value))) {
+            value.length > 512 || /[\u0000-\u001f]/u.test(value))) {
           throw new Error('invalid-notification-comment-page-cursor');
         }
       }
