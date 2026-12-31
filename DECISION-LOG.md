@@ -1,3 +1,12 @@
+## 2026-12-31T23:54:30Z UTC — pre-fix audit: GET-only release recovery returns idempotent too early
+
+- Re-read the exact current release state machine, recovery test, and failed fast-feedback output at PR head 07ad8d567fe5994329ae25e3dd444b001fc2063e (source blob ec8a16652220638834ba56dd5ae49919625adee0, test blob bf20f32aafa0750acd292af6ba190589537b9989).
+- The first three offline failures are fixed: 3,028/3,029 tests passed in the fast lane. The remaining failure is the positive GET-only release recovery case: after the first unavailable readback quarantines the action and marks its reservation uncertain, a later exact not-visible proof returns `idempotent:true` without releasing the slot.
+- Inspect the current `recordActionResult` branch order and ensure a quarantined action with `slot_released=0` is allowed to evaluate only the strict release predicate; it must not upgrade to verified, reopen, or resend. If the persisted original transport is not-sent/rejected and the later authoritative proof matches exact identity, release the reservation atomically and return `slotReleased:true`. All other quarantined cases remain idempotent and charged.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, DO namespace/binding, production resource or deployment.
+
+---
+
 ## 2027-01-01T01:20:00Z UTC — correct the three remaining lifecycle test fixtures
 
 - Re-read the exact fast-feedback failure traces on head 028d7d57d9ba1114ed76026913b4be68a98811f5, the current `recordActionResult`, settled reservation reuse, owner-job persistence and paced heartbeat limits.
