@@ -1,3 +1,13 @@
+## 2026-12-31T22:43:54.079Z UTC — exact-head CI exposed three SQLite control-plane regressions
+
+- Retrieved the completed fast-feedback job log for exact candidate `befb2e88c036342189b2e4af2ae59d175e3e09e4`. The test runner reported **2,991 passed, 3 failed** (2,994 total).
+- Failure 1: stale heartbeat lease returned numeric epoch milliseconds in `retryAt` instead of the ISO timestamp string returned by D1.
+- Failures 2 and 3: the consolidated notification draft pacing method changed the invalid-order error text, breaking two existing regression contracts. The actual validation correctly rejected the invalid ordering; only the expected error identifier differed.
+- The Source CI run was cancelled during the full-suite step, but the fast-feedback log independently contains the complete test summary and exact failing assertions. No test was accepted as passing on those three cases.
+- **Decision:** restore D1-compatible ISO `retryAt` and retain the established `notification-next-draft-must-follow-last-draft` error identifier. Update the newly added test to match the established contract, then run all checks again. No live changes.
+
+---
+
 ## 2026-12-31T22:43:35.415Z UTC — latest Source CI run cancelled before full-suite execution
 
 - Exact candidate `befb2e88c036342189b2e4af2ae59d175e3e09e4` passed targeted research/editorial regressions, dependency installation, workflow YAML validation, release-approval fixture tests and protected-workflow parity checks.
