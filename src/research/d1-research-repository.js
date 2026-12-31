@@ -236,7 +236,7 @@ const RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITHOUT_CANDIDATES_SQL = `WITH joine
            ), '[]') AS candidates`;
 const RESEARCH_DUE_JOINED_CONVERSATIONS_SQL = `WITH recent_joined AS (
            SELECT id, created_at, payload_json
-           FROM rusty_research_records
+           FROM rusty_research_records INDEXED BY idx_rusty_research_kind_created_id
            WHERE kind = 'joined-conversation'
            ORDER BY created_at DESC, id DESC
            LIMIT ?
