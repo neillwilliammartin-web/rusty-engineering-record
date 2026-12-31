@@ -488,7 +488,8 @@ test('accounted writer runs through the Durable Object AI adapter with no D1 rep
     lastPublicActionAt: null, lastPostAttemptAt: null, budgetGrant: grant()
   });
   const rpc = {
-    seedAiAllowance: input => control.seedAiAllowance(input),
+    // Test-only seeding bypasses the deliberately closed host RPC.
+    seedAiAllowance: input => control.machine.seedAiAllowance(input),
     reserveUsage: (...args) => control.reserveUsage(...args),
     settleUsage: (...args) => control.settleUsage(...args),
     getAiQuotaLock: (...args) => control.getAiQuotaLock(...args),
@@ -526,7 +527,9 @@ test('accounted writer runs through the Durable Object AI adapter with no D1 rep
   const first = await writer.draft(request);
   assert.equal(first.accepted, true, JSON.stringify(first));
   assert.equal(first.usageVerified, true);
-  await assert.rejects(() => writer.draft(request), /ai-neuron-budget-reservation-denied/u);
+  const replay = await writer.draft(request);
+  assert.equal(replay.accepted, false);
+  assert.equal(replay.reason, 'ai-reservation-replay-held');
   assert.equal(inferenceCalls, 1, 'exact replay must be held before a second Workers AI call');
 });
 
