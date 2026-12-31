@@ -757,8 +757,18 @@ test('discussion discovery query windows use the indexed kind/created history pa
     const expectedWindows = index === 0 ? 4 : 3;
     assert.equal(indexedWindows.length, expectedWindows,
       'each active source CTE must use the existing kind/created composite index: ' + details.join(' | '));
-    assert.ok(!details.some(detail => detail.includes('SCAN rusty_research_records')),
-      'the bounded discovery query must not scan the research history table: ' + details.join(' | '));
+    const researchScans = details.filter(detail => detail.includes('SCAN rusty_research_records'));
+    if (index === 0) {
+      assert.equal(researchScans.length, 0,
+        'all four active source windows must use bounded kind/created index searches: ' + details.join(' | '));
+    } else {
+      assert.ok(query.sql.includes("kind = 'discussion-candidate' AND 0"),
+        'the no-candidate query must keep its discussion-candidate window disabled');
+      assert.equal(researchScans.length, 1,
+        'only the deliberately disabled AND 0 candidate CTE may appear as a scan: ' + details.join(' | '));
+      assert.ok(researchScans[0].includes('idx_rusty_research_created_id'),
+        'the scan-shaped plan entry belongs only to the zero-row disabled CTE: ' + details.join(' | '));
+    }
     assert.deepEqual(query.values, index === 0
       ? [2001, 2001, 2001, since, 2001]
       : [2001, 2001, 2001]);
