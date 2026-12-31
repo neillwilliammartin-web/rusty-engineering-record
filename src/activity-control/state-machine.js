@@ -1234,8 +1234,7 @@ export class RustyActivityControlStateMachine {
       "WHERE intent.record_type='action_intent' AND intent.parent_id=job.record_id " +
       "ORDER BY intent.attempt_number DESC, intent.created_at DESC, intent.record_id DESC LIMIT 1)) AS latest_outcome_payload_json " +
       "FROM rusty_activity_notification_records AS job WHERE job.record_type='job' AND (" +
-      "job.state IN ('queued','deferred','running','held') OR " +
-      "(job.state='completed' AND json_extract(job.payload_json,'$.kind')='thread-participation')) " +
+      "job.state IN ('queued','deferred','running','held')) " +
       "ORDER BY job.created_at ASC,job.record_id ASC LIMIT 5001");
     if (candidates.length > 5000) throw new Error('job-candidate-history-overflow');
     const recoveryReasons = new Set([
@@ -1285,7 +1284,8 @@ export class RustyActivityControlStateMachine {
       const latestIntent = latestIntentRecord?.intent;
       // D1's completed thread-participation exception is recovery-only. Match
       // the intent, submission and outcome to the exact job/idempotency key.
-      const completedThreadRecovery = row.state === 'completed' &&
+      const heldThreadRecovery = row.state === 'held' &&
+        job.reason === 'stale-action-public-outcome-could-not-be-confirmed' &&
         job.kind === 'thread-participation' &&
         typeof row.latest_intent_id === 'string' &&
         row.latest_intent_id === job.id &&
@@ -1297,7 +1297,7 @@ export class RustyActivityControlStateMachine {
         latestOutcome?.idempotencyKey === job.idempotencyKey &&
         latestOutcome?.resolution?.state === 'uncertain' &&
         ['accepted', 'timeout', 'unknown-before-recovery'].includes(latestOutcome.transportOutcome);
-      if (!freshState && !interruptedPreparation && !completedThreadRecovery) continue;
+      if (!freshState && !interruptedPreparation && !heldThreadRecovery) continue;
       const createdAt = job.createdAt ?? row.created_at;
       const createdMs = isoTime(createdAt, 'due-job-created-at');
       const scheduledMs = job.scheduledAt == null
@@ -1318,7 +1318,7 @@ export class RustyActivityControlStateMachine {
         freshnessStart = job.payload?.followingStateObservedAt ?? job.scheduledAt ?? createdAt;
         freshnessHours = 6;
       }
-      if (freshnessStart !== null && !completedThreadRecovery) {
+      if (freshnessStart !== null && !heldThreadRecovery) {
         const freshnessMs = isoTime(freshnessStart, 'due-job-freshness-start');
         if (freshnessMs + freshnessHours * 60 * 60_000 < nowMs) continue;
       }
