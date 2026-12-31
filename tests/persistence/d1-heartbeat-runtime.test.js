@@ -1020,6 +1020,83 @@ test('scheduled steps settle orphaned AI reservations before releasing a stale l
   assert.equal(platform.writes.length, 0);
 });
 
+test('stale recovery settles at most 100 usage reservations per pass and resumes the remainder', async () => {
+  const clock = createFakeClock('2026-12-14T02:30:00.000Z');
+  const platform = createFakePlatform();
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(), limits: limits(), clock, platform
+  });
+  await runtime.repository.acquireHeartbeatLease('stale-one-hundred-reservations', clock.now(), 60000);
+  for (let index = 0; index < 101; index += 1) {
+    const reservation = await runtime.repository.reserveUsage(
+      'aiNeurons', 1, `orphan-ai-reservation-${index}`, clock.now()
+    );
+    assert.equal(reservation.ok, true);
+  }
+  clock.advanceBy(120000);
+
+  const firstPass = await runtime.recoverStaleRun(clock.now());
+  assert.equal(firstPass.released, false);
+  assert.equal(firstPass.reason, 'stale-run-has-unresolved-work');
+  const afterFirstPass = await runtime.repository.getAiUsageReport(clock.now());
+  assert.equal(afterFirstPass.used, 100);
+  assert.equal(afterFirstPass.pending, 1);
+  assert.equal((await runtime.repository.getHeartbeatState()).activeRun.runId,
+    'stale-one-hundred-reservations');
+
+  const secondPass = await runtime.recoverStaleRun(clock.now());
+  assert.equal(secondPass.released, true);
+  const afterSecondPass = await runtime.repository.getAiUsageReport(clock.now());
+  assert.equal(afterSecondPass.used, 101);
+  assert.equal(afterSecondPass.pending, 0);
+  assert.equal((await runtime.repository.getHeartbeatState()).activeRun, null);
+  assert.equal(platform.writes.length, 0);
+});
+
+test('stale recovery abandons at most two pre-publication posts per pass and resumes the third', async () => {
+  const clock = createFakeClock('2026-12-14T02:45:00.000Z');
+  const platform = createFakePlatform();
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(), limits: limits(), clock, platform
+  });
+  await runtime.repository.acquireHeartbeatLease('stale-three-prepublication-posts', clock.now(), 60000);
+  const jobs = [];
+  for (let index = 0; index < 3; index += 1) {
+    const job = createJob({
+      id: `stale-prepublication-post-${index}`,
+      idempotencyKey: `stale-prepublication-post-key-${index}`,
+      priority: 1,
+      reason: 'interrupted before public action intent',
+      kind: 'post',
+      sourceId: `post-slot-${index}`,
+      payload: { postSlotKey: `post-slot-${index}`, text: 'Saved draft not submitted' },
+      createdAt: clock.now(),
+      scheduledAt: clock.now()
+    });
+    await runtime.repository.saveJob(job);
+    assert.equal(await runtime.repository.updateJob({ ...job, state: 'running' }), true);
+    jobs.push(job);
+  }
+  clock.advanceBy(120000);
+
+  const firstPass = await runtime.recoverStaleRun(clock.now());
+  assert.equal(firstPass.released, false);
+  assert.equal(firstPass.abandonedPrePublicationPosts.length, 2);
+  assert.deepEqual(firstPass.abandonedPrePublicationPosts, jobs.slice(0, 2).map(job => job.id));
+  assert.equal((await runtime.repository.getJob(jobs[0].id)).state, 'held');
+  assert.equal((await runtime.repository.getJob(jobs[1].id)).state, 'held');
+  assert.equal((await runtime.repository.getJob(jobs[2].id)).state, 'running');
+
+  const secondPass = await runtime.recoverStaleRun(clock.now());
+  assert.equal(secondPass.released, true);
+  assert.deepEqual(secondPass.abandonedPrePublicationPosts, [jobs[2].id]);
+  for (const job of jobs) {
+    assert.equal((await runtime.repository.getJob(job.id)).state, 'held');
+  }
+  assert.equal((await runtime.repository.getHeartbeatState()).activeRun, null);
+  assert.equal(platform.writes.length, 0);
+});
+
 test('stale pre-publication post drafts are abandoned and their AI reservation is settled without a public write', async () => {
   const clock = createFakeClock('2026-12-14T03:00:00.000Z');
   const platform = createFakePlatform();
