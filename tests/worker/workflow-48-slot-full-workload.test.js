@@ -113,7 +113,6 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   const notificationPageTrace = [];
   let postDraft = 0;
   let notificationDraft = 0;
-  let notificationFeedDrained = false;
 
   const notificationSourceComments = [
     'Case 1: The kettle goes cold before the meeting ends; would a lid help?',
@@ -199,55 +198,39 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     assert.equal(target.pathname.includes('/agents/dm'), false, 'DM routes are forbidden');
     fetchPaths.push(target.pathname);
     if (target.pathname === '/api/v1/notifications') {
+      // New notifications appear in the current inbox page over the day.
+      // All 15 fit within the API's 50-item page limit, so do not invent
+      // future pagination pages or return a non-advancing cursor.
       notificationReadTimes.push(clock.now());
-      // Keep the exact inbox cursor when its next page has not arrived yet.
-      // A page is exposed only at its assigned natural slot and advances only
-      // after the synchroniser has fully processed it.
       const cursor = target.searchParams.get('cursor');
       const trace = { at: clock.now(), cursor };
       notificationPageTrace.push(trace);
-      if (cursor === null && notificationFeedDrained) {
-        trace.result = 'feed-drained';
-        return new Response(JSON.stringify({
-          success: true,
-          data: { notifications: [], next_cursor: null, has_more: false }
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
-      }
-      const pageIndex = cursor === null ? 0 : Number(cursor.replace(/^page-/u, ''));
-      trace.pageIndex = pageIndex;
       const slotNumber = Math.floor(
         (Date.parse(clock.now()) - Date.parse(`${DAY}T00:15:00.000Z`)) / (30 * 60_000)
       ) + 1;
       trace.slotNumber = slotNumber;
-      if (!Number.isSafeInteger(pageIndex) || pageIndex < 0 || pageIndex >= notifications.length) {
-        trace.result = 'invalid-page-index';
+      if (cursor !== null) {
+        trace.result = 'unexpected-pagination-cursor';
         return new Response(JSON.stringify({
           success: true,
           data: { notifications: [], next_cursor: null, has_more: false }
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
-      const item = notifications[pageIndex];
-      trace.notificationId = item.id;
-      trace.availableSlot = item.availableSlot;
-      if (item.availableSlot > slotNumber) {
-        trace.result = 'not-yet-available';
-        return new Response(JSON.stringify({
-          success: true,
-          data: { notifications: [], next_cursor: cursor, has_more: cursor !== null }
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      const available = notifications.filter(item => item.availableSlot <= slotNumber);
+      for (const item of available) {
+        item.deliveredAt ??= clock.now();
+        item.receivedAt ??= clock.now();
       }
-      item.receivedAt ??= clock.now();
-      const nextCursor = pageIndex + 1 < notifications.length ? `page-${pageIndex + 1}` : null;
-      trace.result = 'page-returned';
-      trace.nextCursor = nextCursor;
-      trace.hasMore = nextCursor !== null;
-      if (nextCursor === null) notificationFeedDrained = true;
+      trace.result = 'current-inbox-page';
+      trace.notificationIds = available.map(item => item.id);
+      trace.hasMore = false;
+      trace.nextCursor = null;
       return new Response(JSON.stringify({
         success: true,
         data: {
-          notifications: [{ ...item, created_at: item.receivedAt }],
-          next_cursor: nextCursor,
-          has_more: nextCursor !== null
+          notifications: available.map(item => ({ ...item, created_at: item.receivedAt })),
+          next_cursor: null,
+          has_more: false
         }
       }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
