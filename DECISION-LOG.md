@@ -1,3 +1,11 @@
+## 2026-12-31T20:47:23Z UTC — align source-reader contracts across runtime and offline fakes
+
+- The next CPU run found that the standalone D1 test runtime had no reader port, while the shared fake platform already exposed a readSourcePost() contract (and records its exact IDs). The first implementation only recognised getFullPost(), so those integration tests correctly held the comments.
+- Decision: support both contracts at the heartbeat boundary: production runtime uses getFullPost() on the protected research-thread reader; standalone test/runtime adapters may provide readSourcePost(). Both must return the exact requested post ID and positive usable content evidence. The base D1 runtime now exposes whichever supported reader is configured; the production factory still overrides it with the protected thread reader.
+- No weakening of the read requirement. Validation pending; no live/production activity/resources changed.
+
+---
+
 ## 2026-12-31T20:46:45Z UTC — supply the source-reader port in the base D1 runtime test path
 
 - The latest CPU profile reached the new unit tests and found two existing D1-runtime integration tests now hold ordinary comments because their base createD1HeartbeatRuntime fixture does not provide the newly required discussionSourceReader port. The production runtime factory attaches the protected research-thread reader; the standalone D1 test runtime has no equivalent.
