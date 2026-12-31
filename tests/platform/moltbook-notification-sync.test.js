@@ -5932,7 +5932,7 @@ test('synchronizer exposes the guarded inbox cursor commit as an independent wor
     hasMore: true
   });
   assert.equal(result.status, 'committed');
-  assert.deepEqual(calls, [{ pageCursor: 'page-two', scanCursor: null }]);
+  assert.deepEqual(calls, [{ pageCursor: 'page-two', scanCursor: null, expectedPageCursor: 'page-one' }]);
 });
 
 test('notification inbox cursor commit stays held until the whole page is complete', async () => {
@@ -5965,7 +5965,7 @@ test('notification inbox cursor commit uses the atomic paired-cursor repository 
   assert.equal(result.status, 'committed');
   assert.equal(result.atomic, true);
   assert.equal(result.pageCursorAdvanced, true);
-  assert.deepEqual(calls, [{ pageCursor: 'next-page', scanCursor: null }]);
+  assert.deepEqual(calls, [{ pageCursor: 'next-page', scanCursor: null, expectedPageCursor: 'current-page' }]);
 });
 
 test('notification inbox cursor commit fails closed on a repeated next cursor', async () => {
@@ -6125,7 +6125,7 @@ test('inbox cursor commit atomically advances the page and resets the post-scan 
   assert.equal(result.pageCursorAdvanced, true);
   assert.equal(result.pageCursorHasMore, true);
   assert.equal(result.scanCursorReset, true);
-  assert.deepEqual(writes, [{ pageCursor: 'page-next', scanCursor: null }]);
+  assert.deepEqual(writes, [{ pageCursor: 'page-next', scanCursor: null, expectedPageCursor: 'page-current' }]);
 });
 
 test('inbox cursor commit refuses an unavailable next cursor and preserves the old page', async () => {
@@ -6507,20 +6507,15 @@ test('notification inbox cursor commit propagates D1 daily row-write exhaustion'
     hasMore: true
   }), error => error === writeLimit);
 
-  let terminalWrites = 0;
-  const terminal = await commitNotificationInboxPageWorkUnit({
+  await assert.rejects(() => commitNotificationInboxPageWorkUnit({
     repository: {
-      async setNotificationPageCursor() { terminalWrites += 1; throw writeLimit; }
+      async setNotificationPageCursor() { throw writeLimit; }
     },
     pageFullyProcessed: true,
     pageCursorAtStart: 'current-page',
     nextPageCursor: null,
     hasMore: false
-  });
-  assert.equal(terminal.status, 'committed');
-  assert.equal(terminal.scanCursorReset, false);
-  assert.equal(terminalWrites, 0,
-    'a terminal poll must preserve the existing page and post scan cursors without a D1 write');
+  }), error => error === writeLimit);
 });
 
 
