@@ -1,3 +1,12 @@
+## 2027-01-01T00:55:00Z UTC — verify legacy reservation migration regression added
+
+- Re-read the exact constructor migration and new offline regression at PR head 977eca5c5eabedca4c75421086bbf0bfa8c81b60.
+- Added a test that creates the pre-`started` SQLite CHECK constraint, inserts a pending thread reservation, constructs the state machine, and verifies the existing record and owner ID survive the table rebuild. It then proves the migrated table accepts `started` and both expected indexes exist.
+- Source migration remains additive and transaction-wrapped; no production namespace exists or was touched. Test is not yet validated by exact-head CI.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2027-01-01T00:50:00Z UTC — positive settled-reservation seed coverage still missing
 
 - Refreshed after the earlier DECISION-LOG HTTP 409. At exact PR head 19c64cb72cdd2ab6f906f8e481efd3e4de59eb41, the test helper now forwards `options.communityReservations`; that part of the previously identified gap has already been corrected by a concurrent branch commit.
