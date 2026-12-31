@@ -1,3 +1,12 @@
+## 2026-12-31T23:14:00Z UTC — remove superseded weak thread-recovery fixture
+
+- Re-read the hardened selector, current test file and prior audit entry at exact head 2e1acad504f0ceb2ebc558292c49352e99aef975.
+- The branch now contains two tests for the same completed-thread recovery rule. The earlier fixture predates the stronger exact-evidence gate: its intent ID does not equal the job ID and it has no action-submission row. It would correctly fail against the hardened selector and duplicates the newer test that covers exact job/intent/submission/outcome identity.
+- Decision: remove only the superseded earlier test block; retain the newer test with all three eligible transport outcomes and negative evidence cases. No production logic change.
+- Test cleanup only. No D1, AI inference, public Moltbook action, live Worker, production resource, or deployment.
+
+---
+
 ## 2026-12-31T23:12:00Z UTC — completed thread readback selector and regression
 
 - Updated the offline SQLite due-job selector to match D1's narrow completed-thread-participation recovery exception.
