@@ -601,6 +601,21 @@ export function createMoltbookHeartbeatPlatform({
       }
       const postId = safeSegment(payload.postId ?? sourceId, 'postId');
       const content = text(payload.text ?? payload.content, 'comment content', 10_000);
+      if (kind === 'ordinary-comment') {
+        // Confirm the exact discussion post immediately before a new comment
+        // write. Notification replies already performed their source-thread
+        // read in the notification lane; resumed challenges return above.
+        const sourcePostResponse = await readClient.getPost(postId);
+        const sourcePostRoot = rootData(sourcePostResponse);
+        const sourcePost = object(sourcePostRoot?.post) ??
+          object(sourcePostRoot?.data?.post) ?? object(sourcePostRoot);
+        if (!sourcePost || String(sourcePost.id ?? '') !== postId) {
+          throw new MoltbookHeartbeatPlatformError(
+            'The exact source post could not be confirmed before comment submission.',
+            { code: 'SOURCE_POST_UNAVAILABLE' }
+          );
+        }
+      }
       const parentCommentId = payload.parentCommentId ?? payload.parent_id ?? null;
       body = {
         content,
