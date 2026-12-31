@@ -1867,7 +1867,7 @@ test('reconciles only the five exact pre-fix readback-recovery budget failures a
     workflowResponse: activeRustyWorkflow({
       created_on: '2026-12-20T02:30:00.000Z',
       instances: {
-        queued: 0, running: 0, paused: 0, waiting: 0, errored: 5,
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 4,
         complete: 45, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
       }
     }),
