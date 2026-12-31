@@ -3401,3 +3401,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Empty jobs cannot select or submit a public action. Existing profile ownership, one-write-per-step, three-starts-per-heartbeat, immediate readback, 21-second gap, verification and no-resend gates are unchanged.
 - The 48-slot test now records per-slot profile-check counts and retains the exact 48-check assertion. Validation is pending on the exact new head; no result is claimed yet.
 - No production Worker, D1 data, KV, Durable Object, Cron, AI service, live Moltbook action, binding, budget, secret or deployment was touched.
+
+
+## 2026-12-31T20:26:57Z UTC — retain one public-profile check per natural heartbeat, not per action
+
+- Reviewed the concurrent test change `0fefbe2b09b26ed2c608560070a850acb6bbdbc9`, which changed the expected profile-check total from 48 to 55 by requiring one check per public write plus one for idle slots.
+- Decision: retain the existing one-check-per-natural-heartbeat contract. The heartbeat engine explicitly supports reusing a `profileCheckSummary` for same-heartbeat continuations, and both profiles are fixed by the :15/:45 slot mapping. A second action in the same heartbeat does not require a second profile lookup; repeating it would add unnecessary reads and contradict the continuation reuse path. Idle slots still receive one check.
+- Keep the exact 48-check assertion and per-slot diagnostic. The source fix preserves the summary across the initial submit and sends empty due-job lists through the heartbeat runner, so the expected count is one for every slot regardless of whether it contains zero, one or two public writes.
+- This is an offline test-contract decision only. No production or live Rusty resources/actions were touched.
