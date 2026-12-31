@@ -499,7 +499,10 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
           rowsWritten: presentCosts.reduce((sum, cost) => sum + cost.rowsWritten, 0),
           basis: 'admitted-batch-sum'
         });
-        presentCosts.forEach(cost => meter.recordQueryReservation?.(cost));
+        if (typeof meter.recordQueryReservation !== 'function') {
+          throw new Error('d1-query-cost-ledger-unavailable');
+        }
+        presentCosts.forEach(cost => meter.recordQueryReservation(cost));
       }
       const statements = admitted.map(({ sql, values, costBound }) =>
         wrapStatement(db.prepare(sql).bind(...values), { alreadyBound: true, costBound }));
