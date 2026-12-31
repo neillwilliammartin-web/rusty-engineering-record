@@ -15,6 +15,7 @@ import {
 } from '../../src/worker/research-workflow-instance.js';
 import { advanceHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
 import { createD1UsageMeter } from '../../src/persistence/d1-usage-meter.js';
+import { createInitialD1DailyGovernorState } from '../../src/persistence/d1-daily-governor.js';
 import { createMeteredD1GovernorDatabase } from '../../src/worker/research-workflow-instance.js';
 
 const scheduledAt = '2026-12-21T20:45:00.000Z';
@@ -2267,6 +2268,167 @@ test('a stale-snapshot natural heartbeat completes one durable status-only Workf
   assert.equal(logs[0].publicWrites, 0);
   assert.equal(logs[0].d1RowsRead, 18);
   assert.equal(logs[0].d1RowsWritten, 0);
+});
+
+test('funded status-report pool writes one durable D1 report and does not repeat it on Workflow replay', async () => {
+  const reportScheduledAt = '2026-12-31T12:15:00.000Z';
+  const reportHeartbeatId = 'rusty-online-20261231121500000';
+  const reportDay = '2026-12-31';
+  const state = createInitialD1DailyGovernorState(reportDay, '2026-12-31T00:00:00.000Z');
+  state.statusReportPool = {
+    version: 1,
+    dayUtc: reportDay,
+    status: 'active',
+    reservedRowsRead: 1_200,
+    reservedRowsWritten: 528,
+    claims: [],
+    createdAt: '2026-12-31T00:00:00.000Z',
+    expiresAt: '2027-01-01T00:00:00.000Z'
+  };
+  const records = new Map();
+  const key = (type, id) => type + ':' + id;
+  records.set(key('d1_daily_governor', reportDay), {
+    record_type: 'd1_daily_governor',
+    record_id: reportDay,
+    payload_json: JSON.stringify(state),
+    created_at: state.createdAt,
+    updated_at: state.updatedAt
+  });
+  const reports = new Map();
+  let readCalls = 0;
+  let updateCalls = 0;
+  let reportCalls = 0;
+  const database = {
+    prepare(sql) {
+      let values = [];
+      return {
+        bind(...args) { values = args; return this; },
+        async all() {
+          if (sql.includes('RETURNING payload_json')) {
+            reportCalls += 1;
+            const payloadJson = values[4];
+            reports.set(values[1], payloadJson);
+            return {
+              results: [{ payload_json: payloadJson }],
+              meta: { rows_read: 1, rows_written: 5, changes: 1 }
+            };
+          }
+          if (sql.startsWith('SELECT')) {
+            readCalls += 1;
+            const ids = [
+              key(values[0], values[1]),
+              key(values[2], values[3]),
+              key(values[4], values[5])
+            ];
+            return {
+              results: ids.map(id => records.get(id)).filter(Boolean),
+              meta: { rows_read: 3, rows_written: 0 }
+            };
+          }
+          throw new Error('unexpected status-report D1 all() query');
+        },
+        async run() {
+          if (!sql.startsWith('UPDATE')) throw new Error('unexpected status-report D1 run() query');
+          updateCalls += 1;
+          const recordType = values[2];
+          const recordId = values[3];
+          const recordKey = key(recordType, recordId);
+          const existing = records.get(recordKey);
+          if (!existing || existing.payload_json !== values[4]) {
+            return { meta: { changes: 0, rows_read: 1, rows_written: 0 } };
+          }
+          records.set(recordKey, {
+            ...existing,
+            updated_at: values[0],
+            payload_json: values[1]
+          });
+          return { meta: { changes: 1, rows_read: 1, rows_written: 1 } };
+        }
+      };
+    }
+  };
+  const preflightD1Usage = {
+    version: 1,
+    rowsRead: 18,
+    rowsWritten: 0,
+    queryCount: 2,
+    unknownMetadataCount: 0,
+    status: 'complete'
+  };
+  const event = {
+    payload: {
+      heartbeatId: reportHeartbeatId,
+      scheduledAt: reportScheduledAt,
+      workProfile: 'b',
+      preflightD1Usage,
+      d1WorkAdmission: {
+        status: 'held',
+        reason: 'd1-account-usage-snapshot-stale',
+        errorCode: 'RST-RES-006',
+        resumeCondition: 'fresh-account-wide-d1-snapshot'
+      },
+      d1ReportPoolAdmission: {
+        status: 'available',
+        poolId: 'daily-status-report-v1',
+        dayUtc: reportDay,
+        heartbeatId: reportHeartbeatId,
+        slotIndex: 24,
+        reservedRowsRead: 25,
+        reservedRowsWritten: 11,
+        expiresAt: '2027-01-01T00:00:00.000Z'
+      }
+    }
+  };
+  let callbackCalls = 0;
+  let storedResult = null;
+  const step = {
+    async do(_name, _options, callback) {
+      if (storedResult) return storedResult;
+      callbackCalls += 1;
+      storedResult = await callback();
+      return storedResult;
+    }
+  };
+  const logs = [];
+  const input = {
+    event,
+    step,
+    env: { RUSTY_D1_DAILY_GOVERNOR_REQUIRED: 'true', DB: database },
+    runtimeFactory: async () => { throw new Error('status-only Workflow must not construct business runtime'); },
+    logger: { info(entry) { logs.push(entry); } }
+  };
+
+  const first = await runResearchWorkflowInstance(input);
+  const replay = await runResearchWorkflowInstance(input);
+
+  assert.equal(callbackCalls, 1);
+  assert.equal(readCalls, 1);
+  assert.equal(updateCalls, 1);
+  assert.equal(reportCalls, 1);
+  assert.equal(reports.size, 1);
+  const savedReport = JSON.parse(reports.get(reportHeartbeatId));
+  assert.equal(savedReport.status, 'completed-with-holds');
+  assert.equal(savedReport.reportType, 'status-only');
+  assert.equal(savedReport.statusReportPool.rowsRead, 25);
+  assert.equal(savedReport.statusReportPool.rowsWritten, 11);
+  assert.equal(records.get(key('d1_daily_governor', reportDay)).payload_json.length > 0, true);
+  for (const outcome of [first, replay]) {
+    assert.equal(outcome.status, 'completed-with-holds');
+    assert.equal(outcome.heartbeatReportPersisted, true);
+    assert.equal(outcome.heartbeatReportStatus, 'persisted');
+    assert.equal(outcome.reportDurability, 'd1-status-report');
+    assert.equal(outcome.statusReportPoolStatus, 'saved');
+    assert.equal(outcome.statusReportPoolUsage.status, 'complete');
+    assert.equal(outcome.statusReportPoolUsage.rowsRead, 5);
+    assert.equal(outcome.statusReportPoolUsage.rowsWritten, 6);
+    assert.equal(outcome.workflowD1WorkStarted, false);
+    assert.equal(outcome.publicActionsStarted, false);
+    assert.equal(outcome.publicWrites, 0);
+  }
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].heartbeatReportPersisted, true);
+  assert.equal(logs[0].statusReportRowsRead, 5);
+  assert.equal(logs[0].statusReportRowsWritten, 6);
 });
 
 test('a pre-execution D1 budget denial is saved as a resumable hold without zeroing public-write evidence', async () => {
