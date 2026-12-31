@@ -1786,7 +1786,7 @@ test('SQLite notification draft pacing is monotonic and stale release cannot cle
   assert.throws(() => rpc.setNotificationDraftPacing({
     lastDraftAt: '2026-12-31T15:00:00.000Z',
     nextDraftAt: '2026-12-31T14:59:00.000Z'
-  }), /notification-draft-next-time-not-after-last/u);
+  }), /notification-next-draft-must-follow-last-draft/u);
 });
 
 test('SQLite outstanding jobs are bounded and public-action reconciliation returns latest intent and outcome', () => {
