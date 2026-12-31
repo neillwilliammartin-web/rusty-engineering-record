@@ -216,3 +216,18 @@ The current governor allocation path calls `calculateD1DailyReservation` before 
 **Planned minimal correction:** Return the already-calculated non-negative `remainingRowsRead` and `remainingRowsWritten` at the top level for the allowed result as well as the denied result. This does not change the reservation size or admission threshold; it only exposes the headroom already computed so the existing funding decision can reserve 1,200 reads / 528 writes before the full heartbeat reservation is recalculated. Retain the existing test that proves the full heartbeat still receives its complete 200,000 / 18,440 reservation after pool funding. Re-run exact-head Source CI and fast feedback before treating the report pool as active.
 
 No source change has been made yet at this timestamp. Production remains unchanged.
+
+
+## 2026-12-31T13:15:30.835Z UTC — pre-fix audit: estimate-only snapshots currently reach reservation arithmetic
+
+The latest source review confirms a second report-pool/governor defect alongside the missing headroom return already recorded at 13:14:58Z.
+
+- `validateD1AccountUsageSnapshot` deliberately supports diagnostic validation of legacy-unverified and explicitly-estimated snapshots, returning `completenessStatus='estimated'` without a provider completeness watermark.
+- `calculateD1DailyReservation` then uses the projected account-wide totals to calculate remaining allowance, despite its own comment saying historical estimates must never admit D1 work. There is no executable provider-verified/fresh gate.
+- Since `reserveHeartbeat` uses this calculation for both normal heartbeat admission and the unpooled report-pool funding decision, an estimate-only snapshot can currently authorise work or pool funding if the projected totals leave enough headroom.
+
+**Planned correction:** Preserve the diagnostic estimate helper, but reject admission unless the validated snapshot is exactly provider-verified, complete and fresh. This guard must run before any headroom arithmetic. A previously funded pool remains usable for its reserved status-only report slots; a later unverified/stale snapshot cannot create or replenish a pool.
+
+**Regression coverage:** Directly assert that both a fresh legacy-unverified snapshot and a correctly persisted estimate-only snapshot are denied by `calculateD1DailyReservation`; assert `reserveHeartbeat` does not create/fund a pool from either. Preserve existing diagnostic estimate tests. In the same source/test patch, return already-computed `remainingRowsRead` and `remainingRowsWritten` in the allowed reservation result so the existing fresh-verified pool funding branch can actually see headroom. Correct the status-report Workflow fixture's :15/Profile-B mismatch that currently fails the offline CPU-profile suite.
+
+No source change has been made in this entry. Production remains untouched.
