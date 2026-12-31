@@ -1,3 +1,13 @@
+## 2026-12-31T23:07:00Z UTC — define completed thread-participation readback eligibility
+
+- Re-read the D1 due-job SQL, SQLite activity-control selector, and selector regression tests at exact head d7ab87e72326ee35df619cbbd59e54bc3cc0f6cf.
+- D1 admits a completed thread-participation job only when a latest action intent exists and its latest action outcome has resolution.state='uncertain' with transportOutcome in accepted, timeout, or unknown-before-recovery. It routes the row through the recovery lane; this is not fresh work.
+- SQLite currently includes completed thread-participation rows in its candidate scan but skips them unconditionally after loading the row. This means the offline lane cannot recover the exact D1-eligible uncertain case, while simply admitting every completed thread would be unsafe.
+- Decision: add latest-intent/latest-outcome evidence to the SQLite candidate read and admit only the exact uncertain transport states above, marking the returned job as recovery. Add tests for each accepted transport and rejection of verified, not-visible, missing-intent, wrong-transport, and unrelated completed jobs. The test must also prove no fresh-submission path is enabled; no POST or live action is part of this selector.
+- Offline source/test work only. No D1, AI inference, public Moltbook action, production resource, deployment, or live Worker call.
+
+---
+
 ## 2026-12-31T23:06:00Z UTC — refresh audit file after optimistic-write conflict
 
 - The first decision-log update returned GitHub HTTP 409 because the branch file blob had changed after the read. No overwrite occurred.
