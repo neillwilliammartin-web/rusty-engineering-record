@@ -978,6 +978,108 @@ test('SQLite community reservations share the 50-action cap and retain a separat
   assert.equal(followControl.getDayStatus().followCommitted, 3);
 });
 
+test('SQLite seed imports exact settled community reservation tombstones and reuses their keys', () => {
+  const { control } = machine();
+  const threadOwner = saveCommunityReservationOwner(control, {
+    jobId: 'seeded-thread-job',
+    idempotencyKey: 'seeded-thread-key',
+    now: '2026-12-31T14:00:00.000Z'
+  });
+  const followOwner = saveCommunityReservationOwner(control, {
+    jobId: 'seeded-follow-job',
+    idempotencyKey: 'seeded-follow-key',
+    actionType: 'follow-agent',
+    now: '2026-12-31T14:00:00.000Z'
+  });
+  const reservations = [
+    {
+      idempotencyKey: threadOwner.reservationKey,
+      dayUtc,
+      bucket: 'ordinary_comment',
+      actionType: 'thread-participation',
+      amount: 1,
+      status: 'settled',
+      createdAt: '2026-12-31T14:00:00.000Z',
+      updatedAt: '2026-12-31T14:05:00.000Z',
+      settledAt: '2026-12-31T14:10:00.000Z'
+    },
+    {
+      idempotencyKey: followOwner.reservationKey,
+      dayUtc,
+      bucket: 'follow',
+      actionType: 'follow-agent',
+      amount: 1,
+      status: 'settled',
+      createdAt: '2026-12-31T14:00:00.000Z',
+      updatedAt: '2026-12-31T14:06:00.000Z',
+      settledAt: '2026-12-31T14:11:00.000Z'
+    }
+  ];
+  const options = {
+    communityReservations: reservations,
+    dailyCounts: { joinedCommentCommitted: 1, followCommitted: 1 }
+  };
+
+  assert.equal(seed(control, [], options).status, 'seeded');
+  assert.equal(control.getCommunityActionReservation(threadOwner.reservationKey).seeded, true);
+  assert.equal(control.getCommunityActionReservation(followOwner.reservationKey).seeded, true);
+  const communityBudget = control.getCommunityActionBudgetSnapshot(seededAt);
+  assert.equal(communityBudget.buckets.ordinary_comment.committed, 1);
+  assert.equal(communityBudget.buckets.follow.committed, 1);
+  assert.equal(control.getSharedCommentReplyBudgetSnapshot(seededAt).committed, 1);
+
+  assert.equal(seed(control, [], options).status, 'already-seeded');
+  const reused = control.reserveCommunityAction({
+    idempotencyKey: threadOwner.reservationKey,
+    actionType: 'thread-participation',
+    jobId: threadOwner.jobId,
+    now: seededAt
+  });
+  assert.equal(reused.ok, true);
+  assert.equal(reused.reused, true);
+  assert.equal(reused.reservation.seeded, true);
+  assert.equal(control.getCommunityActionBudgetSnapshot(seededAt)
+    .buckets.ordinary_comment.committed, 1);
+
+  const changedTombstone = reservations.map(item => ({ ...item }));
+  changedTombstone[0].settledAt = '2026-12-31T14:12:00.000Z';
+  assert.throws(() => seed(control, [], {
+    ...options,
+    communityReservations: changedTombstone
+  }), /seed-fingerprint-content-mismatch/u);
+});
+
+test('SQLite seed rejects community reservation tombstone count and mapping mismatches', () => {
+  const valid = {
+    idempotencyKey: 'seeded-thread-key:community:2026-12-31:first-attempt',
+    dayUtc,
+    bucket: 'ordinary_comment',
+    actionType: 'thread-participation',
+    amount: 1,
+    status: 'settled',
+    createdAt: '2026-12-31T14:00:00.000Z',
+    updatedAt: '2026-12-31T14:05:00.000Z',
+    settledAt: '2026-12-31T14:10:00.000Z'
+  };
+  const countMismatch = machine().control;
+  assert.throws(() => seed(countMismatch, [], {
+    communityReservations: [valid],
+    dailyCounts: { joinedCommentCommitted: 0 }
+  }), /community-reservation-seed-count-mismatch/u);
+
+  const mappingMismatch = machine().control;
+  assert.throws(() => seed(mappingMismatch, [], {
+    communityReservations: [{ ...valid, bucket: 'follow' }],
+    dailyCounts: { joinedCommentCommitted: 1 }
+  }), /invalid-community-reservation-seed-record/u);
+
+  const unsettled = machine().control;
+  assert.throws(() => seed(unsettled, [], {
+    communityReservations: [{ ...valid, status: 'pending' }],
+    dailyCounts: { joinedCommentCommitted: 1 }
+  }), /invalid-community-reservation-seed-record/u);
+});
+
 test('manifest seed rejects sensitive keys and permits original posts without a target id', () => {
   const { control } = machine();
   assert.throws(() => seed(control, [manifest('secret', { payload: { apiKey: 'never-store' } })]), /sensitive-field-in-manifest/u);
