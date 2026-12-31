@@ -91,7 +91,7 @@ test('migration preflight refuses an already-recorded 0013 migration', () => {
 test('migration preflight refuses incomplete or truncated account usage', () => {
   const data = fixtures();
   data.dailyUsage.result_info.count = 1;
-  assert.throws(() => evaluate(data), /truncated or does not match/u);
+  assert.throws(() => evaluate(data), /incomplete D1 usage result count/u);
 });
 
 test('migration preflight reserves the account-wide five-minute usage tail', () => {
