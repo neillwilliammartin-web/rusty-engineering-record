@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import worker, { RustyActivityControl } from '../../src/activity-control/index.js';
 import { RustyActivityControlStateMachine } from '../../src/activity-control/state-machine.js';
 import { createActivityControlAiRepository } from '../../src/activity-control/ai-accounting-adapter.js';
+import { createAccountedAiWritingService } from '../../src/content/ai-writing-service.js';
 import { calculateDailyWorkflowStepEnvelope, canStartPublicAction, DAILY_WORKFLOW_STEP_LIMITS } from '../../src/activity-control/daily-workflow-budget.js';
 import {
   acceptWorkflowShardHandoff,
@@ -422,6 +423,61 @@ test('Durable Object AI adapter rejects incomplete RPC stubs instead of falling 
   assert.throws(() => createActivityControlAiRepository({
     reserveUsage() {}, settleUsage() {}
   }), /activity-control AI RPC method is missing/u);
+});
+
+test('accounted writer runs through the Durable Object AI adapter with no D1 repository', async () => {
+  const storage = createStorage();
+  const control = new RustyActivityControl({ storage });
+  // This override exists only in the offline test; production construction
+  // permanently rejects grants until account-wide resource headroom is proven.
+  control.machine.verifyBudgetGrant = () => true;
+  control.seedDay({
+    dayUtc, fingerprint, seededAt, manifests: [],
+    dailyCounts: dailyCounts(), heartbeatCounts: [], pendingPublicActions: 0,
+    unknownPublicActions: 0, pendingCommunityReservations: 0, uncertainCommunityReservations: 0,
+    lastPublicActionAt: null, lastPostAttemptAt: null, budgetGrant: grant()
+  });
+  const rpc = {
+    seedAiAllowance: input => control.seedAiAllowance(input),
+    reserveUsage: (...args) => control.reserveUsage(...args),
+    settleUsage: (...args) => control.settleUsage(...args),
+    getAiQuotaLock: (...args) => control.getAiQuotaLock(...args),
+    saveAiQuotaLock: (...args) => control.saveAiQuotaLock(...args),
+    listRecentPublicComments: (...args) => control.listRecentPublicComments(...args)
+  };
+  const adapter = createActivityControlAiRepository(rpc);
+  await adapter.seedAiAllowance({
+    dayUtc, verified: true, dailyNeuronLimit: 10_000, workingNeuronLimit: 6_748,
+    invocationLimit: 189,
+    bucketLimits: { aiCommunityWriting: 6_748, aiCommunityComments: 6_748 }
+  });
+  let inferenceCalls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      inferenceCalls += 1;
+      return {
+        response: 'A named owner makes a queue accountable; otherwise delays get passed around forever.',
+        usage: { neurons: 18 }
+      };
+    } },
+    repository: adapter,
+    clock: { now: () => seededAt },
+    requireStableReservationIds: true
+  });
+  const request = {
+    kind: 'comment',
+    purpose: 'community-comment',
+    reservationScopeId: 'heartbeat-15:discussion:source-post-1',
+    subject: 'Who owns the delayed queue?',
+    context: 'The discussion asks how a team should own delays in a shared queue.',
+    sourceText: 'The discussion asks how a team should own delays in a shared queue.',
+    maxRewriteAttempts: 0
+  };
+  const first = await writer.draft(request);
+  assert.equal(first.accepted, true, JSON.stringify(first));
+  assert.equal(first.usageVerified, true);
+  await assert.rejects(() => writer.draft(request), /ai-neuron-budget-reservation-denied/u);
+  assert.equal(inferenceCalls, 1, 'exact replay must be held before a second Workers AI call');
 });
 
 test('offline AI allowance requires a verified bounded seed and is idempotent', () => {
