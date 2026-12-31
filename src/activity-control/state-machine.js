@@ -4,8 +4,9 @@ const MAX_MANIFESTS = 100;
 const PUBLIC_ACTION_MIN_SPACING_MS = 21_000;
 
 function validDay(value) {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(value) &&
-    new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value;
+  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/u.test(value)) return false;
+  const timestamp = Date.parse(`${value}T00:00:00.000Z`);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value;
 }
 
 function isoTime(value, field) {
@@ -119,7 +120,7 @@ export class RustyActivityControlStateMachine {
     `);
   }
 
-  seedDay({ dayUtc, fingerprint, seededAt, manifests, lastPublicActionAt, budgetGrant }) {
+  seedDay({ dayUtc, fingerprint, seededAt, manifests, lastPublicActionAt = null, budgetGrant }) {
     if (!validDay(dayUtc)) throw new Error('invalid-day-utc');
     isoTime(seededAt, 'seeded-at');
     if (typeof fingerprint !== 'string' || !/^[a-f0-9]{64}$/u.test(fingerprint)) {
