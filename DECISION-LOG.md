@@ -2391,3 +2391,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Updated `.github/workflows/rusty-fast-feedback.yml` so its concurrency group includes both PR number and `github.event.pull_request.head.sha`. A new commit can no longer cancel the fast-feedback run for a different exact head; duplicate runs on the same head still share a group.
 - The workflow's path filters, test selection, timeout and validation commands are unchanged. This is a CI-only correction; no production runtime or deployment configuration changed.
 - The new exact PR head must pass Source CI, fast feedback, offline CPU profiling and first-pass writing regression before any later release decision. No merge or deployment is authorised by this CI change.
+
+
+## 2026-12-31T14:06:33.477Z UTC — regression test for exact-head fast feedback (pre-change)
+
+- Re-read the updated fast-feedback workflow and the repository's Node `node:test` conventions. The workflow concurrency group now includes the PR number and exact head SHA; a dedicated regression test is needed so later edits cannot silently restore PR-wide cancellation.
+- **Decision:** add a focused offline test asserting the exact-head concurrency expression and unchanged duplicate-run cancellation policy. This test performs no network access, no D1/DO operation, and no public action.
