@@ -1,3 +1,13 @@
+## 2026-12-31T23:53:00Z UTC — stale-lease inspection needs fail-closed regression coverage
+
+- Re-read the current Activity-Control architecture, lease lifecycle, stale-run inspection/release implementation and test suite at exact head 800a328477ed04b3c49d92bec0864d03be31f64e.
+- The new inspection code reads running jobs, pending AI reservations, prepared/started/quarantined public actions and recent action intent/outcome evidence. It allows lease release only when every bounded set is empty/resolved, and returns an overflow hold rather than releasing when any query exceeds 2,000 rows. A still-live lease is reported as running; it is not released.
+- No tests currently exercise inspectStaleRun or releaseStaleLeaseAfterInspection. Existing lease tests cover owner binding and refusal to steal an expired lease, but not the new safety gate.
+- Decision: add offline SQLite regressions for no-active/live/stale-empty states, successful release only after a clean inspection, and refusal to release with in-flight work (at minimum a running job and pending AI reservation). Add prepared public-action hold coverage if the existing manifest fixture supports it. Do not weaken production budget verifier or invoke live services.
+- No production Worker, D1, AI provider, namespace, deployment or Moltbook activity.
+
+---
+
 ## 2026-12-31T23:50:00Z UTC — exact community reservation port contract documented
 
 - Added an implementation contract to `docs/architecture/2026-12-31-rusty-activity-control-do.md` from the D1 migration, repository and thread executor. It records the exact reservation schema, stable key, shared 50/day accounting, owner derivation, pending-to-started accounting handoff, atomic claim and safe settlement/release/uncertainty rules.
