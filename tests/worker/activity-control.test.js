@@ -1719,6 +1719,7 @@ test('SQLite due-job selector returns only fresh due work in D1 priority order',
     ...overrides
   });
   const jobs = [
+    makeJob('fresh-same-priority', { priority: 0 }),
     makeJob('due-lower-priority', { priority: 3 }),
     makeJob('due-high-priority', { priority: 1, scheduledAt: '2026-12-31T14:10:00.000Z' }),
     makeJob('future-scheduled', { priority: 0, scheduledAt: '2026-12-31T15:00:00.000Z' }),
@@ -1754,12 +1755,26 @@ test('SQLite due-job selector returns only fresh due work in D1 priority order',
     id: 'deferred-intent-pending', idempotencyKey: deferredIntentJob.idempotencyKey,
     kind: 'ordinary-comment', workProfile: 'a'
   }, deferredIntentJob.id, 1);
-  const selected = rpc.listDueJobs(at, 10);
+  const runningIntentJob = makeJob('running-intent-recovery', {
+    state: 'running', priority: 0
+  });
+  rpc.saveJob(runningIntentJob);
+  rpc.savePublicActionIntent({
+    id: 'running-intent-recovery', idempotencyKey: runningIntentJob.idempotencyKey,
+    kind: 'ordinary-comment', workProfile: 'a'
+  }, runningIntentJob.id, 1);
+  const selected = rpc.listDueJobs(at, 20);
   assert.deepEqual(selected.map(job => job.id), [
+    'fresh-same-priority',
+    'deferred-intent-pending',
+    'intent-pending',
+    'public-readback-unavailable-marked',
+    'readback-recovery-marked',
+    'running-intent-recovery',
     'due-high-priority', 'boundary-comment', 'due-lower-priority'
   ]);
   assert.deepEqual(rpc.listDueJobs(at, 2).map(job => job.id), [
-    'due-high-priority', 'boundary-comment'
+    'fresh-same-priority', 'deferred-intent-pending'
   ]);
   assert.throws(() => rpc.listDueJobs(at, 501), /invalid-due-job-limit/u);
   assert.throws(() => rpc.listDueJobs('not-a-timestamp', 10), /invalid/u);
