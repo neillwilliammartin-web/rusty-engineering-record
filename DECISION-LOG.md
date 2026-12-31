@@ -2238,3 +2238,8 @@ The shared readback-recovery lane also serves uncertain scheduled posts. PR #164
 ## 2026-12-31T04:49:00Z UTC — register five exact readback-recovery history records
 
 The controlled release verifier independently fetched and matched all five retained 30–31 December Workflow details. Their shared root cause is the pre-fix not-sent readback-budget signal being swallowed; PR #1649 merged the comment-path correction, with the post-path extension included in the current follow-up candidate. The five IDs are now recorded individually with exact version, schedule, profile, trigger, start/end, error and step count. The verifier remains fail-closed on any mismatch or new ID. Reserve accounting is unchanged at 49 steps per errored instance (245 total). No failed instance is marked successful or removed.
+
+
+## 2026-12-31T04:53:30Z UTC — correct historical-fixture negative assertion
+
+The full offline suite passed 2,837/2,838. The only failure was an expected-message mismatch: the verifier correctly rejects an incomplete verified-ID set in readWorkflowInventory before readWorkflowInstances. Updated the test to assert the earlier stable “active or errored instances” failure. No production code, allowlist, reserve or deployment gate changed. Exact-head CI must rerun.

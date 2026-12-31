@@ -3353,3 +3353,10 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - The five records are now registered by exact ID/version/schedule/profile/timing/error/step count, with fixture tests that reject any mismatch or missing ID.
 - Each remains errored and consumes 49 conservative steps; total historical reserve charge is 245. No error is suppressed or deleted.
 - PR #1650 will carry the exact-history registration and post-readback notSent propagation. It must pass exact-head CI before merge; the controlled release must then pass all live preflight and postactivation checks.
+
+
+## 2026-12-31T04:53:30Z UTC — PR #1654 test-only correction
+
+- First exact-head Source CI and fast feedback found one assertion mismatch; 2,837/2,838 tests passed.
+- The verifier correctly failed closed earlier than the test expected. The assertion now matches the actual earlier inventory guard.
+- No runtime code, allowlist record, 49-step reserve, or release gate changed. Recheck exact-head Source CI, fast feedback and offline CPU profile before merge.
