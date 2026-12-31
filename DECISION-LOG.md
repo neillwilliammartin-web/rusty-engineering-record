@@ -2482,3 +2482,11 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - The open-PR search response was inconsistent (one result without a normal issue number); recheck the authoritative PR state before any further candidate work. No second candidate was opened.
 - Merge is not a deployment claim. Await only the automatically triggered controlled production release workflow; do not manually dispatch, upload or promote. Existing live D1 Free reserve, exact CPU and all other release gates remain mandatory.
 - No direct production Cloudflare mutation, D1/KV write/migration, manual heartbeat, Workflow dispatch or public Moltbook action was performed by the merge action.
+
+
+## 2026-12-31T10:11:17.215Z UTC — release held: 09:45 natural slot has no successful Workflow event
+
+- Controlled release run `52945408730`, job `163922128451`, stopped at `Verify remaining non-D1 Cloudflare Free reserves and current-production-version CPU`. Exact message: Cloudflare Workflows analytics is missing the successful Workflow event for natural instance `rusty-online-20261231094500000`.
+- This matches the independently reviewed 09:45 production preflight result: stale D1 snapshot, `preflight=true`, `ran=false`, zero Workflow instance and zero public writes. It is not a source-test failure. The candidate was not promoted and the prior Worker version remains active.
+- Decision: inspect the release verifier and its tests to determine how a real, structured status-only natural Worker event should be represented as a deferred/no-Workflow sample. Do not fabricate a successful Workflow event, do not mark Workflow CPU as PASS, and do not bypass the release gate. Any repair must preserve strict validation for genuine missing/crashed Workflow events and require exact rendered/observability evidence.
+- No further Cloudflare action, D1/KV write, migration, Workflow dispatch, manual heartbeat or public Moltbook action occurred after the release hold.
