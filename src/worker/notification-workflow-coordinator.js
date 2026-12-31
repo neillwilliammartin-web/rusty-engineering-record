@@ -967,6 +967,9 @@ export async function runNotificationPostSelectionWorkflow({
   const finalEnvelope = current.workUnit === null && current.phase !== 'notification-page'
     ? createHeartbeatWorkflowEnvelope({ ...current, phase: 'notification-page' })
     : current;
+  const currentPageRemainingCount = Math.max(0, currentPagePendingPostIds.size -
+    selected.posts.slice(0, postsProcessed)
+      .filter(post => currentPagePendingPostIds.has(post.postId)).length);
   return Object.freeze({
     status: selected.hasMore || selected.remainingCount > 0 ? 'more-pending'
       : replyWorkPendingCount > 0 ? 'reply-work-pending' : 'complete',
@@ -978,9 +981,13 @@ export async function runNotificationPostSelectionWorkflow({
     hasMore: selected.hasMore,
     remainingCount: selected.remainingCount,
     nextScanCursor: selected.nextScanCursor,
-    currentPageRemainingCount: Math.max(0, currentPagePendingPostIds.size -
-      selected.posts.slice(0, postsProcessed)
-        .filter(post => currentPagePendingPostIds.has(post.postId)).length)
+    currentPageRemainingCount,
+    // Compact diagnostics let the full offline replay distinguish queue
+    // starvation from inbox-page cursor holds without changing selection.
+    selectedPostIds: Object.freeze(selected.posts.map(post => post.postId)),
+    currentPagePendingPostIds: Object.freeze([...currentPagePendingPostIds]),
+    pagePostIds: selected.pagePostIds,
+    inboxPageCursor
   });
 }
 
