@@ -1,3 +1,11 @@
+## 2026-12-31T22:55:00Z UTC — verify bounded due-job candidate window
+
+- Added an offline regression that writes 5,001 terminal completed ordinary-comment jobs followed by a newer due queued job, then asserts the due selector returns the queued job instead of reporting historical overflow.
+- The exact candidate source already filters its bounded scan to open jobs plus completed thread-participation jobs, matching the D1 candidate-window population. This test guards against regression of that fix.
+- Test-only change; no production resources, D1, AI inference, public Moltbook actions, or deployment. Exact-head CI is required before acceptance.
+
+---
+
 ## 2026-12-31T22:53:00Z UTC — SQLite due-job candidate window now excludes unrelated terminal history
 
 - Updated src/activity-control/state-machine.js so the bounded 5,001-row candidate query includes only queued, deferred, running, held, and completed thread-participation jobs, matching the D1 candidate-window predicate. The 5,000-row overflow sentinel and all downstream due-time, freshness, recovery, and ordering checks remain unchanged.
