@@ -3072,3 +3072,14 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The 48-slot test now counts inbox GETs by scheduled timestamp and asserts no natural heartbeat performs more than one. It also exposes the existing per-slot queue/defer/step diagnostics in the failure payload.
 - This is a bounded duplicate-read correction, not yet proof that all 15 notification replies complete. Exact-head Source CI and fast feedback are running; do not call the replay fixed until the full 48-slot test passes and the final-head checks complete.
 - No production Worker/Workflow/D1/KV/DO state, Cron, AI service, public Moltbook activity, binding, budget, secret or deployment was changed.
+
+
+## 2026-12-31T19:32:00Z UTC — exact-head notification replay exposes persistent post-queue backlog
+
+- Re-read the exact-head Source CI and fast-feedback logs for candidate `41871ea3fc16307eaaf94c7abc3b558e47ff8f12`, the full 48-slot workload test, and the notification post-selection coordinator.
+- Both workflows fail on the same assertion: all 15 notification replies must complete. The exact replay has only 3/15 notification reply jobs saved and completed, not the earlier 10/15 result. The 35 ordinary comments and five scheduled posts are not the failing assertion in this run.
+- The one-inbox-GET-per-natural-heartbeat assertion passes. The duplicate same-wake inbox read is therefore removed in this fixture; it was not sufficient to fix the backlog.
+- Per-slot notification scan evidence shows repeated `more-pending` post-queue outcomes. Profile B processes one post per wake; Profile A processes up to three. The current page remains held while pending post work remains. The inbox GET trace repeatedly starts at cursor null, with page limits 5/10, and later events are visible in the returned fixture pages but are not converted into saved notification records.
+- The coordinator computes `currentPageRemainingCount` from the number of ordered current-page post IDs minus the current-page posts selected and processed in that wake. It also returns `more-pending` when the selector reports more work or a positive remaining count. This confirms the bottleneck is in post-queue drain/selection or its completion accounting; it does not yet prove which inner comment checkpoint is preventing the selected posts from clearing.
+- Decision: do not change inbox cursor or page limits. Trace one selected post through comment-page read, notified-comment persistence, queue reselection and completion; add a focused test proving a completed current-page post disappears from the next queue selection. Only patch after identifying the precise checkpoint/selection mismatch.
+- No production Worker, D1, KV, Durable Object, Cron, live AI, public Moltbook action, binding, budget or secret was touched.
