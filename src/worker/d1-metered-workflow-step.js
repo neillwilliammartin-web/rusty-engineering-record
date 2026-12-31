@@ -11,7 +11,7 @@ function validMeter(meter) {
 function stepCostContext(stepName) {
   const value = typeof stepName === 'string' ? stepName : '';
   const parts = value.split(':');
-  if (parts.length >= 4 && /^\\d+$/u.test(parts[1])) {
+  if (parts.length >= 4 && /^\d+$/u.test(parts[1])) {
     let workUnitKind = parts[3].split(':')[0];
     try { workUnitKind = decodeURIComponent(workUnitKind); } catch { workUnitKind = 'unknown'; }
     return { phase: parts[2], workUnitKind: workUnitKind === 'no-unit' ? 'none' : workUnitKind };
