@@ -1,3 +1,12 @@
+## 2026-12-31T23:44:29Z UTC — pre-change audit: safe post-claim thread release
+
+- Re-read the current community reservation schema, `claimAction`, `recordActionResult`, shared daily-cap snapshot, `getDayStatus`, stale-run accounting, thread lifecycle tests and architecture contract at exact PR head 0004fae82d2de220f6f928069dae401e16c06442.
+- Confirmed a missing lifecycle transition: after a thread claim, reservation state is `started`; a confirmed visible result settles it, while incomplete proof changes it to `uncertain`. There is no safe way to release the slot after a later authoritative GET confirms not-visible and the original transport is proven `not-sent` or `rejected`. The direct reservation release method correctly rejects post-claim release, but the architecture explicitly permits release only with that stronger proof.
+- Decision: implement an append-only, idempotent release marker on the action record (rather than reopening the action or permitting another POST), and atomically mark the linked reservation `released` only when exact identity/profile/kind/target/content hash, rendered public-post-page source, HTTP 200, valid readback time/outcome reference, authoritative not-visible, and not-sent/rejected transport all match. Uncertain/accepted/timeout/unknown outcomes must remain charged. Add tests for valid release, replay idempotency, and every fail-closed dimension.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, DO namespace/binding, production resource or deployment.
+
+---
+
 ## 2027-01-01T00:55:00Z UTC — verify legacy reservation migration regression added
 
 - Re-read the exact constructor migration and new offline regression at PR head 977eca5c5eabedca4c75421086bbf0bfa8c81b60.
