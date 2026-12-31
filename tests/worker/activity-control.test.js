@@ -1619,6 +1619,44 @@ test('SQLite notification expiry batch atomically closes only the matching linke
 });
 
 
+test('SQLite notification draft pacing is monotonic and stale release cannot clear a newer reservation', () => {
+  const { storage } = machine();
+  const rpc = new RustyActivityControl({ storage });
+  seed(rpc, []);
+  const first = {
+    lastDraftAt: '2026-12-31T14:00:00.000Z',
+    nextDraftAt: '2026-12-31T14:21:00.000Z'
+  };
+  const second = {
+    lastDraftAt: '2026-12-31T14:30:00.000Z',
+    nextDraftAt: '2026-12-31T14:51:00.000Z'
+  };
+  const firstSaved = rpc.setNotificationDraftPacing(first);
+  assert.equal(firstSaved.reserved, true);
+  assert.deepEqual(rpc.getNotificationDraftPacing(), {
+    ...first, updatedAt: firstSaved.updatedAt
+  });
+  const older = rpc.setNotificationDraftPacing({
+    lastDraftAt: '2026-12-31T13:59:00.000Z',
+    nextDraftAt: '2026-12-31T14:20:00.000Z'
+  });
+  assert.equal(older.reserved, false);
+  assert.equal(older.lastDraftAt, first.lastDraftAt);
+  const duplicate = rpc.setNotificationDraftPacing(first);
+  assert.equal(duplicate.reserved, false);
+  assert.equal(duplicate.lastDraftAt, first.lastDraftAt);
+  assert.equal(rpc.setNotificationDraftPacing(second).reserved, true);
+  assert.equal(rpc.releaseNotificationDraftPacing(first), false);
+  assert.equal(rpc.getNotificationDraftPacing().lastDraftAt, second.lastDraftAt);
+  assert.equal(rpc.releaseNotificationDraftPacing(second.lastDraftAt), true);
+  assert.equal(rpc.getNotificationDraftPacing(), null);
+  assert.equal(rpc.releaseNotificationDraftPacing(second), false);
+  assert.throws(() => rpc.setNotificationDraftPacing({
+    lastDraftAt: '2026-12-31T15:00:00.000Z',
+    nextDraftAt: '2026-12-31T14:59:00.000Z'
+  }), /notification-draft-next-time-not-after-last/u);
+});
+
 test('SQLite outstanding jobs are bounded and public-action reconciliation returns latest intent and outcome', () => {
   const { control } = machine();
   seed(control, []);
