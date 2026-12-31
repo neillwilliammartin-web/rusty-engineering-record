@@ -1,3 +1,9 @@
+## 2026-12-31T21:57:00Z UTC — await SHA-256 scope compaction in verification runner
+
+- Review of the new SHA-256 scope compaction found the writer correctly awaits the asynchronous Web Crypto digest, but the accounted verification runner interpolated the digest Promise directly into its reservation ID. That would produce a repeated `[object Promise]` suffix rather than the intended bounded deterministic hash.
+- Decision: await the same SHA-256 compaction in the runner before building the reservation ID, and strengthen its regression to assert the stored ID contains the bounded hash form. This is an accounting identity correction only; provider input, challenge policy, model choice and limits remain unchanged.
+- No live challenge replay, AI inference, Moltbook action or production resource was used. Exact-head tests remain pending.
+
 ## 2026-12-31T21:58:00Z UTC — close unverified AI seed RPC
 
 - Safety review found the new host wrapper exposed `seedAiAllowance(input)` directly, allowing a future caller to submit `verified:true` without authoritative account-wide usage evidence. The pure state-machine seed remains available for offline tests, but the host wrapper's production budget gate is hard-closed.
