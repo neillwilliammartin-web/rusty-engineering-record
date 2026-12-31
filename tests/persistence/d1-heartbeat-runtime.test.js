@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { createD1HeartbeatRuntime, readHeartbeatResourceSnapshot } from '../../src/persistence/d1-heartbeat-runtime.js';
+import { createD1HeartbeatRuntime as createD1HeartbeatRuntimeWithProductionDefaults, readHeartbeatResourceSnapshot } from '../../src/persistence/d1-heartbeat-runtime.js';
+import { createD1UsageMeter } from '../../src/persistence/d1-usage-meter.js';
 import { createD1CommunityActionBudgetRepository } from '../../src/research/d1-community-action-budget.js';
 import { saveHeartbeatProgress, readHeartbeatReport } from '../../src/application/heartbeat-reporting.js';
 import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
@@ -14,6 +15,20 @@ import { createJob } from '../../src/domain/jobs.js';
 import { createFakeClock, createFakePlatform } from '../helpers/fakes.js';
 
 const validCommentEditorialReview = { passed: true, tier: 'bronze', total: 6, scores: { originality: 1, specificity: 2, personality: 0, readerValue: 2, witAndEdge: 1 } };
+
+// These offline integration tests exercise long synthetic recovery histories.
+// Give the harness ample reservation capacity so they test repository semantics,
+// while dedicated usage-meter/governor tests exercise the real production ceilings.
+function createD1HeartbeatRuntime(options) {
+  return createD1HeartbeatRuntimeWithProductionDefaults({
+    ...options,
+    d1UsageMeter: options?.d1UsageMeter ?? createD1UsageMeter({
+      maxRowsRead: 10_000_000,
+      maxRowsWritten: 100_000
+    })
+  });
+}
+
 
 function createD1() {
   const database = new DatabaseSync(':memory:');
