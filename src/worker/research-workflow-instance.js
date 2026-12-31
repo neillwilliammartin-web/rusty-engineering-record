@@ -2467,6 +2467,155 @@ async function settleD1GovernorReservation({ step, env, reservation, usageSnapsh
   return result;
 }
 
+function createStatusReportPoolQueryCatalogue() {
+  const governorCatalogue = createD1QueryCatalogue(
+    createD1DailyGovernorQueryCatalogueEntries(), { requireCostBounds: true }
+  );
+  const heartbeatCatalogue = createD1HeartbeatReservationQueryCatalogue(
+    createD1ResearchQueryCatalogueEntries()
+  );
+  return Object.freeze({
+    admit(id, values) {
+      return id.startsWith('daily-governor-')
+        ? governorCatalogue.admit(id, values)
+        : heartbeatCatalogue.admit(id, values);
+    },
+    cost(id, values) {
+      return id.startsWith('daily-governor-')
+        ? governorCatalogue.cost(id, values)
+        : heartbeatCatalogue.cost(id, values);
+    }
+  });
+}
+
+async function persistD1StatusReportFromPool({
+  env, payload, admission, preflightUsage
+} = {}) {
+  if (!admission || admission.status !== 'available') {
+    return Object.freeze({ status: 'unavailable', persisted: false, usage: null });
+  }
+  if (!Number.isFinite(Date.parse(admission.expiresAt)) ||
+      Date.now() >= Date.parse(admission.expiresAt)) {
+    return Object.freeze({ status: 'expired', persisted: false, usage: null });
+  }
+  let database;
+  try {
+    database = env?.DB;
+  } catch {
+    return Object.freeze({ status: 'unavailable', persisted: false, usage: null });
+  }
+  if (!database) return Object.freeze({ status: 'unavailable', persisted: false, usage: null });
+
+  const meter = createD1UsageMeter({
+    maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsRead,
+    maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsWritten
+  });
+  const queryCatalogue = createStatusReportPoolQueryCatalogue();
+  const meteredDb = createMeteredD1Database(database, meter, { queryCatalogue });
+  const governor = createD1DailyGovernor(meteredDb);
+  const usage = () => meter.snapshot({ includeQueryCosts: true });
+  const poison = async reason => {
+    try {
+      return await governor.poisonStatusReportPool({
+        heartbeatId: payload.heartbeatId,
+        scheduledAt: payload.scheduledAt,
+        reason
+      });
+    } catch {
+      return Object.freeze({ status: 'unknown', reason: 'report-pool-poison-unconfirmed' });
+    }
+  };
+
+  let claim;
+  try {
+    claim = await governor.claimStatusReportSlot({
+      heartbeatId: payload.heartbeatId,
+      scheduledAt: payload.scheduledAt,
+      poolId: admission.poolId
+    });
+  } catch {
+    const poisonResult = await poison('status-report-claim-unknown');
+    return Object.freeze({
+      status: 'unknown',
+      persisted: false,
+      usage: usage(),
+      poisonStatus: poisonResult.status
+    });
+  }
+  if (claim.status !== 'claimed') {
+    if (claim.status === 'unknown') {
+      const poisonResult = await poison('status-report-claim-unknown');
+      return Object.freeze({
+        status: 'unknown',
+        persisted: false,
+        usage: usage(),
+        poisonStatus: poisonResult.status
+      });
+    }
+    return Object.freeze({
+      status: claim.status,
+      persisted: false,
+      usage: usage(),
+      reason: claim.reason ?? null
+    });
+  }
+
+  const updatedAt = new Date().toISOString();
+  const report = Object.freeze({
+    heartbeatId: payload.heartbeatId,
+    startedAt: payload.scheduledAt,
+    updatedAt,
+    status: 'completed-with-holds',
+    heartbeatStatus: 'completed-with-holds',
+    reportType: 'status-only',
+    statusOnly: true,
+    workProfile: payload.workProfile,
+    reason: payload.d1WorkAdmission.reason,
+    errorCode: payload.d1WorkAdmission.errorCode,
+    resumeCondition: payload.d1WorkAdmission.resumeCondition,
+    workflowD1WorkStarted: false,
+    publicActionsStarted: false,
+    publicWrites: 0,
+    d1Usage: preflightUsage,
+    statusReportPool: Object.freeze({
+      poolId: admission.poolId,
+      rowsRead: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsRead,
+      rowsWritten: D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsWritten
+    }),
+    pendingWork: Object.freeze([
+      'D1-dependent work is held until a fresh account-wide snapshot confirms sufficient headroom.'
+    ]),
+    reportDurability: 'd1-status-report'
+  });
+
+  try {
+    await saveD1HeartbeatStatusReport(meteredDb, report);
+  } catch {
+    const poisonResult = await poison('status-report-upsert-unknown');
+    return Object.freeze({
+      status: 'unknown',
+      persisted: false,
+      usage: usage(),
+      poisonStatus: poisonResult.status
+    });
+  }
+
+  const measured = usage();
+  if (measured.status !== 'complete' || measured.unknownMetadataCount !== 0 ||
+      measured.overBoundCount !== 0 ||
+      measured.rowsRead > D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsRead ||
+      measured.rowsWritten > D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsWritten) {
+    const poisonResult = await poison('status-report-usage-unknown');
+    return Object.freeze({
+      status: 'saved-usage-unknown',
+      persisted: true,
+      usage: usage(),
+      poisonStatus: poisonResult.status
+    });
+  }
+  return Object.freeze({ status: 'saved', persisted: true, usage: measured });
+}
+
 async function runD1StatusOnlyWorkflow({ step, payload, logger = console } = {}) {
   if (!step || typeof step.do !== 'function') {
     throw new TypeError('D1-held heartbeat requires a durable Workflow status-only step');
