@@ -1,3 +1,9 @@
+## 2026-12-31T22:36:10.000Z UTC — enforce unique reply-job idempotency keys in SQLite
+
+- Review of the new `saveJob` lookup found that idempotency was checked by a JSON expression query but not enforced by a database constraint. Two concurrent writes could race between lookup and insert.
+- Add a unique expression index for `job` records on `json_extract(payload_json,'$.idempotencyKey')`. This makes duplicate idempotency keys fail atomically at SQLite level; keep the existing readback/conflict handling and same-job replay behavior.
+- Offline schema hardening only. No live Moltbook read/POST, AI inference, production Worker/resource, D1/DO/KV binding or deployment changed.
+
 ## 2026-12-31T22:35:12.000Z UTC — add atomic notification expiry batch and regression
 
 - Added `expireNotifications` to the SQLite state machine and isolated DO wrapper. It validates a maximum 500 entries, validates each optional expected reply-job transition, and updates notification plus matching queued/deferred/held reply job within one SQLite transaction. Per-entry results report notification and reply-job expiry separately.
