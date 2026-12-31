@@ -2397,3 +2397,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 - Re-read the updated fast-feedback workflow and the repository's Node `node:test` conventions. The workflow concurrency group now includes the PR number and exact head SHA; a dedicated regression test is needed so later edits cannot silently restore PR-wide cancellation.
 - **Decision:** add a focused offline test asserting the exact-head concurrency expression and unchanged duplicate-run cancellation policy. This test performs no network access, no D1/DO operation, and no public action.
+
+
+## 2026-12-31T14:06:40.822Z UTC — exact-head fast-feedback regression test added
+
+- Added `tests/release/fast-feedback-concurrency.test.js`. It asserts the fast-feedback concurrency key contains both PR number and exact head SHA, and that duplicate runs on the same SHA retain `cancel-in-progress: true`.
+- The test uses the existing Node `node:test` suite and only reads the workflow file. It makes no network calls and has no Worker, D1, Durable Object, AI or Moltbook side effects.
+- The test file is under `tests/**`, so the candidate's standard test and release-gate workflows should re-run on the new exact head. No production runtime/configuration or Cloudflare resource changed.
