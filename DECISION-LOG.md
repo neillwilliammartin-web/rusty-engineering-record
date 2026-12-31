@@ -3465,3 +3465,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The CPU workflow's isolated profile benchmark steps completed, but its final regression stage is red. This is not a green CPU or full-suite result. The separate first-pass writing and offline verification workflows passed; fast PR feedback remains in progress and Source CI has not started.
 - Do not change these assertions merely to clear CI. Trace whether the exact lease was completed earlier and the report is correctly recognising an idempotent completion, or whether the idle-profile change is incorrectly creating/propagating a completion. Preserve partial outcome status, lease ownership, and no-public-write accounting.
 - No production Worker, D1, KV, Durable Object, Cron, AI service, public Moltbook action, binding, budget, secret or deployment was touched.
+
+
+## 2026-12-31T20:33:22Z UTC — classify idempotent heartbeat lease completion correctly
+
+- Reviewed the three failed assertions against `completeHeartbeatAfterResearch` and `runWorkflowHeartbeatReportStep`. In each case the exact heartbeat lease is completed during the durable Workflow, and the report step recognises the same `lastRun.runId` as an idempotently completed heartbeat. The returned report status is therefore `completed`, even where the final heartbeat outcome is `partial` because D1 budget prevented public work.
+- The two continuation tests already assert that exactly one heartbeat completion was persisted; expecting `not-pending` contradicts that evidence. The D1-hold test likewise asserts that the active lease is cleared and a partial `lastRun` exists. No source change is required to fix these three expectations.
+- Decision: update only the three stale `heartbeatCompletionStatus` assertions to `completed`. Keep all public-write, lease-release, partial-status, 21-second-gap and continuation assertions unchanged. Then rerun the affected tests, full 48-slot replay and exact-head CI.
+- No production or live Rusty resources/actions were touched.
