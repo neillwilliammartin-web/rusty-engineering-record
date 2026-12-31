@@ -2274,6 +2274,65 @@ test('a pre-execution D1 budget denial is saved as a resumable hold without zero
     item.includes('d1-governor-step-read-budget-exhausted')));
 });
 
+test('a D1 budget hold with no public write releases the partial lease for the next natural heartbeat', async () => {
+  const calls = runtimeFactoryCalls();
+  const heartbeatState = {
+    activeRun: {
+      runId: heartbeatId,
+      startedAt: scheduledAt,
+      leaseExpiresAt: '2026-12-21T21:45:00.000Z'
+    },
+    nextHeartbeatAt: null
+  };
+  calls.repository.getHeartbeatState = async () => structuredClone(heartbeatState);
+  const runtimeFactory = (_env, options) => {
+    const runtime = calls.factory(_env, options);
+    runtime.ports.storage.completeHeartbeat = async (runId, finishedAt, outcome, _nextAt, statePatch) => {
+      assert.equal(runId, heartbeatId);
+      Object.assign(heartbeatState, structuredClone(statePatch));
+      heartbeatState.activeRun = null;
+      heartbeatState.lastRun = {
+        runId,
+        status: outcome.status,
+        finishedAt,
+        reason: outcome.reason
+      };
+      return heartbeatState.lastRun;
+    };
+    return runtime;
+  };
+  const step = {
+    async do(name, _options, callback) {
+      if (name.endsWith(':initialize') || name.endsWith(':budget-hold-report')) return callback();
+      const error = Object.assign(new Error('budget held before callback'), {
+        code: 'd1-governor-step-read-budget-exhausted'
+      });
+      Object.defineProperty(error, 'd1PreExecutionHold', {
+        value: { version: 1, reason: error.code, stepName: name, stepClass: 'work-unit' }
+      });
+      throw error;
+    }
+  };
+
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory
+  });
+
+  assert.equal(outcome.status, 'deferred');
+  assert.equal(outcome.heartbeatReportStatus, 'completed-with-holds');
+  assert.equal(outcome.heartbeatCompletionStatus, 'completed');
+  assert.equal(outcome.publicActionWrites, 0);
+  assert.equal(heartbeatState.activeRun, null,
+    'when no public write is outstanding, the partial lease is safely released');
+  assert.equal(heartbeatState.lastRun.status, 'partial');
+  assert.equal(calls.repository.reports[0].status, 'completed-with-holds');
+  const reportEvent = calls.repository.events.find(event => event.type === 'heartbeat-report-updated');
+  assert.equal(reportEvent.details.publicWrites, 0);
+});
+
 test('a Workflow exception does not write a failure report after its exact heartbeat lease expires', async () => {
   const step = durableStepStore();
   const repository = createHeartbeatReportRepository();
