@@ -926,6 +926,7 @@ export class RustyActivityControlStateMachine {
   }
 
   saveIntent(intent) {
+    this._assertNotificationStateDay();
     if (!intent || typeof intent !== 'object' || Array.isArray(intent)) {
       throw new Error('invalid-public-action-intent');
     }
