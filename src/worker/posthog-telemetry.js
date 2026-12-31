@@ -382,6 +382,17 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
   const d1Usage = result?.d1Usage ?? error?.d1UsageSnapshot ?? null;
   const d1UsageStatus = ['complete', 'unknown'].includes(d1Usage?.status)
     ? d1Usage.status : null;
+  const statusReportPoolUsage = result?.statusReportPoolUsage ?? null;
+  const statusReportPoolStatus = [
+    'saved', 'saved-usage-unknown', 'unknown', 'unavailable', 'expired', 'consumed'
+  ].includes(result?.statusReportPoolStatus) ? result.statusReportPoolStatus : null;
+  const heartbeatReportStatus = [
+    'persisted', 'persisted-usage-unknown', 'observability-only', 'unknown'
+  ].includes(result?.heartbeatReportStatus) ? result.heartbeatReportStatus : null;
+  const reportDurability = ['d1-status-report', 'cloudflare-worker-observability']
+    .includes(result?.reportDurability) ? result.reportDurability : null;
+  const d1WorkAdmissionStatus = ['held', 'reserved'].includes(result?.d1WorkAdmissionStatus)
+    ? result.d1WorkAdmissionStatus : null;
   const observabilityEventTimestampMs = optionalCount(result?.observabilityEventTimestampMs);
   const allErrorCodes = [...new Set([
     safeErrorCode(error?.code), safeErrorCode(result?.errorCode),
@@ -411,6 +422,22 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       d1_query_cost_count: optionalCount(d1Usage?.queryCostCount),
       d1_query_cost_summary_incomplete: d1Usage?.queryCostSummaryIncomplete === true,
       d1_query_costs: safeD1QueryCosts(d1Usage?.queryCosts),
+      d1_work_admission_status: d1WorkAdmissionStatus,
+      status_only: result?.statusOnly === true,
+      heartbeat_report_status: heartbeatReportStatus,
+      heartbeat_report_persisted: result?.heartbeatReportPersisted === true,
+      report_durability: reportDurability,
+      status_report_pool_status: statusReportPoolStatus,
+      status_report_pool_poison_status: ['poisoned', 'unknown', 'unavailable']
+        .includes(result?.statusReportPoolPoisonStatus) ? result.statusReportPoolPoisonStatus : null,
+      status_report_pool_usage_status: ['complete', 'unknown'].includes(statusReportPoolUsage?.status)
+        ? statusReportPoolUsage.status : null,
+      status_report_pool_rows_read: optionalCount(statusReportPoolUsage?.rowsRead),
+      status_report_pool_rows_written: optionalCount(statusReportPoolUsage?.rowsWritten),
+      status_report_pool_query_count: optionalCount(statusReportPoolUsage?.queryCount),
+      status_report_pool_unknown_metadata_count: optionalCount(statusReportPoolUsage?.unknownMetadataCount),
+      status_report_pool_over_bound_count: optionalCount(statusReportPoolUsage?.overBoundCount),
+      status_report_pool_query_costs: safeD1QueryCosts(statusReportPoolUsage?.queryCosts),
       scheduled_time_ms: optionalCount(timestampMs),
       observability_event_timestamp_ms: observabilityEventTimestampMs,
       heartbeat_duration_ms: durationMs,
