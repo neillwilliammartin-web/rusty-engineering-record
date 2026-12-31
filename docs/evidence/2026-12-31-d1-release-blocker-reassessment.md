@@ -112,3 +112,9 @@ PR #1634 is merged to `main` as `4f408f9d0248446e25ec386ffdc1b3215f2ee626`. Migr
 - Changed reservation to a single bounded burst, capped by the remaining daily working allowance and the per-heartbeat ceiling. Only one heartbeat reservation may be in flight; settlement replaces it with measured usage before another natural slot is admitted. The 3.75m-read / 75k-write working ceilings and 25% provider reserve remain unchanged.
 - Initialization now reserves the work-unit plus finalization and settlement tails. Maximum full-heartbeat sequence is 175,000 reads and 4,258 writes: initialization 150,000/2,000; work unit 15,000/250; finalization 9,900/2,003; settlement 100/5. The whole-heartbeat caps are 200,000 reads / 4,258 writes.
 - Added regression coverage for first-slot burst reservation, exact budget arithmetic, and the complete worst-case initialization/work-unit/finalization/settlement sequence. Exact-head CI must pass. No live Cloudflare/D1 action or production operation was performed.
+
+## 2026-12-31T02:09:38.505Z UTC — preflight write allowance included
+
+- A final accounting pass confirmed that the preflight D1 usage meter is carried into the heartbeat aggregate. Its reserved maximum of five writes therefore must be included in the heartbeat cap as well as the initialization, work-unit, finalization and settlement costs.
+- Raised the whole-heartbeat write cap and one-in-flight reservation ceiling from 4,258 to 4,263. The full worst-case sequence is now 175,200 reads (including the 200-read preflight allowance) and 4,263 writes (5 preflight + 2,000 initialization + 250 work unit + 2,003 finalization + 5 settlement).
+- Updated the full-sequence regression to exercise the preflight maximum. Daily working limits remain 3.75m reads / 75k writes; the 25% provider reserve is unchanged. Exact-head CI remains required.
