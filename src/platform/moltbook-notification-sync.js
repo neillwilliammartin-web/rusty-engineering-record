@@ -1412,6 +1412,7 @@ function isConfirmedVisibleNotificationReply(notification, job, outcome, checked
   return outcome?.resolution?.state === 'visible' &&
     outcome?.publicReadback === 'visible' &&
     evidence.available === true &&
+    evidence.authoritative === true &&
     evidence.visible === true &&
     evidence.threadListed === true &&
     [
