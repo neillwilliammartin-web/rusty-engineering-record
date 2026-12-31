@@ -3848,3 +3848,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The successful preflight returns a compact proof containing exact post ID, positive content length and checked time. That proof is included in the prepared action, validated and carried through the durable Workflow coordinator into `submitPublicActionWorkUnit`. The submission unit skips a second GET only when the proof matches the intent source ID and is no older than 30 minutes; recovery without proof and direct legacy callers still perform their own source GET before transport.
 - The full replay no longer overrides the source reader with a raw unmetered fake. It now falls back to the runtime's metered `researchThreadReadClient` path, so exact source GETs consume the same bounded per-profile thread-read lane as production. Notification reply reads and public readbacks remain separate.
 - Exact-head validation must confirm 35 source GETs, one per ordinary comment, 15 notification replies, five posts, one profile check per natural slot, and all existing caps. No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T20:56:13Z UTC — replay must bypass the default fake source reader and count real GET paths
+
+- The full replay still inherited `createFakePlatform().readSourcePost`, which only increments an in-memory counter and returns synthetic evidence. Removing the earlier custom override did not remove this default fake, so the runtime wrapper continued selecting it instead of the metered `researchThreadReadClient` fallback.
+- Decision: delete the fake platform's `readSourcePost` method only in the 48-slot integration replay, forcing the runtime wrapper to use the production metered fallback. Replace the synthetic `platform.sourcePostReads` assertion with an exact count and identity check over recorded `GET /api/v1/posts/community-post-{id}` fetch paths. Other unit tests retain their explicit fake read methods.
+- This makes the full replay prove the real bounded read path rather than only a stub invocation. No production or live Rusty resources/actions were touched.
