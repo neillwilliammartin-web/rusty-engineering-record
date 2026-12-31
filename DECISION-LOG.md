@@ -1,3 +1,13 @@
+## 2027-01-01T01:31:00Z UTC — exact transport history guard and release-marker regressions
+
+- Re-read the current thread transport evidence helper, result transition, release marker append, public outcome write guard and focused Activity-Control tests at exact PR head 325d3d71b367e470b596a8f4dbf3f56cde541d62.
+- The state machine now validates the complete append-only outcome history rather than filtering only matching entries: every row must match the exact action ID and saved intent idempotency key, preserve the first valid transport result, and identify thread participation when a kind is present. Missing or structurally inconsistent history fails before action/reservation mutation. Visible verification and not-visible release both require the proof transport to match the saved original.
+- A proven release appends a non-retryable not-visible marker in the same transaction as the reservation and released-slot projection. Repeated release validates the complete history and terminal marker; subsequent outcome writes are blocked.
+- Added offline tests for missing history, wrong idempotency key, visible-proof transport mismatch, successful thread outcome history, unverified quarantine, and the release marker's latest not-visible state. Existing accepted/unknown and prior-visible no-release cases remain.
+- Exact-head CI is pending. No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2027-01-01T01:46:00Z UTC — bind persisted action outcome metadata to the saved intent
 
 - Re-read the executor's `recordOutcome` payloads, Activity-Control intent/outcome storage contract, thread result-history validation and updated wrapper regression at exact head befef3eff4254e87e8fbfb6aa7e23afea0a10783.
