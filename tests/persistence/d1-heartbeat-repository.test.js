@@ -111,6 +111,27 @@ function fixture() {
   const repository = createD1HeartbeatRepository(db, { limits, clock: () => current });
   return { db, ...db, repository: assertD1HeartbeatRepository(repository), limits, setNow(value) { current = value; } };
 }
+function captureDatabaseQueries(database, predicate) {
+  const queries = [];
+  const originalPrepare = database.prepare.bind(database);
+  database.prepare = sql => {
+    const statement = originalPrepare(sql);
+    return new Proxy(statement, {
+      get(target, property) {
+        if (property === 'all') {
+          return (...values) => {
+            if (predicate(sql)) queries.push({ sql, values: [...values] });
+            return target.all(...values);
+          };
+        }
+        const value = target[property];
+        return typeof value === 'function' ? value.bind(target) : value;
+      }
+    });
+  };
+  return queries;
+}
+
 function captureQueries(db) {
   const queries = [];
   const originalPrepare = db.prepare.bind(db);
@@ -3745,36 +3766,23 @@ test('stale-run intent recovery probes the parent index from bounded owners inst
     publicReadback: 'unavailable',
     publicReadbackEvidence: { staleRecoveryReadback: false }
   });
-  let capturedIntentLookup = null;
-  const originalPrepare = f.db.prepare.bind(f.db);
-  f.db.prepare = sql => {
-    const prepared = originalPrepare(sql);
-    return {
-      bind(...params) {
-        if (sql.includes('terminal_job_candidates AS MATERIALIZED')) {
-          capturedIntentLookup = { sql, params };
-        }
-        prepared.bind(...params);
-        return this;
-      },
-      async first() { return prepared.first(); },
-      async all() { return prepared.all(); },
-      async run() { return prepared.run(); }
-    };
-  };
+  const captured = captureDatabaseQueries(
+    f.database, sql => sql.includes('terminal_job_candidates AS MATERIALIZED')
+  );
 
   await f.repository.acquireHeartbeatLease(
     'stale-intent-query-plan-run', '2026-12-07T12:00:00.000Z', 1_000
   );
   const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
   assert.equal(inspection.status, 'stale');
+  const capturedIntentLookup = captured[0];
   assert.ok(capturedIntentLookup, 'the stale-run intent-owner query must execute');
 
   // EXPLAIN is evaluated against the repository's local in-memory SQLite
   // fixture and the exact captured SQL/parameters; no production D1 is queried.
-  const plan = f.db.database.prepare(
+  const plan = f.database.prepare(
     `EXPLAIN QUERY PLAN ${capturedIntentLookup.sql}`
-  ).all(...capturedIntentLookup.params);
+  ).all(...capturedIntentLookup.values);
   const details = plan.map(row => row.detail);
   const latestAttemptLookups = details.filter(detail =>
     detail.includes('SEARCH candidate USING INDEX idx_rusty_runtime_parent (record_type=? AND parent_id=?)')
@@ -3921,7 +3929,9 @@ test('stale recovery reads only the latest intent for an owner with a long retry
     insertIntent.run(actionId, owner.id, index, at, at, JSON.stringify(intent));
     insertOutcome.run(actionId, at, at, JSON.stringify(outcome));
   }
-  const queries = captureQueries(f.db);
+  const queries = captureDatabaseQueries(
+    f.database, sql => sql.includes('terminal_job_candidates AS MATERIALIZED')
+  );
   await f.repository.acquireHeartbeatLease(
     'latest-action-intent-recovery-run', '2026-12-07T12:00:00.000Z', 1_000
   );

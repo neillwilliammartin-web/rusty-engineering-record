@@ -222,3 +222,12 @@ Production migration 0012 remains applied and verified by run 52890261035. Suppo
 ## 2026-12-31T03:29:11Z UTC — stale-owner query capture alignment
 
 Both stale-owner query-plan test hooks now match the leading `terminal_job_candidates AS MATERIALIZED` CTE. The bulk public-action state binding assertion reads the sole argument at parameter zero. Production SQL is unchanged; fresh exact-head source CI is required.
+
+
+## 2026-12-31T03:29:53Z UTC — capture actual SQLite prepare calls in stale recovery tests
+
+The stale-owner tests were still patching the outer D1 adapter after the repository had captured its prepare method. That interception point was too late, so the tests could not observe the SQL that actually reached the in-memory SQLite connection. The query executed and returned the expected recovery result, but the test failed before reaching EXPLAIN.
+
+The two tests now intercept the raw in-memory `DatabaseSync.prepare` method and capture the exact bound values when the target statement's `all()` executes. This keeps the EXPLAIN assertion tied to the real SQL and parameters. No production SQL, index, admission bound or recovery behavior changes.
+
+No live D1 query, production migration, Cloudflare API call, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed.
