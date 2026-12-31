@@ -1,3 +1,12 @@
+## 2027-01-01T00:05:00Z UTC — seed existing follow usage before permitting the separate follow cap
+
+- Re-read the current community reservation methods, shared-budget calculation, seedDay contract, day table, test helpers and D1 community budget source at exact head 6d3dbfd5092213599d82b0273ecbea837511268b.
+- The DO reservation ledger currently allows `follow-agent` reservations under a separate three/day bucket, but its day seed carries only comment/reply and post totals. Existing D1 follow reservations already settled earlier that UTC day would therefore be absent from the DO's follow count and could permit more than three follows.
+- Decision: extend the verified seed with an explicit integer `followCommitted` count (0–3), persist and compare it idempotently, include it in the community follow snapshot and cap calculation, and add a regression proving a seed of two allows only one further reservation. Missing/invalid follow totals must fail closed; tests default the verified fixture to zero. This does not enable follows or thread actions in the live runtime.
+- No live D1, Worker/Workflow, AI, Moltbook request, namespace/binding, production resource or deployment.
+
+---
+
 ## 2027-01-01T00:07:00Z UTC — align thread reservation release evidence across D1 and SQLite adapters
 
 - Re-read the community/thread architecture contract (especially lifecycle steps 3–5), the D1 community reservation repository, the shared community executor's two release branches, and the SQLite release guard at exact PR head 9e7a154d8d5aec72513dccf09608deb3ab0baab7.
