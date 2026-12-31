@@ -106,7 +106,7 @@ test('migration preflight reserves the account-wide five-minute usage tail', () 
 test('migration preflight reserves twice the terminal index entries for writes', () => {
   const data = fixtures();
   data.d1Preflight.result[0].results.find(row => row.kind === 'counts').value =
-    JSON.stringify({ totalRuntimeRows: 70_000, terminalJobs: 40_000 });
+    JSON.stringify({ totalRuntimeRows: 70_000, terminalJobs: 40_000, maxTerminalRecordIdBytes: 40 });
   assert.throws(() => evaluate(data), /projected D1 migration write cost/u);
 });
 
