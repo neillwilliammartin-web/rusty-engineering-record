@@ -2427,3 +2427,17 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Verified commit `fba210f61aee0d11a1c52dfe3fbbdf45278377b4` changes the report-pool funding test fixture from 1,000 to 2,000 rows of remaining write headroom. The preflight-inclusive pool requires 1,104 writes, so the previous fixture could not fund it even though it had enough reads.
 - The test now leaves enough writes for the full 1,104-row daily pool while still leaving insufficient room for the 18,440-row full heartbeat reservation. It continues to assert that the status-report pool is funded and remains available when the business heartbeat is denied.
 - No runtime implementation or reserve amount changed. This is test-fixture correction only; exact-head validation must pass on the final candidate before merge/deploy. No production D1/KV operation, Cloudflare resource, deployment, public action, Cron, secret, model or budget changed.
+
+
+## 2026-12-31T14:12:32.216Z UTC — exact-head validation green after status-report pool test correction
+
+Candidate head `eda4603fb14b054f2d8d7cf8a96238ea190b63d3` completed all four required checks successfully:
+
+- Source CI run `52979213037`: full offline suite **2,882/2,882 passed**, release-approval fixture tests **11/11 passed**, exact-SHA proof generated, reproducible production build/archive checks passed, production and isolated runtime dry-runs passed, and no deployment occurred.
+- Fast PR feedback run `52979213066`: **2,882/2,882 passed**, including the exact-head concurrency regression, and actionlint passed.
+- Offline CPU profile run `52979213094`: passed; 46 offline profiles were summarised, with no heartbeat replay or live resource use.
+- First-pass writing regression run `52979213018`: **157/157 passed**.
+
+The three earlier fast-feedback failures were stale test expectations/fixture headroom after the reviewed preflight-inclusive pool increase; the 10,800/1,104 daily reserve and 225/23 per-slot amount were retained. The fast-feedback concurrency fix also prevented a later commit from cancelling exact-head validation.
+
+PR #1675 remains draft, open and unmerged. These green checks validate only the exact candidate head above. No production Worker deployment, D1/KV write, Cloudflare Durable Object creation/binding/seed, public Moltbook action, Cron change, secret change, model change, budget increase or automatic rollback occurred.
