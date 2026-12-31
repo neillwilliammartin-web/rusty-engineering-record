@@ -231,46 +231,6 @@ export class RustyActivityControl {
     return this.machine.getCommunityActionBudgetSnapshot(now);
   }
 
-  getCommunityActionReservation(key) {
-    return this.machine.getCommunityActionReservation(key);
-  }
-
-  getCommunityActionBudgetSnapshot(now) {
-    return this.machine.getCommunityActionBudgetSnapshot(now);
-  }
-
-  getSharedCommentReplyBudgetSnapshot(now) {
-    return this.machine.getSharedCommentReplyBudgetSnapshot(now);
-  }
-
-  getBudgetSnapshot(bucket, now) {
-    return this.machine.getBudgetSnapshot(bucket, now);
-  }
-
-  reserveCommunityAction(input) {
-    return this.machine.reserveCommunityAction(input);
-  }
-
-  markCommunityActionUncertain(key, now) {
-    return this.machine.markCommunityActionUncertain(key, now);
-  }
-
-  settleCommunityAction(key, options) {
-    return this.machine.settleCommunityAction(key, options);
-  }
-
-  releaseCommunityAction(key, options) {
-    return this.machine.releaseCommunityAction(key, options);
-  }
-
-  saveIntent(intent) {
-    return this.machine.saveIntent(intent);
-  }
-
-  recordOutcome(actionId, outcome) {
-    return this.machine.recordOutcome(actionId, outcome);
-  }
-
   getDayStatus() {
     return this.machine.getDayStatus();
   }
