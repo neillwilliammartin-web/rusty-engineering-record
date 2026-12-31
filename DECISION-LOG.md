@@ -1,3 +1,9 @@
+## 2026-12-31T22:37:04.000Z UTC — enforce and test unique reply-job idempotency
+
+- Added a partial unique SQLite expression index for job records on their persisted `idempotencyKey`, closing the check-then-insert race in the offline store.
+- Extended the lifecycle regression: same idempotency key and identical job content returns the original job ID; same key with changed payload is rejected. The normal same-ID save replay remains idempotent.
+- Exact-head CI has not yet run for this newest candidate. No live Moltbook read/POST, AI inference, production Worker/resource, D1/DO/KV binding or deployment changed.
+
 ## 2026-12-31T22:35:10.000Z UTC — add bounded outstanding-job and public-action reconciliation reads
 
 - Re-read the D1 query definitions and notification synchronizer. The synchronizer calls `listOutstandingJobs` and `listPublicActionStatesForJobs`; the SQLite adapter currently exposes neither. Pending notification retrieval alone cannot recover linked jobs or reconcile an accepted/uncertain reply against its durable action intent/outcome.
