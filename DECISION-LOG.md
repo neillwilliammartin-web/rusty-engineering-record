@@ -1,3 +1,9 @@
+## 2026-12-31T22:04:00Z UTC — SHA-256 scope and verification runner checks corrected
+
+- The stable reservation scope helper is now asynchronous and uses Web Crypto SHA-256. Both the writing service and accounted verification runner await it before reserving; the internal scope is removed from provider input. Purpose-qualified writer/critic IDs and action/pass/repair-qualified verification IDs remain deterministic.
+- Updated the critic reservation assertion to the 64-hex SHA-256 format. Exact candidate `c3b41295c873b1bed04528da4506963720cebfc4` has **first-pass writing regression PASS** and **offline verification regression PASS**. Its Source CI run was cancelled after a newer commit arrived; fast PR feedback and offline CPU profile are still running. Do not claim full Source CI passed on this head.
+- No live AI inference, challenge replay, public Moltbook action, D1/DO/KV resource, binding or deployment was touched.
+
 ## 2026-12-31T22:05:00Z UTC — awaited verification identity hash and corrected SHA-256 assertion
 
 - The verification runner now awaits the asynchronous SHA-256 scope compactor before constructing its deterministic reservation ID. This was corrected on the branch after the 22:03 finding; a second explicit solver pass now receives its own hash rather than the same stringified Promise value.
