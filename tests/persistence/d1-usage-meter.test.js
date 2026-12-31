@@ -402,7 +402,7 @@ test('metered D1 denies raw, exec and withSession before reaching provider metho
   });
 });
 
-test('D1 query-cost ledger preserves unknown metadata and over-bound evidence', () => {
+test('D1 query-cost ledger preserves known actual usage and records over-bound evidence', () => {
   const meter = createD1UsageMeter({ maxRowsRead: 20, maxRowsWritten: 0 });
   const cost = {
     queryId: 'research-records-read',
@@ -415,8 +415,9 @@ test('D1 query-cost ledger preserves unknown metadata and over-bound evidence', 
   assert.throws(() => meter.recordResult(providerResult(11, 0), cost),
     error => error.code === 'd1-query-cost-bound-violated');
   const usage = meter.snapshot({ includeQueryCosts: true });
-  assert.equal(usage.status, 'unknown');
+  assert.equal(usage.status, 'complete', 'valid provider counters remain known even when they exceed the estimate');
   assert.equal(usage.rowsRead, 11);
+  assert.equal(usage.queryCostSummaryIncomplete, true, 'the violated estimate remains explicitly flagged');
   assert.equal(usage.queryCosts[0].overBoundCount, 1);
   assert.equal(usage.queryCosts[0].maxBoundRowsRead, 10);
 
