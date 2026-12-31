@@ -3991,3 +3991,9 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Review of the newly added shard tests found that `shardSeed()` applied `...overrides` after merging its nested defaults. A partial `dailyState` override therefore replaced the required baseline counters instead of changing only the requested AI allowance field, causing the test to fail at the wrong validation gate.
 - Change the helper so top-level overrides are applied first and `dailyState`/`continuityState` are then merged field-by-field. Production shard-state code is unaffected; this restores precise test coverage of the intended unverified-AI-allowance rejection.
 - No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T21:13:42Z UTC — shard test seed helper corrected
+
+- Reordered the shard test seed helper so explicit top-level overrides are retained while nested daily and continuity state overrides merge over complete defaults. This keeps the unverified AI allowance test focused on its intended gate and preserves verified defaults for all other fixtures.
+- This is test-only. The offline shard state implementation and production source are unchanged by this correction. Exact-head CI will validate the new module and tests.
