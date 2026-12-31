@@ -1,3 +1,11 @@
+## 2026-12-31T20:38:36Z UTC — correct the Profile A step-ceiling test's read-only expectations
+
+- Exact CPU-profile CI on the current candidate failed one assertion in the Profile A exact-step-ceiling integration test. The test observed the expected two read-only calls, `listPendingPublicActionSubmissions(50)` and `listDueJobs()`, but expected an empty event list.
+- Source review confirms the profile-only short circuit is reserved for an envelope already at the maximum work-step count before entering the durable public-action step. This integration test enters at the final available step, performs the bounded read-only recovery and due-job checks, then returns deferred-step-ceiling with zero public writes. It is not the profileCheckOnly branch.
+- Decision: assert the two actual read-only calls, matching the Profile B idle integration test. Keep the independent focused step-39 profileCheckOnly test asserting no job-list reads. No source behavior or production/live activity is changed.
+
+---
+
 ## 2026-12-31T20:38:30Z UTC — distinguish the preparation-time step count from the final ceiling
 
 - The latest CPU profile shows the Profile A exact-ceiling integration test performs its public-action preparation while the envelope is still at or below step 38, then uses later report/completion steps to reach the final step count of 48. Therefore it correctly follows the normal idle preparation path and reads pending submissions plus due public jobs; it does not enter profileCheckOnly.
