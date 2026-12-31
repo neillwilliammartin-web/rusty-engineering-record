@@ -1,3 +1,18 @@
+## 2027-01-01T00:41:00Z UTC — offline atomic thread reservation lifecycle slice
+
+- Re-read the current Activity-Control state machine, SQLite reservation schema/snapshot, community executor reservation-key logic, offline test fixtures and the architecture contract before and after the changes.
+- Implemented the first offline control-plane slice:
+  - Seed-time thread manifests remain rejected because D1 pending reservations are not imported at seed.
+  - Runtime thread preparation requires an exact pending reservation and matching persisted owner job, intent, key, UTC day, bucket, source and work profile.
+  - Thread claim revalidates the owner chain inside the same SQLite transaction as the prepared-to-started manifest update, heartbeat count and shared pacing. It allows the reserved 50th slot without counting the same reservation twice and checks that the 50/day total is invariant across claim.
+  - Result handling settles the reservation only for exact verified rendered proof; every incomplete result quarantines the action and marks the reservation uncertain/charged. The result-time accounting check uses the action's UTC day so a late readback does not switch the ledger day.
+- Added offline regressions for prepare-without-reservation hold, exact owner/profile claim, pending-to-started accounting parity, final 50th slot, verified settlement/idempotent result, and unverified quarantine/uncertain reservation.
+- Updated the Activity-Control architecture status to distinguish this implemented offline slice from the still-missing D1 pending-reservation import, safe post-claim release, generic D1 usage reservation port and community executor/DO wiring.
+- Relevant code/test/doc commits: `13d4390f`, `f62438ad`, `ec6967c7`, `cf8c48cd`, `548f1998`, `415c632a`, `6c912134`. Current branch head observed at audit time: b219041e785a2c3ee5ec5160fa785189f6dfc668.
+- Validation: exact-head CI has not yet appeared for the newest branch head; no test pass is claimed. Keep PR draft/unmerged. No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment, production resource or public action.
+
+---
+
 ## 2027-01-01T00:43:00Z UTC — after-fix audit: constructor schema migration syntax
 
 - Fixed the duplicate `const dayColumns` binding in `src/activity-control/state-machine.js`; the post-joined-comment schema refresh now uses `refreshedDayColumns` before checking `follow_seeded`.
