@@ -198,6 +198,8 @@ export async function readOperationModePreflight({ env, now = Date.now(), schedu
           reason: error.code,
           errorCode: 'RST-RES-006',
           errorDescription: 'Rusty held this heartbeat before normal work to protect the account-wide D1 Free allowance.',
+          ...(error.d1ReportPoolAdmission
+            ? { d1ReportPoolAdmission: error.d1ReportPoolAdmission } : {}),
           errorCategory: 'resource',
           severity: 'warning',
           retryable: true
