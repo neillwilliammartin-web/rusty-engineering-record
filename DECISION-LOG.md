@@ -3887,3 +3887,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The full replay still inherited `createFakePlatform().readSourcePost`, which only increments an in-memory counter and returns synthetic evidence. Removing the earlier custom override did not remove this default fake, so the runtime wrapper continued selecting it instead of the metered `researchThreadReadClient` fallback.
 - Decision: delete the fake platform's `readSourcePost` method only in the 48-slot integration replay, forcing the runtime wrapper to use the production metered fallback. Replace the synthetic `platform.sourcePostReads` assertion with an exact count and identity check over recorded `GET /api/v1/posts/community-post-{id}` fetch paths. Other unit tests retain their explicit fake read methods.
 - This makes the full replay prove the real bounded read path rather than only a stub invocation. No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T21:00:18Z UTC — prepared ordinary-comment source proof is missing in three full-suite fixtures
+
+- The full offline Source CI suite on the preceding candidate fails three tests at the new coordinator validation: two focused `public-action-workflow-coordinator.test.js` fixtures and the 48-slot full-workload replay. The coordinator now correctly refuses to persist a prepared ordinary comment unless its exact source proof (status, post ID, positive content length and checked-at timestamp) accompanies the prepared action.
+- The first failing Profile B fixture returns an ordinary-comment `preparedPublicAction` without `sourcePostReadback`. The continuation fixture appears to include proof but still fails, so inspect its exact runtime values and the replay's returned prepared action before changing the validation. Do not weaken the coordinator's source-proof requirement; ensure the heartbeat runner carries proof through the durable preparation boundary and update only incomplete fixtures if the runtime path is correct.
+- The current replay failure is not evidence of a live public write: all tests are offline fakes. No production or live Rusty resources/actions were touched.
