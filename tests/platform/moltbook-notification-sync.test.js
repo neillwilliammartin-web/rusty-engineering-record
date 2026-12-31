@@ -647,6 +647,23 @@ test('notification reply acknowledgement requires exact public visibility, not a
   await repository.setPublicOutcome(replyJobId, {
     resolution: { state: 'visible' },
     publicReadback: 'visible',
+    publicReadbackEvidence: {
+      ...baseEvidence,
+      authoritative: false,
+      verificationStatus: 'pending',
+      readbackSource: 'anonymous-public-thread-comments'
+    }
+  });
+  const nonAuthoritative = await synchronizer.acknowledgeReplyWorkUnit({
+    notificationId, replyJobId, acknowledgedAt: checkedAt
+  });
+  assert.equal(nonAuthoritative.status, 'held');
+  assert.equal(nonAuthoritative.reason, 'exact-public-visible-readback-not-confirmed');
+  assert.equal((await repository.getNotification(notificationId)).acknowledgedAt, null);
+
+  await repository.setPublicOutcome(replyJobId, {
+    resolution: { state: 'visible' },
+    publicReadback: 'visible',
     submissionEvidence: { remoteId: 'different-submission-id' },
     publicReadbackEvidence: {
       ...baseEvidence,
