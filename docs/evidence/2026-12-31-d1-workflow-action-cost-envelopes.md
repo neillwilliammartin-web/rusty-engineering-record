@@ -180,3 +180,20 @@ These are offline repository checks. They do not prove Cloudflare Insights repor
 The preflight stale-snapshot path still intentionally returns a structured status-only result through Worker Observability; it does not persist a D1 heartbeat report because there is no safe D1 reservation. Do not add an unreserved D1 write. A durable status-only record would require a separately accounted and pre-reserved budget within the existing 75% working ceiling.
 
 PR #1675 remains draft. No production deployment, live heartbeat, manual Workflow dispatch, D1/KV write, migration, public Moltbook action, secret change, model switch, budget change, or Cron change occurred.
+
+
+## Status-only Observability record — 2026-12-31T12:41:28Z UTC
+
+The preflight status-only path now explicitly identifies its record as `cloudflare-worker-observability`. For a stale account-wide snapshot it also records `resumeCondition=fresh-account-wide-d1-snapshot`, `workflowD1WorkStarted=false`, `publicActionsStarted=false`, and `publicWrites=0` in the returned result and the existing structured Worker log event. The normal content-free PostHog reporting hook remains the only additional reporting request; no retry or D1 write is added.
+
+This is intentionally an Observability-only status record, not a D1 heartbeat report. A D1 report without a confirmed reservation would violate the admission contract. The natural schedule remains unchanged; a later natural slot can resume when a fresh account-wide snapshot is available.
+
+### Latest exact-head validation
+
+Candidate code/test head `537a5d61bcb48fe6ff4874f55d5216a01fdbbd03` passed all four required PR checks:
+- Source CI `52966211605`: 2,869/2,869 full offline tests; 199/199 targeted research/editorial regressions; production build reproducibility, release fixtures and isolated build/runtime checks passed.
+- Offline CPU profile `52966211661`: passed.
+- Fast PR feedback `52966211543`: passed.
+- First-pass writing regression `52966211554`: passed.
+
+No production operation or deployment occurred. PR #1675 remains draft pending the documentation checkpoint and controlled-release review.
