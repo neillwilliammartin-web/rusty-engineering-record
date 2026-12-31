@@ -145,14 +145,37 @@ test('D1 governor budgets all databases, local primary usage, poller overhead an
     slotIndex: 2, now: '2026-12-30T01:00:00.000Z'
   });
   assert.equal(decision.allowed, true);
-  assert.equal(decision.reservation.reservedRowsRead, Math.floor(
-    (D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - decision.reservation.estimatedRowsRead) /
-      decision.reservation.remainingSlots
+  assert.equal(decision.reservation.reservedRowsRead, Math.min(
+    D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - decision.reservation.estimatedRowsRead,
+    D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat
   ));
-  assert.equal(decision.reservation.reservedRowsWritten, Math.floor(
-    (D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten - decision.reservation.estimatedRowsWritten) /
-      decision.reservation.remainingSlots
+  assert.equal(decision.reservation.reservedRowsWritten, Math.min(
+    D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten - decision.reservation.estimatedRowsWritten,
+    D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat
   ));
+});
+
+test('D1 governor reserves a bounded single-heartbeat burst so worst-case steps can start in the first natural slot', () => {
+  const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
+  const reservation = calculateD1DailyReservation(state, snapshot(), {
+    slotIndex: 0,
+    now: '2026-12-30T01:00:00.000Z'
+  });
+  assert.equal(reservation.allowed, true);
+  assert.equal(reservation.reservation.remainingSlots, 48);
+  assert.equal(reservation.reservation.reservedRowsRead, D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat);
+  assert.equal(reservation.reservation.reservedRowsWritten, D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat);
+
+  const preflightUsage = {
+    status: 'complete', rowsRead: 50, rowsWritten: 0, queryCount: 1, unknownMetadataCount: 0
+  };
+  const initialization = evaluateD1StepBudget({
+    reservation: reservation.reservation,
+    preflightUsage,
+    usageSnapshot: preflightUsage,
+    stepClass: 'initialization'
+  });
+  assert.equal(initialization.allowed, true, JSON.stringify(initialization));
 });
 
 test('D1 governor carries the estimated reporting tail into reservations without rewriting measured totals', () => {
@@ -481,19 +504,19 @@ test('D1 governor allows a bounded initialization step while preserving the acco
       version: 1,
       estimatedRowsRead: 1_750_000,
       estimatedRowsWritten: 10_000,
-      reservedRowsRead: 80_000,
-      reservedRowsWritten: 2_000
+      reservedRowsRead: 200_000,
+      reservedRowsWritten: 4_258
     },
     preflightUsage: {
       status: 'complete',
       rowsRead: 50,
-      rowsWritten: 2,
+      rowsWritten: 0,
       unknownMetadataCount: 0
     },
     usageSnapshot: {
       status: 'complete',
       rowsRead: 1_400,
-      rowsWritten: 500,
+      rowsWritten: 0,
       unknownMetadataCount: 0
     },
     stepClass: 'initialization'
@@ -731,6 +754,7 @@ test('D1 step ceilings cover the declared worst-case query costs and preserve fi
   );
   assert.equal(
     D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsWritten +
+      D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsWritten +
       D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten,
     D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsWritten
   );
@@ -740,9 +764,8 @@ test('D1 step ceilings cover the declared worst-case query costs and preserve fi
   );
   assert.ok(
     D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead +
-      D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead +
       D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsRead +
-      D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve <=
+      D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsRead <=
       D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsRead
   );
 });
