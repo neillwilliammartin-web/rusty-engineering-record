@@ -228,7 +228,18 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   assert.equal(outcomes.length, 48);
   assert.equal(new Set(outcomes.map(item => item.heartbeatId)).size, 48);
   assert.ok(ordinaryJobs.every(job => job?.state === 'completed'),
-    'all 35 ordinary comments must complete');
+    'all 35 ordinary comments must complete: ' + JSON.stringify({
+      jobs: ordinaryJobs.map(job => ({
+        id: job?.id,
+        state: job?.state,
+        reason: job?.reason,
+        nextAttemptAt: job?.nextAttemptAt
+      })),
+      writes: platform.writes.length,
+      notificationStates: notificationJobs.map(job => ({ id: job?.id, state: job?.state, reason: job?.reason })),
+      postStates: postJobs.map(job => ({ id: job?.id, state: job?.state, reason: job?.reason })),
+      heartbeatStatuses: perSlotSteps.map(slot => ({ id: slot.heartbeatId, status: slot.status }))
+    }));
   assert.ok(notificationJobs.every(job => job?.state === 'completed'),
     'all 15 notification replies must complete');
   assert.ok(notificationsSaved.every(item => item?.acknowledgedAt),
