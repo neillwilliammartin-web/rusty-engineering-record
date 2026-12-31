@@ -231,3 +231,10 @@ The latest source review confirms a second report-pool/governor defect alongside
 **Regression coverage:** Directly assert that both a fresh legacy-unverified snapshot and a correctly persisted estimate-only snapshot are denied by `calculateD1DailyReservation`; assert `reserveHeartbeat` does not create/fund a pool from either. Preserve existing diagnostic estimate tests. In the same source/test patch, return already-computed `remainingRowsRead` and `remainingRowsWritten` in the allowed reservation result so the existing fresh-verified pool funding branch can actually see headroom. Correct the status-report Workflow fixture's :15/Profile-B mismatch that currently fails the offline CPU-profile suite.
 
 No source change has been made in this entry. Production remains untouched.
+
+
+## 2026-12-31T13:17:12.301Z UTC — offline CPU profile failure isolated to new report-pool test fixture
+
+The offline CPU profile run `52971265367` failed in its full offline heartbeat/fake-D1 regression step with 66/67 tests passing. The sole failure was the new funded-report-pool replay test: it used scheduled slot `2026-12-31T12:15:00.000Z` (Profile A) but supplied `workProfile: 'b'`, so payload validation correctly rejected the fixture before exercising the report pool. This is a test-data mismatch, not evidence of a production-path failure. The current branch already includes the healthy-snapshot headroom-return correction in `d1-daily-governor.js`; the existing governor test verifies pool funding on a healthy fresh snapshot and the full heartbeat reservation remains available.
+
+**Planned correction:** change only that test fixture to `workProfile: 'a'`, retain slot index 24 and the :15 timestamp, then rerun exact-head Source CI, fast PR feedback and offline CPU profile. No production operation was performed.
