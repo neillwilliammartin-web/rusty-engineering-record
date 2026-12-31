@@ -23,8 +23,8 @@ export function createD1UsageMeter({ maxRowsRead = null, maxRowsWritten = null }
   let queryCount = 0;
   let unknownMetadataCount = 0;
 
-  function policyError(code) {
-    const error = new Error(code);
+  function policyError(code, details = null) {
+    const error = new Error(details ? code + ':' + details : code);
     error.code = code;
     return error;
   }
@@ -89,7 +89,11 @@ export function createD1UsageMeter({ maxRowsRead = null, maxRowsWritten = null }
     rowsWritten = nextRowsWritten;
     if (costBound && (meta.rows_read > costBound.rowsRead || meta.rows_written > costBound.rowsWritten)) {
       unknownMetadataCount += 1;
-      throw policyError('d1-query-cost-bound-violated');
+      throw policyError('d1-query-cost-bound-violated', [
+        'query=' + (costBound.queryId ?? 'unidentified'),
+        'read=' + meta.rows_read + '/' + costBound.rowsRead,
+        'written=' + meta.rows_written + '/' + costBound.rowsWritten
+      ].join(','));
     }
     return snapshot();
   }
@@ -174,11 +178,12 @@ export function createD1QueryCatalogue(entries, { requireCostBounds = false } = 
     if (costBound?.basis === 'validated-catalogue-read-window' && !/\bLIMIT\b/i.test(entry.sql)) {
       throw new TypeError('D1 query cost bound requires a SQL LIMIT or explicit override: ' + entry.id);
     }
+    const admittedCostBound = costBound ? Object.freeze({ ...costBound, queryId: entry.id }) : null;
     const admittedEntry = Object.freeze({
       id: entry.id,
       sql: entry.sql,
       validateBindings: entry.validateBindings,
-      costBound
+      costBound: admittedCostBound
     });
     byId.set(entry.id, admittedEntry);
     const sqlEntries = bySql.get(entry.sql) ?? [];
