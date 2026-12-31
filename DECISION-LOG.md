@@ -1,3 +1,9 @@
+## 2026-12-31T21:49:00Z UTC — replay test expectation aligned with fail-closed reservation response
+
+- The strict writer regression now simulates the DO ledger's exact duplicate-ID response. The first version of the assertion expected a thrown exception, but the writer contract returns a structured rejected draft with reason `ai-reservation-replay-held` when the reservation is refused.
+- Corrected the test to assert the structured hold, verify no second inference occurs, and then verify a new persisted retry generation receives a distinct reservation ID. The source behaviour is unchanged.
+- First-pass writing check had one assertion failure; all other 157 tests in that focused suite passed. Exact-head CI remains required after this correction. No live AI/public activity or production resources touched.
+
 ## 2026-12-31T21:43:00Z UTC — bounded stable reservation IDs and replay regression added
 
 - Deterministic writer reservation scopes are now compacted to a fixed 128-bit hexadecimal identity before building the reservation key. This accepts long durable caller IDs while keeping the final SQLite reservation ID within the existing 160-character limit. Scope is still derived from the durable caller value; it is not random or prompt-derived.
