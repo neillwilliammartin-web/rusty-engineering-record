@@ -2433,3 +2433,10 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Reviewed candidate commit `4ef390a1514d297308935816fc0740280a0eb5a7` against its exact diff. The status-only return contains the deterministic natural heartbeat ID, but the corresponding `rusty-worker-step-batch-finished` log still writes `heartbeatId: null`.
 - Decision: correct the log to use the same derived ID as the returned status-only record, then add/retain an exact regression assertion. No production state or public activity is involved.
 - No other source change is included in this correction. Exact-head CI has not yet run; do not claim validation.
+
+
+## 2026-12-31T10:05:54.257Z UTC — audit: GitHub connector commit-tree lookup error
+
+- A read/commit-preparation script expected the normalised commit response to expose `commit.tree.sha`; this connector response omits the tree object. The script stopped before creating a tree, commit or moving the candidate branch ref. Two unattached Git blobs may have been created; they are not referenced by any branch or commit.
+- Decision: retrieve the exact Git commit tree through the supported read-only GitHub REST endpoint, verify the candidate branch head remains unchanged, then retry the two-file correlation correction with an expected-SHA ref update.
+- No source ref, PR, production resource, D1 data or public Moltbook activity changed.
