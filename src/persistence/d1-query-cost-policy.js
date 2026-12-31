@@ -109,7 +109,7 @@ const writeOverrides = Object.freeze({
   'heartbeat-link-notification-reply-job-write': bound(2, 2, 'one-job-and-one-notification'),
   'research-learning-record-save': bound(1, 1, 'single-learning-record-key'),
   'research-schedule-by-name-update': bound(1, 2, 'single-schedule-row-plus-next-at-index-write'),
-  'research-record-create-if-absent': bound(1, 2, 'single-record-plus-generation-trigger'),
+  'research-record-create-if-absent': bound(1, 5, 'single-research-record-plus-index-and-generation-trigger-writes'),
   'research-record-upsert': bound(1, 3, 'single-record-plus-old-and-new-generation-trigger'),
   'research-vote-decision-claim': bound(1, 1, 'single-vote-decision-key'),
   'research-task-claim': bound(1, 2, 'single-record-plus-generation-trigger'),
