@@ -895,12 +895,15 @@ test('thread action claim atomically consumes its exact pending community reserv
   const owner = saveCommunityReservationOwner(control, {
     jobId: 'thread-claim-job', idempotencyKey: 'thread-claim-key', workProfile: 'b'
   });
-  const action = prepareReservedThreadAction(control, owner, { profile: 'b' });
-
-  assert.throws(() => claim(
-    control, action.actionId, 'b', 'heartbeat-thread-claim', owner.now
-  ), /thread-community-reservation-owner-or-state-mismatch/u,
-  'a prepared thread manifest cannot be claimed before its reservation exists');
+  const unreservedManifest = manifest(owner.jobId, {
+    profile: 'b', kind: 'thread',
+    payload: { communityReservationKey: owner.reservationKey, text: 'A useful addition to the discussion.' }
+  });
+  unreservedManifest.targetId = owner.sourceId;
+  assert.throws(() => control.prepareAction({
+    manifest: unreservedManifest, now: owner.now
+  }), /thread-community-reservation-owner-or-state-mismatch/u,
+  'a thread manifest cannot be prepared before its exact reservation exists');
 
   const reserved = control.reserveCommunityAction({
     idempotencyKey: owner.reservationKey, actionType: owner.actionType,
@@ -908,6 +911,7 @@ test('thread action claim atomically consumes its exact pending community reserv
   });
   assert.equal(reserved.ok, true);
   assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 1);
+  const action = prepareReservedThreadAction(control, owner, { profile: 'b' });
 
   const claimed = claim(control, action.actionId, 'b', 'heartbeat-thread-claim', owner.now);
   assert.equal(claimed.status, 'started');
