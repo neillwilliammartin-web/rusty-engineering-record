@@ -229,11 +229,11 @@ export function planNotificationPostQueueWorkUnit({
     throw new TypeError('notification post queue cursor must be null or a non-empty post ID');
   }
   const validPageCursor = value => value === null ||
-    (typeof value === 'string' && value.length <= 512 && !/[\\u0000-\\u001f]/u.test(value));
+    (typeof value === 'string' && value.length <= 512 && !/[\u0000-\u001f]/u.test(value));
   if (!validPageCursor(pageCursor) || !validPageCursor(lastPostPageCursor) ||
       !Array.isArray(lastPostPagePostIds) || lastPostPagePostIds.length > 100 ||
       lastPostPagePostIds.some(id => typeof id !== 'string' || !id.trim() ||
-        id.length > 160 || /[\\u0000-\\u001f]/u.test(id))) {
+        id.length > 160 || /[\u0000-\u001f]/u.test(id))) {
     throw new TypeError('notification post queue page-bound cursor is invalid');
   }
 
