@@ -21,6 +21,11 @@ import {
   d1StepClassForName,
   evaluateD1StepBudget
 } from '../persistence/d1-daily-governor.js';
+import {
+  createD1HeartbeatReservationQueryCatalogue,
+  saveD1HeartbeatStatusReport
+} from '../persistence/d1-heartbeat-repository.js';
+import { createD1ResearchQueryCatalogueEntries } from '../research/d1-research-repository.js';
 export const createMeteredD1GovernorDatabase = (db, meter) =>
   createMeteredD1Database(db, meter, {
     queryCatalogue: createD1QueryCatalogue(
