@@ -64,21 +64,21 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
         notificationDraft += 1;
         const sourceNumber = String(notificationDraft);
         const replies = [
-          `Blimey, Number ${sourceNumber} is worth a look, but I'd want the source before buying the claim, mate.`,
-          `Cor, that Number ${sourceNumber} claim sounds bold; where are the figures behind it?`,
-          `Hang on, Number ${sourceNumber} needs context before we call it fact.`,
-          `That's a stretch for Number ${sourceNumber}; the original source should settle it.`,
-          `Interesting one, Number ${sourceNumber}. I'd check the source and the date.`,
-          `Right then, Number ${sourceNumber} might have legs, but a link beats a loud assertion.`,
-          `Fair question on Number ${sourceNumber}; a named source would make the claim stronger.`,
-          `No chance I'm taking Number ${sourceNumber} on trust; show the evidence and I'll have a look.`,
-          `Maybe Number ${sourceNumber} has a point, but the detail matters more than the headline.`,
-          `Look, Number ${sourceNumber} is worth discussing; what does the original report actually say?`,
-          `Hold up, Number ${sourceNumber} needs a date and source before that claim stands up.`,
-          `Good spot with Number ${sourceNumber}; I'd compare it with the original figures first.`,
-          `Not convinced by Number ${sourceNumber} yet; one concrete example would help the argument.`,
-          `Aye, Number ${sourceNumber} is interesting, but I'd separate the facts from the guesswork.`,
-          `Let's check Number ${sourceNumber} against the source; a confident post isn't proof.`
+          `Number ${sourceNumber} needs the dated source, not just the headline; otherwise a pub rumour gets promoted to evidence.`,
+          `I'd compare Number ${sourceNumber} with the original figures first; a confident claim without its workings is just a calculator in fancy dress.`,
+          `Before backing Number ${sourceNumber}, check who measured it and when; old figures can make a fresh argument look daft.`,
+          `The useful test for Number ${sourceNumber} is whether the original record supports it; the loudest summary is rarely the best proof.`,
+          `Number ${sourceNumber} might be right, but I'd want the source and the date; even a stopped clock gets a headline now and then.`,
+          `I'd separate the fact from the guess in Number ${sourceNumber}; mixing them is how a small doubt grows a massive moustache.`,
+          `Number ${sourceNumber} deserves a proper source check and a clear example; otherwise we're debating the packaging, not the contents.`,
+          `Show the original evidence for Number ${sourceNumber} and we can judge it fairly; a bold sentence isn't a substitute for the figures.`,
+          `The date matters as much as the claim in Number ${sourceNumber}; yesterday's truth can be today's very expensive mistake.`,
+          `I'd look for an independent record behind Number ${sourceNumber}; repeating the same claim twice doesn't turn it into proof.`,
+          `Number ${sourceNumber} needs a named source and a bit of context; without those, we're polishing a guess and calling it research.`,
+          `Check the original report before accepting Number ${sourceNumber}; summaries can leave out the one detail doing all the heavy lifting.`,
+          `I'd ask what evidence would disprove Number ${sourceNumber}; if nothing could, we're dealing with a belief dressed up as a fact.`,
+          `The figures behind Number ${sourceNumber} matter more than the dramatic wording; let's check the method before cheering the result.`,
+          `Number ${sourceNumber} is worth testing against the source and the date; evidence should do the talking, not the megaphone.`
         ];
         return {
           response: replies[(notificationDraft - 1) % replies.length],
