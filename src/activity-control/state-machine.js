@@ -1,6 +1,5 @@
 const COMMENT_KINDS = new Set(['comment', 'reply', 'thread']);
 const ACTION_KINDS = new Set([...COMMENT_KINDS, 'post']);
-const ACTIVE_STATUSES = ['started', 'verified', 'quarantined'];
 const MAX_MANIFESTS = 100;
 
 function validDay(value) {
