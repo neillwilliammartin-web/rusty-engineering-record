@@ -186,13 +186,13 @@ test('D1 governor admits the complete worst-case initialization, work, finalizat
   });
   assert.equal(decision.allowed, true);
   const preflightUsage = {
-    status: 'complete', rowsRead: 0, rowsWritten: 0, queryCount: 0, unknownMetadataCount: 0
+    status: 'complete', rowsRead: 200, rowsWritten: 5, queryCount: 1, unknownMetadataCount: 0
   };
   const steps = [
-    { stepClass: 'initialization', rowsRead: 0, rowsWritten: 0 },
-    { stepClass: 'work-unit', rowsRead: 150_000, rowsWritten: 2_000 },
-    { stepClass: 'finalization', rowsRead: 165_000, rowsWritten: 2_250 },
-    { stepClass: 'settlement', rowsRead: 174_900, rowsWritten: 4_253 }
+    { stepClass: 'initialization', rowsRead: 200, rowsWritten: 5 },
+    { stepClass: 'work-unit', rowsRead: 150_200, rowsWritten: 2_005 },
+    { stepClass: 'finalization', rowsRead: 165_200, rowsWritten: 2_255 },
+    { stepClass: 'settlement', rowsRead: 175_100, rowsWritten: 4_258 }
   ];
   for (const step of steps) {
     const checked = evaluateD1StepBudget({
@@ -538,7 +538,7 @@ test('D1 governor allows a bounded initialization step while preserving the acco
       estimatedRowsRead: 1_750_000,
       estimatedRowsWritten: 10_000,
       reservedRowsRead: 200_000,
-      reservedRowsWritten: 4_258
+      reservedRowsWritten: 4_263
     },
     preflightUsage: {
       status: 'complete',
@@ -566,7 +566,7 @@ test('D1 governor blocks a work unit before it can cross the protected account c
       estimatedRowsRead: 4_300_000,
       estimatedRowsWritten: 80_000,
       reservedRowsRead: 80_000,
-      reservedRowsWritten: 4_258
+      reservedRowsWritten: 4_263
     },
     preflightUsage: {
       status: 'complete',
@@ -593,7 +593,7 @@ test('D1 governor fails closed for unknown step classes or incomplete usage meta
       estimatedRowsRead: 1000,
       estimatedRowsWritten: 100,
       reservedRowsRead: 80_000,
-      reservedRowsWritten: 4_258
+      reservedRowsWritten: 4_263
     },
     preflightUsage: {
       status: 'complete',
@@ -634,7 +634,7 @@ test('D1 governor enforces a total per-heartbeat execution ceiling across repeat
       estimatedRowsRead: 100_000,
       estimatedRowsWritten: 100,
       reservedRowsRead: 200_000,
-      reservedRowsWritten: 4_258
+      reservedRowsWritten: 4_263
     },
     preflightUsage: {
       status: 'complete',
@@ -710,7 +710,7 @@ test('D1 step guard uses the latest account-wide total and preserves the daily w
       estimatedRowsRead: 1_000_000,
       estimatedRowsWritten: 10_000,
       reservedRowsRead: 80_000,
-      reservedRowsWritten: 4_258
+      reservedRowsWritten: 4_263
     },
     preflightUsage: {
       status: 'complete',
@@ -786,7 +786,8 @@ test('D1 step ceilings cover the declared worst-case query costs and preserve fi
     D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten
   );
   assert.equal(
-    D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsWritten +
+    D1_DAILY_GOVERNOR_LIMITS.preflightRowsWrittenReserve +
+      D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsWritten +
       D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsWritten +
       D1_DAILY_GOVERNOR_LIMITS.finalizationReserveRowsWritten,
     D1_DAILY_GOVERNOR_LIMITS.maxHeartbeatExecutionRowsWritten
