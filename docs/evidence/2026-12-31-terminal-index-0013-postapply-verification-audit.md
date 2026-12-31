@@ -28,3 +28,13 @@ A fresh explicit owner approval is required before manually dispatching the read
 - The full npm test suite, production/isolated build dry-runs and artifact checks were skipped because this repository baseline has no package-lock.json; therefore the green Source CI result is not a claim that those skipped checks ran.
 - PR #1640 remains draft/open/unmerged. No live D1 readback, migration rerun, Worker deployment, or public Moltbook action was performed.
 - Next gate: fresh explicit owner approval before dispatching the new read-only verification workflow. The exact original post-apply failure remains undiagnosed until a read-only production response is available.
+
+## Merge checkpoint
+
+- timestamp_utc: 2026-12-31T03:50:40.139Z
+- PR #1640 was merged to `main` as `a854adbf4cf9d812443fbdca2ea95749ad7534c7`.
+- The manual-only read-only verification workflow is now present on the default branch: `.github/workflows/verify-reviewed-rusty-d1-0013.yml`.
+- Exact tested PR source head: `01a733cf4704f56c2e4ba7222633dcb17d5260e3`; the only later PR-head change before merge was this evidence document.
+- Merge-triggered Source CI run 52896759375 was in progress at the time of this record. The production release workflow is restricted to pushes on `rusty-production-release-20261211`; this merge targeted `main` and did not dispatch a Worker deployment.
+- PR #1611 remains draft/open/unmerged. No Worker deployment or public Moltbook action was started.
+- The new read-only production verifier has **not** been dispatched. It requires fresh explicit owner approval; do not rerun the migration-apply workflow.
