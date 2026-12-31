@@ -2455,7 +2455,7 @@ export async function commitNotificationInboxPageWorkUnit({
       atomic: false
     });
   }
-  const targetCursor = hasMore ? nextPageCursor : null;
+  const targetCursor = hasMore ? nextPageCursor : pageCursorAtStart;
   if (typeof repository.setNotificationContinuationCheckpoint === 'function') {
     try {
       const saved = await repository.setNotificationContinuationCheckpoint({
