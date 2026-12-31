@@ -1,3 +1,13 @@
+## 2026-12-31T22:39:54.423Z UTC — conservative SQLite due-job selector implemented
+
+- Added `listDueJobs(at, limit)` to the offline SQLite state machine and exposed it through the isolated DO wrapper.
+- It bounds the full stored job history at 5,000 candidates, returns only queued/deferred jobs whose scheduled and retry times are due, applies the 72-hour notification-reply, 24-hour ordinary-comment/thread-participation and 6-hour follow-agent freshness windows, and orders by priority then scheduled/created time and ID. Invalid timestamps, malformed identities, invalid priorities and candidate overflow fail closed.
+- Added wrapper regression coverage for priority ordering, future schedule, future retry, freshness expiry, exact expiry boundary, terminal-state exclusion and result-limit validation.
+- **Explicit limitation:** this first selector intentionally excludes running/held/completed readback-recovery work. It does not yet port the D1 intent/submission/outcome recovery predicate or claim/lease semantics, and must not be treated as full due-job parity or permission to submit public actions.
+- **Validation:** pending exact-head CI. No live activity, AI, D1, production binding or deployment.
+
+---
+
 ## 2026-12-31T22:39:19.977Z UTC — add a conservative D1-independent due-job selector
 
 - **Source contract reviewed:** D1 `listDueJobs(at, limit)` bounds the full job candidate history, selects due queued/deferred work plus specific public-action recovery states, applies notification/comment/follow expiry windows, and orders by priority then scheduled/created time and ID. Recovery eligibility depends on action intent, submission and outcome records.
