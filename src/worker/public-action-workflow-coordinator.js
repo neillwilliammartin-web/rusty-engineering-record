@@ -803,22 +803,10 @@ export async function runPublicActionPreparationStep({
       !pendingActionIds.has(job?.id) &&
       (!commentOnlyContinuation || (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind) && job?.recovery !== true)) &&
       (!permittedKinds || permittedKinds.has(job?.kind)));
-    if (jobs.length === 0) {
-      return {
-        status: 'no-due-public-action',
-        job: null,
-        actionId: null,
-        receipt: null,
-        resolution: null,
-        transportOutcome: null,
-        publicReadback: null,
-        publicWrites: 0,
-        readbackOnlyRecovery: false,
-        lastPublicWriteAt: current.lastPublicWriteAt,
-        pendingHeartbeatCompletion: null,
-        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
-      };
-    }
+    // Do not return early for an empty due-job list. The heartbeat runner
+    // still owns the one public-profile check for this natural :15/:45 slot
+    // and the durable lease/completion record; an empty list cannot select a
+    // public action.
     const readbackBudget = runtime.getSubrequestBudgetSnapshot();
     if (!hasMinimumImmediatePublicReadbackCapacity(readbackBudget)) {
       return {
