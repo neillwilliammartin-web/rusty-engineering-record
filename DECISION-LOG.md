@@ -1,3 +1,11 @@
+## 2026-12-31T21:10:14Z UTC — measure the complete replay against the three-shard Workflow budget
+
+- The full 48-slot replay already records each heartbeat's exact durable step count and the daily total, but only asserts the existing 48-work-step envelope and 2,250-step working ceiling. It does not expose the maximum slot count or include the proposed three-shard event-wait and handoff overhead in a visible diagnostic.
+- Decision: add a test-only step-profile line reporting per-slot counts, maximum, current daily total and the three-shard projection (current daily total + 48 event waits + 12 shard overhead). Do not change production step limits or assert the unproven 44-step target yet. Use the measured result to decide whether the three-shard alternative is viable without dropping work.
+- No live/production activity or resources changed.
+
+---
+
 ## 2026-12-31T21:08:02Z UTC — exact-head offline acceptance passed
 
 - Current candidate head: 593edfd8e5b0c7e3c09185ae565a78b9a944ee7b. Full Source CI run 53038308378 passed, including all 2,938 tests (2,938 passed, zero failed), exact-commit offline acceptance proof generation, repeatable production build, deployable-asset archive checks and isolated D1/KV/DO host build checks.
