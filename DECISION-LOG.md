@@ -1,3 +1,12 @@
+## 2026-12-31T20:44:22Z UTC — ordinary comments need a fresh source-post GET before submission
+
+- The latest full workload replay reaches the 55 public actions and all notification/post workload checks, but the source-read assertion reports zero GETs for 35 ordinary-comment source posts. The fake HTTP client already has an exact GET fixture for each community-post ID, but the action path never calls it.
+- Re-read the live heartbeat platform and submission work unit. The platform has an authenticated readClient.getPost capability, but ordinary-comment submission currently proceeds from the saved intent straight to the comment POST without checking that the source post still exists. This is a real source-freshness gap, not a test-count issue.
+- Decision: add a bounded authenticated source-post read for ordinary-comment actions before the Moltbook POST. Require an exact matching post ID and non-empty source content; if unavailable, mismatched or over budget, mark the action definitively not-sent and do not POST. Notification replies keep their separate notification/comment-page context and do not consume this ordinary-source read.
+- Route the read through the existing core-read budget, preserve no-retry/uncertain-POST rules, add platform and submission unit tests, and make the 48-slot fake exercise the real GET route. No live or production activity/resources changed.
+
+---
+
 ## 2026-12-31T20:43:41Z UTC — correct full-workload source-target assertion
 
 - The existing public-action platform tests already prove comment readback uses the anonymous public thread endpoint, checks the exact target post and comment, and requires the rendered green Verified badge; visible-but-unverified comments remain unverified.
