@@ -269,3 +269,18 @@ Exact-head validation on the current candidate exposed three expected test chang
 - Keep the funded report replay test asserting one claim, one report upsert, one CAS update, complete measured usage of 5 reads / 6 writes, and no pool poison once the strict catalogue and meter evidence are corrected.
 
 **Production:** unchanged. No D1 writes, manual Workflow, public action, deployment, or paid service was used.
+
+
+## 2026-12-31T13:25:07.809Z UTC — status-report metering and estimate-policy regression corrections applied
+
+**Candidate-only changes:**
+- Added a dedicated D1 status-report query catalogue containing only `heartbeat-report-upsert-returning`, with `requireCostBounds: true`. The exact 1-read / 5-write bound is therefore reserved before provider prepare; the status-only lane no longer relies on a broad optional-cost heartbeat/research catalogue.
+- Replaced the invalid top-level `measured.overBoundCount` check with a sum of per-query over-bound counters, and require `queryCostSummaryIncomplete === false`. A report can only be accepted as measured when every query had an explicit cost bound and no query exceeded it.
+- Updated the estimate-related governor tests to preserve diagnostic projections while asserting that estimate-only snapshots are refused for admission. Corrected the no-state fake-D1 assertion to expect the repository's actual null return for a missing record.
+- Retained the Profile A :15 status-report Workflow fixture correction.
+
+**Expected protected report accounting:** claim CAS worst case 12 reads / 3 writes; report upsert 1 read / 5 writes; poison CAS worst case 12 reads / 3 writes. Per-slot envelope remains 25 reads / 11 writes; daily pool remains 1,200 reads / 528 writes for 48 natural slots. The successful normal path measures 5 reads / 6 writes. No pool allowance is available for public actions.
+
+**Validation:** Exact-head CI/fast feedback/CPU profile are pending for the next commit. No pass is claimed at this point.
+
+**Production safety:** No production resource, D1 row, migration, Worker, Cron, public Moltbook activity, model, paid service or budget was changed.
