@@ -1,3 +1,11 @@
+## 2026-12-31T22:31:40.000Z UTC — add notification reply-job and terminal lifecycle storage
+
+- Added offline SQLite job save/read/update and bounded ID lookup with ID/idempotency conflict checks. Added pending-notification retrieval with linked reply-job readback, atomic reply-job linking, idempotent acknowledgement, no-reply retirement, and expiry.
+- Linking and acknowledgement require a saved `notification-reply` job. Acknowledgement storage does not verify public visibility; the existing synchronizer must first obtain exact rendered-profile readback proof. Retired/expired notifications cannot be linked or acknowledged, and acknowledged notifications leave the pending list.
+- Exposed the methods through the isolated DO wrapper and added a lifecycle regression covering missing-job rejection, idempotent save/link/ack, linked job retrieval, retirement and expiry.
+- Still not the complete notification repository: due-job selection, outstanding/open job recovery, batch expiry with atomic job transition, full D1 synchronizer adapter, runtime connection and stale-D1 public execution remain outstanding. Offline tests must pass before proceeding.
+- No live Moltbook read/POST, AI inference, production Worker/resource, D1/DO/KV binding or deployment changed.
+
 ## 2026-12-31T22:29:00.000Z UTC — extend notification storage to durable reply-job lifecycle
 
 - Re-read the D1 notification repository and notification synchronizer. The cursor/inbox storage port is not enough: the synchronizer also requires durable reply-job save/read/update, notification-to-job linking, verified-reply acknowledgement, no-reply retirement, expiry, and pending-notification-with-linked-job retrieval. Without these methods, saved notifications cannot safely progress through the existing queue lifecycle.
