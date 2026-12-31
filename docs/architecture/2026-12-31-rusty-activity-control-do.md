@@ -176,6 +176,12 @@ The source trace confirms this is a multi-port runtime refactor, not a small bin
 
 ## Exact Workers AI accounting adapter contract
 
+### Deterministic inference reservation identity
+
+- Every writing draft must receive a stable `reservationScopeId` from the durable Workflow heartbeat plus the exact persisted task identity. Scheduled posts use the post job ID and persisted draft generation; discussion comments use the source post ID; conversation returns use the conversation/thread and exact reply-to comment IDs; notification replies use the deterministic reply job ID and persisted draft-attempt generation; private recommendations use the persisted recommendation ID.
+- The writer derives the reservation ID from purpose, scope and bounded repair-attempt number. The independent writing critic derives a separate ID from the same scope. Recursive repairs retain the scope but increment the attempt number, so Workflow replay repeats the same reservation while a legitimate later task generation gets a distinct ID.
+- A missing or malformed scope is a pre-inference failure in the independent runtime. Prompt text, timestamps, random UUIDs and a heartbeat-only shared ID are not acceptable substitutes. Exact duplicate reservations remain held; they must never authorise a second inference. This prevents duplicate spend but does not recover a lost model response, which remains a safely held workflow outcome.
+
 The existing `createAccountedAiWritingService` and `createAccountedAiRunner` need more than generic reserve/settle calls. The writer's exact repository surface is:
 
 - `reserveUsage(bucket, estimatedNeurons, reservationId, at)`
