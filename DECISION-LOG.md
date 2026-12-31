@@ -1,3 +1,12 @@
+## 2026-12-31T20:54:19Z UTC — fix the source-proof hand-off into the durable submission step
+
+- Fast PR feedback fails the 48-slot replay and the accepted-POST recovery test with ReferenceError: Cannot access 'persisted' before initialization at public-action-workflow-coordinator.js:1360. The submission callback reads persisted.preparedPublicAction while persisted itself is still being initialised by step.do().
+- The preparation step already returns the validated sourcePostReadback proof, but its next Workflow envelope only carries actionId and reservationId. The proof therefore needs to be copied into the completed public-submit workUnit before the next step begins.
+- Decision: add sourcePostReadback to the public-submit workUnit during preparation, then pass current.workUnit.sourcePostReadback into submitPublicActionWorkUnit. This preserves one exact source GET, avoids a duplicate read and removes the temporal-dead-zone reference. Validate proof fields and freshness in the submission function; keep direct legacy submissions using their own reader fallback.
+- No production/live activity or resources changed.
+
+---
+
 ## 2026-12-31T20:50:56Z UTC — restore exact source verification immediately before public transport
 
 - Restored the source-read gate in submitPublicActionWorkUnit. For ordinary comments it calls platform.readSourcePost using the saved postId/sourceId, then requires available=true, an exact matching post ID and positive content length before platform.submit can run.
