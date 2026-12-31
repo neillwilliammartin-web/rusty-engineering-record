@@ -1,3 +1,12 @@
+## 2026-12-31T20:38:06Z UTC — correct the Profile A normal-idle integration assertion
+
+- The latest CPU run confirms the Profile A integration test is on the normal <=38-step path, not the profile-check-only reserve path. It correctly checks the profile, then loads pending submissions and due public jobs before returning no-due-public-action.
+- The test's remaining assertion incorrectly expected an empty event list, as though the high-step profile-only branch had run. The observed events are exactly pending-submissions(limit 50) followed by due-public-jobs, with no public write. The dedicated step-39 coordinator test separately covers the profile-check-only path and passed.
+- Decision: update the Profile A integration assertion to expect those two normal selector reads, retain one profile check and zero public writes, and keep the step-39 unit test for the reserved path. Do not change runtime behavior.
+- Re-run the exact CPU profile and full 48-slot replay. No live or production activity/resources changed.
+
+---
+
 ## 2026-12-31T20:36:52Z UTC — separate the normal idle path from the high-step profile-only path
 
 - The exact CPU profile shows the Profile A idle integration test reaches the normal no-due path (step count at or below 38), so its correct status is no-due-public-action. It does not exercise the separate profile-check-only path used when the Workflow has passed the 38-step work threshold.
