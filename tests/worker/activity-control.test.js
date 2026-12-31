@@ -1777,6 +1777,38 @@ test('SQLite notification draft pacing is monotonic and old rollback cannot dele
   }), /notification-next-draft-must-follow-last-draft/u);
 });
 
+test('isolated DO notification draft pacing is monotonic and stale release cannot clear a newer reservation', () => {
+  const { storage, control } = machine();
+  seed(control, []);
+  const rpc = new RustyActivityControl({ storage });
+  assert.equal(rpc.getNotificationDraftPacing(), null);
+  const first = rpc.setNotificationDraftPacing({
+    lastDraftAt: '2026-12-31T22:30:00.000Z',
+    nextDraftAt: '2026-12-31T22:31:00.000Z'
+  });
+  assert.equal(first.reserved, true);
+  const duplicate = rpc.setNotificationDraftPacing({
+    lastDraftAt: '2026-12-31T22:30:00.000Z',
+    nextDraftAt: '2026-12-31T22:31:00.000Z'
+  });
+  assert.equal(duplicate.reserved, false);
+  assert.equal(duplicate.lastDraftAt, first.lastDraftAt);
+  assert.throws(() => rpc.setNotificationDraftPacing({
+    lastDraftAt: '2026-12-31T22:30:30.000Z',
+    nextDraftAt: '2026-12-31T22:30:30.000Z'
+  }), /nextDraftAt must follow lastDraftAt/u);
+  const newer = rpc.setNotificationDraftPacing({
+    lastDraftAt: '2026-12-31T22:32:00.000Z',
+    nextDraftAt: '2026-12-31T22:33:00.000Z'
+  });
+  assert.equal(newer.reserved, true);
+  assert.equal(rpc.releaseNotificationDraftPacing(first.lastDraftAt), false);
+  assert.equal(rpc.getNotificationDraftPacing().lastDraftAt, newer.lastDraftAt);
+  assert.equal(rpc.releaseNotificationDraftPacing(newer.lastDraftAt), true);
+  assert.equal(rpc.getNotificationDraftPacing(), null);
+  assert.equal(rpc.releaseNotificationDraftPacing(newer.lastDraftAt), false);
+});
+
 test('daily GET-only recovery resolves the exact UTC Durable Object and never submits a POST', async () => {
   const { control } = machine();
   const action = {
