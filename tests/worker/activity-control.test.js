@@ -1576,3 +1576,98 @@ test('daily GET-only recovery resolves the exact UTC Durable Object and never su
     dayUtc: '2026-02-30', profile: 'a'
   }), /invalid-recovery-day-utc/u);
 });
+
+
+test('SQLite notification state preserves page-bound cursors and rejects conflicting inventories', () => {
+  const { control } = machine();
+  seed(control, []);
+
+  const firstPage = control.setNotificationPageCursor('page-5', { expectedCursor: null });
+  assert.equal(firstPage.cursor, 'page-5');
+  assert.equal(control.setNotificationPageCursor('page-stale', { expectedCursor: null }), false);
+
+  control.setNotificationScanCursor('post-1', {
+    pageCursor: 'page-5',
+    pagePostIds: ['post-1', 'post-2']
+  });
+  const expanded = control.setNotificationScanCursor('post-2', {
+    pageCursor: 'page-5',
+    pagePostIds: ['post-1', 'post-2', 'post-3']
+  });
+  assert.equal(expanded.postId, 'post-2');
+  assert.deepEqual(expanded.pagePostIds, ['post-1', 'post-2', 'post-3']);
+  assert.throws(() => control.setNotificationScanCursor('post-1', {
+    pageCursor: 'page-5',
+    pagePostIds: ['post-2', 'post-1', 'post-3']
+  }), /notification-page-post-inventory-conflict/u);
+
+  const advanced = control.setNotificationContinuationCheckpoint({
+    expectedPageCursor: 'page-5',
+    pageCursor: 'page-10',
+    scanCursor: null
+  });
+  assert.equal(advanced.pageCursor, 'page-10');
+  assert.equal(control.getNotificationPageCursor(), 'page-10');
+  assert.deepEqual(control.getNotificationScanCursor(), {
+    postId: null,
+    pageCursor: null,
+    pagePostIds: [],
+    updatedAt: advanced.updatedAt
+  });
+  assert.equal(control.setNotificationContinuationCheckpoint({
+    expectedPageCursor: 'page-5',
+    pageCursor: 'page-15',
+    scanCursor: null
+  }), false);
+});
+
+test('SQLite notification state preserves bounded comment-page retries and pending notification order', () => {
+  const { control } = machine();
+  seed(control, []);
+
+  control.setNotificationCommentPageState('post-retry', {
+    cursor: 'comments-2',
+    limit: 50,
+    processedCommentIds: ['comment-1'],
+    pendingCommentIds: ['comment-2'],
+    nextCursor: 'comments-3',
+    hasMoreSelected: true,
+    hasMorePages: true,
+    retry: true,
+    readFailed: false
+  });
+  const retry = control.getNotificationCommentPageState('post-retry');
+  assert.equal(retry.cursor, 'comments-2');
+  assert.deepEqual(retry.pendingCommentIds, ['comment-2']);
+  assert.deepEqual(control.listPendingNotificationCommentPageStates(10).map(item => item.postId), ['post-retry']);
+  assert.deepEqual(control.getNotificationCommentPageStates(['post-other', 'post-retry']).map(item => item.postId), ['post-retry']);
+
+  control.saveNotification({
+    id: 'notification-later',
+    receivedAt: '2026-12-31T14:21:00.000Z',
+    postId: 'post-retry',
+    commentId: 'comment-2',
+    eventType: 'comment'
+  });
+  control.saveNotification({
+    id: 'notification-earlier',
+    receivedAt: '2026-12-31T14:20:00.000Z',
+    postId: 'post-retry',
+    commentId: 'comment-1',
+    eventType: 'comment'
+  });
+  assert.deepEqual(
+    control.listPendingNotifications(10).map(item => item.id),
+    ['notification-earlier', 'notification-later']
+  );
+  assert.equal(control.saveNotification({
+    id: 'notification-earlier',
+    receivedAt: '2026-12-31T14:20:00.000Z',
+    postId: 'post-retry',
+    commentId: 'comment-1',
+    eventType: 'comment'
+  }).id, 'notification-earlier');
+  assert.throws(() => control.listPendingNotifications(501), /invalid-pending-notification-limit/u);
+  assert.equal(control.setNotificationCommentPageState('post-retry', null), true);
+  assert.equal(control.getNotificationCommentPageState('post-retry'), null);
+});
