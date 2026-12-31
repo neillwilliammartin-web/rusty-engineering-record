@@ -2182,6 +2182,92 @@ test('a failed Workflow writes a safe failed D1 report without changing its acti
   assert.ok(step.calls.some(call => call.name.endsWith(':failure-report')));
 });
 
+test('a stale-snapshot natural heartbeat completes one durable status-only Workflow step without constructing runtime', async () => {
+  let runtimeFactoryCalls = 0;
+  let callbackCalls = 0;
+  let stepCalls = 0;
+  let storedResult = null;
+  const stepNames = [];
+  const logs = [];
+  const step = {
+    async do(name, _options, callback) {
+      stepCalls += 1;
+      stepNames.push(name);
+      if (storedResult) return storedResult;
+      callbackCalls += 1;
+      storedResult = await callback();
+      return storedResult;
+    }
+  };
+  const preflightD1Usage = {
+    version: 1,
+    rowsRead: 18,
+    rowsWritten: 0,
+    queryCount: 2,
+    unknownMetadataCount: 0,
+    status: 'complete'
+  };
+  const event = {
+    payload: {
+      heartbeatId,
+      scheduledAt,
+      workProfile: 'b',
+      preflightD1Usage,
+      d1WorkAdmission: {
+        status: 'held',
+        reason: 'd1-account-usage-snapshot-stale',
+        errorCode: 'RST-RES-006',
+        resumeCondition: 'fresh-account-wide-d1-snapshot'
+      }
+    }
+  };
+  const env = { RUSTY_D1_DAILY_GOVERNOR_REQUIRED: 'true' };
+  Object.defineProperty(env, 'DB', {
+    get() { throw new Error('status-only Workflow must not access D1'); }
+  });
+  const input = {
+    event,
+    step,
+    env,
+    runtimeFactory: async () => {
+      runtimeFactoryCalls += 1;
+      throw new Error('status-only Workflow must not construct the runtime');
+    },
+    logger: { info(entry) { logs.push(entry); } }
+  };
+
+  const first = await runResearchWorkflowInstance(input);
+  const replay = await runResearchWorkflowInstance(input);
+
+  assert.equal(runtimeFactoryCalls, 0);
+  assert.equal(stepCalls, 2);
+  assert.equal(callbackCalls, 1, 'the durable status-only step callback runs once across replay');
+  assert.deepEqual(stepNames, [
+    'rusty-research:' + heartbeatId + ':status-only',
+    'rusty-research:' + heartbeatId + ':status-only'
+  ]);
+  for (const outcome of [first, replay]) {
+    assert.equal(outcome.status, 'completed-with-holds');
+    assert.equal(outcome.heartbeatStatus, 'completed-with-holds');
+    assert.equal(outcome.ran, true);
+    assert.equal(outcome.statusOnly, true);
+    assert.equal(outcome.workflowD1WorkStarted, false);
+    assert.equal(outcome.publicActionsStarted, false);
+    assert.equal(outcome.publicWrites, 0);
+    assert.equal(outcome.heartbeatReportStatus, 'observability-only');
+    assert.equal(outcome.heartbeatReportPersisted, false);
+    assert.equal(outcome.reportDurability, 'cloudflare-worker-observability');
+    assert.equal(outcome.resumeCondition, 'fresh-account-wide-d1-snapshot');
+    assert.deepEqual(outcome.d1Usage, preflightD1Usage);
+  }
+  assert.equal(logs.length, 2);
+  assert.ok(logs.every(entry =>
+    entry.event === 'rusty-heartbeat-status-only-completed' &&
+    entry.ran === true && entry.status === 'completed-with-holds' &&
+    entry.publicWrites === 0
+  ));
+});
+
 test('a pre-execution D1 budget denial is saved as a resumable hold without zeroing public-write evidence', async () => {
   const calls = runtimeFactoryCalls();
   const stepCalls = [];
