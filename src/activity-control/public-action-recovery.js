@@ -44,7 +44,10 @@ function createReadbackProof(action, payload, readback, readbackAt) {
     readback.remoteId.length > 0 && readback.remoteId.length <= 256
     ? readback.remoteId : null;
   const badge = readback?.renderedBadgeEvidence;
-  const exactRenderedBadge = badge?.found === true && badge?.verified === true &&
+  const expectedRenderedSource = action.kind === 'post'
+    ? 'public-profile-posts-tab-html' : 'public-post-page-html';
+  const exactRenderedBadge = badge?.source === expectedRenderedSource &&
+    badge?.found === true && badge?.verified === true &&
     (!commentAction || (remoteId !== null && badge.commentId === remoteId));
   const verifiedBadge = readback?.available === true &&
     readback?.visible === true &&
