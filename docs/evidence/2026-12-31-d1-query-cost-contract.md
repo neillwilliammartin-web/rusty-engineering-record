@@ -4,6 +4,8 @@
 **Candidate:** PR #1611, branch `fix/rusty-d1-governor-20261230`  
 **Policy source:** `src/persistence/d1-query-cost-policy.js`
 
+> **Historical baseline note:** This document records the earlier PR #1611 contract as reviewed at 02:24Z. The current candidate PR #1675 retains its 140 exact query variants but replaces the generic initialization envelope with the path-specific startup/public-action budgets documented in `docs/evidence/2026-12-31-d1-workflow-action-cost-envelopes.md`. PR #1675 is still draft and is not production configuration until separately validated, merged and released.
+
 ## Coverage
 
 The production D1 catalogues cover **128 exact query IDs plus 12 generated reservation-insert variants** (140 actual catalogue entries across heartbeat, research, community-budget, daily-governor and operation-mode preflight).
