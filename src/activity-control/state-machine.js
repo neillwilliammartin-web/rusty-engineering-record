@@ -492,18 +492,22 @@ export class RustyActivityControlStateMachine {
       }
       const budget = one(this.sql, 'SELECT * FROM rusty_activity_ai_budget WHERE singleton=1');
       const totals = one(this.sql,
-        "SELECT COALESCE(SUM(CASE WHEN status='settled' THEN actual_neurons ELSE estimated_neurons END),0) AS neurons FROM rusty_activity_ai_reservations WHERE day_utc=?",
-        reservation.day_utc);
+        "SELECT COALESCE(SUM(CASE WHEN status='settled' THEN actual_neurons ELSE estimated_neurons END),0) AS neurons, COALESCE(SUM(CASE WHEN bucket=? THEN CASE WHEN status='settled' THEN actual_neurons ELSE estimated_neurons END ELSE 0 END),0) AS bucket_neurons FROM rusty_activity_ai_reservations WHERE day_utc=?",
+        reservation.bucket, reservation.day_utc);
       const projected = Number(totals.neurons) - reservation.estimated_neurons + actualNeurons;
+      const projectedBucket = Number(totals.bucket_neurons) - reservation.estimated_neurons + actualNeurons;
+      const bucketLimits = JSON.parse(budget?.bucket_limits_json ?? '{}');
       this.sql.exec(
         "UPDATE rusty_activity_ai_reservations SET actual_neurons=?,settled_at=?,usage_source=?,status='settled' WHERE reservation_id=? AND status='pending'",
         actualNeurons, settledAt, usageSource, reservationId
       );
-      if (budget && projected > Math.min(budget.working_neuron_limit, budget.daily_neuron_limit)) {
+      if (budget && (projected > Math.min(budget.working_neuron_limit, budget.daily_neuron_limit) ||
+          projectedBucket > (bucketLimits[reservation.bucket] ?? 0))) {
         const lock = {
           dayUtc: reservation.day_utc, lockedAt: settledAt,
           resetAt: new Date(Date.parse(reservation.day_utc + 'T00:00:00.000Z') + 86_400_000).toISOString(),
-          reason: 'measured-ai-usage-exceeded-working-reserve', model: null
+          reason: projectedBucket > (bucketLimits[reservation.bucket] ?? 0)
+            ? 'measured-ai-usage-exceeded-bucket-reserve' : 'measured-ai-usage-exceeded-working-reserve', model: null
         };
         this.sql.exec('UPDATE rusty_activity_ai_budget SET quota_lock_json=? WHERE singleton=1', JSON.stringify(lock));
       }
