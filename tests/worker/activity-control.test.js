@@ -445,6 +445,7 @@ test('GET-only recovery adapter leaves a claim started when the recovery read is
     nowProvider: () => new Date(Date.parse(startedAt) + (++nowTick * 1_000)).toISOString()
   });
   const held = await adapter.recoverStartedActions({ dayUtc, profile: 'a' });
+  assert.equal(held.status, 'held');
   assert.equal(held.notSent, 1);
   assert.deepEqual(held.actions, [{
     actionId: action.actionId, status: 'not-sent', readbackPerformed: false
