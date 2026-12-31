@@ -78,6 +78,25 @@ test('unknown operation mode stays unknown instead of being reported as online',
   assert.equal(event.properties.operation_mode, 'unknown');
 });
 
+test('D1 budget deferral remains an explicit content-free PostHog status', () => {
+  const event = buildPostHogHeartbeatEvent({
+    scheduledTime: Date.parse('2026-12-31T09:45:00.000Z'),
+    result: {
+      ran: false,
+      heartbeatStatus: 'd1-budget-deferred',
+      operationMode: 'online',
+      statusOnly: true,
+      workflowStarted: false,
+      publicWrites: 0,
+      stepBatch: { stepCount: 0, publicWrites: 0 },
+      steps: []
+    }
+  });
+  assert.equal(event.properties.status, 'd1-budget-deferred');
+  assert.equal(event.properties.public_writes, 0);
+  assert.equal(JSON.stringify(event).includes('statusOnly'), false);
+});
+
 test('reporter does not make a request without the PostHog project secret', async () => {
   let calls = 0;
   const reporter = createPostHogHeartbeatReporter({
