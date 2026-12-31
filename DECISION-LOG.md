@@ -1,3 +1,13 @@
+## 2027-01-01T01:14:00Z UTC — verify follow-agent claim interlock regression
+
+- Re-read the shared community executor guard, follow-agent action construction, and both focused offline executor tests at exact PR head e83f7f91fd1023df5fc8de01d84bb695f71f302d.
+- Confirmed the guard is unconditional for any community job whenever the supplied store exposes `claimAction`; it returns `safe-work-pending` before reservation, submit, or public write. The ordinary D1-backed path remains unchanged because it does not expose that method.
+- Added a follow-agent regression using a DO-like store and explicit counters. It asserts zero reservation attempts, zero submit calls and zero public writes. The existing thread regression remains in place.
+- The follow manifest/claim/result lifecycle is still absent, so this interlock intentionally blocks DO-backed follows; it is not a feature enablement. Exact-head CI remains required.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2027-01-01T01:14:00Z UTC — after-change audit: fail closed for DO-backed follows
 
 - Source change commit: `eb3f1733a4f167fb9ae58bd1d7dc56ff0ab9114f`. Test commit: `c501f1412941f4ce832d7e89cd0793d472bac163`.
