@@ -1,3 +1,12 @@
+## 2026-12-31T20:28:16Z UTC — provide complete fake ports for idle-heartbeat profile checks
+
+- The offline CPU profile on candidate 0fefbe2b reported two failures in the Profile B idle and Profile A no-due-action Workflow tests. Both fail at the heartbeat engine's explicit port-contract validation because those older fixtures provide no platform port, saveIntent method or usage reservation method.
+- The source change intentionally routes an empty due-job list through the normal heartbeat engine so the scheduled profile check still happens. The production runtime supplies these ports; the test fixtures were incomplete and had previously bypassed the engine through an early return.
+- Decision: give the two focused fixtures a minimal platform fake: checkPublicProfile returns an available profile and increments a counter; submit/readPublic throw if unexpectedly called. Add no-op saveIntent and reserveUsage stubs to satisfy the engine contract, and assert exactly one profile check with zero public writes. Do not weaken the production port validation or restore the early return.
+- Re-run the idle-slot tests, full 48-slot replay, Source CI and CPU profile. No live or production activity/resources changed.
+
+---
+
 ## 2026-12-31T20:26:21Z UTC — restore one profile check on every natural heartbeat
 
 - Re-read the exact 48-slot trace and the new source change in runPublicActionPreparationStep. The trace had three idle slots with zero profile checks; the owner requirement and original test intention are that each natural :15/:45 heartbeat checks its assigned public profile even when no action is due.
