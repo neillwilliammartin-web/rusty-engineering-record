@@ -3513,3 +3513,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Re-read the exact current `research-workflow-instance.js` call sites and `public-action-workflow-coordinator.js` profile-only branch. The step-reserve path currently performs a direct profile GET for every slot with stepCount 39–48, then for counts 39–47 invokes the coordinator with `profileCheckOnly: true` but does not pass the already-created summary. That causes a second GET on each of those slots; the exact seven extra checks in the previous 55-versus-48 replay match the seven possible high-step slots.
 - Keep the direct profile GET only for the exact 48-step ceiling case, where the workflow returns before the coordinator can run. For step counts 39–47, let the coordinator's durable profile-only step perform the single check. This preserves one profile check on every natural slot, no public action or lease acquisition in the reserved-step path, and the 48-step ceiling.
 - This is a bounded control-flow correction only. The latest replay at the preceding candidate had passed 48 checks; the newly introduced call path must be revalidated at exact head after this correction. No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T20:36:32Z UTC — duplicate profile-check path corrected
+
+- Changed the direct profile-check guard in `src/worker/research-workflow-instance.js` from the entire 39–48 step range to exactly the 48-step ceiling. For steps 39–47, the durable coordinator's `profileCheckOnly` path now owns the one check; at exactly 48, the existing direct check still runs before the early step-ceiling return.
+- No public-action selector, lease, write, reservation, research work, or profile permission changed. The next exact-head 48-slot replay must prove one check per natural slot and the rest of the workload.
+- No production or live Rusty resources/actions were touched.
