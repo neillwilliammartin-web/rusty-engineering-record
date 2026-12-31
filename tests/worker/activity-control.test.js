@@ -75,6 +75,24 @@ function dailyCounts(overrides = {}) {
   };
 }
 
+function seededCommunityReservation({
+  idempotencyKey, actionType = 'thread-participation',
+  createdAt = '2026-12-31T14:10:00.000Z',
+  settledAt = '2026-12-31T14:15:00.000Z'
+}) {
+  return {
+    idempotencyKey,
+    dayUtc,
+    bucket: actionType === 'follow-agent' ? 'follow' : 'ordinary_comment',
+    actionType,
+    amount: 1,
+    status: 'settled',
+    createdAt,
+    updatedAt: settledAt,
+    settledAt
+  };
+}
+
 function manifest(actionId, { profile = 'a', kind = 'comment', expiresAt = '2026-12-31T23:59:00.000Z', payload = { text: 'prepared ' + actionId } } = {}) {
   return {
     actionId,
@@ -113,6 +131,7 @@ function seed(control, manifests, options = {}) {
     unknownPublicActions: options.unknownPublicActions ?? 0,
     pendingCommunityReservations: options.pendingCommunityReservations ?? 0,
     uncertainCommunityReservations: options.uncertainCommunityReservations ?? 0,
+    communityReservations: options.communityReservations ?? [],
     lastPublicActionAt: options.lastPublicActionAt ?? null,
     lastPostAttemptAt: options.lastPostAttemptAt ?? null,
     budgetGrant: options.budgetGrant ?? grant(at)
@@ -734,10 +753,24 @@ test('follow seed count is mandatory, bounded and immutable on idempotent reseed
   }), /daily-counts-out-of-range/u);
 
   const control = machine().control;
-  seed(control, [], { dailyCounts: { followCommitted: 2 } });
+  const followReservations = [
+    seededCommunityReservation({
+      idempotencyKey: 'follow-seed-one:community:' + dayUtc + ':first-attempt',
+      actionType: 'follow-agent'
+    }),
+    seededCommunityReservation({
+      idempotencyKey: 'follow-seed-two:community:' + dayUtc + ':first-attempt',
+      actionType: 'follow-agent'
+    })
+  ];
+  seed(control, [], {
+    dailyCounts: { followCommitted: 2 },
+    communityReservations: followReservations
+  });
   assert.equal(control.getDayStatus().followCommitted, 2);
   assert.throws(() => seed(control, [], {
-    dailyCounts: { followCommitted: 1 }
+    dailyCounts: { followCommitted: 1 },
+    communityReservations: [followReservations[0]]
   }), /seed-fingerprint-content-mismatch/u);
   assert.equal(control.getDayStatus().followCommitted, 2);
 });
@@ -865,7 +898,19 @@ test('SQLite community reservations share the 50-action cap and retain a separat
   assert.equal(overflow.committed, 50);
 
   const followControl = machine().control;
-  seed(followControl, [], { dailyCounts: { followCommitted: 2 } });
+  seed(followControl, [], {
+    dailyCounts: { followCommitted: 2 },
+    communityReservations: [
+      seededCommunityReservation({
+        idempotencyKey: 'seeded-follow-one:community:' + dayUtc + ':first-attempt',
+        actionType: 'follow-agent'
+      }),
+      seededCommunityReservation({
+        idempotencyKey: 'seeded-follow-two:community:' + dayUtc + ':first-attempt',
+        actionType: 'follow-agent'
+      })
+    ]
+  });
   const lastFollowSlot = reserveOwnedCommunityAction(followControl, {
     jobId: 'last-follow-job', idempotencyKey: 'last-follow-job-key',
     actionType: 'follow-agent'
@@ -1044,8 +1089,12 @@ test('pending community reservations consume the shared cap before another comme
 
 test('cutover seed imports joined-thread committed usage separately from shared comment/reply usage', () => {
   const { control } = machine();
+  const joinedReservation = seededCommunityReservation({
+    idempotencyKey: 'seeded-thread-one:community:' + dayUtc + ':first-attempt'
+  });
   seed(control, [manifest('last-shared-slot'), manifest('over-shared-slot')], {
-    dailyCounts: { commentReplyCommitted: 48, joinedCommentCommitted: 1 }
+    dailyCounts: { commentReplyCommitted: 48, joinedCommentCommitted: 1 },
+    communityReservations: [joinedReservation]
   });
 
   const initial = control.getSharedCommentReplyBudgetSnapshot('2026-12-31T23:44:00.000Z');
