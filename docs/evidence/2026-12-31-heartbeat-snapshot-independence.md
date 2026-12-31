@@ -349,3 +349,21 @@ The remaining failures are test expectations/fixtures that no longer match the d
 3. The funded-report replay test manually constructs an active report pool without the required `poolId`, `dayUtc` and `slotsPerDay` fields. Build it by spreading the complete initial pool shape and overriding the active reservation fields, so the test exercises a valid funded pool rather than the invalid-state poison path.
 
 **Planned change:** update only these test expectations/fixtures; keep the production guard that estimate-only/unverified snapshots cannot authorize D1 work or fund the report pool. Then rerun all exact-head checks. No production operation was performed.
+
+
+## 2026-12-31T13:34:40.271Z UTC — lease-only continuation optimization implemented; validation pending
+
+**Source changes on the single existing candidate branch:**
+- Added `getHeartbeatLeaseState()` to the D1 heartbeat repository. It performs only the indexed singleton read using the existing explicit 1-read / 0-write runtime-record query bound; it does not run the submitted-post-attempt count query.
+- Public-submit preflight now uses the lease-only accessor.
+- Inside public-submit, the lease-only accessor is used first for every action. Original posts then perform the existing full `getHeartbeatState()` refresh and re-check lease ownership before evaluating the daily five-post limit. Comments/replies/thread participation retain workflow-carried counters and do not refresh the unrelated post-count ledger.
+- GET-only readback uses the lease-only accessor when an exact current-heartbeat state was already carried into the step; it merges that workflow state with the persisted lease row. If no matching workflow state is available, it retains the full state read. The missing-job evidence path also avoids an unnecessary post-count refresh when a matching state is already present.
+- No public-action preparation, post cap, immediate four-request readback reserve, profile permissions, idempotency marker, uncertain-outcome handling or retry policy was relaxed.
+
+**Regression tests added:** repository-level assertion that the lease-only method issues exactly one singleton query and no submitted-post count query; coordinator assertion that comment submission uses the lease-only accessor for both preflight and callback; and a post-limit test proving original posts still perform the full authoritative count refresh and are deferred at five attempts without POST.
+
+**Expected effect, not yet measured in production:** remove up to 1,000 D1 reads from submission preflight per action, and up to another 1,000 from the callback for comment/reply/thread actions. Original posts retain the full callback count read. Readback can avoid its full count refresh when the exact workflow state is already carried. These are source-bound reductions, not a claim that the entire stale-gap action cost has now been proven or funded.
+
+**Validation:** Exact-head checks were automatically triggered by the code and test commits. At the time of this audit, Source CI and fast PR feedback were pending/queued, offline CPU profile and writing regression were in progress. No pass is claimed until all four complete on the final documentation head.
+
+**Production:** unchanged. No Worker deployment, production D1 write/migration, manual/synthetic heartbeat, Workflow dispatch, restart/pause, public Moltbook action, model/Cron/budget change or paid service was performed.
