@@ -44,3 +44,8 @@ This PR does not alter the runtime classifier. It adds only the exact 09:15 hist
 ## Release treatment
 
 Controlled release run `52938411048` failed at its exact current-production evidence check because the 09:15 Workflow was not in the historical error allowlist. It stopped before any Worker upload, staging, traffic change or Workflow mutation. Cloudflare read-back confirms the original Worker version still serves 100% traffic and Cron remains `15,45 * * * *`.
+
+
+## Audit correction — 2026-12-31T09:27:10Z UTC
+
+The first full Source CI run on interim candidate `9c2f30edef01f0f8b346d7c594b0a7627127b7f2` found a JavaScript syntax error in the newly added historical resolution text: an unescaped apostrophe inside a single-quoted string. The seven import-dependent test modules failed to load; 2,663 other tests passed. The wording was corrected without changing runtime logic or allowlist semantics in commit `8ddb15e2dc2adc2f87b9aafb6d7f2730c1353f1b`. Validation must be rerun on that new exact head; the failed interim run is not a pass.
