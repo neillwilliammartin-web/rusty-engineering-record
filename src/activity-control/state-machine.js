@@ -1219,6 +1219,15 @@ export class RustyActivityControlStateMachine {
       "(SELECT intent.record_id FROM rusty_activity_notification_records AS intent " +
       "WHERE intent.record_type='action_intent' AND intent.parent_id=job.record_id " +
       "ORDER BY intent.attempt_number DESC, intent.created_at DESC, intent.record_id DESC LIMIT 1) AS latest_intent_id," +
+      "(SELECT intent.payload_json FROM rusty_activity_notification_records AS intent " +
+      "WHERE intent.record_type='action_intent' AND intent.parent_id=job.record_id " +
+      "ORDER BY intent.attempt_number DESC, intent.created_at DESC, intent.record_id DESC LIMIT 1) AS latest_intent_payload_json," +
+      "(SELECT submission.payload_json FROM rusty_activity_notification_records AS submission " +
+      "WHERE submission.record_type='action_submission' AND submission.parent_id=job.record_id " +
+      "AND submission.record_id=(SELECT intent.record_id FROM rusty_activity_notification_records AS intent " +
+      "WHERE intent.record_type='action_intent' AND intent.parent_id=job.record_id " +
+      "ORDER BY intent.attempt_number DESC, intent.created_at DESC, intent.record_id DESC LIMIT 1) " +
+      "AND submission.state IN ('prepared','started','receipt-saved') LIMIT 1) AS latest_submission_payload_json," +
       "(SELECT outcome.payload_json FROM rusty_activity_notification_records AS outcome " +
       "WHERE outcome.record_type='action_outcome' AND outcome.record_id=(" +
       "SELECT intent.record_id FROM rusty_activity_notification_records AS intent " +
@@ -1263,15 +1272,29 @@ export class RustyActivityControlStateMachine {
       // A saved intent is never permission to issue another public POST.
       const interruptedPreparation = row.state === 'running' && hasActionIntent &&
         !hasSubmission && ['post', 'ordinary-comment', 'notification-reply'].includes(job.kind);
+      let latestIntentRecord = null;
+      let latestSubmission = null;
       let latestOutcome = null;
-      if (row.latest_intent_id && row.latest_outcome_payload_json) {
-        try { latestOutcome = JSON.parse(row.latest_outcome_payload_json); }
-        catch { throw new Error('due-job-outcome-payload-corrupt'); }
+      try {
+        if (row.latest_intent_payload_json) latestIntentRecord = JSON.parse(row.latest_intent_payload_json);
+        if (row.latest_submission_payload_json) latestSubmission = JSON.parse(row.latest_submission_payload_json);
+        if (row.latest_outcome_payload_json) latestOutcome = JSON.parse(row.latest_outcome_payload_json);
+      } catch {
+        throw new Error('due-job-action-recovery-payload-corrupt');
       }
-      // D1's completed thread-participation exception is recovery-only: the
-      // latest saved intent must still have an uncertain accepted/unknown result.
+      const latestIntent = latestIntentRecord?.intent;
+      // D1's completed thread-participation exception is recovery-only. Match
+      // the intent, submission and outcome to the exact job/idempotency key.
       const completedThreadRecovery = row.state === 'completed' &&
-        job.kind === 'thread-participation' && typeof row.latest_intent_id === 'string' &&
+        job.kind === 'thread-participation' &&
+        typeof row.latest_intent_id === 'string' &&
+        row.latest_intent_id === job.id &&
+        latestIntent?.id === row.latest_intent_id &&
+        latestIntent?.idempotencyKey === job.idempotencyKey &&
+        latestIntent?.kind === job.kind &&
+        latestSubmission?.idempotencyKey === job.idempotencyKey &&
+        latestOutcome?.actionId === row.latest_intent_id &&
+        latestOutcome?.idempotencyKey === job.idempotencyKey &&
         latestOutcome?.resolution?.state === 'uncertain' &&
         ['accepted', 'timeout', 'unknown-before-recovery'].includes(latestOutcome.transportOutcome);
       if (!freshState && !interruptedPreparation && !completedThreadRecovery) continue;
