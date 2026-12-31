@@ -1419,6 +1419,106 @@ test('DO authority permits Profile B comments but rejects Profile B original-pos
 });
 
 
+
+test('SQLite notification inbox cursor uses compare-and-set and retains terminal tail cursors', () => {
+  const { control } = machine();
+  seed(control, []);
+  assert.equal(control.getNotificationPageCursor(), null);
+  const first = control.setNotificationPageCursor('tail-page', { expectedCursor: null });
+  assert.equal(first.cursor, 'tail-page');
+  assert.equal(control.setNotificationPageCursor('wrong-page', { expectedCursor: null }), false);
+  assert.equal(control.getNotificationPageCursor(), 'tail-page');
+  const terminal = control.setNotificationContinuationCheckpoint({
+    pageCursor: 'tail-page', scanCursor: null, expectedPageCursor: 'tail-page'
+  });
+  assert.equal(terminal.pageCursor, 'tail-page');
+  assert.equal(terminal.scanCursor, null);
+  assert.deepEqual(control.getNotificationScanCursor(), {
+    postId: null, pageCursor: null, pagePostIds: [], updatedAt: terminal.updatedAt
+  });
+  assert.equal(control.setNotificationContinuationCheckpoint({
+    pageCursor: null, scanCursor: null, expectedPageCursor: 'older-page'
+  }), false);
+});
+
+test('SQLite notification scan cursor permits only prefix-compatible inventory expansion', () => {
+  const { control } = machine();
+  seed(control, []);
+  const first = control.setNotificationScanCursor('post-2', {
+    pageCursor: 'opaque-page-1', pagePostIds: ['post-1', 'post-2']
+  });
+  assert.equal(first.postId, 'post-2');
+  const expanded = control.setNotificationScanCursor('post-3', {
+    pageCursor: 'opaque-page-1', pagePostIds: ['post-1', 'post-2', 'post-3']
+  });
+  assert.deepEqual(expanded.pagePostIds, ['post-1', 'post-2', 'post-3']);
+  assert.equal(expanded.postId, 'post-3');
+  assert.throws(() => control.setNotificationScanCursor('other-post', {
+    pageCursor: 'opaque-page-1', pagePostIds: ['different-post', 'post-2', 'post-3']
+  }), /notification-page-post-inventory-conflict/u);
+  assert.deepEqual(control.getNotificationScanCursor(), expanded);
+  const nextPage = control.setNotificationScanCursor('new-post', {
+    pageCursor: 'opaque-page-2', pagePostIds: ['new-post']
+  });
+  assert.equal(nextPage.postId, 'new-post');
+  assert.deepEqual(nextPage.pagePostIds, ['new-post']);
+});
+
+test('SQLite per-post comment-page retry state merges fields, lists retries in stable order and deletes explicitly', () => {
+  const { control } = machine();
+  seed(control, []);
+  const first = control.setNotificationCommentPageState('post-retry-a', {
+    cursor: 'comment-cursor-a', limit: 50,
+    processedCommentIds: ['comment-1'], pendingCommentIds: ['comment-2'],
+    nextCursor: 'comment-next-a', hasMoreSelected: true, hasMorePages: true,
+    retry: true, readFailed: false
+  });
+  assert.equal(first.retry, true);
+  const merged = control.setNotificationCommentPageState('post-retry-a', {
+    pendingCommentIds: ['comment-3'], retry: false
+  });
+  assert.equal(merged.cursor, 'comment-cursor-a');
+  assert.deepEqual(merged.processedCommentIds, ['comment-1']);
+  assert.deepEqual(merged.pendingCommentIds, ['comment-3']);
+  assert.equal(merged.retry, false);
+  control.setNotificationCommentPageState('post-retry-b', {
+    cursor: null, limit: 100, processedCommentIds: [], pendingCommentIds: [],
+    nextCursor: null, hasMoreSelected: false, hasMorePages: false, retry: true, readFailed: true
+  });
+  assert.deepEqual(control.listPendingNotificationCommentPageStates().map(item => item.postId), ['post-retry-b']);
+  assert.deepEqual(control.getNotificationCommentPageStates(['post-retry-a', 'post-retry-b']).map(item => item.postId),
+    ['post-retry-a', 'post-retry-b']);
+  assert.equal(control.setNotificationCommentPageState('post-retry-b', null), true);
+  assert.deepEqual(control.listPendingNotificationCommentPageStates(), []);
+  assert.throws(() => control.setNotificationCommentPageState('post-invalid', { cursor: 'x', limit: 201 }),
+    /invalid-notification-comment-page-limit/u);
+});
+
+test('SQLite pending notification storage is idempotent, ordered and bounded', () => {
+  const { control } = machine();
+  seed(control, []);
+  const older = {
+    id: 'notification-older', receivedAt: '2026-12-31T14:00:00.000Z',
+    postId: 'post-older', commentId: 'comment-older', eventType: 'comment_reply',
+    authorName: 'Ada', content: 'A saved comment needs a reply.', parentCommentId: null
+  };
+  const newer = {
+    id: 'notification-newer', receivedAt: '2026-12-31T14:01:00.000Z',
+    postId: 'post-newer', commentId: 'comment-newer', eventType: 'comment_reply',
+    authorName: 'Grace', content: 'Another saved comment needs a reply.', parentCommentId: null
+  };
+  assert.equal(control.saveNotification(older).id, older.id);
+  assert.deepEqual(control.saveNotification(older), control.getNotification(older.id));
+  control.saveNotification(newer);
+  assert.deepEqual(control.listPendingNotifications().map(item => item.id),
+    ['notification-older', 'notification-newer']);
+  assert.deepEqual(control.getNotificationsByIds([newer.id, older.id]).map(item => item.id),
+    [newer.id, older.id]);
+  assert.throws(() => control.saveNotification({ ...older, content: 'Conflicting replacement.' }),
+    /notification-id-conflict/u);
+  assert.throws(() => control.listPendingNotifications(501), /invalid-pending-notification-limit/u);
+});
+
 test('daily GET-only recovery resolves the exact UTC Durable Object and never submits a POST', async () => {
   const { control } = machine();
   const action = {
