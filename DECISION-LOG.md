@@ -1,3 +1,13 @@
+## 2027-01-01T00:57:45Z UTC — record cancelled Source CI retry limitation
+
+- Re-read the exact PR head and GitHub Actions run state for Source CI run `53057823453`.
+- The run was cancelled before a workflow job existed. GitHub's retry-failed-jobs endpoint returned HTTP 403 with `This workflow run cannot be retried`; no job could be targeted and no repository/workflow state changed.
+- Decision: wait for the fast-feedback and offline CPU jobs on the current head, then create a fresh normal PR-triggered Source CI run with an audit-only commit if no concurrent branch update has already triggered it. Do not claim full-suite validation until that run passes on the exact head.
+- The first audit-file write returned HTTP 409 because the file advanced after read; it was rejected without overwrite. This entry uses the refreshed file SHA.
+- No production or live operation.
+
+---
+
 ## 2027-01-01T01:10:00Z UTC — close the follow-agent bypass of Activity-Control claims
 
 - Re-read the current `executeCommunityActionJob` guard, follow-agent branch, Activity-Control manifest allowlist and D1-backed executor tests at exact PR head 9e64792b43fe2a053443efc8f7c482bc4bf5752b.
