@@ -3956,3 +3956,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Exact-head CI after the fixture correction: full offline test suite passed; fast PR feedback passed; offline CPU profile passed; offline verification regression checks passed; first-pass writing regression passed; isolated runtime dry-run build passed.
 - The full 48-slot replay passed with 50/50 comments and replies, 5/5 original posts, one profile check per natural slot, and 35 metered source-post GETs for 35 ordinary comments. No synthetic/public activity was used; this is entirely offline test evidence.
 - PR #1675 remains open and unmerged. No production Worker, D1, KV, Durable Object, Cron, AI service, live Moltbook action, binding, budget, secret or deployment was touched.
+
+
+## 2026-12-31T21:10:27Z UTC — offline shard-event and handoff simulator design
+
+- Re-read the current three-shard planning envelope, the 44-step/2,172-daily-step calculator, the current Workflow entrypoint and the scheduled handler. The live source still starts one Workflow per heartbeat; there is no `waitForEvent`/event handoff implementation. The current 48-slot full-workload replay proves the existing per-heartbeat workload, not cross-shard event delivery or rollover.
+- Decision: add a pure offline simulator first, without changing the live Workflow entrypoint or Cron dispatch. It will map the exact 48 natural :15/:45 UTC slots into three 16-slot shards; buffer out-of-order events; acknowledge identical duplicates without processing twice; reject conflicting duplicates; require all 16 slots before handoff; preserve daily counters and complete continuity state between same-day shards; and on day rollover reset only daily counters while carrying unresolved action/community/AI reservations and last-public-write/post timestamps. Fresh first-shard seeds must be provider-verified and reject unresolved seed state.
+- A concurrent DECISION-LOG update caused one GitHub 409 conflict; I refreshed the exact branch head and file SHA before retrying this record. No content was overwritten.
+- This is a design/test milestone only. It does not claim Cloudflare event delivery, Workflow retry semantics or full D1-independent public activity are implemented. No production dispatch, DO binding, D1 operation or public action will be performed.
