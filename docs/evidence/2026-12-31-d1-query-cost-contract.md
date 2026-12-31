@@ -6,9 +6,9 @@
 
 ## Coverage
 
-The production D1 query catalogues now require a finite, explicit maximum for rows read and rows written before a provider statement can be prepared. The reviewed map covers **128 exact query IDs plus one parameterised reservation-insert family** (129 catalogue entries in total, including operation-mode preflight).
+The production D1 query catalogues now require a finite, explicit maximum for rows read and rows written before a provider statement can be prepared. The reviewed map covers **128 exact query IDs plus all 12 generated variants of the parameterised reservation-insert family** (140 actual catalogue entries across heartbeat, research, community-budget, daily-governor and operation-mode preflight).
 
-There are no generic read/write fallback bounds. An unclassified query ID fails catalogue construction. The parameterised `heartbeat-usage-reservation-insert-*` family has a dedicated bounded policy.
+There are no generic read/write fallback bounds. An unclassified query ID fails catalogue construction. The 12 parameterised `heartbeat-usage-reservation-insert-*` variants (three chain depths × two legacy-community settings × two shared-comment-guard settings) use a dedicated bounded policy.
 
 ## Enforcement
 
