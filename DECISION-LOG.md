@@ -1,3 +1,13 @@
+## 2027-01-01T00:41:00Z UTC — bounded reservation listing exposed and covered offline
+
+- Re-read the exact-head D1 community listing query, D1 heartbeat repository return surface and the SQLite-backed D1 integration test at 6c062676baee095ff2ca1d4ef79a9ef18246f6c8.
+- Added strict candidate-key-to-bucket matching, the required action-type/bucket mapping, canonical created/updated timestamps and settlement timestamp/state consistency. The combined listing ceiling now derives from the two configured bucket limits rather than a separate hard-coded number.
+- Exposed `listCommunityActionReservations(dayUtc)` through `createD1HeartbeatRepository`; it remains read-only and uses the existing admitted, indexed MAX+1 bucket reads followed by one bounded reconciliation read.
+- Added offline tests for pending/uncertain/settled rows, an empty UTC day, a deliberately corrupted bucket/action mapping, and the follow-bucket MAX+1 overflow hold.
+- Exact-head CI is still required. No production D1 query, migration, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or public activity.
+
+---
+
 ## 2027-01-01T00:37:00Z UTC — fail-closed guard for unclaimed Activity-Control thread actions
 
 - Re-read the current shared community executor and Activity-Control wrapper at exact base head ad7abb9b137d51ef399b09c4d9ed7cba87d4b581 before patching.
