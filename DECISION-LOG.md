@@ -1,3 +1,9 @@
+## 2026-12-31T22:18:00Z UTC — async adapter limit assertion needs rejection test
+
+- Full Source CI on candidate `f3ed9501cf9b9a13d0fa6021e310459636b64e97` reached the activity-control tests and found one fixture error: `adapter.listRecentPublicComments(11)` is asynchronous, but the test uses synchronous `assert.throws`. The adapter correctly rejects the invalid limit; the assertion does not await the Promise, so the test reports a missing exception.
+- Decision: change only this assertion to `await assert.rejects(...)` in the async test. No adapter or runtime behaviour change. The same candidate's offline verification and first-pass writing checks passed; offline CPU profile passed; fast feedback was still running. Full Source CI failed only this one assertion. Re-run all checks after correction.
+- No live AI/public action or production resource touched.
+
 ## 2026-12-31T22:21:00Z UTC — async adapter history assertion corrected
 
 - Exact Source CI completed the full suite with **2,960 passed and one failed**. The sole failure is a test assertion mismatch: `createActivityControlAiRepository.listRecentPublicComments()` is asynchronous, but its invalid-limit test used synchronous `assert.throws`. The test's rejected Promise became an unhandled rejection after the test ended; production adapter behaviour was correctly rejecting the invalid limit.
