@@ -2771,8 +2771,8 @@ async function runD1StatusOnlyWorkflow({ step, payload, env, logger = console } 
       persisted.workflowD1WorkStarted !== false ||
       persisted.publicActionsStarted !== false ||
       persisted.publicWrites !== 0 ||
-      persisted.reportDurability !== 'cloudflare-worker-observability' ||
-      persisted.heartbeatReportPersisted !== false) {
+      !['cloudflare-worker-observability', 'd1-status-report'].includes(persisted.reportDurability) ||
+      persisted.heartbeatReportPersisted !== (persisted.reportDurability === 'd1-status-report')) {
     throw new TypeError('durable D1 status-only Workflow result did not match its held admission');
   }
   return persisted;
