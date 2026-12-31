@@ -2715,3 +2715,9 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Updated the durable D1 invocation-counter regression from 179 allowed calls/21 denied to 189 allowed/11 denied, and updated the persisted counter/reservation-row assertions to 189. This matches the complete `AI_DAILY_WORKLOAD` sum and `AI_DAILY_INVOCATION_LIMIT`.
 - No runtime policy was reduced: 50 comment/reply first drafts, 50 bounded repairs, five post first drafts plus repairs, and protected verification/research/critique lanes remain budgeted. The source suite must rerun on the exact corrected head.
 - No live AI request, D1 write, Worker, Workflow instance, DO, deployment, public action, Cron, secret, model or budget changed.
+
+## 2026-12-31T14:49:24.854Z UTC — persistence fixture aligned to revised AI working ceiling
+
+- Aligned the shared AI budget fixture in `tests/persistence/d1-heartbeat-repository.test.js` to the reviewed 6,748-neuron working ceiling and 3,252-neuron reserve. The D1 invocation-counter regression now expects 189 allowed calls, 11 denied calls and 189 persisted counter/reservation rows.
+- The runtime workload and durable invocation cap remain unchanged. This is test-fixture alignment only; the full Source CI still needs to complete successfully on the exact final head.
+- No production Worker, D1 data, AI request, model, deployment, public action, Cron, secret or live budget changed.

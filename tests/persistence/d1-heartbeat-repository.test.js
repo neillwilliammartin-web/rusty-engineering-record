@@ -144,7 +144,7 @@ function fixture() {
   db.batchAdmitted = admitted.batchAdmitted.bind(admitted);
   let current = '2026-12-07T12:00:00.000Z';
   const limits = createLimitTable({
-    aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
+    aiNeurons: { dailyLimit: 10000, workingLimit: 6748, emergencyReserve: 3252 },
     aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
     testUsage: { dailyLimit: 10_000, workingLimit: 10_000 },
     aiCalls: { dailyLimit: null },
