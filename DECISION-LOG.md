@@ -2523,3 +2523,13 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Re-inspected the source immediately after the seed-validation patch and caught an over-escaped digit class in the new regex before treating the fix as validated.
 - Corrected the regex to match the literal YYYY-MM-DD digits. The finite-parse guard remains in place, so malformed dates return `invalid-day-utc` without a Date conversion exception.
 - This is an offline validation-only correction. Exact-head CI must prove both valid and invalid date cases. No production configuration, Cloudflare resource, D1/KV data, deployment, public action, Cron, secret, model or budget changed.
+
+
+## 2026-12-31T14:26:41.607Z UTC — Durable Object state-machine safety review (pre-change)
+
+- Re-read the exact-head state machine/tests and the existing production policy sources: `src/domain/shared-comment-reply-budget.js`, `src/domain/profile-comment-pacing.js`, `src/domain/comment-heartbeat-limit.js`, `src/domain/public-actions.js`, `src/application/heartbeat-engine.js`, and `src/domain/workflow-heartbeat-state.js`.
+- Confirmed the 21-second public-write gap is an existing shared rule (`PUBLIC_ACTION_MIN_GAP_MS`), and original posts have an existing 30-minute cooldown. Preserve both; they are not to be loosened.
+- Found the prototype does not yet seed the D1 committed comment/reply total (which includes pending/uncertain reservations), the daily post attempt count/readback status, the current heartbeat's existing comment/reply attempts, or the shared :15/:45 pacing allowance. A clean DO ledger without these values could reset caps at cutover.
+- Found the prototype's invalid-day validator can throw `RangeError` before returning `invalid-day-utc`, and the terminal result accepts only booleans/ref without binding proof to profile, kind, target, content hash, rendered-page source, HTTP status or readback time.
+- **Decision:** keep the existing 21-second shared gap and 30-minute post cooldown; add mandatory verified daily seed counts and current heartbeat counters; use the existing `getProfileCommentPacingHold` policy; fail closed on unavailable post-count readback or unresolved pending/unknown reservations; validate calendar dates safely; and require a complete rendered-profile verification proof before marking an action verified. Quarantined actions continue consuming their cap slot and cannot be resent.
+- This is an offline state-machine correction only. The budget grant verifier remains permanently rejecting; no production Worker binding, Cloudflare namespace/resource, D1/KV data, deployment, public action, Cron, secret, model or budget changes are authorised.
