@@ -148,7 +148,7 @@ export function createPublicActionRecoveryAdapter({
         });
       }
       return Object.freeze({
-        status: results.length ? 'processed' : 'idle',
+        status: results.some(item => item.status === 'not-sent') ? 'held' : results.length ? 'processed' : 'idle',
         recovered: results.filter(item => item.status === 'verified').length,
         quarantined: results.filter(item => item.status === 'quarantined').length,
         notSent: results.filter(item => item.status === 'not-sent').length,
