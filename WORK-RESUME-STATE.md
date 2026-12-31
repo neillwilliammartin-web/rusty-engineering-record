@@ -3353,3 +3353,9 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - PR #1652 head `e5890dd78a6f0c5a6548f7118628338eea1b666e` has one test assertion mismatch. Full source suite: 2,836 pass / 1 fail. Fast feedback failed on the same single assertion. First-pass writing and offline CPU profile passed.
 - All five exact historical entries matched; changed error message and changed version were rejected. The missing-ID negative case is correctly blocked earlier by aggregate inventory mismatch; only the expected regex was wrong.
 - Correct only that test expectation, preserve production gate unchanged, then rerun all exact-head checks. No production action occurred.
+
+
+## 2026-12-31T04:53:15Z UTC — latest exact-history test correction
+
+- Commit `68ced77d0a0c1ab7b1c8c3ae0821bd3e1b1fb899` records the pre-change finding. Updated only the negative test's expected regex to the aggregate errored-inventory rejection that actually occurs when one exact ID is not verified.
+- Production verifier, exact allowlist entries and conservative 49-step charge remain unchanged. Fresh exact-head checks required before merge.

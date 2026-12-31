@@ -2244,3 +2244,9 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Exact-head Source CI 52904198541 passed 2,836 tests and failed one new test only because the negative case expected a later error message than the verifier actually returns.
 - The missing-ID case is rejected earlier by `readWorkflowInventory` due to aggregate errored-count mismatch. This is correct fail-closed behavior. Exact matches, changed-message rejection and changed-version rejection all passed.
 - Planned change: update only the negative test regex to the earlier aggregate inventory rejection; no production code or allowlist logic changes.
+
+
+## 2026-12-31T04:53:15Z UTC — test assertion corrected
+
+- Updated only the expected error regex for the missing-ID negative test. The verifier's earlier aggregate inventory mismatch is the correct fail-closed result; production code and allowlist entries are unchanged.
+- Awaiting fresh exact-head Source CI and fast feedback; first-pass writing and offline CPU must also pass at the final SHA.

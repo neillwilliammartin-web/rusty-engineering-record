@@ -3486,6 +3486,6 @@ test('reconciles only the five exact 30–31 December readback-recovery failures
       recentReadbackRecoveryErroredFixtures.map(readbackRecoveryErroredInstance)
     ),
     verifiedHistoricalErroredWorkflowInstanceIds: expectedIds.slice(1)
-  }), /current-day Workflow instance is failed/u,
-  'one missing exact incident verification must still block release');
+  }), /active or errored instances/u,
+  'one missing exact incident verification must fail closed at the aggregate inventory check');
 });
