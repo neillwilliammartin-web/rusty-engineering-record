@@ -49,6 +49,10 @@ function sqliteD1() {
       ON rusty_runtime_records(record_type, created_at ASC, record_id ASC)
       WHERE record_type='action_submission'
         AND state IN ('prepared','started','receipt-saved');
+    -- Test-only mirror of supporting migration PR #1635; production apply is separate.
+    CREATE INDEX IF NOT EXISTS idx_rusty_runtime_terminal_jobs_updated
+      ON rusty_runtime_records(updated_at DESC, record_id DESC)
+      WHERE record_type='job' AND state IN ('held','completed','failed');
   `);
   let batchTail = Promise.resolve();
   return {
