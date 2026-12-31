@@ -1,3 +1,10 @@
+## 2026-12-31T20:55:17Z UTC — run the unsafe-payment guard before source-post reads
+
+- Review of the pre-intent source-post gate found it currently runs before the existing final-content crypto-payment guard. Although both paths prevent a public POST, an unsafe draft should be rejected before spending one of Profile B's protected discussion reads.
+- Decision: move the existing unsafe-payment guard ahead of the ordinary-comment source GET, preserving its current rejection reason and no-intent/no-public-write behavior. Source reads remain mandatory for otherwise eligible ordinary comments. No production/live activity or resources changed.
+
+---
+
 ## 2026-12-31T20:54:40Z UTC — preserve source proof through Workflow envelope validation
 
 - The source-proof hand-off now writes sourcePostReadback onto the public-submit workUnit and the submission step reads it from current.workUnit, removing the self-reference to the pending persisted result.
