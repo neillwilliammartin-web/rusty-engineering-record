@@ -1,3 +1,12 @@
+## 2026-12-31T20:42:45Z UTC — confirm ordinary comments publish without the required fresh source-post read
+
+- The diagnostic replay now confirms all 35 ordinary-comment writes occurred, alongside 15 notification replies and five original posts. The missing evidence is specifically 35 exact source-post GETs; notification inbox reads and notification comment-page reads are separate.
+- Source tracing confirms the full runtime builds a protected research-thread read client and exposes getFullPost only inside its private researchSources object. The heartbeat action path does not call that source reader before an ordinary-comment submission. The replay's fake platform override is not the only issue: no ordinary-comment preflight is wired in the heartbeat engine.
+- This is a real safety/quality gap, not an obsolete test assertion. The existing protected research-thread read lane is the appropriate bounded source for the exact GET; it must not borrow Profile B's optional research allowance or exceed three fresh discussion-thread reads per heartbeat.
+- Decision: add a dedicated ordinary-comment source-post preflight port backed by the protected research-thread reader. Before any new ordinary-comment POST, GET the exact source post, validate the returned ID and usable public content, and fail closed/defer on missing, mismatched, unavailable or budget-exhausted reads. Do not repeat this GET for notification replies or existing uncertain submissions; those retain their own source/readback paths. Add regressions for successful exact-ID reads and no-POST on unavailable/mismatched reads. No live or production activity/resources changed.
+
+---
+
 ## 2026-12-31T20:40:32Z UTC — investigate missing ordinary-comment source-post reads in full-day replay
 
 - The offline CPU profile now passes, including the isolated Profile A profile-check-only test. The first-pass writing check also passes.
