@@ -1,3 +1,11 @@
+## 2026-12-31T22:46:42.909Z UTC — correct pacing error contract against the actual D1 implementation
+
+- Re-read the exact D1 `setNotificationDraftPacing` implementation. Its established validation error is `nextDraftAt must follow lastDraftAt`, not the custom identifier used by two newer SQLite tests.
+- **Correction to the preceding decision:** runtime should match D1's exact message. Restore the D1 message in SQLite and update all SQLite assertions to expect it. The underlying invalid-order rejection remains unchanged.
+- No production, D1, AI or public actions.
+
+---
+
 ## 2026-12-31T22:46:32.209Z UTC — one remaining pacing assertion mismatch on exact-head fast feedback
 
 - Exact-head fast-feedback log for `1720338b226fe9059a515560b54b4a5525b92d97` reports **2,993 passed, 1 failed** (2,994 total).
