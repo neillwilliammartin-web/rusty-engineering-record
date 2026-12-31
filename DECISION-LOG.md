@@ -1,3 +1,14 @@
+## 2026-12-31T19:58:00Z UTC — keep omitted stable-page posts pending after a smaller inbox read
+
+- Re-read the exact-head page-bound cursor implementation, Workflow coordinator, and the 10-to-5 shrink regression.
+- Found a safety gap in the new pending-page calculation: it used only the IDs in the latest GET, even though the durable scan cursor was bound to a larger stable inventory for the same inbox cursor. If the cursor had reached post eight and a later GET exposed only posts one to five, the planner avoided restarting but reported no pending work. That could allow the smaller read's next cursor to advance past posts nine and ten without scanning them.
+- Changed the page-pending calculation to use the stable same-page inventory. The omitted posts remain held until a compatible wider view can resume after the saved scan cursor. The current GET remains the only source of runnable work; saved inventory IDs are anchors and pending evidence, not extra work inserted into the queue.
+- Updated the regression to require posts nine and ten to remain pending after the shrink, and added a conflicting-inventory regression that requires fail-closed selection. Existing same-page expansion and changed-API-cursor cases remain.
+- No inbox limit, step budget, retry rule, public-action cap, profile ownership, AI allowance, acknowledgement or rendered-verification gate changed. Offline code/test changes only; no production Worker, D1/KV/DO, live request, public Moltbook action, secret or deployment was touched.
+- Exact-head CI and the full 48-slot replay are still required before acceptance.
+ 
+---
+
 ## 2026-12-31T19:56:00Z UTC — implement page-bound notification scan checkpoint
 
 - Implemented the 19:52 decision on the current PR candidate. The durable post scan checkpoint now carries the post ID, API inbox cursor and ordered post IDs from that page. The D1 repository stores and reads the additional fields in the existing notification scan record; completing an inbox page still resets the paired page/scan checkpoint atomically.
