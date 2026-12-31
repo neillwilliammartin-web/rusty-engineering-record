@@ -2131,6 +2131,113 @@ test('SQLite stale-run inspection holds pending AI and started actions but prese
   'lease release must preserve the queued manifest for the next heartbeat');
 });
 
+test('SQLite stale-run inspection derives community owners from reservation keys', () => {
+  const { storage, control } = machine();
+  seed(control, []);
+  const rpc = new RustyActivityControl({ storage });
+  const startedAt = '2099-01-01T00:00:00.000Z';
+  rpc.acquireHeartbeatLease('community-owner-run', startedAt, 30_000);
+
+  const job = {
+    id: 'community-owner-job', idempotencyKey: 'community-owner-key',
+    kind: 'thread-participation', state: 'held',
+    priority: 1, createdAt: '2098-12-31T23:59:00.000Z',
+    scheduledAt: '2098-12-31T23:59:00.000Z',
+    payload: { communityReservationKey: 'community-owner-key:community:2099-01-01:first-attempt' }
+  };
+  rpc.saveJob(job);
+  const intent = {
+    id: 'community-owner-intent', idempotencyKey: job.idempotencyKey,
+    kind: job.kind, sourceId: 'source-thread',
+    payload: { communityReservationKey: job.payload.communityReservationKey }
+  };
+  rpc.savePublicActionIntent(intent, job.id, 1);
+  storage.db.prepare(
+    "UPDATE rusty_activity_notification_records SET created_at=?,updated_at=? " +
+    "WHERE record_type='action_intent' AND record_id=?"
+  ).run('2098-12-31T23:59:00.000Z', '2098-12-31T23:59:00.000Z', intent.id);
+  storage.db.prepare(
+    "INSERT INTO rusty_activity_community_reservations " +
+    "(idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at) " +
+    "VALUES(?,'2099-01-01','ordinary_comment','thread-participation',1,'pending',?,?,NULL)"
+  ).run(job.payload.communityReservationKey, '2099-01-01T00:00:01.000Z', '2099-01-01T00:00:01.000Z');
+
+  const inspection = rpc.inspectStaleRun('2099-01-01T00:00:31.000Z');
+  assert.equal(inspection.pendingCommunityReservations.length, 1);
+  assert.equal(inspection.pendingCommunityReservations[0].owner_job_id, job.id);
+  assert.deepEqual(inspection.orphanedCommunityReservations, []);
+  assert.equal(inspection.actions.length, 1,
+    'the community reservation owner pulls its older latest intent into the inspection');
+  assert.equal(inspection.unresolvedActions.length, 1);
+  assert.equal(inspection.safeToReleaseLease, false);
+});
+
+test('SQLite stale-run inspection holds orphaned community reservations but not terminal uncertainty', () => {
+  const orphanFixture = machine();
+  seed(orphanFixture.control, []);
+  const orphanRpc = new RustyActivityControl({ storage: orphanFixture.storage });
+  orphanRpc.acquireHeartbeatLease('orphan-community-run', '2099-01-01T00:00:00.000Z', 30_000);
+  orphanFixture.storage.db.prepare(
+    "INSERT INTO rusty_activity_community_reservations " +
+    "(idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at) " +
+    "VALUES('missing-owner:community:2099-01-01:first-attempt','2099-01-01'," +
+    "'ordinary_comment','thread-participation',1,'pending','2099-01-01T00:00:01.000Z'," +
+    "'2099-01-01T00:00:01.000Z',NULL)"
+  ).run();
+  const orphaned = orphanRpc.inspectStaleRun('2099-01-01T00:00:31.000Z');
+  assert.equal(orphaned.pendingCommunityReservations.length, 1);
+  assert.equal(orphaned.orphanedCommunityReservations.length, 1);
+  assert.equal(orphaned.safeToReleaseLease, false);
+
+  const terminalFixture = machine();
+  seed(terminalFixture.control, []);
+  const terminalRpc = new RustyActivityControl({ storage: terminalFixture.storage });
+  terminalRpc.acquireHeartbeatLease('terminal-community-run', '2099-01-01T00:00:00.000Z', 30_000);
+  terminalRpc.saveJob({
+    id: 'terminal-community-job', idempotencyKey: 'terminal-community-key',
+    kind: 'thread-participation', state: 'held', priority: 1,
+    createdAt: '2098-12-31T23:59:00.000Z',
+    scheduledAt: '2098-12-31T23:59:00.000Z', payload: {}
+  });
+  terminalFixture.storage.db.prepare(
+    "INSERT INTO rusty_activity_community_reservations " +
+    "(idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at) " +
+    "VALUES('terminal-community-key:community:2099-01-01:first-attempt','2099-01-01'," +
+    "'ordinary_comment','thread-participation',1,'uncertain','2099-01-01T00:00:01.000Z'," +
+    "'2099-01-01T00:00:01.000Z',NULL)"
+  ).run();
+  const terminal = terminalRpc.inspectStaleRun('2099-01-01T00:00:31.000Z');
+  assert.equal(terminal.pendingCommunityReservations.length, 1);
+  assert.deepEqual(terminal.orphanedCommunityReservations, []);
+  assert.equal(terminal.safeToReleaseLease, true,
+    'terminal uncertain reservations remain charged but do not pin a stale lease');
+});
+
+test('SQLite stale-run inspection stops at the 2,001-row community-reservation sentinel', () => {
+  const { storage, control } = machine();
+  seed(control, []);
+  const rpc = new RustyActivityControl({ storage });
+  rpc.acquireHeartbeatLease('community-overflow-run', '2099-01-01T00:00:00.000Z', 30_000);
+  const insert = storage.db.prepare(
+    "INSERT INTO rusty_activity_community_reservations " +
+    "(idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at) " +
+    "VALUES(?,'2099-01-01','ordinary_comment','thread-participation',1,'pending',?, ?,NULL)"
+  );
+  storage.transactionSync(() => {
+    for (let index = 0; index < 2001; index += 1) {
+      insert.run(
+        'overflow-owner-' + index + ':community:2099-01-01:first-attempt',
+        '2099-01-01T00:00:01.000Z', '2099-01-01T00:00:01.000Z'
+      );
+    }
+  });
+  const inspection = rpc.inspectStaleRun('2099-01-01T00:00:31.000Z');
+  assert.equal(inspection.status, 'overflow');
+  assert.equal(inspection.overflowSource, 'community-reservations');
+  assert.equal(inspection.safeToReleaseLease, false);
+  assert.deepEqual(inspection.pendingCommunityReservations, []);
+});
+
 test('SQLite stale-run inspection stops at the 2,001-row pending-reservation sentinel', () => {
   const { storage, control } = machine();
   seed(control, []);
