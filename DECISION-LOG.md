@@ -1,3 +1,13 @@
+## 2026-12-31T19:56:00Z UTC — implement page-bound notification scan checkpoint
+
+- Implemented the 19:52 decision on the current PR candidate. The durable post scan checkpoint now carries the post ID, API inbox cursor and ordered post IDs from that page. The D1 repository stores and reads the additional fields in the existing notification scan record; completing an inbox page still resets the paired page/scan checkpoint atomically.
+- The selector merges only prefix-compatible page inventories when the API cursor is unchanged. A narrower view can therefore recognise that its posts are already behind the saved scan position; a wider view can continue from the same position. A changed API cursor starts a fresh scan. A conflicting same-cursor inventory returns an unavailable/held result instead of guessing.
+- Workflow now passes the inbox page cursor into post selection and persists the stable page inventory with each normal post scan-cursor commit. Saved page IDs are used only to anchor cursor position and are not added as new runnable work unless present in the current GET page or another retry lane.
+- Added regressions for ten-to-five page shrink, same-page expansion, API page transition, conflicting inventory hold, and D1 persistence/reset of page-bound cursor metadata.
+- The complete 48-slot replay and exact-head CI remain the acceptance gates. No public action, live Moltbook request, production D1 operation, Cloudflare resource, secret, binding or deployment was performed.
+
+---
+
 ## 2026-12-31T19:52:00Z UTC — bind the post scan cursor to its inbox page inventory
 
 - Re-read the exact-head Source CI failure, the 48-slot notification page trace, `planNotificationPostQueueWorkUnit`, the durable Workflow post selector/processor, inbox cursor commit helper, and D1 notification cursor repository.
