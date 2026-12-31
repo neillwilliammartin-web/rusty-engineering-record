@@ -175,3 +175,14 @@ PR #1611 remains draft, open and unmerged. No live Cloudflare/D1 query, migratio
 - Provider response: snapshot status `unverified`, completeness status `unverified`, no completeness watermark, 141,074 account-wide rows read, 1,546 rows written, one database with usage, zero non-Rusty database usage, and no snapshot regression.
 - At `2026-12-31T02:27:26Z` this snapshot was 48 minutes old, exceeding the governor's 25-minute maximum age. It is historical evidence only; the governor must not treat it as a current admission snapshot.
 - The existing poller schedule is `10,40 * * * *`; the next natural scheduled slot is 02:40 UTC. No manual workflow dispatch or direct Cloudflare query was performed. Keep migration 0012 and new D1 work gated until a fresh successful scheduled snapshot is available.
+
+
+## 2026-12-31T03:59:57Z UTC — snapshot freshness aligned with poller cadence
+
+- Pre-change audit: `docs/evidence/2026-12-31-d1-snapshot-freshness-cadence-prechange.md`.
+- The scheduled account-wide D1 poller runs every 30 minutes (`10,40 * * * *`). The prior 25-minute snapshot age bound could reject a normally refreshed snapshot before the next scheduled poll completed.
+- Candidate governor freshness is now 35 minutes. Since the Insights window ends five minutes before retrieval, this accommodates a 30-minute retrieval cadence while retaining a strict stale rejection after the bound.
+- The conservative estimated tail horizon increases from 30 to 40 minutes (five-minute window offset + 35-minute max age); multiplier x2, daily working ceilings and 25% provider reserve are unchanged.
+- Regression coverage accepts exactly 35 minutes, rejects 35 minutes plus one millisecond, and asserts the 40-minute tail horizon.
+- This does not make the current stale snapshot fresh. A new successful natural scheduled reconciliation is still required before admission. No poller dispatch or live Cloudflare request was made.
+- Post-change audit: `docs/evidence/2026-12-31-d1-snapshot-freshness-cadence-postchange.md`. Exact-head CI result must be recorded after it completes.
