@@ -105,7 +105,7 @@ const RESEARCH_DISCUSSION_DISCOVERY_CONTEXT_WITH_CANDIDATES_SQL = `WITH joined_d
          ),
          discussion_candidate_window AS (
            SELECT id, created_at, subject_id, payload_json
-           FROM rusty_research_records
+           FROM rusty_research_records INDEXED BY idx_rusty_research_kind_created_id
            WHERE kind = 'discussion-candidate' AND created_at >= ? 
            ORDER BY created_at DESC, id DESC
            LIMIT ?
@@ -423,7 +423,7 @@ const RESEARCH_CANDIDATE_SCAN_PAGE_READ_SQL = `SELECT id, created_at, updated_at
   LIMIT ?`;
 const RESEARCH_NEXT_DISCUSSION_CANDIDATE_WORK_UNIT_SQL = `WITH candidate_window AS (
            SELECT id, created_at, payload_json
-           FROM rusty_research_records
+           FROM rusty_research_records INDEXED BY idx_rusty_research_kind_created_id
            WHERE kind = 'discussion-candidate' AND created_at >= ?
              AND id NOT IN (
                SELECT substr(value, length('discussion-candidate:') + 1)
