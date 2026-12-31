@@ -423,7 +423,15 @@ export class RustyActivityControlStateMachine {
         'SELECT COUNT(*) AS count FROM rusty_activity_actions WHERE day_utc=? AND kind IN (' +
         placeholders + ") AND status IN ('started','verified','quarantined')",
         day.day_utc, ...countKinds)?.count ?? 0);
-      const dailyCommitted = Number(commentAction ? day.comment_reply_seeded : day.posts_seeded) + dailyActions;
+      const sharedCommentBudget = commentAction
+        ? this.getSharedCommentReplyBudgetSnapshot(now)
+        : null;
+      if (commentAction && sharedCommentBudget?.status !== 'ok') {
+        throw new Error('shared-comment-reply-budget-unavailable');
+      }
+      const dailyCommitted = commentAction
+        ? sharedCommentBudget.committed
+        : Number(day.posts_seeded) + dailyActions;
       const dailyLimit = commentAction ? 50 : 5;
       if (dailyCommitted >= dailyLimit) {
         throw new Error(commentAction ? 'daily-comment-reply-cap-reached' : 'daily-post-cap-reached');
@@ -2146,9 +2154,14 @@ export class RustyActivityControlStateMachine {
       "SELECT SUM(CASE WHEN kind IN ('comment','reply','thread') AND status IN ('started','verified','quarantined') THEN 1 ELSE 0 END) AS comment_reply_reserved, SUM(CASE WHEN kind='post' AND status IN ('started','verified','quarantined') THEN 1 ELSE 0 END) AS posts_reserved, SUM(CASE WHEN status='quarantined' THEN 1 ELSE 0 END) AS quarantined FROM rusty_activity_actions WHERE day_utc=?",
       day.day_utc);
     const pacing = one(this.sql, 'SELECT last_started_at FROM rusty_activity_pacing WHERE singleton=1');
-    const commentReplyReserved = Number(counts?.comment_reply_reserved ?? 0);
+    const actionCommentReplyReserved = Number(counts?.comment_reply_reserved ?? 0);
     const postsReserved = Number(counts?.posts_reserved ?? 0);
-    const commentReplyCommitted = Number(day.comment_reply_seeded) + commentReplyReserved;
+    const sharedCommentBudget = this.getSharedCommentReplyBudgetSnapshot(day.day_utc + 'T23:59:59.999Z');
+    const commentReplyBudgetAvailable = sharedCommentBudget?.status === 'ok';
+    const commentReplyCommitted = commentReplyBudgetAvailable ? sharedCommentBudget.committed : null;
+    const commentReplyReserved = commentReplyBudgetAvailable
+      ? Math.max(0, commentReplyCommitted - Number(day.comment_reply_seeded))
+      : null;
     const postsCommitted = Number(day.posts_seeded) + postsReserved;
     const followReserved = Number(one(this.sql,
       "SELECT COALESCE(SUM(amount),0) AS count FROM rusty_activity_community_reservations WHERE day_utc=? AND bucket='follow' AND status IN ('pending','uncertain','settled')",
@@ -2163,7 +2176,9 @@ export class RustyActivityControlStateMachine {
       commentReplySeeded: Number(day.comment_reply_seeded),
       commentReplyReserved,
       commentReplyCommitted,
-      commentReplyRemaining: Math.max(0, 50 - commentReplyCommitted),
+      commentReplyBudgetAvailable,
+      commentReplyRemaining: commentReplyBudgetAvailable ? Math.max(0, 50 - commentReplyCommitted) : null,
+      actionCommentReplyReserved,
       postsSeeded: Number(day.posts_seeded),
       postsReserved,
       postsCommitted,
