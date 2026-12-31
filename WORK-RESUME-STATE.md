@@ -3145,3 +3145,10 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Updated selector and acknowledgement tests for pending challenge verification with exact public visibility, and negative tests for missing thread listing, non-authoritative evidence and mismatched submission ID. Updated the D1-backed stale-recovery-to-acknowledgement integration fixture so the recovered public comment is visible but not challenge-verified; it still asserts no second submission and no extra public read during acknowledgement.
 - Source/test-only candidate commits: `3bfeb658`, `5e0a4279`, `77b27736` (following initial helper/test commits `1579c492`, `377b47c8`, `db5533bb`, `f99cb0a8`). Exact current source head: `77b2773699bac3de09754503ec027a854cbf326f`.
 - CI for this final exact head is pending. No test pass is claimed until the six current workflows complete. No production D1 query/write/migration, Cloudflare API call, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed.
+
+## 2026-12-31T01:21:35Z UTC — exact-source CI caught and corrected a test-evidence omission
+
+- The first six-workflow run for the notification visibility change found one failure in the offline CPU-profile test suite: the new positive acknowledgement fixture omitted `authoritative: true`. Production acknowledgement correctly held that fixture under the stricter evidence predicate; this was a test setup omission, not a reason to weaken the production guard.
+- Re-read the frozen public-visibility rule and the public-action executor. The helper now requires the same authoritative evidence plus exact thread listing used by the executor. The fixture was corrected to represent authoritative exact-thread evidence. Negative tests still prove non-authoritative evidence is held.
+- Corrective test commit: `7c097c08d0fd8795829e2925ab28b69cb565788f`. All six workflows have been started against this source commit; results are pending. The prior source head's CPU-profile run failed 147/148 tests due to the fixture omission; no production behaviour was weakened.
+- No production actions or D1 operations.
