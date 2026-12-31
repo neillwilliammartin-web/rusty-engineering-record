@@ -1819,7 +1819,7 @@ test('SQLite held thread participation is admitted only for exact uncertain read
     const rpc = new RustyActivityControl({ storage });
     const job = {
       id, idempotencyKey: id + '-key', kind: 'thread-participation',
-      state: 'held', reason: 'stale-action-public-outcome-could-not-be-confirmed', priority: 1,
+      state: options.jobState ?? 'held', reason: options.jobReason ?? 'stale-action-public-outcome-could-not-be-confirmed', priority: 1,
       createdAt: '2026-12-30T00:00:00.000Z',
       scheduledAt: '2026-12-30T00:00:00.000Z'
     };
@@ -1872,7 +1872,9 @@ test('SQLite held thread participation is admitted only for exact uncertain read
     seedRecovery('wrong-outcome-key', 'accepted', { outcomeKey: 'other-key' }),
     seedRecovery('verified-outcome', 'accepted', { resolution: 'verified' }),
     seedRecovery('not-visible-outcome', 'rejected', { resolution: 'not-visible' }),
-    seedRecovery('wrong-intent-kind', 'accepted', { intentKind: 'ordinary-comment' })
+    seedRecovery('wrong-intent-kind', 'accepted', { intentKind: 'ordinary-comment' }),
+    seedRecovery('completed-is-not-recoverable', 'accepted', { jobState: 'completed' }),
+    seedRecovery('wrong-held-reason', 'accepted', { jobReason: 'some-other-hold' })
   ];
   for (const rpc of rejected) assert.deepEqual(rpc.listDueJobs(at, 10), []);
 });
