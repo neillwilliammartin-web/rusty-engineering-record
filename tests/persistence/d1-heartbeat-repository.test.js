@@ -3800,7 +3800,7 @@ test('stale-run intent recovery probes the parent index from bounded owners inst
   assert.ok(details.some(detail => detail.includes('MATERIALIZE terminal_job_candidates')),
     `the terminal-job source window must be materialized once:\n${details.join('\n')}`);
   assert.ok(details.some(detail =>
-    detail.includes('USING INDEX idx_rusty_runtime_terminal_jobs_updated (updated_at>?)')
+    /USING (?:COVERING )?INDEX idx_rusty_runtime_terminal_jobs_updated \(updated_at>\?\)/u.test(detail)
   ), `terminal jobs must use the partial updated-at index:\n${details.join('\n')}`);
   assert.equal(details.some(detail =>
     detail.includes('SEARCH intent USING INDEX sqlite_autoindex_rusty_runtime_records_1 (record_type=?)')

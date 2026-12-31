@@ -216,7 +216,7 @@ Both due-conversation selectors retain their 2,000-row source windows but now ex
 
 The stale terminal-job source is a materialized 2,001-row window using the partial index from supporting migration 0013. Its owner count preserves the overflow signal even if later intent/outcome filters reduce the qualifying owners. The 30,000-row read reservation remains in place with the bounded owner sources, materialized terminal window, latest-attempt lookups and 2,001 action-row sentinel included in its documented basis; exact-head full CI remains the acceptance gate.
 
-Production migration 0012 remains applied and verified by run 52890261035. Supporting migration 0013 remains in draft PR #1635 and unapplied. No production D1 query, migration, Workflow dispatch, Worker deployment, synthetic heartbeat or public Moltbook action occurred.
+Production migration 0012 remains applied and verified by run 52890261035. Supporting migration 0013 was merged to `main` by PR #1635 (merge commit `eceaa53c50e703321fe13b48c7789044a51ea6ed`) at 2026-12-31T03:28:47Z UTC; it remains unapplied to production pending its separately approved manual workflow. No production D1 query, migration, Workflow dispatch, Worker deployment, synthetic heartbeat or public Moltbook action occurred.
 
 
 ## 2026-12-31T03:29:11Z UTC — stale-owner query capture alignment
@@ -231,3 +231,12 @@ The stale-owner tests were still patching the outer D1 adapter after the reposit
 The two tests now intercept the raw in-memory `DatabaseSync.prepare` method and capture the exact bound values when the target statement's `all()` executes. This keeps the EXPLAIN assertion tied to the real SQL and parameters. No production SQL, index, admission bound or recovery behavior changes.
 
 No live D1 query, production migration, Cloudflare API call, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed.
+
+
+## 2026-12-31T03:31:12Z UTC — terminal candidate covering-index refinement
+
+The terminal candidate CTE now projects only `record_id`, the only field consumed downstream. The partial index from migration 0013 contains both the updated-at ordering key and record ID, so the local SQLite plan should be able to satisfy this 2,001-row window with a covering-index read. The regression assertion accepts either ordinary or covering-index wording but still requires the exact partial index and updated-at range. The overflow sentinel, ordering and row cap are unchanged.
+
+Supporting migration 0013 was merged to `main` by PR #1635 (merge commit `eceaa53c50e703321fe13b48c7789044a51ea6ed`) at 2026-12-31T03:28:47Z UTC. It remains unapplied to production pending its separately approved manual workflow. Migration 0012 remains applied and verified by run 52890261035.
+
+No live D1 query, production migration, Cloudflare API call, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action occurred.

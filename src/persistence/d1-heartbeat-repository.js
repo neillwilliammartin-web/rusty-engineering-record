@@ -471,7 +471,7 @@ const HEARTBEAT_STALE_COMMUNITY_RESERVATION_CANDIDATES_READ_SQL = `WITH communit
 // Use the parent/attempt index for one reverse-ordered lookup per owner instead of
 // joining every historical attempt before applying the final result limit.
 const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH terminal_job_candidates AS MATERIALIZED (
-           SELECT record_id,created_at,updated_at
+           SELECT record_id
            FROM rusty_runtime_records INDEXED BY idx_rusty_runtime_terminal_jobs_updated
            WHERE record_type='job' AND state IN ('held','completed','failed')
              AND updated_at>=?
