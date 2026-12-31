@@ -150,11 +150,12 @@ test('workflow-required Cron preflight holds emit a truthful status-only heartbe
   assert.equal(logs[0].heartbeatId, 'rusty-online-20261222041500000');
 });
 
-test('stale D1 preflight emits a structured Observability-only hold and waits for a fresh account snapshot', async () => {
+test('stale D1 preflight creates one deterministic status-only Workflow instead of suppressing the heartbeat', async () => {
   let createCalls = 0;
+  let workflowParams = null;
   const logs = [];
   const handler = createScheduledHandler({
-    createRuntime: async () => { throw new Error('runtime must not start'); },
+    createRuntime: async () => { throw new Error('legacy runtime must not start'); },
     preflight: async () => ({
       skip: true,
       result: {
@@ -174,22 +175,35 @@ test('stale D1 preflight emits a structured Observability-only hold and waits fo
   const result = await handler(tick(Date.parse('2026-12-22T04:15:00.000Z')), {
     RUSTY_WORKFLOW_REQUIRED: 'true',
     RUSTY_RESEARCH_WORKFLOW: {
-      async create() { createCalls += 1; return { id: 'unexpected' }; },
+      async create(args) {
+        createCalls += 1;
+        workflowParams = args.params;
+        return { id: args.id };
+      },
       async get() { throw new Error('unexpected lookup'); }
     }
   });
 
-  assert.equal(createCalls, 0);
+  assert.equal(createCalls, 1);
+  assert.equal(workflowParams.heartbeatId, 'rusty-online-20261222041500000');
+  assert.equal(workflowParams.preflightD1Reservation, undefined);
+  assert.deepEqual(workflowParams.d1WorkAdmission, {
+    status: 'held',
+    reason: 'd1-account-usage-snapshot-stale',
+    errorCode: 'RST-RES-006',
+    resumeCondition: 'fresh-account-wide-d1-snapshot'
+  });
   assert.equal(result.statusOnly, true);
-  assert.equal(result.workflowStarted, false);
+  assert.equal(result.workflowStarted, true);
   assert.equal(result.workflowD1WorkStarted, false);
   assert.equal(result.publicActionsStarted, false);
   assert.equal(result.reportDurability, 'cloudflare-worker-observability');
   assert.equal(result.resumeCondition, 'fresh-account-wide-d1-snapshot');
-  assert.equal(result.heartbeatStatus, 'd1-budget-deferred');
+  assert.equal(result.heartbeatStatus, 'workflow-started-with-work-held');
   assert.equal(result.publicWrites, 0);
   assert.equal(logs.length, 1);
-  assert.equal(logs[0].reportDurability, 'cloudflare-worker-observability');
+  assert.equal(logs[0].event, 'rusty-workflow-instance-started');
+  assert.equal(logs[0].d1WorkAdmissionStatus, 'held');
   assert.equal(logs[0].resumeCondition, 'fresh-account-wide-d1-snapshot');
 });
 
