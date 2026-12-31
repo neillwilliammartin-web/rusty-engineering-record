@@ -20,3 +20,10 @@ Add one explicit Node built-in test step to `.github/workflows/rusty-source-ci.y
 ## Safety
 
 Repository-only CI wiring and evidence. No live D1 query, Cloudflare API call, production migration, Workflow dispatch, Worker deployment, synthetic heartbeat or public Moltbook action.
+
+
+## 2026-12-31T03:25:30Z UTC — migration-specific CI tests wired
+
+Added an explicit pre-Cloudflare source-CI step that runs all three migration 0013 offline regressions with Node's built-in test runner. The test files validate the partial index's SQLite query plan and state scope, account-wide reserve/index-build preflight failure modes, and the manual-only exact-phrase/hash-pinned workflow. This step executes even when the documentation/migration branch has no package lockfile and the full npm suite is skipped.
+
+No production query, migration, Workflow dispatch, Worker deployment or public action occurred. Exact-head CI must pass before treating the migration PR as validated.
