@@ -2921,3 +2921,13 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Replaced 15 short/generic fake notification replies with distinct, longer replies that point to a concrete evidence check (source, date, original figures, independent record or method) while retaining Rusty's conversational voice. This is test data only; no editorial gate or production draft behaviour changed.
 - The prior exact-head run's notification failures are not considered fixed until the corrected 48-slot replay passes with 50 completed comments/replies, five completed posts, 55 public writes, acknowledgement only after verification, and the existing per-slot/daily limits.
 - No runtime code, AI model/allowance, safety threshold, production resource, live AI call, public action, deployment, binding or secret changed.
+
+
+## 2026-12-31T17:14:00Z UTC — latest full-day replay failures inspected (pre-fix)
+
+- Re-read the exact PR head `cc3c736fe39b19909cae40fc035be6ac01c5651e`, the notification synchroniser, heartbeat engine, public-action coordinator, job domain and the two failing test sections.
+- Exact-head Source CI: 2,918/2,920 passed; failures are (a) the full 48-slot workload replay and (b) the real inbox-shaped notification test. CPU-profile job also failed its notification test subset; fast feedback failed the same full suite. Offline verification and first-pass writing passed.
+- Notification test: it expects priority 3, but current accepted notification replies are intentionally created at priority 1 (the source comments say they must outrank ordinary comments to avoid expiring). This is a stale test expectation; changing it to 1 is a test-only correction, not a runtime policy change.
+- Full-day replay: 12 of 35 ordinary comments ended failed with `comment-expired-before-immediate-publish`; the other 23 were completed. The source policy explicitly expires comments after a 30-minute immediate-publish window. The run does not yet prove why the first 12 missed their window; do not extend/remove expiry or claim this is a fixture-only issue. Need trace the notification fairness delay, per-slot work/profile ownership and logical heartbeat timing to identify whether scheduling is starving comments or the replay is invalid.
+- Posts/replies must be inspected separately from the full failure JSON before claiming their counts. No production change, deployment, public Moltbook action or resource limit change.
+- Decision: correct only the demonstrably stale priority assertion after this pre-change record. Keep the 30-minute comment expiry unchanged pending a proven scheduling fix and a replay demonstrating all 50 comments/replies and five posts.
