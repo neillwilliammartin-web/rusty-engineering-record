@@ -3820,5 +3820,5 @@ test('strict AI writing reservations require durable scope and hold exact Workfl
   assert.equal(reservationIds.length, 3);
   assert.equal(reservationIds[0], reservationIds[1], 'Workflow replay must reuse exactly the same reservation ID');
   assert.notEqual(reservationIds[0], reservationIds[2], 'a new persisted attempt must not collide with the earlier reservation');
-  assert.match(reservationIds[0], /^ai-writing:community-comment:scope-[0-9a-f]{32}:attempt-0$/u);
+  assert.match(reservationIds[0], /^ai-writing:community-comment:scope-[0-9a-f]{64}:attempt-0$/u);
 });
