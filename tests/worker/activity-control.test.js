@@ -390,6 +390,7 @@ test('a stale day or expired prepared item cannot be claimed', () => {
 test('Durable Object AI adapter exposes the writer contract without a D1 fallback', async () => {
   const storage = createStorage();
   const { control } = machine(storage);
+  seed(control, []);
   const stub = {
     seedAiAllowance: input => control.seedAiAllowance(input),
     reserveUsage: (...args) => control.reserveUsage(...args),
