@@ -38,3 +38,15 @@ At candidate head `63fc78d18e56f828eaadb211a6da621a51ae1e12`:
 - Fast PR feedback was still in progress at the last poll.
 
 These tests do not close the three release blockers above. No live Cloudflare/D1 calls, migration, deployment, Workflow dispatch or public Moltbook action was performed during this review.
+
+
+## Query-bound evidence refinement — 2026-12-31T01:39:38.416Z UTC
+
+A second pass against candidate source head `63fc78d18e56f828eaadb211a6da621a51ae1e12` confirms that several cost controls are already stronger than a simple result LIMIT:
+
+- **Usage reservations:** an atomic monotonic daily counter refuses the 1,001st reservation; the repository also reads a `LIMIT 1001` day window and refuses on the sentinel. Each stored chain is capped at three entries and the serialized chain prefix is capped at 512 bytes. Daily usage aggregates and shared-comment guards are therefore bounded by at most 1,000 reservation rows and at most 3,000 chain expansions, assuming the existing day-leading index and counter invariant remain intact.
+- **Community reservations:** per-bucket admission reads a `dailyLimit + 1` window using the day/bucket/status index and refuses on overflow. The aggregate snapshot SQL uses bounded follow/comment windows (4 and 51). Reconciliation key arrays are capped at 1,000 unique IDs per array; readback arrays are capped at 2,000.
+- **Public-action intent history:** exact parent lookup is capped at 1,001 and refuses above 1,000. Job candidate history is checked with a 5,001-row sentinel before open/due-job selection. Stale-action recovery has a 2,001-owner/result ceiling and returns overflow without releasing the lease when exceeded.
+- **Research paging:** joined-conversation and Profile B candidate pages have fixed page sizes, fixed upper boundaries and durable cursor checkpoints. These still depend on migration 0012 being applied before the Worker code is activated.
+
+These controls bound the listed query families; they do **not** constitute a universal per-query budget catalogue. Remaining proof must cover every reachable statement's maximum index entries examined, joins, rows changed and parameter expansion. In particular, simple output LIMITs on other job/research listing and stale-recovery paths are not accepted as a scan-cost proof without matching index/plan evidence. The per-query blocker remains open until every statement is classified and admitted against an explicit bound or denied before provider prepare.
