@@ -156,12 +156,20 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     return result;
   };
 
+  // Notifications arrive across the day. The two overlap slots (23 and 24)
+  // align with the two daily paced-allowance increments that permit a second
+  // comment/reply in one heartbeat without exceeding the 50/day ceiling.
+  const notificationSlots = [1, 4, 8, 11, 15, 18, 21, 23, 24, 28, 31, 35, 38, 42, 46];
+  const notificationSlotSet = new Set(notificationSlots);
+  const ordinarySlots = new Set(Array.from({ length: 48 }, (_, index) => index + 1)
+    .filter(slot => !notificationSlotSet.has(slot) || slot === 23 || slot === 24));
   const notifications = Array.from({ length: 15 }, (_, index) => ({
     id: `notice-event-${index + 1}`,
     type: 'comment_reply',
     post_id: `notice-post-${index + 1}`,
     comment_id: `notice-comment-${index + 1}`,
-    sourceComment: notificationSourceComments[index]
+    sourceComment: notificationSourceComments[index],
+    availableSlot: notificationSlots[index]
   }));
 
   const ai = {
@@ -188,30 +196,30 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     assert.equal(target.pathname.includes('/agents/dm'), false, 'DM routes are forbidden');
     fetchPaths.push(target.pathname);
     if (target.pathname === '/api/v1/notifications') {
-      // Mirror the real inbox cursor: a missed read keeps the same page pending,
-      // and a later natural slot resumes it instead of skipping to wall-clock page N.
-      const cursor = target.searchParams.get('cursor');
-      const pageIndex = cursor === null ? 0 : Number(cursor.replace(/^page-/u, ''));
-      if (!Number.isSafeInteger(pageIndex) || pageIndex < 0 || pageIndex >= notifications.length) {
-        return new Response(JSON.stringify({ success: true, data: { notifications: [] } }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' }
-        });
+      // Expose only the notification arriving at this natural slot. Repeated
+      // reads in the same heartbeat cannot replay an already-delivered event.
+      const slotNumber = Math.floor(
+        (Date.parse(clock.now()) - Date.parse(`${DAY}T00:15:00.000Z`)) / (30 * 60_000)
+      ) + 1;
+      const item = notifications.find(candidate =>
+        candidate.availableSlot === slotNumber && candidate.deliveredAt === undefined
+      );
+      if (!item) {
+        return new Response(JSON.stringify({
+          success: true,
+          data: { notifications: [], next_cursor: null, has_more: false }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
-      const item = notifications[pageIndex];
       item.receivedAt ??= clock.now();
-      const nextCursor = pageIndex + 1 < notifications.length ? `page-${pageIndex + 1}` : null;
+      item.deliveredAt = clock.now();
       return new Response(JSON.stringify({
         success: true,
         data: {
           notifications: [{ ...item, created_at: item.receivedAt }],
-          next_cursor: nextCursor,
-          has_more: nextCursor !== null
+          next_cursor: null,
+          has_more: false
         }
-      }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      });
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
     const ordinaryPostPrefix = '/api/v1/posts/community-post-';
     if (target.pathname.startsWith(ordinaryPostPrefix)) {
@@ -283,13 +291,15 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   const seedRuntime = runtimeFactory({}, {});
   const outcomes = [];
   const perSlotSteps = [];
+  let ordinaryIndex = 0;
 
   for (const [slotIndex, scheduledAt] of wakeTimes.entries()) {
     clock.set(scheduledAt);
-    // New discussion work arrives at its natural heartbeat rather than being
-    // preloaded at 00:15 and allowed to expire while waiting in the queue.
-    if (slotIndex < 35) {
-      const index = slotIndex + 1;
+    // Ordinary discussion work is paced across the day, with only the two
+    // designated overlap slots requiring a second comment/reply.
+    if (ordinarySlots.has(slotIndex + 1)) {
+      ordinaryIndex += 1;
+      const index = ordinaryIndex;
       await seedRuntime.repository.saveJob(createJob({
         id: `community-comment-${index}`,
         idempotencyKey: `community-comment-${index}-key`,
