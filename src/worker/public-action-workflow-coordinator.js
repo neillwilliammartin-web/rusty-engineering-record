@@ -7,6 +7,7 @@ import {
   submitPublicActionWorkUnit
 } from '../application/heartbeat-engine.js';
 import { createPublicActionSubmissionReceipt } from '../domain/public-action-submission.js';
+import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { transitionJob } from '../domain/jobs.js';
 import { resolvePublicAction } from '../domain/public-actions.js';
 import { nextProfileCommentWake } from '../domain/profile-comment-pacing.js';
@@ -29,6 +30,58 @@ const MAX_HEARTBEAT_MS = 30 * 60_000;
 // recheck, profile-comments fallback and public post-page fallback. Never
 // authorise a new POST unless that full bounded path remains available.
 const MINIMUM_IMMEDIATE_PUBLIC_READBACK_REQUESTS = 4;
+
+async function checkIdleNaturalSlotProfile(runtime, current, now, existingSummary = null) {
+  if (existingSummary && typeof existingSummary.available === 'boolean' &&
+      existingSummary.wakeSlot === current.scheduledAt) {
+    return existingSummary;
+  }
+  let profileCheck;
+  try {
+    if (typeof runtime.ports?.platform?.checkPublicProfile !== 'function') {
+      throw new TypeError('public profile check port is unavailable');
+    }
+    profileCheck = await runtime.ports.platform.checkPublicProfile();
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    profileCheck = {
+      available: false,
+      reason: 'public-profile-check-failed',
+      errorCode: error?.code ?? error?.name ?? 'unknown'
+    };
+  }
+  const summary = Object.freeze({
+    available: profileCheck?.available === true,
+    reason: profileCheck?.available === true
+      ? null : profileCheck?.reason ?? 'public-profile-unavailable',
+    errorCode: profileCheck?.available === true
+      ? null : profileCheck?.errorCode ?? null,
+    accountState: profileCheck?.accountState ?? 'unknown',
+    profileName: profileCheck?.profile?.name ?? null,
+    wakeSlot: current.scheduledAt,
+    checkedAt: now
+  });
+  if (typeof runtime.ports?.storage?.recordHeartbeatEvent === 'function') {
+    await runtime.ports.storage.recordHeartbeatEvent({
+      id: current.heartbeatId + ':profile-check',
+      heartbeatId: current.heartbeatId,
+      at: now,
+      type: summary.available ? 'profile-check-completed' : 'profile-check-unavailable',
+      description: summary.available
+        ? 'Rusty checked his public Moltbook profile; exact individual-item readback separately confirms owner visibility.'
+        : 'Rusty could not confirm his public profile, but the idle heartbeat continued without a public action.',
+      details: {
+        workerRunId: current.heartbeatId,
+        wakeSlot: current.scheduledAt,
+        profileName: summary.profileName,
+        available: summary.available,
+        reason: summary.reason,
+        errorCode: summary.errorCode
+      }
+    });
+  }
+  return summary;
+}
 
 function hasMinimumImmediatePublicReadbackCapacity(snapshot) {
   const lane = snapshot?.lanes?.['authoritative-readback'];
@@ -803,10 +856,27 @@ export async function runPublicActionPreparationStep({
       !pendingActionIds.has(job?.id) &&
       (!commentOnlyContinuation || (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind) && job?.recovery !== true)) &&
       (!permittedKinds || permittedKinds.has(job?.kind)));
-    // Do not return early for an empty due-job list. The heartbeat runner
-    // still owns the one public-profile check for this natural :15/:45 slot
-    // and the durable lease/completion record; an empty list cannot select a
-    // public action.
+    if (jobs.length === 0) {
+      const idleProfileCheckSummary = await checkIdleNaturalSlotProfile(
+        runtime, current, now, profileCheckSummary
+      );
+      return {
+        status: 'no-due-public-action',
+        job: null,
+        actionId: null,
+        receipt: null,
+        resolution: null,
+        transportOutcome: null,
+        publicReadback: null,
+        publicWrites: 0,
+        readbackOnlyRecovery: false,
+        lastPublicWriteAt: current.lastPublicWriteAt,
+        pendingHeartbeatCompletion: null,
+        heartbeatState,
+        profileCheckSummary: idleProfileCheckSummary,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
     const readbackBudget = runtime.getSubrequestBudgetSnapshot();
     if (!hasMinimumImmediatePublicReadbackCapacity(readbackBudget)) {
       return {
