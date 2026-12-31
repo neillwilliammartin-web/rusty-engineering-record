@@ -334,6 +334,15 @@ export class RustyActivityControlStateMachine {
       if (Date.parse(day.budget_grant_expires_at) <= nowMs) {
         throw new Error('account-wide-durable-object-budget-grant-expired');
       }
+      if (action.kind === 'thread') {
+        this._getThreadReservationForAction({
+          action_id: action.actionId,
+          day_utc: action.dayUtc,
+          profile: action.profile,
+          target_id: action.targetId,
+          payload_json: action.payloadJson
+        }, 'pending');
+      }
       const existing = one(this.sql, 'SELECT * FROM rusty_activity_actions WHERE action_id=?', action.actionId);
       if (existing) {
         const same = existing.day_utc === action.dayUtc &&
@@ -567,9 +576,10 @@ export class RustyActivityControlStateMachine {
       const threadReservation = action.kind === 'thread'
         ? this._getThreadReservationForAction(action, 'pending')
         : null;
-      isoTime(now, 'action-result-time');
+      if (threadReservation) isoTime(now, 'action-result-time');
+      const accountingAt = threadReservation ? `${action.day_utc}T23:59:59.999Z` : null;
       const threadBudgetBefore = threadReservation
-        ? this.getSharedCommentReplyBudgetSnapshot(now)
+        ? this.getSharedCommentReplyBudgetSnapshot(accountingAt)
         : null;
       if (threadReservation && threadBudgetBefore.status !== 'ok') {
         throw new Error('thread-community-reservation-result-budget-unavailable');
@@ -630,7 +640,7 @@ export class RustyActivityControlStateMachine {
         if (savedReservation?.status !== reservationStatus) {
           throw new Error('thread-community-reservation-result-not-confirmed');
         }
-        const afterResult = this.getSharedCommentReplyBudgetSnapshot(now);
+        const afterResult = this.getSharedCommentReplyBudgetSnapshot(accountingAt);
         if (afterResult.status !== 'ok' || afterResult.committed !== threadBudgetBefore.committed) {
           throw new Error('thread-community-reservation-result-budget-parity-failed');
         }
