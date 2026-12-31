@@ -292,7 +292,10 @@ export function planNotificationPostQueueWorkUnit({
   const pageInventoryConflict = sameInboxPage &&
     !isPrefix(lastPostPagePostIds, pageIds) && !isPrefix(pageIds, lastPostPagePostIds);
   let stablePagePostIds = pageIds;
-  let effectiveLastPostId = null;
+  // Legacy cursors without page metadata retain their post-ID anchor when it
+  // is still present in the current ordered inventory. New page-bound cursors
+  // reset only when their saved inbox page token changes.
+  let effectiveLastPostId = lastPostPagePostIds.length === 0 ? lastPostId : null;
   if (sameInboxPage && !pageInventoryConflict) {
     stablePagePostIds = lastPostPagePostIds.length >= pageIds.length
       ? [...lastPostPagePostIds] : [...pageIds];
@@ -341,11 +344,10 @@ export function planNotificationPostQueueWorkUnit({
   // not passed the durable scan cursor, plus explicit retry checkpoints that
   // still need comment-page work. A notification awaiting reply acknowledgement
   // must not keep its already-processed inbox page pinned.
-  const stablePagePostIdSet = new Set(stablePagePostIds);
   const currentPagePendingPostIds = [...new Set([
-    ...afterCursor.filter(id => stablePagePostIdSet.has(id)),
+    ...afterCursor.filter(id => currentPagePostIdSet.has(id)),
     ...pendingBeforeCursor.filter(id =>
-      stablePagePostIdSet.has(id) && retryByPost.has(id))
+      currentPagePostIdSet.has(id) && retryByPost.has(id))
   ])];
   const scanOrder = [];
   let retryIndex = 0;
