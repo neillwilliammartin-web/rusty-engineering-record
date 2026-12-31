@@ -468,7 +468,7 @@ test('D1 reservation rejects a stale snapshot before creating any reservation', 
     scheduledAt: '2026-12-30T01:15:00.000Z',
     now: '2026-12-30T01:51:00.000Z'
   }), error => error.code === 'd1-account-usage-snapshot-stale');
-  assert.equal(db.records.has('d1_daily_governor:2026-12-30'), false,
+  assert.equal(db.get('d1_daily_governor', '2026-12-30'), null,
     'a stale snapshot must not create a pending D1 reservation');
 });
 
