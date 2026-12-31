@@ -2358,3 +2358,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Cloudflare's declarative `exports` lifecycle is mutually exclusive with legacy `migrations`; class lifecycle changes require `wrangler deploy`, cannot be applied by `wrangler versions upload`, do not support gradual deployment, and cannot be crossed by rollback. The exact controlled release workflow remains a mandatory inspection gate before config changes.
 - The candidate design is being recorded in `docs/architecture/2026-12-31-rusty-activity-control-do.md`. No runtime source, production config, Cloudflare resource, D1/KV data, deployment, public action, Cron, secret, model or budget changed.
 - PR #1675 remains draft/open/unmerged. The exact head at this checkpoint is `4df43933e4d0e210cf09635a7cc6e0a63bfb3be2`; Source CI is pending, first-pass writing and offline CPU profile passed, and fast PR feedback was cancelled. Do not claim exact-head green validation.
+
+
+## 2026-12-31T13:59:51.513Z UTC — isolate Durable Object lifecycle from the live versioned release
+
+- Inspected the exact `.github/workflows/deploy-live-release.yml` on PR #1675. The controlled live release uses `wrangler versions upload` followed by `wrangler versions deploy`; it does not use `wrangler deploy` for the live Worker.
+- Checked current Cloudflare Wrangler binding documentation: a Durable Object binding can target a class exported by another Worker through `durable_objects.bindings[].script_name`. Cloudflare's `exports` class lifecycle is a separate deployment operation and is not applied by `wrangler versions upload`.
+- **Architecture correction:** host the new `RustyActivityControl` class in a separate `rusty-activity-control` Worker script, then bind the live Worker to that class cross-script. The host must have no routes, no Cron, `workers_dev: false`, no secrets, and a deny-all 404 fetch handler. Its only purpose is to export the private Durable Object class. This preserves the existing live Worker version-upload/promote workflow while keeping class lifecycle management separate.
+- The host script still requires a one-time `wrangler deploy` to provision the SQLite namespace. No such deployment, namespace creation, production binding, state seed or public action is authorised/performed in this step.
+- Updated `docs/architecture/2026-12-31-rusty-activity-control-do.md` to replace the earlier same-Worker host proposal with the isolated-host/cross-script design. PR remains draft/open/unmerged; no production source or resource changed.
