@@ -1231,6 +1231,10 @@ async function runResearchWorkflowWork({
       });
       workflowEnvelope = continuationReadbackOutcome.envelope;
     }
+    continuationAttemptStatus = continuationOutcome?.status ?? null;
+    continuationAttemptJobId = continuationOutcome?.job?.id ?? null;
+    continuationAttemptJobKind = continuationOutcome?.job?.kind ?? null;
+    continuationAttemptPublicWrites = Number(continuationOutcome?.publicWrites ?? 0);
 
     publicActionRecoveryEvidenceCarry = [
       ...publicActionRecoveryEvidenceCarry,
@@ -1400,11 +1404,6 @@ async function runResearchWorkflowWork({
           });
           workflowEnvelope = additionalReadbackOutcome.envelope;
         }
-        continuationAttemptStatus = additionalOutcome?.status ?? null;
-        continuationAttemptJobId = additionalOutcome?.job?.id ?? null;
-        continuationAttemptJobKind = additionalOutcome?.job?.kind ?? null;
-        continuationAttemptPublicWrites = Number(additionalOutcome?.publicWrites ?? 0);
-
         publicActionRecoveryEvidenceCarry = [
           ...publicActionRecoveryEvidenceCarry,
           ...createWorkflowPublicActionRecoveryEvidence(additionalOutcome.readbackRecoveries)
