@@ -2455,47 +2455,20 @@ export async function commitNotificationInboxPageWorkUnit({
     });
   }
   const targetCursor = hasMore ? nextPageCursor : pageCursorAtStart;
-  // A terminal page is polled again with the same cursor. Do not rewrite the
-  // paired checkpoint in that case: it would reset the independent post scan
-  // cursor on every heartbeat and repeatedly select the same posts.
+  // A terminal page is polled again with the same cursor. That cursor was
+  // loaded from durable state at the start of this page, so leave it untouched:
+  // any write here would reset the independent post scan cursor or spend D1
+  // budget without advancing pagination.
   if (targetCursor === pageCursorAtStart) {
-    if (typeof repository.setNotificationPageCursor !== 'function') {
-      return Object.freeze({
-        status: 'unavailable',
-        reason: 'notification-page-cursor-storage-unavailable',
-        pageCursorPersisted: null,
-        pageCursorAdvanced: false,
-        pageCursorHasMore: targetCursor !== null,
-        scanCursorReset: false,
-        atomic: false
-      });
-    }
-    try {
-      const saved = await repository.setNotificationPageCursor(targetCursor, {
-        expectedCursor: pageCursorAtStart
-      });
-      if (saved === false) throw new Error('notification-page-cursor-start-mismatch');
-      return Object.freeze({
-        status: 'committed',
-        reason: null,
-        pageCursorPersisted: true,
-        pageCursorAdvanced: false,
-        pageCursorHasMore: targetCursor !== null,
-        scanCursorReset: false,
-        atomic: false
-      });
-    } catch (error) {
-      if (isD1DailyResourceLimitError(error)) throw error;
-      return Object.freeze({
-        status: 'failed',
-        reason: error?.code ?? error?.message ?? 'notification-page-cursor-save-failed',
-        pageCursorPersisted: false,
-        pageCursorAdvanced: false,
-        pageCursorHasMore: pageCursorAtStart !== null,
-        scanCursorReset: false,
-        atomic: false
-      });
-    }
+    return Object.freeze({
+      status: 'committed',
+      reason: null,
+      pageCursorPersisted: true,
+      pageCursorAdvanced: false,
+      pageCursorHasMore: targetCursor !== null,
+      scanCursorReset: false,
+      atomic: false
+    });
   }
   if (typeof repository.setNotificationContinuationCheckpoint === 'function') {
     try {
