@@ -1,3 +1,9 @@
+## 2026-12-31T22:10:00Z UTC — D1-free accounted writer adapter test added
+
+- Added an offline integration test that builds the isolated Durable Object over in-memory SQLite, seeds its AI allowance with a test-only verifier override, wraps the class RPC methods with `createActivityControlAiRepository`, and passes only that adapter into the real `createAccountedAiWritingService`.
+- The test asserts the writing call is accepted with measured usage, an exact replay is denied before a second Workers AI call, and no D1 repository is constructed or supplied. Production Durable Object grant verification remains permanently closed by default.
+- Validation is pending on the new source-test commit. This proves only the AI writer/adapter seam if it passes; it does not implement the D1-independent public runtime, notification/community/action queue, or stale-D1 public activity. No live AI, public Moltbook action or production resource touched.
+
 ## 2026-12-31T22:08:00Z UTC — prove the writer can use the DO adapter without D1
 
 - The adapter test currently proves RPC shapes and ledger operations, but it does not yet run the real accounted writing service through the adapter. The architecture acceptance requires the existing writer to work with the adapter and no D1 repository.
