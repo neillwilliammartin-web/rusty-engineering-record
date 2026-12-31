@@ -99,7 +99,8 @@ test('a replayed workflow-required Cron delivery reuses the existing determinist
   assert.equal(result.workflowDuplicate, true);
   assert.equal(result.workflowStatus, 'running');
   assert.equal(result.workflowInstanceId, id);
-  assert.equal(result.publicWrites, 0);
+  assert.equal(result.publicWrites, null, 'duplicate Workflow public-write count is unknown until its result is read');
+  assert.equal(result.stepBatch.publicWrites, null);
   assert.equal(events.length, 1);
   assert.equal(events[0].duplicate, true);
 });
@@ -222,6 +223,8 @@ test('stale D1 preflight creates one deterministic status-only Workflow instead 
   assert.equal(duplicate.statusOnly, null);
   assert.equal(duplicate.workflowD1WorkStarted, null);
   assert.equal(duplicate.publicActionsStarted, null);
+  assert.equal(duplicate.publicWrites, null);
+  assert.equal(duplicate.stepBatch.publicWrites, null);
   assert.equal(logs.length, 2);
   assert.equal(logs[0].event, 'rusty-workflow-instance-started');
   assert.equal(logs[0].d1WorkAdmissionStatus, 'held');
