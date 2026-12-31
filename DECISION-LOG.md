@@ -3498,3 +3498,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The next offline CPU run exposed three assertions changed too broadly by the prior test edit. These cases do have a real pending completion receipt: the pre-execution D1 hold safely releases its partial lease, and the two Profile B continuation tests carry the second completion receipt through readback. Their expected status must remain `completed`, not `not-pending`.
 - Only the two idle no-due public-action tests should expect `not-pending`, because the coordinator returns no pending completion receipt in that specific branch.
 - Keep the underlying completion code unchanged. Correct only those three test expectations, then rerun the offline CPU path and the 48-slot replay. No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T20:35:41Z UTC — 48-slot replay passes profile cadence; AI-call assertion misclassifies critic and repair work
+
+- The exact 48-slot replay advanced beyond the earlier profile-check failure: its assertions for 48 total checks and exactly one check per natural slot both passed. All five scheduled posts were also in the completed state and the 55 public writes assertion passed.
+- The remaining failure is the test's `postDraft` counter. Its AI stub currently increments that counter for every non-notification request, including post repair calls and independent GLM critic requests. Exact failure evidence shows 25 total AI calls: 15 notification drafts, 5 original post drafts, 2 post repair calls, and 3 critic calls (22 Gemma calls, 3 GLM calls). Therefore the existing expected `postDraft === 5` and `aiCalls.length === 20` do not describe the actual workload.
+- Correct the fixture to count original post drafts, post repairs and critic calls separately, and assert the observed 15/5/2/3 split plus 25 total. Do not weaken the 50 public comment/reply cap, five completed posts, 48 natural slots, one profile check per slot, editorial checks, or AI reservation/budget limits.
+- No production or live Rusty resources/actions were touched.
