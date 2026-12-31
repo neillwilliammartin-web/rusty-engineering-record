@@ -3152,3 +3152,9 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Re-read the frozen public-visibility rule and the public-action executor. The helper now requires the same authoritative evidence plus exact thread listing used by the executor. The fixture was corrected to represent authoritative exact-thread evidence. Negative tests still prove non-authoritative evidence is held.
 - Corrective test commit: `7c097c08d0fd8795829e2925ab28b69cb565788f`. All six workflows have been started against this source commit; results are pending. The prior source head's CPU-profile run failed 147/148 tests due to the fixture omission; no production behaviour was weakened.
 - No production actions or D1 operations.
+
+## 2026-12-31T01:23:35Z UTC — latest exact-head CI status check
+
+- Rechecked PR #1611 head `80dfa964c8f39e2e6cf1230aa5758f916dc0e3cd`. Four of six required workflows have completed successfully: first-pass writing regression, independent Cron wake watchdog, offline verification regressions and offline CPU profile.
+- Fast PR feedback remains in progress; full source CI remains pending. No final test count or full green status is claimed.
+- No source change was needed after the authoritative-evidence fixture correction. The candidate remains draft/unmerged. No production actions or D1 operations.
