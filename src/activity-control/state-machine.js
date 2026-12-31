@@ -239,7 +239,9 @@ export class RustyActivityControlStateMachine {
     if (!dayColumns.has('joined_comment_seeded')) this.sql.exec('ALTER TABLE rusty_activity_day ADD COLUMN joined_comment_seeded INTEGER NOT NULL DEFAULT 0');
     const refreshedDayColumns = new Set(rows(this.sql, 'PRAGMA table_info(rusty_activity_day)').map(column => column.name));
     if (!refreshedDayColumns.has('follow_seeded')) this.sql.exec('ALTER TABLE rusty_activity_day ADD COLUMN follow_seeded INTEGER NOT NULL DEFAULT 0');
-    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_actions (action_id TEXT PRIMARY KEY, day_utc TEXT NOT NULL, profile TEXT NOT NULL CHECK(profile IN ('a','b')), kind TEXT NOT NULL CHECK(kind IN ('comment','reply','thread','post')), target_id TEXT, content_hash TEXT NOT NULL, expires_at TEXT NOT NULL, payload_json TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('prepared','started','verified','quarantined')), claim_token TEXT, heartbeat_id TEXT, started_at TEXT, outcome_ref TEXT, verified_badge INTEGER NOT NULL DEFAULT 0, readback_json TEXT)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_actions (action_id TEXT PRIMARY KEY, day_utc TEXT NOT NULL, profile TEXT NOT NULL CHECK(profile IN ('a','b')), kind TEXT NOT NULL CHECK(kind IN ('comment','reply','thread','post')), target_id TEXT, content_hash TEXT NOT NULL, expires_at TEXT NOT NULL, payload_json TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('prepared','started','verified','quarantined')), claim_token TEXT, heartbeat_id TEXT, started_at TEXT, outcome_ref TEXT, verified_badge INTEGER NOT NULL DEFAULT 0, readback_json TEXT, slot_released INTEGER NOT NULL DEFAULT 0)");
+    const actionColumns = new Set(rows(this.sql, 'PRAGMA table_info(rusty_activity_actions)').map(column => column.name));
+    if (!actionColumns.has('slot_released')) this.sql.exec('ALTER TABLE rusty_activity_actions ADD COLUMN slot_released INTEGER NOT NULL DEFAULT 0');
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_day_kind_status ON rusty_activity_actions(day_utc, kind, status)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_heartbeat_kind_status ON rusty_activity_actions(day_utc, heartbeat_id, kind, status)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_pacing (singleton INTEGER PRIMARY KEY CHECK(singleton=1), last_started_at TEXT NOT NULL)");
@@ -676,14 +678,24 @@ export class RustyActivityControlStateMachine {
     const resultAtMs = isoTime(now, 'action-result-time');
     return this.storage.transactionSync(() => {
       const action = one(this.sql,
-        'SELECT action_id, status, claim_token, profile, kind, target_id, content_hash, started_at, day_utc, payload_json FROM rusty_activity_actions WHERE action_id=?',
+        'SELECT action_id, status, claim_token, profile, kind, target_id, content_hash, started_at, day_utc, payload_json, readback_json, slot_released FROM rusty_activity_actions WHERE action_id=?',
         actionId);
       if (!action || action.claim_token !== claimToken) throw new Error('action-claim-mismatch');
       if (action.status === 'verified') return { status: 'verified', actionId, idempotent: true };
-      if (action.status === 'quarantined') return { status: 'quarantined', actionId, idempotent: true };
-      if (action.status !== 'started') throw new Error('action-not-started');
+      if (action.status === 'quarantined' && action.slot_released === 1) {
+        return { status: 'quarantined', actionId, idempotent: true, slotReleased: true };
+      }
+      if (!['started', 'quarantined'].includes(action.status)) throw new Error('action-not-started');
+
+      let previousProof = null;
+      if (action.readback_json) {
+        try { previousProof = JSON.parse(action.readback_json); } catch {
+          throw new Error('action-readback-proof-corrupt');
+        }
+      }
+      const expectedReservationStatus = action.status === 'started' ? 'started' : 'uncertain';
       const threadReservation = action.kind === 'thread'
-        ? this._getThreadReservationForAction(action, 'started')
+        ? this._getThreadReservationForAction(action, expectedReservationStatus)
         : null;
       const accountingAt = threadReservation ? `${action.day_utc}T23:59:59.999Z` : null;
       const threadBudgetBefore = threadReservation
@@ -704,9 +716,7 @@ export class RustyActivityControlStateMachine {
         proof.outcomeRef.length > 0 && proof.outcomeRef.length <= 256 ? proof.outcomeRef : null;
       const expectedVerificationSource = action.kind === 'post'
         ? 'rendered-public-profile' : 'rendered-public-post-page';
-      const confirmed = proof?.visible === true &&
-        proof?.verifiedBadge === true &&
-        proof?.verificationSource === expectedVerificationSource &&
+      const exactIdentity = proof?.verificationSource === expectedVerificationSource &&
         proof?.profile === action.profile &&
         proof?.kind === action.kind &&
         (proof?.targetId ?? null) === (action.target_id ?? null) &&
@@ -714,10 +724,35 @@ export class RustyActivityControlStateMachine {
         proof?.readbackStatusCode === 200 &&
         readbackTimeValid &&
         safeOutcomeRef !== null;
+      const confirmed = action.status === 'started' &&
+        proof?.visible === true &&
+        proof?.verifiedBadge === true &&
+        exactIdentity;
+      const transportOutcome = ['not-sent', 'rejected', 'accepted', 'timeout', 'unknown-before-recovery', 'disabled']
+        .includes(proof?.transportOutcome) ? proof.transportOutcome : null;
+      const notVisibleConfirmed = threadReservation !== null &&
+        proof?.visible === false &&
+        proof?.authoritative === true &&
+        ['not-sent', 'rejected'].includes(transportOutcome) &&
+        exactIdentity;
+      // A later GET-only reconciliation may release a quarantined reservation,
+      // but it must preserve the original transport result. It cannot rewrite
+      // accepted/timeout/unknown into a pre-POST rejection.
+      const originalTransportAllowsRelease = action.status === 'started'
+        ? ['not-sent', 'rejected'].includes(transportOutcome)
+        : previousProof?.transportOutcome === transportOutcome &&
+          ['not-sent', 'rejected'].includes(previousProof?.transportOutcome);
+      const slotReleased = notVisibleConfirmed && originalTransportAllowsRelease;
+      if (action.status === 'quarantined' && !slotReleased) {
+        return { status: 'quarantined', actionId, idempotent: true };
+      }
+
       const status = confirmed ? 'verified' : 'quarantined';
       const proofSummary = {
         verificationSource: ['rendered-public-profile', 'rendered-public-post-page'].includes(proof?.verificationSource) ? proof.verificationSource : null,
         visible: proof?.visible === true,
+        authoritative: proof?.authoritative === true,
+        transportOutcome,
         verifiedBadge: proof?.verifiedBadge === true,
         profile: ['a', 'b'].includes(proof?.profile) ? proof.profile : null,
         kind: ACTION_KINDS.has(proof?.kind) ? proof.kind : null,
@@ -733,30 +768,35 @@ export class RustyActivityControlStateMachine {
           ? proof.inspirationIds.filter(value => typeof value === 'string').slice(0, 6) : []
       };
       this.sql.exec(
-        "UPDATE rusty_activity_actions SET status=?, outcome_ref=?, verified_badge=?, readback_json=? WHERE action_id=? AND status='started' AND claim_token=?",
+        "UPDATE rusty_activity_actions SET status=?, outcome_ref=?, verified_badge=?, readback_json=?, slot_released=? WHERE action_id=? AND status=? AND claim_token=?",
         status, safeOutcomeRef, proof?.verifiedBadge === true ? 1 : 0,
-        JSON.stringify(proofSummary), actionId, claimToken
+        JSON.stringify(proofSummary), slotReleased ? 1 : 0,
+        actionId, action.status, claimToken
       );
       if (threadReservation) {
-        const reservationStatus = confirmed ? 'settled' : 'uncertain';
+        const reservationStatus = confirmed ? 'settled' : slotReleased ? 'released' : 'uncertain';
         const settledAt = confirmed ? proof.readbackAt : null;
         this.sql.exec(
-          "UPDATE rusty_activity_community_reservations SET status=?,updated_at=?,settled_at=? WHERE idempotency_key=? AND status='started'",
-          reservationStatus, confirmed ? settledAt : now, settledAt, threadReservation.idempotencyKey
+          "UPDATE rusty_activity_community_reservations SET status=?,updated_at=?,settled_at=? WHERE idempotency_key=? AND status=?",
+          reservationStatus, confirmed ? settledAt : now, settledAt,
+          threadReservation.idempotencyKey, expectedReservationStatus
         );
         const savedReservation = this.getCommunityActionReservation(threadReservation.idempotencyKey);
         if (savedReservation?.status !== reservationStatus) {
           throw new Error('thread-community-reservation-result-not-confirmed');
         }
         const afterResult = this.getSharedCommentReplyBudgetSnapshot(accountingAt);
-        if (afterResult.status !== 'ok' || afterResult.committed !== threadBudgetBefore.committed) {
+        const expectedCommitted = threadBudgetBefore.committed - (slotReleased ? 1 : 0);
+        if (afterResult.status !== 'ok' || afterResult.committed !== expectedCommitted) {
           throw new Error('thread-community-reservation-result-budget-parity-failed');
         }
       }
-      return { status, actionId, idempotent: false };
+      return {
+        status, actionId, idempotent: false,
+        ...(slotReleased ? { slotReleased: true } : {})
+      };
     });
   }
-
 
   // Offline-only allowance seed. Production remains blocked by the enclosing DO's
   // permanently rejecting budget-grant verifier; this state machine is not bound.
@@ -963,9 +1003,9 @@ export class RustyActivityControlStateMachine {
     }
     const actions = one(this.sql,
       "SELECT " +
-      "SUM(CASE WHEN kind IN ('comment','reply','thread') AND status IN ('started','verified','quarantined') THEN 1 ELSE 0 END) AS action_count," +
-      "SUM(CASE WHEN kind IN ('comment','reply') AND status IN ('started','verified','quarantined') THEN 1 ELSE 0 END) AS shared_action_count," +
-      "SUM(CASE WHEN kind='thread' AND status IN ('started','verified','quarantined') THEN 1 ELSE 0 END) AS joined_action_count " +
+      "SUM(CASE WHEN kind IN ('comment','reply','thread') AND status IN ('started','verified','quarantined') AND slot_released=0 THEN 1 ELSE 0 END) AS action_count," +
+      "SUM(CASE WHEN kind IN ('comment','reply') AND status IN ('started','verified','quarantined') AND slot_released=0 THEN 1 ELSE 0 END) AS shared_action_count," +
+      "SUM(CASE WHEN kind='thread' AND status IN ('started','verified','quarantined') AND slot_released=0 THEN 1 ELSE 0 END) AS joined_action_count " +
       "FROM rusty_activity_actions WHERE day_utc=?",
       day.day_utc);
     const unclaimed = one(this.sql,
@@ -2401,7 +2441,7 @@ export class RustyActivityControlStateMachine {
     const day = one(this.sql, 'SELECT * FROM rusty_activity_day WHERE singleton=1');
     if (!day) return { seeded: false };
     const counts = one(this.sql,
-      "SELECT SUM(CASE WHEN kind IN ('comment','reply','thread') AND status IN ('started','verified','quarantined') THEN 1 ELSE 0 END) AS comment_reply_reserved, SUM(CASE WHEN kind='post' AND status IN ('started','verified','quarantined') THEN 1 ELSE 0 END) AS posts_reserved, SUM(CASE WHEN status='quarantined' THEN 1 ELSE 0 END) AS quarantined FROM rusty_activity_actions WHERE day_utc=?",
+      "SELECT SUM(CASE WHEN kind IN ('comment','reply','thread') AND status IN ('started','verified','quarantined') AND slot_released=0 THEN 1 ELSE 0 END) AS comment_reply_reserved, SUM(CASE WHEN kind='post' AND status IN ('started','verified','quarantined') AND slot_released=0 THEN 1 ELSE 0 END) AS posts_reserved, SUM(CASE WHEN status='quarantined' THEN 1 ELSE 0 END) AS quarantined FROM rusty_activity_actions WHERE day_utc=?",
       day.day_utc);
     const pacing = one(this.sql, 'SELECT last_started_at FROM rusty_activity_pacing WHERE singleton=1');
     const actionCommentReplyReserved = Number(counts?.comment_reply_reserved ?? 0);
