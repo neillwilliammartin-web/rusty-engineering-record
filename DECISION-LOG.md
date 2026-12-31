@@ -1,3 +1,11 @@
+## 2026-12-31T20:18:52Z UTC — supersede terminal-page persistence with a no-write checkpoint
+
+- Re-read the latest source and tests after the 20:18 terminal-page scan-cursor finding. The implemented guard detects `targetCursor === pageCursorAtStart` and returns a confirmed no-op before either the atomic paired checkpoint or legacy page-only fallback.
+- This is safer than the initially recorded page-only write: the terminal page cursor was already loaded from durable state, so writing it again adds D1 cost without improving certainty. More importantly, it leaves the independent post scan cursor untouched. A genuinely advancing inbox page still uses the atomic page+scan checkpoint and resets the scan cursor for the new page.
+- Keep this no-write terminal behavior for both a non-null tail cursor and a null first-page cursor. The Workflow envelope retains the same cursor. The full 48-slot replay and exact-head Source CI/CPU checks remain required; no production or live activity/resources changed.
+
+---
+
 ## 2026-12-31T20:15:45Z UTC — update terminal-page pagination regression to retained-tail semantics
 
 - The exact-candidate offline CPU profile reached the notification tests: 156/157 passed. The sole failure was an older two-page pagination test still expecting the saved cursor to become null after reading the terminal second page.
