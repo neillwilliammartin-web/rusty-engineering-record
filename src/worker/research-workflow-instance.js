@@ -2321,6 +2321,33 @@ async function runWorkflowHeartbeatFailureReportStep({
   );
 }
 
+export function d1StepCostBudgetForClass(stepClass) {
+  const budgets = {
+    initialization: {
+      maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead,
+      maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsWritten
+    },
+    'work-unit': {
+      maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsRead,
+      maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsWritten
+    },
+    'public-action-preparation': {
+      maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsRead,
+      maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsWritten
+    },
+    finalization: {
+      maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.finalizationStepRowsRead,
+      maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.finalizationStepRowsWritten
+    },
+    settlement: {
+      maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve,
+      maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve
+    }
+  };
+  const budget = budgets[stepClass];
+  return budget ? Object.freeze(budget) : null;
+}
+
 async function settleD1GovernorReservation({ step, env, reservation, usageSnapshot, stepMeter } = {}) {
   if (!reservation) return null;
   if (!env?.DB || !step || typeof step.do !== 'function') {
@@ -2369,24 +2396,7 @@ export async function runResearchWorkflowInstance(input = {}) {
         }
         const latestSnapshot = await createD1DailyGovernor(createMeteredD1GovernorDatabase(input.env.DB, stepMeter)).readLatestSnapshot({ reservation: payload.preflightD1Reservation });
         const stepClass = d1StepClassForName(stepName);
-        const stepCostBudget = {
-          initialization: {
-            maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead,
-            maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsWritten
-          },
-          'work-unit': {
-            maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsRead,
-            maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxWorkUnitRowsWritten
-          },
-          finalization: {
-            maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.finalizationStepRowsRead,
-            maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.finalizationStepRowsWritten
-          },
-          settlement: {
-            maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve,
-            maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve
-          }
-        }[stepClass];
+        const stepCostBudget = d1StepCostBudgetForClass(stepClass);
         if (stepCostBudget) stepMeter.setCostBudget(stepCostBudget);
         const aggregateUsage = aggregateMeter.snapshot();
         const guardUsage = stepMeter.snapshot();
