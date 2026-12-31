@@ -1574,7 +1574,7 @@ async function expireNotificationReplyWorkBatch(repository, notifications, check
   return result;
 }
 
-function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null, firstPassOnly = false) {
+function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null, firstPassOnly = false, notificationId = null) {
   if (isNotificationReplyExpired(
     notificationReceivedAt ?? job?.payload?.notificationReceivedAt,
     checkedAt
@@ -1582,6 +1582,22 @@ function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null
     return {
       allowed: false,
       reason: 'notification-reply-expired',
+      attemptsToday: Number(job?.payload?.draftAttemptCount ?? 0)
+    };
+  }
+  // A complete, usage-verified draft already belongs to the public-action
+  // lane. A temporary action hold must never be mistaken for a rejected draft
+  // and terminalised by the first-pass-only drafting policy.
+  if (typeof notificationId === 'string' &&
+      job?.kind === 'notification-reply' &&
+      job.payload?.notificationId === notificationId &&
+      typeof job.payload?.text === 'string' &&
+      job.payload.text.trim() &&
+      isCompleteNotificationReply(job.payload.text) &&
+      isAiWritingProof(job.payload.aiWriting)) {
+    return {
+      allowed: false,
+      reason: 'saved-valid-draft-awaiting-public-action',
       attemptsToday: Number(job?.payload?.draftAttemptCount ?? 0)
     };
   }
@@ -1708,7 +1724,7 @@ async function pendingNotificationsNeedingRecovery(records, repository, checkedA
       result.push(notification);
       continue;
     }
-    const retry = inspectRejectedDraftRetry(linkedJob, checkedAt, notification.receivedAt, firstPassOnly);
+    const retry = inspectRejectedDraftRetry(linkedJob, checkedAt, notification.receivedAt, firstPassOnly, notification.id);
     if (retry?.allowed === true && !['draft-content-rejected-terminal', 'notification-reply-expired'].includes(retry.reason)) {
       result.push(notification);
       continue;
@@ -1980,7 +1996,7 @@ async function draftNotificationReplyWorkUnit({
   const replacementReasons = ['replaced-by-short-comment-draft', 'replaced-by-incomplete-short-comment-draft'];
   if (existingJob) {
     const retryCheckedAt = iso(clock.now()) ?? checkedAt;
-    const rejectedRetry = inspectRejectedDraftRetry(existingJob, retryCheckedAt, notification.receivedAt ?? receivedAt, firstPassOnly);
+    const rejectedRetry = inspectRejectedDraftRetry(existingJob, retryCheckedAt, notification.receivedAt ?? receivedAt, firstPassOnly, notificationId);
     if (rejectedRetry) {
       if (!rejectedRetry.allowed) {
         if (rejectedRetry.reason === 'draft-first-pass-only-terminal' &&
@@ -2062,7 +2078,7 @@ async function draftNotificationReplyWorkUnit({
     const replacement = await repository.getJob(jobId);
     if (replacement) {
       const retryCheckedAt = iso(clock.now()) ?? checkedAt;
-      const rejectedRetry = inspectRejectedDraftRetry(replacement, retryCheckedAt, notification.receivedAt ?? receivedAt, firstPassOnly);
+      const rejectedRetry = inspectRejectedDraftRetry(replacement, retryCheckedAt, notification.receivedAt ?? receivedAt, firstPassOnly, notificationId);
       if (rejectedRetry) {
         if (!rejectedRetry.allowed) {
           if (typeof repository.linkNotificationReplyJob === 'function' && notification.replyJobId !== replacement.id) {
@@ -2887,8 +2903,8 @@ export function createMoltbookNotificationSynchronizer({
             typeof repository.getJob === 'function') {
           linkedJob = await repository.getJob(item.replyJobId);
         }
-        if (linkedJob?.state === 'held') {
-          const retry = inspectRejectedDraftRetry(linkedJob, at, item.receivedAt, firstPassOnly);
+        if (linkedJob) {
+          const retry = inspectRejectedDraftRetry(linkedJob, at, item.receivedAt, firstPassOnly, item.id);
           if (retry && !retry.allowed) continue;
         }
         candidates.push(item);
