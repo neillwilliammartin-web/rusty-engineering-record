@@ -1,3 +1,11 @@
+## 2026-12-31T20:55:39Z UTC — source proof is durable and payment guard now runs first
+
+- The public-submit workUnit now carries sourcePostReadback through the envelope validator, which validates status, exact post ID, positive content length and checkedAt. The submission step reads the proof from current.workUnit rather than referencing the pending persisted result, removing the TDZ fault.
+- The ordinary-comment source preflight now runs after the unsafe-payment guard and before the intent is saved. The durable submit step validates the carried proof freshness and uses it without a second GET; if proof is absent/stale, direct submission performs its own exact read before transport.
+- Validation is pending on the latest candidate. No production/live activity or resources changed.
+
+---
+
 ## 2026-12-31T20:55:17Z UTC — run the unsafe-payment guard before source-post reads
 
 - Review of the pre-intent source-post gate found it currently runs before the existing final-content crypto-payment guard. Although both paths prevent a public POST, an unsafe draft should be rejected before spending one of Profile B's protected discussion reads.
