@@ -6027,8 +6027,7 @@ test('terminal inbox pages retain their starting cursor so later notifications c
     'the retained tail cursor remains available for the next inbox poll');
   assert.equal(result.scanCursorReset, false);
   assert.equal(result.atomic, false);
-  assert.deepEqual(calls, [{ value: 'tail-page', options: { expectedCursor: 'tail-page' } }],
-    'the terminal page is verified without resetting post scan progress');
+  assert.deepEqual(calls, [], 'the already-loaded terminal cursor is retained without a D1 write');
 });
 
 test('a terminal first inbox page keeps a null cursor without inventing an offset', async () => {
@@ -6054,8 +6053,7 @@ test('a terminal first inbox page keeps a null cursor without inventing an offse
   assert.equal(result.pageCursorHasMore, false);
   assert.equal(result.scanCursorReset, false);
   assert.equal(result.atomic, false);
-  assert.deepEqual(calls, [{ value: null, options: { expectedCursor: null } }],
-    'the terminal first page verifies null without resetting the scan cursor');
+  assert.deepEqual(calls, [], 'the terminal first page remains null without a D1 write');
 });
 
 test('notification inbox page work unit reads and classifies one page without writing or advancing its cursor', async () => {
@@ -6507,15 +6505,20 @@ test('notification inbox cursor commit propagates D1 daily row-write exhaustion'
     hasMore: true
   }), error => error === writeLimit);
 
-  await assert.rejects(() => commitNotificationInboxPageWorkUnit({
+  let terminalWrites = 0;
+  const terminal = await commitNotificationInboxPageWorkUnit({
     repository: {
-      async setNotificationPageCursor() { throw writeLimit; }
+      async setNotificationPageCursor() { terminalWrites += 1; throw writeLimit; }
     },
     pageFullyProcessed: true,
     pageCursorAtStart: 'current-page',
     nextPageCursor: null,
     hasMore: false
-  }), error => error === writeLimit);
+  });
+  assert.equal(terminal.status, 'committed');
+  assert.equal(terminal.scanCursorReset, false);
+  assert.equal(terminalWrites, 0,
+    'a terminal poll must preserve the existing page and post scan cursors without a D1 write');
 });
 
 
