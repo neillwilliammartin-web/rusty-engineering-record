@@ -9,8 +9,8 @@ const definition = `CREATE INDEX ${index}
   WHERE record_type = 'job'
     AND state IN ('held', 'completed', 'failed')`;
 
-function response(results) {
-  return { success: true, result: [{ success: true, results }] };
+function response(results, meta = { rows_written: 0 }) {
+  return { success: true, result: [{ success: true, results, meta }] };
 }
 
 const goodSchema = response([
@@ -62,4 +62,36 @@ test('readback fails closed on malformed or unsuccessful provider responses', ()
     schemaResponse: { success: false, result: [] },
     planResponse: goodPlan
   }), /Schema D1 readback response is incomplete/u);
+});
+
+
+test('readback rejects a query plan that names the index without using it for SEARCH', () => {
+  assert.throws(() => verifyTerminalIndexReadback({
+    schemaResponse: goodSchema,
+    planResponse: response([{ detail: `SCAN rusty_runtime_records USING INDEX ${index}` }])
+  }), /does not show an indexed search/u);
+});
+
+test('readback rejects a query plan that also scans the runtime table', () => {
+  assert.throws(() => verifyTerminalIndexReadback({
+    schemaResponse: goodSchema,
+    planResponse: response([
+      { detail: `SEARCH rusty_runtime_records USING INDEX ${index} (updated_at>?)` },
+      { detail: 'SCAN rusty_runtime_records' }
+    ])
+  }), /still scans/u);
+});
+
+test('readback fails closed when a D1 query omits or reports non-zero writes', () => {
+  const missingMeta = { success: true, result: [{ success: true, results: goodSchema.result[0].results }] };
+  assert.throws(() => verifyTerminalIndexReadback({
+    schemaResponse: missingMeta,
+    planResponse: goodPlan
+  }), /zero-write counter/u);
+
+  const writes = response(goodSchema.result[0].results, { rows_written: 1 });
+  assert.throws(() => verifyTerminalIndexReadback({
+    schemaResponse: writes,
+    planResponse: goodPlan
+  }), /zero-write counter/u);
 });
