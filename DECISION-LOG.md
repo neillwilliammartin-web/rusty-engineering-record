@@ -2198,3 +2198,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 - Current PR #1611 head `80dfa964c8f39e2e6cf1230aa5758f916dc0e3cd`: four required workflows passed; fast PR feedback is running and full source CI is pending.
 - No release approval inferred from partial CI. No production action.
+
+
+## 2026-12-31T03:36:20Z UTC — PR #1611 exact-head release checks all green
+
+- Exact candidate head `da93385c9137dce488b3f4c4b8f02c1fde1979d7` passed all six required workflows: source CI run 52894800358 (2,832 tests passed, 0 failed; 199 workflow tests and 11 release validator tests also passed), fast feedback run 52894800407 (2,832 passed, 0 failed), offline CPU profile run 52894800447, independent Cron watchdog run 52894800362, first-pass writing run 52894800339, and offline verification run 52894800342.
+- The exact-SHA source workflow generated the production candidate and manifest; arithmetic and post benchmarks passed 10/10, comment and notification draft checks passed 100/100, with zero Cloudflare resource use. Offline CPU remains diagnostic only, not Cloudflare Worker CPU evidence.
+- Production migration 0012 was applied and verified by separately approved run 52890261035 at 02:58:48Z. Supporting migration 0013 and its variable-length storage preflight hardening are merged to main via PRs #1635 and #1638 respectively, but migration 0013 is still unapplied and its manual workflow undispatched.
+- PR #1611 remains draft, open, unmerged and undeployed. Merging it triggers the controlled production Worker deployment workflow. Keep it draft until migration 0013 has separate approval, application and verification, and Worker deployment has fresh explicit approval.
+- No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action occurred.

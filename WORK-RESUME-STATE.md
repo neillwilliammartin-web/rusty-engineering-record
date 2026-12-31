@@ -3287,3 +3287,35 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Latest successful scheduled account-wide D1 poller run is `52880234641`, retrieved at `2026-12-31T01:39:26.995Z`: 141,074 reads, 1,546 writes, one database with usage, no regression, no provider watermark; snapshot remains `unverified`.
 - At `2026-12-31T02:27:26Z` it was 48 minutes old, beyond the 25-minute governor freshness limit. Do not use it to admit new D1 work or approve migration 0012.
 - Existing poller schedule is `10,40 * * * *`; next natural slot is 02:40 UTC. Do not manually dispatch or query Cloudflare. Recheck the next naturally scheduled run before any migration approval.
+
+
+## 2026-12-31T03:36:20Z UTC — authoritative continuation checkpoint: exact-head checks complete
+
+**PR:** #1611 — `fix/rusty-d1-governor-20261230`  
+**Exact candidate head:** `da93385c9137dce488b3f4c4b8f02c1fde1979d7`  
+**State:** draft, open, unmerged, undeployed. The PR merge triggers the controlled production Worker deployment workflow; do not merge or deploy before the gates below.
+
+### Exact-head evidence — all six passed
+
+- Source CI run 52894800358: full offline suite 2,832 passed / 0 failed; 199 workflow tests and 11 release-validator tests passed; exact-SHA production candidate and build manifest generated successfully.
+- Fast PR feedback run 52894800407: 2,832 passed / 0 failed.
+- Offline CPU profile run 52894800447: passed. Local Node-only measurements are diagnostic and are not Cloudflare Worker CPU evidence.
+- Independent Cron wake watchdog run 52894800362: passed.
+- First-pass writing regression run 52894800339: passed.
+- Offline verification regression run 52894800342: passed.
+- Exact-SHA arithmetic/post benchmarks: 10/10; comment/notification draft checks: 100/100; zero Cloudflare resource use.
+
+### Production migration status
+
+- Migration 0012 **is applied and verified**, via owner-approved manual workflow run 52890261035 completed at 2026-12-31T02:58:48Z UTC. This corrected and supersedes earlier checkpoint text that said 0012 was not applied.
+- Migration 0013 and its manual-only workflow are merged to main by PR #1635 (merge `eceaa53c50e703321fe13b48c7789044a51ea6ed`). Its storage-estimate hardening is merged by PR #1638 (merge `b2843eb49c81ad46163c070c6acacbc6a4010882`).
+- Migration 0013 remains **unapplied** and its workflow undispatched. It requires separate fresh explicit approval, a successful current account-wide preflight and post-apply verification. No approval is inferred from migration 0012 or PR merges.
+
+### Remaining gates
+
+1. Obtain separate explicit approval to run only the reviewed manual migration 0013 workflow; do not dispatch before approval.
+2. Verify migration 0013 and its partial index in production.
+3. Keep PR #1611 draft until that prerequisite is met. Because merging this PR triggers controlled Worker deployment, fresh explicit Worker deployment approval is separately required.
+4. After approved deployment, validate Cron and direct Workflow-step CPU strictly below 10 ms using natural production heartbeats only. No synthetic heartbeat or manual live Workflow test. No automatic rollback.
+
+No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed in this continuation.

@@ -240,3 +240,10 @@ The terminal candidate CTE now projects only `record_id`, the only field consume
 Supporting migration 0013 was merged to `main` by PR #1635 (merge commit `eceaa53c50e703321fe13b48c7789044a51ea6ed`) at 2026-12-31T03:28:47Z UTC. It remains unapplied to production pending its separately approved manual workflow. Migration 0012 remains applied and verified by run 52890261035.
 
 No live D1 query, production migration, Cloudflare API call, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action occurred.
+
+
+## 2026-12-31T03:36:20Z UTC — exact-head full release validation completed
+
+Candidate source head `da93385c9137dce488b3f4c4b8f02c1fde1979d7` passed all six required exact-head workflows: source CI run 52894800358 (2,832/2,832 tests; 199 workflow tests and 11 release-validator tests also passed), fast feedback run 52894800407 (2,832/2,832), offline CPU profile run 52894800447, independent Cron watchdog run 52894800362, first-pass writing regression run 52894800339, and offline verification run 52894800342. The source workflow generated the exact-SHA production candidate and manifest; arithmetic/post benchmarks passed 10/10 and comment/notification draft checks passed 100/100 with zero Cloudflare resource use. Offline CPU is local diagnostic evidence only.
+
+Migration 0012 was applied and verified by owner-approved run 52890261035 at 02:58:48Z. Supporting migration 0013 and its storage-preflight hardening are merged to main by PRs #1635 and #1638, but 0013 remains unapplied and its manual workflow undispatched. PR #1611 remains draft because its merge triggers controlled Worker deployment; migration 0013 application/verification and fresh Worker deployment approval remain separate gates. No live Cloudflare/D1 operation or public action occurred.
