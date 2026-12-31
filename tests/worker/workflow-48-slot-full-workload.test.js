@@ -265,7 +265,26 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
       heartbeatStatuses: perSlotSteps.map(slot => ({ id: slot.heartbeatId, status: slot.status }))
     }));
   assert.ok(notificationJobs.every(job => job?.state === 'completed'),
-    'all 15 notification replies must complete');
+    'all 15 notification replies must complete: ' + JSON.stringify({
+      jobs: notificationJobs.map(job => ({
+        id: job?.id,
+        state: job?.state,
+        reason: job?.reason,
+        draftOutcome: job?.payload?.draftOutcome,
+        draftAttemptCount: job?.payload?.draftAttemptCount
+      })),
+      notifications: notificationsSaved.map(item => ({
+        id: item?.id,
+        acknowledgedAt: item?.acknowledgedAt,
+        expiredAt: item?.expiredAt,
+        replyJobId: item?.replyJobId
+      })),
+      notificationDraft,
+      postDraft,
+      aiCallCount: aiCalls.length,
+      writes: platform.writes.length,
+      heartbeatStatuses: perSlotSteps.map(slot => ({ id: slot.heartbeatId, status: slot.status }))
+    }));
   assert.ok(notificationsSaved.every(item => item?.acknowledgedAt),
     'notification cursors are acknowledged only after verified public replies');
   assert.ok(postJobs.every(job => job?.state === 'completed'),
