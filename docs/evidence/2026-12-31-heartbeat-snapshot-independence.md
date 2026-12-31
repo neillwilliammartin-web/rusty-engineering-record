@@ -284,3 +284,26 @@ Exact-head validation on the current candidate exposed three expected test chang
 **Validation:** Exact-head CI/fast feedback/CPU profile are pending for the next commit. No pass is claimed at this point.
 
 **Production safety:** No production resource, D1 row, migration, Worker, Cron, public Moltbook activity, model, paid service or budget was changed.
+
+
+## 2026-12-31T13:29:44.407Z UTC — exact-head validation passed; prepared-action D1 envelope traced
+
+**Exact candidate head checked:** `10e9de1c30aea890771eaee671546ad71e3dd7ca` (PR #1675). All four checks completed successfully on this exact head:
+- Source CI / full offline tests and dry-run: run `52972693939` — success.
+- Fast PR feedback: run `52972693958` — success.
+- Offline CPU profile: run `52972693874` — success.
+- First-pass writing regression: run `52972693879` — success.
+
+These are offline/candidate checks only. They do not prove live Worker behaviour or Moltbook activity.
+
+**Prepared-action path trace (not yet implemented as a stale-gap lane):**
+- `getHeartbeatState` is called twice in the submission step (lease preflight and callback) and once in readback. On an isolate/cache miss each call may also run the submitted-post-attempt count query, bounded at 1,000 rows, plus the one-row heartbeat-state lookup. Conservative subtotal: **3,003 reads**.
+- Outcome persistence reads the public-action history window (bounded at 1,001), plus exact intent/outcome lookups. Submission and readback also use exact job, intent, marker and reservation point reads, submission-start CAS (4 reads / 2 writes), receipt/readback marker updates (1 read / 3 writes each), and job/outcome writes (1 read / 11 writes each).
+- Usage settlement is 1 read / 4 writes; marking usage uncertain is 1 read / 3 writes. A successful verified writing-example save can add 1 read / 7 writes. Post actions add the post-slot update (1 read / 11 writes). Thread participation has its separate community-reservation settlement path.
+- A stale-gap lane must require the exact prepared marker and exact reservation ID. It must not use the 2,000-row pending-reservation fallback, broad due-job selection (30,006 reads), pending-submission scan (8,000 reads), stale-owner scan (30,000 reads), discovery, fresh AI drafting, or generic recovery scans. Missing marker/reservation or ambiguous state means hold; started/receipt-saved markers are GET-only and never POST again.
+
+**Conservative sizing candidate for further proof, not an approved pool:** Reserve up to **6,000 reads / 100 writes per already-prepared public action**, including a 25-read / 11-write pool claim/poison allowance and margin above the traced ~4,000-read / ~50-write submission/readback path. At 50 comment/reply credits plus five post credits, that would be 330,000 reads / 5,500 writes; with the separate status-report pool, 331,200 reads / 6,028 writes. This is about 8.9% of the 3.75m read working ceiling and 8.1% of the 75k write working ceiling. The pool would only be funded from a fresh provider-verified account-wide snapshot, counted in pending governor totals before ordinary work, and carved from the 75% working budget—not the 25% provider reserve or finalization tail.
+
+**Why no implementation/approval yet:** The full path still needs an automated query-ID ledger covering every conditional branch and lease/finalization operation, exact queue/claim/replay semantics for prepared actions, proof of the external POST plus four-request immediate readback allowance, daily 50-comment/reply and five-post caps, Profile B restrictions, and Firecrawl/Workers AI free-allowance constraints. The 6,000 / 100 figure is deliberately conservative but remains a design ceiling, not yet a verified maximum. A 55-credit pool must not be allocated until those checks and tests prove it safe. No stale-gap public-action pool has been added.
+
+**Production safety:** No production Worker/D1 change, manual/synthetic heartbeat, Workflow dispatch, restart/pause, public action, model/Cron change, paid service or budget increase was performed.
