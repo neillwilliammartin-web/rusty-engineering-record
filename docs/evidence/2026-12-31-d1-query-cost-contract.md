@@ -18,9 +18,9 @@ There are no generic read/write fallbacks. Unknown IDs fail catalogue constructi
 - `all` and `run` responses are checked against per-query maxima. Missing or exceeded provider metadata fails closed.
 - `first` cannot supply row counters; it is marked unknown rather than inferred as zero. The governor refuses to treat that snapshot as complete.
 - Preflight budget: 200 rows read / 5 written.
-- Whole non-Workflow heartbeat budget: 200,000 rows read / 18,433 written.
+- Whole non-Workflow heartbeat budget: 200,000 rows read / 18,439 written.
 - Workflow step budgets: initialization 150,000 / 7,000; work unit 15,000 / 800; finalization 9,900 / 10,623; settlement 100 / 5. Initialization also preserves the full work-unit, finalization and settlement tail.
-- The Workflow step class ceiling is applied after its bounded governor snapshot read and before the work callback. The complete maximum-cost sequence, including the 200-row / 5-write preflight allowance, is 175,200 reads and 18,433 writes, within the 200,000 / 18,433 heartbeat cap.
+- The Workflow step class ceiling is applied after its bounded governor snapshot read and before the work callback. The complete maximum-cost sequence, including the 200-row / 11-write preflight allowance, is 175,200 reads and 18,439 writes, within the 200,000 / 18,439 heartbeat cap.
 - Only one natural-heartbeat reservation may be in flight. The governor reserves up to the per-heartbeat ceiling and remaining daily working allowance, then replaces that reservation with measured usage at settlement before admitting the next slot. The 3.75m-read / 75k-write daily working ceilings and 25% provider reserve remain the hard limits.
 - Write bounds include D1 index-maintenance and trigger writes, not just the number of logical table rows. The local Worker restart test measured 8 writes for a single generic runtime-record insert and 2 for a research-schedule upsert; the policy now admits 11 and 2 respectively. Bulk and bounded multi-row operations are multiplied by their maximum affected rows and index-write factor.
 - Examples: community reconciliation is capped at 2,000 rows × 3 writes (6,000); discussion-source cleanup is capped at 2,000 rows × 5 writes (10,000); bulk heartbeat events are capped at 100 × 6 writes (600). These are pre-execution reservations and are checked against actual D1 metadata after execution.
