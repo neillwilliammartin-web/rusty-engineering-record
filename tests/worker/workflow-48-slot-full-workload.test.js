@@ -729,7 +729,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   const ordinaryCommentWrites = writeEvents.filter(event => event.kind === 'ordinary-comment');
   assert.equal(ordinaryCommentWrites.length, 35);
   const ordinarySourcePostGets = fetchPaths.filter(path =>
-    /^\\/api\\/v1\\/posts\\/community-post-\\d+$/u.test(path)
+    /^\/api\/v1\/posts\/community-post-\d+$/u.test(path)
   );
   assert.equal(ordinarySourcePostGets.length, 35,
     'each new ordinary comment must perform one exact source-post GET in the protected discussion lane');
