@@ -3376,3 +3376,12 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The focused notification and cursor suite now passes in the current CPU profile, but fast feedback fails the full 48-slot workload assertion: the fake platform records 55 public-profile checks instead of the expected 48 natural slots. The failure is at `tests/worker/workflow-48-slot-full-workload.test.js:682`; the other workload assertions reached this point without failing.
 - Do not relax the 48-check assertion. Add per-slot check-count diagnostics to identify which heartbeat continuations are repeating a profile check, then trace the matching `profileCheckSummary` hand-off and wake-slot scope. Reuse a check only within the same natural heartbeat; do not share it across a different slot or profile.
 - No production or live Rusty resources/actions were touched. This is an offline diagnostic step; the full workload remains blocked until exactly one check is demonstrated per natural slot and the 48-slot replay passes.
+
+
+## 2026-12-31T20:25:47Z UTC — 48-slot trace isolates duplicate and missing profile checks
+
+- The instrumented full replay on candidate `108be08eb022bc4f8a907573032a6bcad659441d` confirms 55 checks across 48 slots: 14 slots have two checks, seven Profile B slots have none, and the other 27 have one.
+- Duplicate-check path: the first public-action preparation returns `profileCheckSummary`, but when that first action is submitted, `research-workflow-instance.js` replaces the preparation result with the submission result and loses the summary. The later continuation then checks the profile again.
+- Missing-check path: `public-action-workflow-coordinator.js` returns early when the filtered due-job list is empty, before invoking the heartbeat runner. Those seven idle Profile B slots therefore skip the profile check entirely.
+- Decision: preserve the initial profile summary across the separate submission step, and let the no-due path reach the heartbeat runner with an empty job list so the natural slot still performs its one profile check and records the heartbeat completion. Keep the exact one-check-per-slot regression; do not loosen it to 41 or 55. Confirm that empty-job execution does not select or submit work and that lease completion remains correctly settled.
+- This is an offline workflow correction only. No production Worker, D1 data, KV, Durable Object, Cron, AI service, live Moltbook action, binding, budget, secret or deployment was touched.
