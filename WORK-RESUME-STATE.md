@@ -1,3 +1,13 @@
+## 2026-12-31T01:35:49.215Z UTC — D1 blocker work: exact-head CI green; paging migration sequence corrected
+
+- Before this slice, all six required PR #1611 checks passed on exact head `124c52af04eaabadec14c7ddf8eeefec5c599798`: source CI, fast PR feedback, first-pass writing, offline verification, offline CPU profile and independent Cron wake watchdog. Offline CPU is not production CPU evidence.
+- Source review found a migration-sequence collision: the candidate's `0010_research_scan_cursors_and_generations.sql` reused the 0010 prefix already owned by production `0010_d1_recovery_path_indexes.sql`; production migration 0011 is also already recorded as applied. The paging schema must be 0012.
+- PR #1611 changes: added byte-identical test-only schema fixture at `tests/fixtures/d1/research-scan-cursors-and-generations.sql`; updated `tests/helpers/d1.js`; removed the conflicting migration file. Code commits: `9b691183d2d4b4ef9ca81da739eb339f20de81e2`, `e8c203b7b18b17285f44521d6f38e7daed825f00`, `f0f20433ca9dabead4176307ad4d3b9da879adcd`.
+- Separate schema PR #1634 created from main: `migrations/0012_research_scan_cursors_and_generations.sql` plus a manual-only workflow requiring exact phrase `APPLY RUSTY D1 MIGRATION 0012`, pinned SHA-256, exact commit checkout, single-file staging and post-apply verification. PR #1634 is draft and unmerged; workflow has not been dispatched. No production D1 action was performed.
+- Evidence: `docs/evidence/2026-12-31-research-paging-migration-split.md`.
+- Remaining blockers are still independent: account-wide unreported usage tail must be bounded conservatively without inventing a provider watermark; every D1 query needs a defensible maximum examined-row/changed-row bound before provider execution, not just a catalogue binding validator; paging migration 0012 needs exact-head validation and separate owner approval/application before the Worker uses its tables.
+- Next: validate PR #1634 workflow/YAML and migration fixture; continue source-level query catalogue inventory, prioritising unbounded daily aggregate/recovery paths and adding pre-provider admission metadata/guards. Keep PR #1611 draft/unmerged/undeployed. No live D1, Cloudflare, deployment, Workflow dispatch or public Moltbook action.
+
 ## 2026-12-31T01:32:19.652Z UTC — rendered notification acknowledgement fixtures corrected
 
 - Exact-head validation for `53c05902a85182cf053209d8f24089cd5c4dcdd3`: writing regression PASS; offline verification regression PASS; independent Cron wake watchdog PASS; Source CI FAILED 2/2,811; offline CPU profile FAILED on the same two tests; fast PR feedback was still running at inspection.
