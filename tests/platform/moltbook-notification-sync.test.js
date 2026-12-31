@@ -6008,7 +6008,14 @@ test('terminal inbox pages retain their starting cursor so later notifications c
   const calls = [];
   const result = await commitNotificationInboxPageWorkUnit({
     repository: {
-      async setNotificationContinuationCheckpoint(value) { calls.push(value); return true; }
+      async setNotificationPageCursor(value, options) {
+        calls.push({ value, options });
+        return true;
+      },
+      async setNotificationScanCursor(value) {
+        calls.push({ scanCursor: value });
+        return true;
+      }
     },
     pageFullyProcessed: true,
     pageCursorAtStart: 'tail-page',
@@ -6022,14 +6029,22 @@ test('terminal inbox pages retain their starting cursor so later notifications c
     'the retained tail cursor remains available for the next inbox poll');
   assert.equal(result.scanCursorReset, false);
   assert.equal(result.atomic, false);
-  assert.deepEqual(calls, [], 're-polling the same terminal page must preserve its post scan cursor');
+  assert.deepEqual(calls, [{ value: 'tail-page', options: { expectedCursor: 'tail-page' } }],
+    'the terminal page is verified without resetting post scan progress');
 });
 
 test('a terminal first inbox page keeps a null cursor without inventing an offset', async () => {
   const calls = [];
   const result = await commitNotificationInboxPageWorkUnit({
     repository: {
-      async setNotificationContinuationCheckpoint(value) { calls.push(value); return true; }
+      async setNotificationPageCursor(value, options) {
+        calls.push({ value, options });
+        return true;
+      },
+      async setNotificationScanCursor(value) {
+        calls.push({ scanCursor: value });
+        return true;
+      }
     },
     pageFullyProcessed: true,
     pageCursorAtStart: null,
@@ -6041,7 +6056,8 @@ test('a terminal first inbox page keeps a null cursor without inventing an offse
   assert.equal(result.pageCursorHasMore, false);
   assert.equal(result.scanCursorReset, false);
   assert.equal(result.atomic, false);
-  assert.deepEqual(calls, [], 'a terminal first page remains null without resetting the scan cursor');
+  assert.deepEqual(calls, [{ value: null, options: { expectedCursor: null } }],
+    'the terminal first page verifies null without resetting the scan cursor');
 });
 
 test('notification inbox page work unit reads and classifies one page without writing or advancing its cursor', async () => {
