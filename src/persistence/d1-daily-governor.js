@@ -19,7 +19,7 @@ export const D1_DAILY_GOVERNOR_LIMITS = Object.freeze({
   maxWorkUnitRowsWritten: 800,
   // Public-action preparation includes due-job selection or stale-run recovery.
   // The 100k/7.4k envelope covers the combined query bounds, including recovery reconciliation.
-  maxPublicActionPreparationRowsRead: 100_000,
+  maxPublicActionPreparationRowsRead: 150_000,
   maxPublicActionPreparationRowsWritten: 7_400,
   finalizationReserveRowsRead: 10_000,
   finalizationReserveRowsWritten: 10_628,
