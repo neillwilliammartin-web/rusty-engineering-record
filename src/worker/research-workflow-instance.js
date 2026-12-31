@@ -784,15 +784,52 @@ async function runResearchWorkflowWork({
     return workflowEnvelope;
   };
 
-  // Notification reads and cursor commits are independent of public discovery.
+  // Commit a fully persisted inbox page before comment-page scanning or
+  // reply work. Inbox items are durable in D1; their post/comment work remains
+  // independently resumable and must not pin the inbox pagination cursor.
+  if (notificationOutcome.pageCommit && workflowEnvelope.workUnit === null) {
+    pageCursorOutcome = await runNotificationInboxPageCursorCommitStep({
+      step,
+      envelope: workflowEnvelope,
+      pageCommit: notificationOutcome.pageCommit,
+      env,
+      runtimeFactory
+    });
+    workflowEnvelope = pageCursorOutcome.envelope;
+    if (workflowEnvelope.workUnit !== null ||
+        ['step-ceiling', 'failed'].includes(pageCursorOutcome.status)) {
+      deferNotificationLane(workflowEnvelope,
+        pageCursorOutcome.reason ?? ('notification-cursor-' + pageCursorOutcome.status));
+      pageCursorOutcome = Object.freeze({
+        ...pageCursorOutcome,
+        status: 'held',
+        reason: notificationLaneDeferredReason,
+        envelope: workflowEnvelope,
+        persistedPageCursor: null
+      });
+    }
+  } else {
+    pageCursorOutcome = Object.freeze({
+      status: notificationOutcome.pageCommit ? 'held' : 'skipped',
+      reason: notificationOutcome.pageCommit ? 'notification-inbox-work-unit-pending' : null,
+      envelope: workflowEnvelope,
+      persistedPageCursor: null
+    });
+  }
+
+  // Post/comment work is a separate durable lane and can continue after the
+  // inbox cursor advances because its notification and retry records are saved.
+    // Notification reads and cursor commits are independent of public discovery.
   // If this lane is held or exhausts its protected request budget, keep its
   // durable cursor uncommitted and release only the in-memory work-unit lease;
   // the saved D1 item/page is retried by the next natural heartbeat.
-  if (workflowEnvelope.workUnit !== null) {
-    deferNotificationLane(workflowEnvelope, 'notification-inbox-work-unit-pending');
+  if (notificationLaneDeferredReason || workflowEnvelope.workUnit !== null) {
+    if (!notificationLaneDeferredReason) {
+      deferNotificationLane(workflowEnvelope, 'notification-inbox-work-unit-pending');
+    }
     postQueueOutcome = Object.freeze({
       status: 'deferred',
-      reason: 'notification-inbox-work-unit-pending',
+      reason: notificationLaneDeferredReason ?? 'notification-inbox-work-unit-pending',
       envelope: workflowEnvelope,
       postsProcessed: 0,
       replyWorkPendingCount: 0,
@@ -884,59 +921,6 @@ async function runResearchWorkflowWork({
       replyOutcome = replySelectionOutcome;
     }
   }
-
-  if (notificationLaneDeferredReason) {
-    pageCursorOutcome = Object.freeze({
-      status: 'held',
-      reason: notificationLaneDeferredReason,
-      envelope: workflowEnvelope,
-      persistedPageCursor: null
-    });
-  } else {
-    const postWorkRemains = postQueueOutcome.status === 'more-pending' ||
-      postQueueOutcome.hasMore === true ||
-      (Number.isInteger(postQueueOutcome.remainingCount) && postQueueOutcome.remainingCount > 0);
-    const postWorkBlocksInboxCursor =
-      ['deferred', 'held', 'step-ceiling', 'failed', 'unavailable'].includes(postQueueOutcome.status) ||
-      // The post queue includes saved work from both profiles. Only current-page
-      // post IDs may hold this inbox cursor; unrelated queue remainder must not
-      // pin a five-item page forever. The selector's durable result records the
-      // current-page intersection, and completed posts are subtracted only after
-      // their comment cursors and forward scan cursor have been committed.
-      (Number.isInteger(postQueueOutcome.currentPageRemainingCount)
-        ? postQueueOutcome.currentPageRemainingCount > 0
-        : postWorkRemains && postQueueOutcome.cursorCheckpointed !== true);
-    // Saved notification replies are independently selected on later wakes.
-    pageCursorOutcome = notificationOutcome.pageCommit &&
-        !postWorkBlocksInboxCursor
-      ? await runNotificationInboxPageCursorCommitStep({
-          step,
-          envelope: workflowEnvelope,
-          pageCommit: notificationOutcome.pageCommit,
-          env,
-          runtimeFactory
-        })
-      : Object.freeze({
-          status: notificationOutcome.pageCommit ? 'held' : 'skipped',
-          reason: postWorkBlocksInboxCursor ? 'notification-post-work-remains' : null,
-          envelope: workflowEnvelope,
-          persistedPageCursor: null
-        });
-    workflowEnvelope = pageCursorOutcome.envelope;
-    if (workflowEnvelope.workUnit !== null ||
-        ['step-ceiling', 'failed'].includes(pageCursorOutcome.status)) {
-      deferNotificationLane(workflowEnvelope, pageCursorOutcome.reason ?? `notification-cursor-${pageCursorOutcome.status}`);
-      pageCursorOutcome = Object.freeze({
-        ...pageCursorOutcome,
-        status: 'held',
-        reason: notificationLaneDeferredReason,
-        envelope: workflowEnvelope,
-        persistedPageCursor: null
-      });
-    }
-  }
-
-  workflowEnvelope = pageCursorOutcome.envelope;
 
   let publicActionOutcome = null;
   let publicReadbackOutcome = null;
