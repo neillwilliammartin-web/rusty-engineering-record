@@ -168,3 +168,10 @@ All six required workflows passed on `60702a5665ff79acd6b9ee5a3d93c6c3d549e1ad`:
 - Production builds were byte-for-byte identical and isolated deployment dry-runs passed.
 
 PR #1611 remains draft, open and unmerged. No live Cloudflare/D1 query, migration 0012, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed in this validation.
+
+## 2026-12-31T02:27:51.921Z UTC — latest scheduled account-wide D1 snapshot freshness
+
+- Latest successful scheduled poller run: [52880234641](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52880234641), completed at `2026-12-31T01:39:26.995Z`.
+- Provider response: snapshot status `unverified`, completeness status `unverified`, no completeness watermark, 141,074 account-wide rows read, 1,546 rows written, one database with usage, zero non-Rusty database usage, and no snapshot regression.
+- At `2026-12-31T02:27:26Z` this snapshot was 48 minutes old, exceeding the governor's 25-minute maximum age. It is historical evidence only; the governor must not treat it as a current admission snapshot.
+- The existing poller schedule is `10,40 * * * *`; the next natural scheduled slot is 02:40 UTC. No manual workflow dispatch or direct Cloudflare query was performed. Keep migration 0012 and new D1 work gated until a fresh successful scheduled snapshot is available.
