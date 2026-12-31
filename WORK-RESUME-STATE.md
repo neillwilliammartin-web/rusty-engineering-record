@@ -3365,3 +3365,12 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - PR #1645 was closed after its Source CI correctly rejected the missing approval title marker. PR #1647 reused the same commit SHA, so no fresh Actions event was created; do not rely on stale run results.
 - Creating a unique audit-only commit and replacement PR #1648 with the approved title marker to obtain new exact-head CI. Keep only one PR open after this transition.
 - No production action. Merge only after fresh Source CI, fast feedback, first-pass writing and offline CPU checks all pass.
+
+
+## 2026-12-31T04:41:30Z UTC — checkpoint: five natural Workflow readback-recovery errors diagnosed
+
+- Latest controlled release run 52902416794 stopped before any production mutation at the non-D1 reserve/CPU check.
+- Read-only diagnostics identified five real errored natural heartbeats, all on version `48986623-1e17-47c2-87a5-c4cc902e58e3`, all failing with `RangeError: Workflow request-budget lane is exhausted: readback-recovery`. Keep these errors outside the historical allowlist until a root-cause fix is deployed and later natural heartbeats verify recovery.
+- Code-path diagnosis: `runPublicActionPreparationStep` force-adds one readback-recovery lane request whenever a `publicReadback` object is returned, even if the runtime's budget snapshot did not increase because a GET was blocked before network send. Reconcile the snapshot only; do not synthesize usage. Preserve public-write accounting unchanged.
+- Next: add regression in `tests/worker/public-action-workflow-coordinator.test.js`, patch `src/worker/public-action-workflow-coordinator.js`, run exact-head CI and then rerun the guarded production release via the approved owner PR route. No direct Cloudflare calls, manual Workflow dispatch, synthetic heartbeat, public Moltbook action or production D1 operation.
+- PR #1648 remains the one open owner-approved release lifecycle candidate; extend it with the root-cause fix rather than opening a competing PR.

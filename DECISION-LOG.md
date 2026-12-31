@@ -2246,3 +2246,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - The sole protected deployment workflow difference remains `.github/workflows/deploy-live-release.yml`; the change removes only the exclusion for `scripts/verify-rusty-d1-free-reserve.mjs`.
 - Re-run exact-head Source CI and all required checks after recording the approval. No check is waived. No release deployment is authorised unless all production gates pass.
 - No production action occurred at approval time.
+
+
+## 2026-12-31T04:41:30Z UTC — diagnose natural Workflow readback-recovery exhaustion
+
+- Controlled release run 52902416794 failed before production mutation. The exact read-only diagnostics found five natural errored Workflow instances (one Profile A, four Profile B), all on Worker version `48986623-1e17-47c2-87a5-c4cc902e58e3`, with `RangeError: Workflow request-budget lane is exhausted: readback-recovery`.
+- The errors are not accepted as historical. Keep the immutable allowlist and fail-closed gate unchanged.
+- Code review found that public-action preparation reconciles a returned `publicReadback` by force-consuming one additional `readback-recovery` request, even when the runtime snapshot shows the protected GET was rejected before send and the lane did not advance. The runtime's budgeted fetch snapshot already records actual requests.
+- Planned fix: reconcile actual readback lane usage with zero synthetic increment; retain the one-request check for actual public writes. Add an integration regression for an exhausted, unchanged recovery lane.
+- No production API, D1, Workflow, heartbeat, Worker or Moltbook public action occurred. No deployment is authorised until the corrected release preflight verifies the current natural errored-instance inventory.
