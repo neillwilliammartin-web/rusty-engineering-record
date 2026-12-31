@@ -115,12 +115,20 @@ export class RustyActivityControl {
     return this.machine.listDueJobs(at, limit);
   }
 
+  saveIntent(intent) {
+    return this.machine.saveIntent(intent);
+  }
+
   savePublicActionIntent(intent, jobId, attemptNumber) {
     return this.machine.savePublicActionIntent(intent, jobId, attemptNumber);
   }
 
   getPublicActionIntent(actionId) {
     return this.machine.getPublicActionIntent(actionId);
+  }
+
+  recordOutcome(outcome) {
+    return this.machine.recordOutcome(outcome);
   }
 
   recordPublicOutcome(actionId, outcome) {
