@@ -435,3 +435,16 @@ Corrected prepared-action path sums:
 - Original-post submission is 2,019 reads / 5 writes (no comment usage-reservation reads); readback is 1,017 reads / 36 writes without an example, or 1,019 reads / 50 writes with an example. Combined post path is 3,036 reads / 41 writes without an example, or **3,038 reads / 55 writes** with the maximum optional example retry; allow up to four extra reads for ambiguous CAS verification.
 
 These corrected sums still exclude activity-pool claims, lease acquisition/completion, report/finalization, queue retrieval, thread-participation/community actions, and the external HTTP/AI reserves. They remain provisional source traces, not approved pool amounts.
+
+
+## 2026-12-31T13:38:39.379Z UTC — exact-head readback optimisation checks passed
+
+**Candidate head:** `f63298859b5513cb782485aaa97356acdff614ee`, PR #1675 remains open/draft. All four required checks on this exact head are successful: Source CI, fast PR feedback, offline CPU profile, and first-pass writing regression. The previous-head statuses are not being substituted for current-head evidence.
+
+**Readback optimisation verified in source and regression:** the public-action readback path now uses the one-row `getHeartbeatLeaseState` accessor when a matching workflow-carried heartbeat state is available, and falls back to the full `getHeartbeatState` only when matching carried state is absent. The one-row accessor reads the heartbeat singleton only; it does not refresh the submitted-post-attempt ledger. The readback path still checks exact lease ownership before continuing.
+
+**Post cap remains intact:** the submission path retains a full `getHeartbeatState` refresh for original posts, including the daily submitted-post-attempt count, and defers when the five-post limit is reached. Comment/reply submission uses the lease-only accessor because it does not consume the original-post cap. A focused regression verifies two lease-only reads for the comment submission preflight/callback, zero full-state reads, one POST only, and durable-step replay without a second POST.
+
+**Revised cold-isolate source floor:** comment/reply/thread action lease checks now require three singleton reads across submission preflight, submission callback and readback, while matching state is carried into completion. Original-post path retains the full count read (up to 1,000 ledger rows) in addition to lease reads. This reduces the previous worst-case comment state-read estimate, but the full end-to-end action cost still includes all exact-record, marker, outcome, reservation, job, community, lease and finalization operations. The provisional combined path sums recorded in the preceding section must be re-derived against this exact source head before use as pool maxima.
+
+**Decision:** this is a useful query reduction, not permission to fund stale-gap public writes. No numeric activity reserve is approved. Do not merge/deploy until the complete per-kind query ledger (including thread/community and notification branches), deterministic claim/poison accounting, external request reserves and daily cap regressions are proven. No production action or public Moltbook write was performed.
