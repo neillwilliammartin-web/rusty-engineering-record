@@ -78,13 +78,28 @@ const HEARTBEAT_NOTIFICATIONS_BY_IDS_READ_SQL = `SELECT payload_json FROM rusty_
 const HEARTBEAT_NOTIFICATION_COMMENT_PAGE_STATES_BY_IDS_READ_SQL = `SELECT record_id,payload_json FROM rusty_runtime_records
         WHERE record_type=? AND record_id IN (SELECT value FROM json_each(?)) LIMIT 90`;
 const HEARTBEAT_PENDING_NOTIFICATION_COMMENT_PAGE_STATES_READ_SQL = `SELECT record_id,payload_json FROM rusty_runtime_records WHERE record_type=? AND json_extract(payload_json,'$.retry')=1 ORDER BY updated_at ASC,record_id ASC LIMIT ?`;
-const HEARTBEAT_OPEN_JOBS_READ_SQL = `WITH candidate_jobs AS (
+const HEARTBEAT_OPEN_JOBS_READ_SQL = `WITH candidate_jobs AS MATERIALIZED (
     SELECT * FROM rusty_runtime_records
     INDEXED BY idx_rusty_runtime_jobs_priority_due
     WHERE record_type='job'
     LIMIT 5001
+  ),
+  latest_intents AS MATERIALIZED (
+    SELECT job.record_id AS job_id,
+      (
+        SELECT intent.record_id
+        FROM rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_parent
+        WHERE intent.record_type='action_intent'
+          AND intent.parent_id=job.record_id
+        ORDER BY intent.attempt_number DESC
+        LIMIT 1
+      ) AS intent_id
+    FROM candidate_jobs AS job
   )
   SELECT job.payload_json FROM candidate_jobs AS job
+  LEFT JOIN latest_intents AS latest ON latest.job_id=job.record_id
+  LEFT JOIN rusty_runtime_records AS outcome
+    ON outcome.record_type='action_outcome' AND outcome.record_id=latest.intent_id
   WHERE job.record_type='job' AND (
     job.state IN ('queued','deferred')
     OR (
@@ -95,47 +110,26 @@ const HEARTBEAT_OPEN_JOBS_READ_SQL = `WITH candidate_jobs AS (
         'stale-action-public-outcome-could-not-be-confirmed'
       )
       AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','thread-participation')
-      AND EXISTS (
-        SELECT 1 FROM rusty_runtime_records AS intent
-        WHERE intent.record_type='action_intent'
-          AND intent.parent_id=job.record_id
-          AND (
-            NOT EXISTS (
-              SELECT 1 FROM rusty_runtime_records AS outcome
-              WHERE outcome.record_type='action_outcome'
-                AND outcome.record_id=intent.record_id
-            )
-            OR EXISTS (
-              SELECT 1 FROM rusty_runtime_records AS outcome
-              WHERE outcome.record_type='action_outcome'
-                AND outcome.record_id=intent.record_id
-                AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
-                AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
-            )
-          )
+      AND latest.intent_id IS NOT NULL
+      AND (
+        outcome.record_id IS NULL
+        OR (
+          json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+          AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
+        )
       )
     )
     OR (
       job.state='completed'
       AND json_extract(job.payload_json,'$.kind')='thread-participation'
-      AND EXISTS (
-        SELECT 1 FROM rusty_runtime_records AS intent
-        JOIN rusty_runtime_records AS outcome
-          ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
-        WHERE intent.record_type='action_intent'
-          AND intent.parent_id=job.record_id
-          AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
-          AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
-      )
+      AND latest.intent_id IS NOT NULL
+      AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+      AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
     )
   )
   ORDER BY job.priority ASC,
     CASE
-      WHEN EXISTS (
-        SELECT 1 FROM rusty_runtime_records AS intent
-        WHERE intent.record_type='action_intent'
-          AND intent.parent_id=job.record_id
-      ) THEN 1
+      WHEN latest.intent_id IS NOT NULL THEN 1
       WHEN json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery' THEN 1
       WHEN json_extract(job.payload_json,'$.reason') IN (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) THEN 1
       ELSE 0
@@ -1612,13 +1606,15 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     if (previousRows.length > 1000) throw new Error('public-action-intent-history-overflow');
     for (const row of previousRows) {
       const previous=parse(row);
-      // One job belongs to one work profile for its entire retry history.
-      // This also makes the latest-attempt profile lookup safe to stop at the
-      // first row using the existing (record_type,parent_id,attempt_number) index.
+      // One job belongs to one work profile and one strictly increasing
+      // attempt sequence for its entire retry history. These invariants make
+      // the indexed latest-attempt lookup exact and safe to stop at one row.
       if ((previous.intent.workProfile ?? null) !== (intent.workProfile ?? null)) {
         throw new Error('public action intent profile ownership conflict');
       }
-      if (previous.attemptNumber>=attemptNumber) continue;
+      if (previous.attemptNumber >= attemptNumber) {
+        throw new Error('public action intent attempt number conflict');
+      }
       const outcome=await get('action_outcome',previous.intent.id);
       if (outcome?.resolution?.state!=='not-visible' || outcome.resolution.retryable!==true) {
         throw new Error('previous public action outcome is unresolved or not retryable');
