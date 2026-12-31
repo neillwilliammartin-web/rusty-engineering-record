@@ -13,7 +13,7 @@ const EXPECTED_TERMINAL_INDEX_SQL = "CREATE INDEX idx_rusty_runtime_terminal_job
 
 function normalizeSql(value) {
   return typeof value === 'string'
-    ? value.replace(/\\s+/gu, ' ').trim().toLowerCase()
+    ? value.replace(/\s+/gu, ' ').trim().toLowerCase()
     : '';
 }
 
