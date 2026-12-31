@@ -1,3 +1,28 @@
+## Current source correction — 2026-12-31T23:37:00Z UTC
+
+The original method inventory below predates several offline SQLite/host-wrapper additions on this branch. At current PR head efd39c03b7be501a06e26fae573fe39188e31e49, the following capabilities are already present in both the SQLite state machine and the isolated Durable Object wrapper:
+
+- Heartbeat lease state, acquire and completion.
+- Bounded job save/read/update, outstanding-job listing and due-job selection.
+- Public-action intent save/read, append-only outcome save/read/history, and per-job action-state lookup.
+- Notification page/scan cursors, continuation checkpoints, per-post comment-page state, notification draft pacing, pending notification/job reads, reply-job linking, acknowledgement, retirement and single/batch expiry.
+- Research-record get/save/list and verified public-comment history.
+- Prepared-action manifests, started-action recovery listing, shared claim/result transitions, and offline AI allowance/reservation/settlement/lock methods.
+
+The following remain material gaps; method absence was confirmed by scanning both current source files:
+
+1. **Public-action submission lifecycle:** no DO equivalents for savePublicActionPreparation, beginPublicActionSubmission, savePublicActionSubmissionReceipt, completePublicActionSubmissionReadback, getPublicActionSubmission or listPendingPublicActionSubmissions. The existing manifest claim/result state machine is not yet a drop-in replacement for the D1 submission/receipt/readback lifecycle.
+2. **Notification seed and integration:** seedDay does not import the current D1 notification cursors, page inventories, notifications, linked jobs, or unresolved action state. The notification synchronizer is not wired to the DO.
+3. **Discovery:** no D1-independent discovery schedule/cursor, bounded candidate queue, joined-conversation cursor or candidate-state lifecycle. Research-record CRUD alone is not discovery.
+4. **Workflow/reporting:** no heartbeat event/report persistence or complete budget-snapshot RPC. The current Workflow entrypoint still builds the D1 runtime during initialization.
+5. **Runtime split:** createRustyWorkerRuntime still requires env.DB.prepare and constructs D1-backed adapters. No separate D1-free public-activity runtime factory or Workflow entry path exists.
+6. **AI authority:** AI reserve/settle/lock primitives exist offline, but the production wrapper rejects allowance seeding. They are not wired to the live writer or a shared normal/stale public-action authority.
+7. **Release proof:** the isolated host remains offline-only; no production namespace, cross-script binding, seed, or public-action activation is authorised. Account-wide Durable Object Free-plan headroom and the 25% reserve remain unproven.
+
+Therefore the current object is further along than the initial table states, but remains a prototype, not a complete D1-independent public runtime. Passing offline tests do not change that release conclusion.
+
+---
+
 # Rusty public-activity control plane — design and release gates
 
 **Status:** architecture proposal only. No Durable Object class, binding, namespace, migration, queue, or production resource has been created by this document.
