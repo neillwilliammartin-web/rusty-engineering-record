@@ -66,6 +66,7 @@ function grant(at = seededAt) {
 function dailyCounts(overrides = {}) {
   return {
     commentReplyCommitted: 0,
+    joinedCommentCommitted: 0,
     postsCommitted: 0,
     followCommitted: 0,
     verified: true,
