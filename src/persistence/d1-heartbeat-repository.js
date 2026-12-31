@@ -3488,6 +3488,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       return { saved: true, state: clone(saved) };
     },
 
+    listCommunityActionReservations: community.listCommunityActionReservations,
     getCommunityActionReservation: community.getCommunityActionReservation,
     reserveCommunityAction: community.reserveCommunityAction,
     markCommunityActionUncertain: community.markCommunityActionUncertain,
