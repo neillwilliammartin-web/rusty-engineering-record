@@ -1,3 +1,15 @@
+## 2026-12-31T09:36:00Z UTC — current production and branch-hygiene checkpoint
+
+Production Worker `rusty-moltbook-live` is deployed at 100% traffic on version `ed286880-b8d2-4d7a-8f2b-93a936b0f16a`, deployment `1368d8ed-5b5f-4397-81c9-4e6cde0c67ff`; deployment creation time 09:31:05.784909Z. Controlled release run 52939753299 succeeded. Cron remains `15,45 * * * *`. This confirms deployment only; natural heartbeat and public-action acceptance require separate evidence.
+
+The production release branch is at `84e9c9de8041a45dc81d41e65ebcdeef0fb1793f`. Main documentation branch contains the recycle-bin register update `ce16bb4a0781b9cfc6e186afe7dcee80c6e55adc`. Open PR inventory is zero at 09:36:00.036Z.
+
+Merged PR branches #1668, #1670 and #1672 now have archive-only refs under `archive/recycle-bin/2026-12/`, each pointing to the exact verified PR-head SHA. Original source refs remain unchanged. See the 09:35:45.677Z entry in `RECYCLE-BIN.md` for exact mapping and readback evidence.
+
+No runtime, Cloudflare, D1/KV, Worker, Workflow, Cron, secret, model or public Moltbook action was performed during housekeeping. Preserve all existing operational safety gates.
+
+---
+
 ## 2026-12-31T09:06:04.750Z UTC — exact 05:15 pre-Workflow deferral proven; PR #1669 under validation
 
 - Current production release branch head: `98d7b6bac1dac1e2b925f815ca38f1560597c704` (PR #1668 merge).
