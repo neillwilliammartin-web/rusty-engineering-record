@@ -1,3 +1,12 @@
+## 2027-01-01T00:29:00Z UTC — remove duplicate repository delegates and test D1 parity
+
+- Re-read the current wrapper class and the SQLite intent/outcome aliases after the interface alignment patch at exact PR head 671321e30506aca8941e006c1e74113b4b99df77.
+- Found the wrapper now contains two identical `saveIntent` and two identical `recordOutcome` methods. JavaScript class semantics silently let the later definitions shadow the earlier ones; this is confusing and leaves the RPC surface unreviewable. The focused tests also do not yet prove the D1 repository's existing-intent retry/terminal semantics through the wrapper.
+- Decision: keep one wrapper delegate for each method and add a single offline regression covering first save, exact idempotent reuse, conflicting intent, terminal outcome hold, retryable not-visible outcome, and the one-object outcome API. Add an explicit day-seed assertion in the state-machine alias before reading stored state.
+- No production grant, public action, D1 call, Worker/Workflow execution, AI inference, namespace/binding or deployment.
+
+---
+
 ## 2027-01-01T00:23:00Z UTC — find remaining ownerless reservation fixture
 
 - Re-read every `reserveCommunityAction` call site in the focused Activity-Control test file after the owner-chain fixture update.
