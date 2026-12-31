@@ -631,6 +631,26 @@ test('seed refuses missing counts, unavailable post readback, and unresolved pub
   assert.throws(() => seed(control, [], { uncertainCommunityReservations: 1 }), /unresolved-public-actions-at-seed/u);
 });
 
+test('follow seed count is mandatory, bounded and immutable on idempotent reseed', () => {
+  const missingControl = machine().control;
+  assert.throws(() => seed(missingControl, [], {
+    dailyCounts: { followCommitted: undefined }
+  }), /daily-counts-out-of-range/u);
+
+  const overflowControl = machine().control;
+  assert.throws(() => seed(overflowControl, [], {
+    dailyCounts: { followCommitted: 4 }
+  }), /daily-counts-out-of-range/u);
+
+  const control = machine().control;
+  seed(control, [], { dailyCounts: { followCommitted: 2 } });
+  assert.equal(control.getDayStatus().followCommitted, 2);
+  assert.throws(() => seed(control, [], {
+    dailyCounts: { followCommitted: 1 }
+  }), /seed-fingerprint-content-mismatch/u);
+  assert.equal(control.getDayStatus().followCommitted, 2);
+});
+
 test('SQLite community reservation ledger preserves idempotency and guarded state transitions', () => {
   const { control } = machine();
   seed(control, []);
