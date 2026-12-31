@@ -325,7 +325,8 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
       },
       step,
       env: {},
-      runtimeFactory
+      runtimeFactory,
+      nowProvider: () => Date.parse(clock.now())
     });
     outcomes.push(outcome);
     perSlotSteps.push({
