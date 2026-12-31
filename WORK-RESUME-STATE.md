@@ -3127,3 +3127,12 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Exact-head CI: **all six workflows passed** — full source CI/dry run, fast PR feedback, offline verification regressions, first-pass writing regression, independent Cron wake watchdog and offline CPU profile.
 - Full source CI and fast PR feedback each reported **2,811 tests passed, 0 failed**. Source CI also completed production build dry-run and reproducibility checks. Offline CPU profile remains diagnostic only.
 - No production D1 query/write/migration, Worker deployment, Workflow dispatch, synthetic heartbeat or Moltbook action occurred. PR #1611 remains open, draft and unmerged; migration 0010 remains unapplied.
+
+## 2026-12-31T01:18:17Z UTC — notification acknowledgement badge-gate pre-change review
+
+- Read `AGENTS.md`, `FROZEN-SPECIFICATION.md`, `DECISION-LOG.md`, the latest handover, `src/application/community-action-executor.js`, `src/platform/moltbook-notification-sync.js`, and notification synchronizer tests before changing code.
+- Confirmed the frozen rule explicitly separates owner-visible publication from platform challenge verification: an exact visible comment is complete and must never be submitted again when challenge verification is pending; the green badge is required only to claim challenge verification.
+- Confirmed the general public-action executor already classifies an exact public thread/profile-parent listing or exact rendered comment card as `visible`, and records challenge status separately as `verified` or `unverified`.
+- Found a narrower notification acknowledgement helper still requires `renderedVerificationStatus === 'verified'` and a matching green badge, and tests explicitly hold a publicly visible comment without that badge. This conflicts with the frozen rule and general executor.
+- Planned minimal repair: align notification acknowledgement with the same exact-public-visibility evidence contract; require a completed notification-reply job, matching notification/job/parent/post identities, authoritative public-thread evidence, valid exact remote comment ID and timestamp. Do not require green badge/challenge success to acknowledge a visible reply. Keep uncertain, unavailable, mismatched or non-public evidence held. No write/retry behaviour changes.
+- This is source/test-only. No production D1, Cloudflare API, deployment, Workflow dispatch or Moltbook action is authorised or planned.
