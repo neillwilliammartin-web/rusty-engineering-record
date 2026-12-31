@@ -2656,7 +2656,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       try {
         criticReservation = await repository.reserveUsage(criticBucket, criticReservationEstimate,
           stableReservationScopeId
-            ? `ai-writing-critic:${stableReservationScopeId}:attempt-${repairAttempt}`
+            ? `ai-writing-critic:${purpose}:${stableReservationScopeId}:attempt-${repairAttempt}`
             : 'ai-writing-critic:' + crypto.randomUUID(), clock.now());
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
