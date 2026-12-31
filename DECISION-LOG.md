@@ -1,3 +1,12 @@
+## 2026-12-31T22:46:32.209Z UTC — one remaining pacing assertion mismatch on exact-head fast feedback
+
+- Exact-head fast-feedback log for `1720338b226fe9059a515560b54b4a5525b92d97` reports **2,993 passed, 1 failed** (2,994 total).
+- The remaining failure is an older notification pacing regression at `tests/worker/activity-control.test.js:1974`, which still expects the pre-consolidation message `nextDraftAt must follow lastDraftAt`. The consolidated state machine now consistently emits `notification-next-draft-must-follow-last-draft`; two other tests already assert that canonical identifier.
+- The stale lease timestamp failure and the newly added pacing assertion failure are no longer present. The Source CI job was separately cancelled after the suite had started; its job log ends with an external `The operation was canceled` and does not provide a full-suite summary.
+- **Decision:** update the remaining stale assertion to the established canonical error identifier. Do not alter runtime validation. Rerun exact-head checks. No live changes.
+
+---
+
 ## 2026-12-31T22:45:39.126Z UTC — recovery-marked jobs excluded from fresh due lane
 
 - `listDueJobs` now excludes the full D1 `RECOVERABLE_HELD_JOB_REASONS` set plus `retrying-readback-only-recovery`, in addition to excluding any job with a saved action intent.
