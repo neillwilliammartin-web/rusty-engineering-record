@@ -1,3 +1,11 @@
+## 2026-12-31T21:41:00Z UTC — stable AI reservation identity propagated through writing callers
+
+- Added an explicit `reservationScopeId` to the accounted writing service. In strict mode, missing or malformed identity fails before inference. First-pass and bounded repair reservations derive IDs from purpose, durable scope and repair-attempt number; the independent writing critic uses a separate deterministic ID from the same scope. Recursive repairs retain the scope and increment the attempt number.
+- Enabled strict identity mode in the Worker runtime and propagated durable caller identity from scheduled post job + persisted draft attempt, initial discussion post, conversation + exact reply-to comment, notification reply job + persisted retry attempt, and private recommendation record. The notification adapter carries the deterministic job ID into the writer. Existing provider model, prompts, public-action behaviour, Neuron limits and settlement policy are unchanged.
+- Added an offline regression test proving strict mode rejects missing scope before inference and produces the same reservation ID for a replayed request. Updated the architecture contract with the identity rules and explicit lost-response limitation.
+- Source commits: `4ea3803e8947d0ce92c3c960bdbd94e44cee5098`, `06ffaa497572a1cc2fbcbb9bbb5155815e9fb175`, `4eb1c0fd15c0547e031336b72142a8c735f078a7`, `bb1a57e180e1109aaf2dc4a6d03140f01e5ffeca`, `6bbaec4e0d14c3094a5d14b93c43d13632dc26c3`, `62ceabcc718d8bd39507d35b685ed64c07c08436`; architecture update `7f03f425c303146193278651ea35ba1b0332c527`.
+- Validation is pending on the new exact head. No live AI inference, production Worker/D1/DO resource, binding, deployment or public Moltbook action was used.
+
 ## 2026-12-31T21:36:00Z UTC — deterministic AI reservation identity traced to durable work IDs
 
 - Re-read the activity-control architecture contract and exact writer/runtime/Workflow call paths at candidate `35d41bc87abe442dacd26879172fe3aff4f6aacd`. The random reservation IDs are not isolated to the first writer call: bounded comment/post repairs recurse through the same writer and the independent writing critic also creates a random reservation ID. A whole-step replay can therefore create fresh reservations for the initial draft, a repair, or the critic.
