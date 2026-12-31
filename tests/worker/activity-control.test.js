@@ -387,6 +387,38 @@ test('GET-only recovery adapter quarantines visible but unverified results witho
   assert.deepEqual(control.listStartedActions({ dayUtc, profile: 'a', now: '2026-12-31T14:30:03.000Z' }), []);
 });
 
+test('GET-only recovery adapter quarantines a green badge from the wrong rendered page surface', async () => {
+  const { control } = machine();
+  const action = {
+    ...manifest('recovery-adapter-wrong-surface', {
+      kind: 'comment',
+      payload: { postId: 'target-recovery-adapter-wrong-surface', text: 'The wrong page cannot verify this comment.' }
+    }),
+    dayUtc
+  };
+  seed(control, [action]);
+  claim(control, action.actionId, 'a', 'heartbeat-recovery-wrong-surface', '2026-12-31T14:30:00.000Z');
+  const adapter = createPublicActionRecoveryAdapter({
+    control,
+    platform: {
+      async readPublic() {
+        return {
+          available: true, visible: true, verified: true, verificationStatus: 'verified',
+          remoteId: 'remote-wrong-surface',
+          renderedBadgeEvidence: {
+            source: 'public-profile-posts-tab-html', found: true, verified: true,
+            commentId: 'remote-wrong-surface'
+          }
+        };
+      }
+    },
+    nowProvider: () => '2026-12-31T14:30:02.000Z'
+  });
+  const result = await adapter.recoverStartedActions({ dayUtc, profile: 'a' });
+  assert.equal(result.quarantined, 1);
+  assert.equal(control.getDayStatus().quarantined, 1);
+});
+
 test('GET-only recovery adapter leaves a claim started when the recovery read is rejected before network I/O', async () => {
   const { control } = machine();
   const action = {
