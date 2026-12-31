@@ -62,6 +62,24 @@ export class RustyActivityControl {
     return this.machine.setNotificationCommentPageState(postId, state);
   }
 
+  saveJob(job) { return this.machine.saveJob(job); }
+  getJob(jobId) { return this.machine.getJob(jobId); }
+  listJobsByIds(ids) { return this.machine.listJobsByIds(ids); }
+  updateJob(job) { return this.machine.updateJob(job); }
+  listPendingNotificationsWithJobs(limit) { return this.machine.listPendingNotificationsWithJobs(limit); }
+  linkNotificationReplyJob(notificationId, replyJobId) {
+    return this.machine.linkNotificationReplyJob(notificationId, replyJobId);
+  }
+  acknowledgeNotification(notificationId, replyJobId, at) {
+    return this.machine.acknowledgeNotification(notificationId, replyJobId, at);
+  }
+  retireNotification(notificationId, at, reason, category) {
+    return this.machine.retireNotification(notificationId, at, reason, category);
+  }
+  expireNotification(notificationId, at, reason) {
+    return this.machine.expireNotification(notificationId, at, reason);
+  }
+
   saveNotification(notification) {
     return this.machine.saveNotification(notification);
   }
