@@ -1,3 +1,11 @@
+## 2026-12-31T23:50:47Z UTC — after-test audit: heartbeat start remains consumed
+
+- Extended the guarded release regression to seed two prior starts in the same heartbeat, claim the thread as the third, release only the daily slot after authoritative not-visible proof and preserved `not-sent` transport, then verify another same-heartbeat claim is rejected at the three-start limit.
+- The test proves the distinction: shared daily committed count falls from 50 to 49, but heartbeat start capacity is not refunded. Test commit `2fdf0080d62c3a6ccceb27d2e2dbf0536b022d51`; refreshed test blob 524bb63cd5a226b336a7eed2a6ed0cdfa5d9cb8d at PR head 56216933f5b3a8fc15a68e2b4f14a1566514d03c contains the assertion.
+- Exact-head checks are pending. No live D1, Worker/Workflow, AI inference, Moltbook request, DO namespace/binding, production resource or deployment.
+
+---
+
 ## 2027-01-01T00:57:45Z UTC — record cancelled Source CI retry limitation
 
 - Re-read the exact PR head and GitHub Actions run state for Source CI run `53057823453`.
