@@ -150,6 +150,49 @@ test('workflow-required Cron preflight holds emit a truthful status-only heartbe
   assert.equal(logs[0].heartbeatId, 'rusty-online-20261222041500000');
 });
 
+test('stale D1 preflight emits a structured Observability-only hold and waits for a fresh account snapshot', async () => {
+  let createCalls = 0;
+  const logs = [];
+  const handler = createScheduledHandler({
+    createRuntime: async () => { throw new Error('runtime must not start'); },
+    preflight: async () => ({
+      skip: true,
+      result: {
+        ran: false,
+        action: 'stay-off',
+        operationMode: 'online',
+        heartbeatStatus: 'd1-budget-deferred',
+        publicWrites: 0,
+        reason: 'd1-account-usage-snapshot-stale',
+        errorCode: 'RST-RES-006',
+        severity: 'warning',
+        retryable: true
+      }
+    }),
+    logger: { info(entry) { logs.push(entry); } }
+  });
+  const result = await handler(tick(Date.parse('2026-12-22T04:15:00.000Z')), {
+    RUSTY_WORKFLOW_REQUIRED: 'true',
+    RUSTY_RESEARCH_WORKFLOW: {
+      async create() { createCalls += 1; return { id: 'unexpected' }; },
+      async get() { throw new Error('unexpected lookup'); }
+    }
+  });
+
+  assert.equal(createCalls, 0);
+  assert.equal(result.statusOnly, true);
+  assert.equal(result.workflowStarted, false);
+  assert.equal(result.workflowD1WorkStarted, false);
+  assert.equal(result.publicActionsStarted, false);
+  assert.equal(result.reportDurability, 'cloudflare-worker-observability');
+  assert.equal(result.resumeCondition, 'fresh-account-wide-d1-snapshot');
+  assert.equal(result.heartbeatStatus, 'd1-budget-deferred');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].reportDurability, 'cloudflare-worker-observability');
+  assert.equal(logs[0].resumeCondition, 'fresh-account-wide-d1-snapshot');
+});
+
 test('non-duplicate Workflow creation errors stop the wake without falling back to legacy work', async () => {
   let runtimeCreated = false;
   let getCalls = 0;
