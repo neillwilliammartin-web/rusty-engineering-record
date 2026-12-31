@@ -1,3 +1,11 @@
+## 2026-12-31T21:18:01.081Z UTC — correct shared AI pool and UTC-day ledger isolation
+
+- Review against the actual `AI_DAILY_WORKLOAD` found four ordinary-writing child buckets share the parent `aiCommunityWriting` allowance. The first ledger version enforced only each child separately, so combined comment/repair/follow-up/discussion use could exceed the shared parent. Added parent-pool accounting and overage locking, with a regression covering cross-lane consumption.
+- The same review found the AI budget table used a singleton key. That would prevent a new UTC day's allowance from being seeded while preserving prior-day reservations. Correcting the ledger to store one immutable budget/lock row per UTC day; prior-day reservations remain auditable and do not count against the new day.
+- No production or live resources changed. Offline validation is pending.
+
+---
+
 ## 2026-12-31T21:17:10.422Z UTC — offline AI reservation ledger and tests
 
 - Added SQLite AI allowance and reservation tables plus the local state-machine methods required by the writer contract: verified allowance seed, durable reservation, settlement, quota-lock read/write, and bounded verified-comment history.
