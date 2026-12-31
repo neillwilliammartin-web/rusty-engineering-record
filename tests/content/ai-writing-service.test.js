@@ -1131,6 +1131,9 @@ test('notification reply writer respects a caller-provided remaining repair budg
     compactPrompt: true, maxInputChars: 1_800, maxRewriteAttempts: 1
   });
   assert.equal(prompts.length, 2, 'one initial inference and one remaining repair are allowed');
+  assert.deepEqual(repo.calls.filter(([kind]) => kind === 'reserve').map(([, bucket]) => bucket), [
+    'aiNotificationReplies', 'aiNotificationReplyRepairs'
+  ], 'notification repairs must spend from their separately reserved repair allowance');
   assert.equal(result.accepted, false);
   assert.equal(result.repairAttempts, 1);
   assert.match(prompts[1], /Repair attempt 1 of 1/u);
