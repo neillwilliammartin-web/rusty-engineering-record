@@ -1610,7 +1610,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             purpose === 'notification-reply' && outputLimitedDiscussion ? Math.min(inputLimit, 1_280) : inputLimit,
           compactPrompt: communityRepair ? 'community-repair' : compactPrompt,
           maxRewriteAttempts: rewriteLimitForDraft,
-          repairAttempt: repairAttempt + 1, reservationScopeId: stableReservationScopeId });
+          repairAttempt: repairAttempt + 1, reservationScopeId });
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
         const pipelineErrorName = safeErrorName(error?.name) ?? 'error';
@@ -1697,7 +1697,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           kind, purpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
           writingBrief: repairBrief,
           maxOutputTokens: outputTokenLimit, maxInputChars: inputLimit,
-          compactPrompt, repairAttempt: repairAttempt + 1, reservationScopeId: stableReservationScopeId
+          compactPrompt, repairAttempt: repairAttempt + 1, reservationScopeId
         });
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
