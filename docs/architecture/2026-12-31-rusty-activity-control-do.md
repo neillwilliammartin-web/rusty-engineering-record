@@ -264,3 +264,35 @@ This is stronger than inferring usage from GraphQL event rows and corrects the o
 
 **Implication for the daily Workflow alternative:** a naive port of the existing ~34-step full heartbeat into one daily instance would be about 1,646 steps for 48 slots, above the Free per-instance limit of 1,024. The coordinator must be deliberately leaner than the current per-heartbeat workflow, while keeping each public POST and its readback on separate replay-safe durable boundaries. The earlier 268-step figure remains only a lower-bound sketch, not a complete envelope. The account-wide 2,250-step working ceiling is not yet proven for the full lane.
 
+
+### Two-shard refinement: 00:00–11:59 and 12:00–23:59
+
+The exact step counts make a more concrete Workflow-only layout possible: **two sequential 12-hour coordinator instances per UTC day**, each responsible for 24 natural heartbeat slots. The morning instance receives the 00:15 heartbeat as its initial event and waits for the remaining 23. At 11:45 it creates the afternoon instance with a complete handoff snapshot. The afternoon instance then waits for all 24 events from 12:15 through 23:45. At 23:45 it creates the next day's morning instance with rollover state (unresolved public actions and the last public-write/post-attempt timestamps); UTC daily counters reset only after the next instance validates the day boundary.
+
+With a **hard maximum of 40 durable steps per heartbeat** (one above the observed 39-step maximum), plus 24 event waits per shard and three bounded shard-level steps (seed/handoff, AI budget reservation/settlement and rollover/finalisation), the planning envelope is:
+
+| Budget | Steps |
+| --- | ---: |
+| Heartbeat work: 48 × 40 | 1,920 |
+| Event waits: 2 × 24 | 48 |
+| Shard-level seed, AI budget and handoff/finalisation reserve | 6 |
+| **Total planning envelope** | **1,974** |
+| Workers Free daily steps | 3,000 |
+| 25% provider reserve | 750 |
+| **Rusty working ceiling** | **2,250** |
+| **Remaining headroom under the working ceiling** | **276** |
+
+Per shard: 24 × 40 + 24 waits + 3 overhead = **987**, below the 1,024-step per-instance limit by 37. This is materially more concrete than the earlier 268-step sketch and fits the published Free limits on paper.
+
+**Not yet proven:** 40 steps/heartbeat is based on the observed maximum of 39, not a guaranteed worst-case. The full 50 comments/replies plus five posts, 3-per-heartbeat limit, notification ingestion, three fresh thread reads, discovery, first-pass Gemma 4 26B drafting, AI reserve/settlement, exact-once POST and immediate rendered readback must all fit within that cap. The 1,974 envelope also assumes the 40-step cap is enforced and no additional account Workflow consumes Rusty's 276-step headroom. If a heartbeat cannot fit its remaining work, it must stop before starting an action without enough steps left for receipt/readback, preserve the work in the handoff state and continue at the next natural event; it must never exceed the instance or daily cap.
+
+Replay safety requirements for the handoff:
+
+- Each event carries exact `heartbeatId`, `scheduledAt`, profile and a deterministic event fingerprint. Duplicate events are acknowledged but never processed twice.
+- Handoff uses a deterministic ID and includes committed, reserved, uncertain and verified action records, both profile counters, 50/day and five-post counters, current heartbeat counts, pacing timestamps, community reservation state and AI allowance state.
+- The next shard cannot publish until it has validated the exact prior-shard handoff. Missing, conflicting, late, incomplete or malformed handoff means hold; never seed empty counters.
+- Public POST steps must have retries explicitly disabled. A failed/ambiguous POST step proceeds only to readback/quarantine, never another POST. Readback GET steps may retry within a bounded step allowance.
+- The next day's first shard carries unresolved actions and last-write timestamps from the previous day, but resets only UTC daily counters. If previous-shard rollover is missing, no public activity is permitted until a fresh D1 seed proves the state.
+
+This is now the leading offline architecture candidate because it avoids adding a new Durable Object namespace and its account-wide SQLite row quota. It is **not approved for deployment** until the simulator, exact Workflows retry semantics, event delivery/replay tests and worst-case AI/public step budget all pass. The Durable Object prototype remains a fallback design only while its account-wide quota headroom is unproven.
+
