@@ -1,3 +1,10 @@
+## 2026-12-31T22:08:34.461Z UTC — defer notification cursor implementation behind GET-only action recovery
+
+- The notification cursor port was identified as the next data-state primitive, but the newer rendered-readback source review exposed a higher-priority gap: the DO's started-action list must be connected to the existing anonymous rendered Moltbook readback client so interrupted sends can be reconciled safely without D1.
+- Decision: defer notification page/scan cursor implementation for now; no cursor code was changed. Implement the bounded GET-only recovery adapter first, using the durable started-action claim and the exact existing rendered readback path. It must not issue a POST, leave a claim started when a recovery GET is rejected before network I/O, and quarantine any ambiguous or visible-but-unverified result. Resume cursor state after the recovery path is validated.
+- This sequencing avoids expanding notification persistence before the core action authority can recover interrupted submissions. Existing cursor port requirements remain recorded above.
+- No live Worker, D1/DO/KV resource, AI inference, Moltbook activity, binding or deployment changed.
+
 ## 2026-12-31T22:07:20.493Z UTC — begin D1-independent notification cursor port
 
 - Source review of the existing D1 repository confirmed three small but critical cursor operations for notification continuity: read the inbox page cursor, compare-and-set the page cursor, and atomically checkpoint the page cursor together with the page-bound post scan cursor. The current DO has no notification cursor state, so it cannot safely resume inbox/post pagination after a stale-D1 period or Workflow interruption.
