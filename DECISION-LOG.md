@@ -1,3 +1,13 @@
+## 2026-12-31T20:19:44Z UTC — align three legacy notification tests with terminal-poll semantics
+
+- The latest exact-candidate notification profile passed 154/157 tests. The three failures are legacy expectations exposed by the terminal-poll no-write guard:
+  1. The round-robin scan test expected the post scan cursor to be cleared after the last post, but terminal inbox polling must preserve that independent cursor. The correct expected anchor is the last completed post (post-two); it is reset only when the inbox actually advances to a new page.
+  2. The duplicate-sync test expected notificationsSeen=1 on a repeated event. The event is already durable and handled, so the second read should report zero newly seen notifications while preserving alreadyHandled=1 and the single existing reply job.
+  3. The D1 row-write exhaustion test expected a write on a terminal page with no next cursor. The new guard intentionally performs no D1 write for an unchanged terminal cursor; retain the quota-rejection assertion for a genuine page advance only.
+- Decision: update these three assertions to match the new contract; do not weaken production safeguards or reintroduce terminal scan-cursor resets. Re-run notification tests, full 48-slot replay and exact-head CI. No production/live activity or resource was touched.
+
+---
+
 ## 2026-12-31T20:18:52Z UTC — supersede terminal-page persistence with a no-write checkpoint
 
 - Re-read the latest source and tests after the 20:18 terminal-page scan-cursor finding. The implemented guard detects `targetCursor === pageCursorAtStart` and returns a confirmed no-op before either the atomic paired checkpoint or legacy page-only fallback.
