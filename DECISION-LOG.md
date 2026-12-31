@@ -4004,3 +4004,9 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Targeted fast feedback ran all eight new shard tests and exposed a common fixture-independent failure: `validDay()` rejected the valid day string `2026-12-31`. The source regex was double-escaped when the new module text was created, so it matched a literal backslash rather than four digits.
 - Correct the regex to the normal digit pattern and rerun the shard tests. No event/handoff logic or production Workflow code is changed by this fix.
 - No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T21:15:47Z UTC — UTC-day regex corrected in shard simulator
+
+- Replaced the double-escaped digit tokens in `validDay()` with the standard four-digit year/two-digit month/two-digit day regex. The eight new shard tests were previously blocked at this shared validator before reaching their individual assertions.
+- The correction is confined to the offline shard simulator. Exact-head CI will now exercise event mapping, buffering, handoff and rollover logic.
