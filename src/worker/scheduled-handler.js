@@ -256,9 +256,34 @@ function validateController(controller) {
   return controller.scheduledTime;
 }
 
+function validateScheduledD1ReportPoolAdmission(value, heartbeatId, scheduledAt) {
+  if (value === undefined || value === null) return null;
+  const date = new Date(scheduledAt);
+  const expectedSlot = date.getUTCHours() * 2 + (date.getUTCMinutes() === 45 ? 1 : 0);
+  const expectedExpiry = new Date(Date.parse(scheduledAt.slice(0, 10) + 'T00:00:00.000Z') +
+    86_400_000).toISOString();
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      value.status !== 'available' || value.poolId !== 'daily-status-report-v1' ||
+      value.dayUtc !== scheduledAt.slice(0, 10) || value.heartbeatId !== heartbeatId ||
+      value.slotIndex !== expectedSlot || value.reservedRowsRead !== 13 ||
+      value.reservedRowsWritten !== 8 || value.expiresAt !== expectedExpiry) {
+    throw new TypeError('D1 status report pool admission is invalid for this natural heartbeat');
+  }
+  return Object.freeze({
+    status: 'available',
+    poolId: value.poolId,
+    dayUtc: value.dayUtc,
+    heartbeatId: value.heartbeatId,
+    slotIndex: value.slotIndex,
+    reservedRowsRead: value.reservedRowsRead,
+    reservedRowsWritten: value.reservedRowsWritten,
+    expiresAt: value.expiresAt
+  });
+}
+
 function createScheduledWorkflowPayload(
   controller, scheduledTime, preflightD1Usage = null, preflightD1Reservation = null,
-  d1WorkAdmission = null
+  d1WorkAdmission = null, d1ReportPoolAdmission = null
 ) {
   if (controller?.cron !== OFFICIAL_CRON) throw new TypeError('Workflow launcher Cron does not match the approved natural schedule');
   const scheduledDate = new Date(scheduledTime);
@@ -271,6 +296,9 @@ function createScheduledWorkflowPayload(
   // jitter, in the Workflow ID and saved heartbeat timestamp.
   const scheduledAt = new Date(Math.floor(scheduledDate.getTime() / 60_000) * 60_000).toISOString();
   const heartbeatId = 'rusty-online-' + scheduledAt.replace(/[-:.TZ]/gu, '');
+  const validatedD1ReportPoolAdmission = validateScheduledD1ReportPoolAdmission(
+    d1ReportPoolAdmission, heartbeatId, scheduledAt
+  );
   let validatedD1WorkAdmission = null;
   if (preflightD1Reservation) {
     if (d1WorkAdmission && d1WorkAdmission.status !== 'reserved') {
@@ -302,7 +330,8 @@ function createScheduledWorkflowPayload(
       ? { preflightD1Usage } : {}),
     ...(preflightD1Reservation && typeof preflightD1Reservation === 'object'
       ? { preflightD1Reservation } : {}),
-    ...(validatedD1WorkAdmission ? { d1WorkAdmission: validatedD1WorkAdmission } : {})
+    ...(validatedD1WorkAdmission ? { d1WorkAdmission: validatedD1WorkAdmission } : {}),
+    ...(validatedD1ReportPoolAdmission ? { d1ReportPoolAdmission: validatedD1ReportPoolAdmission } : {})
   });
 }
 
@@ -348,7 +377,7 @@ function scheduledWorkflowResult({ payload, instance, duplicate, workflowStatus 
 
 async function startScheduledWorkflow({
   controller, env, scheduledTime, logger, maxStepsPerCron, publicWriteGapMs,
-  preflightD1Usage, preflightD1Reservation, d1WorkAdmission
+  preflightD1Usage, preflightD1Reservation, d1WorkAdmission, d1ReportPoolAdmission
 }) {
   const binding = env?.RUSTY_RESEARCH_WORKFLOW;
   if (!binding || typeof binding.create !== 'function' || typeof binding.get !== 'function') {
@@ -360,7 +389,8 @@ async function startScheduledWorkflow({
   let payload;
   try {
     payload = createScheduledWorkflowPayload(
-      controller, scheduledTime, preflightD1Usage, preflightD1Reservation, d1WorkAdmission
+      controller, scheduledTime, preflightD1Usage, preflightD1Reservation,
+      d1WorkAdmission, d1ReportPoolAdmission
     );
   } catch (error) {
     const details = recordScheduledError(logger, error, 'workflow-schedule');
