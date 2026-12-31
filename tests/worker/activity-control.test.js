@@ -1620,9 +1620,9 @@ test('SQLite notification expiry batch atomically closes only the matching linke
 
 
 test('SQLite notification draft pacing is monotonic and stale release cannot clear a newer reservation', () => {
-  const { storage } = machine();
+  const { storage, control } = machine();
   const rpc = new RustyActivityControl({ storage });
-  seed(rpc, []);
+  seed(control, []);
   const first = {
     lastDraftAt: '2026-12-31T14:00:00.000Z',
     nextDraftAt: '2026-12-31T14:21:00.000Z'
