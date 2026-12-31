@@ -1,3 +1,10 @@
+## 2026-12-31T22:08:00Z UTC — match Durable Object verification source to real rendered readback
+
+- Review of the actual `createMoltbookHeartbeatPlatform.readPublic` results found a source-label mismatch in `recordActionResult`: original posts are verified through the rendered public-profile Posts tab, while comments/replies are verified through the rendered public parent-post page. The Durable Object currently accepts only `verificationSource: 'rendered-public-profile'` for every action kind, so a genuinely green rendered comment badge would still be quarantined.
+- Decision: require `rendered-public-profile` for original posts and `rendered-public-post-page` for ordinary comments/notification replies. Keep the existing exact checks for profile, action kind, target ID, content hash, HTTP 200, post-claim readback timestamp, outcome reference, visible result and green Verified badge. No API-only or unrendered evidence becomes acceptable. Add action-kind/source mismatch regressions.
+- After this correction, implement a bounded GET-only recovery adapter over `listStartedActions` + `readPublic(..., { recovery: true })` + `recordActionResult`; it must leave an action started when the GET is rejected before network I/O, and quarantine any ambiguous/visible-but-unverified result without a second POST.
+- No live AI, public Moltbook action, production Worker/resource, binding or deployment touched.
+
 ## 2026-12-31T22:06:51.052Z UTC — recovery read and temporal proof hardening validated
 
 - Added bounded `listStartedActions` recovery reads to the DO state machine and host, with persisted claim-token recovery. Recovery is profile-scoped, returns only started actions, survives send-grant and manifest expiry, and does not re-open a public send.
