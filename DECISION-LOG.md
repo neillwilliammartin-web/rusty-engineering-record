@@ -2441,3 +2441,10 @@ Candidate head `eda4603fb14b054f2d8d7cf8a96238ea190b63d3` completed all four req
 The three earlier fast-feedback failures were stale test expectations/fixture headroom after the reviewed preflight-inclusive pool increase; the 10,800/1,104 daily reserve and 225/23 per-slot amount were retained. The fast-feedback concurrency fix also prevented a later commit from cancelling exact-head validation.
 
 PR #1675 remains draft, open and unmerged. These green checks validate only the exact candidate head above. No production Worker deployment, D1/KV write, Cloudflare Durable Object creation/binding/seed, public Moltbook action, Cron change, secret change, model change, budget increase or automatic rollback occurred.
+
+
+## 2026-12-31T14:13:19.949Z UTC — negative report-pool funding test (pre-change)
+
+- Re-read the current status-report pool implementation, the corrected report-pool tests, and the exact-head validation results. The current source requires the complete 10,800-read / 1,104-write pool to fit before it is funded.
+- **Decision:** add a negative regression test for both insufficient-read and insufficient-write snapshots. It must prove that the pool remains unfunded and no heartbeat reservation is created if either dimension is even slightly below the complete pool requirement. This protects against accidentally funding a partial pool.
+- This test-only addition is intended to trigger all four exact-head release checks again. No production runtime/configuration, D1/KV data, Cloudflare resource, deployment, public action, Cron, secret, model or budget changed before this test.
