@@ -1,3 +1,11 @@
+## 2026-12-31T20:54:40Z UTC — preserve source proof through Workflow envelope validation
+
+- The source-proof hand-off now writes sourcePostReadback onto the public-submit workUnit and the submission step reads it from current.workUnit, removing the self-reference to the pending persisted result.
+- The envelope validator currently reconstructs public-submit workUnits from only kind, recordId and reservationId. Without an explicit schema update it would silently discard the new proof during validation.
+- Decision: extend validateWorkUnit to validate and preserve the optional sourcePostReadback object (available status, exact post ID, positive content length and parseable checkedAt) for public-submit work units. This keeps the proof durable across Workflow checkpoints and lets submission reuse the one protected GET. No live/production activity or resources changed.
+
+---
+
 ## 2026-12-31T20:54:19Z UTC — fix the source-proof hand-off into the durable submission step
 
 - Fast PR feedback fails the 48-slot replay and the accepted-POST recovery test with ReferenceError: Cannot access 'persisted' before initialization at public-action-workflow-coordinator.js:1360. The submission callback reads persisted.preparedPublicAction while persisted itself is still being initialised by step.do().
