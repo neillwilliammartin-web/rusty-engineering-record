@@ -2749,3 +2749,8 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Source CI on the three-shard budget calculator ran 2,913 tests: 2,912 passed, one failed. The failure is in the new instance-limit test: its fixture uses 40 steps/heartbeat, yielding 660 steps/shard, so an artificial 723-step instance limit is not exceeded. The test expectation, not the calculator, is wrong.
 - Change that fixture to 44 steps/heartbeat, yielding 724 steps/shard, so the 723-step limit is correctly exceeded. Keep the 44-step hard cap, 16 waits, four overhead steps, and 2,172/724 budget unchanged.
 - No production Workflow instance/event, Worker, DO, D1/KV, Cron, secret, model, public action or budget changed.
+
+## 2026-12-31T14:57:15.741Z UTC — three-shard budget test fixture corrected
+
+- Changed the instance-limit test's heartbeat fixture from 40 to 44 steps. Its calculated shard total is now 724, so the 723-step test limit is correctly exceeded. The calculator and planning envelope are unchanged.
+- Exact-head Source CI, fast feedback and offline CPU profile must rerun. No production Workflow or public activity changed.
