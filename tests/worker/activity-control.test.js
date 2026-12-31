@@ -164,11 +164,15 @@ test('Durable Object exposes the AI writer ledger RPCs without opening the produ
     unknownPublicActions: 0, pendingCommunityReservations: 0, uncertainCommunityReservations: 0,
     lastPublicActionAt: null, lastPostAttemptAt: null, budgetGrant: grant()
   }), { status: 'seeded', dayUtc, actionCount: 0 });
-  assert.deepEqual(control.seedAiAllowance({
+  const allowance = {
     dayUtc, verified: true, dailyNeuronLimit: 10_000, workingNeuronLimit: 6_748,
     invocationLimit: 189,
     bucketLimits: { aiCommunityWriting: 400, aiCommunityComments: 400 }
-  }), { status: 'seeded', dayUtc });
+  };
+  assert.throws(() => control.seedAiAllowance(allowance), /account-wide-durable-object-budget-unverified/u);
+  // Direct machine seeding is restricted to this offline test fixture; the
+  // host RPC method above remains closed until account-wide usage is proven.
+  assert.deepEqual(control.machine.seedAiAllowance(allowance), { status: 'seeded', dayUtc });
   const reservationId = 'ai-writing:community-comment:scope-rpc-test:attempt-0';
   const reserved = control.reserveUsage('aiCommunityComments', 120, reservationId, seededAt);
   assert.deepEqual(reserved, { ok: true, reservation: { id: reservationId, status: 'pending' } });
@@ -385,17 +389,16 @@ test('a stale day or expired prepared item cannot be claimed', () => {
 
 test('Durable Object AI adapter exposes the writer contract without a D1 fallback', async () => {
   const storage = createStorage();
-  const control = new RustyActivityControl({ storage });
-  // Test-only verifier override seeds a local SQLite day; the production gate
-  // remains covered by the separate rejection test above.
-  control.machine.verifyBudgetGrant = () => true;
-  assert.deepEqual(control.seedDay({
-    dayUtc, fingerprint, seededAt, manifests: [], dailyCounts: dailyCounts(), heartbeatCounts: [],
-    pendingPublicActions: 0, unknownPublicActions: 0,
-    pendingCommunityReservations: 0, uncertainCommunityReservations: 0,
-    lastPublicActionAt: null, lastPostAttemptAt: null, budgetGrant: grant()
-  }), { status: 'seeded', dayUtc, actionCount: 0 });
-  const adapter = createActivityControlAiRepository(control);
+  const { control } = machine(storage);
+  const stub = {
+    seedAiAllowance: input => control.seedAiAllowance(input),
+    reserveUsage: (...args) => control.reserveUsage(...args),
+    settleUsage: (...args) => control.settleUsage(...args),
+    getAiQuotaLock: (...args) => control.getAiQuotaLock(...args),
+    saveAiQuotaLock: (...args) => control.saveAiQuotaLock(...args),
+    listRecentPublicComments: (...args) => control.listRecentPublicComments(...args)
+  };
+  const adapter = createActivityControlAiRepository(stub);
   const allowance = {
     dayUtc, verified: true, dailyNeuronLimit: 10_000, workingNeuronLimit: 6_748,
     invocationLimit: 189, bucketLimits: { aiCommunityWriting: 6_748 }
