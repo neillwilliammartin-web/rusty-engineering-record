@@ -1,3 +1,12 @@
+## 2026-12-31T22:41:53.345Z UTC — fresh due selection now excludes jobs with saved action intents
+
+- The SQLite due-job candidate query now checks for any `action_intent` record whose `parent_id` matches the job. Such jobs are excluded from the fresh queued/deferred lane until a separate GET-only recovery selector proves the exact D1 intent/submission/outcome conditions.
+- Added a regression that saves an intent against a highest-priority queued job and verifies that it is not returned by `listDueJobs`; normal fresh jobs remain ordered as before.
+- This is a fail-closed safety improvement, not full due-job parity: stale accepted/uncertain actions are not yet selected for readback recovery. No public POST or resend is authorised by this selector.
+- **Validation:** exact-head CI pending. Offline only; no live D1, AI, Moltbook or deployment.
+
+---
+
 ## 2026-12-31T22:41:27.878Z UTC — due-job selector safety review found saved-intent replay risk
 
 - **Finding:** the first SQLite due-job selector admitted queued/deferred jobs based only on state and due time. It did not check whether an `action_intent` already existed for the job. The D1 selector classifies any job with a saved intent as recovery work, not fresh work. If the SQLite selector were wired directly into an executor, this gap could let a previously prepared action enter the fresh lane.
