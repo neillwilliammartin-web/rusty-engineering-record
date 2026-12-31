@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import worker, { RustyActivityControl } from '../../src/activity-control/index.js';
 import { RustyActivityControlStateMachine } from '../../src/activity-control/state-machine.js';
+import { calculateDailyWorkflowStepEnvelope, canStartPublicAction, DAILY_WORKFLOW_STEP_LIMITS } from '../../src/activity-control/daily-workflow-budget.js';
 
 function createStorage() {
   const db = new DatabaseSync(':memory:');
@@ -349,3 +350,43 @@ test('read-only day status exposes seeded and committed totals but never action 
   assert.equal(status.postsSeeded, 2);
   assert.equal(JSON.stringify(status).includes('do not expose this public draft body'), false);
 });
+
+
+test('two-shard daily Workflow worst-case stays inside Free limits with the 25% reserve', () => {
+  const plan = calculateDailyWorkflowStepEnvelope();
+  assert.equal(plan.totalSteps, 1_974);
+  assert.equal(plan.dailyWorkingLimit, 2_250);
+  assert.equal(plan.dailyHeadroom, 276);
+  assert.deepEqual(plan.shards.map((shard) => shard.totalSteps), [987, 987]);
+  assert.deepEqual(plan.shards.map((shard) => shard.headroom), [37, 37]);
+  assert.equal(plan.withinAllLimits, true);
+  assert.equal(DAILY_WORKFLOW_STEP_LIMITS.freeDailySteps - plan.dailyWorkingLimit, 750);
+});
+
+test('two-shard Workflow planner rejects a heartbeat above the hard 40-step ceiling', () => {
+  const counts = Array(48).fill(39);
+  counts[17] = 41;
+  assert.throws(() => calculateDailyWorkflowStepEnvelope({ heartbeatSteps: counts }),
+    /heartbeat-step-cap-exceeded/u);
+});
+
+test('two-shard Workflow planner rejects a shard or daily envelope above its hard limit', () => {
+  const counts = Array(48).fill(40);
+  assert.equal(calculateDailyWorkflowStepEnvelope({ heartbeatSteps: counts }).withinAllLimits, true);
+  assert.equal(calculateDailyWorkflowStepEnvelope({
+    heartbeatSteps: counts,
+    overheadStepsPerShard: 50,
+  }).withinAllLimits, false);
+  assert.equal(calculateDailyWorkflowStepEnvelope({
+    heartbeatSteps: counts,
+    instanceLimit: 986,
+  }).withinInstanceLimits, false);
+});
+
+test('public action cannot start without four durable completion steps reserved', () => {
+  assert.equal(canStartPublicAction({ stepsRemaining: 4 }), true);
+  assert.equal(canStartPublicAction({ stepsRemaining: 3 }), false);
+  assert.equal(canStartPublicAction({ stepsRemaining: 0 }), false);
+  assert.throws(() => canStartPublicAction({ stepsRemaining: -1 }), /invalid-steps-remaining/u);
+});
+
