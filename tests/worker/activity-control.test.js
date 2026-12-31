@@ -1734,6 +1734,12 @@ test('SQLite due-job selector returns only fresh due work in D1 priority order',
     makeJob('completed-job', { state: 'completed', priority: 0 })
   ];
   for (const job of jobs) rpc.saveJob(job);
+  const intentJob = makeJob('intent-pending', { priority: 0 });
+  rpc.saveJob(intentJob);
+  rpc.savePublicActionIntent({
+    id: 'intent-pending', idempotencyKey: intentJob.idempotencyKey,
+    kind: 'ordinary-comment', workProfile: 'a'
+  }, intentJob.id, 1);
   const selected = rpc.listDueJobs(at, 10);
   assert.deepEqual(selected.map(job => job.id), [
     'due-high-priority', 'boundary-comment', 'due-lower-priority'
