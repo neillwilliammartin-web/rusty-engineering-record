@@ -1,3 +1,12 @@
+## 2026-12-31T22:50:17.112Z UTC — GitHub Source CI rerun and audit-write state conflict
+
+- GitHub listed Source CI run `53051062524` as completed/cancelled, but the job re-run endpoint returned HTTP 403 saying its containing run is already running. The run listing and rerun endpoint disagree; no test result can be inferred.
+- The first attempt to record this in the decision log received HTTP 409 because the file changed since its SHA was read. Re-fetched the latest file and am recording the event against the refreshed SHA; no overwrite or force update was used.
+- **Decision:** do not repeatedly request reruns. Keep exact-head Source CI acceptance pending until GitHub exposes a consistent state.
+- No source change, deployment, public activity or AI inference.
+
+---
+
 ## 2026-12-31T22:50:10.353Z UTC — corrected Source CI rerun cancelled during dependency installation
 
 - Retried the current Source CI job for code commit `9465be5b3ed31dc15acfc770081e7bb6bf69ba8d`. The retry checked out the exact commit, passed targeted research/editorial regressions, and completed `npm ci` successfully (80 packages installed).
