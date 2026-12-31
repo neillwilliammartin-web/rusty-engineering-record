@@ -1,3 +1,11 @@
+## 2026-12-31T20:46:45Z UTC — supply the source-reader port in the base D1 runtime test path
+
+- The latest CPU profile reached the new unit tests and found two existing D1-runtime integration tests now hold ordinary comments because their base createD1HeartbeatRuntime fixture does not provide the newly required discussionSourceReader port. The production runtime factory attaches the protected research-thread reader; the standalone D1 test runtime has no equivalent.
+- Decision: make createD1HeartbeatRuntime expose a source reader when one is provided through researchSources, or fall back to a platform adapter that explicitly implements getFullPost. Add getFullPost to the shared fake platform. The production runtime factory must continue overriding this fallback with researchThreadReadSources so all live reads stay in the protected three-per-heartbeat lane.
+- Keep fail-closed behavior when neither reader exists. Re-run all tests and the 48-slot replay. No production or live activity/resources changed.
+
+---
+
 ## 2026-12-31T20:45:34Z UTC — correct the source-ID mismatch test fixture
 
 - The first CPU profile after adding source preflight found a test-fixture error in the mismatch case: the test referenced a removed local response variable, so its fake GET threw and correctly exercised the transient-unavailable/deferred path rather than the mismatch/held path.
