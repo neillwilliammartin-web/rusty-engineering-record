@@ -298,3 +298,22 @@ Before adding a class or binding:
 ### Decision
 
 A separate Free Durable Object control plane is the leading alternative to an unbounded D1 stale-gap reserve, but it is **not yet implemented or approved for production**. The account-wide DO quota also needs a hard local ceiling and reserve; historical usage does not guarantee future availability. Keep PR #1675 open/draft and unmerged. Do not allocate the D1 activity pool, reuse the old Rusty namespace, create a new namespace, change bindings, or deploy until the full design and tests are proven.
+
+
+## 2026-12-31T13:54:48.307Z UTC — source trace shows why a binding-only Durable Object change is insufficient
+
+Re-read `src/worker/runtime-factory.js`, `src/persistence/d1-heartbeat-runtime.js`, `src/application/community-action-executor.js`, and `src/application/community-action-planner.js` at the current candidate head.
+
+- `createRustyWorkerRuntime` rejects startup unless `env.DB.prepare` exists. It builds all the bounded Moltbook clients, public action clients, notification synchronizer and the research/runtime composition in one D1-backed factory.
+- `createD1HeartbeatRuntime` constructs the D1 heartbeat repository, research repository and community-action budget repository. Public-action jobs, intents, outcomes, reservations, shared comment/reply counters, profile pacing and recovery all use that repository.
+- The Workers AI writing service is created with `repository: runtime.repository`; AI usage reservation and settlement therefore also depend on D1.
+- Notification reply discovery and drafting use the D1-backed runtime repository. Community thread selection and reservation use the D1 community budget repository.
+- Public-action execution itself requires saved intent, job and outcome methods, community reservations, lease/profile state and readback recovery. Simply adding a Durable Object binding while leaving these paths on D1 would not make stale-snapshot public work independent.
+
+### Required architecture correction
+
+A real stale-D1 activity path needs a D1-independent activity runtime/control plane, not just a new binding or a prepared-action queue. The new Rusty SQLite Durable Object must become the shared source of truth for both profiles' public-action state and caps, exact-once claims/leases/receipts, community reservations, notification/action queues, and AI usage reservations. The Worker can still use the existing Moltbook clients and Gemma 4 26B, but its public-path runtime must not require `env.DB` or call the D1 repository when D1 admission is stale.
+
+Normal and stale paths must converge on the same DO-backed claim and counters before any public POST, so concurrent heartbeats cannot double-publish. D1 should be a downstream reporting/research mirror when its snapshot is fresh; stale D1 must not block the independently funded public path. If the DO or its local Free allowance is unavailable, hold without sending.
+
+This is a substantial source/runtime change. No code, class, binding, namespace, production resource or public action was changed by this source trace. PR #1675 remains draft and unmerged.
