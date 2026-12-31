@@ -1,3 +1,13 @@
+## 2026-12-31T23:45:00Z UTC — exact-head offline validation after test-order correction
+
+- Re-fetched PR #1675; exact head 88472398cad5b92a32c924899bf083f3f8b595ec. The only source/test change since the preceding fully validated head was a Challenge Check test correction: concurrent independent Gemma/GLM calls are asserted by model membership and per-call token cap, not by nondeterministic completion order. No production source behavior changed in this correction.
+- Exact-head Rusty Source CI passed. Steps verified: targeted research/editorial regressions; locked dependency install; release YAML and approval-validator checks; full offline test suite; exact-commit offline acceptance proof; production build dry-run; byte-for-byte reproducible build; deployable-asset/archive hashing; exact prebuilt upload dry-run; proof/artifact attachment; isolated Worker, D1/KV runtime and RustyActivityControl host dry-runs.
+- Exact-head fast PR feedback/actionlint and offline CPU profile also passed. First-pass writing and offline verification regression checks passed. Workflow runs: First-pass writing regression 53053864273 completed/success; Offline verification regression checks 53053864309 completed/success; Rusty candidate offline CPU profile 53053864267 completed/success; Rusty source CI 53053864257 completed/success; Rusty fast PR feedback 53053864296 completed/success.
+- The test-order fix was offline-only. No live D1, production Worker, AI provider, Durable Object namespace/binding, deployment or Moltbook public action was used.
+- PR remains draft/open/unmerged. These passes do not implement the D1-independent public activity runtime; the DO public-action reservation ledger/submission lifecycle, notification/discovery integration, D1-free runtime and account-wide Free-plan headroom proof remain blockers.
+
+---
+
 ## 2026-12-31T23:42:00Z UTC — regression assertion corrected
 
 - Updated `tests/worker/runtime-factory.test.js` so the concurrent Challenge Check regression asserts the unordered pair {Gemma 4 26B, GLM 4.7 Flash}, rather than assuming which provider enters the fake binding first. Both calls must still use the 512-token ceiling; the test still checks exactly two calls and measured usage of 14 Neurons.
