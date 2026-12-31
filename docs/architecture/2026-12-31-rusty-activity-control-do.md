@@ -245,3 +245,14 @@ Important design constraints:
 - Workflow pricing: https://developers.cloudflare.com/workflows/reference/pricing/ — Free daily step, shared request, CPU and storage allowances.
 - Workflow metrics: https://developers.cloudflare.com/workflows/observability/metrics-analytics/ — `workflowsAdaptiveGroups` exposes step count and invocation metrics; exact account-wide daily usage still needs a permitted query path and freshness assessment.
 
+
+### Measured Workflow step usage (read-only account evidence, 31 December 14:38 UTC)
+
+The Cloudflare Workers API was used to list every Workflow definition and the active `rusty-research-workflow` instances created on 31 December up to 14:38 UTC. The account returned two definitions: the live `rusty-research-workflow`, and a deleted retired diagnostics Workflow with no instances. No other active Workflow definition was listed.
+
+Fifteen `rusty-research-workflow` instances were returned. A separate read-only `simple=true` instance detail request returned an exact `step_count` for each. Combined usage was **387 steps** across those 15 instances; eight were complete and seven errored; individual counts ranged from 4 to 39. The ten instances created through 04:45 UTC consumed 343 steps (average 34.3); five later instances consumed 44 steps. No further instance appeared in the list through 14:38 UTC.
+
+This is stronger than inferring usage from GraphQL event rows and corrects the old assumption that 49 steps were the measured per-heartbeat count: 49 was the conservative failure reservation, while the exact observed per-instance maximum in this sample was 39. It is still only a partial-day observation, not a full-day maximum or a guarantee about future usage.
+
+**Implication for the daily Workflow alternative:** a naive port of the existing ~34-step full heartbeat into one daily instance would be about 1,646 steps for 48 slots, above the Free per-instance limit of 1,024. The coordinator must be deliberately leaner than the current per-heartbeat workflow, while keeping each public POST and its readback on separate replay-safe durable boundaries. The earlier 268-step figure remains only a lower-bound sketch, not a complete envelope. The account-wide 2,250-step working ceiling is not yet proven for the full lane.
+
