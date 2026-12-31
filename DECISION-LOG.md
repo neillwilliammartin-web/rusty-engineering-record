@@ -1,3 +1,13 @@
+## 2026-12-31T22:35:35.593Z UTC — SQLite research-history API added for notification writing context
+
+- Added `getResearchRecord`, `saveResearchRecord` and bounded `listResearchRecords` to the offline SQLite state machine and exposed them through the isolated DO wrapper.
+- Records retain ID, kind, lane, optional subject, creation time and payload; updates preserve the record identity. Listing filters by exact kind and is newest-first, with a 100-record maximum. Sensitive-field and malformed-record checks fail closed.
+- Added wrapper-level tests for save/read, update, kind filtering, ordering, missing record, maximum limit and sensitive-field rejection.
+- This supplies the optional recent creative-use history expected by the notification synchronizer; it does not connect the synchronizer or provide any live writing/AI permission.
+- **Validation:** no exact-head Actions result is visible yet. Tests remain unaccepted until CI executes them. No D1, AI inference, Moltbook or production changes.
+
+---
+
 ## 2026-12-31T22:35:14.965Z UTC — port bounded research-history records for notification writing context
 
 - **Source review:** the notification synchronizer optionally calls `listResearchRecords({ kind: 'creative-use', limit: 40 })` to build recent writing-style context. If unavailable it falls back to an empty style history; it does not authorise public activity or infer verification. The D1 repository separately exposes `getResearchRecord(id)` and `saveResearchRecord(record)` against the research-record store.
