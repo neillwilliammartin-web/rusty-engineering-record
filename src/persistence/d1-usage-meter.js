@@ -103,7 +103,8 @@ export function createD1UsageMeter({ maxRowsRead = null, maxRowsWritten = null }
     return Object.freeze({
       queryCosts: Object.freeze(entries.slice(0, 32).map(entry => Object.freeze(entry))),
       queryCostCount: entries.length,
-      queryCostSummaryIncomplete: queryCostSummaryIncomplete || entries.length > 32
+      queryCostSummaryIncomplete: queryCostSummaryIncomplete || entries.length > 32 ||
+        entries.some(entry => entry.unknownMetadataCount > 0 || entry.overBoundCount > 0)
     });
   }
 
@@ -517,7 +518,9 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
       try {
         const results = await db.batch(raw);
         if (!Array.isArray(results)) {
-          meter.recordUnknown(Math.max(1, statements.length));
+          for (const statement of statements) {
+            meter.recordUnknown(1, statementCosts.get(statement) ?? null);
+          }
           return results;
         }
         let policyError = null;
@@ -537,7 +540,11 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
         if (policyError) throw policyError;
         return results;
       } catch (error) {
-        if (!isMeterPolicyError(error)) meter.recordUnknown(Math.max(1, statements.length));
+        if (!isMeterPolicyError(error)) {
+          for (const statement of statements) {
+            meter.recordUnknown(1, statementCosts.get(statement) ?? null);
+          }
+        }
         throw error;
       }
     },
