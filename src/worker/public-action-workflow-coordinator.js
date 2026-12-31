@@ -484,6 +484,7 @@ export async function runPublicActionPreparationStep({
   profileCheckSummary = null,
   workflowHeartbeatState = null,
   commentOnlyContinuation = false,
+  profileCheckOnly = false,
   runtimeFactory = createRustyWorkerRuntime,
   heartbeatRunner = runHeartbeat
 } = {}) {
@@ -496,7 +497,8 @@ export async function runPublicActionPreparationStep({
       !['notification-page', 'notification-reply', 'public-write'].includes(current.phase)) {
     throw new TypeError('public-action submission must follow completed notification work');
   }
-  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat || current.publicWrites >= 3) {
+  if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat ||
+      (!profileCheckOnly && current.publicWrites >= 3)) {
     return Object.freeze({ status: 'step-or-public-write-ceiling', envelope: current, heartbeatState: null,
       pendingHeartbeatCompletion: null, job: null, receipt: null });
   }
@@ -655,6 +657,27 @@ export async function runPublicActionPreparationStep({
         lastPublicWriteAt: heartbeatState?.lastPublicWriteAt ?? current.lastPublicWriteAt,
         pendingHeartbeatCompletion: null,
         heartbeatState,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
+    if (profileCheckOnly) {
+      const idleProfileCheckSummary = await checkIdleNaturalSlotProfile(
+        runtime, current, now, profileCheckSummary
+      );
+      return {
+        status: 'no-due-public-action',
+        job: null,
+        actionId: null,
+        receipt: null,
+        resolution: null,
+        transportOutcome: null,
+        publicReadback: null,
+        publicWrites: 0,
+        readbackOnlyRecovery: false,
+        lastPublicWriteAt: current.lastPublicWriteAt,
+        pendingHeartbeatCompletion: null,
+        heartbeatState,
+        profileCheckSummary: idleProfileCheckSummary,
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
