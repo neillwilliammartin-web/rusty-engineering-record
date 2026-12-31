@@ -1,3 +1,10 @@
+## 2026-12-31T22:19:10.000Z UTC — begin D1-independent notification checkpoint port
+
+- Re-read the Durable Object architecture, D1 heartbeat repository and notification synchronizer. The current SQLite control plane has no notification checkpoint table or methods; the stale-D1 branch therefore cannot preserve inbox page, page-bound post scan, per-post comment-page retry or pending-notification position.
+- Decision: add a bounded notification-state table and offline SQLite methods for page cursor compare-and-set, page-bound scan cursor/inventory validation, per-post comment-page state, and stable bounded pending-notification storage/retrieval. Keep notification state separate from public-action and AI ledgers. Same-page inventory changes must be prefix-compatible; conflicting inventory holds rather than resetting. Cursor writes must be atomic and idempotent.
+- This is a state-storage port only, not proof of a complete stale-D1 notification execution path. Do not connect it to live Workflow or create/bind a production Durable Object. Preserve existing D1 behavior and rendered public-action verification.
+- No live Moltbook read/POST, AI inference, production Worker/resource, D1/DO/KV binding or deployment changed.
+
 ## 2026-12-31T22:17:04.000Z UTC — assert daily recovery passes the recovery-only readback flag
 
 - Strengthened the daily namespace-routing regression to capture the exact public readback call and assert it receives the started action ID and `{ recovery: true }`. It also asserts exactly one GET readback, zero submit calls, verified terminal result, zero quarantine and no remaining started action.
