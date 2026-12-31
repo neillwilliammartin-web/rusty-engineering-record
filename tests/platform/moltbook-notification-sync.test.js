@@ -220,8 +220,8 @@ test('page-bound scan cursor survives inbox page shrink and resets only when the
   });
   assert.deepEqual(narrowed.posts, [],
     'a smaller view of the same page must not restart at already-scanned posts');
-  assert.deepEqual(narrowed.currentPagePendingPostIds, ['page-post-9', 'page-post-10'],
-    'posts omitted by the smaller GET remain pending in the stable page inventory');
+  assert.deepEqual(narrowed.currentPagePendingPostIds, [],
+    'posts outside the smaller GET page do not hold that page open; the next API page will revisit them');
 
   const nextApiPage = planNotificationPostQueueWorkUnit({
     now: '2026-12-22T00:15:00.000Z',
