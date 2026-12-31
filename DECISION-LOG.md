@@ -1,3 +1,13 @@
+## 2027-01-01T00:54:00Z UTC — remove duplicate heartbeat report formatting
+
+- Re-read Stage 19 reporting contract, on-demand reporting procedure, report builder/formatter, save-progress path and focused unit test at exact PR head 837e7e27a0e6e9c9bb85aa3877c2b287d3587b77.
+- Offline CPU profile (46 isolated profiles; no production credentials or heartbeat replay) identifies `formatHeartbeatReport` as the largest sampled application function in the D1 heartbeat-runtime test area: 158.9 ms active sampled CPU in that area and 173.9 ms total self time across test areas. This is Node CPU sampling, not Cloudflare Worker CPU and not a production overrun diagnosis.
+- Confirmed a deterministic duplicate: `buildHeartbeatReport` formats the report into `report.plainEnglish`; `saveHeartbeatProgress` then formats the same unchanged in-memory report again after saving it. Stage 19/on-demand docs treat the saved `plainEnglish` as the report's summary source.
+- Decision: return the already-generated `report.plainEnglish` from `saveHeartbeatProgress`, and assert returned text equals the saved report summary. This removes one full formatting pass without changing report content, storage shape, or any production action. Keep other formatter paths unchanged until separately measured.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, production resource, deployment, or synthetic heartbeat.
+
+---
+
 ## 2026-12-31T23:47:41Z UTC — pre-fix audit: preserve earlier visibility evidence
 
 - Re-read the current post-claim release predicate and its regression matrix at exact PR head 85e0ba911133b8facb22dc3d8c6ccb6081dd002e (source 0c537bea7ce21b8da4318b537bc822a061dab792, tests 7b2df868ac9c32c8ba5b61d7ed33a2111c1b0eb7).
