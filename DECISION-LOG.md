@@ -2972,3 +2972,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The exact page-level reason for the held cursor is not yet captured in the failing assertion. Do not guess at the production cause or weaken cursor safety.
 - Decision: make a test-only diagnostic improvement to include each slot's notification sync summary (page completion, selected/remaining post counts, post-scan blockers and cursor commit fields) in the failing assertion. Use the next offline replay to identify the exact hold reason before changing runtime code. Preserve notification acknowledgement, page and post cursors, 50/day cap, 3-per-heartbeat limit, 21-second gap, AI budgets and rendered-verification requirements.
 - No production Worker, Workflow, D1, KV, Durable Object, Cron, live AI request, public Moltbook action, binding, secret or budget was touched.
+
+## 2026-12-31T19:29:00Z UTC — notification page hold diagnostics added (post-change)
+
+- Updated only the failure diagnostics in `tests/worker/workflow-48-slot-full-workload.test.js`, commit `dbc36a6fbe5484a0c75ea182fdc6bf158cedba54`.
+- The failing replay now reports, per natural slot, page post counts, remaining-page state, scan blockers/incompleteness, deferred-for-budget state, cursor persistence/advance state and pending-work reasons. This is diagnostic output only; no runtime or test acceptance condition was changed.
+- The previous 10/15 notification result remains a failure. Exact-head replay must expose the first precise page hold reason before any runtime patch is attempted.
+- No production or live service, public Moltbook activity, AI request, D1/KV/DO, Cron, binding, budget or secret was touched.
