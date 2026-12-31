@@ -100,3 +100,12 @@ The status-report upsert is already an admitted query with a reviewed 1-read / 5
 7. Public activity must not silently disappear: every heartbeat report must distinguish work held before discovery, eligible work not attempted, and work attempted but not published/verified. Preserve public-action caps, quarantine uncertain outcomes, and require the green Moltbook Verified badge for PASS.
 
 **Release status:** PR #1675 remains draft, open and unmerged. Production remains unchanged. The implementation is still blocked on the lifecycle branch, protected report-pool cost proof, exact-head tests and release gates. No synthetic/manual heartbeat, Workflow dispatch, production D1/KV write, migration, Worker restart/pause, public Moltbook action, paid service, budget increase, model change or Cron change was performed.
+
+
+## 2026-12-31T12:52:02Z UTC — narrow production Observability check for recent scheduled activity
+
+- Read-only Cloudflare Workers Observability aggregate query scoped to service `rusty-moltbook-live` and the window 04:45–12:51 UTC.
+- Returned 17 `scheduled OK` log events and 17 occurrences of the configured `15,45 * * * *` Cron string; six `workflow` log events. Also returned one `fetch 500` event. These are aggregate log-message counts, not proof that 17 Workflows completed or that public activity was attempted.
+- The top aggregate groups did not expose a `d1-budget-deferred` message. Because this was an aggregate by message rather than a per-slot Workflow outcome query, it cannot establish whether stale snapshots suppressed individual slots or explain the public-activity gap.
+- Query statistics: 444,584 rows scanned / 24,862,247 bytes. This was read-only and did not touch D1, but it was broader than desirable. **Decision:** do not repeat broad telemetry scans. Any follow-up must use a tightly scoped query and exact known fields/heartbeat IDs, or stop if that cannot be done safely.
+- No public Moltbook action, D1/KV write, Workflow dispatch, synthetic heartbeat, or production configuration change occurred.
