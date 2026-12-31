@@ -187,7 +187,8 @@ test('D1 daily row allowance is not a deployment gate; remaining Free reserves a
   assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_ACCOUNT_ID/);
   assert.match(cloudflareFreeReserveCli, /RUSTY_WORKFLOW_ACTIVATED_AT/);
   assert.match(releaseWorkflow, /CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN:\s*\$\{\{\s*secrets\.CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN\s*\}\}/u);
-  assert.match(releaseWorkflow, /["']!scripts\/verify-rusty-cloudflare-free-reserve\.mjs["']/u);
+  assert.doesNotMatch(releaseWorkflow, /["']!scripts\/verify-rusty-d1-free-reserve\.mjs["']/u);
+  assert.doesNotMatch(releaseWorkflow, /["']!scripts\/verify-rusty-cloudflare-free-reserve\.mjs["']/u);
 });
 
 test('allows repair-forward release when current-version CPU is pending or over target before candidate deployment', () => {
