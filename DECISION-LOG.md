@@ -2709,3 +2709,9 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Exact Source CI on head `087637f22c3703b6dad52e09bbdfa99aa565937e` ran 2,913 tests: 2,912 passed, one failed. The failing persistence regression `tests/persistence/d1-heartbeat-repository.test.js:1912` still expected the old AI invocation ceiling 179 after the reviewed workload was raised to 189.
 - The new workload correctly adds five ordinary comment first drafts and five bounded repairs to cover all 50 comment/reply first drafts and repairs. The durable invocation ceiling is now 189; update the stale assertion only. Do not reduce the workload or ceiling.
 - Fast feedback, CPU profile and first-pass writing were still running at the time of this audit. No production changes or AI requests occurred.
+
+## 2026-12-31T14:48:37.252Z UTC — AI invocation regression corrected
+
+- Updated the durable D1 invocation-counter regression from 179 allowed calls/21 denied to 189 allowed/11 denied, and updated the persisted counter/reservation-row assertions to 189. This matches the complete `AI_DAILY_WORKLOAD` sum and `AI_DAILY_INVOCATION_LIMIT`.
+- No runtime policy was reduced: 50 comment/reply first drafts, 50 bounded repairs, five post first drafts plus repairs, and protected verification/research/critique lanes remain budgeted. The source suite must rerun on the exact corrected head.
+- No live AI request, D1 write, Worker, Workflow instance, DO, deployment, public action, Cron, secret, model or budget changed.
