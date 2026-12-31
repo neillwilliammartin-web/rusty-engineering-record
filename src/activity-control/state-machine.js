@@ -386,7 +386,7 @@ export class RustyActivityControlStateMachine {
         outcomeRef: safeOutcomeRef
       };
       this.sql.exec(
-        'UPDATE rusty_activity_actions SET status=?, outcome_ref=?, verified_badge=?, readback_json=? WHERE action_id=? AND status=\\'started\\' AND claim_token=?',
+        "UPDATE rusty_activity_actions SET status=?, outcome_ref=?, verified_badge=?, readback_json=? WHERE action_id=? AND status='started' AND claim_token=?",
         status, safeOutcomeRef, proof?.verifiedBadge === true ? 1 : 0,
         JSON.stringify(proofSummary), actionId, claimToken
       );
