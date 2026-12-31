@@ -2785,13 +2785,41 @@ test('runCloudflareFreeReserveCheck verifies every retained historical error and
     accountId: 'test-account',
     fetchImpl: mismatchedDetailsFetch,
     now
-  }), /does not match an exact approved historical incident/u);
+  }), /unexplained errored Workflow instance/u);
 
+  const unknownErroredInstanceId = 'rusty-online-20261226081500000';
   const additionalErrorFetch = async (url, options) => {
+    if (String(url).endsWith('/instances/' + unknownErroredInstanceId)) {
+      return new Response(JSON.stringify({
+        result: {
+          params: {
+            heartbeatId: unknownErroredInstanceId,
+            scheduledAt: '2026-12-26T08:15:00.000Z',
+            workProfile: 'a'
+          },
+          trigger: { source: 'binding' },
+          versionId: 'unknown-worker-version',
+          start: '2026-12-26T08:15:48.000Z',
+          end: '2026-12-26T08:16:10.000Z',
+          status: 'errored',
+          success: false,
+          step_count: 7,
+          error: { name: 'TypeError', message: 'token=should-not-leak' },
+          steps: [{
+            name: 'heartbeat:7:failed-step',
+            success: false,
+            attempts: [{
+              success: false,
+              error: { name: 'TypeError', message: 'Bearer private-value' }
+            }]
+          }]
+        }
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
     const response = await fetchImpl(url, options);
     if (String(url).includes('status=errored')) {
       const body = await response.json();
-      body.result.push({ id: 'rusty-online-20261226081500000', status: 'errored' });
+      body.result.push({ id: unknownErroredInstanceId, status: 'errored' });
       body.result_info.count += 1;
       body.result_info.total_count += 1;
       return new Response(JSON.stringify(body), {
@@ -2809,12 +2837,26 @@ test('runCloudflareFreeReserveCheck verifies every retained historical error and
     }
     return response;
   };
-  await assert.rejects(() => runCloudflareFreeReserveCheck({
-    token: 'test-token',
-    accountId: 'test-account',
-    fetchImpl: additionalErrorFetch,
-    now
-  }), /unexplained errored Workflow instance/u);
+  const diagnosticLines = [];
+  const originalConsoleError = console.error;
+  console.error = (...args) => diagnosticLines.push(args.join(' '));
+  try {
+    await assert.rejects(() => runCloudflareFreeReserveCheck({
+      token: 'test-token',
+      accountId: 'test-account',
+      fetchImpl: additionalErrorFetch,
+      now
+    }), new RegExp(unknownErroredInstanceId));
+  } finally {
+    console.error = originalConsoleError;
+  }
+  assert.ok(diagnosticLines.some(line =>
+    line.includes(unknownErroredInstanceId) &&
+    line.includes('heartbeat:7:failed-step') &&
+    line.includes('token=[REDACTED]') &&
+    !line.includes('should-not-leak') &&
+    !line.includes('private-value')
+  ));
 });
 
 test('fails closed while the Rusty Workflow has active or errored instances in inventory', () => {
