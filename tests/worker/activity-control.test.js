@@ -1619,6 +1619,43 @@ test('SQLite notification expiry batch atomically closes only the matching linke
 });
 
 
+test('SQLite research history is bounded, upsertable and filtered by kind', () => {
+  const { storage, control } = machine();
+  seed(control, []);
+  const rpc = new RustyActivityControl({ storage });
+  const first = {
+    id: 'creative-history-1', kind: 'creative-use', lane: 'moltbook',
+    subjectId: 'post-1', createdAt: '2026-12-31T13:00:00.000Z',
+    summary: 'A previous creative angle.'
+  };
+  const saved = rpc.saveResearchRecord(first);
+  assert.equal(saved.id, first.id);
+  assert.equal(saved.updatedAt !== undefined, true);
+  assert.deepEqual(rpc.getResearchRecord(first.id), saved);
+  const second = {
+    id: 'research-history-2', kind: 'research', lane: 'moltbook',
+    createdAt: '2026-12-31T14:00:00.000Z', summary: 'A research note.'
+  };
+  rpc.saveResearchRecord(second);
+  const updated = rpc.saveResearchRecord({
+    ...first, summary: 'A revised creative angle.'
+  });
+  assert.equal(updated.summary, 'A revised creative angle.');
+  assert.equal(rpc.listResearchRecords({ kind: 'creative-use', limit: 40 }).length, 1);
+  assert.equal(rpc.listResearchRecords({ kind: 'creative-use', limit: 40 })[0].summary,
+    'A revised creative angle.');
+  assert.deepEqual(rpc.listResearchRecords({ kind: 'research', limit: 10 }).map(item => item.id),
+    [second.id]);
+  assert.deepEqual(rpc.listResearchRecords({ limit: 10 }).map(item => item.id),
+    [first.id, second.id].sort((a, b) => b.localeCompare(a)));
+  assert.equal(rpc.getResearchRecord('missing-research-record'), null);
+  assert.throws(() => rpc.listResearchRecords({ kind: 'creative-use', limit: 101 }),
+    /invalid-research-record-list-limit/u);
+  assert.throws(() => rpc.saveResearchRecord({
+    ...first, id: 'unsafe-research-record', api_key: 'never-store'
+  }), /invalid-research-record/u);
+});
+
 test('SQLite notification draft pacing is monotonic and stale release cannot clear a newer reservation', () => {
   const { storage, control } = machine();
   const rpc = new RustyActivityControl({ storage });
