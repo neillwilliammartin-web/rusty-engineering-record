@@ -1,3 +1,13 @@
+## 2027-01-01T00:08:00Z UTC — community reservation methods are not yet a thread-action port
+
+- Re-read the current SQLite community reservation methods, manifest validator, claimAction transaction, seedDay contract, Durable Object wrapper, and community-action-executor call site at exact head 91b6ad561ba0867ee33c3b2f51ca7c514c03c27d.
+- Implemented in the offline state machine: community reservation records with idempotent reserve/reuse, pending/uncertain/settled/released transitions, a shared 50/day comment/thread count, and a separate three/day follow count. Focused tests cover idempotency, uncertainty, visible settlement, safe release, and caps.
+- Critical remaining gaps: validateManifest still rejects kind=thread; claimAction does not require/check/atomically consume a matching community reservation; seedDay imports no exact reservation rows and still refuses pending/uncertain community reservations; stale-run inspection does not report pending community reservations. The current D1 community-action-executor calls reserveCommunityAction without jobId, while the DO method stores caller-supplied optional job_id and the shared-budget handoff query joins reservations to actions through that field. Therefore current executor integration would leave owner null and cannot perform the required reservation-to-started-action handoff.
+- Decision: treat these methods as offline ledger primitives only, not a usable thread reservation port. Do not enable thread manifests or connect this to production until owner is derived from the exact persisted job idempotency-key prefix, reservation seed/import is verified, and claim plus reservation handoff and outcome settlement are atomic and tested. The broader D1-free public runtime remains absent.
+- No live D1, Worker, AI inference, Moltbook GET/POST, namespace, deployment or production resource used.
+
+---
+
 ## 2027-01-01T00:11:00Z UTC — add follow seed fail-closed regression coverage
 
 - Re-read the Activity-Control seed validator, SQLite additive `follow_seeded` migration, idempotent seed comparison, follow budget snapshot, D1 community budget snapshot, test seed helper and the architecture's exact reservation/seed accounting contract at PR head 606e9105fc0e102dd6c77a695edc80671cc651d8.
