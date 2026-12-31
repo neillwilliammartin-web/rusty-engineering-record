@@ -415,7 +415,9 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
   if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= 48) {
     return Object.freeze({ allowed: false, reason: 'natural-slot-invalid' });
   }
-  const checkedSnapshot = validateD1AccountUsageSnapshot(snapshot, { dayUtc: state.dayUtc, now, allowStaleFallback });
+  // Historical-rate fallback is diagnostic only. It cannot bound unknown
+  // account-wide usage in an Insights reporting gap, so it must never admit D1 work.
+  const checkedSnapshot = validateD1AccountUsageSnapshot(snapshot, { dayUtc: state.dayUtc, now });
   if (state.lastSnapshotTo && Date.parse(checkedSnapshot.queryWindow.to) < Date.parse(state.lastSnapshotTo)) {
     return Object.freeze({ allowed: false, reason: 'account-snapshot-regressed' });
   }
@@ -769,7 +771,7 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
     }
     const snapshot = validateD1AccountUsageSnapshot(
       parseJson(raw, 'latest account-wide D1 usage snapshot'),
-      { dayUtc: reservation.dayUtc, now, allowStaleFallback: true }
+      { dayUtc: reservation.dayUtc, now }
     );
     if (Date.parse(snapshot.queryWindow.to) < Date.parse(reservation.snapshotWindowTo) ||
         snapshot.accountWideRowsRead < reservation.snapshotAccountWideRowsRead ||
@@ -854,11 +856,9 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
         }
       }
       const snapshotPayload = parseJson(rows.snapshotRaw, 'D1 account usage snapshot');
-      const snapshot = validateD1AccountUsageSnapshot(snapshotPayload, {
-        dayUtc, now, allowStaleFallback: true
-      });
+      const snapshot = validateD1AccountUsageSnapshot(snapshotPayload, { dayUtc, now });
       const decision = calculateD1DailyReservation(currentState, snapshotPayload, {
-        slotIndex, now, allowStaleFallback: true
+        slotIndex, now
       });
       if (!decision.allowed) {
         throw new D1DailyGovernorError(decision.reason, 'Rusty is protecting the daily D1 working allowance.');
