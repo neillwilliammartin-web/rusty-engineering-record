@@ -2863,6 +2863,7 @@ test('independent critic reviews a high-value first draft and records its separa
   const premise = 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.';
   const result = await writer.draft({
     kind: 'post', purpose: 'scheduled-post', compactPrompt: 'scheduled-post',
+    reservationScopeId: 'r:heartbeat-15:post:critic-job-1:draft-0',
     maxInputChars: 4_000,
     writingBrief: { kind: 'post', instruction: premise, rules: ['Preserve the approved central premise.'] },
     subject: premise,
