@@ -1022,7 +1022,7 @@ export function createD1ResearchRepository(db, {
 } = {}) {
   assertDatabase(db);
   const localQueryCatalogue = createD1QueryCatalogue(
-    createD1ResearchQueryCatalogueEntries()
+    createD1ResearchQueryCatalogueEntries(), { requireCostBounds: true }
   );
   const batchAdmitted = async specifications => {
     const expectedIds = [
