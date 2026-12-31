@@ -3345,3 +3345,11 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - Added propagation of the exact not-sent readback-budget error from the individual-post GET path, plus a fake-client regression. Comment readback has its own inner-catch regression.
 - The 8-request recovery lane, 49-request plan, no-retry/no-resubmit behaviour and historical-error inventory are unchanged.
 - PR #1649 remains the single runtime-fix candidate for the five readback-recovery failures. Recheck all exact-head checks before merge; deployment still uses the controlled release workflow only.
+
+
+## 2026-12-31T04:49:00Z UTC — exact five historical readback failures recorded
+
+- The controlled release run 52903604236 stopped before upload/staging because five retained pre-fix Workflow errors were not yet in the exact historical allowlist. Full read-only Cloudflare detail records were available for all five and matched the same known readback-recovery budget error.
+- The five records are now registered by exact ID/version/schedule/profile/timing/error/step count, with fixture tests that reject any mismatch or missing ID.
+- Each remains errored and consumes 49 conservative steps; total historical reserve charge is 245. No error is suppressed or deleted.
+- PR #1650 will carry the exact-history registration and post-readback notSent propagation. It must pass exact-head CI before merge; the controlled release must then pass all live preflight and postactivation checks.

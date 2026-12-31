@@ -2233,3 +2233,8 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 ## 2026-12-31T04:46:30Z UTC — preserve not-sent budget signal for post readback
 
 The shared readback-recovery lane also serves uncertain scheduled posts. PR #1649 now preserves the exact local before-send budget rejection from the individual-post GET boundary, with a focused regression. This complements the comment-read fix; it does not change the 8-request lane or 49-request plan. Ordinary network errors remain unavailable evidence. The five retained Workflow failures remain unallowlisted. Exact-head CI and controlled release gates are still required.
+
+
+## 2026-12-31T04:49:00Z UTC — register five exact readback-recovery history records
+
+The controlled release verifier independently fetched and matched all five retained 30–31 December Workflow details. Their shared root cause is the pre-fix not-sent readback-budget signal being swallowed; PR #1649 merged the comment-path correction, with the post-path extension included in the current follow-up candidate. The five IDs are now recorded individually with exact version, schedule, profile, trigger, start/end, error and step count. The verifier remains fail-closed on any mismatch or new ID. Reserve accounting is unchanged at 49 steps per errored instance (245 total). No failed instance is marked successful or removed.
