@@ -40,6 +40,17 @@ export function createFakePlatform() {
       return { available: true, postId: id, contentLength: 64 };
     },
     async submit(action) {
+      if (action?.kind === 'ordinary-comment') {
+        const sourceRead = await this.readSourcePost(action.payload?.postId ?? action.sourceId);
+        if (sourceRead?.available !== true ||
+            String(sourceRead.postId ?? '') !== String(action.payload?.postId ?? action.sourceId) ||
+            !Number.isInteger(sourceRead.contentLength) || sourceRead.contentLength < 1) {
+          const error = new Error('exact source post could not be confirmed; comment not sent');
+          error.code = 'SOURCE_POST_NOT_CONFIRMED';
+          error.notSent = true;
+          throw error;
+        }
+      }
       writes.push(structuredClone(action));
       return {
         accepted: true,
