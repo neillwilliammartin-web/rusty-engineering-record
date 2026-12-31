@@ -2736,3 +2736,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Re-read the existing `workflow-envelope.js` and Cloudflare Workflows API documentation. The current workflow envelope permits 48 work steps per heartbeat; the two-shard offline calculator caps at 40, only one above the observed maximum of 39 across a partial sample. Binding access and buffered event handoff are documented, but full-workload step sufficiency is not proven.
 - Decision: retain the two-shard calculator as an offline budget guard only. It is not yet a production architecture or proof of 50/5 daily activity. Require an exact end-to-end workload simulation and proof that the 40-step cap does not silently hold required work before any live Workflow integration.
 - No production Worker, Workflow instance/event, Durable Object, D1/KV data, deployment, public action, Cron, secret, model or budget changed.
+
+## 2026-12-31T14:54:59.464Z UTC — refine Workflow shard count against existing 50-step envelope (pre-change)
+
+- Re-read `src/worker/workflow-envelope.js` and its tests. The existing per-heartbeat limit is 48 work steps plus up to two additional steps (50 total), and the full daily conservative ceiling is 2,352 steps including one telemetry summary per heartbeat.
+- The two-shard 40-step calculator is too restrictive to serve as a realistic target without proving a 20% reduction. A three-shard/8-hour layout can allow 44 total steps per heartbeat, 16 event waits and four shard overhead steps: 724 per instance and 2,172 per day, under the 1,024 per-instance and 2,250 daily working ceilings. This still requires reducing the existing 50-step maximum by six and is only a planning target.
+- Decision: update the pure offline calculator and tests to the three-shard 44-step model. Keep the doc explicit that the 44-step cap is not proven for the full 50/5 workload; do not change the live workflow envelope or claim production readiness.
+- No production Workflow instance/event, Worker, DO, D1/KV, Cron, secret, model, public action or budget changed.
