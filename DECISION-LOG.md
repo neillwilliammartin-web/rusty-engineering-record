@@ -1,3 +1,15 @@
+## 2027-01-01T01:18:00Z UTC — diagnose three exact-head Activity-Control fixture failures
+
+- Re-read the action result lifecycle, exact settled-tombstone seed contract, thread reservation claim/release and pacing policy, architecture notes, and the three failing fast-feedback traces at exact PR head 4919a4dd84ed23d1e1ab851b516afbfde92fdb39 (run 53058037646).
+- Findings:
+  1. The rendered-readback timestamp test seeds two manifests but later claims `future-after-result-proof`, which is not in that manifest batch. The resulting `action-not-prepared` is a fixture omission; add the third manifest.
+  2. The settled-tombstone replay test creates its owner job/intent before `seedDay`, but job persistence requires the activity day to be seeded. Seed only the settled tombstone records first, then create the owner job/intent and test exact-key reuse after seed.
+  3. The authoritative-not-visible recovery test claims a reserved thread slot at 14:30 with 49 prior shared actions. The paced allowance at that time is below 50, so `profile-comment-pacing` is correct. Move the whole recovery fixture to the final 23:45 opportunity, preserving the 50/day cap, three-start heartbeat limit, 21-second gap and GET-only proof requirements.
+- Decision: correct these three offline test fixtures only; do not weaken the action lifecycle, seed ownership, pacing, cap, transport-preservation or no-resend rules.
+- No live D1, Worker/Workflow, AI inference, namespace/binding, deployment or Moltbook activity.
+
+---
+
 ## 2026-12-31T23:51:58Z UTC — pre-fix audit: three offline Activity-Control regression failures
 
 - Re-read the exact current test file, state-machine behavior and CI log at PR head d3b55f893bb562f3d145fd8a4235a6acd0373861 (test blob 524bb63cd5a226b336a7eed2a6ed0cdfa5d9cb8d, source blob ec8a16652220638834ba56dd5ae49919625adee0). Fast feedback run 53057823479 failed with 3 tests; 3,024/3,027 passed. Source CI run 53058018784 was cancelled by a concurrent branch update before its full suite.
