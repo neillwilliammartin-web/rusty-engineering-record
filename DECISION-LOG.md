@@ -1,3 +1,11 @@
+## 2026-12-31T22:38:55.820Z UTC — remove duplicate SQLite notification pacing method definitions
+
+- **Finding:** exact-head review found three definitions each of `getNotificationDraftPacing`, `setNotificationDraftPacing` and `releaseNotificationDraftPacing` in the same state-machine class. JavaScript silently uses only the last definition, so earlier variants were dead code and made the actual contract difficult to audit.
+- **Decision:** retain one canonical implementation only, using strict timestamp validation, monotonic reservation, readback confirmation and compare-and-delete release. Add/retain one wrapper-level regression against that implementation before progressing to due-job selection.
+- **Safety:** offline-only code cleanup; no live activity, external requests or production changes.
+
+---
+
 ## 2026-12-31T22:48:04.000Z UTC — consolidate duplicate notification pacing delegates
 
 - Removed the repeated second and third declarations of the notification draft pacing RPC delegates from `src/activity-control/index.js`. Re-read the exact current wrapper and confirmed exactly one `getNotificationDraftPacing`, one `setNotificationDraftPacing`, and one `releaseNotificationDraftPacing` delegate remains.
