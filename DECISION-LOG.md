@@ -1,3 +1,12 @@
+## 2027-01-01T00:23:00Z UTC — find remaining ownerless reservation fixture
+
+- Re-read every `reserveCommunityAction` call site in the focused Activity-Control test file after the owner-chain fixture update.
+- Found one additional shared-cap regression still creates a thread reservation without a saved owner job or intent. The first lifecycle and cap tests had been repaired, but this separate pending-reservation-versus-comment-claim test would still fail the new required-owner check.
+- Decision: convert that fixture to the same saved-job/saved-intent owner helper, preserving the pending reservation's 49-to-50 shared-cap assertion and release-to-49 behaviour. No source behaviour change.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2027-01-01T00:25:00Z UTC — align SQLite repository aliases with executor contract
 
 - Re-read the D1 repository's `saveIntent(intent)` and `recordOutcome(outcome)` contracts, community executor call sites, SQLite intent/outcome storage methods, wrapper exports and architecture release gates at exact PR head 1bd9df9392b8e7f8143cfa4c87fd7fcde7e5918d.
