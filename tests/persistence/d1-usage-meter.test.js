@@ -879,3 +879,24 @@ test('D1 query-cost history is visibly incomplete when it exceeds the bounded su
   assert.equal(summary.queryCosts.length, 32);
   assert.equal(summary.queryCostSummaryIncomplete, true);
 });
+
+
+test('D1 per-query history marks missing metadata and bound violations incomplete', () => {
+  const meter = createD1UsageMeter({ maxRowsRead: 20, maxRowsWritten: 5 });
+  meter.setContext({ phase: 'public-write', workUnitKind: 'public-action' });
+  const cost = {
+    queryId: 'community-reservation-insert',
+    rowsRead: 5,
+    rowsWritten: 2,
+    basis: 'bounded-test-query'
+  };
+  meter.reserveCost(cost);
+  assert.throws(() => meter.recordResult(providerResult(6, 2), cost), error =>
+    error.code === 'd1-query-cost-bound-exceeded'
+  );
+  const summary = meter.snapshot({ includeQueryCosts: true });
+  assert.equal(summary.queryCostSummaryIncomplete, true);
+  assert.equal(summary.queryCosts[0].overBoundCount, 1);
+  assert.equal(summary.queryCosts[0].maxActualRowsRead, 6);
+  assert.equal(summary.queryCosts[0].maxBoundRowsRead, 5);
+});
