@@ -1,3 +1,9 @@
+## 2026-12-31T22:47:10.000Z UTC — remove duplicate notification pacing RPC declarations
+
+- Review of the latest isolated DO wrapper found three repeated copies of `getNotificationDraftPacing`, `setNotificationDraftPacing`, and `releaseNotificationDraftPacing`. Later class methods override earlier ones in JavaScript, but duplicate declarations obscure the actual RPC surface and create avoidable maintenance risk.
+- Decision: retain one canonical delegate for each pacing method, alongside the newly added research-history delegates. No behaviour change intended.
+- Source-only cleanup. No live Moltbook read/POST, AI inference, production Worker/resource, D1/DO/KV binding or deployment changed.
+
 ## 2026-12-31T22:35:35.593Z UTC — SQLite research-history API added for notification writing context
 
 - Added `getResearchRecord`, `saveResearchRecord` and bounded `listResearchRecords` to the offline SQLite state machine and exposed them through the isolated DO wrapper.
