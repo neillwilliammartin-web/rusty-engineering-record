@@ -1,3 +1,12 @@
+## 2026-12-31T22:50:31.748Z UTC — diagnose repeated Source CI cancellation as PR concurrency interference
+
+- Re-read `.github/workflows/rusty-source-ci.yml`. Its concurrency group is keyed to the PR number and sets `cancel-in-progress: true`, so a newer run for the same PR cancels an older Source CI run.
+- Two Source CI runs were inadvertently retried close together: the older code candidate `1720338b226fe9059a515560b54b4a5525b92d97` and the corrected code candidate `9465be5b3ed31dc15acfc770081e7bb6bf69ba8d`. Their reruns overlapped; the corrected run was cancelled during dependency installation. A stale job ID also returned 403 because only the current attempt can be retried.
+- **Decision:** stop retrying the older candidate. Retry only the current corrected candidate's latest job ID, one run at a time, and allow it to finish before any further retry. This is the safest way to avoid self-cancelling Source CI.
+- No source or production change. No public activity or AI inference.
+
+---
+
 ## 2026-12-31T22:50:17.112Z UTC — GitHub Source CI rerun and audit-write state conflict
 
 - GitHub listed Source CI run `53051062524` as completed/cancelled, but the job re-run endpoint returned HTTP 403 saying its containing run is already running. The run listing and rerun endpoint disagree; no test result can be inferred.
