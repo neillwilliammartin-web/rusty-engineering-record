@@ -1,3 +1,11 @@
+## 2026-12-31T20:48:41Z UTC — consolidate source-post verification at the public submission boundary
+
+- A concurrent candidate change added an exact readSourcePost() gate inside submitPublicActionWorkUnit(), immediately before the public POST. The shared fake platform now tracks sourcePostReads and returns exact ID/content-length evidence. This covers both Workflow and legacy submission callers.
+- The earlier runHeartbeat-level preflight would duplicate the source GET and could consume two of the three protected discussion reads for one comment. Decision: keep one authoritative gate at submitPublicActionWorkUnit(), remove the duplicate heartbeat preflight/extra reader port, and expose readSourcePost on the production platform wrapper using researchThreadReadClient (the protected three-request lane). Keep fake platform's readSourcePost contract for offline tests.
+- Update the full-day replay to count platform.sourcePostReads rather than unrelated fetch-path logging, and adapt direct submission tests to the new preflight contract. The source GET remains mandatory; no test will lower or bypass it. No live/production activity/resources changed.
+
+---
+
 ## 2026-12-31T20:48:33Z UTC — use the existing source preflight once, before preparation
 
 - Re-reading the latest heartbeat-engine source revealed that readOrdinaryCommentSourcePost already performs a fail-closed source-post preflight before a new ordinary comment is prepared. It now prefers ports.platform.readSourcePost and only falls back to the older discussion-source adapter.
