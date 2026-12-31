@@ -3801,3 +3801,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The full replay fake platform currently supplies its own `readSourcePost` implementation that calls the raw test fetch directly. That proves the URL is requested but bypasses the production `coreReads` subrequest budget wrapper, so it cannot prove the real per-heartbeat request envelope.
 - Decision: in the runtime platform wrapper, use an explicit platform override's `readSourcePost` only when supplied; otherwise fall back to the live platform's method, which uses the metered read client. Remove the full replay's raw fake implementation so its 35 source GETs travel through the same bounded adapter as production. Keep the fake submit/readback methods unchanged.
 - This preserves custom unit-test overrides while ensuring the 48-slot replay counts source GETs against the production request pool. No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T20:52:53Z UTC — source proof is checked by the Workflow submission unit, not twice by the transport adapter
+
+- Re-read the current `readOrdinaryCommentSourcePost` and `submitPublicActionWorkUnit` paths. A fresh exact source-post proof is obtained before preparation, carried in the durable prepared marker, and checked again at the submission unit boundary. If the proof is still fresh (maximum age 30 minutes) and matches the exact source ID, the submission unit reuses it; otherwise it performs one bounded `platform.readSourcePost` before any POST.
+- Correction to the preceding submission-boundary note: `moltbook-heartbeat-platform.submit` must not independently repeat the GET, because that would duplicate a fresh prepared proof. The temporary transport-level GET and its test stubs are to be removed. The fake platform's `readSourcePost` counter remains the 35-read replay assertion.
+- Pending verification challenges still resume before any new source read or POST. Notification replies do not use the ordinary-comment source proof. No production or live Rusty resources/actions were touched.
