@@ -1,3 +1,14 @@
+## 2027-01-01T00:37:00Z UTC — fail-closed guard for unclaimed Activity-Control thread actions
+
+- Re-read the current shared community executor and Activity-Control wrapper at exact base head ad7abb9b137d51ef399b09c4d9ed7cba87d4b581 before patching.
+- Added a guard: if a thread-participation executor is given an Activity-Control store exposing `claimAction`, the executor returns `safe-work-pending / atomic-community-action-claim-not-integrated` before reserving a community slot or calling the public submit port. This prevents the shared D1-shaped executor from silently bypassing the control-plane claim.
+- Added regression `thread executor fails closed when Activity-Control claim is not atomically integrated`, asserting zero reservation calls, zero public submits and zero writes.
+- Source commit: `e93b850a1fdf3f6871544dd2e851d0cbb507527c`; test commit: `1dd696b471ca5e597d6b9aada11f86e036a55967`.
+- This is an interlock only. It does not implement atomic claim, does not change the D1-backed executor path, and does not enable thread actions. The separate control plane remains offline-only and its production budget verifier remains closed.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, production resource, deployment or public action.
+
+---
+
 ## 2027-01-01T00:38:00Z UTC — expose and validate bounded community reservation enumeration
 
 - Re-read the new `listCommunityActionReservations(dayUtc)` implementation, its query-catalogue bindings, D1 repository composition and existing SQLite-backed repository test fixtures at exact PR head 9e1d219aa3cd151c395f772f8ede4b925fb07461.
