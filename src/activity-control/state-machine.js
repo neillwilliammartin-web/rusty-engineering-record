@@ -797,7 +797,7 @@ export class RustyActivityControlStateMachine {
   getCommunityActionBudgetSnapshot(now = new Date().toISOString()) {
     isoTime(now, 'community-budget-time');
     const dayUtc = now.slice(0, 10);
-    const day = one(this.sql, 'SELECT day_utc,follow_seeded FROM rusty_activity_day WHERE singleton=1');
+    const day = one(this.sql, 'SELECT day_utc,follow_seeded,joined_comment_seeded FROM rusty_activity_day WHERE singleton=1');
     if (!day || day.day_utc !== dayUtc) {
       return { dayUtc, status: 'unknown', available: false, reason: 'community-action-ledger-unseeded-or-stale', buckets: {} };
     }
