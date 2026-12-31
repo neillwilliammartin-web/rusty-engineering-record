@@ -25,7 +25,7 @@ The persisted preflight reservation was present and pending. It recorded estimat
 
 At the exact production source commit before this repair, `d1StepClassForName()` recognised only the three-part initialisation name whose final component was exactly `initialize`. It returned `null` for the exact persisted Cloudflare name ending in `initialize-1`.
 
-The Workflow's `beforeStep` guard passes that result into `evaluateD1StepBudget()`. The evaluator deliberately rejects an unknown step class with `d1-governor-step-class-unknown`, which is wrapped in the observed `D1DailyGovernorError` message. The classifier therefore failed to assign the reviewed initialisation budget to Cloudflare's persisted first-attempt name.
+The Workflow's `beforeStep` guard passes that result into `evaluateD1StepBudget()`. The evaluator deliberately rejects an unknown step class with `d1-governor-step-class-unknown`, which is wrapped in the observed `D1DailyGovernorError` message. The classifier therefore failed to assign the reviewed initialisation budget to Cloudflare's persisted first-attempt name. The three previously allowlisted 05:45, 06:45 and 08:15 failures have the same exact `initialize-1` step suffix, confirming that the earlier unsuffixed-only classifier repair did not match the actual persisted Workflow names.
 
 This is distinct from the five earlier pre-Workflow stale-snapshot deferrals: the 09:15 Workflow was created, and its first step ran the D1 guard.
 
