@@ -272,10 +272,9 @@ export async function runNotificationPostQueueSelectionStep({
       if (nextScanCursor !== null && !validPostQueueCursor(nextScanCursor)) {
         throw new TypeError('notification post queue scan cursor is invalid');
       }
-      const orderedPostIds = Array.isArray(result.orderedPostIds) ? result.orderedPostIds : [];
-      const currentPagePostIdSet = new Set(currentPagePostIds);
-      const currentPagePendingPostIds = [...new Set(orderedPostIds
-        .filter(id => typeof id === 'string' && currentPagePostIdSet.has(id)))];
+      const currentPagePendingPostIds = Array.isArray(result.currentPagePendingPostIds)
+        ? [...new Set(result.currentPagePendingPostIds)]
+        : [];
       if (currentPagePendingPostIds.some(id => !/^[A-Za-z0-9_-]{1,160}$/u.test(id))) {
         throw new TypeError('notification post queue contains an invalid current-page post ID');
       }
