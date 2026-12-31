@@ -157,6 +157,50 @@ test('D1 query catalogue rejects malformed and duplicate entries', () => {
   ]), /invalid or duplicated/u);
 });
 
+test('D1 cost-bound catalogue reserves worst-case cost before provider prepare', async () => {
+  const providerCalls = [];
+  const db = {
+    prepare(sql) {
+      providerCalls.push(sql);
+      return {
+        bind() { return this; },
+        async all() { return providerResult(1, 0, [{ payload_json: '{}' }]); }
+      };
+    }
+  };
+  const catalogue = createD1QueryCatalogue([{
+    id: 'operation-mode-preflight',
+    sql: 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1',
+    validateBindings: values => values.length === 2 &&
+      values[0] === 'operation_mode' && values[1] === 'singleton'
+  }], { requireCostBounds: true });
+  const meter = createD1UsageMeter({ maxRowsRead: 1, maxRowsWritten: 0 });
+  const metered = createMeteredD1Database(db, meter, { queryCatalogue: catalogue });
+
+  const statement = metered.prepareAdmitted('operation-mode-preflight', 'operation_mode', 'singleton');
+  assert.equal(providerCalls.length, 1, 'provider prepare occurs only after cost reservation');
+  await statement.all();
+  assert.deepEqual(meter.snapshot(), {
+    version: 1, rowsRead: 1, rowsWritten: 0, queryCount: 1,
+    unknownMetadataCount: 0, status: 'complete'
+  });
+
+  assert.throws(
+    () => metered.prepareAdmitted('operation-mode-preflight', 'operation_mode', 'singleton'),
+    error => error?.code === 'd1-query-cost-budget-exhausted'
+  );
+  assert.equal(providerCalls.length, 1, 'an over-budget query must be denied before provider prepare');
+});
+
+test('D1 cost-bound catalogue rejects a query without an explicit reviewed policy', () => {
+  assert.throws(() => createD1QueryCatalogue([{
+    id: 'unclassified-read',
+    sql: 'SELECT payload_json FROM rusty_runtime_records',
+    validateBindings: values => values.length === 0
+  }], { requireCostBounds: true }), /query cost bound is missing or invalid/u);
+});
+
+
 test('metered D1 denies raw, exec and withSession before reaching provider methods', async () => {
   const providerCalls = [];
   const db = {
