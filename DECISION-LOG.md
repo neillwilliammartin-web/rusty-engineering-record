@@ -1,3 +1,12 @@
+## 2027-01-01T00:09:00Z UTC — bind community reservations to their saved job and intent
+
+- Re-read the exact D1 thread/community reservation contract, current SQLite reservation schema and `reserveCommunityAction`, `saveJob`, `saveIntent`/public-action intent storage, shared community executor, and focused reservation tests at exact PR head abf1dd7f212443101db2243e8c40ceeb831169f7.
+- Finding: the SQLite reservation method accepts an optional caller-supplied `jobId` and stores it, but does not prove that the persisted job owns the stable reservation key or that its saved public-action intent matches the job's action kind/source/idempotency key. The shared executor also omits `jobId` when reserving. This is weaker than the documented D1-free port contract and allows an arbitrary owner label to be attached to a reservation.
+- Decision: require the saved job ID, verify the saved job's kind, source, stable reservation key and UTC-day/attempt suffix, and verify its saved action intent matches the job identity before inserting/reusing a reservation. Pass `job.id` from the shared executor; the D1 repository safely ignores the additional option. Add offline tests for the valid owner chain and mismatched/missing owner or intent. Keep seed import, atomic claim, thread manifests and public activation held; this patch only closes reservation creation ownership.
+- Offline SQLite/source tests only. No live D1, Worker/Workflow, AI inference, namespace/binding, deployment or Moltbook activity.
+
+---
+
 ## 2027-01-01T00:08:00Z UTC — follow cap now includes verified D1 seed count
 
 - Added `follow_seeded` to the offline Activity-Control day record with an additive SQLite column migration. `seedDay` now requires a verified integer `dailyCounts.followCommitted` in the range 0–3, persists it and includes it in idempotent seed-content comparison.
