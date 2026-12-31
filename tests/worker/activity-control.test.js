@@ -153,6 +153,7 @@ test('production Durable Object budget gate rejects all grants', () => {
   assert.deepEqual(control.getDayStatus(), { seeded: false });
   assert.equal(typeof control.prepareAction, 'function');
   assert.equal(typeof control.listPreparedActions, 'function');
+  assert.equal(typeof control.listStartedActions, 'function');
 });
 
 test('Durable Object exposes the AI writer ledger RPCs without opening the production budget gate', () => {
@@ -268,6 +269,77 @@ test('D1-independent action queue refuses an expired budget grant and a missing 
   assert.throws(() => control.listPreparedActions({
     dayUtc, profile: 'a', now: '2026-12-31T14:30:00.000Z'
   }), /account-wide-durable-object-budget-grant-expired/u);
+});
+
+test('started-action recovery returns persisted claim tokens by profile without creating a new claim', () => {
+  const { control } = machine();
+  seed(control, [
+    manifest('recover-a', { profile: 'a' }),
+    manifest('recover-b', { profile: 'b' })
+  ]);
+  const nowA = '2026-12-31T14:30:00.000Z';
+  const nowB = '2026-12-31T14:30:21.000Z';
+  const startedA = claim(control, 'recover-a', 'a', 'heartbeat-recovery-a', nowA);
+  const startedB = claim(control, 'recover-b', 'b', 'heartbeat-recovery-b', nowB);
+  const recoveredA = control.listStartedActions({ dayUtc, profile: 'a', now: nowB });
+  const recoveredB = control.listStartedActions({ dayUtc, profile: 'b', now: nowB });
+  assert.equal(recoveredA.length, 1);
+  assert.equal(recoveredA[0].actionId, 'recover-a');
+  assert.equal(recoveredA[0].claimToken, startedA.claimToken);
+  assert.equal(recoveredA[0].startedAt, nowA);
+  assert.equal(recoveredB.length, 1);
+  assert.equal(recoveredB[0].actionId, 'recover-b');
+  assert.equal(recoveredB[0].claimToken, startedB.claimToken);
+  assert.throws(() => claim(control, 'recover-a', 'a', 'heartbeat-replay', nowB),
+    /action-not-prepared/u);
+});
+
+test('started-action recovery remains available after send grant and manifest expiry', () => {
+  const { control } = machine();
+  const grantExpiresAt = '2026-12-31T14:31:00.000Z';
+  const action = {
+    ...manifest('recover-after-expiry', { expiresAt: '2026-12-31T14:30:30.000Z' }),
+    dayUtc
+  };
+  seed(control, [action], { budgetGrant: { grantId: 'short-lived-grant', expiresAt: grantExpiresAt } });
+  const startedAt = '2026-12-31T14:30:00.000Z';
+  const started = claim(control, action.actionId, 'a', 'heartbeat-before-expiry', startedAt);
+  const recoveryAt = '2026-12-31T14:32:00.000Z';
+  const recovered = control.listStartedActions({ dayUtc, profile: 'a', now: recoveryAt });
+  assert.equal(recovered.length, 1);
+  assert.equal(recovered[0].actionId, action.actionId);
+  assert.equal(recovered[0].claimToken, started.claimToken);
+  assert.equal(recovered[0].expiresAt, action.expiresAt);
+});
+
+test('started-action recovery excludes prepared, verified and quarantined actions', () => {
+  const { control } = machine();
+  seed(control, [
+    manifest('recovery-verified'),
+    manifest('recovery-quarantined'),
+    manifest('recovery-started'),
+    manifest('recovery-prepared')
+  ]);
+  const verifiedClaim = claim(control, 'recovery-verified', 'a', 'heartbeat-v', '2026-12-31T14:30:00.000Z');
+  assert.deepEqual(control.recordActionResult({
+    actionId: 'recovery-verified',
+    claimToken: verifiedClaim.claimToken,
+    proof: validProof(verifiedClaim, { readbackAt: '2026-12-31T14:30:01.000Z' })
+  }), { status: 'verified', actionId: 'recovery-verified', idempotent: false });
+  const quarantinedClaim = claim(control, 'recovery-quarantined', 'a', 'heartbeat-q', '2026-12-31T14:30:21.000Z');
+  assert.deepEqual(control.recordActionResult({
+    actionId: 'recovery-quarantined',
+    claimToken: quarantinedClaim.claimToken,
+    proof: validProof(quarantinedClaim, {
+      visible: false, verifiedBadge: false, readbackAt: '2026-12-31T14:30:22.000Z'
+    })
+  }), { status: 'quarantined', actionId: 'recovery-quarantined', idempotent: false });
+  const startedClaim = claim(control, 'recovery-started', 'a', 'heartbeat-s', '2026-12-31T14:30:42.000Z');
+  const recovered = control.listStartedActions({
+    dayUtc, profile: 'a', now: '2026-12-31T14:31:00.000Z', limit: 25
+  });
+  assert.deepEqual(recovered.map(item => item.actionId), ['recovery-started']);
+  assert.equal(recovered[0].claimToken, startedClaim.claimToken);
 });
 
 test('offline state machine seeds once and treats an identical seed as idempotent', () => {
