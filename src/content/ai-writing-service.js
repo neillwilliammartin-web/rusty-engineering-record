@@ -1168,20 +1168,12 @@ export function estimateWritingReservation({ model = DEFAULT_WRITING_MODEL, maxI
     maxOutputTokens * rates.output / 1_000_000) * RESERVATION_MARGIN);
 }
 
-function compactAiReservationScope(value) {
-  // Keep the durable caller identity bounded without losing its deterministic
-  // relationship to the Workflow/action/step that owns the inference.
-  const seeds = [0x811c9dc5, 0x9e3779b9, 0x85ebca6b, 0xc2b2ae35];
-  const hashes = seeds.map((seed, index) => {
-    let hash = seed >>> 0;
-    for (let position = 0; position < value.length; position += 1) {
-      hash = Math.imul(hash ^ (value.charCodeAt(position) + index + position),
-        index % 2 === 0 ? 0x01000193 : 0x27d4eb2d);
-      hash ^= hash >>> (13 + index);
-    }
-    return (hash >>> 0).toString(16).padStart(8, '0');
-  });
-  return 'scope-' + hashes.join('');
+async function compactAiReservationScope(value) {
+  // Hash the durable caller identity so reservation IDs stay bounded without
+  // exposing source IDs or relying on a collision-prone custom hash.
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return 'scope-' + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 export function createAccountedAiWritingService({ ai, repository, clock,
@@ -1242,7 +1234,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       throw new TypeError('AI reservation scope is invalid');
     }
     const stableReservationScopeId = reservationScopeId === null
-      ? null : compactAiReservationScope(reservationScopeId);
+      ? null : await compactAiReservationScope(reservationScopeId);
     if (typeof purpose !== 'string' || !/^[a-z0-9-]{2,40}$/u.test(purpose)) throw new TypeError('writing purpose is invalid');
     if (stageOnly && !['research-scout', 'research-skeptic'].includes(purpose)) {
       throw new TypeError('stage-only output is restricted to the improvement-council scout and skeptic');
