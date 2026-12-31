@@ -68,7 +68,7 @@ PR #1668's source fix recognises the exact three-part initialization step name, 
 
 ## 09:15 natural heartbeat
 
-The 09:15 natural Worker invocation completed successfully at 20.324 ms CPU. Its fresh preflight snapshot was retrieved at 08:53:40.218 UTC, but the Workflow failed at initialization on the still-live old Worker version. The exact instance is now included in the historical failure allowlist. No synthetic heartbeat or replay was used.
+The 09:15 natural Worker invocation completed successfully at 9.782 ms CPU. Its fresh preflight snapshot was retrieved at 08:53:40.218 UTC, but the Workflow failed at initialization on the still-live old Worker version. The exact instance is now included in the historical failure allowlist. No synthetic heartbeat or replay was used.
 
 ## Release treatment
 
