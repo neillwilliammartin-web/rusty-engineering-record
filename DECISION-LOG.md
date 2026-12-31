@@ -1,3 +1,11 @@
+## 2026-12-31T20:38:30Z UTC — distinguish the preparation-time step count from the final ceiling
+
+- The latest CPU profile shows the Profile A exact-ceiling integration test performs its public-action preparation while the envelope is still at or below step 38, then uses later report/completion steps to reach the final step count of 48. Therefore it correctly follows the normal idle preparation path and reads pending submissions plus due public jobs; it does not enter profileCheckOnly.
+- The dedicated coordinator unit test at step 39 is the actual coverage for the profile-check-only reserve path and asserts no job-list reads.
+- Decision: update the exact-ceiling integration test to expect the two normal selector reads, while retaining one profile check, zero public writes, final stepCount=48 and phase=complete. Keep the separate step-39 profile-only test unchanged. No runtime change is required.
+
+---
+
 ## 2026-12-31T20:38:06Z UTC — correct the Profile A normal-idle integration assertion
 
 - The latest CPU run confirms the Profile A integration test is on the normal <=38-step path, not the profile-check-only reserve path. It correctly checks the profile, then loads pending submissions and due public jobs before returning no-due-public-action.
