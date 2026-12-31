@@ -620,7 +620,7 @@ test('GET-only recovery adapter leaves a claim started when the recovery read is
   assert.deepEqual(held.actions, [{
     actionId: action.actionId, status: 'not-sent', readbackPerformed: false
   }]);
-  assert.equal(control.listStartedActions({ dayUtc, profile: 'a', now: '2026-12-31T14:30:02.000Z' }).length, 1);
+  assert.equal(control.listStartedActions({ dayUtc, profile: 'a', now: '2026-12-31T23:45:02.000Z' }).length, 1);
 
   platform.readPublic = async () => ({
     available: true, visible: true, verified: true, verificationStatus: 'verified',
@@ -668,7 +668,8 @@ test('public action result quarantines pre-claim and future rendered readback ti
   const { control } = machine();
   seed(control, [
     manifest('stale-readback-proof'),
-    manifest('future-readback-proof')
+    manifest('future-readback-proof'),
+    manifest('future-after-result-proof')
   ]);
   const staleClaim = claim(control, 'stale-readback-proof', 'a', 'heartbeat-stale-proof', '2026-12-31T14:30:00.000Z');
   assert.deepEqual(control.recordActionResult({
@@ -757,7 +758,7 @@ test('started-action recovery excludes prepared, verified and quarantined action
     actionId: 'recovery-quarantined',
     claimToken: quarantinedClaim.claimToken,
     proof: validProof(quarantinedClaim, {
-      visible: false, verifiedBadge: false, readbackAt: '2026-12-31T14:30:22.000Z'
+      visible: false, verifiedBadge: false, readbackAt: '2026-12-31T23:45:22.000Z'
     })
   }), { status: 'quarantined', actionId: 'recovery-quarantined', idempotent: false });
   const startedClaim = claim(control, 'recovery-started', 'a', 'heartbeat-s', '2026-12-31T14:30:42.000Z');
@@ -993,20 +994,13 @@ test('SQLite community reservations share the 50-action cap and retain a separat
 
 test('SQLite seed imports exact settled community reservation tombstones and reuses their keys', () => {
   const { control } = machine();
-  const threadOwner = saveCommunityReservationOwner(control, {
-    jobId: 'seeded-thread-job',
-    idempotencyKey: 'seeded-thread-key',
-    now: '2026-12-31T14:00:00.000Z'
-  });
-  const followOwner = saveCommunityReservationOwner(control, {
-    jobId: 'seeded-follow-job',
-    idempotencyKey: 'seeded-follow-key',
-    actionType: 'follow-agent',
-    now: '2026-12-31T14:00:00.000Z'
-  });
+  const threadIdempotencyKey = 'seeded-thread-key';
+  const followIdempotencyKey = 'seeded-follow-key';
+  const threadReservationKey = threadIdempotencyKey + ':community:' + dayUtc + ':first-attempt';
+  const followReservationKey = followIdempotencyKey + ':community:' + dayUtc + ':first-attempt';
   const reservations = [
     {
-      idempotencyKey: threadOwner.reservationKey,
+      idempotencyKey: threadReservationKey,
       dayUtc,
       bucket: 'ordinary_comment',
       actionType: 'thread-participation',
@@ -1017,7 +1011,7 @@ test('SQLite seed imports exact settled community reservation tombstones and reu
       settledAt: '2026-12-31T14:10:00.000Z'
     },
     {
-      idempotencyKey: followOwner.reservationKey,
+      idempotencyKey: followReservationKey,
       dayUtc,
       bucket: 'follow',
       actionType: 'follow-agent',
@@ -1033,7 +1027,17 @@ test('SQLite seed imports exact settled community reservation tombstones and reu
     dailyCounts: { joinedCommentCommitted: 1, followCommitted: 1 }
   };
 
+  // Import settled tombstones while the object is empty. Owner jobs/intents
+  // are created afterwards, just as they are available to a running object.
   assert.equal(seed(control, [], options).status, 'seeded');
+  const threadOwner = saveCommunityReservationOwner(control, {
+    jobId: 'seeded-thread-job', idempotencyKey: threadIdempotencyKey,
+    now: '2026-12-31T14:00:00.000Z'
+  });
+  const followOwner = saveCommunityReservationOwner(control, {
+    jobId: 'seeded-follow-job', idempotencyKey: followIdempotencyKey,
+    actionType: 'follow-agent', now: '2026-12-31T14:00:00.000Z'
+  });
   assert.equal(control.getCommunityActionReservation(threadOwner.reservationKey).seeded, true);
   assert.equal(control.getCommunityActionReservation(followOwner.reservationKey).seeded, true);
   const communityBudget = control.getCommunityActionBudgetSnapshot(seededAt);
@@ -1185,7 +1189,8 @@ test('thread reservation releases its daily slot only after authoritative not-vi
     heartbeatCounts: [{ heartbeatId: 'heartbeat-unsent-thread', commentReplyCount: 2 }]
   });
   const owner = saveCommunityReservationOwner(control, {
-    jobId: 'recoverable-unsent-thread', idempotencyKey: 'recoverable-unsent-thread-key'
+    jobId: 'recoverable-unsent-thread', idempotencyKey: 'recoverable-unsent-thread-key',
+    now: '2026-12-31T23:45:00.000Z'
   });
   const reserved = control.reserveCommunityAction({
     idempotencyKey: owner.reservationKey, actionType: owner.actionType,
@@ -1217,7 +1222,7 @@ test('thread reservation releases its daily slot only after authoritative not-vi
   });
   assert.deepEqual(control.recordActionResult({
     actionId: action.actionId, claimToken: claimed.claimToken,
-    proof: authoritativeRecoveryProof, now: '2026-12-31T14:30:23.000Z'
+    proof: authoritativeRecoveryProof, now: '2026-12-31T23:45:23.000Z'
   }), {
     status: 'quarantined', actionId: action.actionId, idempotent: false, slotReleased: true
   });
@@ -1226,12 +1231,12 @@ test('thread reservation releases its daily slot only after authoritative not-vi
   assert.equal(control.getDayStatus().commentReplyRemaining, 1);
   assert.throws(() => claim(
     control, ordinary.actionId, 'a', 'heartbeat-unsent-thread',
-    '2026-12-31T14:30:23.000Z'
+    '2026-12-31T23:45:23.000Z'
   ), /heartbeat-comment-reply-cap-reached/u,
   'releasing the daily slot does not refund the third heartbeat start');
   assert.deepEqual(control.recordActionResult({
     actionId: action.actionId, claimToken: claimed.claimToken,
-    proof: authoritativeRecoveryProof, now: '2026-12-31T14:30:24.000Z'
+    proof: authoritativeRecoveryProof, now: '2026-12-31T23:45:24.000Z'
   }), {
     status: 'quarantined', actionId: action.actionId, idempotent: true, slotReleased: true
   });
