@@ -1,3 +1,9 @@
+## 2026-12-31T21:54:00Z UTC — AI ledger RPC delegates and offline wrapper test added
+
+- Exposed the existing SQLite AI ledger methods on the isolated `RustyActivityControl` Durable Object class: verified allowance seed, Neuron reserve/settle, quota-lock read/write and bounded verified-comment history. These are RPC methods only; the default HTTP handler remains 404 and no binding/namespace/configuration was added.
+- The constructor's production budget-grant verifier remains hard-coded to reject. Added an offline wrapper test that uses an explicit test-only verifier override to exercise the actual SQLite transitions, while the existing production-gate test continues to prove the shipped constructor rejects grants. The test checks seed, reservation, idempotent settlement, lock and empty verified history.
+- This only completes the class RPC surface. It does not create the live adapter, wire it into runtime-factory, seed a production allowance, prove account-wide headroom or enable stale-D1 activity. No live AI, public Moltbook action, production D1/DO/KV resource, binding or deployment touched.
+
 ## 2026-12-31T21:49:00Z UTC — expose the offline DO AI ledger through a narrow adapter
 
 - Source review confirms the SQLite state machine already implements the writer's required AI operations, but the isolated Durable Object class exposes only public-action methods. No caller can yet use its AI ledger through the host Worker RPC surface.
