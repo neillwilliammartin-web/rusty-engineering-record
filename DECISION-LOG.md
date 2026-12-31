@@ -1,3 +1,11 @@
+## 2026-12-31T23:06:00Z UTC — refresh audit file after optimistic-write conflict
+
+- The first decision-log update returned GitHub HTTP 409 because the branch file blob had changed after the read. No overwrite occurred.
+- Re-fetched the current PR head and decision-log blob before retrying. The completed thread-participation selector finding remains: D1 requires a latest intent plus uncertain resolution and accepted/timeout/unknown-before-recovery transport; SQLite currently skips completed rows.
+- No source change, D1, AI inference, public action, production resource, or deployment occurred during the conflict.
+
+---
+
 ## 2026-12-31T22:57:34.019Z UTC — latest due-job candidate passes all five offline CI checks
 
 - Exact PR head `9bf406b621c8a5c0b9f230b1b679982775cbdcda` has all five required workflows green: Source CI, fast PR feedback, first-pass writing, offline verification and offline CPU profile.
