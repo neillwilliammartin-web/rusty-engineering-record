@@ -326,7 +326,8 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
       step,
       env: {},
       runtimeFactory,
-      nowProvider: () => Date.parse(clock.now())
+      nowProvider: () => Date.parse(clock.now()),
+      includeContinuationDiagnostics: true
     });
     outcomes.push(outcome);
     perSlotSteps.push({
@@ -336,6 +337,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
       durableCalls: step.calls.length,
       status: outcome.heartbeatReportStatus ?? outcome.status,
       writes: writeEvents.slice(writesBeforeSlot),
+      continuation: outcome.continuationDiagnostics ?? null,
       postScheduling: outcome.postScheduling ?? null
     });
     assert.equal(outcome.heartbeatId, heartbeatId);
