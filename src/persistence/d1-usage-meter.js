@@ -401,7 +401,7 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
           meter.recordResult(result, costBound);
           return result;
         } catch (error) {
-          if (!isMeterPolicyError(error)) meter.recordUnknown();
+          if (!isMeterPolicyError(error)) meter.recordUnknown(1, costBound);
           throw error;
         }
       },
