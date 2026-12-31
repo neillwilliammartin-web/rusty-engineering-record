@@ -770,6 +770,51 @@ export class RustyActivityControlStateMachine {
     return structuredClone(value);
   }
 
+  getNotificationDraftPacing() {
+    this._assertNotificationStateDay();
+    return this._getNotificationState('notification_draft_pacing', 'singleton');
+  }
+
+  setNotificationDraftPacing(value) {
+    this._assertNotificationStateDay();
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error('invalid-notification-draft-pacing');
+    }
+    const lastDraftAt = isoTime(value.lastDraftAt, 'notification-draft-last-at');
+    const nextDraftAt = isoTime(value.nextDraftAt, 'notification-draft-next-at');
+    if (nextDraftAt <= lastDraftAt) throw new Error('notification-draft-next-time-not-after-last');
+    return this.storage.transactionSync(() => {
+      const existing = this._getNotificationState('notification_draft_pacing', 'singleton');
+      if (existing && Date.parse(existing.lastDraftAt) >= lastDraftAt) {
+        return { ...structuredClone(existing), reserved: false };
+      }
+      const timestamp = new Date().toISOString();
+      const stored = { lastDraftAt: value.lastDraftAt, nextDraftAt: value.nextDraftAt, updatedAt: timestamp };
+      this._putNotificationState('notification_draft_pacing', 'singleton', stored, {
+        state: 'active', createdAt: existing?.createdAt ?? timestamp, updatedAt: timestamp
+      });
+      const saved = this._getNotificationState('notification_draft_pacing', 'singleton');
+      if (!saved || saved.lastDraftAt !== value.lastDraftAt || saved.nextDraftAt !== value.nextDraftAt) {
+        throw new Error('notification-draft-pacing-readback-mismatch');
+      }
+      return { ...structuredClone(saved), reserved: true };
+    });
+  }
+
+  releaseNotificationDraftPacing(value) {
+    this._assertNotificationStateDay();
+    const lastDraftAt = typeof value === 'string' ? value : value?.lastDraftAt;
+    isoTime(lastDraftAt, 'notification-draft-last-at');
+    return this.storage.transactionSync(() => {
+      const existing = this._getNotificationState('notification_draft_pacing', 'singleton');
+      if (!existing || existing.lastDraftAt !== lastDraftAt) return false;
+      this.sql.exec(
+        "DELETE FROM rusty_activity_notification_records WHERE record_type='notification_draft_pacing' AND record_id='singleton' AND json_extract(payload_json,'$.lastDraftAt')=?",
+        lastDraftAt);
+      return true;
+    });
+  }
+
   getNotificationPageCursor() {
     this._assertNotificationStateDay();
     const value = this._getNotificationState('notification_page_cursor', 'singleton');
