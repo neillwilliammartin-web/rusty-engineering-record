@@ -223,7 +223,7 @@ test('the prior UTC day public-action timestamp carries into the new daily objec
     fingerprint: 'd'.repeat(64),
     seededAt: '2027-01-01T00:00:10.000Z',
     lastPublicActionAt: '2026-12-31T23:59:55.000Z',
-    manifests: [manifest('after-midnight')],
+    manifests: [manifest('after-midnight', { expiresAt: '2027-01-01T23:59:00.000Z' })],
     budgetGrant: grant
   });
   assert.throws(() => control.claimAction({
