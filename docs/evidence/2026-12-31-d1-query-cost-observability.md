@@ -59,6 +59,13 @@ The summary reports actuals only as evidence. It does not change any static quer
 
 **Validation status:** tests have been added but have not yet run. Exact-head CI is required. No production deployment or runtime action has occurred.
 
+## CI finding and correction — 2026-12-31T10:24:59Z
+
+- Offline CPU-profile run `52947428898` on earlier candidate head `19ffc69f08de44853b4aaf43bd9b8bc96c24d64e` failed in the existing D1 heartbeat runtime tests because `batchAdmitted` called the internal `recordQueryReservation` function outside its lexical scope.
+- This was a genuine implementation bug, not an environmental failure. Commit `684937ce90effb225b6c99b9acb9793846e1a1c9` exposes the recorder through the meter and has the batch wrapper call the meter method. The current branch head is `684937ce90effb225b6c99b9acb9793846e1a1c9`.
+- First-pass writing regression passed on the earlier head. Source CI was cancelled while commits were still arriving. Exact-head source CI and offline CPU profile remain pending after the correction.
+- PR `#1675` remains draft. No merge or production deployment has occurred.
+
 ## Guardrails
 
 - Keep the 128 fixed plus 12 generated cost bounds unchanged unless a reviewed query-plan proof requires a higher bound.
