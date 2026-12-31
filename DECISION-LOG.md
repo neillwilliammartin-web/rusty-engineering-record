@@ -1,3 +1,12 @@
+## 2027-01-01T00:43:00Z UTC — after-fix audit: constructor schema migration syntax
+
+- Fixed the duplicate `const dayColumns` binding in `src/activity-control/state-machine.js`; the post-joined-comment schema refresh now uses `refreshedDayColumns` before checking `follow_seeded`.
+- Source fix commit: `c9da7e60ed77d51b4784043a1351c346a85f6e46`. Exact current head 27186d60441ec5276e90495d7504de461b387ba4 was re-read and the corrected constructor confirmed in source.
+- A previous audit-file update collided with a concurrent edit (HTTP 409); the rejected write did not overwrite anything. The after-fix record was posted to PR #1675 as comment 8268196283 and is now also being added here using the refreshed file SHA.
+- Exact-head validation is pending; no claim of passing CI yet. No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, production resource or deployment.
+
+---
+
 ## 2027-01-01T00:43:00Z UTC — close thread reservation lifecycle gap in offline control plane
 
 - Re-read the exact thread lifecycle requirement in the Activity-Control architecture, current SQLite schema and budget snapshots, `prepareAction`, `claimAction`, `recordActionResult`, stale-run inspection, reservation transitions, executor fail-closed interlock and focused tests at PR head 8f6f79c111ba40052e2a38b6eb89d4256d7f50b5.
