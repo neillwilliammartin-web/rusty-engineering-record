@@ -636,6 +636,12 @@ test('fresh first-shard seed refuses unverified counts and unresolved action sta
       }
     })
   }), /unresolved-actions-at-fresh-workflow-shard-seed/u);
+  assert.throws(() => createInitialWorkflowShardState({
+    dayUtc,
+    seed: shardSeed(dayUtc, {
+      dailyState: { aiAllowanceState: { verified: false, dayUtc, remainingNeurons: 0 } }
+    })
+  }), /fresh-workflow-shard-ai-allowance-unverified/u);
 });
 
 test('day rollover resets only daily counters and carries previous-day actions, AI reservations and pacing', () => {
@@ -674,4 +680,10 @@ test('day rollover resets only daily counters and carries previous-day actions, 
   assert.equal(next.previousDayUtc, dayUtc);
   assert.equal(next.previousDayHeartbeatIds.length, 48);
   assert.equal(bufferWorkflowHeartbeatEvent(next, shardEvent(dayUtc, 0)).status, 'duplicate-previous-day');
+  assert.throws(() => acceptWorkflowShardHandoff({
+    dayUtc: nextDay,
+    shardIndex: 0,
+    handoff,
+    newDayAiAllowanceState: { verified: false, dayUtc: nextDay, remainingNeurons: 0 }
+  }), /new-day-ai-allowance-unverified/u);
 });
