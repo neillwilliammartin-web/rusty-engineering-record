@@ -178,6 +178,10 @@ function validateSeed(dayUtc, seed) {
   }
   const dailyState = validateDailyState(seed.dailyState, 'seed-daily-state');
   const continuityState = validateContinuityState(seed.continuityState ?? {}, 'seed-continuity-state');
+  if (!dailyState.aiAllowanceState || dailyState.aiAllowanceState.verified !== true ||
+      dailyState.aiAllowanceState.dayUtc !== dayUtc) {
+    throw new Error('fresh-workflow-shard-ai-allowance-unverified');
+  }
   if (continuityState.unresolvedActions.length > 0 ||
       continuityState.communityReservations.length > 0 ||
       continuityState.aiReservations.length > 0) {
@@ -318,6 +322,11 @@ export function completeNextWorkflowHeartbeatEvent(state, outcome = {}) {
   }
   if (publicWrites > commentReplyStarts + postsStarted) {
     throw new Error('heartbeat-outcome-exceeds-started-actions');
+  }
+  if (outcome.aiAllowanceState !== undefined &&
+      (!isPlainObject(outcome.aiAllowanceState) || outcome.aiAllowanceState.verified !== true ||
+        outcome.aiAllowanceState.dayUtc !== state.dayUtc)) {
+    throw new Error('updated-workflow-shard-ai-allowance-unverified');
   }
   const dailyState = validateDailyState({
     ...state.dailyState,
@@ -475,7 +484,8 @@ export function acceptWorkflowShardHandoff({ dayUtc, shardIndex, handoff, newDay
   if (shardIndex !== 0 || sourceShardIndex !== 2 || handoff.dayUtc !== expectedPreviousDay) {
     throw new Error('workflow-shard-handoff-day-or-order-mismatch');
   }
-  if (!isPlainObject(newDayAiAllowanceState) || containsSensitiveField(newDayAiAllowanceState)) {
+  if (!isPlainObject(newDayAiAllowanceState) || containsSensitiveField(newDayAiAllowanceState) ||
+      newDayAiAllowanceState.verified !== true || newDayAiAllowanceState.dayUtc !== dayUtc) {
     throw new Error('new-day-ai-allowance-unverified');
   }
   const nextDayDailyState = {
