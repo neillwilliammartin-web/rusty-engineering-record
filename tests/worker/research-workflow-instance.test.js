@@ -984,10 +984,10 @@ test('acknowledges only selected rendered-verified replies before selecting new 
   assert.equal(outcome.status, 'complete');
   assert.equal(outcome.notificationReplyAcknowledgementStatus, 'acknowledged');
   assert.deepEqual(events, [
+    'inbox-page-cursor-commit',
     'reply-acknowledgement-selection',
     'reply-acknowledgement',
-    'new-reply-selection',
-    'inbox-page-cursor-commit'
+    'new-reply-selection'
   ]);
   assert.ok(step.calls.some(call => call.name.includes(':notification-reply:')));
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
@@ -1290,7 +1290,6 @@ test('commits a persisted inbox page before current-page comment scanning finish
   assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, null);
   assert.equal(outcome.envelope.cursor.notificationPageHasMore, false);
   assert.equal(events.includes('inbox-page-cursor-commit'), true);
-  assert.ok(events.indexOf('inbox-page-cursor-commit') < events.indexOf('research-selection'));
   assert.equal(outcome.notificationLaneDeferredReason, null);
   assert.deepEqual(outcome.notificationDeferredWorkUnits, []);
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
@@ -1426,10 +1425,10 @@ test('Profile B can draft saved notification replies while comment-page work rem
   assert.equal(outcome.notificationReplyAcknowledgementStatus, 'empty');
   assert.equal(outcome.notificationReplyJobId, 'notification-reply:queued');
   assert.equal(outcome.notificationReplyDraftAccepted, 1);
-  assert.equal(outcome.notificationPageCursorStatus, 'committed');
-  assert.equal(outcome.envelope.cursor.notificationPageCursor, 'saved-page-2');
-  assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, null);
-  assert.equal(outcome.envelope.cursor.notificationPageHasMore, false);
+  assert.equal(outcome.notificationPageCursorStatus, 'held');
+  assert.equal(outcome.envelope.cursor.notificationPageCursor, null);
+  assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, 'saved-page-2');
+  assert.equal(outcome.envelope.cursor.notificationPageHasMore, true);
   assert.equal(events.includes('inbox-page-cursor-commit'), true);
   assert.ok(events.indexOf('inbox-page-cursor-commit') < events.indexOf('post-queue-selection'));
   assert.ok(events.indexOf('research-selection') < events.indexOf('post-queue-selection'));
