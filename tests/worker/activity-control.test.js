@@ -1541,6 +1541,11 @@ test('SQLite notification reply lifecycle requires a saved reply job and keeps t
   };
   assert.equal(control.saveJob(job).id, job.id);
   assert.deepEqual(control.saveJob(job), control.getJob(job.id));
+  assert.equal(control.saveJob({ ...job, id: 'reply-job-replay' }).id, job.id,
+    'same idempotency key and payload must return the original durable job');
+  assert.throws(() => control.saveJob({
+    ...job, id: 'reply-job-conflict', payload: { notificationId: 'different-notification' }
+  }), /job-idempotency-conflict/u);
   assert.equal(control.linkNotificationReplyJob(notification.id, job.id).replyJobId, job.id);
   assert.equal(control.listPendingNotificationsWithJobs()[0].linkedReplyJob.id, job.id);
   assert.equal(control.acknowledgeNotification(notification.id, job.id, at).acknowledgedAt, at);
