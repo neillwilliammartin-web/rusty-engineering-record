@@ -389,7 +389,8 @@ export function createRustyWorkerRuntime(env, {
   subrequestBudgetSnapshot = null,
   budgetScopeId = null,
   buildSharedWritingMaterialsOverride = null,
-  d1UsageMeter = null
+  d1UsageMeter = null,
+  requireStableAiReservationIds = true
 } = {}) {
   if (!env || typeof env !== 'object' || !env.DB || typeof env.DB.prepare !== 'function') {
     throw new TypeError('D1 binding DB is required');
@@ -721,7 +722,7 @@ export function createRustyWorkerRuntime(env, {
   const aiWriting = env.AI && !draftNotificationReply
     ? createAccountedAiWritingService({ ai: env.AI, repository: runtime.repository, clock, model: AI_BUDGET_MODEL,
       modelsByPurpose: writingModelsByPurpose, maxOutputTokens: 512, enforceEditorialScore,
-      requireStableReservationIds: true })
+      requireStableReservationIds: requireStableAiReservationIds })
     : null;
   let sharedDraftHistoryPromise;
   let sharedResearchRecordsPromise;
