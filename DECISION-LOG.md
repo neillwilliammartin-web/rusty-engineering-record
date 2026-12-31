@@ -1,3 +1,13 @@
+## 2026-12-31T23:41:00Z UTC — make parallel verification model regression order-independent
+
+- Re-read the challenge solver implementation, runtime model assignments, accounted AI runner and failing test at exact head 97df5b77781599372ccbb70c5275cc8eb887040b.
+- Runtime assigns pass 1 to Gemma 4 26B and pass 2 to GLM 4.7 Flash. The verification handler deliberately starts both independent parses concurrently with Promise.all. The accounted runner awaits the shared daily-quota-lock check before calling Workers AI, so provider calls can enter the fake AI binding in either order.
+- The failing assertion assumes aiCalls[0] must be Gemma and aiCalls[1] GLM. CI observed GLM first; this is a nondeterministic test-order assumption, not evidence that Rusty's default writing model changed. The source's AI_MODEL_ASSIGNMENTS still uses Gemma for all writing lanes and the primary challenge solver; GLM is only the independent second reader/critic.
+- Decision: keep runtime model assignments and solver behavior unchanged. Update the test to assert that exactly the two intended models were called, independent of array order, while retaining the token-budget and shared Neuron ledger assertions.
+- No production Worker, AI inference, D1, Moltbook GET/POST, Cloudflare resource or deployment used.
+
+---
+
 ## 2026-12-31T23:12:25.254Z UTC — port bounded stale-heartbeat inspection and safe lease release
 
 - **D1 contract re-read:** `inspectStaleRun(at)` returns no-active-run/running/stale/overflow; for an expired lease it reads bounded running jobs, pending/unknown usage reservations, pending/uncertain community reservations, and latest action-intent/outcome owners. It marks visible/not-visible outcomes resolved, keeps uncertain outcomes unresolved unless terminal stale-recovery readback is already recorded, and releases only when no running jobs, unresolved actions, pending usage reservations, pending community reservations or orphaned community reservations remain. `releaseStaleLeaseAfterInspection` re-inspects and completes only the matching active run as partial.
