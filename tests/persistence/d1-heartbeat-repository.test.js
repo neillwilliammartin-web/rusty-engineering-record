@@ -3873,7 +3873,11 @@ test('stale recovery reads only the latest intent for an owner with a long retry
   assert.match(query.sql, /idx_rusty_runtime_parent/u);
   const plan = explainPlan(f.database, query);
   assert.match(plan, /idx_rusty_runtime_parent/u, plan);
+  assert.match(plan, /SEARCH intent USING INDEX sqlite_autoindex_rusty_runtime_records_1/u, plan);
+  assert.match(plan, /SEARCH outcome USING INDEX sqlite_autoindex_rusty_runtime_records_1/u, plan);
   assert.doesNotMatch(plan, /SCAN candidate/u, plan);
+  assert.doesNotMatch(plan, /SCAN intent/u, plan);
+  assert.doesNotMatch(plan, /SCAN outcome/u, plan);
 });
 test('stale-run inspection includes only terminal uncertain intents updated during the expired run', async () => {
   const f = fixture();
