@@ -267,7 +267,14 @@ export function planNotificationPostQueueWorkUnit({
   const homeIds = [...homeByPost.keys()];
   const notificationIds = [...notificationsByPost.keys()];
   const retryIds = [...retryByPost.keys()];
-  const postIds = [...new Set([...notificationIds, ...homeIds, ...retryIds])];
+  const pageIds = currentPagePostIds
+    .filter(id => typeof id === 'string' && id.trim() && id.length <= 160 &&
+      !/[\\u0000-\\u001f]/u.test(id))
+    .map(id => id.trim());
+  // Keep current-page IDs in the ordered inventory even after their saved
+  // notification is acknowledged, so the durable scan cursor remains anchored
+  // while the same inbox page is being drained across natural wakes.
+  const postIds = [...new Set([...notificationIds, ...homeIds, ...retryIds, ...pageIds])];
   const homePriority = new Set(homeIds);
   const orderedPostIds = postIds.slice().sort((a, b) =>
     Number(homePriority.has(b)) - Number(homePriority.has(a))
