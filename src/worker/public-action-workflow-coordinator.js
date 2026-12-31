@@ -1092,7 +1092,9 @@ export async function runPublicActionPreparationStep({
       ? {
           kind: 'public-submit',
           recordId: persisted.preparedPublicAction.actionId,
-          reservationId: persisted.preparedPublicAction.reservationId ?? null
+          reservationId: persisted.preparedPublicAction.reservationId ?? null,
+          ...(persisted.preparedPublicAction.sourcePostReadback
+            ? { sourcePostReadback: persisted.preparedPublicAction.sourcePostReadback } : {})
         }
       : needsReadback ? { kind: 'public-readback', recordId: persisted.actionId ?? persisted.job.id } : null,
     cursor: current.cursor,
@@ -1357,7 +1359,7 @@ export async function runPublicActionSubmissionStep({
       intent,
       storage,
       reservation: reservationId ? { id: reservationId } : null,
-      sourcePostReadback: persisted.preparedPublicAction?.sourcePostReadback ?? null,
+      sourcePostReadback: current.workUnit.sourcePostReadback ?? null,
       nowProvider: runtime.ports.clock.now
     });
     if (!['started', 'already-started', 'receipt-saved', 'readback-saved'].includes(
