@@ -182,9 +182,18 @@ export class RustyActivityControlStateMachine {
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_heartbeat_kind_status ON rusty_activity_actions(day_utc, heartbeat_id, kind, status)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_pacing (singleton INTEGER PRIMARY KEY CHECK(singleton=1), last_started_at TEXT NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_heartbeat_counts (day_utc TEXT NOT NULL, heartbeat_id TEXT NOT NULL, comment_reply_count INTEGER NOT NULL, PRIMARY KEY(day_utc, heartbeat_id))");
-    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_community_reservations (idempotency_key TEXT PRIMARY KEY, day_utc TEXT NOT NULL, bucket TEXT NOT NULL CHECK(bucket IN ('ordinary_comment','follow')), action_type TEXT NOT NULL CHECK(action_type IN ('thread-participation','follow-agent')), amount INTEGER NOT NULL CHECK(amount=1), status TEXT NOT NULL CHECK(status IN ('pending','uncertain','settled','released')), created_at TEXT NOT NULL, updated_at TEXT NOT NULL, settled_at TEXT, job_id TEXT)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_community_reservations (idempotency_key TEXT PRIMARY KEY, day_utc TEXT NOT NULL, bucket TEXT NOT NULL CHECK(bucket IN ('ordinary_comment','follow')), action_type TEXT NOT NULL CHECK(action_type IN ('thread-participation','follow-agent')), amount INTEGER NOT NULL CHECK(amount=1), status TEXT NOT NULL CHECK(status IN ('pending','started','uncertain','settled','released')), created_at TEXT NOT NULL, updated_at TEXT NOT NULL, settled_at TEXT, job_id TEXT)");
+    const communityReservationSchema = one(this.sql, "SELECT sql FROM sqlite_master WHERE type='table' AND name='rusty_activity_community_reservations'");
+    if (communityReservationSchema && !communityReservationSchema.sql.includes("'started'")) {
+      this.storage.transactionSync(() => {
+        this.sql.exec('ALTER TABLE rusty_activity_community_reservations RENAME TO rusty_activity_community_reservations_legacy');
+        this.sql.exec("CREATE TABLE rusty_activity_community_reservations (idempotency_key TEXT PRIMARY KEY, day_utc TEXT NOT NULL, bucket TEXT NOT NULL CHECK(bucket IN ('ordinary_comment','follow')), action_type TEXT NOT NULL CHECK(action_type IN ('thread-participation','follow-agent')), amount INTEGER NOT NULL CHECK(amount=1), status TEXT NOT NULL CHECK(status IN ('pending','started','uncertain','settled','released')), created_at TEXT NOT NULL, updated_at TEXT NOT NULL, settled_at TEXT, job_id TEXT)");
+        this.sql.exec('INSERT INTO rusty_activity_community_reservations SELECT idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at,job_id FROM rusty_activity_community_reservations_legacy');
+        this.sql.exec('DROP TABLE rusty_activity_community_reservations_legacy');
+      });
+    }
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_community_day_bucket_status ON rusty_activity_community_reservations(day_utc,bucket,status)");
-    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_community_pending_created ON rusty_activity_community_reservations(status,created_at,idempotency_key) WHERE status IN ('pending','uncertain')");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_community_pending_created ON rusty_activity_community_reservations(status,created_at,idempotency_key) WHERE status IN ('pending','started','uncertain')");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_ai_budget (day_utc TEXT PRIMARY KEY, daily_neuron_limit INTEGER NOT NULL, working_neuron_limit INTEGER NOT NULL, invocation_limit INTEGER NOT NULL, bucket_limits_json TEXT NOT NULL, quota_lock_json TEXT)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_ai_reservations (reservation_id TEXT PRIMARY KEY, day_utc TEXT NOT NULL, bucket TEXT NOT NULL, estimated_neurons INTEGER NOT NULL, actual_neurons INTEGER, purpose TEXT NOT NULL, reserved_at TEXT NOT NULL, settled_at TEXT, usage_source TEXT, status TEXT NOT NULL CHECK(status IN ('pending','settled')))");
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_ai_day_bucket ON rusty_activity_ai_reservations(day_utc,bucket,status)");
@@ -355,6 +364,12 @@ export class RustyActivityControlStateMachine {
         if (!same) throw new Error('conflicting-action-manifest');
         if (existing.status !== 'prepared') throw new Error('action-already-claimed');
         return { status: 'already-prepared', actionId: action.actionId };
+      }
+      if (action.kind === 'thread') {
+        this._getThreadReservationForAction({
+          action_id: action.actionId, day_utc: action.dayUtc, profile: action.profile,
+          kind: action.kind, target_id: action.targetId, payload_json: action.payloadJson
+        }, 'pending');
       }
       const actionCount = Number(one(this.sql,
         'SELECT COUNT(*) AS count FROM rusty_activity_actions WHERE day_utc=?', dayUtc)?.count ?? 0);
@@ -544,6 +559,14 @@ export class RustyActivityControlStateMachine {
         this.sql.exec('UPDATE rusty_activity_day SET last_post_attempt_at=? WHERE singleton=1', now);
       }
       if (threadReservation) {
+        this.sql.exec(
+          "UPDATE rusty_activity_community_reservations SET status='started',updated_at=? WHERE idempotency_key=? AND status='pending'",
+          now, threadReservation.idempotencyKey
+        );
+        const claimedReservation = this.getCommunityActionReservation(threadReservation.idempotencyKey);
+        if (claimedReservation?.status !== 'started') {
+          throw new Error('thread-community-reservation-claim-not-confirmed');
+        }
         const afterClaim = this.getSharedCommentReplyBudgetSnapshot(now);
         if (afterClaim.status !== 'ok' || afterClaim.committed !== dailyCommitted) {
           throw new Error('thread-community-reservation-claim-budget-parity-failed');
@@ -574,7 +597,7 @@ export class RustyActivityControlStateMachine {
       if (action.status === 'quarantined') return { status: 'quarantined', actionId, idempotent: true };
       if (action.status !== 'started') throw new Error('action-not-started');
       const threadReservation = action.kind === 'thread'
-        ? this._getThreadReservationForAction(action, 'pending')
+        ? this._getThreadReservationForAction(action, 'started')
         : null;
       if (threadReservation) isoTime(now, 'action-result-time');
       const accountingAt = threadReservation ? `${action.day_utc}T23:59:59.999Z` : null;
@@ -633,7 +656,7 @@ export class RustyActivityControlStateMachine {
         const reservationStatus = confirmed ? 'settled' : 'uncertain';
         const settledAt = confirmed ? proof.readbackAt : null;
         this.sql.exec(
-          "UPDATE rusty_activity_community_reservations SET status=?,updated_at=?,settled_at=? WHERE idempotency_key=? AND status='pending'",
+          "UPDATE rusty_activity_community_reservations SET status=?,updated_at=?,settled_at=? WHERE idempotency_key=? AND status='started'",
           reservationStatus, confirmed ? settledAt : now, settledAt, threadReservation.idempotencyKey
         );
         const savedReservation = this.getCommunityActionReservation(threadReservation.idempotencyKey);
@@ -821,7 +844,7 @@ export class RustyActivityControlStateMachine {
     }
     const records = rows(this.sql,
       "SELECT bucket,status,COUNT(*) AS count FROM rusty_activity_community_reservations " +
-      "WHERE day_utc=? AND status IN ('settled','pending','uncertain') GROUP BY bucket,status",
+      "WHERE day_utc=? AND status IN ('settled','pending','started','uncertain') GROUP BY bucket,status",
       dayUtc);
     const buckets = {};
     for (const bucket of Object.keys(COMMUNITY_ACTION_LIMITS)) {
@@ -831,11 +854,12 @@ export class RustyActivityControlStateMachine {
         : bucket === 'ordinary_comment' ? Number(day.joined_comment_seeded ?? 0) : 0;
       const used = (byStatus.settled ?? 0) + seeded;
       const pending = byStatus.pending ?? 0;
+      const started = byStatus.started ?? 0;
       const uncertain = byStatus.uncertain ?? 0;
-      const committed = used + pending + uncertain;
+      const committed = used + pending + started + uncertain;
       const dailyLimit = COMMUNITY_ACTION_LIMITS[bucket];
       buckets[bucket] = {
-        bucket, dayUtc, dailyLimit, used, pending, uncertain, committed,
+        bucket, dayUtc, dailyLimit, used, pending, started, uncertain, committed,
         remaining: Math.max(0, dailyLimit - committed)
       };
     }
@@ -857,7 +881,7 @@ export class RustyActivityControlStateMachine {
       day.day_utc);
     const unclaimed = one(this.sql,
       "SELECT " +
-      "SUM(CASE WHEN reservation.bucket='ordinary_comment' AND reservation.status IN ('pending','uncertain','settled') " +
+      "SUM(CASE WHEN reservation.bucket='ordinary_comment' AND reservation.status IN ('pending','started','uncertain','settled') " +
       "AND NOT EXISTS (SELECT 1 FROM rusty_activity_actions AS action WHERE action.action_id=reservation.job_id " +
       "AND action.day_utc=reservation.day_utc AND action.kind='thread' " +
       "AND action.status IN ('started','verified','quarantined')) THEN 1 ELSE 0 END) AS joined_unclaimed," +
@@ -970,9 +994,9 @@ export class RustyActivityControlStateMachine {
       const existing = this.getCommunityActionReservation(idempotencyKey);
       if (!existing) throw new Error('community action reservation not found');
       if (existing.status === 'uncertain') return existing;
-      if (existing.status !== 'pending') throw new Error('only pending community action reservations can become uncertain');
+      if (!['pending', 'started'].includes(existing.status)) throw new Error('only pending or started community action reservations can become uncertain');
       this.sql.exec(
-        "UPDATE rusty_activity_community_reservations SET status='uncertain',updated_at=? WHERE idempotency_key=? AND status='pending'",
+        "UPDATE rusty_activity_community_reservations SET status='uncertain',updated_at=? WHERE idempotency_key=? AND status IN ('pending','started')",
         now, idempotencyKey
       );
       const saved = this.getCommunityActionReservation(idempotencyKey);
@@ -989,9 +1013,9 @@ export class RustyActivityControlStateMachine {
       const existing = this.getCommunityActionReservation(idempotencyKey);
       if (!existing) throw new Error('community action reservation not found');
       if (existing.status === 'settled') return existing;
-      if (!['pending', 'uncertain'].includes(existing.status)) throw new Error('community action reservation is not open');
+      if (!['pending', 'started', 'uncertain'].includes(existing.status)) throw new Error('community action reservation is not open');
       this.sql.exec(
-        "UPDATE rusty_activity_community_reservations SET status='settled',updated_at=?,settled_at=? WHERE idempotency_key=? AND status IN ('pending','uncertain')",
+        "UPDATE rusty_activity_community_reservations SET status='settled',updated_at=?,settled_at=? WHERE idempotency_key=? AND status IN ('pending','started','uncertain')",
         now, now, idempotencyKey
       );
       const saved = this.getCommunityActionReservation(idempotencyKey);
@@ -1613,7 +1637,7 @@ export class RustyActivityControlStateMachine {
       "job.record_id AS owner_job_id,job.state AS owner_job_state," +
       "job.created_at AS owner_created_at,job.updated_at AS owner_updated_at " +
       "FROM (SELECT idempotency_key,day_utc,bucket,action_type,status,created_at,updated_at " +
-      "FROM rusty_activity_community_reservations WHERE status IN ('pending','uncertain') " +
+      "FROM rusty_activity_community_reservations WHERE status IN ('pending','started','uncertain') " +
       "ORDER BY created_at ASC,idempotency_key ASC LIMIT 2001) AS reservation " +
       "LEFT JOIN rusty_activity_notification_records AS job " +
       "ON job.record_type='job' AND instr(reservation.idempotency_key,':community:')>0 " +
@@ -1720,7 +1744,7 @@ export class RustyActivityControlStateMachine {
       unresolvedActions.length === 0 &&
       pendingAiReservations.length === 0 &&
       pendingPublicActions.length === 0 &&
-      !pendingCommunityReservations.some(reservation => reservation.status === 'pending') &&
+      !pendingCommunityReservations.some(reservation => ['pending', 'started'].includes(reservation.status)) &&
       orphanedCommunityReservations.length === 0;
     return {
       status: 'stale', runId: state.activeRun.runId,
