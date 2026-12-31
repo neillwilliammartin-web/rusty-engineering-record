@@ -369,9 +369,9 @@ Per shard: 16 × 44 + 16 waits + 4 overhead = **724**, below the 1,024-step inst
 
 **This is still a planning guard, not an end-to-end proof.** The full 50 comment/reply plus five post workload, notifications, three fresh thread reads, discovery, 189 AI invocations, 6,748-Neuron reserve, community reservations, immediate rendered readback, handoff and rollover must all fit the 44-step cap. The calculator does not yet simulate or execute those operations. If a heartbeat would exceed 44, the workflow must batch safe reads or carry the remaining work forward; it must not start a public action unless all four completion steps remain. The existing per-heartbeat 50-step envelope is not changed in production.
 
-### Full 48-slot workload step measurement — 2026-12-31 22:35 UTC
+### Full 48-slot public-write step measurement — 2026-12-31 22:35 UTC
 
-The offline 48-slot full-workload regression now reports the measured durable-step count for every natural slot. It completed the full fixture of **50 comments/replies plus five original posts** across all 48 slots:
+The offline 48-slot public-write regression reports the measured durable-step count for every natural slot. It completed the fixture of **50 comments/replies plus five original posts** across all 48 slots:
 
 | Measure | Observed | Proposed ceiling |
 | --- | ---: | ---: |
@@ -380,8 +380,10 @@ The offline 48-slot full-workload regression now reports the measured durable-st
 | Completed comments/replies | **50** | 50 |
 | Completed original posts | **5** | 5 |
 
-This is useful evidence that the existing **one Workflow per natural heartbeat** model completes the tested full workload comfortably within the proposed 44-step heartbeat and 2,250-step daily working ceilings. It is not a worst-case proof: the fixture does not yet cover every protected research/discovery lane, all thread/community reservation states, every bounded repair/failure/recovery combination, event duplication/reordering, or UTC rollover.
+**Important limitation:** the 35 ordinary-comment jobs in this fixture are seeded with prewritten payload text; only the 15 notification replies use the AI draft path, alongside scheduled-post drafts, bounded post repairs and critics. It does not run 50 fresh AI comment/reply first drafts plus their possible repairs, and it does not exercise the full 189-invocation AI workload. Therefore the 28-step maximum and 1,068 daily total are evidence for this tested public-write schedule only. They are **not** proof that the complete AI workload fits the 44-step heartbeat target.
 
-The three-shard proposal estimates 2,172 steps/day and adds 48 event waits, handoff, deduplication and rollover complexity. The measured one-per-heartbeat fixture uses 1,068 steps/day and reaches 28 steps at its busiest slot. There is no evidence that three-shard coordination is required for this workload. **Do not implement the three-shard coordinator solely on the planning estimate.**
+The fixture also does not yet cover every protected research/discovery lane, all thread/community reservation states, every bounded repair/failure/recovery combination, event duplication/reordering, cross-shard handoff failure, or UTC rollover. The existing source still creates one Workflow per heartbeat; no three-shard event-wait/event-send coordinator has been implemented.
 
-**Next proof:** extend the offline simulator to add the omitted lanes and worst-case retries, then compare one-per-heartbeat and three-shard models against the same full workload, with one authority for action caps, AI reservations and exact-once public POST/readback. Keep the 44-step and 2,250-step ceilings as hard planning limits; if the full scenario exceeds either, carry safe work forward or redesign the schedule rather than increasing the allowance. Production Workflow, Cron, D1, Durable Object bindings and public activity remain unchanged.
+The measured one-per-heartbeat public-write fixture uses 1,068 steps/day and reaches 28 steps at its busiest slot. That is below the proposed 2,250 daily working ceiling and 44-step per-heartbeat planning cap for this fixture. The three-shard proposal estimates 2,172 steps/day and adds 48 event waits, handoff, deduplication and rollover complexity. There is no evidence that three-shard coordination is required for this **tested public-write fixture**; the full AI workload still needs measurement before choosing the architecture.
+
+**Next proof:** extend the offline workload model to include the full AI first-draft/repair/verification/research envelope and the omitted community/thread lanes, then compare one-per-heartbeat and three-shard models against the same complete workload, with one authority for action caps, AI reservations and exact-once public POST/readback. Keep the 44-step and 2,250-step ceilings as hard planning limits; if the full scenario exceeds either, carry safe work forward or redesign the schedule rather than increasing the allowance. Production Workflow, Cron, D1, Durable Object bindings and public activity remain unchanged.
