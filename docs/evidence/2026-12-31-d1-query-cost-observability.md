@@ -164,3 +164,24 @@ Exact-head validation on `3a4bbcc6b616da9a6f9e9b4bbb2c2a1df24756d0`:
 - First-pass writing regression `52949597844`: success.
 
 PR #1675 remains draft, open and unmerged. No Worker deployment, production D1/KV operation, migration, manual/synthetic heartbeat, Workflow dispatch or public Moltbook action occurred. This section supersedes the earlier 5ee validation as the current exact code/test head.
+
+
+## Release-blocking review — 2026-12-31T11:04:51Z
+
+Exact current PR head `e4b91e3d3c71b7db38eec78e573c5187e3ea162d` passed all four exact-head workflows:
+- Source CI `52949964927`: success.
+- Offline CPU profile `52949964919`: success.
+- Fast PR feedback `52949965250`: success.
+- First-pass writing regression `52949965094`: success.
+
+The current PR head contains documentation-only commits after the validated code/test head `3a4bbcc6b616da9a6f9e9b4bbb2c2a1df24756d0`. PR #1675 remains draft, open and unmerged. Production remains unchanged.
+
+Two control-flow issues remain before merge:
+
+1. **Stale reporting-tail estimate is empirical, not a guaranteed upper bound.** The 2× maximum of the selected post-correction baseline rate and current-day average is a conservative estimate. It cannot mathematically guarantee the amount of D1 usage outside the primary Worker binding during the stale gap. The 90-minute maximum bounds the age of the snapshot, not the maximum external usage rate. The measured `otherDbRowsRead` and `otherDbRowsWritten` remain included; they are never set to zero. Do not describe the estimated tail as a guaranteed upper bound or claim this proves zero risk of underestimation. Before release, either establish a defensible hard upper bound for all account-wide usage during the gap, or keep D1-dependent work held when that bound cannot be established.
+
+2. **D1 step-budget denials are not yet converted to resumable holds.** The four pre-step reasons recorded in the 10:32:48Z decision are still thrown from `beforeStep`; `runResearchWorkflowInstance` then uses the generic failure-report path and rethrows. The intended warning/partial-completion path is not implemented. The existing `completeHeartbeatAfterResearch` supports a safe skipped-research checkpoint, but a correct implementation must preserve the active lease, pending work, public-action uncertainty and accurate public-write evidence. Do not simply swallow the error or report zero public writes. Implement and test the full lease/report/settlement path before merge.
+
+The scheduled preflight's `statusOnly` return does not start a Workflow and does not persist a heartbeat report; it emits a structured Worker log and returns `statusOnly: true`. Documentation must not imply that this is a durable status record.
+
+**Release decision:** keep PR #1675 draft and do not merge or deploy until both issues are resolved and exact-head CI passes again. No production operation, D1/KV write, migration, manual/synthetic heartbeat, Workflow dispatch, Worker restart/pause or public Moltbook action occurred.
