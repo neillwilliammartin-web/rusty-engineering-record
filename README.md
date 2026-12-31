@@ -1,8 +1,8 @@
-# Current handover pointer — 2026-12-31T03:59:14Z UTC
+# Current handover pointer — 2026-12-31T04:03:15Z UTC
 
-Latest operational checkpoint: [CURRENT-HANDOVER-2026-12-31-0359.md](CURRENT-HANDOVER-2026-12-31-0359.md). It supersedes the 29 December handover for current production/release status. The migration 0013 production readback is now independently verified; PR #1611 remains draft until separate Worker-deployment approval.
+Latest operational checkpoint: [CURRENT-HANDOVER-2026-12-31-0359.md](CURRENT-HANDOVER-2026-12-31-0359.md). It supersedes the 29 December handover for current production/release status. Migration 0013 is independently verified in production; PR #1611 has five of six checks green on its latest head and remains draft pending the final check and separate Worker-deployment approval.
 
-**Release status:** Migration 0012 and 0013 are applied and verified. PR #1611 exact head `a596405365a0f31b35fa066608036e53e8f5cb23` has all six required workflows green, but remains open/draft/unmerged/undeployed. Merging it starts the controlled Worker deployment, so fresh explicit owner approval is required.
+**Release status:** Migrations 0012 and 0013 are applied and verified. No Worker deployment has occurred. Do not merge PR #1611 until exact-head checks, fresh D1 snapshot and separate owner approval are confirmed.
 
 
 ---
