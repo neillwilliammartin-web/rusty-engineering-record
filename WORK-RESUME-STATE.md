@@ -3360,3 +3360,8 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - First exact-head Source CI and fast feedback found one assertion mismatch; 2,837/2,838 tests passed.
 - The verifier correctly failed closed earlier than the test expected. The assertion now matches the actual earlier inventory guard.
 - No runtime code, allowlist record, 49-step reserve, or release gate changed. Recheck exact-head Source CI, fast feedback and offline CPU profile before merge.
+
+
+## 2026-12-31T04:55:30Z UTC — PR #1654 negative-test correction
+
+The second test run found the two missing-ID fixtures expected each other's failure messages. The 28–29 Dec fixture expects the current-day instance guard; the 30–31 Dec fixture expects the earlier inventory active/errored guard. Both production checks are correct. Assertions corrected; recheck exact-head Source CI, fast feedback, offline CPU profile and first-pass before merge.

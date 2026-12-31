@@ -1841,7 +1841,7 @@ test('reconciles only the five exact 28–29 December readback-recovery reserve 
       readbackRecoveryErroredFixtures.map(readbackRecoveryErroredInstance)
     ),
     verifiedHistoricalErroredWorkflowInstanceIds: expectedIds.slice(1)
-  }), /active or errored instances/u,
+  }), /current-day Workflow instance is failed/u,
   'one unregistered or unverified retained error must still block release');
 });
 
@@ -1930,7 +1930,7 @@ test('reconciles only the five exact 30–31 December pre-fix readback-recovery 
       recentReadbackRecoveryErroredFixtures.map(readbackRecoveryErroredInstance)
     ),
     verifiedHistoricalErroredWorkflowInstanceIds: expectedIds.slice(1)
-  }), /current-day Workflow instance is failed/u,
+  }), /active or errored instances/u,
   'one missing exact historical identity must still block release');
 });
 

@@ -2243,3 +2243,8 @@ The controlled release verifier independently fetched and matched all five retai
 ## 2026-12-31T04:53:30Z UTC — correct historical-fixture negative assertion
 
 The full offline suite passed 2,837/2,838. The only failure was an expected-message mismatch: the verifier correctly rejects an incomplete verified-ID set in readWorkflowInventory before readWorkflowInstances. Updated the test to assert the earlier stable “active or errored instances” failure. No production code, allowlist, reserve or deployment gate changed. Exact-head CI must rerun.
+
+
+## 2026-12-31T04:55:30Z UTC — correct both exact-history negative assertions
+
+The full suite showed two negative fixtures fail at different validation layers. Restored the 28–29 December fixture to expect the current-day instance guard, and changed the 30–31 December fixture to expect the earlier active/errored inventory guard. Both remain fail-closed. No production logic or reserve accounting changed; exact-head checks rerun.
