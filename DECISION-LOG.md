@@ -1,3 +1,9 @@
+## 2026-12-31T21:58:00Z UTC — close unverified AI seed RPC
+
+- Safety review found the new host wrapper exposed `seedAiAllowance(input)` directly, allowing a future caller to submit `verified:true` without authoritative account-wide usage evidence. The pure state-machine seed remains available for offline tests, but the host wrapper's production budget gate is hard-closed.
+- Decision: retain the RPC method for contract compatibility but make the host wrapper reject every seed with `account-wide-durable-object-budget-unverified` until account-wide Free-plan usage and the 25% reserve are proven. Adapter forwarding tests will use an explicitly injected offline test stub. No production binding or seed action is authorised.
+- No live resource, AI inference, public action or deployment was touched.
+
 ## 2026-12-31T21:52:00Z UTC — strengthen deterministic reservation scope compaction
 
 - Review of the stable reservation implementation found that its first bounded scope compactor used four custom 32-bit rolling hashes. Although deterministic and bounded, this is weaker collision protection than is appropriate for a durable accounting identity: a collision could cause unrelated tasks to share a reservation and be held.
