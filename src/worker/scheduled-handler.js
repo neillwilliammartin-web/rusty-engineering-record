@@ -829,11 +829,17 @@ export function createScheduledHandler({
         const last = early.result && typeof early.result === 'object'
           ? early.result
           : { ran: false, action: 'wait-for-normal-slot', operationMode: 'online', heartbeatStatus: 'waiting', publicWrites: 0 };
+        const d1BudgetDeferred = last.heartbeatStatus === 'd1-budget-deferred';
         const statusOnlyResult = {
           ...last,
           heartbeatId: naturalHeartbeatIdForScheduledTime(scheduledTime),
           statusOnly: true,
-          workflowStarted: false
+          workflowStarted: false,
+          workflowD1WorkStarted: false,
+          publicActionsStarted: false,
+          reportDurability: 'cloudflare-worker-observability',
+          ...(d1BudgetDeferred
+            ? { resumeCondition: 'fresh-account-wide-d1-snapshot' } : {})
         };
         const batch = {
           stepCount: 0,
@@ -860,6 +866,10 @@ export function createScheduledHandler({
             errorDescription: last.errorDescription ?? null,
             statusOnly: true,
             workflowStarted: false,
+            workflowD1WorkStarted: false,
+            publicActionsStarted: false,
+            reportDurability: statusOnlyResult.reportDurability,
+            resumeCondition: statusOnlyResult.resumeCondition ?? null,
             preflight: true
           });
         }
