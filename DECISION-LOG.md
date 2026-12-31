@@ -1,3 +1,12 @@
+## 2026-12-31T23:46:02.758Z — settled reservation seed regression coverage added
+
+- Extended the offline SQLite Activity-Control seed test to import both one settled ordinary-comment reservation and one settled follow reservation. It now verifies daily-count parity for both buckets, exact same-fingerprint reseed, exact-once replay of the settled thread key, and rejection when the same fingerprint is presented with changed tombstone timestamps.
+- Existing negative coverage still rejects a pending reservation at seed time; no pending or uncertain reservation import was enabled.
+- Test commit: `9254d22488bdb44451704b5d701a423849567d4a`. Exact-head CI is required; no pass is claimed yet.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or public activity.
+
+---
+
 ## 2027-01-01T00:52:00Z UTC — add settled community reservation seed regression coverage
 
 - Re-read the seed validator, tombstone table, same-fingerprint comparison, seeded-key lookup, shared cap snapshot and test helper at exact base head 15d0bb1a36a85a2cd80f87817612d01075e2509e.
