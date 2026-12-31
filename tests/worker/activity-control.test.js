@@ -67,6 +67,7 @@ function dailyCounts(overrides = {}) {
   return {
     commentReplyCommitted: 0,
     postsCommitted: 0,
+    followCommitted: 0,
     verified: true,
     postCountReadbackVerified: true,
     ...overrides
@@ -695,19 +696,18 @@ test('SQLite community reservations share the 50-action cap and retain a separat
   assert.equal(overflow.committed, 50);
 
   const followControl = machine().control;
-  seed(followControl, []);
-  for (let index = 0; index < 3; index += 1) {
-    const result = followControl.reserveCommunityAction({
-      idempotencyKey: 'follow-' + index, actionType: 'follow-agent', now: '2026-12-31T14:30:00.000Z'
-    });
-    assert.equal(result.ok, true);
-  }
+  seed(followControl, [], { dailyCounts: { followCommitted: 2 } });
+  const lastFollowSlot = followControl.reserveCommunityAction({
+    idempotencyKey: 'follow-last-slot', actionType: 'follow-agent', now: '2026-12-31T14:30:00.000Z'
+  });
+  assert.equal(lastFollowSlot.ok, true);
   const followOverflow = followControl.reserveCommunityAction({
     idempotencyKey: 'follow-overflow', actionType: 'follow-agent', now: '2026-12-31T14:31:00.000Z'
   });
   assert.equal(followOverflow.ok, false);
   assert.equal(followOverflow.reason, 'daily-limit-reached');
   assert.equal(followOverflow.committed, 3);
+  assert.equal(followControl.getDayStatus().followCommitted, 3);
 });
 
 test('manifest seed rejects sensitive keys and permits original posts without a target id', () => {
