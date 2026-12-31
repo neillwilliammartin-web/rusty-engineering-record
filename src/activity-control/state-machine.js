@@ -183,6 +183,7 @@ export class RustyActivityControlStateMachine {
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_heartbeat_counts (day_utc TEXT NOT NULL, heartbeat_id TEXT NOT NULL, comment_reply_count INTEGER NOT NULL, PRIMARY KEY(day_utc, heartbeat_id))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_community_reservations (idempotency_key TEXT PRIMARY KEY, day_utc TEXT NOT NULL, bucket TEXT NOT NULL CHECK(bucket IN ('ordinary_comment','follow')), action_type TEXT NOT NULL CHECK(action_type IN ('thread-participation','follow-agent')), amount INTEGER NOT NULL CHECK(amount=1), status TEXT NOT NULL CHECK(status IN ('pending','uncertain','settled','released')), created_at TEXT NOT NULL, updated_at TEXT NOT NULL, settled_at TEXT, job_id TEXT)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_community_day_bucket_status ON rusty_activity_community_reservations(day_utc,bucket,status)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_community_pending_created ON rusty_activity_community_reservations(status,created_at,idempotency_key) WHERE status IN ('pending','uncertain')");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_ai_budget (day_utc TEXT PRIMARY KEY, daily_neuron_limit INTEGER NOT NULL, working_neuron_limit INTEGER NOT NULL, invocation_limit INTEGER NOT NULL, bucket_limits_json TEXT NOT NULL, quota_lock_json TEXT)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_ai_reservations (reservation_id TEXT PRIMARY KEY, day_utc TEXT NOT NULL, bucket TEXT NOT NULL, estimated_neurons INTEGER NOT NULL, actual_neurons INTEGER, purpose TEXT NOT NULL, reserved_at TEXT NOT NULL, settled_at TEXT, usage_source TEXT, status TEXT NOT NULL CHECK(status IN ('pending','settled')))");
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_ai_day_bucket ON rusty_activity_ai_reservations(day_utc,bucket,status)");
@@ -1463,6 +1464,44 @@ export class RustyActivityControlStateMachine {
       "SELECT action_id,day_utc,profile,kind,target_id,status,heartbeat_id,started_at,expires_at " +
       "FROM rusty_activity_actions WHERE status='started' " +
       "ORDER BY COALESCE(started_at,expires_at),action_id LIMIT 2001");
+    const communityCandidates = rows(this.sql,
+      "SELECT reservation.idempotency_key,reservation.day_utc,reservation.bucket," +
+      "reservation.action_type,reservation.status,reservation.created_at,reservation.updated_at," +
+      "job.record_id AS owner_job_id,job.state AS owner_job_state," +
+      "job.created_at AS owner_created_at,job.updated_at AS owner_updated_at " +
+      "FROM (SELECT idempotency_key,day_utc,bucket,action_type,status,created_at,updated_at " +
+      "FROM rusty_activity_community_reservations WHERE status IN ('pending','uncertain') " +
+      "ORDER BY created_at ASC,idempotency_key ASC LIMIT 2001) AS reservation " +
+      "LEFT JOIN rusty_activity_notification_records AS job " +
+      "ON job.record_type='job' AND instr(reservation.idempotency_key,':community:')>0 " +
+      "AND json_extract(job.payload_json,'$.idempotencyKey')=substr(" +
+      "reservation.idempotency_key,1,instr(reservation.idempotency_key,':community:')-1) " +
+      "ORDER BY reservation.created_at ASC,reservation.idempotency_key ASC");
+    const runStartedMs = Date.parse(runStartedAt);
+    const relevantToRun = item =>
+      Date.parse(item.created_at) >= runStartedMs ||
+      Date.parse(item.updated_at) >= runStartedMs ||
+      Date.parse(item.owner_created_at ?? '') >= runStartedMs ||
+      Date.parse(item.owner_updated_at ?? '') >= runStartedMs ||
+      item.owner_job_state === 'running';
+    const pendingCommunityReservations = communityCandidates.filter(relevantToRun);
+    const communityOwnerJobIds = [...new Set(pendingCommunityReservations
+      .map(item => item.owner_job_id).filter(Boolean))];
+    const baseOverflowSource = runningRows.length > 2000 ? 'running-jobs'
+      : pendingAiReservations.length > 2000 ? 'ai-reservations'
+        : communityCandidates.length > 2000 ? 'community-reservations'
+          : pendingPublicActions.length > 2000 ? 'public-actions' : null;
+    if (baseOverflowSource) {
+      return {
+        status: 'overflow', runId: state.activeRun.runId,
+        startedAt: state.activeRun.startedAt, leaseExpiresAt,
+        inspectedAt: timestamp, overflowSource: baseOverflowSource,
+        runningJobs: [], actions: [], unresolvedActions: [],
+        pendingAiReservations: [], pendingCommunityReservations: [],
+        orphanedCommunityReservations: [], pendingPublicActions: [],
+        threadReservationPortAvailable: false, safeToReleaseLease: false
+      };
+    }
     const actionRows = rows(this.sql,
       "SELECT intent.record_id,intent.parent_id,intent.payload_json,intent.created_at," +
       "job.state AS owner_state,outcome.payload_json AS outcome_payload_json," +
@@ -1476,21 +1515,19 @@ export class RustyActivityControlStateMachine {
       "SELECT latest.record_id FROM rusty_activity_notification_records AS latest " +
       "WHERE latest.record_type='action_intent' AND latest.parent_id=intent.parent_id " +
       "ORDER BY latest.attempt_number DESC,latest.created_at DESC,latest.record_id DESC LIMIT 1) " +
-      "AND (intent.created_at>=? OR job.state='running' OR job.updated_at>=? OR outcome.updated_at>=?) " +
+      "AND (intent.created_at>=? OR job.state='running' OR job.updated_at>=? OR " +
+      "outcome.updated_at>=? OR job.record_id IN (SELECT value FROM json_each(?))) " +
       "ORDER BY intent.created_at ASC,intent.record_id ASC LIMIT 2001",
-      runStartedAt, runStartedAt, runStartedAt);
-
-    const overflowSource = runningRows.length > 2000 ? 'running-jobs'
-      : pendingAiReservations.length > 2000 ? 'ai-reservations'
-        : pendingPublicActions.length > 2000 ? 'public-actions'
-          : actionRows.length > 2000 ? 'action-intents' : null;
+      runStartedAt, runStartedAt, runStartedAt, JSON.stringify(communityOwnerJobIds));
+    const overflowSource = actionRows.length > 2000 ? 'action-intents' : null;
     if (overflowSource) {
       return {
         status: 'overflow', runId: state.activeRun.runId,
         startedAt: state.activeRun.startedAt, leaseExpiresAt,
         inspectedAt: timestamp, overflowSource,
         runningJobs: [], actions: [], unresolvedActions: [],
-        pendingAiReservations: [], pendingPublicActions: [],
+        pendingAiReservations: [], pendingCommunityReservations: [],
+        orphanedCommunityReservations: [], pendingPublicActions: [],
         threadReservationPortAvailable: false, safeToReleaseLease: false
       };
     }
@@ -1532,18 +1569,24 @@ export class RustyActivityControlStateMachine {
           item.publicReadbackEvidence?.staleRecoveryReadback === true) return false;
       return true;
     });
+    const orphanedCommunityReservations = pendingCommunityReservations
+      .filter(item => !item.owner_job_id ||
+        !['held', 'completed', 'failed'].includes(item.owner_job_state))
+      .map(({ owner_job_id, owner_job_state, owner_created_at, owner_updated_at, ...reservation }) => reservation);
     const safeToReleaseLease = runningJobs.length === 0 &&
       unresolvedActions.length === 0 &&
       pendingAiReservations.length === 0 &&
-      pendingPublicActions.length === 0;
+      pendingPublicActions.length === 0 &&
+      !pendingCommunityReservations.some(reservation => reservation.status === 'pending') &&
+      orphanedCommunityReservations.length === 0;
     return {
       status: 'stale', runId: state.activeRun.runId,
       startedAt: state.activeRun.startedAt, leaseExpiresAt,
       inspectedAt: timestamp, runningJobs, actions, unresolvedActions,
-      pendingAiReservations, pendingPublicActions,
-      // The seed rejects unresolved community reservations and this prototype
-      // cannot prepare thread manifests. Any thread intent still appears above
-      // and blocks release until its outcome is resolved/read back.
+      pendingAiReservations, pendingCommunityReservations, orphanedCommunityReservations,
+      pendingPublicActions,
+      // The reservation ledger is inspected, but thread manifests remain disabled
+      // until the exact reservation is atomically consumed by action claim.
       threadReservationPortAvailable: false,
       safeToReleaseLease
     };
