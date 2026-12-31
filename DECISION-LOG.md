@@ -1,3 +1,12 @@
+## 2027-01-01T01:46:00Z UTC — bind persisted action outcome metadata to the saved intent
+
+- Re-read the executor's `recordOutcome` payloads, Activity-Control intent/outcome storage contract, thread result-history validation and updated wrapper regression at exact head befef3eff4254e87e8fbfb6aa7e23afea0a10783.
+- Updated `recordOutcome` to load the saved intent, reject caller-supplied idempotency-key or kind mismatches, and persist the intent-derived idempotency key and kind. It also refuses caller-supplied community-release marker fields; only the transactional result path may append that marker.
+- Added offline coverage that checks kind/key enrichment and rejects mismatched key, mismatched kind and forged release-marker fields. This keeps the strict thread outcome-history validator compatible with the executor's existing payload without trusting caller metadata.
+- Exact-head CI is required; no test pass is claimed yet. No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2026-12-31T23:57:59Z UTC — pre-fix audit: thread release requires durable transport outcome history
 
 - Re-read the exact release predicate, public outcome append/history methods, test fixture and architecture contract at PR head 1c6e07284adf8b6a8192543f7750d02ea6c6a975 (source 9161ec2fa950c76efef42ad9b5b221614e97e8fe, tests 413e732c29888d312889d556443f30524269d5bd).
