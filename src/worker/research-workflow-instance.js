@@ -1136,6 +1136,9 @@ async function runResearchWorkflowWork({
   let continuationAttemptPhase = null;
   let continuationAttemptReason = null;
   let continuationAttemptPrepared = false;
+  let continuationAttemptJobState = null;
+  let continuationAttemptJobReason = null;
+  let continuationAttemptCompletion = null;
 
   // Keep the first public-action slot recovery-first. Its same-heartbeat
   // continuation may publish one independent comment/reply; when that first
@@ -1241,6 +1244,15 @@ async function runResearchWorkflowWork({
     continuationAttemptPhase = workflowEnvelope.phase;
     continuationAttemptReason = continuationOutcome?.reason ?? null;
     continuationAttemptPrepared = Boolean(continuationOutcome?.preparedPublicAction);
+    continuationAttemptJobState = continuationOutcome?.job?.state ?? null;
+    continuationAttemptJobReason = continuationOutcome?.job?.reason ?? null;
+    continuationAttemptCompletion = continuationOutcome?.pendingHeartbeatCompletion
+      ? {
+          finalStatus: continuationOutcome.pendingHeartbeatCompletion.finalStatus ?? null,
+          completionReason: continuationOutcome.pendingHeartbeatCompletion.completionReason ?? null,
+          deadlineReached: continuationOutcome.pendingHeartbeatCompletion.deadlineReached ?? null
+        }
+      : null;
 
     publicActionRecoveryEvidenceCarry = [
       ...publicActionRecoveryEvidenceCarry,
@@ -1569,6 +1581,9 @@ async function runResearchWorkflowWork({
         continuationAttemptPhase,
         continuationAttemptReason,
         continuationAttemptPrepared,
+        continuationAttemptJobState,
+        continuationAttemptJobReason,
+        continuationAttemptCompletion,
         stepCountAfterResearch: workflowEnvelope.stepCount,
         publicWritesAfterInitialAction: workflowEnvelope.publicWrites
       })
