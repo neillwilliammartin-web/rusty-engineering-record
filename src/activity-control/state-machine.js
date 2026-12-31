@@ -159,6 +159,8 @@ export class RustyActivityControlStateMachine {
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_ai_budget (day_utc TEXT PRIMARY KEY, daily_neuron_limit INTEGER NOT NULL, working_neuron_limit INTEGER NOT NULL, invocation_limit INTEGER NOT NULL, bucket_limits_json TEXT NOT NULL, quota_lock_json TEXT)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_ai_reservations (reservation_id TEXT PRIMARY KEY, day_utc TEXT NOT NULL, bucket TEXT NOT NULL, estimated_neurons INTEGER NOT NULL, actual_neurons INTEGER, purpose TEXT NOT NULL, reserved_at TEXT NOT NULL, settled_at TEXT, usage_source TEXT, status TEXT NOT NULL CHECK(status IN ('pending','settled')))");
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_ai_day_bucket ON rusty_activity_ai_reservations(day_utc,bucket,status)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_notification_records (record_type TEXT NOT NULL, record_id TEXT NOT NULL, state TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, payload_json TEXT NOT NULL, PRIMARY KEY(record_type,record_id))");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_notification_pending ON rusty_activity_notification_records(record_type,state,created_at,record_id)");
   }
 
   seedDay({
@@ -703,6 +705,274 @@ export class RustyActivityControlStateMachine {
     });
   }
 
+
+
+  _assertNotificationStateDay() {
+    const day = one(this.sql, 'SELECT day_utc FROM rusty_activity_day WHERE singleton=1');
+    if (!day || !validDay(day.day_utc)) throw new Error('activity-day-not-seeded');
+    return day.day_utc;
+  }
+
+  _getNotificationState(recordType, recordId) {
+    const record = one(this.sql,
+      'SELECT payload_json FROM rusty_activity_notification_records WHERE record_type=? AND record_id=?',
+      recordType, recordId);
+    if (!record) return null;
+    try { return JSON.parse(record.payload_json); }
+    catch { throw new Error('notification-state-payload-corrupt'); }
+  }
+
+  _putNotificationState(recordType, recordId, value, { state = 'active', createdAt = null } = {}) {
+    const timestamp = new Date().toISOString();
+    const existing = one(this.sql,
+      'SELECT created_at FROM rusty_activity_notification_records WHERE record_type=? AND record_id=?',
+      recordType, recordId);
+    const serialized = JSON.stringify(value);
+    if (existing) {
+      this.sql.exec(
+        'UPDATE rusty_activity_notification_records SET state=?,updated_at=?,payload_json=? WHERE record_type=? AND record_id=?',
+        state, timestamp, serialized, recordType, recordId);
+    } else {
+      this.sql.exec(
+        'INSERT INTO rusty_activity_notification_records(record_type,record_id,state,created_at,updated_at,payload_json) VALUES(?,?,?,?,?,?)',
+        recordType, recordId, state, createdAt ?? timestamp, timestamp, serialized);
+    }
+    return structuredClone(value);
+  }
+
+  getNotificationPageCursor() {
+    this._assertNotificationStateDay();
+    const value = this._getNotificationState('notification_page_cursor', 'singleton');
+    return typeof value?.cursor === 'string' && value.cursor.trim() ? value.cursor : null;
+  }
+
+  setNotificationPageCursor(cursor, options = {}) {
+    this._assertNotificationStateDay();
+    if (cursor !== null && (typeof cursor !== 'string' || !cursor.trim() ||
+        cursor.length > 512 || /[\\u0000-\\u001f]/u.test(cursor))) {
+      throw new Error('invalid-notification-page-cursor');
+    }
+    if (!options || typeof options !== 'object' || Array.isArray(options)) {
+      throw new Error('invalid-notification-page-cursor-options');
+    }
+    if (Object.hasOwn(options, 'expectedCursor') &&
+        options.expectedCursor !== null &&
+        (typeof options.expectedCursor !== 'string' || !options.expectedCursor.trim() ||
+         options.expectedCursor.length > 512 || /[\\u0000-\\u001f]/u.test(options.expectedCursor))) {
+      throw new Error('invalid-notification-page-expected-cursor');
+    }
+    return this.storage.transactionSync(() => {
+      const existing = this._getNotificationState('notification_page_cursor', 'singleton');
+      if (Object.hasOwn(options, 'expectedCursor') &&
+          (existing?.cursor ?? null) !== options.expectedCursor) return false;
+      const value = { cursor, updatedAt: new Date().toISOString() };
+      return this._putNotificationState('notification_page_cursor', 'singleton', value);
+    });
+  }
+
+  getNotificationScanCursor() {
+    this._assertNotificationStateDay();
+    return this._getNotificationState('notification_scan_cursor', 'singleton');
+  }
+
+  setNotificationScanCursor(postId, { pageCursor = null, pagePostIds = [] } = {}) {
+    this._assertNotificationStateDay();
+    if (postId !== null && (typeof postId !== 'string' || !postId.trim() ||
+        postId.length > 160 || /[\\u0000-\\u001f]/u.test(postId))) {
+      throw new Error('invalid-notification-scan-post-id');
+    }
+    if (pageCursor !== null && (typeof pageCursor !== 'string' || pageCursor.length > 512 ||
+        /[\\u0000-\\u001f]/u.test(pageCursor))) {
+      throw new Error('invalid-notification-scan-page-cursor');
+    }
+    if (!Array.isArray(pagePostIds) || pagePostIds.length > 100 ||
+        pagePostIds.some(id => typeof id !== 'string' || !id.trim() || id.length > 160 ||
+          /[\\u0000-\\u001f]/u.test(id))) {
+      throw new Error('invalid-notification-scan-page-post-ids');
+    }
+    const normalizedIds = [...new Set(pagePostIds.map(id => id.trim()))];
+    return this.storage.transactionSync(() => {
+      const existing = this._getNotificationState('notification_scan_cursor', 'singleton');
+      if (existing && (existing.pageCursor ?? null) === pageCursor &&
+          Array.isArray(existing.pagePostIds) && existing.pagePostIds.length > 0) {
+        const prefixMatches = existing.pagePostIds.length <= normalizedIds.length &&
+          existing.pagePostIds.every((id, index) => normalizedIds[index] === id);
+        if (!prefixMatches) throw new Error('notification-page-post-inventory-conflict');
+      }
+      const value = {
+        postId: postId === null ? null : postId.trim(),
+        pageCursor,
+        pagePostIds: normalizedIds,
+        updatedAt: new Date().toISOString()
+      };
+      return this._putNotificationState('notification_scan_cursor', 'singleton', value);
+    });
+  }
+
+  setNotificationContinuationCheckpoint({ pageCursor, scanCursor, expectedPageCursor } = {}) {
+    this._assertNotificationStateDay();
+    for (const [field, value] of [['page cursor', pageCursor], ['scan cursor', scanCursor]]) {
+      if (value !== null && (typeof value !== 'string' || !value.trim() ||
+          value.length > 512 || /[\\u0000-\\u001f]/u.test(value))) {
+        throw new Error('invalid-notification-' + field.replace(/ /gu, '-') );
+      }
+    }
+    if (arguments[0] && Object.hasOwn(arguments[0], 'expectedPageCursor') &&
+        expectedPageCursor !== null && (typeof expectedPageCursor !== 'string' ||
+          !expectedPageCursor.trim() || expectedPageCursor.length > 512 ||
+          /[\\u0000-\\u001f]/u.test(expectedPageCursor))) {
+      throw new Error('invalid-notification-expected-page-cursor');
+    }
+    return this.storage.transactionSync(() => {
+      const current = this._getNotificationState('notification_page_cursor', 'singleton');
+      if (arguments[0] && Object.hasOwn(arguments[0], 'expectedPageCursor') &&
+          (current?.cursor ?? null) !== expectedPageCursor) return false;
+      const timestamp = new Date().toISOString();
+      this._putNotificationState('notification_page_cursor', 'singleton', {
+        cursor: pageCursor, updatedAt: timestamp
+      });
+      this._putNotificationState('notification_scan_cursor', 'singleton', {
+        postId: scanCursor, pageCursor: null, pagePostIds: [], updatedAt: timestamp
+      });
+      return { pageCursor, scanCursor, updatedAt: timestamp };
+    });
+  }
+
+  getNotificationCommentPageState(postId) {
+    this._assertNotificationStateDay();
+    requiredString(postId, 'notification-comment-page-post-id', 160);
+    return this._getNotificationState('notification_comment_page_cursor', postId);
+  }
+
+  getNotificationCommentPageStates(postIds) {
+    this._assertNotificationStateDay();
+    if (!Array.isArray(postIds) || postIds.length > 500) throw new Error('invalid-notification-comment-page-post-ids');
+    const unique = [...new Set(postIds.map(id => requiredString(id, 'notification-comment-page-post-id', 160)))];
+    return unique.flatMap(postId => {
+      const state = this._getNotificationState('notification_comment_page_cursor', postId);
+      return state ? [{ postId, ...state }] : [];
+    });
+  }
+
+  listPendingNotificationCommentPageStates(limit = 100) {
+    this._assertNotificationStateDay();
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
+      throw new Error('invalid-notification-comment-page-state-limit');
+    }
+    return rows(this.sql,
+      "SELECT record_id,payload_json FROM rusty_activity_notification_records WHERE record_type='notification_comment_page_cursor' AND json_extract(payload_json,'$.retry')=1 ORDER BY updated_at ASC,record_id ASC LIMIT ?",
+      limit).map(record => {
+        let value;
+        try { value = JSON.parse(record.payload_json); }
+        catch { throw new Error('notification-state-payload-corrupt'); }
+        return { postId: record.record_id, ...value };
+      });
+  }
+
+  setNotificationCommentPageState(postId, state) {
+    this._assertNotificationStateDay();
+    requiredString(postId, 'notification-comment-page-post-id', 160);
+    return this.storage.transactionSync(() => {
+      if (state === null) {
+        this.sql.exec(
+          "DELETE FROM rusty_activity_notification_records WHERE record_type='notification_comment_page_cursor' AND record_id=?",
+          postId);
+        return true;
+      }
+      if (!state || typeof state !== 'object' || Array.isArray(state)) {
+        throw new Error('invalid-notification-comment-page-state');
+      }
+      const previous = this._getNotificationState('notification_comment_page_cursor', postId) ?? {};
+      const choose = (key, fallback) => state[key] !== undefined ? state[key] :
+        previous[key] !== undefined ? previous[key] : fallback;
+      const normalizeIds = (raw, maximum, maximumLength) => {
+        if (!Array.isArray(raw) || raw.length > maximum ||
+            raw.some(value => typeof value !== 'string' || !value.trim() ||
+              value.length > maximumLength || /[\\u0000-\\u001f]/u.test(value))) {
+          throw new Error('invalid-notification-comment-page-id-list');
+        }
+        return [...new Set(raw.map(value => value.trim()))].slice(-maximum);
+      };
+      const cursor = choose('cursor', null);
+      const nextCursor = choose('nextCursor', null);
+      for (const value of [cursor, nextCursor]) {
+        if (value !== null && (typeof value !== 'string' || !value.trim() ||
+            value.length > 512 || /[\\u0000-\\u001f]/u.test(value))) {
+          throw new Error('invalid-notification-comment-page-cursor');
+        }
+      }
+      const pageLimit = choose('limit', 100);
+      if (!Number.isSafeInteger(pageLimit) || pageLimit < 1 || pageLimit > 200) {
+        throw new Error('invalid-notification-comment-page-limit');
+      }
+      const flags = {
+        hasMoreSelected: choose('hasMoreSelected', false),
+        hasMorePages: choose('hasMorePages', false),
+        retry: choose('retry', false),
+        readFailed: choose('readFailed', false)
+      };
+      if (Object.values(flags).some(value => typeof value !== 'boolean')) {
+        throw new Error('invalid-notification-comment-page-flags');
+      }
+      const value = {
+        cursor, limit: pageLimit,
+        processedCommentIds: normalizeIds(choose('processedCommentIds', []), 500, 160),
+        pendingCommentIds: normalizeIds(choose('pendingCommentIds', []), 100, 160),
+        nextCursor, ...flags, updatedAt: new Date().toISOString()
+      };
+      return this._putNotificationState('notification_comment_page_cursor', postId, value);
+    });
+  }
+
+  saveNotification(notification) {
+    this._assertNotificationStateDay();
+    const id = requiredString(notification?.id, 'notification-id', 256);
+    const receivedAt = notification?.receivedAt;
+    isoTime(receivedAt, 'notification-received-at');
+    if (!notification || typeof notification !== 'object' || Array.isArray(notification) ||
+        JSON.stringify(notification).length > 16_384 || containsSensitiveField(notification)) {
+      throw new Error('invalid-notification-record');
+    }
+    const value = { ...structuredClone(notification), id, receivedAt, acknowledgedAt: null, replyJobId: null };
+    return this.storage.transactionSync(() => {
+      const existing = this._getNotificationState('notification', id);
+      if (existing) {
+        const comparable = { ...existing, acknowledgedAt: null, replyJobId: null };
+        if (JSON.stringify(comparable) === JSON.stringify(value)) return structuredClone(existing);
+        throw new Error('notification-id-conflict');
+      }
+      this._putNotificationState('notification', id, value, { state: 'pending', createdAt: receivedAt });
+      return structuredClone(this._getNotificationState('notification', id));
+    });
+  }
+
+  getNotification(notificationId) {
+    this._assertNotificationStateDay();
+    return this._getNotificationState('notification', requiredString(notificationId, 'notification-id', 256));
+  }
+
+  getNotificationsByIds(ids) {
+    this._assertNotificationStateDay();
+    if (!Array.isArray(ids) || ids.length > 1_000) throw new Error('invalid-notification-ids');
+    return [...new Set(ids.map(id => requiredString(id, 'notification-id', 256)))]
+      .flatMap(id => {
+        const value = this._getNotificationState('notification', id);
+        return value ? [value] : [];
+      });
+  }
+
+  listPendingNotifications(limit = 100) {
+    this._assertNotificationStateDay();
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
+      throw new Error('invalid-pending-notification-limit');
+    }
+    return rows(this.sql,
+      "SELECT payload_json FROM rusty_activity_notification_records WHERE record_type='notification' AND state='pending' AND json_extract(payload_json,'$.acknowledgedAt') IS NULL AND json_extract(payload_json,'$.expiredAt') IS NULL AND json_extract(payload_json,'$.retiredAt') IS NULL ORDER BY created_at ASC,record_id ASC LIMIT ?",
+      limit).map(record => {
+        try { return JSON.parse(record.payload_json); }
+        catch { throw new Error('notification-state-payload-corrupt'); }
+      });
+  }
 
   getDayStatus() {
     const day = one(this.sql, 'SELECT * FROM rusty_activity_day WHERE singleton=1');
