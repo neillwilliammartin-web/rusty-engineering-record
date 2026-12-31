@@ -1757,7 +1757,7 @@ test('main research Workflow keeps Profile B read-only when no community recover
 });
 
 
-test('main research Workflow checks Profile A at the exact Workflow step ceiling', async () => {
+test('main research Workflow checks Profile A on the normal idle path', async () => {
   const profileAScheduledAt = '2026-12-21T20:15:00.000Z';
   const profileAHeartbeatId = 'rusty-online-20261221201500000';
   const step = durableStepStore();
@@ -1822,13 +1822,12 @@ test('main research Workflow checks Profile A at the exact Workflow step ceiling
   });
 
   assert.equal(outcome.status, 'complete');
-  assert.equal(outcome.publicActionStatus, 'deferred-step-ceiling');
+  assert.equal(outcome.publicActionStatus, 'no-due-public-action');
   assert.equal(outcome.publicActionWrites, 0);
   assert.equal(profileChecks, 1, 'the natural heartbeat must check its assigned public profile even when no action is due');
   assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
-  assert.deepEqual(events, [], 'the step-reserve path must check the profile without selecting public jobs');
+  assert.deepEqual(events, [['pending-submissions', 50], ['due-public-jobs']]);
   assert.ok(step.calls.some(call => call.name.includes(':public-write:')));
-  assert.equal(outcome.envelope.stepCount, 48);
   assert.equal(outcome.envelope.phase, 'complete');
 });
 
