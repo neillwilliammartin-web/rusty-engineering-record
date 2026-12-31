@@ -1,3 +1,11 @@
+## 2026-12-31T20:06:00Z UTC — close two page-bound cursor test gaps
+
+- The latest notification unit run reduced the selector failures to two. First, the pure planner exposed the inventory-conflict flag but still returned candidate posts; only the repository wrapper held them. That leaves an unsafe direct planner contract. Second, a test expected posts outside the current smaller GET page to count as current-page pending, which contradicts the page-cursor rule: those posts are revisited when the API cursor advances to the next page.
+- Decision: make the pure planner itself return an empty, held inventory on a same-cursor page-inventory conflict. Keep current-page pending accounting strictly scoped to the actual current GET page; saved wider page IDs locate the scan cursor but do not hold the smaller page open.
+- Add/retain assertions for both behaviours. Full 48-slot replay remains unvalidated; no production activity or resources touched.
+
+---
+
 ## 2026-12-31T20:02:00Z UTC — align existing cursor regressions with page-bound checkpoint semantics
 
 - Re-read the exact-head CPU-profile failure log and the affected planner tests.
