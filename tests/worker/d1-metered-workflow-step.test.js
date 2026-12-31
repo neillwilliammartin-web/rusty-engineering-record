@@ -107,6 +107,63 @@ test('durable D1 step wrapper observes completed results on first execution and 
   assert.equal(replay.callbackCalls, 0);
 });
 
+test('pre-execution D1 budget holds are durable and replay without running the business callback', async () => {
+  const reason = 'd1-governor-step-read-budget-exhausted';
+  let beforeStepCalls = 0;
+  let businessCallbackCalls = 0;
+  const beforeStep = async ({ stepName, stepClass, stepMeter }) => {
+    beforeStepCalls += 1;
+    stepMeter.recordResult(providerResult(7, 0));
+    const error = Object.assign(new Error('reserved step budget exhausted'), { code: reason });
+    Object.defineProperty(error, 'd1PreExecutionHold', {
+      value: { version: 1, reason, stepName, stepClass }
+    });
+    throw error;
+  };
+  const firstMeter = createD1UsageMeter();
+  const firstAggregate = createD1UsageMeter();
+  const first = storedStep();
+  const firstWrapped = createD1MeteredWorkflowStep(first, firstMeter, firstAggregate, { beforeStep });
+
+  await assert.rejects(firstWrapped.do(
+    'rusty-research:heartbeat-1:work-unit:research:job-1',
+    { retries: 0 },
+    async () => {
+      businessCallbackCalls += 1;
+      return { shouldNeverRun: true };
+    }
+  ), error => error.name === 'D1WorkflowStepBudgetHoldError' &&
+    error.code === reason && error.d1PreExecutionHold?.stepClass === 'work-unit');
+  assert.equal(businessCallbackCalls, 0);
+  assert.equal(beforeStepCalls, 1);
+  assert.equal(first.callbackCalls, 1, 'the durable wrapper stores a successful hold result');
+  assert.equal(firstAggregate.snapshot().rowsRead, 7);
+  assert.equal(first.storedValue.value.kind, 'rusty-d1-pre-execution-hold');
+  assert.equal(first.storedValue.value.hold.reason, reason);
+
+  const replayMeter = createD1UsageMeter();
+  const replayAggregate = createD1UsageMeter();
+  const replay = storedStep(first.storedValue);
+  const replayWrapped = createD1MeteredWorkflowStep(replay, replayMeter, replayAggregate, {
+    beforeStep: async () => { throw new Error('replayed hold must not re-run its guard'); }
+  });
+  await assert.rejects(replayWrapped.do(
+    'rusty-research:heartbeat-1:work-unit:research:job-1',
+    { retries: 0 },
+    async () => {
+      businessCallbackCalls += 1;
+      throw new Error('replayed hold must not run business logic');
+    }
+  ), error => error.name === 'D1WorkflowStepBudgetHoldError' &&
+    error.code === reason && error.d1PreExecutionHold?.stepName ===
+      'rusty-research:heartbeat-1:work-unit:research:job-1');
+  assert.equal(replay.callbackCalls, 0);
+  assert.equal(businessCallbackCalls, 0);
+  assert.equal(beforeStepCalls, 1);
+  assert.equal(replayAggregate.snapshot().rowsRead, 7,
+    'replay restores the exact guard-query usage without counting it twice');
+});
+
 test('durable D1 step wrapper preserves undefined callback results', async () => {
   const stepMeter = createD1UsageMeter();
   const heartbeatMeter = createD1UsageMeter();
