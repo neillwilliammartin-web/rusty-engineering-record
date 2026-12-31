@@ -722,8 +722,10 @@ export class RustyActivityControlStateMachine {
     catch { throw new Error('notification-state-payload-corrupt'); }
   }
 
-  _putNotificationState(recordType, recordId, value, { state = 'active', createdAt = null } = {}) {
-    const timestamp = new Date().toISOString();
+  _putNotificationState(recordType, recordId, value, {
+    state = 'active', createdAt = null, updatedAt = null
+  } = {}) {
+    const timestamp = updatedAt ?? new Date().toISOString();
     const existing = one(this.sql,
       'SELECT created_at FROM rusty_activity_notification_records WHERE record_type=? AND record_id=?',
       recordType, recordId);
@@ -830,10 +832,10 @@ export class RustyActivityControlStateMachine {
       const timestamp = new Date().toISOString();
       this._putNotificationState('notification_page_cursor', 'singleton', {
         cursor: pageCursor, updatedAt: timestamp
-      });
+      }, { updatedAt: timestamp });
       this._putNotificationState('notification_scan_cursor', 'singleton', {
         postId: scanCursor, pageCursor: null, pagePostIds: [], updatedAt: timestamp
-      });
+      }, { updatedAt: timestamp });
       return { pageCursor, scanCursor, updatedAt: timestamp };
     });
   }
