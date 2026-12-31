@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import worker, { RustyActivityControl } from '../../src/activity-control/index.js';
 import { RustyActivityControlStateMachine } from '../../src/activity-control/state-machine.js';
 import { createActivityControlAiRepository } from '../../src/activity-control/ai-accounting-adapter.js';
-import { createPublicActionRecoveryAdapter } from '../../src/activity-control/public-action-recovery.js';
+import { createDailyPublicActionRecoveryAdapter, createPublicActionRecoveryAdapter } from '../../src/activity-control/public-action-recovery.js';
 import { createAccountedAiRunner, createAccountedAiWritingService } from '../../src/content/ai-writing-service.js';
 import { calculateDailyWorkflowStepEnvelope, canStartPublicAction, DAILY_WORKFLOW_STEP_LIMITS } from '../../src/activity-control/daily-workflow-budget.js';
 import {
@@ -1416,4 +1416,58 @@ test('DO authority permits Profile B comments but rejects Profile B original-pos
   const { control: postControl } = machine();
   assert.throws(() => seed(postControl, [manifest('profile-b-post', { profile: 'b', kind: 'post' })]),
     /profile-post-ownership-mismatch/u);
+});
+
+
+test('daily GET-only recovery resolves the exact UTC Durable Object and never submits a POST', async () => {
+  const { control } = machine();
+  const action = {
+    ...manifest('daily-recovery-routed', {
+      kind: 'comment',
+      payload: { postId: 'target-daily-recovery', text: 'The daily control object owns this recovery.' }
+    }),
+    dayUtc
+  };
+  seed(control, [action]);
+  claim(control, action.actionId, 'a', 'heartbeat-daily-recovery', '2026-12-31T14:30:00.000Z');
+
+  const names = [];
+  const namespace = {
+    idFromName(name) {
+      names.push(name);
+      return { name };
+    },
+    get(id) {
+      assert.equal(id.name, 'rusty-public-activity-v1:' + dayUtc);
+      return control;
+    }
+  };
+  let submitCalls = 0;
+  const platform = {
+    async submit() { submitCalls += 1; throw new Error('recovery must never submit'); },
+    async readPublic() {
+      return {
+        available: true, visible: true, verified: true, verificationStatus: 'verified',
+        remoteId: 'remote-daily-recovery',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', found: true, verified: true,
+          commentId: 'remote-daily-recovery'
+        }
+      };
+    }
+  };
+  const adapter = createDailyPublicActionRecoveryAdapter({
+    namespace, platform, nowProvider: () => '2026-12-31T14:30:02.000Z'
+  });
+  const result = await adapter.recoverStartedActions({ dayUtc, profile: 'a', limit: 1 });
+  assert.deepEqual(names, ['rusty-public-activity-v1:' + dayUtc]);
+  assert.equal(result.recovered, 1);
+  assert.equal(result.quarantined, 0);
+  assert.equal(submitCalls, 0);
+  assert.deepEqual(control.listStartedActions({
+    dayUtc, profile: 'a', now: '2026-12-31T14:30:03.000Z'
+  }), []);
+  assert.throws(() => adapter.recoverStartedActions({
+    dayUtc: '2026-02-30', profile: 'a'
+  }), /invalid-recovery-day-utc/u);
 });
