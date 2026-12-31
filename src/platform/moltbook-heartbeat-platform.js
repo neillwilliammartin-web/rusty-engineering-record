@@ -1385,6 +1385,12 @@ export function createMoltbookHeartbeatPlatform({
       }
       return { available: false, visible: false, evidence: 'unsupported-public-readback-kind' };
     } catch (error) {
+      // The bounded recovery fetch rejects this request before network I/O.
+      // Preserve that exact not-sent signal so the Workflow envelope does not
+      // charge a recovery read that never reached Moltbook.
+      if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error?.notSent === true) {
+        throw error;
+      }
       return {
         available: false,
         visible: false,
