@@ -679,7 +679,9 @@ test('fresh public-action preparation accepts a valid UTC date and preserves its
     }
   });
 
-  assert.equal(result.status, 'research-pending');
+  // The heartbeat wrapper is research-pending, while the durable preparation
+  // checkpoint is the persisted `prepared` result returned by this coordinator.
+  assert.equal(result.status, 'prepared');
   assert.equal(result.envelope.phase, 'public-submit');
   assert.equal(result.envelope.workUnit.recordId, actionId);
   assert.equal(result.envelope.workUnit.reservationId, reservationId);
