@@ -374,6 +374,8 @@ test('runtime connects D1, all authored post ideas, live Moltbook readers and a 
   assert.equal(conversationBudget.dailyLimit, null);
   assert.equal(conversationBudget.workingLimit, null);
   assert.equal(notificationBudget.dailyLimit, calculateAiDailyBudget().aiNotificationReplies);
+  const notificationRepairBudget = await runtime.repository.getBudgetSnapshot('aiNotificationReplyRepairs', now);
+  assert.equal(notificationRepairBudget.dailyLimit, calculateAiDailyBudget().aiNotificationReplyRepairs);
   assert.equal((await runtime.repository.getBudgetSnapshot('aiScheduledPosts', '2026-12-07T23:00:00.000Z')).dailyLimit, calculateAiDailyBudget().aiScheduledPosts);
   assert.equal(verificationBudget.dailyLimit, calculateAiDailyBudget().aiVerificationChecks);
   assert.equal(criticBudget.dailyLimit, calculateAiDailyBudget().aiWritingCritiques);
