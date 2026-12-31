@@ -355,7 +355,7 @@ test('when every post-activation slot is an exact deferral, CPU stays unavailabl
     workflowCpuStart,
     cpuUntil,
     activationTimestamp,
-    expectedCronSlots: new Set([Math.floor(Date.parse(workflowCpuStart) / 60_000)]),
+    expectedCronSlots: new Set([Math.floor(activationTimestamp / 60_000)]),
     verifiedPreWorkflowDeferredInstanceIds: [deferredId]
   });
   assert.equal(result.instanceCount, 0);
