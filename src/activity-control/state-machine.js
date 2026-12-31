@@ -926,8 +926,27 @@ export class RustyActivityControlStateMachine {
   }
 
   saveIntent(intent) {
-    if (!intent || typeof intent !== 'object' || Array.isArray(intent)) throw new Error('invalid-public-action-intent');
-    this.savePublicActionIntent(intent, intent.id, 1);
+    if (!intent || typeof intent !== 'object' || Array.isArray(intent)) {
+      throw new Error('invalid-public-action-intent');
+    }
+    const id = requiredString(intent.id, 'public-action-intent-id', 200);
+    const existing = this._getNotificationState('action_intent', id);
+    if (existing) {
+      const saved = existing.intent;
+      if (saved.idempotencyKey !== intent.idempotencyKey || saved.kind !== intent.kind ||
+          saved.sourceId !== intent.sourceId || (saved.workProfile ?? null) !== (intent.workProfile ?? null) ||
+          !sameJsonValue(saved.payload, intent.payload)) {
+        throw new Error('public action intent ID conflict');
+      }
+      const previousOutcome = this.getPublicOutcome(id);
+      if (previousOutcome) {
+        return previousOutcome.resolution?.state === 'not-visible' &&
+          previousOutcome.resolution.retryable === true;
+      }
+      const ownerJob = this.getJob(id);
+      return ['queued', 'deferred'].includes(ownerJob?.state);
+    }
+    this.savePublicActionIntent(intent, id, 1);
     return true;
   }
 
