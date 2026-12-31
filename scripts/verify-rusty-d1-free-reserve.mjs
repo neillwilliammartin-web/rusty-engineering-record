@@ -976,7 +976,80 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     stepCount: 1,
     resolution: 'Exact first post-release natural-heartbeat regression on the Phase 1 metering release. Hotfix PR #1594 merged as b2fd1087cf9ea1f39157d5012416898bf839838f and is included in deployed release commit b5e0248095ff46fc4933b48b5b759b023c206d50 (Worker version 8f5275e9-20aa-4721-89b1-2a339e3a837c; Workflow version 48986623-1e17-47c2-87a5-c4cc902e58e3). The next natural heartbeat at 01:15 completed successfully with 36 steps. The exact 00:15 failure remains in the historical allowlist solely to reconcile retained Cloudflare history; the repair is confirmed.'
   }),
+,
 
+  // Exact retained readback-recovery budget failures from the pre-fix Workflow version.
+  // These are reconciled by ID and complete details only; all five still consume 49 steps each.
+  Object.freeze({
+    id: 'rusty-online-20261231041500000',
+    versionId: '48986623-1e17-47c2-87a5-c4cc902e58e3',
+    scheduledAt: '2026-12-31T04:15:00.000Z',
+    workProfile: 'a',
+    startedAt: '2026-12-31T04:15:48.333Z',
+    endedAt: '2026-12-31T04:17:20.588Z',
+    errorName: 'RangeError',
+    errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
+    stepCount: 37,
+    failedStepNames: [],
+    resolvedByCommit: 'b84acca5e54403cfa4328eaba6f87824f24fee52',
+    resolution: 'Exact pre-fix failure on Workflow version 48986623-1e17-47c2-87a5-c4cc902e58e3. PR #1649 preserves the not-sent recovery-budget signal through the platform readback boundary; this exact retained failure remains charged at the full 49-step ceiling. Production confirmation remains pending until the corrected Worker is deployed and natural heartbeats are observed.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261231014500000',
+    versionId: '48986623-1e17-47c2-87a5-c4cc902e58e3',
+    scheduledAt: '2026-12-31T01:45:00.000Z',
+    workProfile: 'b',
+    startedAt: '2026-12-31T01:45:48.389Z',
+    endedAt: '2026-12-31T01:47:51.287Z',
+    errorName: 'RangeError',
+    errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
+    stepCount: 35,
+    failedStepNames: [],
+    resolvedByCommit: 'b84acca5e54403cfa4328eaba6f87824f24fee52',
+    resolution: 'Exact pre-fix failure on Workflow version 48986623-1e17-47c2-87a5-c4cc902e58e3. PR #1649 preserves the not-sent recovery-budget signal through the platform readback boundary; this exact retained failure remains charged at the full 49-step ceiling. Production confirmation remains pending until the corrected Worker is deployed and natural heartbeats are observed.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261230214500000',
+    versionId: '48986623-1e17-47c2-87a5-c4cc902e58e3',
+    scheduledAt: '2026-12-30T21:45:00.000Z',
+    workProfile: 'b',
+    startedAt: '2026-12-30T21:45:49.363Z',
+    endedAt: '2026-12-30T21:47:53.998Z',
+    errorName: 'RangeError',
+    errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
+    stepCount: 34,
+    failedStepNames: [],
+    resolvedByCommit: 'b84acca5e54403cfa4328eaba6f87824f24fee52',
+    resolution: 'Exact pre-fix failure on Workflow version 48986623-1e17-47c2-87a5-c4cc902e58e3. PR #1649 preserves the not-sent recovery-budget signal through the platform readback boundary; this exact retained failure remains charged at the full 49-step ceiling. Production confirmation remains pending until the corrected Worker is deployed and natural heartbeats are observed.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261230184500000',
+    versionId: '48986623-1e17-47c2-87a5-c4cc902e58e3',
+    scheduledAt: '2026-12-30T18:45:00.000Z',
+    workProfile: 'b',
+    startedAt: '2026-12-30T18:45:49.925Z',
+    endedAt: '2026-12-30T18:46:37.714Z',
+    errorName: 'RangeError',
+    errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
+    stepCount: 20,
+    failedStepNames: [],
+    resolvedByCommit: 'b84acca5e54403cfa4328eaba6f87824f24fee52',
+    resolution: 'Exact pre-fix failure on Workflow version 48986623-1e17-47c2-87a5-c4cc902e58e3. PR #1649 preserves the not-sent recovery-budget signal through the platform readback boundary; this exact retained failure remains charged at the full 49-step ceiling. Production confirmation remains pending until the corrected Worker is deployed and natural heartbeats are observed.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261230164500000',
+    versionId: '48986623-1e17-47c2-87a5-c4cc902e58e3',
+    scheduledAt: '2026-12-30T16:45:00.000Z',
+    workProfile: 'b',
+    startedAt: '2026-12-30T16:45:48.638Z',
+    endedAt: '2026-12-30T16:47:29.360Z',
+    errorName: 'RangeError',
+    errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
+    stepCount: 33,
+    failedStepNames: [],
+    resolvedByCommit: 'b84acca5e54403cfa4328eaba6f87824f24fee52',
+    resolution: 'Exact pre-fix failure on Workflow version 48986623-1e17-47c2-87a5-c4cc902e58e3. PR #1649 preserves the not-sent recovery-budget signal through the platform readback boundary; this exact retained failure remains charged at the full 49-step ceiling. Production confirmation remains pending until the corrected Worker is deployed and natural heartbeats are observed.'
+  })
 ]);
 
 function safeWorkflowDiagnosticText(value, maxLength = 320) {
@@ -1023,10 +1096,12 @@ export function summarizeErroredWorkflowInstance(instance, listEntry = null) {
 export function verifyHistoricalWorkflowInstance(instance, expected, until) {
   const endedAt = Date.parse(instance?.end ?? '');
   const untilAt = Date.parse(until ?? '');
+  const hasExpectedFailedStepNames = Array.isArray(expected.failedStepNames) ||
+    Boolean(expected.failedStepName);
   const expectedFailedStepNames = Array.isArray(expected.failedStepNames)
     ? expected.failedStepNames
     : expected.failedStepName ? [expected.failedStepName] : [];
-  const failedStepsMatch = expectedFailedStepNames.length === 0 || (
+  const failedStepsMatch = !hasExpectedFailedStepNames || (
     Array.isArray(instance?.steps) &&
     instance.steps.filter(step => step?.success === false).length === expectedFailedStepNames.length &&
     expectedFailedStepNames.every(expectedStepName => instance.steps.some(step =>
