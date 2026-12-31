@@ -201,6 +201,18 @@ function validProof(action, overrides = {}) {
   };
 }
 
+function recordThreadTransportOutcome(control, action, transportOutcome) {
+  const intent = control.getPublicActionIntent(action.actionId);
+  assert.ok(intent, 'thread action intent is persisted before its transport result');
+  return control.recordPublicOutcome(action.actionId, {
+    actionId: action.actionId,
+    idempotencyKey: intent.idempotencyKey,
+    kind: 'thread-participation',
+    transportOutcome,
+    resolution: { state: 'uncertain', retryable: false }
+  });
+}
+
 test('community reservation schema migration preserves legacy rows and adds started state', () => {
   const storage = createStorage();
   storage.db.exec(
@@ -1203,6 +1215,7 @@ test('thread reservation releases its daily slot only after authoritative not-vi
   const claimed = claim(control, action.actionId, 'a', 'heartbeat-unsent-thread', owner.now);
   assert.equal(claimed.status, 'started');
   assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 50);
+  recordThreadTransportOutcome(control, action, 'not-sent');
 
   const initialUnavailableProof = validProof(action, {
     visible: false, authoritative: false, verifiedBadge: false,
@@ -1288,6 +1301,7 @@ test('thread reservation release cannot rewrite accepted transport or trust mism
     assert.equal(reserved.ok, true, item.id);
     const action = prepareReservedThreadAction(control, owner);
     const claimed = claim(control, action.actionId, 'a', 'heartbeat-held-' + item.id, owner.now);
+    recordThreadTransportOutcome(control, action, item.originalTransport);
     const initial = validProof(action, {
       visible: item.initialVisible ?? false, authoritative: false, verifiedBadge: false,
       transportOutcome: item.originalTransport, readbackStatusCode: 503,
