@@ -1,3 +1,9 @@
+## 2026-12-31T22:45:00Z UTC — DO authority now rejects Profile B original posts
+
+- Added the Profile A-only original-post rule to both action-manifest validation and the atomic claim boundary. Profile B comment/reply manifests remain allowed; Profile B post manifests fail with `profile-post-ownership-mismatch` before entering the prepared action table.
+- Added an offline SQLite regression proving a Profile B comment can be claimed while a Profile B post cannot be seeded. No action cap, pacing, Profile A post path, thread hold or production gate was changed.
+- Exact-head tests pending. No live Moltbook action, AI inference, production DO namespace/binding or Worker deployment was used.
+
 ## 2026-12-31T22:43:00Z UTC — enforce Profile B post prohibition in the DO authority
 
 - Exact source trace of `RustyActivityControlStateMachine.validateManifest` found it validates profile values and kind values but does not reject a `kind=post` manifest owned by Profile B. The normal Worker runtime restricts original posts to Profile A, but the independent DO claim authority must enforce that rule itself rather than trust its caller.
