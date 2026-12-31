@@ -623,6 +623,7 @@ test('notification reply acknowledgement requires exact public visibility, not a
   });
   const baseEvidence = {
     available: true,
+    authoritative: true,
     visible: true,
     threadListed: true,
     remoteId: 'reply-visible-ack',
