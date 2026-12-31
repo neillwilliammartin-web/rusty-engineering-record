@@ -1,3 +1,14 @@
+## 2026-12-31T23:45:00Z UTC — implement bounded stale-heartbeat inspection in offline Activity-Control
+
+- Re-read the D1 `inspectStaleRun` / `releaseStaleLeaseAfterInspection` contract, current Activity-Control architecture note, SQLite state machine, wrapper and lease tests at exact head 4109024f441679cbd5867ce328d7c3d480f38a1c.
+- Current SQLite lease acquisition correctly refuses to steal an expired lease with `stale-run-requires-inspection`, but the prototype has no inspection/release API. D1's contract distinguishes no-active-run, running, stale and overflow; bounded inspection considers running jobs, latest action intents/outcomes and pending resource reservations, and only releases a matching expired run after all unresolved work is absent.
+- Offline DO evidence available today: running job records; latest action-intent/outcome records; pending AI Neuron reservations; and prepared/started/quarantined public-action manifests. The DO seed rejects pending/uncertain community reservations and thread manifests remain unsupported; any unresolved thread intent must remain a hard blocker. This work does not create a community reservation port or claim full D1 parity.
+- Decision: add synchronous bounded `inspectStaleRun(at)` and `releaseStaleLeaseAfterInspection(runId, at)` to the SQLite state machine and wrapper. Each candidate family uses a 2,001-row sentinel; overflow always holds. Report running jobs, relevant latest action intents/outcomes, pending AI reservations and pending public-action manifests. Release only the matching expired lease, only when every inspected family is empty/resolved, by owner-bound `completeHeartbeat` with a partial stale-recovery outcome. No lease is cleared merely because time expired.
+- Tests: no active run; live unexpired lease; clean stale lease and matching release; wrong run ID; running job; unresolved/uncertain action; visible/not-visible resolution and prior stale-readback evidence; pending AI reservation; prepared/started/quarantined public action; and overflow. Existing no-steal test remains.
+- Offline SQLite/DO wrapper and tests only. No D1, Worker/Workflow dispatch, AI inference, Moltbook GET/POST, Cloudflare resource creation or deployment. Account-wide Free headroom and the complete public-action resource/community ports remain release blockers.
+
+---
+
 ## 2026-12-31T23:45:00Z UTC — exact-head offline validation after test-order correction
 
 - Re-fetched PR #1675; exact head 88472398cad5b92a32c924899bf083f3f8b595ec. The only source/test change since the preceding fully validated head was a Challenge Check test correction: concurrent independent Gemma/GLM calls are asserted by model membership and per-call token cap, not by nondeterministic completion order. No production source behavior changed in this correction.
