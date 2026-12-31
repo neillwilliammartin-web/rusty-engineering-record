@@ -3357,3 +3357,11 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - Additive audit record committed; next action is to rerun exact-head checks at the final PR head. Do not merge until Source CI, fast feedback, first-pass writing and offline CPU profile all pass.
 - Approval covers this protected workflow edit and the normal owner-merged PR route. It does not bypass unknown errored Workflow, D1 freshness/completeness, Free-plan reserves, CPU, artifact, staging, or postactivation gates.
 - No production API/D1 query, migration, Worker deployment, Workflow dispatch, heartbeat or public Moltbook action has occurred.
+
+
+## 2026-12-31T04:40Z UTC — fresh CI candidate required after owner approval
+
+- User explicitly approved the exact protected release workflow path-filter change. Owner-approved title marker is set.
+- PR #1645 was closed after its Source CI correctly rejected the missing approval title marker. PR #1647 reused the same commit SHA, so no fresh Actions event was created; do not rely on stale run results.
+- Creating a unique audit-only commit and replacement PR #1648 with the approved title marker to obtain new exact-head CI. Keep only one PR open after this transition.
+- No production action. Merge only after fresh Source CI, fast feedback, first-pass writing and offline CPU checks all pass.

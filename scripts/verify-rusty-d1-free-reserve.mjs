@@ -980,6 +980,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
 ]);
 
 // Owner-approved release-lifecycle change: edits to this critical reserve gate must trigger the guarded preflight.
+// Approval recorded 2026-12-31; preserve all reserve and fail-closed checks.
 function safeWorkflowDiagnosticText(value, maxLength = 320) {
   if (typeof value !== 'string') return null;
   return value
