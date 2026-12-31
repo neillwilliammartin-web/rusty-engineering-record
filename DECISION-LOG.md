@@ -1,3 +1,12 @@
+## 2027-01-01T00:07:00Z UTC — align thread reservation release evidence across D1 and SQLite adapters
+
+- Re-read the community/thread architecture contract (especially lifecycle steps 3–5), the D1 community reservation repository, the shared community executor's two release branches, and the SQLite release guard at exact PR head 9e7a154d8d5aec72513dccf09608deb3ab0baab7.
+- Finding: the SQLite Activity-Control release method requires both authoritative not-visible evidence and the original transport outcome to be explicitly `not-sent` or `rejected`. The shared community executor currently omits `transportOutcome` in both release calls used for safe retry/reconciliation. The D1 adapter accepts the extra option harmlessly, but the stricter SQLite adapter would reject an otherwise safe release. The separate `alreadyFollowing` no-op branch is not part of the thread lane and remains unchanged.
+- Decision: pass the already-established transport outcome through the two normal/recovery release calls. This does not change D1 policy, retry eligibility, public action behaviour or thread enablement; it only preserves the evidence the strict DO adapter needs. Keep all thread manifests held until seed import and atomic claim/result settlement are implemented.
+- Offline source change only. No live D1, Worker, AI inference, namespace/binding, deployment or Moltbook activity.
+
+---
+
 ## 2026-12-31T23:59:40Z UTC — duplicate reservation ledger reconciled
 
 - Re-read the community reservation architecture, domain validation contract, D1 reservation semantics, DO constructor, state-machine methods, RPC wrapper and offline reservation regressions.
