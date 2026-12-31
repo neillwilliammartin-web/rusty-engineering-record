@@ -26,6 +26,7 @@ export const D1_DAILY_GOVERNOR_LIMITS = Object.freeze({
   minimumWorkRowsRead: 100,
   minimumWorkRowsWritten: 5,
   snapshotMaxAgeMs: 35 * 60_000, // 30-minute poller cadence plus the five-minute Insights window offset.
+  snapshotFallbackMaxAgeMs: 95 * 60_000, // two missed 30-minute poller cycles plus the normal 35-minute freshness window.
   pollerRowsReadReserve: 100,
   pollerRowsWrittenReserve: 5,
   settlementRowsReadReserve: 100,
@@ -127,15 +128,22 @@ function safeCount(value) {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
-export function estimateD1AccountUsageUpperBound(snapshot) {
+export function estimateD1AccountUsageUpperBound(snapshot, { tailHorizonMs = null } = {}) {
   const rowsRead = snapshot?.accountWideRowsRead;
   const rowsWritten = snapshot?.accountWideRowsWritten;
   const from = Date.parse(snapshot?.queryWindow?.from ?? '');
   const to = Date.parse(snapshot?.queryWindow?.to ?? '');
   const retrievedAt = snapshot?.retrievedAt;
   const elapsedMs = to - from;
-  const tailHorizonMs = D1_DAILY_GOVERNOR_ESTIMATION.insightsWindowEndOffsetMs +
+  const minimumTailHorizonMs = D1_DAILY_GOVERNOR_ESTIMATION.insightsWindowEndOffsetMs +
     D1_DAILY_GOVERNOR_LIMITS.snapshotMaxAgeMs;
+  const effectiveTailHorizonMs = tailHorizonMs ?? minimumTailHorizonMs;
+  if (!safeCount(effectiveTailHorizonMs) || effectiveTailHorizonMs < minimumTailHorizonMs) {
+    throw new D1DailyGovernorError(
+      'd1-account-usage-snapshot-estimate-invalid',
+      'The D1 reporting-tail estimate cannot be shorter than the established conservative baseline.'
+    );
+  }
   if (!safeCount(rowsRead) || !safeCount(rowsWritten) ||
       !Number.isFinite(from) || !Number.isFinite(to) || elapsedMs <= 0 ||
       typeof retrievedAt !== 'string' || !Number.isFinite(Date.parse(retrievedAt))) {
@@ -149,13 +157,13 @@ export function estimateD1AccountUsageUpperBound(snapshot) {
   const writeBaselineWindowMs = Date.parse(D1_DAILY_GOVERNOR_ESTIMATION.writeBaseline.to) -
     Date.parse(D1_DAILY_GOVERNOR_ESTIMATION.writeBaseline.from);
   const baselineRowsReadPerTailWindow = Math.ceil(
-    D1_DAILY_GOVERNOR_ESTIMATION.readBaseline.rows * tailHorizonMs / readBaselineWindowMs
+    D1_DAILY_GOVERNOR_ESTIMATION.readBaseline.rows * effectiveTailHorizonMs / readBaselineWindowMs
   );
   const baselineRowsWrittenPerTailWindow = Math.ceil(
-    D1_DAILY_GOVERNOR_ESTIMATION.writeBaseline.rows * tailHorizonMs / writeBaselineWindowMs
+    D1_DAILY_GOVERNOR_ESTIMATION.writeBaseline.rows * effectiveTailHorizonMs / writeBaselineWindowMs
   );
-  const currentDayAverageRowsReadPerTailWindow = Math.ceil(rowsRead * tailHorizonMs / elapsedMs);
-  const currentDayAverageRowsWrittenPerTailWindow = Math.ceil(rowsWritten * tailHorizonMs / elapsedMs);
+  const currentDayAverageRowsReadPerTailWindow = Math.ceil(rowsRead * effectiveTailHorizonMs / elapsedMs);
+  const currentDayAverageRowsWrittenPerTailWindow = Math.ceil(rowsWritten * effectiveTailHorizonMs / elapsedMs);
   const tailAllowanceRowsRead = Math.ceil(
     Math.max(baselineRowsReadPerTailWindow, currentDayAverageRowsReadPerTailWindow) *
       D1_DAILY_GOVERNOR_ESTIMATION.multiplier
@@ -179,7 +187,7 @@ export function estimateD1AccountUsageUpperBound(snapshot) {
     version: D1_DAILY_GOVERNOR_ESTIMATION.version,
     method: D1_DAILY_GOVERNOR_ESTIMATION.method,
     calculatedAt: new Date(Date.parse(retrievedAt)).toISOString(),
-    tailHorizonMs,
+    tailHorizonMs: effectiveTailHorizonMs,
     multiplier: D1_DAILY_GOVERNOR_ESTIMATION.multiplier,
     readBaseline: Object.freeze({
       ...D1_DAILY_GOVERNOR_ESTIMATION.readBaseline,
@@ -266,7 +274,9 @@ export function createInitialD1DailyGovernorState(dayUtc, now = new Date().toISO
   };
 }
 
-export function validateD1AccountUsageSnapshot(snapshot, { dayUtc, now = new Date().toISOString() } = {}) {
+export function validateD1AccountUsageSnapshot(snapshot, {
+  dayUtc, now = new Date().toISOString(), allowStaleFallback = false
+} = {}) {
   const verified = snapshot?.status === 'complete' && snapshot?.completenessStatus === 'verified';
   const legacyUnverified = snapshot?.status === 'unverified' &&
     snapshot?.completenessStatus === 'unverified';
@@ -283,11 +293,15 @@ export function validateD1AccountUsageSnapshot(snapshot, { dayUtc, now = new Dat
   const to = Date.parse(snapshot.queryWindow?.to ?? '');
   const completenessWatermark = Date.parse(snapshot.completenessWatermark ?? '');
   const expectedFrom = Date.parse(dayUtc + 'T00:00:00.000Z');
+  const retrievalAgeMs = nowMs - retrievedAt;
+  const windowAgeMs = nowMs - to;
+  const snapshotAgeMs = Math.max(retrievalAgeMs, windowAgeMs);
+  const isStale = retrievalAgeMs > D1_DAILY_GOVERNOR_LIMITS.snapshotMaxAgeMs ||
+    windowAgeMs > D1_DAILY_GOVERNOR_LIMITS.snapshotMaxAgeMs;
   if (![retrievedAt, from, to].every(Number.isFinite) ||
       from !== expectedFrom || to <= from || to > nowMs + 60_000 ||
-      nowMs - retrievedAt > D1_DAILY_GOVERNOR_LIMITS.snapshotMaxAgeMs ||
-      nowMs - to > D1_DAILY_GOVERNOR_LIMITS.snapshotMaxAgeMs ||
-      retrievedAt > nowMs + 60_000 || retrievedAt < to) {
+      retrievedAt > nowMs + 60_000 || retrievedAt < to ||
+      (isStale && (!allowStaleFallback || snapshotAgeMs > D1_DAILY_GOVERNOR_LIMITS.snapshotFallbackMaxAgeMs))) {
     throw new D1DailyGovernorError('d1-account-usage-snapshot-stale', 'The account-wide D1 usage snapshot is too old or has an invalid UTC window.');
   }
   if (verified) {
@@ -344,6 +358,23 @@ export function validateD1AccountUsageSnapshot(snapshot, { dayUtc, now = new Dat
   ) {
     throw new D1DailyGovernorError('d1-account-usage-snapshot-invalid', 'A provider-verified D1 snapshot must not contain an additional estimated usage allowance.');
   }
+  const snapshotMode = isStale ? 'stale-fallback' : verified ? 'fresh-verified' : 'fresh-estimated';
+  if (isStale) {
+    // Recompute the missing tail from the reporting-window end through this
+    // decision time. Never stack a stale fixed tail on top of a second tail.
+    const dynamicTailHorizonMs = D1_DAILY_GOVERNOR_ESTIMATION.insightsWindowEndOffsetMs + windowAgeMs;
+    const fallbackEstimate = estimateD1AccountUsageUpperBound(snapshot, {
+      tailHorizonMs: Math.max(
+        D1_DAILY_GOVERNOR_ESTIMATION.insightsWindowEndOffsetMs + D1_DAILY_GOVERNOR_LIMITS.snapshotMaxAgeMs,
+        dynamicTailHorizonMs
+      )
+    });
+    estimate = fallbackEstimate.estimate;
+    estimatedAccountWideRowsRead = fallbackEstimate.estimatedAccountWideRowsRead;
+    estimatedAccountWideRowsWritten = fallbackEstimate.estimatedAccountWideRowsWritten;
+    completenessStatus = 'estimated';
+    status = 'estimated';
+  }
   return Object.freeze({
     ...snapshot,
     status,
@@ -351,6 +382,9 @@ export function validateD1AccountUsageSnapshot(snapshot, { dayUtc, now = new Dat
     estimate,
     estimatedAccountWideRowsRead,
     estimatedAccountWideRowsWritten,
+    snapshotMode,
+    snapshotAgeMs,
+    snapshotWindowAgeMs: windowAgeMs,
     retrievedAt: new Date(retrievedAt).toISOString(),
     queryWindow: Object.freeze({
       from: new Date(from).toISOString(),
@@ -373,7 +407,9 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
   if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= 48) {
     return Object.freeze({ allowed: false, reason: 'natural-slot-invalid' });
   }
-  const checkedSnapshot = validateD1AccountUsageSnapshot(snapshot, { dayUtc: state.dayUtc, now });
+  const checkedSnapshot = validateD1AccountUsageSnapshot(snapshot, {
+    dayUtc: state.dayUtc, now, allowStaleFallback: true
+  });
   if (state.lastSnapshotTo && Date.parse(checkedSnapshot.queryWindow.to) < Date.parse(state.lastSnapshotTo)) {
     return Object.freeze({ allowed: false, reason: 'account-snapshot-regressed' });
   }
@@ -428,13 +464,11 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
     Math.max(0, remainingWrite),
     D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat
   );
-  const minimumRowsRead = D1_DAILY_GOVERNOR_LIMITS.preflightRowsReadReserve +
-    D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve +
-    D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsRead;
-  const minimumRowsWritten = D1_DAILY_GOVERNOR_LIMITS.preflightRowsWrittenReserve +
-    D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve +
-    D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsWritten;
-  if (reservedRowsRead < minimumRowsRead || reservedRowsWritten < minimumRowsWritten) {
+  // Do not start a heartbeat with a partial reservation: it could pass
+  // preflight and then run out before its worst-case work/finalization path.
+  // The full burst is released at settlement when unused.
+  if (reservedRowsRead < D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat ||
+      reservedRowsWritten < D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat) {
     return Object.freeze({
       allowed: false,
       reason: 'daily-working-budget-exhausted',
@@ -456,6 +490,11 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
       reserveNextDayCarryover: true,
       snapshotRetrievedAt: checkedSnapshot.retrievedAt,
       snapshotWindowTo: checkedSnapshot.queryWindow.to,
+      snapshotMode: checkedSnapshot.snapshotMode,
+      snapshotAgeMs: checkedSnapshot.snapshotAgeMs,
+      snapshotWindowAgeMs: checkedSnapshot.snapshotWindowAgeMs,
+      estimatedTailRowsRead: checkedSnapshot.estimatedAccountWideRowsRead - checkedSnapshot.accountWideRowsRead,
+      estimatedTailRowsWritten: checkedSnapshot.estimatedAccountWideRowsWritten - checkedSnapshot.accountWideRowsWritten,
       snapshotAccountWideRowsRead: checkedSnapshot.accountWideRowsRead,
       snapshotAccountWideRowsWritten: checkedSnapshot.accountWideRowsWritten,
       estimatedRowsRead: Math.max(0, estimatedRead),
@@ -711,7 +750,7 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
     }
     const snapshot = validateD1AccountUsageSnapshot(
       parseJson(raw, 'latest account-wide D1 usage snapshot'),
-      { dayUtc: reservation.dayUtc, now }
+      { dayUtc: reservation.dayUtc, now, allowStaleFallback: true }
     );
     if (Date.parse(snapshot.queryWindow.to) < Date.parse(reservation.snapshotWindowTo) ||
         snapshot.accountWideRowsRead < reservation.snapshotAccountWideRowsRead ||
