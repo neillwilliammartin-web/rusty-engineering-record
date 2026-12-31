@@ -1717,17 +1717,16 @@ test('main research Workflow keeps Profile B read-only when no community recover
     };
     instance.ports.storage ??= {};
     instance.ports.storage.saveIntent = async () => true;
+    instance.ports.storage.updateJob = async () => true;
     instance.ports.storage.reserveUsage = async () => ({ status: 'reserved' });
     instance.ports.platform = {
       async checkPublicProfile() {
-        return { available: true, profile: { name: 'Rusty' }, publicFeed: {} };
+        profileChecks += 1;
+        return { available: true, profile: { name: 'rustybollocks' }, publicFeed: {} };
       },
-      async submit() { throw new Error('no public action is expected in this test'); },
-      async readPublic() { throw new Error('no public readback is expected in this test'); }
+      async submit() { throw new Error('an idle heartbeat must not submit a public action'); },
+      async readPublic() { throw new Error('an idle heartbeat must not read back a public action'); }
     };
-    instance.ports.storage.saveIntent = async () => true;
-    instance.ports.storage.updateJob = async () => true;
-    instance.ports.storage.reserveUsage = async () => ({ status: 'reserved' });
     instance.ports.storage.beginPublicActionSubmission = async () => ({ status: 'started' });
     instance.ports.storage.savePublicActionSubmissionReceipt = async () => true;
     instance.ports.storage.getPublicOutcome = async () => null;
@@ -1802,6 +1801,7 @@ test('main research Workflow invokes the durable public-action lane for Profile 
     };
     instance.ports.storage ??= {};
     instance.ports.storage.saveIntent = async () => true;
+    instance.ports.storage.updateJob = async () => true;
     instance.ports.storage.reserveUsage = async () => ({ status: 'reserved' });
     instance.ports.storage.beginPublicActionSubmission = async () => ({ status: 'started' });
     instance.ports.storage.savePublicActionSubmissionReceipt = async () => true;
