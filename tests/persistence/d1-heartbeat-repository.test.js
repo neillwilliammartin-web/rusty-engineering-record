@@ -4616,6 +4616,18 @@ test('daily original-post count reconciles only durable post submissions for the
   assert.equal(countQueries, 1, 'one authoritative count read is reused within the same natural heartbeat slot');
 });
 
+test('heartbeat lease-only read performs one singleton lookup without refreshing the daily post count', async () => {
+  const f = fixture();
+  f.setNow('2026-12-23T12:00:00.000Z');
+  const queries = captureQueries(f.db);
+  const state = await f.repository.getHeartbeatLeaseState();
+  assert.equal(state.activeRun, null);
+  assert.equal(queries.length, 1);
+  assert.match(queries[0].sql, /record_type\s*=\s*\?/u);
+  assert.match(queries[0].sql, /record_id\s*=\s*\?/u);
+  assert.doesNotMatch(queries[0].sql, /COUNT\(\*\) AS submitted_count/u);
+});
+
 test('a submitted post with a missing or invalid startedAt makes both bounded UTC-day counts unavailable', async () => {
   for (const [id, invalidStartedAt] of [
     ['post-missing-started-at', null],
