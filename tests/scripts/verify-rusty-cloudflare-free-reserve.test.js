@@ -345,7 +345,7 @@ test('when every post-activation slot is an exact deferral, CPU stays unavailabl
   const preActivationEvent = {
     workflowName: 'rusty-research-workflow',
     instanceId: 'rusty-online-20261231044500000',
-    datetime: '2026-12-31T04:45:01.000Z',
+    datetime: '2026-12-31T05:05:01.000Z',
     eventType: 'WORKFLOW_SUCCESS',
     sampleInterval: 1
   };
