@@ -334,8 +334,8 @@ export function createD1CommunityActionBudgetRepository(db) {
     getCommunityActionReservation(idempotencyKey) { return getByKey(idempotencyKey); },
     async listCommunityActionReservations(dayUtc) {
       if (!validUtcDay(dayUtc)) throw new TypeError('dayUtc must be a valid UTC date');
-      const keys = [];
-      const expectedBuckets = new Map();
+      const bucketByKey = new Map();
+      const maxTotal = Object.values(COMMUNITY_ACTION_LIMITS).reduce((sum, limit) => sum + limit, 0);
       for (const bucket of Object.keys(COMMUNITY_ACTION_LIMITS)) {
         const dailyLimit = COMMUNITY_ACTION_LIMITS[bucket];
         const result = await prepareAdmitted(
@@ -347,16 +347,15 @@ export function createD1CommunityActionBudgetRepository(db) {
           throw new Error(`community-action-${bucket}-history-overflow`);
         }
         for (const candidate of candidates) {
-          if (typeof candidate.idempotency_key !== 'string' ||
-              !candidate.idempotency_key || candidate.idempotency_key.length > 256 ||
-              expectedBuckets.has(candidate.idempotency_key)) {
+          const key = candidate?.idempotency_key;
+          if (typeof key !== 'string' || !key || key.length > 256 || bucketByKey.has(key)) {
             throw new Error('community-reservation-window-key-invalid');
           }
-          expectedBuckets.set(candidate.idempotency_key, bucket);
-          keys.push(candidate.idempotency_key);
+          bucketByKey.set(key, bucket);
         }
       }
-      if (keys.length > 55) throw new Error('community-reservation-window-overflow');
+      const keys = [...bucketByKey.keys()];
+      if (keys.length > maxTotal) throw new Error('community-reservation-window-overflow');
       if (!keys.length) return [];
       const result = await prepareAdmitted(
         'community-reconciliation-read', JSON.stringify(keys)
@@ -366,16 +365,18 @@ export function createD1CommunityActionBudgetRepository(db) {
       }
       const byKey = new Map();
       for (const row of result.results) {
-        const expectedBucket = expectedBuckets.get(row.idempotency_key);
-        const expectedAction = expectedBucket === 'follow' ? 'follow-agent' : 'thread-participation';
-        if (typeof row.idempotency_key !== 'string' || byKey.has(row.idempotency_key) ||
-            row.day_utc !== dayUtc || row.bucket !== expectedBucket ||
-            row.action_type !== expectedAction ||
+        const expectedBucket = bucketByKey.get(row?.idempotency_key);
+        const expectedActionType = expectedBucket === 'follow' ? 'follow-agent'
+          : expectedBucket === 'ordinary_comment' ? 'thread-participation' : null;
+        if (typeof row?.idempotency_key !== 'string' || expectedBucket === undefined ||
+            byKey.has(row.idempotency_key) || row.day_utc !== dayUtc ||
+            row.bucket !== expectedBucket || row.action_type !== expectedActionType ||
             !['settled', 'pending', 'uncertain'].includes(row.status) ||
-            Number(row.amount) !== 1 || !validTimestamp(row.created_at) ||
-            !validTimestamp(row.updated_at) ||
-            (row.settled_at != null && !validTimestamp(row.settled_at)) ||
-            (row.status === 'settled' && row.settled_at == null)) {
+            Number(row.amount) !== 1 ||
+            !validTimestamp(row.created_at) || !validTimestamp(row.updated_at) ||
+            (row.status === 'settled'
+              ? !validTimestamp(row.settled_at)
+              : row.settled_at !== null && row.settled_at !== undefined)) {
           throw new Error('community-reservation-window-record-invalid');
         }
         byKey.set(row.idempotency_key, row);
