@@ -109,3 +109,32 @@ The status-report upsert is already an admitted query with a reviewed 1-read / 5
 - The top aggregate groups did not expose a `d1-budget-deferred` message. Because this was an aggregate by message rather than a per-slot Workflow outcome query, it cannot establish whether stale snapshots suppressed individual slots or explain the public-activity gap.
 - Query statistics: 444,584 rows scanned / 24,862,247 bytes. This was read-only and did not touch D1, but it was broader than desirable. **Decision:** do not repeat broad telemetry scans. Any follow-up must use a tightly scoped query and exact known fields/heartbeat IDs, or stop if that cannot be done safely.
 - No public Moltbook action, D1/KV write, Workflow dispatch, synthetic heartbeat, or production configuration change occurred.
+
+
+## 2026-12-31T12:55:18Z UTC — exact-head lifecycle validation and reporting-pool cost proof
+
+**Exact candidate head:** `0eb1af0ce45de3930931a9388855aa0b0c38f741` (PR #1675; open, draft, unmerged).
+
+**Lifecycle implementation now present in candidate source:**
+- The scheduler recognises the explicit `d1-budget-deferred` preflight result and converts it into a validated `d1WorkAdmission.status=held` state instead of returning early.
+- With the mandatory Workflow binding, the natural slot starts or recovers the deterministic Workflow ID. Duplicate delivery uses `binding.get` on that same ID.
+- `runResearchWorkflowInstance` checks the held admission before the D1 reservation guard and routes to `runD1StatusOnlyWorkflow`.
+- The status-only durable step does not construct the runtime, access `env.DB`, invoke AI, perform research/notification work or perform public actions. It returns `completed-with-holds` and emits a structured Observability event.
+- Tests explicitly verify the natural stale-snapshot slot creates the deterministic Workflow, and the Workflow status-only path completes/replays without constructing runtime or touching D1.
+
+**Exact-head CI:** Source CI `52968200877`, fast PR feedback `52968200859`, offline CPU profile `52968200849`, and first-pass writing regression `52968200850` all completed successfully at this exact head. These are offline/candidate checks, not production proof.
+
+**Important remaining gap:** this lifecycle fix guarantees a scheduled heartbeat record in Workflow history, but it does **not** allow public posts/comments while the D1 snapshot is stale. It deliberately holds all D1-dependent business work. Therefore it solves heartbeat suppression/failure, not the reported public-activity starvation by itself. Public activity still requires a separately proven operating reserve or a fresh account-wide snapshot. Do not describe status-only completion as successful public activity.
+
+**Source-derived protected report-pool cost (design evidence, not implemented):**
+- The existing governor query catalogue bounds `daily-governor-read-records` at 3 reads / 0 writes, `daily-governor-update-state-cas` at 1 read / 1 write, and `heartbeat-report-upsert-returning` at 1 read / 5 writes.
+- The governor permits at most three CAS attempts. A worst-case idempotent per-slot claim is therefore bounded at 3 × (3+1 reads, 1 write) = 12 reads / 3 writes. Adding one compact report upsert gives 13 reads / 8 writes per report slot.
+- For 48 natural slots, the report-only pool must therefore reserve at least **624 reads / 384 writes**. This includes the maximum CAS retry envelope and report upsert. It does not include ordinary heartbeat work.
+- The initial pool allocation can be folded into the same governor state CAS already performed during fresh-snapshot preflight, but this must be demonstrated in implementation/tests. If allocation needs an extra D1 query, add its full worst-case bound. No pool may be created from a stale/missing/incomplete/regressed snapshot.
+- A slot must be claimed durably before attempting the report upsert. If the claim or upsert is ambiguous, consume/poison that slot and do not retry the report write. Duplicate Workflow delivery must not claim or spend a second slot. The pool remains held for the UTC day; unused report allowance is not returned to ordinary work.
+- The pool must be included in `calculateD1DailyReservation` / pending reservation totals before ordinary heartbeat capacity is calculated, so full work cannot borrow it. It is carved from the existing 75% working ceiling, never the 25% provider reserve or finalization tail.
+- If a fresh snapshot can fund the report pool but cannot fund the full 200,000-read / 18,440-write heartbeat envelope, the natural Workflow should still start status-only and use the protected report slot. If no fresh snapshot has funded the pool, use Observability only and make no D1 report write.
+
+**Public-activity decision boundary:** A 624/384 reporting pool only funds durable status reports. It does not fund discovery, post/comment preparation or public actions. Do not pretend it solves public-activity starvation. Any standing stale-gap activity reserve must have its own independently calculated per-action worst-case envelope, be funded only from a fresh account-wide snapshot, be counted in governor pending totals, and be sized against the 75% working ceiling with the external-database usage retained. No stale snapshot or historical average may authorize that work.
+
+**Release:** PR #1675 remains draft/open/unmerged. Production unchanged. No deployment, manual/synthetic heartbeat, Workflow dispatch, D1/KV write, migration, Worker restart/pause or public Moltbook action.
