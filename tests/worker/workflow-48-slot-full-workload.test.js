@@ -390,7 +390,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
       notificationReplyStatus: outcome.notificationReplyStatus ?? null,
       notificationReplyAcknowledgementStatus: outcome.notificationReplyAcknowledgementStatus ?? null,
       notificationPageCursorStatus: outcome.notificationPageCursorStatus ?? null,
-      notificationSyncSummary: outcome.notificationSyncSummary ?? null,
+      notificationSyncSummary: outcome.notificationSync ?? null,
       postScheduling: outcome.postScheduling ?? null
     });
     assert.equal(outcome.heartbeatId, heartbeatId);
