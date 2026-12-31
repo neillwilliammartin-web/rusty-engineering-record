@@ -1,3 +1,9 @@
+## 2026-12-31T22:08:00Z UTC — prove the writer can use the DO adapter without D1
+
+- The adapter test currently proves RPC shapes and ledger operations, but it does not yet run the real accounted writing service through the adapter. The architecture acceptance requires the existing writer to work with the adapter and no D1 repository.
+- Decision: add an offline integration test that constructs the isolated Durable Object class over in-memory SQLite, uses a test-only allowance verifier override, wraps its RPC methods with `createActivityControlAiRepository`, and passes only that adapter to `createAccountedAiWritingService`. It will prove one Gemma-style writing call reserves and settles through the DO ledger, then an exact replay is held before a second inference. No D1 object is created or passed.
+- This remains an offline adapter/writer test, not a D1-independent public runtime or production budget grant. The production constructor remains closed. No live AI, public action or production resource touched.
+
 ## 2026-12-31T22:04:00Z UTC — SHA-256 scope and verification runner checks corrected
 
 - The stable reservation scope helper is now asynchronous and uses Web Crypto SHA-256. Both the writing service and accounted verification runner await it before reserving; the internal scope is removed from provider input. Purpose-qualified writer/critic IDs and action/pass/repair-qualified verification IDs remain deterministic.
