@@ -101,7 +101,7 @@ test('aged notification replies yield into the discussion band and alternate fai
   })?.id, 'aged-notification-reply');
 });
 
-test('current durable Workflow completes the full 50 comment/reply cap and five posts across 48 natural slots', async () => {
+test('current durable Workflow completes the full 50 comment/reply cap and five posts across 48 natural slots', async t => {
   const db = createD1();
   const clock = createFakeClock(`${DAY}T00:15:00.000Z`);
   const platform = createFakePlatform();
@@ -514,6 +514,9 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
 
   const dailyWorkflowSteps = perSlotSteps.reduce((total, slot) => total + slot.envelopeSteps + 1, 0);
   const maximumHeartbeatSteps = Math.max(...perSlotSteps.map(slot => slot.envelopeSteps));
+  t.diagnostic('Full 48-slot workload durable-step measurement: maximum heartbeat=' + maximumHeartbeatSteps +
+    ', daily including shard-independent overhead=' + dailyWorkflowSteps +
+    ', per-slot=' + JSON.stringify(perSlotSteps.map(slot => ({ id: slot.heartbeatId, steps: slot.envelopeSteps }))));
   const inboxReadsByWake = new Map();
   for (const read of notificationPageTrace) {
     inboxReadsByWake.set(read.at, (inboxReadsByWake.get(read.at) ?? 0) + 1);
