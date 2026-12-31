@@ -268,10 +268,10 @@ export function createMeteredD1Database(db, meter, { queryCatalogue = null } = {
       async run(...args) {
         try {
           const result = await statement.run(...args);
-          meter.recordResult(result);
+          meter.recordResult(result, costBound);
           return result;
         } catch (error) {
-          meter.recordUnknown();
+          if (!isMeterPolicyError(error)) meter.recordUnknown();
           throw error;
         }
       },
