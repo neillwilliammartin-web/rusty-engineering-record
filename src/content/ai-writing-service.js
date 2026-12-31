@@ -1168,6 +1168,22 @@ export function estimateWritingReservation({ model = DEFAULT_WRITING_MODEL, maxI
     maxOutputTokens * rates.output / 1_000_000) * RESERVATION_MARGIN);
 }
 
+function compactAiReservationScope(value) {
+  // Keep the durable caller identity bounded without losing its deterministic
+  // relationship to the Workflow/action/step that owns the inference.
+  const seeds = [0x811c9dc5, 0x9e3779b9, 0x85ebca6b, 0xc2b2ae35];
+  const hashes = seeds.map((seed, index) => {
+    let hash = seed >>> 0;
+    for (let position = 0; position < value.length; position += 1) {
+      hash = Math.imul(hash ^ (value.charCodeAt(position) + index + position),
+        index % 2 === 0 ? 0x01000193 : 0x27d4eb2d);
+      hash ^= hash >>> (13 + index);
+    }
+    return (hash >>> 0).toString(16).padStart(8, '0');
+  });
+  return 'scope-' + hashes.join('');
+}
+
 export function createAccountedAiWritingService({ ai, repository, clock,
   model = DEFAULT_WRITING_MODEL, modelsByPurpose = {}, maxInputChars = DEFAULT_WRITING_MAX_INPUT_CHARS,
   maxOutputTokens = DEFAULT_WRITING_MAX_OUTPUT_TOKENS, aiTimeoutMs = DEFAULT_AI_RUN_TIMEOUT_MS,
@@ -1218,13 +1234,15 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (!['post', 'comment', 'recommendation'].includes(kind)) throw new TypeError('writing kind must be post, comment or recommendation');
     if (stageOnly && kind !== 'recommendation') throw new TypeError('stage-only output is reserved for private research recommendations');
     if (requireStableReservationIds && (typeof reservationScopeId !== 'string' ||
-        !/^[A-Za-z0-9:._-]{1,96}$/u.test(reservationScopeId))) {
+        !/^[A-Za-z0-9:._-]{1,256}$/u.test(reservationScopeId))) {
       throw new TypeError('stable AI reservation scope is required');
     }
     if (reservationScopeId !== null && (typeof reservationScopeId !== 'string' ||
-        !/^[A-Za-z0-9:._-]{1,96}$/u.test(reservationScopeId))) {
+        !/^[A-Za-z0-9:._-]{1,256}$/u.test(reservationScopeId))) {
       throw new TypeError('AI reservation scope is invalid');
     }
+    const stableReservationScopeId = reservationScopeId === null
+      ? null : compactAiReservationScope(reservationScopeId);
     if (typeof purpose !== 'string' || !/^[a-z0-9-]{2,40}$/u.test(purpose)) throw new TypeError('writing purpose is invalid');
     if (stageOnly && !['research-scout', 'research-skeptic'].includes(purpose)) {
       throw new TypeError('stage-only output is restricted to the improvement-council scout and skeptic');
@@ -1600,7 +1618,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             purpose === 'notification-reply' && outputLimitedDiscussion ? Math.min(inputLimit, 1_280) : inputLimit,
           compactPrompt: communityRepair ? 'community-repair' : compactPrompt,
           maxRewriteAttempts: rewriteLimitForDraft,
-          repairAttempt: repairAttempt + 1, reservationScopeId });
+          repairAttempt: repairAttempt + 1, reservationScopeId: stableReservationScopeId });
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
         const pipelineErrorName = safeErrorName(error?.name) ?? 'error';
@@ -1687,7 +1705,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           kind, purpose, subject: cleanSubject, context: cleanContext, sourceText: cleanSource,
           writingBrief: repairBrief,
           maxOutputTokens: outputTokenLimit, maxInputChars: inputLimit,
-          compactPrompt, repairAttempt: repairAttempt + 1, reservationScopeId
+          compactPrompt, repairAttempt: repairAttempt + 1, reservationScopeId: stableReservationScopeId
         });
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
@@ -2379,8 +2397,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     if (!cleanSubject && !cleanContext && !cleanSource) throw new TypeError(`real discussion or subject context is required (system prompt ${systemPrompt.length}/${inputLimit} chars)`);
     if (systemPrompt.length + userPrompt.length > inputLimit) throw new Error('writing-context-exceeds-reserved-input-limit');
     const now = clock.now();
-    const jobId = reservationScopeId
-      ? `ai-writing:${purpose}:${reservationScopeId}:attempt-${repairAttempt}`
+    const jobId = stableReservationScopeId
+      ? `ai-writing:${purpose}:${stableReservationScopeId}:attempt-${repairAttempt}`
       : `ai-writing:${purpose}:${crypto.randomUUID()}`;
     const callReservationEstimate = estimateWritingReservation({
       model: resolvedModel,
@@ -2637,8 +2655,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       let criticReservation = null;
       try {
         criticReservation = await repository.reserveUsage(criticBucket, criticReservationEstimate,
-          reservationScopeId
-            ? `ai-writing-critic:${reservationScopeId}`
+          stableReservationScopeId
+            ? `ai-writing-critic:${stableReservationScopeId}:attempt-${repairAttempt}`
             : 'ai-writing-critic:' + crypto.randomUUID(), clock.now());
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
