@@ -1,3 +1,12 @@
+## 2026-12-31T22:33:56.208Z UTC — notification draft pacing port and regression added
+
+- Implemented SQLite `getNotificationDraftPacing`, `setNotificationDraftPacing` and `releaseNotificationDraftPacing`, and exposed all three through the isolated DO wrapper.
+- The setter is monotonic: an equal/older reservation cannot replace the current one. Release deletes only when the exact `lastDraftAt` still matches, so stale failure cleanup cannot clear a newer reservation.
+- Added wrapper-level coverage for initial reservation, duplicate/older reservation refusal, invalid time ordering, newer reservation replacement, stale release protection and idempotent final release.
+- Exact-head CI is still unavailable; no test pass is claimed. No live notification processing, D1, AI, Moltbook, production resource, merge or deployment.
+
+---
+
 ## 2026-12-31T22:33:34.583Z UTC — port notification draft pacing to SQLite
 
 - **Source contract re-read:** the D1 repository stores one `notification_draft_pacing` singleton with `lastDraftAt` and `nextDraftAt`. A new reservation wins only when its `lastDraftAt` is newer; older/equal reservations return the current record with `reserved:false`. Release is compare-and-delete on the exact `lastDraftAt`, so an older failed attempt cannot remove a newer reservation.
