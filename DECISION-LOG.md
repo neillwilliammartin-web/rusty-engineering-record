@@ -1,3 +1,9 @@
+## 2026-12-31T22:15:23.741Z UTC — make GET-only recovery's no-POST guarantee explicit in regression coverage
+
+- The previous Source CI run on `5c457eed9da024f60d7908e310b40a204aeb6e4a` failed two recovery tests because they read a nonexistent `getDayStatus().verified` field. The current branch test source now asserts the actual durable terminal state: zero quarantined actions and no remaining started action.
+- Before rerunning the suite, strengthen the successful comment-recovery test with a submission spy. The recovery adapter must call only `platform.readPublic(..., { recovery: true })`; `platform.submit` must remain untouched. This makes the no-second-POST guarantee explicit rather than inferred from adapter source.
+- This is an offline regression-only change. No live Moltbook read/POST, AI inference, production Worker/resource, D1/DO/KV binding or deployment.
+
 ## 2026-12-31T22:14:33.847Z UTC — correct GET-only recovery tests to assert durable terminal state
 
 - Re-read the recovery adapter, Durable Object result recorder and status contract. The adapter returns `status: 'verified'`; the durable day status intentionally exposes reserved and quarantined counts, not a verified counter.
