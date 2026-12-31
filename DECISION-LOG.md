@@ -1,3 +1,9 @@
+## 2026-12-31T21:59:00Z UTC — host AI allowance seed kept closed; offline adapter tests separated
+
+- Changed the isolated Durable Object host's `seedAiAllowance` RPC to reject with `account-wide-durable-object-budget-unverified`. The host constructor continues to hard-close the public-action budget grant. This prevents a caller from turning a caller-supplied `verified:true` flag into spendable AI allowance before account-wide usage and 25% reserve evidence exist.
+- Updated tests so the adapter contract is exercised against an explicitly offline state-machine stub, while the host wrapper test proves AI seed RPC rejection and continues to exercise reserve/settle/lock/history delegates after test-only machine seeding. Pure state-machine tests still cover verified seed rules.
+- No production namespace/binding, live Worker, D1, AI call, public action or deployment was touched. Exact-head CI is still required; the adapter remains unconnected to the D1-dependent runtime.
+
 ## 2026-12-31T22:00:00Z UTC — SHA-256 async propagation gap found in shared AI runner
 
 - Exact-head review after the SHA-256 change found a second caller of the shared scope compactor in `createAccountedAiRunner`. The compactor is now asynchronous, but this runner still interpolated its Promise directly into the reservation ID. That would collapse stable runner scopes to the same string and break exact replay accounting.
