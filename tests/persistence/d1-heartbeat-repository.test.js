@@ -5,6 +5,13 @@ import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { createD1HeartbeatRepository, createD1HeartbeatReservationQueryCatalogue, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_KINDS, RECOVERABLE_HELD_JOB_REASONS, READBACK_RECOVERY_HELD_JOB_REASONS } from '../../src/persistence/d1-heartbeat-repository.js';
 import { createD1UsageMeter, createMeteredD1Database } from '../../src/persistence/d1-usage-meter.js';
+
+// Repository integration fixtures run long offline histories; dedicated meter
+// tests verify production budgets. Keep these fixtures explicitly isolated.
+const createTestD1UsageMeter = () => createD1UsageMeter({
+  maxRowsRead: 10_000_000,
+  maxRowsWritten: 100_000
+});
 import { createLimitTable } from '../../src/domain/limits.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
@@ -79,7 +86,7 @@ function sqliteD1() {
 }
 function fixture() {
   const db = sqliteD1();
-  const admitted = createMeteredD1Database(db, createD1UsageMeter(), {
+  const admitted = createMeteredD1Database(db, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   db.batchAdmitted = admitted.batchAdmitted.bind(admitted);
@@ -994,7 +1001,7 @@ test('public action intent history admission rejects an invalid MAX+1 limit befo
       throw new Error('provider prepare must not run for an invalid history limit');
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
 
@@ -1827,7 +1834,7 @@ test('resource reservations enforce parent buckets and settle once', async () =>
 
 test('combined comment budget snapshot reads uncertain joined actions and notification use consistently', async () => {
   const db = sqliteD1();
-  const admitted = createMeteredD1Database(db, createD1UsageMeter(), {
+  const admitted = createMeteredD1Database(db, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   db.batchAdmitted = admitted.batchAdmitted.bind(admitted);
@@ -2316,7 +2323,7 @@ test('generic runtime-record insert and replace writes validate all bindings bef
       };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   const payload = JSON.stringify({ id: 'job-1', state: 'queued' });
@@ -2372,7 +2379,7 @@ test('usage reservation key reads reject unsafe IDs and action bindings before p
       throw new Error('provider prepare must not run for invalid reservation bindings');
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
 
@@ -2416,7 +2423,7 @@ test('job candidate sentinel is admitted before provider prepare with its fixed 
     }
   };
   const catalogue = createD1HeartbeatReservationQueryCatalogue();
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: catalogue
   });
 
@@ -2454,7 +2461,7 @@ test('stale recovery query catalogue rejects malformed owner arrays before provi
       throw new Error('provider prepare must not run for invalid stale-recovery bindings');
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   const timestamp = '2026-12-30T18:00:00.000Z';
@@ -2492,7 +2499,7 @@ test('recoverable held-job read requires its exact approved binding set before p
       throw new Error('provider prepare must not run for malformed held-job bindings');
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   assert.throws(
@@ -2517,7 +2524,7 @@ test('recoverable held-job catalogue prepares only its exact approved query and 
       return statement;
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   const timestamp = '2026-12-30T18:00:00.000Z';
@@ -2540,7 +2547,7 @@ test('heartbeat job-list reads reject malformed bindings before provider prepare
       throw new Error('provider prepare must not run for malformed job-list bindings');
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   const invalid = [
@@ -2569,7 +2576,7 @@ test('daily usage-reservation window admission rejects malformed UTC days before
       throw new Error('provider prepare must not run for an invalid usage-window day');
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   for (const day of ['2026-02-30', '2026-12-30T00:00:00.000Z', '2026-12-30\u0000']) {
@@ -2591,7 +2598,7 @@ test('daily usage-reservation window admission accepts one canonical UTC day', (
       return statement;
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   assert.ok(metered.prepareAdmitted('heartbeat-daily-usage-reservation-window-read', '2026-12-30'));
@@ -2607,7 +2614,7 @@ test('heartbeat job-list catalogue accepts bounded valid bindings', () => {
       return statement;
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   assert.ok(metered.prepareAdmitted('heartbeat-jobs-by-ids-read', JSON.stringify(['job-1', 'job-2'])));
@@ -2624,7 +2631,7 @@ test('public-action recovery reads reject malformed bindings before provider pre
       throw new Error('provider prepare must not run for malformed public-action recovery bindings');
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   const timestamp = '2026-12-30T18:00:00.000Z';
@@ -2656,7 +2663,7 @@ test('public-action recovery catalogue accepts bounded valid bindings', () => {
       return statement;
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   assert.ok(metered.prepareAdmitted('heartbeat-pending-public-action-submissions-read',
@@ -2674,7 +2681,7 @@ test('submitted-post daily count catalogue rejects mismatched UTC boundaries bef
       throw new Error('provider prepare must not run for malformed daily count bindings');
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   const valid = [
@@ -2709,7 +2716,7 @@ test('submitted-post daily count catalogue accepts exact UTC day boundaries', ()
       return statement;
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   const statement = metered.prepareAdmitted(
@@ -4505,7 +4512,7 @@ test('runtime-record write catalogue rejects invalid bindings before provider pr
       throw new Error('provider prepare must not run for invalid runtime-record writes');
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
 
@@ -4542,7 +4549,7 @@ test('post-slot and pending-notification reads reject invalid day and limits bef
       };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
 
@@ -4578,7 +4585,7 @@ test('notification ID and heartbeat-event reads reject invalid bindings before p
       };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
 
@@ -4635,7 +4642,7 @@ test('pending notification comment-page state read rejects invalid bindings befo
       return { bind() { return this; }, async all() { return { results: [] }; } };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
 
@@ -4674,7 +4681,7 @@ test('public action history reads reject invalid result limits before provider p
       };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
 
@@ -4707,7 +4714,7 @@ test('notification cursor delete writes reject invalid bindings before provider 
       };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
 
@@ -4755,7 +4762,7 @@ test('notification lifecycle writes reject invalid bindings before provider prep
       };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   const payload = JSON.stringify({ id: 'notification-1', state: 'pending' });
@@ -4828,7 +4835,7 @@ test('single heartbeat event and report writes reject invalid bindings before pr
       };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   const at = '2026-12-30T19:00:00.000Z';
@@ -4874,7 +4881,7 @@ test('heartbeat lease state writes reject invalid payloads and ownership before 
       };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   const at = '2026-12-30T19:15:00.000Z';
@@ -4917,7 +4924,7 @@ test('action submission receipt and readback updates reject invalid bindings bef
       };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   const at = '2026-12-30T19:00:00.000Z';
@@ -4963,7 +4970,7 @@ test('public action start claim rejects invalid owner and reservation bindings b
       };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   const at = '2026-12-30T19:20:00.000Z';
@@ -5011,7 +5018,7 @@ test('operation-mode versioned updates validate payload, timestamp and version b
       return { bind() { return this; }, async run() { return { meta: { changes: 1 } }; } };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   const payload = JSON.stringify({
@@ -5049,7 +5056,7 @@ test('open-job candidate query validates fixed recovery reasons and result limit
       return { bind() { return this; }, async all() { return { results: [] }; } };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   const valid = [...RECOVERABLE_HELD_JOB_REASONS, 200];
@@ -5086,7 +5093,7 @@ test('public action submission start claim rejects invalid bindings before provi
       };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   const at = '2026-12-30T19:00:00.000Z';
@@ -5154,7 +5161,7 @@ test('usage-ledger aggregate reads reject invalid day and bucket bindings before
       };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
 
@@ -5188,7 +5195,7 @@ test('shared comment-reply budget snapshot validates all UTC-day bindings before
       return { bind() { return this; }, async all() { return { results: [] }; } };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   const day = '2026-12-30';
@@ -5226,7 +5233,7 @@ test('heartbeat event batch readback rejects malformed ID arrays before provider
       };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
 
@@ -5262,7 +5269,7 @@ test('due-job selector query variants reject invalid bindings before provider pr
       };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   const at = '2026-12-30T19:00:00.000Z';
@@ -5329,7 +5336,7 @@ test('usage reservation insert catalogue admits bounded chain and guard variants
       };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   const day = '2026-12-30';
@@ -5383,7 +5390,7 @@ test('heartbeat event bulk insert rejects malformed JSON, IDs, timestamps and pa
       };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   const at = '2026-12-30T19:00:00.000Z';
@@ -5455,7 +5462,7 @@ test('ordinary metered prepare admits only the exact heartbeat event bulk SQL sh
       };
     }
   };
-  const metered = createMeteredD1Database(provider, createD1UsageMeter(), {
+  const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
     queryCatalogue: createD1HeartbeatReservationQueryCatalogue()
   });
   const sql = `INSERT INTO rusty_runtime_records
