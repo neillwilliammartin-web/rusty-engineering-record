@@ -86,17 +86,6 @@ export class RustyActivityControl {
     return this.machine.setNotificationCommentPageState(postId, state);
   }
 
-  getNotificationDraftPacing() {
-    return this.machine.getNotificationDraftPacing();
-  }
-
-  setNotificationDraftPacing(value) {
-    return this.machine.setNotificationDraftPacing(value);
-  }
-
-  releaseNotificationDraftPacing(value) {
-    return this.machine.releaseNotificationDraftPacing(value);
-  }
 
   saveJob(job) { return this.machine.saveJob(job); }
   getJob(jobId) { return this.machine.getJob(jobId); }
