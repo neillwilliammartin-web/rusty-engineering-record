@@ -107,7 +107,7 @@ The table lists all 128 fixed query IDs and the single generated-family pattern 
 | `heartbeat-runtime-record-replace` | 1 | 11 | runtime-row-plus-primary-shared-unique-and-job-index-writes |
 | `heartbeat-runtime-records-by-type-list` | 2,000 | 0 | indexed-2000-row-window |
 | `heartbeat-shared-comment-reply-budget-snapshot-read` | 6,000 | 0 | daily-reservation-and-community-ledger-caps |
-| `heartbeat-stale-action-intent-owners-read` | 30,000 | 0 | bounded-10000-owner-sources-and-2001-action-sentinel |
+| `heartbeat-stale-action-intent-owners-read` | 30,000 | 0 | bounded-owner-sources, indexed-2000-terminal-job-updated-window, latest-attempt lookups and 2001-action sentinel |
 | `heartbeat-stale-community-reservation-candidates-read` | 4,002 | 0 | 2001-community-window-plus-owner-job-lookups |
 | `heartbeat-stale-running-jobs-read` | 2,001 | 0 | indexed-stale-job-window-overflow-sentinel |
 | `heartbeat-stale-usage-reservation-candidates-read` | 4,002 | 0 | 2001-reservation-window-plus-owner-job-lookups |
@@ -165,6 +165,8 @@ The table lists all 128 fixed query IDs and the single generated-family pattern 
 | `heartbeat-usage-reservation-insert-* (12 variants)` | 5,000 | 5 | bounded daily ledger plus primary and three secondary index writes |
 
 ## Remaining verification and release gates
+
+- Stale-run terminal-job recovery now requires the partial index `idx_rusty_runtime_terminal_jobs_updated` from separate migration 0013. Its manual-only, hash-pinned migration workflow is in supporting PR #1635; it is not applied. Worker deployment remains blocked until migrations 0012 and 0013 are separately applied and verified.
 
 - Exact-head CI passed on source head `60702a5665ff79acd6b9ee5a3d93c6c3d549e1ad`: 2,822 tests passed, zero failed; the workflow also passed 199 workflow tests, 11 YAML checks, two byte-identical production builds and all isolated dry-runs. The six required workflows are green. Offline CPU profiles are diagnostic only.
 - The explicit pre-prepare cost contract is implemented for all catalogue entries. Final SQL-plan/index evidence review remains focused on the multi-join recovery and aggregate queries; any query whose real plan can exceed its declared bound must be corrected or denied before prepare. Do not claim a query-plan guarantee beyond the reviewed SQL/index evidence.
