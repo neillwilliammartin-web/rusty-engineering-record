@@ -556,7 +556,7 @@ export class RustyActivityControlStateMachine {
     claimToken = requiredString(claimToken, 'claim-token', 128);
     return this.storage.transactionSync(() => {
       const action = one(this.sql,
-        'SELECT status, claim_token, profile, kind, target_id, content_hash, started_at, day_utc, payload_json FROM rusty_activity_actions WHERE action_id=?',
+        'SELECT action_id, status, claim_token, profile, kind, target_id, content_hash, started_at, day_utc, payload_json FROM rusty_activity_actions WHERE action_id=?',
         actionId);
       if (!action || action.claim_token !== claimToken) throw new Error('action-claim-mismatch');
       if (action.status === 'verified') return { status: 'verified', actionId, idempotent: true };
@@ -565,7 +565,13 @@ export class RustyActivityControlStateMachine {
       const threadReservation = action.kind === 'thread'
         ? this._getThreadReservationForAction(action, 'pending')
         : null;
-      const resultAtMs = isoTime(now, 'action-result-time');
+      isoTime(now, 'action-result-time');
+      const threadBudgetBefore = threadReservation
+        ? this.getSharedCommentReplyBudgetSnapshot(now)
+        : null;
+      if (threadReservation && threadBudgetBefore.status !== 'ok') {
+        throw new Error('thread-community-reservation-result-budget-unavailable');
+      }
 
       let readbackAt = null;
       try { readbackAt = isoTime(proof?.readbackAt, 'readback-at'); } catch { readbackAt = null; }
@@ -622,8 +628,8 @@ export class RustyActivityControlStateMachine {
         if (savedReservation?.status !== reservationStatus) {
           throw new Error('thread-community-reservation-result-not-confirmed');
         }
-        const afterResult = this.getSharedCommentReplyBudgetSnapshot(confirmed ? proof.readbackAt : now);
-        if (afterResult.status !== 'ok' || afterResult.committed !== this.getSharedCommentReplyBudgetSnapshot(now).committed) {
+        const afterResult = this.getSharedCommentReplyBudgetSnapshot(now);
+        if (afterResult.status !== 'ok' || afterResult.committed !== threadBudgetBefore.committed) {
           throw new Error('thread-community-reservation-result-budget-parity-failed');
         }
       }
