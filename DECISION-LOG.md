@@ -2267,3 +2267,14 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Second release preflight at 05:02:32Z reported both scheduled Cron and Workflow-step CPU as `pending-no-natural-slots-since-active-deployment`. Final Worker `d9035d8e-8cb4-4d2d-844d-a649979ecad5` activated at 05:02:46Z.
 - The next natural Cron slot is 05:15 UTC. No CPU pass is claimed until new-version natural evidence is available. Direct Workflow-step CPU remains unavailable through the current Analytics query; use read-only Observability only after fresh owner approval.
 - No synthetic heartbeat or manual Workflow dispatch.
+
+
+## 2026-12-31T10:23:18Z UTC — D1 action-path cost envelopes and full reservation
+
+- Created candidate branch `fix/d1-work-unit-cost-envelope-20261231` from release branch commit `0321f9409484816a26a87e89d6c9eb95ece80007`, which already includes merged PR #1673. PR #1673's stale-snapshot fallback/status-only source is merged but its controlled release stopped at preflight; no Worker deployment occurred.
+- Reviewed the 140-entry exact D1 query-cost catalogue and source call paths. Historical account-level readings are retained for stale-tail calibration and regression evidence only; the retired 12,018,040-row sampled broad-query estimate is not a current per-action price or provider billing total.
+- Found the old generic work-step envelope did not cover the source-derived due-job selection path or stale-run community reconciliation path. The candidate gives `public-write` preparation its own 150,000-read / 7,400-write envelope; ordinary research/notification steps remain 15,000 / 800.
+- Startup is separately bounded at 25,000 / 400. Finalization remains 9,900 / 10,623 and settlement 100 / 5. The documented worst-case sequence is 185,200 reads / 18,440 writes, within the existing 200,000 / 18,440 heartbeat cap.
+- Preflight now requires the complete 200,000-read / 18,440-write reservation, rather than admitting a partial reservation that may be insufficient to finish the intended job. If the complete burst does not fit, the existing truthful status-only path performs no D1-dependent Workflow or public action.
+- Added exact query-bound path-sum tests, phase-classification tests, startup-write checks and partial-reservation refusal coverage. Exact-head CI has not run yet; no test pass is claimed.
+- No production D1/KV operation, migration, Worker deployment, Workflow dispatch, manual/synthetic heartbeat or public Moltbook action. £0 / Cloudflare Free / Gemma 4 26B / Cron / public limits / 25% reserve unchanged; no secrets exposed; Barry Onions untouched.
