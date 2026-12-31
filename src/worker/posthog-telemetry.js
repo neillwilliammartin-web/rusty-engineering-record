@@ -57,6 +57,32 @@ function safeCode(value) {
   return typeof value === 'string' && SAFE_CODE.test(value) ? value : null;
 }
 
+function safeD1QueryCosts(value) {
+  if (!Array.isArray(value)) return null;
+  return value.slice(0, 32).map(item => {
+    const query = safeCode(item?.queryId);
+    const phase = safeCode(item?.phase);
+    const workUnit = item?.workUnitKind === 'none' ? 'none' : safeCode(item?.workUnitKind);
+    if (!query || !phase || !workUnit) return null;
+    return {
+      query,
+      phase,
+      work_unit: workUnit,
+      calls: optionalCount(item.calls),
+      reserved_rows_read: optionalCount(item.reservedRowsRead),
+      reserved_rows_written: optionalCount(item.reservedRowsWritten),
+      actual_rows_read: optionalCount(item.actualRowsRead),
+      actual_rows_written: optionalCount(item.actualRowsWritten),
+      max_actual_rows_read: optionalCount(item.maxActualRowsRead),
+      max_actual_rows_written: optionalCount(item.maxActualRowsWritten),
+      max_bound_rows_read: optionalCount(item.maxBoundRowsRead),
+      max_bound_rows_written: optionalCount(item.maxBoundRowsWritten),
+      unknown_metadata_count: optionalCount(item.unknownMetadataCount),
+      over_bound_count: optionalCount(item.overBoundCount)
+    };
+  }).filter(Boolean);
+}
+
 function safePublicReadback(value) {
   return ['visible', 'visible-unverified', 'not-visible', 'unavailable'].includes(value) ? value : null;
 }
@@ -382,6 +408,9 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       d1_query_count: optionalCount(d1Usage?.queryCount),
       d1_unknown_metadata_count: optionalCount(d1Usage?.unknownMetadataCount),
       d1_usage_version: optionalCount(d1Usage?.version),
+      d1_query_cost_count: optionalCount(d1Usage?.queryCostCount),
+      d1_query_cost_summary_incomplete: d1Usage?.queryCostSummaryIncomplete === true,
+      d1_query_costs: safeD1QueryCosts(d1Usage?.queryCosts),
       scheduled_time_ms: optionalCount(timestampMs),
       observability_event_timestamp_ms: observabilityEventTimestampMs,
       heartbeat_duration_ms: durationMs,
