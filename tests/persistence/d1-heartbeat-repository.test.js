@@ -2052,7 +2052,7 @@ test('community budget snapshots use the existing day/bucket/status index and ig
   assert.doesNotMatch(plan.map(row => row.detail).join('\\n'), /SCAN rusty_community_action_reservations(?! USING INDEX)/u);
 });
 
-test('shared comment snapshot uses the existing day/bucket/status index', async () => {
+test('shared comment snapshot uses bounded day and owner indexes without temporary ordering', async () => {
   const f = fixture();
   let snapshotSql = null;
   const originalPrepare = f.db.prepare.bind(f.db);
@@ -2066,13 +2066,52 @@ test('shared comment snapshot uses the existing day/bucket/status index', async 
   assert.match(snapshotSql, /status='settled'/u);
   assert.match(snapshotSql, /status='pending'/u);
   assert.match(snapshotSql, /status='uncertain'/u);
+  assert.match(snapshotSql, /ORDER BY intent\\.attempt_number DESC LIMIT 1/u);
+  assert.doesNotMatch(snapshotSql, /ORDER BY intent\\.attempt_number DESC,intent\\.record_id DESC/u);
+
   const plan = f.database.prepare(`EXPLAIN QUERY PLAN ${snapshotSql}`).all(
     '2026-12-07','2026-12-07','2026-12-07','2026-12-07'
   );
+  const details = plan.map(row => row.detail).join('\\n');
   const exactStatusSeeks = plan.filter(row =>
-    /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \(day_utc=\? AND bucket=\? AND status=\?\)/u.test(row.detail)
+    /SEARCH rusty_community_action_reservations USING (?:COVERING )?INDEX idx_rusty_community_budget_day_bucket_status \\(day_utc=\\? AND bucket=\\? AND status=\\?\\)/u.test(row.detail)
   );
-  assert.equal(exactStatusSeeks.length, 3, plan.map(row => row.detail).join('\\n'));
+  assert.equal(exactStatusSeeks.length, 3, details);
+  assert.match(details, /SEARCH r USING INDEX idx_rusty_usage_day_(?:status|bucket_status)/u);
+  assert.match(details, /SEARCH job USING INDEX idx_rusty_runtime_idempotency/u);
+  assert.match(details, /SEARCH intent USING INDEX idx_rusty_runtime_parent \\(record_type=\\? AND parent_id=\\?\\)/u);
+  assert.doesNotMatch(details, /USE TEMP B-TREE FOR (?:LAST TERM OF )?ORDER BY/u, details);
+  assert.doesNotMatch(details, /SCAN rusty_community_action_reservations(?! USING INDEX)/u, details);
+});
+
+test('a public action retry cannot change the owning work profile', async () => {
+  const f = fixture();
+  const owner = job('profile-owner-retry-conflict', 'ordinary-comment');
+  const at = '2026-12-07T12:00:00.000Z';
+  await f.repository.saveJob(owner);
+  const first = createPublicActionIntent({
+    id: owner.id + ':attempt-1',
+    idempotencyKey: owner.idempotencyKey + ':attempt-1',
+    kind: owner.kind,
+    sourceId: owner.sourceId,
+    payload: owner.payload,
+    createdAt: at,
+    workProfile: 'a'
+  });
+  await f.repository.savePublicActionIntent(first, owner.id, 1);
+  const second = createPublicActionIntent({
+    id: owner.id + ':attempt-2',
+    idempotencyKey: owner.idempotencyKey + ':attempt-2',
+    kind: owner.kind,
+    sourceId: owner.sourceId,
+    payload: owner.payload,
+    createdAt: '2026-12-07T12:01:00.000Z',
+    workProfile: 'b'
+  });
+  await assert.rejects(
+    f.repository.savePublicActionIntent(second, owner.id, 2),
+    /public action intent profile ownership conflict/u
+  );
 });
 
 test('post slots, notifications and acknowledgement survive restart', async () => {
