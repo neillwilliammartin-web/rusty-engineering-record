@@ -2770,3 +2770,8 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 
 - Reviewed the passing three-shard test file and found one stale test title still said `40-step ceiling`; the actual calculator constant and assertion enforce 44 steps (45 is rejected). This is a naming-only correction; no runtime or expected values change.
 - Update the title to 44-step ceiling and rerun exact-head checks because the test file changes.
+
+## 2026-12-31T15:01:04.650Z UTC — three-shard test title corrected
+
+- Renamed the test to `44-step ceiling`, matching the actual `MAX_STEPS_PER_HEARTBEAT=44` and the assertion that 45 is rejected. No executable behaviour or budget values changed.
+- Exact-head Source CI, fast feedback, offline verification, CPU and writing checks must rerun.
