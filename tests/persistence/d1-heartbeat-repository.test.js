@@ -3412,6 +3412,29 @@ test('notification API page and post cursors persist and can be reset safely', a
 });
 
 
+test('page cursor compare-and-set preserves the independent post scan cursor', async () => {
+  const { repository } = fixture();
+  await repository.setNotificationPageCursor('tail-page');
+  await repository.setNotificationScanCursor('post-7', {
+    pageCursor: 'tail-page',
+    pagePostIds: ['post-6', 'post-7', 'post-8']
+  });
+
+  const retained = await repository.setNotificationPageCursor('tail-page', {
+    expectedCursor: 'tail-page'
+  });
+  assert.equal(retained.cursor, 'tail-page');
+  assert.equal(await repository.getNotificationPageCursor(), 'tail-page');
+  assert.equal((await repository.getNotificationScanCursor()).postId, 'post-7');
+
+  const stale = await repository.setNotificationPageCursor('wrong-page', {
+    expectedCursor: 'stale-page'
+  });
+  assert.equal(stale, false);
+  assert.equal(await repository.getNotificationPageCursor(), 'tail-page');
+  assert.equal((await repository.getNotificationScanCursor()).postId, 'post-7');
+});
+
 test('notification comment-page cursors survive repository recreation and clear safely', async () => {
   const first = fixture();
   await first.repository.setNotificationCommentPageState('post-comment-pages', {
