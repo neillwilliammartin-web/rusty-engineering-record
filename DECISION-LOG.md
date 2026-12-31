@@ -2780,3 +2780,8 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 
 - The latest Source CI job was cancelled before checkout after the test-title-only commit; GitHub refuses to rerun that cancelled run. To obtain a fresh exact-head Source CI run without a no-op commit, add a real regression proving the three-shard budget planner accepts exactly 48 natural slots and rejects 47/49-slot schedules.
 - This is a test-only guard for the 48 daily :15/:45 schedule; no runtime cap or production configuration changes.
+
+## 2026-12-31T15:02:06.873Z UTC — exact 48-slot regression added
+
+- Added a test proving the three-shard planner requires exactly 48 natural heartbeat slots, rejects 47/49, and allocates 16 slots to each `am`, `midday` and `pm` shard.
+- This is a test-only schedule invariant. Exact-head Source CI, fast feedback, offline verification, CPU and writing checks must pass before the revised candidate is called green.
