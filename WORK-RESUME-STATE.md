@@ -3110,3 +3110,9 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Test commit: `4ef8e7331ba0cb45e42e6012326318fb09665ade`.
 - Exact-head CI is running. First-pass writing, offline verification regression and independent Cron watchdog have passed so far; full source CI, fast PR feedback and offline CPU profile remain in progress.
 - No production action was performed. The new test is offline-only.
+
+## 2026-12-31T00:55:05Z UTC — notification recovery test fixture corrected
+
+- First run of the new stale notification recovery integration test failed at public-action preparation with `reservation-mismatch`. Inspection of the repository contract showed this was a test-fixture omission: notification-reply actions require a pending `notificationReplies` usage reservation before preparation/submission can be marked started.
+- Corrected the offline fixture to create that reservation and pass its exact ID to both preparation and submission-start transitions. No production code was changed for this test failure.
+- Follow-up test commit: `e6baadd91f37a5d9058ca16a4bbf9df8bfbd3da4`. Fresh exact-head CI is required; previous CI run for `4ef8e733` failed only this new test, with the missing fixture reservation identified as the cause.
