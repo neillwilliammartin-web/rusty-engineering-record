@@ -3235,3 +3235,12 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Test-only commit `1fe5c4cfe5dc0d88c3eddc9ad924ec476af20a2a` adds the recorded selected post IDs, pending current-page IDs/count, stable page inventory, inbox-page cursor, next scan cursor, scan-cursor checkpoint status, and persisted inbox cursor to the `notificationScanByHeartbeat` failure payload.
 - No source runtime logic or acceptance condition changed. This makes the already-added diagnostics visible when the 48-slot replay fails, so the next exact-head run can identify which post/checkpoint holds the inbox page.
 - Validation is pending. No production Worker/Workflow/D1/KV/DO, Cron, AI service, public Moltbook action, binding, budget, secret or deployment was touched.
+
+
+## 2026-12-31T19:58:01Z UTC — Profile B repeatedly selects one notification post while the inbox page waits (diagnostic decision)
+
+- Re-read the latest fast-feedback failure payload for code commit `1fe5c4cfe5dc0d88c3eddc9ad924ec476af20a2a`, plus the notification queue planner and Workflow coordinator.
+- Exact per-slot trace: Profile B (:45 slots) selects `notice-post-6` on every observed late-day wake (slots 42, 44, 46 and 48). Its `nextScanCursor` is null on each of those wakes, while the current inbox page still has pending IDs. Profile A advances through page posts between those B wakes. The page cursor only commits at the final slot, too late to reach the two late notifications.
+- This isolates a repeat-selection/starvation pattern around `notice-post-6`, but the current failure projection does not yet show whether the selected item is an explicit durable retry, its saved comment cursor, or a home-priority item whose retry flag is being retained. Do not change retry ordering or mark any post complete based only on this trace.
+- Decision: expose a compact selected-post detail for each slot (`isPrioritizedRetry`, home-reported count, pending notification count, comment-page cursor and truncation flag). Use that to prove why `notice-post-6` is selected repeatedly and why it does not advance the scan cursor. Then design a fair, bounded retry rotation that preserves unfinished comment work and cannot skip it.
+- No production Worker/Workflow/D1/KV/DO, Cron, AI service, public Moltbook action, binding, budget, secret or deployment was touched.
