@@ -3055,7 +3055,10 @@ test('stale notification reply is acknowledged after GET-only recovery without a
     repository: runtime.repository,
     agentName: 'Rusty',
     clock,
-    readClient: {}
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    }
   });
   const selected = await notifications.selectReplyAcknowledgementWorkUnit({ checkedAt: clock.now() });
   assert.equal(selected.status, 'available');
