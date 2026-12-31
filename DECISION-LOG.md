@@ -3794,3 +3794,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The latest first-pass writing workflow fails during module loading with `SyntaxError: Identifier 'readOrdinaryCommentSourcePost' has already been declared`. Exact-head source inspection confirms two adjacent implementations were both left in `src/application/heartbeat-engine.js` during the source-post preflight correction.
 - Keep the first implementation: it uses the bounded platform `readSourcePost` adapter, validates exact post ID and positive content length, returns compact source evidence, and preserves the protected subrequest-budget exhaustion classification. Remove only the second duplicate declaration; do not alter the submission-boundary source check, notification reply path, discussion-thread read limit, or public action rules.
 - Re-run first-pass writing, Source CI, fast feedback, offline CPU profile and the full 48-slot replay on the exact new head. No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T20:52:39Z UTC — make the replay use the production-metered source reader
+
+- The full replay fake platform currently supplies its own `readSourcePost` implementation that calls the raw test fetch directly. That proves the URL is requested but bypasses the production `coreReads` subrequest budget wrapper, so it cannot prove the real per-heartbeat request envelope.
+- Decision: in the runtime platform wrapper, use an explicit platform override's `readSourcePost` only when supplied; otherwise fall back to the live platform's method, which uses the metered read client. Remove the full replay's raw fake implementation so its 35 source GETs travel through the same bounded adapter as production. Keep the fake submit/readback methods unchanged.
+- This preserves custom unit-test overrides while ensuring the 48-slot replay counts source GETs against the production request pool. No production or live Rusty resources/actions were touched.
