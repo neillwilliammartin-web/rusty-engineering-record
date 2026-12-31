@@ -29,6 +29,7 @@ test('improvement council makes three sequential specialist calls and passes eac
   const result = await runImprovementCouncil({
     recommendation,
     source,
+    reservationScopeId: 'r:heartbeat:recommendation:example',
     async draftRecommendation(input) {
       calls.push(input);
       return { accepted: true, text: outputs[input.purpose], model: input.purpose, neurons: 7 };
@@ -37,6 +38,11 @@ test('improvement council makes three sequential specialist calls and passes eac
   assert.deepEqual(calls.map(call => call.purpose), [
     'research-scout', 'research-skeptic', 'research-synthesizer'
   ]);
+  assert.deepEqual(calls.map(call => call.reservationScopeId), [
+    'r:heartbeat:recommendation:example',
+    'r:heartbeat:recommendation:example',
+    'r:heartbeat:recommendation:example'
+  ], 'all sequential council stages retain the durable recommendation identity');
   assert.equal(calls[0].stageOnly, true);
   assert.equal(calls[1].stageOnly, true);
   assert.notEqual(calls[2].stageOnly, true);
