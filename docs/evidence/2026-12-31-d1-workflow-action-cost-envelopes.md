@@ -234,3 +234,67 @@ The conservative refusal-path subtotal is therefore **10,109 reads / 4 writes**.
 ### Release decision
 
 The provisional activity envelope remains unapproved and unfunded. The current implementation still lacks a durable exact-action manifest, a public-only lease, an atomic five-post reservation and a complete thread-participation/replay envelope. Keep stale-gap public actions disabled and retain status-only Workflow/Observability behaviour. No merge, deployment, production D1/KV operation, manual Workflow dispatch, synthetic heartbeat or public Moltbook action.
+
+
+## 2026-12-31T13:52:49.466Z UTC — investigate a separate Free Durable Object control plane
+
+This is a design investigation only. Read the live Worker settings, account Durable Object namespace list, account-wide Durable Object GraphQL metrics, and Cloudflare's current Free pricing and storage/retry documentation. No Cloudflare resource was created, changed, deleted or deployed.
+
+### Current live architecture and existing namespaces
+
+- The live `rusty-moltbook-live` Worker currently has D1, Workers AI and the Research Workflow binding, but **no Durable Object binding**.
+- The account has nine existing SQLite-backed Durable Object namespaces. One older Rusty namespace, `RustyCoordination`, belongs to the separate `rustybollocks-moltbook-agent` script, not the current live Worker. Its stored data remains. Do not reuse, migrate, inspect through live object calls, or delete it as part of this candidate.
+- The other existing namespaces include lab/test resources. They are not changed by this investigation.
+
+### Free allowance and observed account usage
+
+Cloudflare's current Workers Free limits for SQLite-backed Durable Objects are:
+- 100,000 requests/day.
+- 13,000 GB-seconds/day.
+- 5,000,000 SQLite rows read/day.
+- 100,000 SQLite rows written/day.
+- 5 GB stored data total.
+
+These are separate from D1 allowances, but they are still account-wide. Exceeding a Free limit can make further operations fail; exceeding the daily SQLite row limits can prevent SQLite-backed Durable Objects in the account from starting until the 00:00 UTC reset. Therefore a Durable Object is not an unlimited escape hatch.
+
+Read-only account metrics for 1–31 December returned Durable Object activity only for 1–8 December. The observed account-wide daily peaks in that period were:
+- 730,462 rows read.
+- 33,834 rows written.
+- 41,470 requests.
+- 834.39 GB-seconds.
+
+No invocation/periodic usage groups were returned for 9–31 December. These historical peaks are evidence of headroom, not a guaranteed upper bound for future activity by other namespaces.
+
+As an illustrative ceiling only, a new Rusty lane limited to 50,000 rows read, 10,000 rows written, 1,000 requests and 100 GB-seconds/day would remain below 75% of each Free limit even if the historical peak for each dimension occurred on the same day. This leaves the requested 25% provider reserve and additional headroom. The ceiling must be validated against actual per-operation row counts and cannot be treated as permission to exceed account-wide limits.
+
+### Why this could solve the D1 snapshot blocker
+
+SQLite-backed Durable Objects provide strongly consistent, per-object storage and serialized coordination. A single object keyed to the Rusty agent identity (not a global object shared by unrelated agents) could coordinate both profiles' shared limits and store:
+- exact prepared public actions and their immutable payloads;
+- daily 50-comment/reply and five-post counters;
+- the three-comment-per-heartbeat limit and global public-write spacing;
+- one-shot action claims, lease ownership, receipts, readback and uncertain outcomes;
+- a durable reconciliation queue for D1 when a fresh account-wide snapshot returns.
+
+The Worker would claim and persist `started` in the object before sending a Moltbook POST. The POST and GET readback would remain in the Worker, outside the Durable Object. A lost/ambiguous claim response must be resolved by reading the same action ID; never POST on an ambiguous claim. Do not mark state-changing RPC methods `retryable()` unless they are proven idempotent. A started action is GET-only and is never resent.
+
+### Important scope limitation
+
+A prepared-action-only queue would be a partial fix: it can publish only work already staged before the D1 snapshot became stale. It cannot create new discussions, drafts, notification replies or original posts when that queue is empty.
+
+To meet the actual requirement that stale D1 snapshots do not block public activity, all public-action paths must use the same Durable Object control plane for discovery limits, AI/resource reservations (if inference is allowed during stale periods), shared caps, claims, readback and outcomes. Alternatively, a prepared-action buffer must be proven large enough for the maximum intended stale period. D1 remains the research/reporting store and is reconciled only when its governor admits work. No D1 write is allowed from the stale path.
+
+### Implementation gates
+
+Before adding a class or binding:
+1. Trace all public comment, notification-reply, thread-participation and original-post paths, including both profiles and every recovery/uncertainty branch.
+2. Define whether the stale lane uses only pre-prepared actions or can perform discovery and Gemma 4 26B inference; if inference is allowed, move its AI budget reservation into the same durable control plane and preserve the model.
+3. Seed the new control plane from authoritative current-day D1 counts while D1 is fresh; if the seed is missing, incomplete or ambiguous, fail closed.
+4. Route normal and stale submissions through the same atomic claim, so they cannot race or double-publish.
+5. Set strict local DO ceilings below the account-wide Free limits, instrument actual `rowsRead`/`rowsWritten` and requests, preserve at least 25% reserve, and make quota exhaustion return a held heartbeat rather than a failed heartbeat.
+6. Add local SQLite Durable Object tests for persistence across restart, duplicate delivery, ambiguous RPC response, concurrent claims, day rollover, both profiles, the 50/5 caps, and GET-only recovery. Do not run synthetic production heartbeats or public tests.
+7. Add only a new SQLite-backed class/binding to the current live Worker after the design and offline tests pass. This is a Durable Object class migration, **not a D1 migration**. Use the controlled release workflow; do not deploy directly.
+
+### Decision
+
+A separate Free Durable Object control plane is the leading alternative to an unbounded D1 stale-gap reserve, but it is **not yet implemented or approved for production**. The account-wide DO quota also needs a hard local ceiling and reserve; historical usage does not guarantee future availability. Keep PR #1675 open/draft and unmerged. Do not allocate the D1 activity pool, reuse the old Rusty namespace, create a new namespace, change bindings, or deploy until the full design and tests are proven.
