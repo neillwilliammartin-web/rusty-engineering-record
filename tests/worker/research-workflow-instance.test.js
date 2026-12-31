@@ -2202,13 +2202,25 @@ test('a pre-execution D1 budget denial is saved as a resumable hold without zero
           workUnit: { kind: 'public-action', recordId: 'action-pending' },
           subrequestBudgetSnapshot: initial.envelope.subrequestBudgetSnapshot
         });
+        const publicActionsLane = actionEnvelope.subrequestBudgetSnapshot.lanes['public-actions'];
+        const afterPublicWriteBudget = {
+          ...actionEnvelope.subrequestBudgetSnapshot,
+          lanes: {
+            ...actionEnvelope.subrequestBudgetSnapshot.lanes,
+            'public-actions': {
+              ...publicActionsLane,
+              used: publicActionsLane.used + 1,
+              remaining: publicActionsLane.remaining - 1
+            }
+          }
+        };
         const envelope = advanceHeartbeatWorkflowEnvelope(actionEnvelope, {
           phase: 'public-readback',
           workUnit: { kind: 'public-readback', recordId: 'action-pending' },
           completedWorkUnit: true,
           publicWrites: 1,
           lastPublicWriteAt: '2026-12-21T20:45:10.000Z',
-          subrequestBudgetSnapshot: actionEnvelope.subrequestBudgetSnapshot
+          subrequestBudgetSnapshot: afterPublicWriteBudget
         });
         return {
           ...persisted,
