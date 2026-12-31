@@ -3040,3 +3040,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The trace confirms the workflow inbox reader requests 5/10 items while the heartbeat notification synchroniser also requests 50 in the same wake; every reported inbox cursor remains null and notification status remains held. The exact hold reason is not yet exposed.
 - Decision: expand only the failing test's diagnostic payload to include those already-captured Workflow lane fields. Do not change production code, cursor logic, limits, or safety gates until the exact hold reason is visible.
 - No production Worker, D1, KV, Durable Object, Cron, AI service, public Moltbook action, binding, budget, or secret was touched.
+
+## 2026-12-31T19:27:00Z UTC — full-workload failure diagnostics expanded (post-patch)
+
+- Test-only commit `3c699313ee72fa5e4408142457b3260373aa37d5` adds the per-heartbeat post-queue status, processed-post count, notification-lane defer reason, deferred work units, durable-step counts and continuation diagnostics to the failure payload.
+- No test assertion, runtime code, page size, public-action limit, cursor condition, verification requirement or production configuration was changed.
+- Next action: inspect the exact current-head full-workload failure payload. Only then decide whether a runtime correction is justified.
+- No production Worker, D1, KV, Durable Object, Cron, AI service, public Moltbook action, binding, budget, or secret was touched.
