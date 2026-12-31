@@ -2183,7 +2183,7 @@ test('reconciles only the four exact 31 December D1 initialization-step failures
     };
 
     assert.equal(
-      verifyHistoricalWorkflowInstance(instance, expected, '2026-12-31T09:00:00.000Z'),
+      verifyHistoricalWorkflowInstance(instance, expected, '2026-12-31T09:30:00.000Z'),
       id
     );
 
@@ -2201,7 +2201,7 @@ test('reconciles only the four exact 31 December D1 initialization-step failures
     ];
     for (const mismatch of mismatches) {
       assert.throws(
-        () => verifyHistoricalWorkflowInstance(mismatch, expected, '2026-12-31T09:00:00.000Z'),
+        () => verifyHistoricalWorkflowInstance(mismatch, expected, '2026-12-31T09:30:00.000Z'),
         /exact approved historical incident/u
       );
     }
