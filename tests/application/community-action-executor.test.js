@@ -124,6 +124,59 @@ test('DO-backed follow-agent stays held until an atomic follow claim lifecycle e
   assert.equal(readbacks, 0);
 });
 
+test('follow executor fails closed when Activity-Control claim is not atomically integrated', async () => {
+  const now = '2026-12-31T14:45:00.000Z';
+  const job = createJob({
+    id: 'activity-control-follow-claim-gate',
+    idempotencyKey: 'activity-control-follow-claim-gate-key',
+    priority: 6,
+    state: 'queued',
+    reason: 'offline atomic follow claim regression',
+    kind: 'follow-agent',
+    sourceId: 'activity-control-follow-target',
+    payload: {
+      agentId: 'activity-control-follow-target',
+      agentName: 'AnotherAgent',
+      eligibilityObservedAt: now,
+      evidencePostIds: ['follow-post-1', 'follow-post-2', 'follow-post-3'],
+      evidenceDays: ['2026-12-29', '2026-12-31'],
+      relevanceScore: 12,
+      budgetClass: 'follow-action'
+    },
+    scheduledAt: now,
+    createdAt: now
+  });
+  let reservations = 0;
+  let submissions = 0;
+  const storage = {
+    async saveIntent() { return true; },
+    async recordOutcome() { return true; },
+    async updateJob() { return true; },
+    async reserveCommunityAction() { reservations += 1; return { ok: true }; },
+    async markCommunityActionUncertain() { return true; },
+    async settleCommunityAction() { return true; },
+    async releaseCommunityAction() { return true; },
+    async getCommunityActionReservation() { return null; },
+    async getBudgetSnapshot() { return { status: 'ok', committed: 0 }; },
+    async getCommunityActionBudgetSnapshot() { return { status: 'ok', available: true, buckets: {} }; },
+    async claimAction() { throw new Error('must-not-claim-through-generic-action-path'); }
+  };
+  const communityActions = {
+    async submit() { submissions += 1; return { accepted: true }; },
+    async readback() { return { available: true, authoritative: true, visible: false }; }
+  };
+
+  const result = await executeCommunityActionJob({
+    job, now, storage, communityActions, jobs: [job], workProfile: 'a'
+  });
+
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.reason, 'atomic-community-action-claim-not-integrated');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(reservations, 0);
+  assert.equal(submissions, 0);
+});
+
 test('an already-following response completes the job without counting a new follow', async () => {
   const now = '2026-12-14T22:15:00.000Z';
   const job = createJob({
