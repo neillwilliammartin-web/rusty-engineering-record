@@ -3058,7 +3058,8 @@ test('stale notification reply is acknowledged after GET-only recovery without a
     readClient: {
       async getNotifications() { return { notifications: [] }; },
       async getPostComments() { return { comments: [] }; }
-    }
+    },
+    draftReply: async () => ({ accepted: false })
   });
   const selected = await notifications.selectReplyAcknowledgementWorkUnit({ checkedAt: clock.now() });
   assert.equal(selected.status, 'available');
