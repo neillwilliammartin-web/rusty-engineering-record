@@ -2914,3 +2914,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - This is a test-fixture content failure, not evidence that production should lower the editorial bar. The 7/10 post gate, comment minimum/category rules, and no-repair first-pass notification lane remain unchanged.
 - Decision: replace the 15 fake notification replies with distinct, longer, source-aware replies that give a concrete useful check and retain Rusty's voice. Keep the production quality gate intact. Re-run exact-head full CI and the 48-slot test; do not claim full workload completion unless all 55 writes and rendered-readback assertions pass.
 - The separate notification-repair budget regression tests were corrected in commit `e3a1af7802488de2d90e411076be704ae9519063`; documentation follow-up is `20dd7ef4c3d4d1cb36ce050b49460c29796b3745`. No production or live service, AI call, D1/KV/DO, Cron, public Moltbook action, binding or secret was touched.
+
+## 2026-12-31T15:52:45Z UTC — editorially valid notification fixtures added (post-change)
+
+- Updated only the offline fixture in `tests/worker/workflow-48-slot-full-workload.test.js`, commit `54f1b00144ac4e1f9607e47006ea366019fea745`.
+- Replaced 15 short/generic fake notification replies with distinct, longer replies that point to a concrete evidence check (source, date, original figures, independent record or method) while retaining Rusty's conversational voice. This is test data only; no editorial gate or production draft behaviour changed.
+- The prior exact-head run's notification failures are not considered fixed until the corrected 48-slot replay passes with 50 completed comments/replies, five completed posts, 55 public writes, acknowledgement only after verification, and the existing per-slot/daily limits.
+- No runtime code, AI model/allowance, safety threshold, production resource, live AI call, public action, deployment, binding or secret changed.
