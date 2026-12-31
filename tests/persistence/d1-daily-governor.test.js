@@ -111,6 +111,80 @@ test('D1 snapshot freshness covers the 30-minute poller cadence and fails closed
   }), error => error.code === 'd1-account-usage-snapshot-stale');
 });
 
+test('D1 stale-snapshot fallback estimates the complete missing interval and remains bounded', () => {
+  const stale = snapshot({
+    retrievedAt: '2026-12-30T01:00:00.000Z',
+    queryWindow: {
+      from: '2026-12-30T00:00:00.000Z',
+      to: '2026-12-30T01:00:00.000Z'
+    }
+  });
+  const options = {
+    dayUtc: '2026-12-30',
+    now: '2026-12-30T01:45:00.000Z',
+    allowStaleFallback: true
+  };
+  const validated = validateD1AccountUsageSnapshot(stale, options);
+  const fixed = estimateD1AccountUsageUpperBound(stale);
+  assert.equal(validated.snapshotMode, 'stale-fallback');
+  assert.equal(validated.snapshotAgeMs, 45 * 60_000);
+  assert.equal(validated.snapshotWindowAgeMs, 45 * 60_000);
+  assert.equal(validated.estimate.tailHorizonMs, 50 * 60_000);
+  assert.ok(validated.estimatedAccountWideRowsRead > fixed.estimatedAccountWideRowsRead);
+  assert.ok(validated.estimatedAccountWideRowsWritten > fixed.estimatedAccountWideRowsWritten);
+
+  const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:45:00.000Z');
+  const decision = calculateD1DailyReservation(state, stale, {
+    slotIndex: 3,
+    now: options.now
+  });
+  assert.equal(decision.allowed, true, JSON.stringify(decision));
+  assert.equal(decision.reservation.snapshotMode, 'stale-fallback');
+  assert.equal(decision.reservation.snapshotAgeMs, 45 * 60_000);
+  assert.equal(decision.reservation.reservedRowsRead, D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat);
+  assert.equal(decision.reservation.reservedRowsWritten, D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat);
+});
+
+test('D1 stale-snapshot fallback stops at 95 minutes and rejects older windows', () => {
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.snapshotFallbackMaxAgeMs, 95 * 60_000);
+  assert.doesNotThrow(() => validateD1AccountUsageSnapshot(snapshot(), {
+    dayUtc: '2026-12-30',
+    now: '2026-12-30T02:35:00.000Z',
+    allowStaleFallback: true
+  }));
+  assert.throws(() => validateD1AccountUsageSnapshot(snapshot(), {
+    dayUtc: '2026-12-30',
+    now: '2026-12-30T02:35:00.001Z',
+    allowStaleFallback: true
+  }), error => error.code === 'd1-account-usage-snapshot-stale');
+  assert.throws(() => validateD1AccountUsageSnapshot(snapshot(), {
+    dayUtc: '2026-12-30',
+    now: '2026-12-30T01:45:00.000Z'
+  }), error => error.code === 'd1-account-usage-snapshot-stale');
+});
+
+test('D1 governor refuses a partial heartbeat reservation even when minimum work would fit', () => {
+  const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
+  const nearLimit = snapshot({
+    accountWideRowsRead: 3_600_001,
+    primaryRowsRead: 3_600_001,
+    otherDbRowsRead: 0,
+    accountWideRowsWritten: 56_561,
+    primaryRowsWritten: 56_561,
+    otherDbRowsWritten: 0
+  });
+  const decision = calculateD1DailyReservation(state, nearLimit, {
+    slotIndex: 2,
+    now: '2026-12-30T01:00:00.000Z'
+  });
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.reason, 'daily-working-budget-exhausted');
+  assert.ok(decision.remainingRowsRead > 400);
+  assert.ok(decision.remainingRowsRead < D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat);
+  assert.ok(decision.remainingRowsWritten > 22);
+  assert.ok(decision.remainingRowsWritten < D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat);
+});
+
 test('D1 governor estimates a fresh unverified snapshot without inventing a provider watermark', () => {
   const options = { dayUtc: '2026-12-30', now: '2026-12-30T01:00:00.000Z' };
   const legacy = snapshot({
