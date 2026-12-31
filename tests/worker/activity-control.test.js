@@ -363,7 +363,7 @@ test('three-shard daily Workflow worst-case stays inside Free limits with the 25
   assert.equal(DAILY_WORKFLOW_STEP_LIMITS.freeDailySteps - plan.dailyWorkingLimit, 750);
 });
 
-test('three-shard Workflow planner rejects a heartbeat above the hard 40-step ceiling', () => {
+test('three-shard Workflow planner rejects a heartbeat above the hard 44-step ceiling', () => {
   const counts = Array(48).fill(39);
   counts[17] = 45;
   assert.throws(() => calculateDailyWorkflowStepEnvelope({ heartbeatSteps: counts }),
