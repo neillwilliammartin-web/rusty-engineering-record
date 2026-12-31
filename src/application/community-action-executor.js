@@ -636,7 +636,6 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       reserved = await storage.reserveCommunityAction({
         idempotencyKey: stableKey,
         actionType: job.kind,
-        jobId: job.id,
         now: observedAt
       });
     }
