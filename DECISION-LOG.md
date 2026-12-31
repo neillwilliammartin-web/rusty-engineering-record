@@ -2473,3 +2473,13 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The host's budget-grant verifier will be hard-locked to reject every grant. No authoritative current account-wide DO quota source has been identified, so the prototype must remain unseedable and incapable of public activity until that budget gate is implemented and independently verified.
 - The host config will have `workers_dev: false`, no routes, no Cron, no secrets, no D1/AI/Moltbook bindings and a deny-all 404 fetch handler. Do not add a binding to `rusty-moltbook-live`, do not deploy the host, and do not create any Cloudflare namespace in this step.
 - This is an offline implementation step only. The existing nine namespaces, live Worker, D1/KV data, Cron, public actions, secrets, model and budgets remain untouched.
+
+
+## 2026-12-31T14:18:28.890Z UTC — prepare offline SQLite control-state prototype
+
+- Re-read the latest architecture record and audit log, live production Wrangler config, isolated-test config, test runner, release workflow, runtime factory and D1-backed action/AI seams. No source implementation is present yet.
+- Reconfirmed the live release workflow only dry-runs `wrangler.isolated-test.jsonc`; it has no isolated Durable Object host deployment path. Any future host provisioning must be separately gated and must not be added to the normal live promotion job.
+- Rechecked Cloudflare pricing/metrics: Free account limits include 5m SQLite rows read/day and 100k rows written/day. Published DO analytics document request, CPU, storage and subrequest datasets, but not account-wide SQLite row read/write totals. Per-query cursor counters cannot account for other namespaces. Account-wide reserve is therefore unproven.
+- **Implementation scope for this step:** build only an offline SQLite state-machine prototype and tests. The production-facing host must have a hard-closed budget grant gate: every attempted seed/grant rejects while account-wide headroom is unverified. No test flag or environment variable may open that gate in the deployable Worker.
+- Keep the prototype unbound from `rusty-moltbook-live`, with no production config edits, host deployment, namespace provisioning, D1/KV writes, public requests or actions. Existing retired namespace and Worker remain untouched.
+- At pre-change PR head `c64ffcbb0a77ae76d9209fb35092a177554a9621`, all four current checks passed (Source CI, fast PR feedback, offline CPU profile and first-pass writing regression). This does not cover the new prototype; all source checks must rerun on the exact changed head.
