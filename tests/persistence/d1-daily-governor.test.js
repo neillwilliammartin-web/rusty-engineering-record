@@ -703,7 +703,7 @@ test('D1 governor gives public-action preparation its larger reviewed query-path
   const reservation = {
     version: 1,
     estimatedRowsRead: 1_000_000,
-    estimatedRowsWritten: 10_000,
+    estimatedRowsWritten: 0,
     reservedRowsRead: D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat,
     reservedRowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat
   };
