@@ -1246,7 +1246,7 @@ export function createD1HeartbeatReservationQueryCatalogue(extraEntries = []) {
       );
     }).flat(),
     ...extraEntries
-  ]);
+  ], { requireCostBounds: true });
 }
 
 export const RECOVERABLE_HELD_JOB_KINDS = Object.freeze([
