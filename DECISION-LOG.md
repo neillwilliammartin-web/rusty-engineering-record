@@ -1,3 +1,10 @@
+## 2026-12-31T21:03:57Z UTC — remove an ordinary-comment proof from a notification-reply fixture
+
+- Fast feedback on the latest head finds one test-only ReferenceError: the valid-UTC-date test is for a notification-reply, but a source proof was accidentally inserted there using an out-of-scope commentJob variable.
+- The Profile B ordinary-comment fixture already carries the correct matching sourcePostReadback proof. Decision: remove the irrelevant proof from the notification-reply fixture and leave its action kind and assertions unchanged. No production source or live activity/resources changed.
+
+---
+
 ## 2026-12-31T21:00:27Z UTC — fix safe-job source ID comparison and Profile B fixture
 
 - Coordinator proof validation now compares sourcePostReadback.postId with the original heartbeat result job's payload.postId/sourceId, not the redacted safeJob summary (which intentionally omits sourceId).
