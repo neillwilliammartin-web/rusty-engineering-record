@@ -24,7 +24,7 @@ Historical account-level readings calibrate the unobserved account-wide tail and
 ### Startup / post-slot reconciliation
 
 - Recoverable held jobs 8,000 reads; post-slot windows 2,000 reads each; jobs-by-IDs 90 reads; up to 50 point intent reads.
-- Conservative total 12,140 reads and 132 writes (five slot records, five jobs and one recovered held post's job/slot pair).
+- Conservative total 12,140 reads and 176 writes (16 worst-case runtime-record inserts across the five slot/job reconciliations plus one recovered held post).
 - Startup budget: 25,000 reads / 400 writes.
 
 ### Public-action preparation — due selection
@@ -36,13 +36,13 @@ The regression test deliberately sums a broad set of potentially relevant query 
 ### Public-action preparation — stale recovery
 
 - Stale running jobs 2,001; usage reservations 4,002; community reservations 4,002; stale action-intent owners 30,000; jobs by IDs 90; community reconciliation readback 2,000.
-- Combined 42,095 reads.
-- Community reconciliation update 6,000 writes plus bounded two-action record/event/research/usage/community settlement writes: 6,062 total.
-- Public-action preparation write ceiling: 7,400.
+- Combined 42,099 reads, including the two bounded intent/outcome lookup pairs for the two actions recovered per pass.
+- Stale recovery is capped at two action recoveries, two pre-publication posts and 100 usage-reservation settlements per pass. Its write envelope is 6,000 community reconciliation + two actions at (4 runtime-record replacements × 11 + event 6 + research record 7 + community settle 3) + two pre-publication job updates × 11 + 100 usage settlements × 4 = **6,542 writes**.
+- Public-action preparation write ceiling: 7,400, leaving 858 rows of headroom for stale recovery.
 
 Stale recovery returns before ordinary due-job selection; these are separate alternative paths, each covered by the phase ceiling.
 
-**Write-envelope cross-check:** all 128 fixed query bounds excluding the two path-isolated bulk operations (community reconciliation and finalization cleanup) sum to 788 writes. The 12 generated reservation variants add at most 60, for a deliberately broad 848-row ordinary-write envelope. The 7,400-write public-action ceiling therefore covers both the 6,062-row stale-recovery path and the 848-row broad ordinary-write bound. This does not lower any per-query bound.
+**Write-envelope cross-check:** all 128 fixed query bounds excluding the two path-isolated bulk operations (community reconciliation and finalization cleanup) sum to 788 writes. The 12 generated reservation variants add at most 60, for a deliberately broad 848-row ordinary-write envelope. The 7,400-write public-action ceiling therefore covers both the 6,542-row bounded stale-recovery path (858 rows of headroom) and the 848-row broad ordinary-write bound (6,552 rows of headroom). This does not lower any per-query bound.
 
 ### Finalization and ordinary work
 
@@ -83,4 +83,4 @@ This change is about D1 rows read/written. Workers AI reservations and protected
 
 ## Validation / release
 
-Tests cover startup and public-action path sums, phase classification, full-reservation refusal, and finalization/settlement arithmetic. Final code/test head `5ee02ed263b3815c80b2b73271eacbe8e2695589` passed Source CI run `52949030097` (2,863/2,863 full offline tests, 199/199 targeted regressions, 11/11 release fixtures, reproducible build and isolated runtime checks), offline CPU profile `52949030106`, first-pass writing `52949030048`, and fast PR feedback `52949030067`. PR #1675 remains draft and no production deployment occurred. No production operation or deployment occurred. £0 / Cloudflare Free / Gemma 4 26B / Cron / public caps / 25% reserve remain unchanged; Barry Onions untouched.
+Tests cover startup and public-action path sums, phase classification, full-reservation refusal, and finalization/settlement arithmetic. Final code/test head `3a4bbcc6b616da9a6f9e9b4bbb2c2a1df24756d0` passed Source CI run `52949597912` (2,865/2,865 full offline tests, 199/199 targeted regressions, 11/11 release fixtures, reproducible build and isolated runtime checks), offline CPU profile `52949597894`, first-pass writing `52949597844`, and fast PR feedback `52949597799`. PR #1675 remains draft and no production deployment occurred. No production operation or deployment occurred. £0 / Cloudflare Free / Gemma 4 26B / Cron / public caps / 25% reserve remain unchanged; Barry Onions untouched.
