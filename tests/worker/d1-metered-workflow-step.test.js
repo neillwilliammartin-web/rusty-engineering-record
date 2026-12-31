@@ -274,3 +274,48 @@ test('durable D1 step guard is not called for a stored Workflow replay', async (
   assert.equal(replayGuardCalls, 0);
   assert.equal(replayHeartbeat.snapshot().rowsRead, 13);
 });
+
+
+test('durable D1 step preserves query-cost details and work-unit labels across replay', async () => {
+  const cost = {
+    queryId: 'research-discussion-discovery-context-with-candidates-read',
+    rowsRead: 10,
+    rowsWritten: 0,
+    basis: 'four-bounded-history-windows'
+  };
+  const firstStepMeter = createD1UsageMeter({ maxRowsRead: 20, maxRowsWritten: 5 });
+  const firstHeartbeatMeter = createD1UsageMeter();
+  const first = storedStep();
+  const firstWrapped = createD1MeteredWorkflowStep(first, firstStepMeter, firstHeartbeatMeter);
+  const stepName = 'rusty-online-20261231031500000:03:discussion-discovery:discussion-source:abcdef12';
+
+  await firstWrapped.do(stepName, { retries: 0 }, async () => {
+    firstStepMeter.reserveCost(cost);
+    firstStepMeter.recordResult(providerResult(7, 0), cost);
+    return { saved: true };
+  });
+
+  const firstSummary = firstHeartbeatMeter.snapshot({ includeQueryCosts: true });
+  assert.equal(firstSummary.queryCosts[0].phase, 'discussion-discovery');
+  assert.equal(firstSummary.queryCosts[0].workUnitKind, 'discussion-source');
+  assert.equal(firstSummary.queryCosts[0].actualRowsRead, 7);
+
+  const replayStepMeter = createD1UsageMeter({ maxRowsRead: 20, maxRowsWritten: 5 });
+  const replayHeartbeatMeter = createD1UsageMeter();
+  const replay = storedStep(first.storedValue);
+  const replayWrapped = createD1MeteredWorkflowStep(replay, replayStepMeter, replayHeartbeatMeter);
+  let callbackCalled = false;
+  await replayWrapped.do(stepName, { retries: 0 }, async () => {
+    callbackCalled = true;
+    throw new Error('stored Workflow step must not execute again');
+  });
+
+  const replaySummary = replayHeartbeatMeter.snapshot({ includeQueryCosts: true });
+  assert.equal(callbackCalled, false);
+  assert.equal(replaySummary.queryCosts[0].queryId, cost.queryId);
+  assert.equal(replaySummary.queryCosts[0].phase, 'discussion-discovery');
+  assert.equal(replaySummary.queryCosts[0].workUnitKind, 'discussion-source');
+  assert.equal(replaySummary.queryCosts[0].reservedRowsRead, 10);
+  assert.equal(replaySummary.queryCosts[0].actualRowsRead, 7);
+  assert.equal(replaySummary.queryCostSummaryIncomplete, false);
+});
