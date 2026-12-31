@@ -5,6 +5,7 @@ import { COMMUNITY_ACTION_LIMITS, validateCommunityActionReservation, validateCo
 const COMMENT_KINDS = new Set(['comment', 'reply', 'thread']);
 const ACTION_KINDS = new Set([...COMMENT_KINDS, 'post']);
 const MAX_MANIFESTS = 100;
+const MAX_COMMUNITY_RESERVATION_SEED = COMMUNITY_ACTION_LIMITS.ordinary_comment + COMMUNITY_ACTION_LIMITS.follow;
 
 const AI_BUCKET_PARENTS = Object.freeze({
   aiCommunityComments: 'aiCommunityWriting',
@@ -139,6 +140,64 @@ function validateHeartbeatCounts(heartbeatCounts) {
   }).sort((a, b) => a.heartbeatId.localeCompare(b.heartbeatId));
 }
 
+function validateSeedCommunityReservations(reservations, dayUtc, seededAtMs) {
+  if (!Array.isArray(reservations) || reservations.length > MAX_COMMUNITY_RESERVATION_SEED) {
+    throw new Error('invalid-community-reservation-seed');
+  }
+  const seen = new Set();
+  const validated = reservations.map(item => {
+    const request = validateCommunityActionReservation({
+      idempotencyKey: item?.idempotencyKey,
+      actionType: item?.actionType,
+      now: item?.createdAt
+    });
+    const updatedAtMs = isoTime(item?.updatedAt, 'community-reservation-seed-updated-at');
+    const settledAtMs = isoTime(item?.settledAt, 'community-reservation-seed-settled-at');
+    const marker = `:community:${dayUtc}:`;
+    const markerIndex = request.idempotencyKey.lastIndexOf(marker);
+    const attemptKey = markerIndex >= 0
+      ? request.idempotencyKey.slice(markerIndex + marker.length) : '';
+    if (seen.has(request.idempotencyKey) || markerIndex < 1 || !attemptKey ||
+        attemptKey.length > 128 || request.dayUtc !== dayUtc || item?.dayUtc !== dayUtc ||
+        item?.bucket !== request.bucket || item?.amount !== 1 || item?.status !== 'settled' ||
+        updatedAtMs < Date.parse(request.createdAt) || settledAtMs < updatedAtMs ||
+        settledAtMs > seededAtMs) {
+      throw new Error('invalid-community-reservation-seed-record');
+    }
+    seen.add(request.idempotencyKey);
+    return {
+      idempotencyKey: request.idempotencyKey,
+      dayUtc,
+      bucket: request.bucket,
+      actionType: request.actionType,
+      amount: 1,
+      status: 'settled',
+      createdAt: request.createdAt,
+      updatedAt: new Date(updatedAtMs).toISOString(),
+      settledAt: new Date(settledAtMs).toISOString()
+    };
+  }).sort((a, b) => a.idempotencyKey.localeCompare(b.idempotencyKey));
+  const joined = validated.filter(item => item.bucket === 'ordinary_comment').length;
+  const follows = validated.filter(item => item.bucket === 'follow').length;
+  return { reservations: validated, joined, follows };
+}
+
+function sameCommunityReservationSeed(existing, validated) {
+  if (existing.length !== validated.length) return false;
+  return validated.every((item, index) => {
+    const row = existing[index];
+    return row.idempotency_key === item.idempotencyKey &&
+      row.day_utc === item.dayUtc &&
+      row.bucket === item.bucket &&
+      row.action_type === item.actionType &&
+      Number(row.amount) === item.amount &&
+      row.status === item.status &&
+      row.created_at === item.createdAt &&
+      row.updated_at === item.updatedAt &&
+      row.settled_at === item.settledAt;
+  });
+}
+
 function sameManifestBatch(existingActions, validated) {
   if (existingActions.length !== validated.length) return false;
   return validated.every(item => {
@@ -193,6 +252,9 @@ export class RustyActivityControlStateMachine {
       });
     }
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_community_day_bucket_status ON rusty_activity_community_reservations(day_utc,bucket,status)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_community_reservation_seed (idempotency_key TEXT PRIMARY KEY, day_utc TEXT NOT NULL, bucket TEXT NOT NULL CHECK(bucket IN ('ordinary_comment','follow')), action_type TEXT NOT NULL CHECK(action_type IN ('thread-participation','follow-agent')), amount INTEGER NOT NULL CHECK(amount=1), status TEXT NOT NULL CHECK(status='settled'), created_at TEXT NOT NULL, updated_at TEXT NOT NULL, settled_at TEXT NOT NULL)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_community_seed_day ON rusty_activity_community_reservation_seed(day_utc,bucket,idempotency_key)");
+
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_community_pending_created ON rusty_activity_community_reservations(status,created_at,idempotency_key) WHERE status IN ('pending','started','uncertain')");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_ai_budget (day_utc TEXT PRIMARY KEY, daily_neuron_limit INTEGER NOT NULL, working_neuron_limit INTEGER NOT NULL, invocation_limit INTEGER NOT NULL, bucket_limits_json TEXT NOT NULL, quota_lock_json TEXT)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_ai_reservations (reservation_id TEXT PRIMARY KEY, day_utc TEXT NOT NULL, bucket TEXT NOT NULL, estimated_neurons INTEGER NOT NULL, actual_neurons INTEGER, purpose TEXT NOT NULL, reserved_at TEXT NOT NULL, settled_at TEXT, usage_source TEXT, status TEXT NOT NULL CHECK(status IN ('pending','settled')))");
@@ -217,6 +279,7 @@ export class RustyActivityControlStateMachine {
     unknownPublicActions,
     pendingCommunityReservations,
     uncertainCommunityReservations,
+    communityReservations = [],
     lastPublicActionAt = null,
     lastPostAttemptAt = null,
     budgetGrant
@@ -247,6 +310,13 @@ export class RustyActivityControlStateMachine {
     if (pendingPublicActions !== 0 || unknownPublicActions !== 0 ||
         pendingCommunityReservations !== 0 || uncertainCommunityReservations !== 0) {
       throw new Error('unresolved-public-actions-at-seed');
+    }
+    const communityReservationSeed = validateSeedCommunityReservations(
+      communityReservations, dayUtc, seededAtMs
+    );
+    if (communityReservationSeed.joined !== joinedCommentSeeded ||
+        communityReservationSeed.follows !== followSeeded) {
+      throw new Error('community-reservation-seed-count-mismatch');
     }
     const seededHeartbeatCounts = validateHeartbeatCounts(heartbeatCounts);
     if (lastPublicActionAt !== null) {
@@ -284,6 +354,9 @@ export class RustyActivityControlStateMachine {
         const existingActions = rows(this.sql,
           'SELECT action_id, day_utc, profile, kind, target_id, content_hash, expires_at, payload_json FROM rusty_activity_actions WHERE day_utc=? ORDER BY action_id',
           dayUtc);
+        const existingCommunityReservations = rows(this.sql,
+          'SELECT idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at FROM rusty_activity_community_reservation_seed WHERE day_utc=? ORDER BY idempotency_key',
+          dayUtc);
         const seedMatches = current.comment_reply_seeded === commentReplySeeded &&
           Number(current.joined_comment_seeded ?? 0) === joinedCommentSeeded &&
           current.posts_seeded === postsSeeded &&
@@ -291,7 +364,8 @@ export class RustyActivityControlStateMachine {
           current.seed_last_public_action_at === lastPublicActionAt &&
           current.seed_last_post_attempt_at === lastPostAttemptAt &&
           JSON.stringify(existingHeartbeatCounts) === JSON.stringify(seededHeartbeatCounts) &&
-          sameManifestBatch(existingActions, validated);
+          sameManifestBatch(existingActions, validated) &&
+          sameCommunityReservationSeed(existingCommunityReservations, communityReservationSeed.reservations);
         if (!seedMatches) throw new Error('seed-fingerprint-content-mismatch');
         if (grantExpiresAtMs > Date.parse(current.budget_grant_expires_at)) {
           this.sql.exec('UPDATE rusty_activity_day SET budget_grant_id=?, budget_grant_expires_at=? WHERE singleton=1',
@@ -313,6 +387,14 @@ export class RustyActivityControlStateMachine {
       if (lastPublicActionAt !== null) {
         this.sql.exec('INSERT INTO rusty_activity_pacing(singleton,last_started_at) VALUES(1,?)', lastPublicActionAt);
       }
+      for (const item of communityReservationSeed.reservations) {
+        this.sql.exec(
+          "INSERT INTO rusty_activity_community_reservation_seed(idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at) VALUES(?,?,?,?,?,'settled',?,?,?)",
+          item.idempotencyKey, item.dayUtc, item.bucket, item.actionType, item.amount,
+          item.createdAt, item.updatedAt, item.settledAt
+        );
+      }
+
       for (const item of seededHeartbeatCounts) {
         this.sql.exec('INSERT INTO rusty_activity_heartbeat_counts(day_utc,heartbeat_id,comment_reply_count) VALUES(?,?,?)',
           dayUtc, item.heartbeatId, item.commentReplyCount);
@@ -824,14 +906,18 @@ export class RustyActivityControlStateMachine {
 
   getCommunityActionReservation(idempotencyKey) {
     requiredString(idempotencyKey, 'community-reservation-key', 256);
-    const row = one(this.sql,
+    const live = one(this.sql,
       'SELECT * FROM rusty_activity_community_reservations WHERE idempotency_key=?',
+      idempotencyKey);
+    const row = live ?? one(this.sql,
+      'SELECT * FROM rusty_activity_community_reservation_seed WHERE idempotency_key=?',
       idempotencyKey);
     return row ? {
       idempotencyKey: row.idempotency_key, dayUtc: row.day_utc, bucket: row.bucket,
       actionType: row.action_type, amount: Number(row.amount), status: row.status,
       createdAt: row.created_at, updatedAt: row.updated_at, settledAt: row.settled_at ?? null,
-      ...(row.job_id ? { jobId: row.job_id } : {})
+      ...(row.job_id ? { jobId: row.job_id } : {}),
+      ...(live ? {} : { seeded: true })
     } : null;
   }
 
@@ -957,7 +1043,8 @@ export class RustyActivityControlStateMachine {
       const existing = this.getCommunityActionReservation(request.idempotencyKey);
       if (existing) {
         if (existing.actionType !== request.actionType || existing.dayUtc !== request.dayUtc ||
-            existing.jobId !== jobId) {
+            (existing.jobId != null && existing.jobId !== jobId) ||
+            (!existing.seeded && existing.jobId !== jobId)) {
           throw new Error('community-action-reservation-idempotency-conflict');
         }
         if (existing.status === 'released') throw new Error('released-reservation-requires-new-attempt-key');
