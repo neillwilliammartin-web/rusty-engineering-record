@@ -2459,21 +2459,50 @@ export async function commitNotificationInboxPageWorkUnit({
   // paired checkpoint in that case: it would reset the independent post scan
   // cursor on every heartbeat and repeatedly select the same posts.
   if (targetCursor === pageCursorAtStart) {
-    return Object.freeze({
-      status: 'committed',
-      reason: null,
-      pageCursorPersisted: true,
-      pageCursorAdvanced: false,
-      pageCursorHasMore: targetCursor !== null,
-      scanCursorReset: false,
-      atomic: false
-    });
+    if (typeof repository.setNotificationPageCursor !== 'function') {
+      return Object.freeze({
+        status: 'unavailable',
+        reason: 'notification-page-cursor-storage-unavailable',
+        pageCursorPersisted: null,
+        pageCursorAdvanced: false,
+        pageCursorHasMore: targetCursor !== null,
+        scanCursorReset: false,
+        atomic: false
+      });
+    }
+    try {
+      const saved = await repository.setNotificationPageCursor(targetCursor, {
+        expectedCursor: pageCursorAtStart
+      });
+      if (saved === false) throw new Error('notification-page-cursor-start-mismatch');
+      return Object.freeze({
+        status: 'committed',
+        reason: null,
+        pageCursorPersisted: true,
+        pageCursorAdvanced: false,
+        pageCursorHasMore: targetCursor !== null,
+        scanCursorReset: false,
+        atomic: false
+      });
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      return Object.freeze({
+        status: 'failed',
+        reason: error?.code ?? error?.message ?? 'notification-page-cursor-save-failed',
+        pageCursorPersisted: false,
+        pageCursorAdvanced: false,
+        pageCursorHasMore: pageCursorAtStart !== null,
+        scanCursorReset: false,
+        atomic: false
+      });
+    }
   }
   if (typeof repository.setNotificationContinuationCheckpoint === 'function') {
     try {
       const saved = await repository.setNotificationContinuationCheckpoint({
         pageCursor: targetCursor,
-        scanCursor: null
+        scanCursor: null,
+        expectedPageCursor: pageCursorAtStart
       });
       if (saved === false) throw new Error('notification-continuation-checkpoint-not-confirmed');
       return Object.freeze({
@@ -2510,7 +2539,7 @@ export async function commitNotificationInboxPageWorkUnit({
     });
   }
   try {
-    const saved = await repository.setNotificationPageCursor(targetCursor);
+    const saved = await repository.setNotificationPageCursor(targetCursor, { expectedCursor: pageCursorAtStart });
     if (saved === false) throw new Error('notification-page-cursor-not-confirmed');
   } catch (error) {
     if (isD1DailyResourceLimitError(error)) throw error;
