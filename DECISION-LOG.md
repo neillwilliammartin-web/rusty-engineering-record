@@ -1,3 +1,13 @@
+## 2026-12-31T23:59:30Z UTC — bind post-claim release to saved transport outcome and append-only history
+
+- Re-read the current thread result path, public-action outcome history, stale-run inspection query, shared-budget projection and release regressions at exact head 0460ab048e9b36c45b8e5caa1dc11e630b80f3d5.
+- Found a remaining safety gap: post-claim release trusts `proof.transportOutcome` supplied to `recordActionResult`. The first unavailable-readback proof is saved in the action row, and a later proof is compared with it, but neither is checked against the durable `action_outcome` history. A caller could therefore label an accepted/unknown submission as `not-sent` on the first result and later free the daily slot.
+- The current `slot_released` boolean is only a mutable projection; no append-only release marker is added to the public-action outcome history. Stale-run inspection reads that history, so it can still see the original uncertain outcome after the community reservation is released.
+- Decision: require a saved action outcome matching action ID, intent idempotency key and `thread-participation` kind; preserve its first transport outcome and require every readback proof to match it. On safe release, append an idempotent non-retryable `not-visible` marker to the existing outcome history in the same SQLite transaction, then update the reservation and `slot_released` projection. Repeated release must verify the marker; no action reopening or POST retry.
+- Add offline regressions for missing saved outcome, accepted/unknown transport mismatch, exact not-sent release, append-only history and stale-run terminal classification. No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, production resource or deployment.
+
+---
+
 ## 2027-01-01T01:14:00Z UTC — verify follow-agent claim interlock regression
 
 - Re-read the shared community executor guard, follow-agent action construction, and both focused offline executor tests at exact PR head e83f7f91fd1023df5fc8de01d84bb695f71f302d.
