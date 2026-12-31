@@ -1,3 +1,12 @@
+## 2027-01-01T00:36:00Z UTC — implement offline atomic thread reservation claim and settlement
+
+- Re-read the exact Activity-Control architecture contract, SQLite state machine, wrapper, community-action executor reservation sequence, migration, and focused tests at PR head 6bafd8a6115d547365f4d32e2bd4d937258612df.
+- Confirmed the current mismatch: the executor reserves a thread comment and can then submit through its own community-action port, while the isolated SQLite control plane rejects every `thread` manifest. Its generic `claimAction` therefore cannot atomically consume the exact community reservation, and `recordActionResult` does not settle/mark that reservation. The architecture explicitly requires reservation+manifest+profile+heartbeat+pacing claim in one durable transaction and settlement/uncertainty after rendered readback.
+- Decision: add the first offline-only control-plane increment. Keep seed-time thread manifests rejected because pending community reservations are not imported at seed. Permit a thread manifest to be prepared after a live offline reservation exists; require exact job/intent/key/day/bucket/profile ownership during claim; atomically mark the manifest started and verify the shared cap remains unchanged; on terminal result atomically settle only a fully verified rendered result, otherwise mark the reservation uncertain. No release-after-claim or executor/production wiring in this increment.
+- Preserve fail-closed production budget verifier and all no-live-action constraints. No D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2026-12-31T23:35:25.769Z — add a bounded D1 read for exact community reservation seed import
 
 - Re-read the D1 community reservation query catalogue/repository, existing bounded per-bucket reservation-window query, reconciliation-by-key query, SQLite seed contract and stale-D1 architecture at exact head 2189a696da3a1ec2596f3a52772effbb2c1f6559.
