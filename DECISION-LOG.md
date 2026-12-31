@@ -1,3 +1,12 @@
+## 2027-01-01T01:42:00Z UTC — bind stored outcome kind to saved intent
+
+- Re-read the shared executor's two `recordOutcome` payloads, the Activity-Control `recordOutcome` wrapper, the thread result's outcome-history predicate and the integration architecture at exact PR head f3435abb4d8830a4561fbbeb2e87dd885c2ee06c.
+- Finding: the shared executor persists `actionId`, `idempotencyKey`, transport, readback and resolution, but does not send a `kind` field. The Activity-Control result validator requires every durable history entry to identify `kind='thread-participation'`. The current wrapper forwards the payload unchanged, so a real executor-produced outcome would be excluded from the matching history even though its saved intent already contains the authoritative kind.
+- Decision: have the Activity-Control `recordOutcome` wrapper derive the kind and idempotency key from the already-saved intent, reject caller-supplied mismatches, and persist the enriched outcome. Add offline coverage for enrichment and mismatch rejection. Do not weaken the result validator or trust caller-supplied action kind.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2027-01-01T01:37:00Z UTC — model the durable transport record in GET-only recovery tests
 
 - Re-read the current recordActionResult / recordPublicOutcome lifecycle and updated positive/negative recovery tests at exact PR head faef63e8a36a0187efaf2b345cb85d3e65c504f7.
