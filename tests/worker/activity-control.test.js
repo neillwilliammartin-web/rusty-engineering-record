@@ -78,6 +78,7 @@ function dailyCounts(overrides = {}) {
 function manifest(actionId, { profile = 'a', kind = 'comment', expiresAt = '2026-12-31T23:59:00.000Z', payload = { text: 'prepared ' + actionId } } = {}) {
   return {
     actionId,
+    dayUtc: expiresAt.slice(0, 10),
     profile,
     kind,
     targetId: ['comment', 'reply', 'thread'].includes(kind) ? 'target-' + actionId : null,
@@ -2237,9 +2238,9 @@ test('SQLite stale-run inspection holds pending AI and started actions but prese
 
 test('SQLite stale-run inspection derives community owners from reservation keys', () => {
   const { storage, control } = machine();
-  seed(control, []);
-  const rpc = new RustyActivityControl({ storage });
   const startedAt = '2099-01-01T00:00:00.000Z';
+  seed(control, [], { seededAt: startedAt, dayUtc: startedAt.slice(0, 10) });
+  const rpc = new RustyActivityControl({ storage });
   rpc.acquireHeartbeatLease('community-owner-run', startedAt, 30_000);
 
   const job = {
@@ -2278,9 +2279,10 @@ test('SQLite stale-run inspection derives community owners from reservation keys
 
 test('SQLite stale-run inspection holds orphaned community reservations but not terminal uncertainty', () => {
   const orphanFixture = machine();
-  seed(orphanFixture.control, []);
+  const futureDayStart = '2099-01-01T00:00:00.000Z';
+  seed(orphanFixture.control, [], { seededAt: futureDayStart, dayUtc: futureDayStart.slice(0, 10) });
   const orphanRpc = new RustyActivityControl({ storage: orphanFixture.storage });
-  orphanRpc.acquireHeartbeatLease('orphan-community-run', '2099-01-01T00:00:00.000Z', 30_000);
+  orphanRpc.acquireHeartbeatLease('orphan-community-run', futureDayStart, 30_000);
   orphanFixture.storage.db.prepare(
     "INSERT INTO rusty_activity_community_reservations " +
     "(idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at) " +
@@ -2294,9 +2296,9 @@ test('SQLite stale-run inspection holds orphaned community reservations but not 
   assert.equal(orphaned.safeToReleaseLease, false);
 
   const terminalFixture = machine();
-  seed(terminalFixture.control, []);
+  seed(terminalFixture.control, [], { seededAt: futureDayStart, dayUtc: futureDayStart.slice(0, 10) });
   const terminalRpc = new RustyActivityControl({ storage: terminalFixture.storage });
-  terminalRpc.acquireHeartbeatLease('terminal-community-run', '2099-01-01T00:00:00.000Z', 30_000);
+  terminalRpc.acquireHeartbeatLease('terminal-community-run', futureDayStart, 30_000);
   terminalRpc.saveJob({
     id: 'terminal-community-job', idempotencyKey: 'terminal-community-key',
     kind: 'thread-participation', state: 'held', priority: 1,
@@ -2319,9 +2321,10 @@ test('SQLite stale-run inspection holds orphaned community reservations but not 
 
 test('SQLite stale-run inspection stops at the 2,001-row community-reservation sentinel', () => {
   const { storage, control } = machine();
-  seed(control, []);
+  const futureDayStart = '2099-01-01T00:00:00.000Z';
+  seed(control, [], { seededAt: futureDayStart, dayUtc: futureDayStart.slice(0, 10) });
   const rpc = new RustyActivityControl({ storage });
-  rpc.acquireHeartbeatLease('community-overflow-run', '2099-01-01T00:00:00.000Z', 30_000);
+  rpc.acquireHeartbeatLease('community-overflow-run', futureDayStart, 30_000);
   const insert = storage.db.prepare(
     "INSERT INTO rusty_activity_community_reservations " +
     "(idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at) " +
