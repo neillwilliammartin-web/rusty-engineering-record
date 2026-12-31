@@ -223,7 +223,7 @@ const HEARTBEAT_SHARED_COMMENT_REPLY_BUDGET_SNAPSHOT_READ_SQL = `WITH comment_ro
           COALESCE((SELECT CASE WHEN json_extract(intent.payload_json, '$.intent.workProfile') IN ('a','b')
             THEN json_extract(intent.payload_json, '$.intent.workProfile') ELSE 'unknown' END
             FROM rusty_runtime_records AS intent WHERE intent.record_type='action_intent' AND intent.parent_id=r.job_id
-            ORDER BY intent.attempt_number DESC,intent.record_id DESC LIMIT 1),'unknown') AS profile,
+            ORDER BY intent.attempt_number DESC LIMIT 1),'unknown') AS profile,
           CASE WHEN r.status='settled' THEN r.actual WHEN r.status IN ('pending','unknown') THEN r.estimate ELSE 0 END AS committed,
           CASE WHEN r.status='settled' THEN r.actual ELSE 0 END AS used,
           CASE WHEN r.status='pending' THEN r.estimate ELSE 0 END AS pending,
@@ -239,7 +239,7 @@ const HEARTBEAT_SHARED_COMMENT_REPLY_BUDGET_SNAPSHOT_READ_SQL = `WITH comment_ro
             WHERE job.record_type='job'
               AND job.idempotency_key=substr(c.idempotency_key,1,instr(c.idempotency_key,':community:')-1)
               AND instr(c.idempotency_key,':community:')>0
-            ORDER BY intent.attempt_number DESC,intent.record_id DESC LIMIT 1),'unknown') AS profile,
+            ORDER BY intent.attempt_number DESC LIMIT 1),'unknown') AS profile,
           CASE WHEN c.status IN ('pending','uncertain','settled') THEN c.amount ELSE 0 END AS committed,
           CASE WHEN c.status='settled' THEN c.amount ELSE 0 END AS used,
           CASE WHEN c.status='pending' THEN c.amount ELSE 0 END AS pending,
@@ -1612,6 +1612,12 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     if (previousRows.length > 1000) throw new Error('public-action-intent-history-overflow');
     for (const row of previousRows) {
       const previous=parse(row);
+      // One job belongs to one work profile for its entire retry history.
+      // This also makes the latest-attempt profile lookup safe to stop at the
+      // first row using the existing (record_type,parent_id,attempt_number) index.
+      if ((previous.intent.workProfile ?? null) !== (intent.workProfile ?? null)) {
+        throw new Error('public action intent profile ownership conflict');
+      }
       if (previous.attemptNumber>=attemptNumber) continue;
       const outcome=await get('action_outcome',previous.intent.id);
       if (outcome?.resolution?.state!=='not-visible' || outcome.resolution.retryable!==true) {
