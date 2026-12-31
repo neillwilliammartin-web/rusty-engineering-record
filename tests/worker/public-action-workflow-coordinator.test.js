@@ -1805,6 +1805,8 @@ test('public-submit keeps the full daily post-count read and defers at the five-
   assert.equal(calls.filter(call => call === 'lease').length, 2);
   assert.equal(calls.filter(call => call === 'full').length, 1,
     'original posts retain the authoritative daily attempt-count read');
+  assert.deepEqual(calls.filter(call => Array.isArray(call) && call[0] === 'update-job'),
+    [['update-job', 'utc-daily-post-limit-reached']]);
   assert.equal(calls.includes('POST'), false);
 });
 test('public-submit step fails closed when its prepared marker is missing', async () => {
