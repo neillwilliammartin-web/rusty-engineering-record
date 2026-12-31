@@ -1044,7 +1044,7 @@ async function runResearchWorkflowWork({
   );
   const leaseDeadlineStillValid = publicActionCompletion
     ? publicActionCompletion.deadlineReached === false
-    : Date.now() < leaseExpiresAtMs;
+    : nowProvider() < leaseExpiresAtMs;
   const leaseOwnedAtPublicActionCompletion = continuationActiveRun?.runId === payload.heartbeatId &&
     Number.isFinite(leaseStartedAtMs) &&
     Number.isFinite(leaseExpiresAtMs) &&
@@ -1289,7 +1289,7 @@ async function runResearchWorkflowWork({
     );
     const followOnDeadlineStillValid = followOnCompletion
       ? followOnCompletion.deadlineReached === false
-      : Date.now() < followOnLeaseExpiresAtMs;
+      : nowProvider() < followOnLeaseExpiresAtMs;
     const followOnLeaseStillOwned = followOnActiveRun?.runId === payload.heartbeatId &&
       Number.isFinite(followOnLeaseStartedAtMs) &&
       Number.isFinite(followOnLeaseExpiresAtMs) &&
@@ -2795,6 +2795,7 @@ async function runD1StatusOnlyWorkflow({ step, payload, env, logger = console } 
 
 export async function runResearchWorkflowInstance(input = {}) {
   const runtimeFactory = input.runtimeFactory ?? createRustyWorkerRuntime;
+  const nowProvider = typeof input.nowProvider === 'function' ? input.nowProvider : Date.now;
   // Invalid or mismatched events are rejected before any runtime construction
   // or best-effort failure-reporting work is attempted.
   const payload = validateWorkflowPayload(input.event);
