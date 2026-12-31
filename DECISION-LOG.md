@@ -1,3 +1,15 @@
+## 2027-01-01T00:38:00Z UTC — close reserved-thread pacing and post-claim release gaps
+
+- Re-read the latest atomic thread-claim/settlement source, shared-budget snapshot, profile pacing policy, community reservation lifecycle, and current Activity-Control architecture at exact PR head c9da7e60ed77d51b4784043a1351c346a85f6e46.
+- Review findings:
+  1. A pending thread reservation is counted in the shared daily total. The new claim path correctly allows the exact reserved action at 50/50, but passes that full total into `getProfileCommentPacingHold`, which treats 50 as a hard daily-limit hold. The reserved action would therefore still be unable to consume its own slot even at the final paced opportunity.
+  2. Claim leaves the community row pending and transfers its accounting to the started action row. The generic release method currently checks only reservation status, so it could release that pending row after the matching thread action has started, reopening capacity while the action may be in flight.
+  3. The atomic claim/result source increment has no focused regression yet for exact reservation consumption, verified settlement, uncertain settlement, full-cap pacing or post-claim release rejection.
+- Decision: keep the hard daily cap calculation inclusive of the reserved slot, but exclude that one already-reserved slot from the separate pacing-opportunity calculation. Reject release whenever the linked thread action is started, verified or quarantined. Add offline tests for claim at the full cap, no double-counting, rendered verification settlement, uncertain/quarantined settlement and no release after claim. Do not enable seed-time thread manifests or public runtime wiring.
+- No live D1, Worker/Workflow, AI inference, namespace/binding, deployment or Moltbook activity.
+
+---
+
 ## 2027-01-01T00:42:00Z UTC — pre-fix audit: duplicate constructor binding
 
 - Re-read the current `RustyActivityControlStateMachine` constructor, SQLite schema migration sequence, test harness and Activity-Control architecture at exact PR head 6c466030bd50bd7440607925e24fc79e9c52bee4.
