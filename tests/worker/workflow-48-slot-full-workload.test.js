@@ -223,7 +223,8 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
       workProfile,
       envelopeSteps: outcome.envelope.stepCount,
       durableCalls: step.calls.length,
-      status: outcome.heartbeatReportStatus ?? outcome.status
+      status: outcome.heartbeatReportStatus ?? outcome.status,
+      postScheduling: outcome.postScheduling ?? null
     });
     assert.equal(outcome.heartbeatId, heartbeatId);
     assert.equal(outcome.workProfile, workProfile);
@@ -262,7 +263,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
       writes: platform.writes.length,
       notificationStates: notificationJobs.map(job => ({ id: job?.id, state: job?.state, reason: job?.reason })),
       postStates: postJobs.map(job => ({ id: job?.id, state: job?.state, reason: job?.reason })),
-      heartbeatStatuses: perSlotSteps.map(slot => ({ id: slot.heartbeatId, status: slot.status }))
+      heartbeatStatuses: perSlotSteps.map(slot => ({ id: slot.heartbeatId, status: slot.status, postScheduling: slot.postScheduling }))
     }));
   assert.ok(notificationJobs.every(job => job?.state === 'completed'),
     'all 15 notification replies must complete: ' + JSON.stringify({
@@ -270,11 +271,15 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
         id: job?.id,
         state: job?.state,
         reason: job?.reason,
-        draftOutcome: job?.payload?.draftOutcome,
-        draftAttemptCount: job?.payload?.draftAttemptCount
+        reason: job?.reason,
+        payload: job?.payload
       })),
       notifications: notificationsSaved.map(item => ({
         id: item?.id,
+        source: item?.source,
+        postId: item?.postId,
+        commentId: item?.commentId,
+        receivedAt: item?.receivedAt,
         acknowledgedAt: item?.acknowledgedAt,
         expiredAt: item?.expiredAt,
         replyJobId: item?.replyJobId
