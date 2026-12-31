@@ -236,6 +236,34 @@ test('page-bound scan cursor survives inbox page shrink and resets only when the
     'a non-prefix inventory change on the same API cursor must be held rather than guessed');
 });
 
+test('post queue holds a conflicting page inventory instead of resetting its saved cursor', async () => {
+  const repository = makeRepository();
+  repository.getNotificationScanCursor = async () => ({
+    postId: 'old-post-b',
+    pageCursor: null,
+    pagePostIds: ['old-post-a', 'old-post-b']
+  });
+  const sync = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => '2026-12-21T22:45:00.000Z' }
+  });
+  const result = await sync.selectPostQueueWorkUnit({
+    checkedAt: '2026-12-21T22:45:00.000Z',
+    pageCursor: null,
+    currentPagePostIds: ['different-post-a', 'different-post-b'],
+    limit: 1
+  });
+  assert.equal(result.status, 'unavailable');
+  assert.equal(result.reason, 'notification-page-post-inventory-conflict');
+  assert.deepEqual(result.posts, []);
+});
+
 test('post queue does not guess a missing scan cursor after a repository read failure', async () => {
   const repository = makeRepository();
   repository.getNotificationScanCursor = async () => {
