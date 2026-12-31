@@ -3045,9 +3045,15 @@ test('stale notification reply is acknowledged after GET-only recovery without a
   )).status, 'started');
   clock.advanceBy(120_000);
 
+  const inspection = await runtime.inspectRecovery(clock.now());
+  assert.equal(inspection.action, 'inspect-stale-run', JSON.stringify(inspection));
+  assert.equal(inspection.staleRun?.runningJobs?.some(item => item.id === job.id), true,
+    JSON.stringify(inspection.staleRun));
+  assert.equal(inspection.staleRun?.actions?.some(item => item.jobId === job.id), true,
+    JSON.stringify(inspection.staleRun));
   const recovered = await runtime.recoverStaleRun(clock.now());
-  assert.equal(recovered.released, true);
-  assert.deepEqual(recovered.reconciledActions, [job.id]);
+  assert.equal(recovered.released, true, JSON.stringify({ inspection, recovered }));
+  assert.deepEqual(recovered.reconciledActions, [job.id], JSON.stringify({ inspection, recovered }));
   assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
   assert.equal(submissions, 0);
   assert.equal(readbacks, 1);
