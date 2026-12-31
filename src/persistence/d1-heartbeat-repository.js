@@ -2584,12 +2584,22 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       }
       return clone(value);
     },
-    async setNotificationContinuationCheckpoint({ pageCursor, scanCursor } = {}) {
+    async setNotificationContinuationCheckpoint(input = {}) {
+      const { pageCursor, scanCursor } = input;
       if (pageCursor !== null && (typeof pageCursor !== 'string' || !pageCursor.trim())) {
         throw new TypeError('pageCursor must be null or a non-empty string');
       }
       if (scanCursor !== null && (typeof scanCursor !== 'string' || !scanCursor.trim())) {
         throw new TypeError('scanCursor must be null or a non-empty string');
+      }
+      if (Object.hasOwn(input, 'expectedPageCursor')) {
+        const expectedPageCursor = input.expectedPageCursor;
+        if (expectedPageCursor !== null &&
+            (typeof expectedPageCursor !== 'string' || !expectedPageCursor.trim())) {
+          throw new TypeError('expectedPageCursor must be null or a non-empty string');
+        }
+        const existingPage = await get('notification_page_cursor', 'singleton');
+        if ((existingPage?.cursor ?? null) !== expectedPageCursor) return false;
       }
       if (typeof db.batchAdmitted !== 'function') throw new Error('atomic notification checkpoint storage is unavailable');
       const timestamp = now();
@@ -2654,11 +2664,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const value = await get('notification_page_cursor', 'singleton');
       return typeof value?.cursor === 'string' && value.cursor.trim() ? value.cursor : null;
     },
-    async setNotificationPageCursor(cursor) {
+    async setNotificationPageCursor(cursor, options = {}) {
       if (cursor !== null && (typeof cursor !== 'string' || !cursor.trim())) throw new TypeError('page cursor must be null or a non-empty string');
+      if (!options || typeof options !== 'object' || Array.isArray(options)) throw new TypeError('page cursor options must be an object');
+      const hasExpectedCursor = Object.hasOwn(options, 'expectedCursor');
+      const expectedCursor = options.expectedCursor;
+      if (hasExpectedCursor && expectedCursor !== null &&
+          (typeof expectedCursor !== 'string' || !expectedCursor.trim())) {
+        throw new TypeError('expected page cursor must be null or a non-empty string');
+      }
       const timestamp = now();
       const value = { cursor, updatedAt: timestamp };
       const existing = await get('notification_page_cursor', 'singleton');
+      if (hasExpectedCursor && (existing?.cursor ?? null) !== expectedCursor) return false;
       if (existing) await replace('notification_page_cursor', 'singleton', value, { state: 'active', updatedAt: timestamp });
       else await insert('notification_page_cursor', 'singleton', value, { state: 'active', createdAt: timestamp, updatedAt: timestamp });
       return clone(value);
