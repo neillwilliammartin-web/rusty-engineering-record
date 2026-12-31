@@ -9,6 +9,13 @@ const WORKING_READ_LIMIT = 3_750_000;
 const WORKING_WRITE_LIMIT = 75_000;
 const WORKING_DATABASE_LIMIT_BYTES = 375_000_000;
 const WORKING_ACCOUNT_LIMIT_BYTES = 3_750_000_000;
+const EXPECTED_TERMINAL_INDEX_SQL = "CREATE INDEX idx_rusty_runtime_terminal_jobs_updated ON rusty_runtime_records(updated_at DESC, record_id DESC) WHERE record_type = 'job' AND state IN ('held', 'completed', 'failed')";
+
+function normalizeSql(value) {
+  return typeof value === 'string'
+    ? value.replace(/\\s+/gu, ' ').trim().toLowerCase()
+    : '';
+}
 
 function requireCondition(condition, message) {
   if (!condition) throw new Error(message);
@@ -57,6 +64,16 @@ export function evaluateTerminalIndexMigrationPreflight({
     'Production D1 migration 0012 must be applied before migration 0013.');
   requireCondition(!migrationRows.includes(MIGRATION_0013),
     'Production D1 migration 0013 is already recorded; refusing to apply it again.');
+
+  const existingIndexRows = queryResult.results.filter(row => row?.kind === 'index');
+  requireCondition(existingIndexRows.length <= 1,
+    'The target D1 preflight returned duplicate terminal-job index definitions.');
+  if (existingIndexRows.length === 1) {
+    requireCondition(
+      normalizeSql(existingIndexRows[0].value) === normalizeSql(EXPECTED_TERMINAL_INDEX_SQL),
+      'The existing terminal-job index name has an unexpected definition; refusing to reuse it.'
+    );
+  }
 
   const countsRow = queryResult.results.find(row => row?.kind === 'counts');
   requireCondition(typeof countsRow?.value === 'string',

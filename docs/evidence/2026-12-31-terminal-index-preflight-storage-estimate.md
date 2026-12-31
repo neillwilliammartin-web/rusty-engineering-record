@@ -21,3 +21,10 @@ The SQL change is part of the same aggregate read; it does not add a second tabl
 ## Safety
 
 No workflow dispatch, Cloudflare API call, production D1 query, migration, Worker deployment or public Moltbook action occurred. The migration 0013 workflow remains manual-only and still requires separate explicit user approval.
+
+
+## 2026-12-31T03:32:00Z UTC — exact partial-index definition guard
+
+The storage-estimate refinement retains the same migration 0013 SQL and manual approval boundary. A further review found the preflight checked the migration ledger and index count but did not reject a pre-existing index with the same name and a different definition. Since `CREATE INDEX IF NOT EXISTS` would silently preserve that wrong definition, this is not safe enough.
+
+The preflight now reads any existing `sqlite_master.sql` definition and fails closed unless it matches the exact normalized index SQL. Post-apply verification checks the stored definition in addition to the ledger, index name and EXPLAIN plan. Offline regressions cover matching and mismatched existing definitions. No production query or migration was run.
