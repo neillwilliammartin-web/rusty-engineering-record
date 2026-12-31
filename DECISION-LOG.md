@@ -3025,3 +3025,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - This is a credible source of starvation, but not yet proven as the only cause: a page can legitimately remain open while its current-page posts still have unfinished comment work. The existing failure payload does not expose the post-queue outcome needed to distinguish those cases.
 - Decision: add test-only per-slot diagnostics for post-queue status, posts processed, remaining count, and notification lane deferral reason. Use the exact-head replay to see whether the first ten post IDs are being held by incomplete work or whether the shared cursor/page-size interaction prevents page two from being reached. Do not change page limits, cursor policy or runtime logic until that evidence is captured.
 - No production Worker, D1, KV, Durable Object, Cron, live AI, public Moltbook action, binding, budget or secret was touched.
+
+## 2026-12-31T19:45:00Z UTC — post-queue diagnostics added (post-change)
+
+- Updated only `tests/worker/workflow-48-slot-full-workload.test.js` in commit `a7e1cab3ed8e9aaf819b5699f862330ce53623b0`.
+- Each slot's failure diagnostics now include the public notification post-queue status, number of posts processed, lane deferral reason and deferred work-unit records. Existing cursor and inbox fields remain included. No runtime logic, page limit, cap, or pass condition changed.
+- Next exact-head replay will show whether the five later notification posts are held behind unfinished work on the first page or whether the page cursor/profile-size interaction is responsible.
+- No production or live service, public activity, AI request, D1/KV/DO, Cron, binding, budget or secret was touched.
