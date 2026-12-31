@@ -2756,7 +2756,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // A no-progress candidate must save its bounded retry before the durable
   // Workflow loop can checkpoint it and select another eligible research unit.
   if (candidateWorkUnit && summary.initialCommentsQueued === 0 &&
-      summary.initialCommentsSkipped === 0 && summary.discussionCandidatesExpired === 0) {
+      summary.initialCommentsReconciled === 0 && summary.initialCommentsSkipped === 0 &&
+      summary.discussionCandidatesExpired === 0) {
     const deferredReason = discussionCandidateDeferredReason ??
       (aiBudgetUnavailable ? 'ai-budget-unavailable' :
         summary.initialThreadsDeferredForBudget > 0
