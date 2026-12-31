@@ -1,3 +1,12 @@
+## 2026-12-31T23:39:00Z UTC — public-action reservation dependency confirmed
+
+- Re-read the D1 repository resource-ledger implementation, runtime-factory bucket hierarchy, DO AI reservation implementation and refreshed activity-control architecture note at PR head f8d96862e3bc050e883dc8dd75c4ba614a6807b6.
+- D1 public-action preparation requires pending resource reservations for ordinaryComments and notificationReplies, both under shared commentReplyAttempts. The current DO reserveUsage implementation is specifically a Neuron reservation against rusty_activity_ai_budget/rusty_activity_ai_reservations; it is not a port of the generic D1 resource ledger. DO seedDay imports aggregate comment/reply and post totals but not lane-level resource reservations or reservation chains.
+- Decision: do not add D1-compatible submission methods that accept or silently ignore these reservation IDs. The next safe implementation unit must define and test the DO public-action resource ledger and seed/import contract together with the submission lifecycle, including ambiguous reservation handling and exact-once start. The architecture note now records this dependency.
+- No production D1, Worker, AI inference, namespace, deployment or public Moltbook activity. Existing production grants remain closed.
+
+---
+
 ## 2026-12-31T23:34:00Z UTC — confirm existing no-resubmission regression covers completed threads
 
 - Re-read tests/unit/heartbeat-engine.test.js at exact head b17bc05fc1deaab4a84952576b2e2482f3f92f4c. Existing regression "completed uncertain joined-discussion jobs are reconciled by public readback only" sets a completed thread-participation job with an uncertain accepted outcome and a pending community reservation.
