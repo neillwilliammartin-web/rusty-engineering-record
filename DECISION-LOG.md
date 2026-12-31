@@ -2584,7 +2584,7 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Decision: change the regex to `/Case\s+(\d+):/i` so the fake AI selects the response by the exact source case number. No production code or quality gate changes.
 
 
-## 2026-12-31T19:xx:00Z — PRE-CHANGE AUDIT: expose the existing per-slot post-queue evidence in the failing notification assertion
+## 2026-12-31T19:25:49Z — PRE-CHANGE AUDIT: expose the existing per-slot post-queue evidence in the failing notification assertion
 
 - Exact candidate head before this diagnostic-only change: `undefined`; PR #1675 remains open and draft.
 - Exact-head full Source CI run #53024786673 failed 1 of 2,922 tests: the 48-slot full-workload replay. It completed 35 ordinary comments and five scheduled posts, but only 10 of 15 notification replies. The five later notification records were not durably created/acknowledged.
