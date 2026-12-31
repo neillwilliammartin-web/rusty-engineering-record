@@ -1603,7 +1603,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
   // createD1HeartbeatRuntime. Attach these runtime-factory ports to that
   // same object before freezing it; a copied wrapper would leave scheduled
   // post/comment work unable to see the accounted AI writer.
-  Object.assign(runtime.ports, { writing, researchRepository, firstPassOnly });
+  Object.assign(runtime.ports, { writing, researchRepository, firstPassOnly, discussionSourceReader: researchThreadReadSources });
   const runtimePorts = Object.freeze(runtime.ports);
   const getSubrequestBudgetSnapshot = () => makeSubrequestBudgetSnapshot(workProfile, budgetScopeId, {
     'core-reads': coreReadFetch,
