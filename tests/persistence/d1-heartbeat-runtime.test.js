@@ -3011,7 +3011,6 @@ test('stale notification reply is acknowledged after GET-only recovery without a
     sourceId: notification.id,
     priority: 3,
     reason: 'reply to a saved public notification',
-    state: 'running',
     createdAt: clock.now(),
     scheduledAt: clock.now(),
     payload: {
@@ -3037,6 +3036,7 @@ test('stale notification reply is acknowledged after GET-only recovery without a
     'notificationReplies', 1, job.id, clock.now()
   );
   assert.equal(replyReservation.ok, true);
+  await runtime.repository.updateJob({ ...job, state: 'running' });
   assert.equal((await runtime.repository.savePublicActionPreparation(
     job.id, clock.now(), replyReservation.reservation.id
   )).status, 'prepared');
