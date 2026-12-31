@@ -197,3 +197,40 @@ Candidate code/test head `537a5d61bcb48fe6ff4874f55d5216a01fdbbd03` passed all f
 - First-pass writing regression `52966211554`: passed.
 
 No production operation or deployment occurred. PR #1675 remains draft pending the documentation checkpoint and controlled-release review.
+
+
+## 2026-12-31T13:46:53.022Z UTC — exact stale-gap discovery and thread reservation costs
+
+Re-read the current candidate source and query-cost catalogue before recording this addition. No source code or production resource changed.
+
+### Pending-action discovery and exact identity
+
+- The existing `listPendingPublicActionSubmissions(50)` uses `heartbeat-pending-public-action-submissions-read`, capped at **8,000 D1 reads**. Its SQL materialises up to 2,000 pending submission records and joins each to intent, job and outcome records.
+- The status-only Workflow has no durable exact-action manifest from a previous heartbeat. If the stale-gap lane reuses this broad selector, it must reserve the full 8,000-read ceiling for each invocation. That cost is not in the provisional 35,000 / 15,000 activity envelope.
+- The current submission step also re-reads the exact job and intent and verifies the exact submission marker and reservation. A replacement lane must retain those identity checks, use a bounded exact-ID lookup, and claim a single prepared action atomically. A broad selector or an in-memory list is not an acceptable substitute.
+
+### Original post cap
+
+- The current post submission path refreshes the authoritative submitted-attempt count using `heartbeat-submitted-post-attempt-count-read` (up to **1,000 reads**). The exact corrected normal prepared-action path is **1,038 reads / 55 writes**, plus up to four reads for ambiguous CAS verification.
+- A prepared marker does not itself reserve one of the five daily post attempts. The stale-gap path must either carry a separately confirmed atomic post-slot reservation created while the snapshot is fresh, or leave posts held. It must not skip the daily count check.
+
+### Thread-participation community reservation
+
+For the `ordinary_comment` community bucket, source-derived reservation admission costs are:
+- First idempotency lookup: 1 read.
+- Daily community reservation window: 51 reads.
+- Shared daily usage-reservation history window: 1,001 reads.
+- Reservation insert: 5,000 reads / 4 writes.
+
+Normal reservation success therefore costs **6,053 reads / 4 writes**.
+
+If the insert returns no row and the follow-up idempotency lookup finds no winner, the refusal path can additionally spend:
+- Second idempotency lookup: 1 read.
+- Community budget snapshot: 55 reads.
+- Shared comment/reply usage aggregate: 4,000 reads.
+
+The conservative refusal-path subtotal is therefore **10,109 reads / 4 writes**. This is only the reservation-admission subpath; it excludes job/intent preparation, lease, action submission/outcome persistence, GET readback, finalization and external request allowance. A stale-gap thread action must consume a previously confirmed exact community reservation and still needs a full end-to-end cost bound. Do not substitute the ordinary comment/reply path estimate.
+
+### Release decision
+
+The provisional activity envelope remains unapproved and unfunded. The current implementation still lacks a durable exact-action manifest, a public-only lease, an atomic five-post reservation and a complete thread-participation/replay envelope. Keep stale-gap public actions disabled and retain status-only Workflow/Observability behaviour. No merge, deployment, production D1/KV operation, manual Workflow dispatch, synthetic heartbeat or public Moltbook action.
