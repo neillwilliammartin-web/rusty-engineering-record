@@ -1,3 +1,15 @@
+## 2026-12-31T23:48:00Z UTC — trace exact D1 community reservation contract before DO port
+
+- Re-read the D1 community budget repository, domain validator, migration 0002, thread executor, Activity-Control manifest/seed/claim/result methods and architecture note at exact head ba1ccc60922aad4500d4c23d2093970bc51c7332.
+- D1 table `rusty_community_action_reservations` stores idempotency_key, day_utc, bucket, action_type, amount=1, status (pending/uncertain/settled/released), created_at, updated_at and settled_at. `thread-participation` maps to `ordinary_comment`; its committed count is combined with D1 usage-reservation chains containing `commentReplyAttempts` for the 50/day shared comment/reply cap. Pending, uncertain and settled count; released does not.
+- Thread reservation key is `job.idempotencyKey + ':community:' + UTC-day + ':' + attempt`. The reservation table has no owner-job column; owner must be resolved from the exact job idempotency-key prefix and checked against the persisted intent/action ID. Never trust a caller-provided owner mapping.
+- Lifecycle: reserve a single unit atomically; reused reservations trigger GET-only reconciliation; visible public evidence settles; release is permitted only after authoritative not-visible readback AND prior transport not-sent/rejected; otherwise mark uncertain and keep charged. An uncertain/accepted action is never resent.
+- Current DO explicitly rejects thread manifests, imports no exact community reservation records, refuses all pending/uncertain community reservations at seed, does not claim a community reservation atomically, and does not transition one on action result. Its aggregate daily count alone cannot prove reservation ownership or replay safety.
+- Decision: document this exact port contract before implementation. Thread support must import each pending reservation with exact key/day/actionType/amount/owner and match it to one prepared manifest; the seed's base shared count must exclude those pending units so claim atomically moves one unit from pending reservation count into started action count without double counting. Uncertain/orphaned/mismatched reservations hold. The broader D1 public-action resource ledger and submission/receipt/readback lifecycle remain separate mandatory dependencies; this documentation does not make thread or stale-D1 execution available.
+- No live D1, Worker, AI inference, Moltbook GET/POST, namespace, deployment or production resource was used.
+
+---
+
 ## 2026-12-31T23:35:00Z UTC — next stale-D1 runtime gap: community reservation port
 
 - Re-read the activity-control architecture, D1 community reservation repository, shared-comment budget policy, community-action executor, SQLite state machine and current PR head fca17aaec70d1a950b698aa894362596d101dcff.
