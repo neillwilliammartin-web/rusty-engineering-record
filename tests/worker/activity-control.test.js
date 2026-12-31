@@ -201,6 +201,46 @@ function validProof(action, overrides = {}) {
   };
 }
 
+test('community reservation schema migration preserves legacy rows and adds started state', () => {
+  const storage = createStorage();
+  storage.db.exec(
+    "CREATE TABLE rusty_activity_community_reservations (" +
+    "idempotency_key TEXT PRIMARY KEY, day_utc TEXT NOT NULL, " +
+    "bucket TEXT NOT NULL CHECK(bucket IN ('ordinary_comment','follow')), " +
+    "action_type TEXT NOT NULL CHECK(action_type IN ('thread-participation','follow-agent')), " +
+    "amount INTEGER NOT NULL CHECK(amount=1), " +
+    "status TEXT NOT NULL CHECK(status IN ('pending','uncertain','settled','released')), " +
+    "created_at TEXT NOT NULL, updated_at TEXT NOT NULL, settled_at TEXT, job_id TEXT)"
+  );
+  storage.db.prepare(
+    "INSERT INTO rusty_activity_community_reservations " +
+    "(idempotency_key,day_utc,bucket,action_type,amount,status,created_at,updated_at,settled_at,job_id) " +
+    "VALUES(?,?,?,?,1,'pending',?,?,NULL,?)"
+  ).run('legacy-thread-reservation', dayUtc, 'ordinary_comment', 'thread-participation',
+    seededAt, seededAt, 'legacy-thread-job');
+
+  const control = new RustyActivityControlStateMachine(storage, { verifyBudgetGrant: () => true });
+  assert.deepEqual(control.getCommunityActionReservation('legacy-thread-reservation'), {
+    idempotencyKey: 'legacy-thread-reservation', dayUtc, bucket: 'ordinary_comment',
+    actionType: 'thread-participation', amount: 1, status: 'pending',
+    createdAt: seededAt, updatedAt: seededAt, settledAt: null, jobId: 'legacy-thread-job'
+  });
+  const schema = storage.db.prepare(
+    "SELECT sql FROM sqlite_master WHERE type='table' AND name='rusty_activity_community_reservations'"
+  ).get();
+  assert.match(schema.sql, /status IN \('pending','started','uncertain','settled','released'\)/u);
+  storage.db.prepare(
+    "UPDATE rusty_activity_community_reservations SET status='started' WHERE idempotency_key=?"
+  ).run('legacy-thread-reservation');
+  assert.equal(control.getCommunityActionReservation('legacy-thread-reservation').status, 'started');
+
+  const indexes = storage.db.prepare(
+    "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='rusty_activity_community_reservations'"
+  ).all().map(row => row.name);
+  assert.ok(indexes.includes('idx_rusty_activity_community_day_bucket_status'));
+  assert.ok(indexes.includes('idx_rusty_activity_community_pending_created'));
+});
+
 test('isolated Durable Object host exposes no HTTP control surface', async () => {
   const response = await worker.fetch(new Request('https://offline.invalid/control'));
   assert.equal(response.status, 404);
