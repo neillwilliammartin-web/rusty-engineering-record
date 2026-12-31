@@ -462,7 +462,7 @@ export class RustyActivityControlStateMachine {
     isoTime(at, 'ai-reservation-time');
     if (!Number.isSafeInteger(estimatedNeurons) || estimatedNeurons < 1) throw new Error('invalid-ai-neuron-estimate');
     const purpose = reservationId.startsWith('ai-') && reservationId.includes(':')
-      ? reservationId.slice(3, reservationId.indexOf(':')) : 'unspecified';
+      ? reservationId.slice(3, reservationId.indexOf(':')) : bucket;
     if (!/^[a-z0-9-]{2,40}$/u.test(purpose)) throw new Error('invalid-ai-reservation-purpose');
     return this.storage.transactionSync(() => {
       const budget = one(this.sql, 'SELECT * FROM rusty_activity_ai_budget WHERE day_utc=?', at.slice(0, 10));
@@ -473,7 +473,7 @@ export class RustyActivityControlStateMachine {
         if (existing.day_utc !== budget.day_utc || existing.bucket !== bucket ||
             existing.estimated_neurons !== estimatedNeurons || existing.reserved_at !== at ||
             existing.purpose !== purpose) throw new Error('conflicting-ai-reservation-id');
-        return { ok: true, reservation: { id: existing.reservation_id, status: existing.status } };
+        return { ok: false, reason: 'ai-reservation-replay-held', reservation: { id: existing.reservation_id, status: existing.status } };
       }
       const bucketLimits = JSON.parse(budget.bucket_limits_json);
       const bucketLimit = bucketLimits[bucket];
