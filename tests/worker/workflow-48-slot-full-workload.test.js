@@ -453,6 +453,13 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
         receivedAt: item.receivedAt ?? null
       })),
       notificationReadTimes,
+      notificationScanByHeartbeat: perSlotSteps.map(slot => ({
+        heartbeatId: slot.heartbeatId,
+        notificationStatus: slot.notificationStatus,
+        notificationReplyStatus: slot.notificationReplyStatus,
+        notificationReplyAcknowledgementStatus: slot.notificationReplyAcknowledgementStatus,
+        notificationPageCursorStatus: slot.notificationPageCursorStatus
+      })),
       notificationPageTrace,
       publicActionStates: notificationPublicActionStates.map(state => ({
         jobId: state?.jobId ?? null,
