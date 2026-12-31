@@ -1,3 +1,12 @@
+## 2027-01-01T00:52:00Z UTC — add legacy reservation schema migration regression
+
+- Re-read the constructor's SQLite community-reservation table migration, index recreation, existing in-memory SQLite test harness and Activity-Control architecture migration requirement at exact PR head 6f419bd32081d305dc76a9f091493a18f7ba2d5b.
+- The code now rebuilds the older reservation table when its CHECK constraint lacks the `started` state, preserving existing rows before recreating the bounded indexes. Current tests cover the started lifecycle but do not exercise an existing pre-migration table or prove its rows survive the rebuild.
+- Decision: add an offline migration regression that constructs the legacy schema and a pending row before creating the state machine, then verifies the row survives, the new CHECK accepts `started`, and the expected indexes exist. No production schema or live Durable Object is touched.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2027-01-01T00:43:00Z UTC — correct the paced reservation-release fixture
 
 - Re-read the exact modified shared-cap test and profile pacing policy at PR head fbbf1b5716152e4dbcd8dd78c599718b0839892e.
