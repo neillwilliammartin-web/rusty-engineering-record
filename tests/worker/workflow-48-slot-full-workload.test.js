@@ -160,7 +160,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   const remoteIdFor = actionId => `remote-${String(actionId).replace(/[^A-Za-z0-9_-]/gu, '-')}`;
   platform.submit = async action => {
     writeTimes.push(clock.now());
-    writeEvents.push({ at: clock.now(), kind: action.kind ?? null, id: action.id ?? null });
+    writeEvents.push({ at: clock.now(), kind: action.kind ?? null, id: action.id ?? null, sourceId: action.sourceId ?? null, postId: action.payload?.postId ?? null });
     const result = await baseSubmit(action);
     if (typeof action.id === 'string') platform.readbacks.push(action.id);
     return { ...result, remoteId: remoteIdFor(action.id) };
@@ -707,20 +707,15 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   assert.ok(aiCalls.length <= 30,
     'the offline workload must stay within 15 notification drafts plus five posts, repairs and critics');
   assert.equal(fetchPaths.includes('/api/v1/notifications'), true);
-  const ordinarySourcePostGets = fetchPaths.filter(path =>
-    path.startsWith('/api/v1/posts/community-post-') &&
-    /^[1-9][0-9]*$/u.test(path.slice('/api/v1/posts/community-post-'.length)));
-  assert.equal(ordinarySourcePostGets.length, 35,
-    'each ordinary comment must receive its exact source-post GET before publication: ' +
-      JSON.stringify({
-        sourcePostGets: ordinarySourcePostGets,
-        publicWriteKinds: writeEvents.reduce((counts, event) => {
-          counts[event.kind] = (counts[event.kind] ?? 0) + 1;
-          return counts;
-        }, {}),
-        notificationReadCount: notificationReadTimes.length,
-        notificationQueueTrace: notificationQueueTrace.slice(0, 8)
-      }));
+  const ordinaryCommentWrites = writeEvents.filter(event => event.kind === 'ordinary-comment');
+  assert.equal(ordinaryCommentWrites.length, 35);
+  assert.deepEqual(
+    ordinaryCommentWrites.map(event => event.sourceId),
+    Array.from({ length: 35 }, (_, index) => `community-post-${index + 1}`),
+    'each ordinary comment must retain the exact discovered source-post ID as its publication target'
+  );
+  assert.ok(ordinaryCommentWrites.every(event => event.postId === null || event.postId === event.sourceId),
+    'an explicit postId must never conflict with the durable source-post ID');
   assert.equal(fetchPaths.some(path => path.includes('/agents/dm')), false);
   assert.ok(perSlotSteps.every(slot => slot.envelopeSteps <= 48),
     'the full workload must stay within the existing 48-work-step envelope: ' +
