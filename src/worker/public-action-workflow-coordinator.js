@@ -359,6 +359,12 @@ function pendingSubmissionNeedsRecovery(pending, now) {
     nowMs - readbackMs >= PENDING_VISIBLE_UNVERIFIED_READBACK_COOLDOWN_MS;
 }
 
+function readHeartbeatLeaseState(repository) {
+  return typeof repository?.getHeartbeatLeaseState === 'function'
+    ? repository.getHeartbeatLeaseState()
+    : repository.getHeartbeatState();
+}
+
 function ownsActiveHeartbeatLease(state, heartbeatId, now) {
   const active = state?.activeRun;
   const expiry = Date.parse(active?.leaseExpiresAt ?? '');
@@ -1054,7 +1060,7 @@ export async function runPublicActionSubmissionStep({
   // logical deadline is no longer valid. The callback repeats both checks.
   const preflightRuntime = runtimeFor(runtimeFactory, env, current);
   const preflightNow = validNow(preflightRuntime.ports.clock.now());
-  const preflightState = await preflightRuntime.repository.getHeartbeatState();
+  const preflightState = await readHeartbeatLeaseState(preflightRuntime.repository);
   if (!ownsActiveHeartbeatLease(preflightState, current.heartbeatId, preflightNow)) {
     return Object.freeze({
       status: 'submission-lease-unavailable',
@@ -1073,9 +1079,9 @@ export async function runPublicActionSubmissionStep({
   const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
     const runtime = runtimeFor(runtimeFactory, env, current);
     const now = validNow(runtime.ports.clock.now());
-    const persistedHeartbeatState = await runtime.repository.getHeartbeatState();
-    const heartbeatState = mergeWorkflowPublicActionHeartbeatState(
-      persistedHeartbeatState, workflowHeartbeatState, current.heartbeatId
+    const persistedLeaseState = await readHeartbeatLeaseState(runtime.repository);
+    let heartbeatState = mergeWorkflowPublicActionHeartbeatState(
+      persistedLeaseState, workflowHeartbeatState, current.heartbeatId
     );
     if (!ownsActiveHeartbeatLease(heartbeatState, current.heartbeatId, now)) {
       throw new Error('public-action heartbeat lease was lost before its submission step');
@@ -1098,6 +1104,18 @@ export async function runPublicActionSubmissionStep({
     }
     if (intent.workProfile && intent.workProfile !== current.workProfile) {
       throw new Error('public-action profile attribution does not match the active Workflow profile');
+    }
+    // Posts must refresh the authoritative daily attempt count before any new
+    // POST. Comment/reply paths need only the active lease and workflow-carried
+    // counters, so they avoid the 1,000-row daily post-count query.
+    if (job.kind === 'post') {
+      const persistedPostState = await runtime.repository.getHeartbeatState();
+      heartbeatState = mergeWorkflowPublicActionHeartbeatState(
+        persistedPostState, workflowHeartbeatState, current.heartbeatId
+      );
+      if (!ownsActiveHeartbeatLease(heartbeatState, current.heartbeatId, now)) {
+        throw new Error('public-action heartbeat lease was lost before its post-count check');
+      }
     }
     const storage = runtime.ports.storage;
     if (typeof storage?.beginPublicActionSubmission !== 'function' ||
@@ -1367,7 +1385,8 @@ export async function runPublicActionReadbackStep({
       return {
         status: 'evidence-unavailable',
         job: safeJob(job),
-        heartbeatState: await repository.getHeartbeatState(),
+        heartbeatState: heartbeatState?.activeRun?.runId === current.heartbeatId
+          ? heartbeatState : await readHeartbeatLeaseState(repository),
         pendingHeartbeatCompletion: null,
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
@@ -1389,9 +1408,14 @@ export async function runPublicActionReadbackStep({
     }
 
     const now = validNow(runtime.ports.clock.now());
-    const persistedHeartbeatState = await repository.getHeartbeatState();
+    const persistedHeartbeatState = heartbeatState?.activeRun?.runId === current.heartbeatId
+      ? await readHeartbeatLeaseState(repository)
+      : await repository.getHeartbeatState();
     const currentHeartbeatState = heartbeatState?.activeRun?.runId === current.heartbeatId
-      ? heartbeatState : persistedHeartbeatState;
+      ? mergeWorkflowPublicActionHeartbeatState(
+          persistedHeartbeatState, heartbeatState, current.heartbeatId
+        )
+      : persistedHeartbeatState;
     if (!ownsActiveHeartbeatLease(currentHeartbeatState, current.heartbeatId, now)) {
       return {
         status: 'readback-recovery-lease-unavailable',
