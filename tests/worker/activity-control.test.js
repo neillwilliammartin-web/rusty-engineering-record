@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import worker, { RustyActivityControl } from '../../src/activity-control/index.js';
 import { RustyActivityControlStateMachine } from '../../src/activity-control/state-machine.js';
 import { createActivityControlAiRepository } from '../../src/activity-control/ai-accounting-adapter.js';
+import { createPublicActionRecoveryAdapter } from '../../src/activity-control/public-action-recovery.js';
 import { createAccountedAiRunner, createAccountedAiWritingService } from '../../src/content/ai-writing-service.js';
 import { calculateDailyWorkflowStepEnvelope, canStartPublicAction, DAILY_WORKFLOW_STEP_LIMITS } from '../../src/activity-control/daily-workflow-budget.js';
 import {
@@ -292,6 +293,171 @@ test('public action result requires the correct rendered badge surface for each 
     proof: validProof(post, { verificationSource: 'rendered-public-post-page' })
   }), { status: 'quarantined', actionId: post.actionId, idempotent: false },
   'original posts require the rendered public-profile Posts tab, not a parent-post page');
+});
+
+test('GET-only recovery adapter verifies a started comment using the rendered public post page', async () => {
+  const { control } = machine();
+  const action = {
+    ...manifest('recovery-adapter-comment', {
+      kind: 'comment',
+      payload: { postId: 'target-recovery-adapter-comment', text: 'The queue needs one clear owner.' }
+    }),
+    dayUtc
+  };
+  seed(control, [action]);
+  const startedAt = '2026-12-31T14:30:00.000Z';
+  const started = claim(control, action.actionId, 'a', 'heartbeat-recovery-adapter', startedAt);
+  const calls = [];
+  const platform = {
+    async readPublic(...args) {
+      calls.push(args);
+      return {
+        available: true,
+        visible: true,
+        verified: true,
+        verificationStatus: 'verified',
+        remoteId: 'remote-recovery-comment',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html',
+          found: true,
+          verified: true,
+          commentId: 'remote-recovery-comment'
+        }
+      };
+    }
+  };
+  const adapter = createPublicActionRecoveryAdapter({
+    control, platform,
+    nowProvider: () => '2026-12-31T14:30:02.000Z'
+  });
+  const result = await adapter.recoverStartedActions({ dayUtc, profile: 'a' });
+  assert.deepEqual(result, {
+    status: 'processed', recovered: 1, quarantined: 0, notSent: 0,
+    actions: [{ actionId: action.actionId, status: 'verified', readbackPerformed: true }]
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], action.actionId);
+  assert.equal(calls[0][1].id, action.actionId);
+  assert.equal(calls[0][1].kind, 'ordinary-comment');
+  assert.equal(calls[0][1].sourceId, action.targetId);
+  assert.equal(calls[0][1].createdAt, startedAt);
+  assert.deepEqual(calls[0][1].payload, JSON.parse(action.payloadJson));
+  assert.equal(calls[0][2], null);
+  assert.deepEqual(calls[0][3], { recovery: true });
+  assert.equal(started.status, 'started');
+  assert.equal(control.getDayStatus().verified, 1);
+  assert.deepEqual(control.listStartedActions({ dayUtc, profile: 'a', now: '2026-12-31T14:30:03.000Z' }), []);
+});
+
+test('GET-only recovery adapter quarantines visible but unverified results without a second POST', async () => {
+  const { control } = machine();
+  const action = {
+    ...manifest('recovery-adapter-ambiguous', {
+      kind: 'reply',
+      payload: { postId: 'target-recovery-adapter-ambiguous', text: 'A visible reply without a green badge is not verified.' }
+    }),
+    dayUtc
+  };
+  seed(control, [action]);
+  claim(control, action.actionId, 'a', 'heartbeat-recovery-ambiguous', '2026-12-31T14:30:00.000Z');
+  let readCalls = 0;
+  const platform = {
+    async readPublic() {
+      readCalls += 1;
+      return {
+        available: true, visible: true, verified: false, verificationStatus: 'unknown',
+        remoteId: 'remote-ambiguous-reply',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', found: true, verified: false,
+          commentId: 'remote-ambiguous-reply'
+        }
+      };
+    }
+  };
+  const adapter = createPublicActionRecoveryAdapter({
+    control, platform, nowProvider: () => '2026-12-31T14:30:02.000Z'
+  });
+  const result = await adapter.recoverStartedActions({ dayUtc, profile: 'a' });
+  assert.equal(result.quarantined, 1);
+  assert.deepEqual(result.actions, [{
+    actionId: action.actionId, status: 'quarantined', readbackPerformed: true
+  }]);
+  assert.equal(readCalls, 1);
+  assert.equal(control.getDayStatus().quarantined, 1);
+  assert.deepEqual(control.listStartedActions({ dayUtc, profile: 'a', now: '2026-12-31T14:30:03.000Z' }), []);
+});
+
+test('GET-only recovery adapter leaves a claim started when the recovery read is rejected before network I/O', async () => {
+  const { control } = machine();
+  const action = {
+    ...manifest('recovery-adapter-not-sent', {
+      kind: 'comment',
+      payload: { postId: 'target-recovery-adapter-not-sent', text: 'A safe read can be retried later.' }
+    }),
+    dayUtc
+  };
+  seed(control, [action]);
+  const startedAt = '2026-12-31T14:30:00.000Z';
+  const started = claim(control, action.actionId, 'a', 'heartbeat-recovery-not-sent', startedAt);
+  let nowTick = 0;
+  const platform = {
+    async readPublic() {
+      const error = new Error('recovery read lane is exhausted before fetch');
+      error.code = 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED';
+      error.notSent = true;
+      throw error;
+    }
+  };
+  const adapter = createPublicActionRecoveryAdapter({
+    control, platform,
+    nowProvider: () => new Date(Date.parse(startedAt) + (++nowTick * 1_000)).toISOString()
+  });
+  const held = await adapter.recoverStartedActions({ dayUtc, profile: 'a' });
+  assert.equal(held.notSent, 1);
+  assert.deepEqual(held.actions, [{
+    actionId: action.actionId, status: 'not-sent', readbackPerformed: false
+  }]);
+  assert.equal(control.listStartedActions({ dayUtc, profile: 'a', now: '2026-12-31T14:30:02.000Z' }).length, 1);
+
+  platform.readPublic = async () => ({
+    available: true, visible: true, verified: true, verificationStatus: 'verified',
+    remoteId: 'remote-recovered-after-not-sent',
+    renderedBadgeEvidence: {
+      source: 'public-post-page-html', found: true, verified: true,
+      commentId: 'remote-recovered-after-not-sent'
+    }
+  });
+  const recovered = await adapter.recoverStartedActions({ dayUtc, profile: 'a' });
+  assert.equal(recovered.recovered, 1);
+  assert.equal(started.status, 'started');
+});
+
+test('GET-only recovery adapter maps original posts to rendered profile proof', async () => {
+  const { control } = machine();
+  const action = {
+    ...manifest('recovery-adapter-post', {
+      profile: 'a', kind: 'post', payload: { text: 'The kettle has better meeting discipline than the calendar.' }
+    }),
+    dayUtc
+  };
+  seed(control, [action]);
+  claim(control, action.actionId, 'a', 'heartbeat-recovery-post', '2026-12-31T14:30:00.000Z');
+  const adapter = createPublicActionRecoveryAdapter({
+    control,
+    platform: {
+      async readPublic() {
+        return {
+          available: true, visible: true, verified: true, verificationStatus: 'verified',
+          remoteId: 'remote-recovery-post',
+          renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: true, verified: true }
+        };
+      }
+    },
+    nowProvider: () => '2026-12-31T14:30:02.000Z'
+  });
+  const result = await adapter.recoverStartedActions({ dayUtc, profile: 'a' });
+  assert.equal(result.recovered, 1);
+  assert.equal(control.getDayStatus().verified, 1);
 });
 
 test('public action result quarantines pre-claim and future rendered readback timestamps', () => {
