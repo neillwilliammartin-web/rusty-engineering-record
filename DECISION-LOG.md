@@ -2413,3 +2413,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - The three failing tests still asserted the superseded 1,200/528 daily pool and 25/11 total slot values. The second test also expected the old admission amount; its intended behaviour is still that the funded report pool is persisted even when the full heartbeat reservation cannot be admitted.
 - **Decision:** retain the newer 10,800/1,104 reserve and update only the stale test expectations. Do not reduce the pool or alter the provider reserve to silence the tests.
 - No production source/configuration, D1/KV data, Cloudflare resource, deployment, public action, Cron, secret, model or budget changed before this test-only patch.
+
+
+## 2026-12-31T14:09:25.046Z UTC — preflight-inclusive status-report pool test correction recorded
+
+- Verified commit `c0345fba6d0cf955f144e10c5138ed9622654999` updates the three stale assertions in `tests/persistence/d1-daily-governor.test.js` to the source-reviewed values: 10,800 reads / 1,104 writes per day and 225 reads / 23 writes per natural slot.
+- The implementation was not reduced or changed. The full heartbeat reservation denial test continues to assert that the separately funded report pool remains available; it now checks the preflight-inclusive slot amount.
+- This was a test-only correction. Await exact-head Source CI, fast feedback, offline CPU profile and first-pass writing regression before any merge/deployment decision. No production D1/KV operation, Cloudflare resource, deployment, public action, Cron, secret, model or budget changed.
