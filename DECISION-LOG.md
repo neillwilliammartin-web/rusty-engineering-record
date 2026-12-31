@@ -1,3 +1,9 @@
+## 2026-12-31T22:21:00Z UTC — async adapter history assertion corrected
+
+- Exact Source CI completed the full suite with **2,960 passed and one failed**. The sole failure is a test assertion mismatch: `createActivityControlAiRepository.listRecentPublicComments()` is asynchronous, but its invalid-limit test used synchronous `assert.throws`. The test's rejected Promise became an unhandled rejection after the test ended; production adapter behaviour was correctly rejecting the invalid limit.
+- Decision: change only this assertion to `await assert.rejects` inside the existing async test. No adapter implementation or writer behaviour changes. Rerun full Source CI on the new exact head.
+- No live AI inference, public Moltbook action, D1/DO/KV resource, binding or deployment was touched.
+
 ## 2026-12-31T22:18:00Z UTC — preserve the original scope through recursive writing repairs
 
 - Review of the SHA-256 implementation found that the first draft passed its already-hashed scope into recursive repair calls. Re-hashing remained deterministic, but changed the scope at each recursion depth and no longer represented one stable task identity with only the attempt number changing.
