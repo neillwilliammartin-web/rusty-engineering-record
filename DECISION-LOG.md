@@ -1,3 +1,9 @@
+## 2026-12-31T21:29:00Z UTC — AI allowance conflict test used an invalid out-of-range value
+
+- After the constructor syntax correction, the AI ledger test file loads and the suite reaches 2,952 passing tests. One focused assertion fails because the test tries to provoke a conflicting existing allowance by changing `workingNeuronLimit` from 6,748 to 8,000; the implementation correctly rejects 8,000 earlier as outside its 7,500 maximum, so the expected conflict branch is never reached.
+- Decision: correct the test input to a different valid working limit (7,000). Its existing bucket limits total 6,748, so the altered seed remains internally valid and reaches the intended same-day conflict check. No production accounting logic or safety limits will be relaxed.
+- No production or live Rusty resources/actions were touched.
+
 ## 2026-12-31T21:27:00Z UTC — AI ledger constructor scope corrected
 
 - Moved the AI budget table, reservation table and reservation index creation statements back inside `RustyActivityControlStateMachine`'s constructor. The previous closing brace left three `this.sql.exec` statements outside the constructor and caused module parsing to fail before the seven AI ledger tests could load.
