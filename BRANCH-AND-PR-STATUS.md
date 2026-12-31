@@ -13,7 +13,7 @@
 
 ---
 
-[Previous branch and PR history follows unchanged]
+---
 
 ## 2026-12-29T22:13:53.371Z UTC — PR #1587 D1 candidate prompt-version alignment
 
