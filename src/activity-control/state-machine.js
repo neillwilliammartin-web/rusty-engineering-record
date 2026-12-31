@@ -159,8 +159,12 @@ export class RustyActivityControlStateMachine {
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_ai_budget (day_utc TEXT PRIMARY KEY, daily_neuron_limit INTEGER NOT NULL, working_neuron_limit INTEGER NOT NULL, invocation_limit INTEGER NOT NULL, bucket_limits_json TEXT NOT NULL, quota_lock_json TEXT)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_ai_reservations (reservation_id TEXT PRIMARY KEY, day_utc TEXT NOT NULL, bucket TEXT NOT NULL, estimated_neurons INTEGER NOT NULL, actual_neurons INTEGER, purpose TEXT NOT NULL, reserved_at TEXT NOT NULL, settled_at TEXT, usage_source TEXT, status TEXT NOT NULL CHECK(status IN ('pending','settled')))");
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_ai_day_bucket ON rusty_activity_ai_reservations(day_utc,bucket,status)");
-    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_notification_records (record_type TEXT NOT NULL, record_id TEXT NOT NULL, state TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, payload_json TEXT NOT NULL, PRIMARY KEY(record_type,record_id))");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_notification_records (record_type TEXT NOT NULL, record_id TEXT NOT NULL, state TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, parent_id TEXT, attempt_number INTEGER, payload_json TEXT NOT NULL, PRIMARY KEY(record_type,record_id))");
+    const notificationColumns = new Set(rows(this.sql, 'PRAGMA table_info(rusty_activity_notification_records)').map(column => column.name));
+    if (!notificationColumns.has('parent_id')) this.sql.exec('ALTER TABLE rusty_activity_notification_records ADD COLUMN parent_id TEXT');
+    if (!notificationColumns.has('attempt_number')) this.sql.exec('ALTER TABLE rusty_activity_notification_records ADD COLUMN attempt_number INTEGER');
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_notification_pending ON rusty_activity_notification_records(record_type,state,created_at,record_id)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_notification_parent ON rusty_activity_notification_records(record_type,parent_id,attempt_number)");
     this.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_rusty_activity_job_idempotency ON rusty_activity_notification_records(json_extract(payload_json,'$.idempotencyKey')) WHERE record_type='job'");
   }
 
@@ -724,7 +728,8 @@ export class RustyActivityControlStateMachine {
   }
 
   _putNotificationState(recordType, recordId, value, {
-    state = 'active', createdAt = null, updatedAt = null
+    state = 'active', createdAt = null, updatedAt = null,
+    parentId = null, attemptNumber = null
   } = {}) {
     const timestamp = updatedAt ?? new Date().toISOString();
     const existing = one(this.sql,
@@ -733,12 +738,12 @@ export class RustyActivityControlStateMachine {
     const serialized = JSON.stringify(value);
     if (existing) {
       this.sql.exec(
-        'UPDATE rusty_activity_notification_records SET state=?,updated_at=?,payload_json=? WHERE record_type=? AND record_id=?',
-        state, timestamp, serialized, recordType, recordId);
+        'UPDATE rusty_activity_notification_records SET state=?,updated_at=?,parent_id=?,attempt_number=?,payload_json=? WHERE record_type=? AND record_id=?',
+        state, timestamp, parentId, attemptNumber, serialized, recordType, recordId);
     } else {
       this.sql.exec(
-        'INSERT INTO rusty_activity_notification_records(record_type,record_id,state,created_at,updated_at,payload_json) VALUES(?,?,?,?,?,?)',
-        recordType, recordId, state, createdAt ?? timestamp, timestamp, serialized);
+        'INSERT INTO rusty_activity_notification_records(record_type,record_id,state,created_at,updated_at,parent_id,attempt_number,payload_json) VALUES(?,?,?,?,?,?,?,?)',
+        recordType, recordId, state, createdAt ?? timestamp, timestamp, parentId, attemptNumber, serialized);
     }
     return structuredClone(value);
   }
