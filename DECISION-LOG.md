@@ -1,3 +1,11 @@
+## 2026-12-31T23:43:09Z UTC — correction to future-dated audit entries
+
+- Correction: the immediately preceding syntax-fix and claim-wiring audit entries were mistakenly timestamped `2027-01-01T00:42–00:47Z`, ahead of the actual time. The verified UTC time for this correction is `2026-12-31T23:43:09Z`.
+- The underlying source fix, after-fix audit, claim-wiring finding and architecture documentation update are real changes/findings. Their earlier displayed timestamps are invalid; use this correction as the authoritative time window. Preserve the original entries unchanged for traceability.
+- The correction is also recorded in PR comment 8268252268. No source change or live/production action is associated with this correction.
+
+---
+
 ## 2027-01-01T00:46:00Z UTC — audit started reservation state migration and regression alignment
 
 - Re-read the current SQLite reservation table schema, additive legacy-table rebuild, atomic claim/result SQL, shared budget snapshot, stale-run reservation query, release guard, test fixtures and architecture status at exact PR head 06eb4773086a724352223ad8d2aa85ae29afe9bc.
