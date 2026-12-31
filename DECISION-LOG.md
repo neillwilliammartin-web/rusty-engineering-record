@@ -3902,3 +3902,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The full offline Source CI suite on the preceding candidate fails three tests at the new coordinator validation: two focused `public-action-workflow-coordinator.test.js` fixtures and the 48-slot full-workload replay. The coordinator now correctly refuses to persist a prepared ordinary comment unless its exact source proof (status, post ID, positive content length and checked-at timestamp) accompanies the prepared action.
 - The first failing Profile B fixture returns an ordinary-comment `preparedPublicAction` without `sourcePostReadback`. The continuation fixture appears to include proof but still fails, so inspect its exact runtime values and the replay's returned prepared action before changing the validation. Do not weaken the coordinator's source-proof requirement; ensure the heartbeat runner carries proof through the durable preparation boundary and update only incomplete fixtures if the runtime path is correct.
 - The current replay failure is not evidence of a live public write: all tests are offline fakes. No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T21:00:40Z UTC — source-proof validation must use the same source-ID fallback as preflight
+
+- Exact-head full offline suite reports three failures at the coordinator's prepared-action proof validation. The fresh preflight resolves its post ID as `job.payload.postId ?? job.sourceId`, while coordinator validation compared only `job.sourceId`. Some ordinary-comment fixtures carry the exact source ID in `payload.postId` (or use a thread ID as the source ID), so the coordinator rejected valid proof.
+- Decision: use the same canonical source-ID fallback in coordinator validation, and update coordinator-only heartbeat-runner fixtures to return a compact valid source proof. Keep exact-ID, positive-content-length and checked-time requirements; do not weaken source verification. The full replay must then verify the metered GET count.
+- No production or live Rusty resources/actions were touched.
