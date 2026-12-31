@@ -2259,3 +2259,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Follow-up release run 52905306358 deployed Worker d9035d8e-8cb4-4d2d-844d-a649979ecad5 at 100% and verified Workflow version da65d955-0d89-409b-89d5-fac30d2faa50. Both verified exact bundle hash, production bindings and unchanged Cron 15,45 * * * *.
 - Second release Source CI, fast feedback, first-pass writing and offline CPU profile passed. The five pre-fix errors were reconciled only by exact incident identity; all remain errored and charged at 49 steps each.
 - Post-deployment operational validation remains pending natural :15/:45 heartbeats. Validate real Cron and direct Workflow-step CPU below 10ms and runtime outcomes from production Observability. No synthetic or manual trigger. No automatic rollback.
+
+
+## 2026-12-31T05:05:17.464Z UTC — record old-version CPU baseline and final-version pending state
+
+- First release preflight measured the pre-PR #1655 Worker Cron CPU at p95 11.203 ms / max 12.364 ms, above strict <10 ms. This is an old-version sample and not a result for the final Worker.
+- Second release preflight at 05:02:32Z reported both scheduled Cron and Workflow-step CPU as `pending-no-natural-slots-since-active-deployment`. Final Worker `d9035d8e-8cb4-4d2d-844d-a649979ecad5` activated at 05:02:46Z.
+- The next natural Cron slot is 05:15 UTC. No CPU pass is claimed until new-version natural evidence is available. Direct Workflow-step CPU remains unavailable through the current Analytics query; use read-only Observability only after fresh owner approval.
+- No synthetic heartbeat or manual Workflow dispatch.
