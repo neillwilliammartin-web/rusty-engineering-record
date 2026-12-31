@@ -338,6 +338,30 @@ export class RustyActivityControlStateMachine {
     }));
   }
 
+  listStartedActions({ dayUtc, profile, now, limit = 10 } = {}) {
+    isoTime(now, 'now');
+    if (!validDay(dayUtc)) throw new Error('invalid-day-utc');
+    if (!['a', 'b'].includes(profile)) throw new Error('invalid-profile');
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 25) throw new Error('invalid-recovery-action-limit');
+    const day = one(this.sql, 'SELECT day_utc FROM rusty_activity_day WHERE singleton=1');
+    if (!day || day.day_utc !== dayUtc) throw new Error('activity-day-not-seeded');
+    // Recovery is GET-only and must remain available after the send grant expires
+    // or the UTC day boundary; it never creates a new public-action claim.
+    return rows(this.sql,
+      "SELECT action_id, profile, kind, target_id, content_hash, expires_at, started_at, claim_token FROM rusty_activity_actions WHERE day_utc=? AND profile=? AND status='started' AND started_at<=? ORDER BY started_at, action_id LIMIT ?",
+      dayUtc, profile, now, limit
+    ).map(row => ({
+      actionId: row.action_id,
+      profile: row.profile,
+      kind: row.kind,
+      targetId: row.target_id,
+      contentHash: row.content_hash,
+      expiresAt: row.expires_at,
+      startedAt: row.started_at,
+      claimToken: row.claim_token
+    }));
+  }
+
   claimAction({ actionId, profile, heartbeatId, now }) {
     actionId = requiredString(actionId, 'action-id', 128);
     heartbeatId = requiredString(heartbeatId, 'heartbeat-id', 128);
