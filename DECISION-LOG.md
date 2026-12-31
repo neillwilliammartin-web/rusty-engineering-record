@@ -2889,3 +2889,13 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - No runtime source, AI reservation, resource cap, public action rule, profile ownership, verification gate, Workflow step ceiling or deployment setting changed. The test still asserts 50 comments/replies plus five posts across 48 natural slots, per-heartbeat limits, 21-second spacing and daily Workflow budget.
 - Exact source head after test-only patch: `30bf6de1ea8501d67d9779fec707c11afa80e9bb`. Fresh exact-head CI is required; the previous head's 2,918/2,919 result remains a failure and is not superseded until the new replay passes.
 - No production or live service, binding, D1/KV/DO, Cron, Moltbook action, AI model, budget or secret was touched.
+
+
+## 2026-12-31T15:50:35Z UTC — AI repair reservation regression diagnosis (pre-fix)
+
+- Exact-head CPU-profile job `52993889494` ran the full offline heartbeat/fake-D1 regression subset and failed two tests in `tests/worker/runtime-factory.test.js`:
+  1. The new protected notification-repair budget assertion passed an undefined `now` variable instead of the fixture's explicit UTC timestamp; this is a test error, not a runtime failure.
+  2. The full public-workload reservation test omitted the newly separate `aiNotificationReplyRepairs` bucket from its list of lanes to reserve, so the aggregate committed amount was 6,313 rather than the complete 6,748 working allocation. This test must reserve the repair bucket before asserting that the full allocation is committed.
+- The candidate change correctly creates a separate protected repair bucket and routes notification repairs to it. Do not collapse it back into the first-draft bucket or increase the total AI working ceiling.
+- Planned minimal correction: use the existing explicit timestamp for the snapshot assertion and include `aiNotificationReplyRepairs` in the full-lane reservation list. No runtime code or allowance changes.
+- Exact head before fix: `53e798102076b8390fd0d99dbb7c5435b414a837`. CPU profile failed; Source CI and fast feedback were still running. No production services, secrets, live AI, or public actions touched.
