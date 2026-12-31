@@ -26,7 +26,7 @@ const readOverrides = Object.freeze({
   'heartbeat-usage-reservation-by-id-read': bound(1, 0, 'primary-reservation-key'),
   'heartbeat-usage-reservation-for-action-read': bound(1, 0, 'indexed-action-reservation-key'),
   'heartbeat-pending-usage-reservation-for-action-read': bound(1, 0, 'indexed-pending-action-reservation-key'),
-  'heartbeat-pending-usage-reservation-for-job-read': bound(3, 0, 'three-chain-reservation-cap'),
+  'heartbeat-pending-usage-reservation-for-job-read': bound(2000, 0, 'indexed-2000-open-reservation-window-before-job-filter'),
   'heartbeat-budget-snapshots-read': bound(4000, 0, 'daily-1000-reservation-and-chain-depth-cap'),
   'heartbeat-budget-snapshots-no-legacy-read': bound(3000, 0, 'daily-1000-reservation-and-chain-depth-cap'),
   'heartbeat-budget-snapshot-read': bound(4000, 0, 'daily-1000-reservation-and-chain-depth-cap'),
