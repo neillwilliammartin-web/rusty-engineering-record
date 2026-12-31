@@ -1777,14 +1777,7 @@ test('main research Workflow invokes the durable public-action lane for Profile 
     instance.repository = {
       ...createHeartbeatReportRepository(),
       async getHeartbeatState() {
-        return {
-          activeRun: {
-            runId: profileAHeartbeatId,
-            startedAt: profileAScheduledAt,
-            leaseExpiresAt: '2026-12-21T20:45:00.000Z'
-          },
-          lastPublicWriteAt: null
-        };
+        return { activeRun: null, lastPublicWriteAt: null };
       },
       async listPendingPublicActionSubmissions(limit) {
         events.push(['pending-submissions', limit]);
