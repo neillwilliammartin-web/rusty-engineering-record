@@ -916,7 +916,7 @@ test('thread action claim atomically consumes its exact pending community reserv
   const claimed = claim(control, action.actionId, 'b', 'heartbeat-thread-claim', owner.now);
   assert.equal(claimed.status, 'started');
   assert.equal(claimed.kind, 'thread');
-  assert.equal(control.getCommunityActionReservation(owner.reservationKey).status, 'pending');
+  assert.equal(control.getCommunityActionReservation(owner.reservationKey).status, 'started');
   assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 1,
     'the started action replaces its pending reservation without changing the shared total');
   assert.throws(() => control.releaseCommunityAction(owner.reservationKey, {
