@@ -1888,7 +1888,7 @@ export function selectRunnablePublicActionJob({
     if (candidate.kind === 'notification-reply') {
       const createdAt = Date.parse(candidate.createdAt ?? candidate.scheduledAt ?? '');
       if (Number.isFinite(createdAt) && nowMs - createdAt >= NOTIFICATION_REPLY_FAIRNESS_DELAY_MS) {
-        return Math.min(candidate.priority, 2);
+        return Math.max(candidate.priority, 2);
       }
     }
     // Joined-thread work and aged inbox replies share the same priority band.
