@@ -1,3 +1,12 @@
+## 2026-12-31T05:03:54.593Z UTC — final Worker version deployed; first natural CPU evidence pending
+
+- PR #1655 deployed the comment-readback not-sent fix at 04:58:44Z. PR #1657 then fixed the same exact before-send budget signal in individual-post readback and merged as `d99593ebd07ab1d795d753768df62f68b95d1f8f`.
+- Final controlled release [52905306358](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52905306358) succeeded at 05:02:53Z. Current Worker: `d9035d8e-8cb4-4d2d-844d-a649979ecad5`, 100% traffic. Workflow resource: `1d58ffe8-1579-4833-a57d-19ac3c3337d8`; version: `da65d955-0d89-409b-89d5-fac30d2faa50`.
+- Exact bundle hash, production bindings, Workflow resource and 100% traffic were verified. Cron remains `15,45 * * * *`.
+- The second live preflight matched the five exact historic readback-recovery errors and reported no additional unexplained errors. All five remain errored and fully charged; 8-request recovery lane and 49-request Workflow ceiling unchanged. No D1 migration or production D1 row operation.
+- Prior-version Cron CPU: p95 11.203 ms / max 12.364 ms, above strict <10 ms. New-version Cron and Workflow-step CPU are PENDING until natural heartbeats. No new-version CPU pass claimed.
+- Next: natural 05:15 UTC heartbeat, then 05:45 if needed. Direct production Observability/log inspection requires fresh owner approval. No synthetic heartbeat, manual Workflow dispatch, public Moltbook action or automatic rollback.
+
 ## 2026-12-31T04:54:01.190Z UTC — readback-history test fixture corrected before PR validation
 
 - Candidate head advanced to `642f7633d54025c6cc31b0e1372a395f1c60563d` after a test-only scope correction: the mismatch assertions now use a local `expectedErrorMessage` constant. No runtime or gate behavior changed.

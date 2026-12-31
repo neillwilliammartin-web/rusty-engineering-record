@@ -2251,3 +2251,13 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Added a narrow exact-code/notSent guard to readPostById, matching the already-merged comment recovery fix. This closes the same before-send accounting gap for post readbacks.
 - Added an individual-post recovery regression. Ordinary transport errors remain safely unavailable; no retry or public write.
 - The five exact error records and their explicit empty failed-step constraints remain unchanged. The 8-request lane and 49-step ceiling remain unchanged.
+
+
+## 2026-12-31T05:03:54.593Z UTC — final readback repair deployed
+
+- PR #1655 first deployed the comment-readback before-send budget propagation fix at 04:58:44Z as Worker `7563dc37-0c37-4cb6-9867-46c25b1d4dda`, Workflow version `c7f24f86-202e-49f7-acfd-01deea68b358`.
+- Follow-up source review found the same swallowed before-send budget signal in individual-post readback. PR #1657 added the exact code/notSent rethrow and regression, then merged as `d99593ebd07ab1d795d753768df62f68b95d1f8f`.
+- Controlled release run 52905306358 completed successfully at 05:02:53Z. Final Worker `d9035d8e-8cb4-4d2d-844d-a649979ecad5` is at 100%; Workflow resource `1d58ffe8-1579-4833-a57d-19ac3c3337d8` now has version `da65d955-0d89-409b-89d5-fac30d2faa50`. Exact bundle hash, bindings, Workflow resource, 100% traffic and unchanged Cron `15,45 * * * *` passed.
+- Second live preflight accepted only the five exact historical errors and reported no additional unexplained errors. They remain failed and fully charged. The 8-request recovery lane and 49-request ceiling are unchanged.
+- The previous Worker’s Cron CPU measured p95 11.203 ms / max 12.364 ms. The new version’s Cron and Workflow-step CPU are both pending because no natural slot has occurred since activation. Strict <10 ms p95/max remains required; no pass is claimed.
+- Next: wait for natural 05:15 UTC heartbeat. Direct production Observability/log inspection requires fresh owner approval. No synthetic heartbeat, manual Workflow dispatch, public Moltbook action, D1 operation or automatic rollback.
