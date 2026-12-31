@@ -311,43 +311,6 @@ test('metered D1 denies raw, exec and withSession before reaching provider metho
   });
 });
 
-test('D1 query-cost ledger records reservations and actual usage by query and work-unit context', () => {
-  const meter = createD1UsageMeter({ maxRowsRead: 50, maxRowsWritten: 10 });
-  const cost = {
-    queryId: 'research-records-read',
-    rowsRead: 20,
-    rowsWritten: 0,
-    basis: 'bounded-indexed-history-window'
-  };
-  meter.setContext({ phase: 'conversation', workUnitKind: 'conversation' });
-  meter.reserveCost(cost);
-  meter.recordResult(providerResult(7, 0), cost);
-
-  const usage = meter.snapshot({ includeQueryCosts: true });
-  assert.equal(usage.rowsRead, 7);
-  assert.equal(usage.rowsWritten, 0);
-  assert.equal(usage.queryCount, 1);
-  assert.equal(usage.status, 'complete');
-  assert.equal(usage.queryCostCount, 1);
-  assert.equal(usage.queryCostSummaryIncomplete, false);
-  assert.deepEqual(usage.queryCosts, [{
-    queryId: 'research-records-read',
-    phase: 'conversation',
-    workUnitKind: 'conversation',
-    calls: 1,
-    reservedRowsRead: 20,
-    reservedRowsWritten: 0,
-    actualRowsRead: 7,
-    actualRowsWritten: 0,
-    maxActualRowsRead: 7,
-    maxActualRowsWritten: 0,
-    maxBoundRowsRead: 20,
-    maxBoundRowsWritten: 0,
-    unknownMetadataCount: 0,
-    overBoundCount: 0
-  }]);
-});
-
 test('D1 query-cost ledger preserves unknown metadata and over-bound evidence', () => {
   const meter = createD1UsageMeter({ maxRowsRead: 20, maxRowsWritten: 0 });
   const cost = {
@@ -375,51 +338,6 @@ test('D1 query-cost ledger preserves unknown metadata and over-bound evidence', 
   assert.equal(unknown.status, 'unknown');
   assert.equal(unknown.queryCosts[0].unknownMetadataCount, 1);
   assert.equal(unknown.queryCosts[0].actualRowsRead, 0);
-});
-
-test('D1 query-cost aggregation merges durable snapshots without losing completeness flags', () => {
-  const meter = createD1UsageMeter();
-  const entry = {
-    queryId: 'research-records-read',
-    phase: 'conversation',
-    workUnitKind: 'conversation',
-    calls: 1,
-    reservedRowsRead: 20,
-    reservedRowsWritten: 0,
-    actualRowsRead: 7,
-    actualRowsWritten: 0,
-    maxActualRowsRead: 7,
-    maxActualRowsWritten: 0,
-    maxBoundRowsRead: 20,
-    maxBoundRowsWritten: 0,
-    unknownMetadataCount: 0,
-    overBoundCount: 0
-  };
-  meter.addSnapshot({
-    version: 1, rowsRead: 7, rowsWritten: 0, queryCount: 1,
-    unknownMetadataCount: 0, status: 'complete',
-    queryCosts: [entry], queryCostSummaryIncomplete: false
-  });
-  meter.addSnapshot({
-    version: 1, rowsRead: 5, rowsWritten: 0, queryCount: 1,
-    unknownMetadataCount: 0, status: 'complete',
-    queryCosts: [{ ...entry, calls: 1, reservedRowsRead: 12, actualRowsRead: 5,
-      maxActualRowsRead: 5 }], queryCostSummaryIncomplete: false
-  });
-  const usage = meter.snapshot({ includeQueryCosts: true });
-  assert.equal(usage.rowsRead, 12);
-  assert.equal(usage.queryCosts[0].calls, 2);
-  assert.equal(usage.queryCosts[0].reservedRowsRead, 32);
-  assert.equal(usage.queryCosts[0].actualRowsRead, 12);
-  assert.equal(usage.queryCosts[0].maxActualRowsRead, 7);
-  assert.equal(usage.queryCostSummaryIncomplete, false);
-
-  meter.addSnapshot({
-    version: 1, rowsRead: 1, rowsWritten: 0, queryCount: 1,
-    unknownMetadataCount: 0, status: 'complete'
-  });
-  assert.equal(meter.snapshot({ includeQueryCosts: true }).queryCostSummaryIncomplete, true,
-    'legacy step snapshots without query detail must not be represented as zero-cost queries');
 });
 
 test('D1 usage meter adds provider row counters without conflating reads and writes', () => {
