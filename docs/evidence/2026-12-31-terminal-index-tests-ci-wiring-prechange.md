@@ -1,0 +1,22 @@
+# Migration 0013 regression CI coverage — pre-change audit
+
+**Recorded:** 2026-12-31T03:25:00Z UTC  
+**PR:** #1635  
+**Reviewed head:** `856075e83257bb8c183e1d0bad943e1da41d26e6`
+
+## Finding
+
+The migration PR contains three dedicated offline regression files:
+- `tests/migrations/d1-terminal-job-updated-index.test.js`
+- `tests/scripts/verify-rusty-d1-terminal-index-migration-preflight.test.js`
+- `tests/scripts/rusty-d1-terminal-index-migration-workflow.test.js`
+
+The exact PR source-CI run `52893395244` passed the workflow's current selected checks, but its job log confirms these three new tests were not invoked. The full npm suite is skipped on this documentation/migration branch because it has no package lockfile. Therefore the migration's own index plan, account-wide reserve preflight and manual-only approval workflow are not yet covered by an executed CI step.
+
+## Planned correction
+
+Add one explicit Node built-in test step to `.github/workflows/rusty-source-ci.yml` that runs all three migration-specific test files before any production credentials or Cloudflare access. Keep the migration workflow manual-only and preserve the exact SQL hash pin. Re-run source CI on the updated PR head and confirm the new test step executes and passes.
+
+## Safety
+
+Repository-only CI wiring and evidence. No live D1 query, Cloudflare API call, production migration, Workflow dispatch, Worker deployment, synthetic heartbeat or public Moltbook action.
