@@ -573,7 +573,7 @@ test('notification reply acknowledgement selection requires native rendered gree
     publicReadbackEvidence: {
       ...baseEvidence,
       verificationStatus: 'pending',
-      readbackSource: 'anonymous-public-thread-comments-retry'
+      readbackSource: 'anonymous-public-thread-comments-retry+rendered-public-post-page'
     }
   });
   const selected = await synchronizer.selectReplyAcknowledgementWorkUnit({ checkedAt });
@@ -584,7 +584,7 @@ test('notification reply acknowledgement selection requires native rendered gree
     renderedReadbackEvidence: {
       ...baseEvidence,
       verificationStatus: 'pending',
-      readbackSource: 'anonymous-public-thread-comments-retry'
+      readbackSource: 'anonymous-public-thread-comments-retry+rendered-public-post-page'
     }
   });
   assert.equal(JSON.stringify(selected).includes('Private draft context'), false);
@@ -687,6 +687,23 @@ test('notification reply acknowledgement requires exact public visibility, not a
       ...baseEvidence,
       verificationStatus: 'pending',
       readbackSource: 'anonymous-public-thread-comments'
+    }
+  });
+  const apiOnly = await synchronizer.acknowledgeReplyWorkUnit({
+    notificationId, replyJobId, acknowledgedAt: checkedAt
+  });
+  assert.equal(apiOnly.status, 'held');
+  assert.equal(apiOnly.reason, 'exact-public-visible-readback-not-confirmed');
+  assert.equal((await repository.getNotification(notificationId)).acknowledgedAt, null);
+
+  await repository.setPublicOutcome(replyJobId, {
+    resolution: { state: 'visible' },
+    publicReadback: 'visible',
+    submissionEvidence: { remoteId: 'reply-visible-ack' },
+    publicReadbackEvidence: {
+      ...baseEvidence,
+      verificationStatus: 'pending',
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page'
     }
   });
   const acknowledged = await synchronizer.acknowledgeReplyWorkUnit({
