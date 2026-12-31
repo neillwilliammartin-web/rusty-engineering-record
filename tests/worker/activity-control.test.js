@@ -1811,6 +1811,61 @@ test('SQLite due-job selector returns only fresh due work in D1 priority order',
   assert.throws(() => rpc.listDueJobs('not-a-timestamp', 10), /invalid/u);
 });
 
+test('SQLite completed thread participation is admitted only for exact uncertain readback recovery', () => {
+  const at = '2026-12-31T14:30:00.000Z';
+  const seedRecovery = (id, transportOutcome, options = {}) => {
+    const { storage, control } = machine();
+    seed(control, []);
+    const rpc = new RustyActivityControl({ storage });
+    const job = {
+      id, idempotencyKey: id + '-key', kind: 'thread-participation',
+      state: 'completed', priority: 1,
+      createdAt: '2026-12-30T00:00:00.000Z',
+      scheduledAt: '2026-12-30T00:00:00.000Z'
+    };
+    rpc.saveJob(job);
+    const intent = {
+      id: options.intentId ?? id,
+      idempotencyKey: options.intentKey ?? job.idempotencyKey,
+      kind: options.intentKind ?? job.kind,
+      workProfile: 'a'
+    };
+    rpc.savePublicActionIntent(intent, job.id, 1);
+    if (options.submission !== false) {
+      storage.db.prepare(
+        "INSERT INTO rusty_activity_notification_records " +
+        "(record_type,record_id,state,created_at,updated_at,parent_id,attempt_number,payload_json) " +
+        "VALUES ('action_submission',?,'started',?,?,?,1,?)"
+      ).run(intent.id, at, at, job.id, JSON.stringify({
+        idempotencyKey: options.submissionKey ?? job.idempotencyKey
+      }));
+    }
+    rpc.recordPublicOutcome(intent.id, {
+      actionId: options.outcomeActionId ?? intent.id,
+      idempotencyKey: options.outcomeKey ?? job.idempotencyKey,
+      transportOutcome,
+      resolution: { state: options.resolution ?? 'uncertain' }
+    });
+    return rpc;
+  };
+
+  for (const transport of ['accepted', 'timeout', 'unknown-before-recovery']) {
+    const rpc = seedRecovery('completed-thread-' + transport, transport);
+    const selected = rpc.listDueJobs(at, 10);
+    assert.deepEqual(selected.map(job => job.id), ['completed-thread-' + transport]);
+  }
+  const rejected = [
+    seedRecovery('missing-submission', 'accepted', { submission: false }),
+    seedRecovery('wrong-submission-key', 'accepted', { submissionKey: 'other-key' }),
+    seedRecovery('wrong-outcome-action', 'accepted', { outcomeActionId: 'other-action' }),
+    seedRecovery('wrong-outcome-key', 'accepted', { outcomeKey: 'other-key' }),
+    seedRecovery('verified-outcome', 'accepted', { resolution: 'verified' }),
+    seedRecovery('not-visible-outcome', 'rejected', { resolution: 'not-visible' }),
+    seedRecovery('wrong-intent-kind', 'accepted', { intentKind: 'ordinary-comment' })
+  ];
+  for (const rpc of rejected) assert.deepEqual(rpc.listDueJobs(at, 10), []);
+});
+
 test('SQLite due-job candidate window ignores terminal non-thread history', () => {
   const { storage, control } = machine();
   seed(control, []);
