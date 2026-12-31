@@ -1,3 +1,14 @@
+## 2026-12-31T19:44:00Z — keep current-page notification posts in the forward scan lane
+
+- The exact-head 48-slot replay showed only three of fifteen notification events became durable records. The inbox page repeatedly restarted at offset zero while its current-page post queue reported more work.
+- Root cause: `planNotificationPostQueueWorkUnit` added every saved notification post ID to `retryPostIds` and `retryPrioritySet`. When one of those IDs also belonged to the current inbox page, the retry lane inserted it before the remaining forward-scan posts. The selector therefore kept choosing the first page post after the durable scan cursor had already reached it, preventing later page posts from being processed.
+- Keep saved notification posts outside the current inbox page in the independent retry lane. Treat saved notification posts that belong to the current page as ordinary forward-scan work, so the persisted scan cursor advances through each page post exactly once. Explicit comment-page retry markers remain prioritised and retain their existing retry classification.
+- Add a regression with three current-page posts, each backed by a saved notification, and a one-post work limit. Consecutive selections must return page-post-1, page-post-2, then page-post-3 with a forward cursor after each.
+- Preserve inbox page sizes, post/comment work limits, retry handling, page-specific holds, public-action caps, profile ownership, rendered verification, AI model and all resource/budget safeguards. This is an offline source/test correction only; no live Moltbook request, public action, Cloudflare resource, production database, binding or deployment was touched.
+- The full 48-slot replay and all exact-head checks must pass before the fix is considered validated. Production remains blocked.
+
+---
+
 ## 2026-12-31T19:14:00Z — scope notification cursor holds to the current inbox page
 
 - Exact-head CI showed the unconditional stale-page guard held Profile B's five-item inbox page while the shared saved-notification queue still contained posts outside that page. The 48-slot replay delivered all 15 events but completed only 10 replies; later Profile B page reads repeatedly returned the same first page with `hasMore=true`.
