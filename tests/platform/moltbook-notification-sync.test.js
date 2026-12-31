@@ -1234,7 +1234,8 @@ test('round-robin inbox persists a failed-comment retry marker before advancing 
 
   const third = await sync.sync();
   assert.equal(third.postsChecked, 1);
-  assert.equal(cursor, null);
+  assert.equal(cursor, 'post-two',
+    'the terminal inbox poll must preserve the independent post scan cursor');
   assert.deepEqual(visited, ['post-one', 'post-one', 'post-two']);
   assert.equal(batchCursorReads, 3, 'one batched cursor read is used per wake');
 });
@@ -1663,7 +1664,8 @@ test('duplicate notification sync does not create duplicate reply jobs', async (
   });
   await sync.sync();
   const second = await sync.sync();
-  assert.equal(second.notificationsSeen, 1);
+  assert.equal(second.notificationsSeen, 0,
+    'a repeated durable inbox event is not counted as newly seen');
   assert.equal(second.replyJobsCreated, 0);
   assert.equal(second.alreadyHandled, 1);
   assert.equal(repository.notifications.size, 1);
@@ -6491,15 +6493,20 @@ test('notification inbox cursor commit propagates D1 daily row-write exhaustion'
     hasMore: true
   }), error => error === writeLimit);
 
-  await assert.rejects(() => commitNotificationInboxPageWorkUnit({
+  let terminalWrites = 0;
+  const terminal = await commitNotificationInboxPageWorkUnit({
     repository: {
-      async setNotificationPageCursor() { throw writeLimit; }
+      async setNotificationPageCursor() { terminalWrites += 1; throw writeLimit; }
     },
     pageFullyProcessed: true,
     pageCursorAtStart: 'current-page',
     nextPageCursor: null,
     hasMore: false
-  }), error => error === writeLimit);
+  });
+  assert.equal(terminal.status, 'committed');
+  assert.equal(terminal.scanCursorReset, false);
+  assert.equal(terminalWrites, 0,
+    'a terminal poll must preserve the existing page and post scan cursors without a D1 write');
 });
 
 
