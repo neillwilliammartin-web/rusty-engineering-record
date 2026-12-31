@@ -1,3 +1,14 @@
+## 2026-12-31T23:26:00Z UTC — audit restored D1 thread recovery lanes after log-write conflict
+
+- The first post-patch DECISION-LOG write returned HTTP 409 because the file changed after it was read. No overwrite occurred. Re-fetched the latest PR head and re-read the D1 due-job SQL, SQLite selector, and regression test before retrying.
+- Restored completed thread-participation jobs to the bounded candidate population alongside open jobs. The SQLite selector now applies one strict exact-evidence predicate to both D1 recovery cases: (a) held with reason stale-action-public-outcome-could-not-be-confirmed, and (b) completed thread-participation. Both require matching job/intent ID, idempotency key and kind, a matching in-flight submission record, and a matching uncertain outcome with accepted/timeout/unknown-before-recovery transport.
+- Both recovery cases bypass the ordinary 24-hour thread freshness cutoff, matching D1. Other completed jobs remain excluded; held jobs with other reasons remain excluded.
+- Extended the offline regression to prove all three transport states for both held and completed lanes, and reject missing/mismatched evidence. No new public submission path is introduced.
+- Source commit: af696028bc8372f49f0f4447ea62b4ed01d46e5b; test commit: 14d4817535a353a7b9810ed3503df7ee5b56f5a1.
+- Offline source/test work only. No production D1, AI inference, public Moltbook action, live Worker, resource creation, or deployment. Exact-head CI required.
+
+---
+
 ## 2026-12-31T23:24:00Z UTC — restore both D1-authorised uncertain readback lanes
 
 - Re-read the D1 due-job selector at the current PR head af696028bc8372f49f0f4447ea62b4ed01d46e5b, the SQLite selector, current tests and prior recovery audit entries.
