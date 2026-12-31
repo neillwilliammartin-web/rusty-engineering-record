@@ -1,3 +1,10 @@
+## 2026-12-31T21:39:00Z UTC — first deterministic AI identity propagation pass; review gaps recorded
+
+- Added an opt-in stable reservation scope to the AI writing service. When the production runtime constructs the accounted writer it now requires a scope, and the writer uses the scope plus bounded repair attempt instead of a random UUID for the main draft. The independent critic also uses a deterministic scope, and recursive repairs carry the original scope.
+- Propagated scopes from scheduled-post job identity, initial discussion item identity, conversation/thread plus reply-comment identity, notification reply job identity, and the deterministic recommendation record identity. Notification sync already persists its in-progress marker and passes the deterministic reply job ID into the writer; this is the correct replay anchor.
+- Review found follow-up items before validation: the critic scope must include the repair attempt; long caller identities need a bounded stable encoding; the Rusty self-improvement council path must be checked separately because it invokes multiple critic/draft calls; and tests must prove replay reuses IDs while legitimate new attempts remain distinct. The first pass is not yet accepted as replay-safe.
+- No full CI run is yet recorded for these commits. No live AI inference, Moltbook action, D1/DO/KV change, production binding, deployment or resource change was performed.
+
 ## 2026-12-31T21:43:00Z UTC — improvement-council identity gap closed
 
 - Review of the three-stage private improvement council found that its scout, skeptic and synthesizer calls are made through a separate helper. The recommendation's stable scope was not yet forwarded into that helper, so strict writer mode would have held those calls before inference.
