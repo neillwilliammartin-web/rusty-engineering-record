@@ -3244,3 +3244,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - This isolates a repeat-selection/starvation pattern around `notice-post-6`, but the current failure projection does not yet show whether the selected item is an explicit durable retry, its saved comment cursor, or a home-priority item whose retry flag is being retained. Do not change retry ordering or mark any post complete based only on this trace.
 - Decision: expose a compact selected-post detail for each slot (`isPrioritizedRetry`, home-reported count, pending notification count, comment-page cursor and truncation flag). Use that to prove why `notice-post-6` is selected repeatedly and why it does not advance the scan cursor. Then design a fair, bounded retry rotation that preserves unfinished comment work and cannot skip it.
 - No production Worker/Workflow/D1/KV/DO, Cron, AI service, public Moltbook action, binding, budget, secret or deployment was touched.
+
+
+## 2026-12-31T19:58:27Z UTC — selected notification retry details added (post-change; validation pending)
+
+- Commits `01443462f56e1071ec1dd82af5d29ccfa053e8d1`, `cbafeb968859b35c528ae79824225b218ee3ce2a`, and `af9dc12f59f25d8fd15d0dccf86e9e941ffeb988` add a compact diagnostic for each selected post: retry classification, home-reported count, saved notification count, saved comment-page cursor and truncation flag. The 48-slot failure payload includes those details for each natural slot.
+- This is diagnostic-only. It does not alter the retry selector, cursor advancement, page completion, daily caps, public write pacing, editorial gates, rendered verification or retry/no-resend behaviour.
+- Validation is pending on the exact new candidate head. No production or live Rusty resources/actions were touched.
