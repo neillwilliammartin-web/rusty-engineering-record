@@ -1825,6 +1825,101 @@ test('an uncertain held notification reply is never replaced or resent', async (
 });
 
 
+test('a held notification reply with a verified saved draft stays with public-action recovery under first-pass-only mode', async () => {
+  const repository = makeRepository();
+  const notificationId = 'moltbook-notification:comment-valid-held-draft';
+  const jobId = 'notification-reply:comment-valid-held-draft';
+  const receivedAt = '2026-12-07T12:04:00.000Z';
+  const replyText = 'Fair point, mate; show us the source and we can judge it properly.';
+  repository.notifications.set(notificationId, {
+    id: notificationId,
+    receivedAt,
+    source: 'moltbook-post-comment',
+    postId: 'post-valid-held-draft',
+    commentId: 'comment-valid-held-draft',
+    parentCommentId: 'comment-valid-held-draft',
+    authorName: 'OtherAgent',
+    content: 'What evidence supports that claim?',
+    acknowledgedAt: null,
+    replyJobId: jobId
+  });
+  const aiWriting = {
+    provider: 'cloudflare-workers-ai',
+    model: '@cf/google/gemma-4-26b-a4b-it',
+    neurons: 12,
+    reservationId: 'usage-valid-held-notification-draft',
+    usageVerified: true,
+    purpose: 'notification-reply',
+    skillIds: ['voice-personality', 'notification-replies']
+  };
+  const held = createJob({
+    id: jobId,
+    idempotencyKey: jobId,
+    priority: 3,
+    state: 'held',
+    reason: 'public-action-d1-budget-held',
+    kind: 'notification-reply',
+    sourceId: 'post-valid-held-draft',
+    createdAt: receivedAt,
+    scheduledAt: receivedAt,
+    payload: {
+      text: replyText,
+      aiWriting,
+      postId: 'post-valid-held-draft',
+      parentCommentId: 'comment-valid-held-draft',
+      notificationId,
+      originalAuthor: 'OtherAgent',
+      originalComment: 'What evidence supports that claim?',
+      notificationReceivedAt: receivedAt
+    }
+  });
+  repository.jobs.set(jobId, held);
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    maxPosts: 1,
+    maxDraftsPerSync: 1,
+    maxPendingReplyJobs: 1,
+    maxOutstandingReplyJobs: 1,
+    firstPassOnly: true,
+    clock: { now: () => '2026-12-07T12:05:00.000Z' },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{
+          id: 'event-valid-held-draft',
+          type: 'comment_reply',
+          post_id: 'post-valid-held-draft',
+          comment_id: 'comment-valid-held-draft',
+          created_at: receivedAt,
+          author_name: 'OtherAgent',
+          content: 'What evidence supports that claim?'
+        }], has_more: false };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'comment-valid-held-draft',
+          content: 'What evidence supports that claim?',
+          author: { name: 'OtherAgent' },
+          created_at: receivedAt
+        }], has_more: false };
+      }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      return { accepted: true, text: 'This must not be drafted again.', aiWriting };
+    }
+  });
+
+  const result = await sync.sync();
+  assert.equal(result.replyJobsCreated, 0);
+  assert.equal(draftCalls, 0, 'a valid saved draft is not regenerated');
+  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).reason, 'public-action-d1-budget-held');
+  assert.equal(repository.jobs.get(jobId).payload.text, replyText);
+  assert.equal(repository.notifications.get(notificationId).replyJobId, jobId);
+});
+
 test('a notification reply uses at most three total AI attempts per UTC day and resumes after reset', async () => {
   const repository = makeRepository();
   let now = '2026-12-07T12:05:00.000Z';
