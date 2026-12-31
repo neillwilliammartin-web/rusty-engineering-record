@@ -307,6 +307,25 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     throw new Error(`unexpected offline read route: ${target.pathname}`);
   };
 
+  // The fake platform uses the same exact source-post GET route as the live
+  // platform's authenticated read client. Count one fresh read for every
+  // ordinary comment; notification replies use their own comment-page reads.
+  platform.readSourcePost = async postId => {
+    const response = await fetchImpl(
+      'https://www.moltbook.com/api/v1/posts/' + encodeURIComponent(String(postId)),
+      { method: 'GET', headers: { Accept: 'application/json' } }
+    );
+    const payload = await response.json();
+    const post = payload?.data?.post;
+    const contentLength = typeof post?.content === 'string' ? post.content.trim().length : 0;
+    return {
+      available: response.ok && payload?.success === true &&
+        String(post?.id ?? '') === String(postId) && contentLength > 0,
+      postId: post?.id === undefined ? null : String(post.id),
+      contentLength
+    };
+  };
+
   const runtimeEnv = {
     DB: db,
     AI: ai,
