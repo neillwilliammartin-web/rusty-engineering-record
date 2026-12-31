@@ -3338,3 +3338,11 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - The last observed scheduled snapshot (run 52893835141, retrieved 03:26:44Z) is stale and explicitly unverified/estimated. No newer natural poller run was present at 03:59:57Z. Next scheduled poll slot from the configured cron is 04:10Z. Do not manually dispatch.
 - Both production migrations 0012 and 0013 remain applied and verified. Do not rerun either.
 - PR #1611 remains draft/open/unmerged/undeployed. Fresh explicit approval is still required for Worker deployment. No production or public Moltbook action occurred.
+
+
+## 2026-12-31T04:50Z UTC — five exact readback-recovery failures registered for controlled release
+
+- PR #1649 merged the confirmed fix as `b84acca5e54403cfa4328eaba6f87824f24fee52`: the primary comment-readback and outer readPublic catches preserve the exact pre-network budget exhaustion `notSent=true` signal, so the heartbeat engine does not charge a request that never reached the network. Eight-request lane and 49 total unchanged.
+- Release run 52903604236 still failed before upload/staging because the five pre-fix errors remain in Cloudflare's retained inventory. Exact diagnostics confirmed IDs: `rusty-online-20261231041500000`, `rusty-online-20261231014500000`, `rusty-online-20261230214500000`, `rusty-online-20261230184500000`, `rusty-online-20261230164500000`.
+- Current branch adds those five exact pre-fix instances to the identity-specific historical allowlist and tests that each still counts as 49 Workflow steps. This is not a broad error-message exception; any changed/new error remains a hard stop.
+- Exact-head CI and controlled release must rerun after merge. No direct Cloudflare call, D1 operation, manual Workflow dispatch, synthetic heartbeat, public Moltbook action or production mutation occurred in this patch.

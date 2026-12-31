@@ -2228,3 +2228,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 **Validation:** Added exact boundary tests (35 minutes accepted; 35 minutes + 1 ms rejected) and a 40-minute estimate-horizon assertion. Do not treat this change as validated until exact-head CI completes successfully.
 
 **Production:** No live Cloudflare request, D1 query/migration, Worker deployment, Workflow dispatch, heartbeat or public Moltbook action was performed. Current usage snapshot remains stale; wait for the next natural poller run.
+
+
+## 2026-12-31T04:50Z UTC — register five exact pre-fix readback-recovery failures
+
+- Controlled release run 52903604236 re-read the same five exact Workflow failures on pre-fix version `48986623-1e17-47c2-87a5-c4cc902e58e3`; PR #1649's not-sent propagation fix is merged as `b84acca5e54403cfa4328eaba6f87824f24fee52` and exact-source CI/first-pass checks passed.
+- Added five identity-specific historical allowlist records tied to PR #1649, with exact Cloudflare ID/version/schedule/profile/start/end/error/step-count. This does not mark them successful or erase them. Each remains charged at 49 Workflow steps; new or mismatched failures remain fail-closed.
+- Added dedicated regression coverage for exact identity, error mismatch, missing ID and full 49-step accounting. Eight-request recovery lane and 49-request total unchanged.
+- Pre-change audit: `docs/evidence/2026-12-31-exact-historical-readback-errors-prechange.md`; post-change audit: `docs/evidence/2026-12-31-exact-historical-readback-errors-postchange.md`.

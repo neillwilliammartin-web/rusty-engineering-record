@@ -412,6 +412,75 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     resolution: 'PR #1559 marks a protected readback rejected with notSent: true as not performed, so the Workflow envelope does not charge a request that never reached the network. The recovery lane remains capped at eight; this exact historical instance is still charged at the full 49-step reserve ceiling.'
   }),
 
+  // Five exact 30–31 Dec readback-recovery failures on pre-fix Workflow v48986623.
+  // PR #1649 preserves the notSent budget signal through both platform readback catches;
+  // the eight-request lane and 49-request total remain unchanged.
+  Object.freeze({
+    id: 'rusty-online-20261230164500000',
+    versionId: '48986623-1e17-47c2-87a5-c4cc902e58e3',
+    scheduledAt: '2026-12-30T16:45:00.000Z',
+    workProfile: 'b',
+    startedAt: '2026-12-30T16:45:48.638Z',
+    endedAt: '2026-12-30T16:47:29.360Z',
+    errorName: 'RangeError',
+    errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
+    stepCount: 33,
+    resolvedByCommit: 'b84acca5e54403cfa4328eaba6f87824f24fee52',
+    resolution: 'PR #1649 preserves the exact pre-network WORKER_SUBREQUEST_BUDGET_EXHAUSTED and notSent=true signal through the nested comment-readback and outer readPublic catches. The heartbeat engine therefore marks the blocked readback as not performed and does not charge a request that never reached the network. This exact instance remains a failed historical run on pre-fix Workflow v48986623; the eight-request recovery lane and 49-request total are unchanged.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261230184500000',
+    versionId: '48986623-1e17-47c2-87a5-c4cc902e58e3',
+    scheduledAt: '2026-12-30T18:45:00.000Z',
+    workProfile: 'b',
+    startedAt: '2026-12-30T18:45:49.925Z',
+    endedAt: '2026-12-30T18:46:37.714Z',
+    errorName: 'RangeError',
+    errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
+    stepCount: 20,
+    resolvedByCommit: 'b84acca5e54403cfa4328eaba6f87824f24fee52',
+    resolution: 'PR #1649 preserves the exact pre-network WORKER_SUBREQUEST_BUDGET_EXHAUSTED and notSent=true signal through the nested comment-readback and outer readPublic catches. The heartbeat engine therefore marks the blocked readback as not performed and does not charge a request that never reached the network. This exact instance remains a failed historical run on pre-fix Workflow v48986623; the eight-request recovery lane and 49-request total are unchanged.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261230214500000',
+    versionId: '48986623-1e17-47c2-87a5-c4cc902e58e3',
+    scheduledAt: '2026-12-30T21:45:00.000Z',
+    workProfile: 'b',
+    startedAt: '2026-12-30T21:45:49.363Z',
+    endedAt: '2026-12-30T21:47:53.998Z',
+    errorName: 'RangeError',
+    errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
+    stepCount: 34,
+    resolvedByCommit: 'b84acca5e54403cfa4328eaba6f87824f24fee52',
+    resolution: 'PR #1649 preserves the exact pre-network WORKER_SUBREQUEST_BUDGET_EXHAUSTED and notSent=true signal through the nested comment-readback and outer readPublic catches. The heartbeat engine therefore marks the blocked readback as not performed and does not charge a request that never reached the network. This exact instance remains a failed historical run on pre-fix Workflow v48986623; the eight-request recovery lane and 49-request total are unchanged.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261231014500000',
+    versionId: '48986623-1e17-47c2-87a5-c4cc902e58e3',
+    scheduledAt: '2026-12-31T01:45:00.000Z',
+    workProfile: 'b',
+    startedAt: '2026-12-31T01:45:48.389Z',
+    endedAt: '2026-12-31T01:47:51.287Z',
+    errorName: 'RangeError',
+    errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
+    stepCount: 35,
+    resolvedByCommit: 'b84acca5e54403cfa4328eaba6f87824f24fee52',
+    resolution: 'PR #1649 preserves the exact pre-network WORKER_SUBREQUEST_BUDGET_EXHAUSTED and notSent=true signal through the nested comment-readback and outer readPublic catches. The heartbeat engine therefore marks the blocked readback as not performed and does not charge a request that never reached the network. This exact instance remains a failed historical run on pre-fix Workflow v48986623; the eight-request recovery lane and 49-request total are unchanged.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261231041500000',
+    versionId: '48986623-1e17-47c2-87a5-c4cc902e58e3',
+    scheduledAt: '2026-12-31T04:15:00.000Z',
+    workProfile: 'a',
+    startedAt: '2026-12-31T04:15:48.333Z',
+    endedAt: '2026-12-31T04:17:20.588Z',
+    errorName: 'RangeError',
+    errorMessage: 'Workflow request-budget lane is exhausted: readback-recovery',
+    stepCount: 37,
+    resolvedByCommit: 'b84acca5e54403cfa4328eaba6f87824f24fee52',
+    resolution: 'PR #1649 preserves the exact pre-network WORKER_SUBREQUEST_BUDGET_EXHAUSTED and notSent=true signal through the nested comment-readback and outer readPublic catches. The heartbeat engine therefore marks the blocked readback as not performed and does not charge a request that never reached the network. This exact instance remains a failed historical run on pre-fix Workflow v48986623; the eight-request recovery lane and 49-request total are unchanged.'
+  }),
+
   // Exact 29 Dec 2026 D1 daily-read-limit incidents below were independently read back from Cloudflare.
   // This evidence file is a guarded-release trigger input; its edits still require all release gates.
   // Keep each record identity-specific; never replace this evidence with a broad error-message exception.
