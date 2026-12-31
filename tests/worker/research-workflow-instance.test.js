@@ -2279,8 +2279,8 @@ test('funded status-report pool writes one durable D1 report and does not repeat
     version: 1,
     dayUtc: reportDay,
     status: 'active',
-    reservedRowsRead: 1_200,
-    reservedRowsWritten: 528,
+    reservedRowsRead: 10_800,
+    reservedRowsWritten: 1_104,
     claims: [],
     createdAt: '2026-12-31T00:00:00.000Z',
     expiresAt: '2027-01-01T00:00:00.000Z'
@@ -2373,8 +2373,8 @@ test('funded status-report pool writes one durable D1 report and does not repeat
         dayUtc: reportDay,
         heartbeatId: reportHeartbeatId,
         slotIndex: 24,
-        reservedRowsRead: 25,
-        reservedRowsWritten: 11,
+        reservedRowsRead: 225,
+        reservedRowsWritten: 23,
         expiresAt: '2027-01-01T00:00:00.000Z'
       }
     }
