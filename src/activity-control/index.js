@@ -26,6 +26,18 @@ export class RustyActivityControl {
     return this.machine.listStartedActions(input);
   }
 
+  getNotificationDraftPacing() {
+    return this.machine.getNotificationDraftPacing();
+  }
+
+  setNotificationDraftPacing(value) {
+    return this.machine.setNotificationDraftPacing(value);
+  }
+
+  releaseNotificationDraftPacing(value) {
+    return this.machine.releaseNotificationDraftPacing(value);
+  }
+
   getNotificationPageCursor() {
     return this.machine.getNotificationPageCursor();
   }
