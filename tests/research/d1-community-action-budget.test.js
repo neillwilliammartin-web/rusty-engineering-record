@@ -9,9 +9,11 @@ import { createD1QueryCatalogue, createD1UsageMeter, createMeteredD1Database } f
 test('community reservation window catalogue rejects invalid bindings before provider prepare', () => {
   const queryCatalogue = createD1QueryCatalogue(createD1CommunityActionBudgetQueryCatalogueEntries());
   let providerPrepareCalls = 0;
+  const preparedSql = [];
   const db = {
     prepare(sql) {
       providerPrepareCalls += 1;
+      preparedSql.push(sql);
       return { bind() { return this; }, async all() { return { results: [] }; } };
     }
   };
@@ -69,6 +71,8 @@ test('community reservation window catalogue rejects invalid bindings before pro
   metered.prepareAdmitted('community-reconciliation-read', JSON.stringify(['key-1']));
   metered.prepareAdmitted('community-reservation-by-key-read', 'key-1');
   assert.equal(providerPrepareCalls, 4, 'valid bindings should prepare exact catalogue statements');
+  assert.ok(preparedSql[2].endsWith('LIMIT 2000'),
+    'community reconciliation reads must state their 2000-key input cap');
 });
 
 
