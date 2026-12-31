@@ -582,6 +582,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
         postQueueStatus: slot.postQueueStatus,
         postQueuePostsProcessed: slot.postQueuePostsProcessed,
         postQueueSelectedPostIds: slot.postQueueSelectedPostIds,
+        postQueueSelectedPostDetails: slot.postQueueSelectedPostDetails,
         postQueueCurrentPagePendingPostIds: slot.postQueueCurrentPagePendingPostIds,
         postQueueCurrentPageRemainingCount: slot.postQueueCurrentPageRemainingCount,
         postQueuePagePostIds: slot.postQueuePagePostIds,
