@@ -1,3 +1,12 @@
+## 2026-12-31T22:47:44.442Z UTC — align offline due-job recovery with D1 saved-intent semantics
+
+- **Finding:** the current SQLite `listDueJobs` excluded every job with a saved action intent. The D1 selector deliberately includes queued/deferred jobs with intents in the recovery lane, and also admits running public jobs interrupted after intent persistence but before a submission marker. The heartbeat engine must see these jobs to perform GET-only reconciliation; excluding them strands recoverable work. Returning them must never authorise a new POST.
+- **Decision:** change the SQLite selector to classify saved-intent jobs as recovery, not fresh work. Include queued/deferred jobs with intents and running public jobs with an intent only when no submission record exists. Keep ordering fresh-before-recovery at equal priority and preserve the existing due/freshness checks. Do not yet include prepared/started submission states or held recovery without exact D1 proof; those require the missing submission lifecycle adapter.
+- **Validation:** add regression cases for queued and deferred saved-intent recovery, interrupted running intent/no-submission recovery, and no fresh-lane classification. Exact-head CI required.
+- **Safety:** offline SQLite only; no provider call, public POST, AI inference, production binding or deployment.
+
+---
+
 ## 2026-12-31T22:47:01.587Z UTC — SQLite notification pacing now matches the exact D1 error text
 
 - Restored `nextDraftAt must follow lastDraftAt` in the SQLite state machine after re-reading D1's implementation.
