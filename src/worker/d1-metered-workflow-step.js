@@ -50,7 +50,7 @@ function validPreExecutionHold(value) {
   return value !== null && typeof value === 'object' &&
     !Array.isArray(value) && value.kind === PRE_EXECUTION_HOLD_KIND &&
     value.version === 1 && PRE_EXECUTION_HOLD_REASONS.has(value.hold?.reason) &&
-    value.hold?.version === 1 && value.hold.reason === value.hold.reason &&
+    value.hold?.version === 1 &&
     typeof value.hold.stepName === 'string' &&
     typeof value.hold.stepClass === 'string';
 }
