@@ -115,6 +115,9 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   const notificationCursorCommitTrace = [];
   const notificationInboxCommitTrace = [];
   let postDraft = 0;
+  let postRepair = 0;
+  let postCritique = 0;
+  let postAiCallIndex = 0;
   let notificationDraft = 0;
 
   const notificationSourceComments = [
@@ -206,8 +209,11 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
           usage: { neurons: 12 }
         };
       }
-      postDraft += 1;
-      return { response: makePremiseAlignedPost(input, postDraft), usage: { neurons: 12 } };
+      postAiCallIndex += 1;
+      if (model === '@cf/zai-org/glm-4.7-flash') postCritique += 1;
+      else if (prompt.includes('Repair attempt 1 of 1')) postRepair += 1;
+      else postDraft += 1;
+      return { response: makePremiseAlignedPost(input, postAiCallIndex), usage: { neurons: 12 } };
     }
   };
 
@@ -692,15 +698,14 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
         publicWrites: slot.writes.length,
         continuation: slot.continuation
       }))));
-  assert.equal(postDraft, 5,
-    'expected five scheduled-post draft calls; all AI calls were: ' +
-      JSON.stringify(aiCalls.map(call => ({
-        at: call.at,
-        model: call.model,
-        inputPreview: JSON.stringify(call.input).slice(0, 260)
-      }))));
+  assert.equal(postDraft, 5, 'the five scheduled posts each receive one initial draft');
+  assert.ok(postRepair <= 5, 'each scheduled post may receive at most one bounded repair');
+  assert.ok(postCritique <= 5, 'each scheduled post may receive at most one independent critic call');
   assert.equal(notificationDraft, 15);
-  assert.equal(aiCalls.length, 20);
+  assert.equal(aiCalls.length, notificationDraft + postDraft + postRepair + postCritique,
+    'all AI calls must be classified as notification drafts, post drafts, repairs or critics');
+  assert.ok(aiCalls.length <= 30,
+    'the offline workload must stay within 15 notification drafts plus five posts, repairs and critics');
   assert.equal(fetchPaths.includes('/api/v1/notifications'), true);
   assert.equal(fetchPaths.filter(path => path.startsWith('/api/v1/posts/community-post-') && /^[1-9][0-9]*$/u.test(path.slice('/api/v1/posts/community-post-'.length))).length, 35,
     'each ordinary comment must receive its exact source-post GET before publication');
