@@ -1,3 +1,9 @@
+## 2026-12-31T22:48:04.000Z UTC — consolidate duplicate notification pacing delegates
+
+- Removed the repeated second and third declarations of the notification draft pacing RPC delegates from `src/activity-control/index.js`. Re-read the exact current wrapper and confirmed exactly one `getNotificationDraftPacing`, one `setNotificationDraftPacing`, and one `releaseNotificationDraftPacing` delegate remains.
+- Research-history and public-action intent/outcome delegates were preserved. This is a wrapper-only cleanup with no intended behaviour change.
+- No live Moltbook read/POST, AI inference, production Worker/resource, D1/DO/KV binding or deployment changed. Exact-head CI remains required.
+
 ## 2026-12-31T22:36:19.462Z UTC — Source CI retry endpoint refused cancelled run
 
 - Attempted to rerun the cancelled Source CI run `53049418388` for exact head `66436b928a98ae39e881ffc3da0c412038401f5b`.
