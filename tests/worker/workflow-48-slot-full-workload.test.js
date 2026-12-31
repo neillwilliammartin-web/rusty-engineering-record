@@ -25,9 +25,9 @@ function durableStepStore(clock) {
     },
     async sleep(name, duration) {
       calls.push({ kind: 'sleep', name, duration });
-      const match = String(duration).match(/^(\\d+) seconds$/u);
-      if (!match) throw new TypeError('offline Workflow sleep duration must be whole seconds');
-      clock.advanceBy(Number(match[1]) * 1_000);
+      const seconds = Number.parseInt(String(duration), 10);
+      if (!Number.isSafeInteger(seconds) || seconds < 1) throw new TypeError('offline Workflow sleep duration must be positive whole seconds');
+      clock.advanceBy(seconds * 1_000);
     }
   };
 }
