@@ -16,3 +16,18 @@
 ## Safety boundary
 
 No public submission or retry changes. No live Cloudflare/D1 access, migration, Worker deployment, Workflow dispatch, synthetic heartbeat, challenge replay or public Moltbook action. This is an offline source/test correction only.
+
+## Failure found and correction
+
+**Recorded:** 2026-12-31T01:29:54Z UTC (CI failure evidence)
+
+- The first implementation narrowed the accepted readback source to the rendered-page suffix, but the full offline suite exposed a stale-recovery fixture that still supplied API-only evidence. That fixture correctly became ineligible for acknowledgement.
+- The helper is now stricter: besides the rendered-page source suffix, it requires `renderedBadgeEvidence.source === 'public-post-page-html'`, `found === true`, and `commentId` exactly equal to the recovered remote reply ID. It deliberately does not require `verified === true`.
+- The stale-recovery fixture now persists this exact rendered-page proof with `verified: false`, reflecting a visible comment whose green challenge badge is not confirmed.
+- The change preserves GET-only recovery and zero repeat submissions. API-only evidence and a mismatched rendered comment ID remain held.
+
+**Fix commits:** `a080f03660ce06c5b370542df3a87bb7f74ac280` (guard); `18478ba953b683694ffb8a18e0cf1a024b18bc36` (recovery fixture).
+
+**Validation:** the first exact-head run `b430131e06db3c59f5c233aa9305523a8a8e688a` failed 1 of 2,811 tests. The failing case was `tests/persistence/d1-heartbeat-runtime.test.js:2960`, because the fixture had no rendered-page evidence. New exact-head checks are required for the corrected commit.
+
+**Safety:** no production D1/Cloudflare access, deployment, Workflow dispatch, heartbeat replay, challenge replay or public Moltbook action.
