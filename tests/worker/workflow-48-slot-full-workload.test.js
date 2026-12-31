@@ -110,6 +110,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   const writeEvents = [];
   const fetchPaths = [];
   const notificationReadTimes = [];
+  const notificationPageTrace = [];
   let postDraft = 0;
   let notificationDraft = 0;
   let notificationFeedDrained = false;
@@ -203,24 +204,33 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
       // A page is exposed only at its assigned natural slot and advances only
       // after the synchroniser has fully processed it.
       const cursor = target.searchParams.get('cursor');
+      const trace = { at: clock.now(), cursor };
+      notificationPageTrace.push(trace);
       if (cursor === null && notificationFeedDrained) {
+        trace.result = 'feed-drained';
         return new Response(JSON.stringify({
           success: true,
           data: { notifications: [], next_cursor: null, has_more: false }
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
       const pageIndex = cursor === null ? 0 : Number(cursor.replace(/^page-/u, ''));
+      trace.pageIndex = pageIndex;
+      const slotNumber = Math.floor(
+        (Date.parse(clock.now()) - Date.parse(`${DAY}T00:15:00.000Z`)) / (30 * 60_000)
+      ) + 1;
+      trace.slotNumber = slotNumber;
       if (!Number.isSafeInteger(pageIndex) || pageIndex < 0 || pageIndex >= notifications.length) {
+        trace.result = 'invalid-page-index';
         return new Response(JSON.stringify({
           success: true,
           data: { notifications: [], next_cursor: null, has_more: false }
         }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
       const item = notifications[pageIndex];
-      const slotNumber = Math.floor(
-        (Date.parse(clock.now()) - Date.parse(`${DAY}T00:15:00.000Z`)) / (30 * 60_000)
-      ) + 1;
+      trace.notificationId = item.id;
+      trace.availableSlot = item.availableSlot;
       if (item.availableSlot > slotNumber) {
+        trace.result = 'not-yet-available';
         return new Response(JSON.stringify({
           success: true,
           data: { notifications: [], next_cursor: cursor, has_more: cursor !== null }
@@ -228,6 +238,9 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
       }
       item.receivedAt ??= clock.now();
       const nextCursor = pageIndex + 1 < notifications.length ? `page-${pageIndex + 1}` : null;
+      trace.result = 'page-returned';
+      trace.nextCursor = nextCursor;
+      trace.hasMore = nextCursor !== null;
       if (nextCursor === null) notificationFeedDrained = true;
       return new Response(JSON.stringify({
         success: true,
@@ -426,6 +439,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
         receivedAt: item.receivedAt ?? null
       })),
       notificationReadTimes,
+      notificationPageTrace,
       notifications: notificationsSaved.map(item => ({
         id: item?.id,
         source: item?.source,
