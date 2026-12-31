@@ -1,3 +1,13 @@
+## 2026-12-31T23:22:00Z UTC — correct thread readback selector to D1 held-state semantics
+
+- Re-read the D1 fresh/recovery due-job SQL and SQLite selector at exact head 46557c94a70f5f90a3a6c766309faaf1a77254e6.
+- Corrected the earlier incorrect completed-job interpretation: the D1 exception is HELD-only, with reason stale-action-public-outcome-could-not-be-confirmed. Completed thread-participation history is not eligible.
+- SQLite candidate selection now uses only queued/deferred/running/held jobs. The special thread recovery requires held state, exact hold reason, matching job/intent ID, idempotency key and kind, matching in-flight submission record, and matching uncertain accepted/timeout/unknown-before-recovery outcome. It is recovery-only and bypasses the ordinary 24-hour freshness window only for this verified held case.
+- Corrected the regression fixture to use the D1 held state/reason. Added explicit negative cases for completed state and wrong hold reason, retaining missing/mismatched evidence, resolved outcomes and wrong intent kind cases. Deliberately malformed action-ID evidence is inserted directly only in the negative test because the validated writer correctly rejects it.
+- Earlier exact-head CI exposed two test failures; the older duplicate weak fixture had already been removed by an audit cleanup. The corrected tests are now queued for fresh exact-head CI. No production D1, AI inference, public Moltbook action, live Worker, resource creation or deployment occurred.
+
+---
+
 ## 2026-12-31T23:18:00Z UTC — correct D1 recovery state parity after CI failure
 
 - Re-read the D1 due-job SQL and held-job recovery SQL at exact head bfe3fbed600eb05ff6cf11571e50e7740c19e911, plus the SQLite selector and failing test fixtures.
