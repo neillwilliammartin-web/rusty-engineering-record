@@ -1,3 +1,12 @@
+## 2026-12-31T23:18:00Z UTC — correct D1 recovery state parity after CI failure
+
+- Re-read the D1 due-job SQL and held-job recovery SQL at exact head bfe3fbed600eb05ff6cf11571e50e7740c19e911, plus the SQLite selector and failing test fixtures.
+- Correction to the earlier interpretation: D1 does NOT admit completed thread-participation jobs for this exception. It admits a HELD job only when reason is stale-action-public-outcome-could-not-be-confirmed, with matching intent, submission and uncertain accepted/timeout/unknown outcome. The earlier summary conflated completed history with this held recovery case.
+- The SQLite selector's new completed-thread exception therefore does not match D1 and must be replaced with the exact held-state/reason gate. Tests must seed held jobs with that reason. The negative mismatched-outcome fixtures also need to inject corrupted evidence directly after a valid write because the public outcome writer correctly rejects malformed action IDs.
+- CI exposed this mismatch; no production behavior changed. Decision: correct the selector and fixtures to D1's held-only readback rule, then rerun exact-head CI. No live D1, AI inference, public action, production resource, Worker call, or deployment.
+
+---
+
 ## 2026-12-31T23:19:00Z UTC — malformed outcome fixture now bypasses only the validated writer
 
 - Updated the negative test to insert one deliberately mismatched actionId outcome directly into the offline SQLite fixture. All valid outcomes and other negative cases still use the public state-machine writer.
