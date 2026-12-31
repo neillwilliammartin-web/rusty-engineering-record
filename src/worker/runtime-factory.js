@@ -311,7 +311,7 @@ function createLimits() {
     aiCommunityCommentRepairs: { dailyLimit: null, parent: 'aiCommunityWriting' },
     aiConversationReturns: { dailyLimit: null, parent: 'aiCommunityWriting' },
     aiInitialDiscussionComments: { dailyLimit: null, parent: 'aiCommunityWriting' },
-    // Notification replies keep their own protected reservation.
+    // Notification replies and repairs keep separate protected reservations.
     aiNotificationReplies: { dailyLimit: AI_DAILY_BUDGET.aiNotificationReplies, parent: 'aiNeurons' },
     aiNotificationReplyRepairs: { dailyLimit: AI_DAILY_BUDGET.aiNotificationReplyRepairs, parent: 'aiNeurons' },
     aiVerificationChecks: { dailyLimit: AI_DAILY_BUDGET.aiVerificationChecks, parent: 'aiNeurons' },
