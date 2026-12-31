@@ -1,3 +1,12 @@
+## 2026-12-31T23:47:41Z UTC — pre-fix audit: preserve earlier visibility evidence
+
+- Re-read the current post-claim release predicate and its regression matrix at exact PR head 85e0ba911133b8facb22dc3d8c6ccb6081dd002e (source 0c537bea7ce21b8da4318b537bc822a061dab792, tests 7b2df868ac9c32c8ba5b61d7ed33a2111c1b0eb7).
+- Found one further safety condition: a quarantined action may have an earlier readback that showed it visible but lacked the green badge. A later GET showing it absent must not free the daily slot, even if a stored transport field says `not-sent`; prior visible evidence means the content was observed publicly and the slot remains consumed.
+- Decision: permit later release only if the persisted first result did not report visibility (`previousProof.visible !== true`), the original transport is still exactly not-sent/rejected, and the new exact authoritative not-visible proof passes all identity/time/status checks. Add a regression where earlier visible evidence prevents release. Accepted/timeout/unknown and all other holds remain unchanged.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, DO namespace/binding, production resource or deployment.
+
+---
+
 ## 2027-01-01T01:02:00Z UTC — align pending seed test with early status validation
 
 - Re-read the current seed validator and exact pending-reservation test after the competing test-only edit at PR head b955529362498a3d31433eb725eaa6e727249b0c.
