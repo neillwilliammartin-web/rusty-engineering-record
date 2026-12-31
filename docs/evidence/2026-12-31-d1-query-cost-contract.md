@@ -107,7 +107,7 @@ The table lists all 128 fixed query IDs and the single generated-family pattern 
 | `heartbeat-runtime-record-replace` | 1 | 11 | runtime-row-plus-primary-shared-unique-and-job-index-writes |
 | `heartbeat-runtime-records-by-type-list` | 2,000 | 0 | indexed-2000-row-window |
 | `heartbeat-shared-comment-reply-budget-snapshot-read` | 6,000 | 0 | daily-reservation-and-community-ledger-caps |
-| `heartbeat-stale-action-intent-owners-read` | 30,000 | 0 | bounded-owner-sources, indexed-2000-terminal-job-updated-window, latest-attempt lookups and 2001-action sentinel |
+| `heartbeat-stale-action-intent-owners-read` | 30,000 | 0 | bounded-owner-sources, indexed-2001-terminal-job-updated-window overflow sentinel, latest-attempt lookups and 2001-action sentinel |
 | `heartbeat-stale-community-reservation-candidates-read` | 4,002 | 0 | 2001-community-window-plus-owner-job-lookups |
 | `heartbeat-stale-running-jobs-read` | 2,001 | 0 | indexed-stale-job-window-overflow-sentinel |
 | `heartbeat-stale-usage-reservation-candidates-read` | 4,002 | 0 | 2001-reservation-window-plus-owner-job-lookups |
