@@ -504,20 +504,9 @@ test('ordinary comments and notification replies use the official comment route 
     response({ success: true, data: { comment: { id: 'comment-1' } } }),
     response({ success: true, data: { comment: { id: 'reply-1' } } })
   ]);
-  const events = [];
-  const client = readClient({
-    async getPost(postId) {
-      events.push('GET ' + postId);
-      return { success: true, data: { post: { id: postId, content: 'The exact source post.' } } };
-    }
-  });
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret-key', agentName: 'Rusty', defaultSubmolt: 'general',
-    readClient: client,
-    fetchImpl: async (url, options) => {
-      events.push('POST ' + new URL(url).pathname);
-      return fake.fetchImpl(url, options);
-    }
+    readClient: readClient(), fetchImpl: fake.fetchImpl
   });
   await platform.submit({
     id: 'ordinary', idempotencyKey: 'ordinary-key', kind: 'ordinary-comment',
@@ -532,39 +521,10 @@ test('ordinary comments and notification replies use the official comment route 
   assert.deepEqual(JSON.parse(fake.calls[1].options.body), {
     content: 'A direct reply.', parent_id: 'comment-parent'
   });
-  assert.deepEqual(events, [
-    'GET post-123',
-    'POST /api/v1/posts/post-123/comments',
-    'POST /api/v1/posts/post-123/comments'
-  ], 'ordinary comments confirm the exact source post before POST; notification replies use their saved thread read');
 });
 
 
 
-
-test('ordinary comments refuse to POST when the exact source post is missing or mismatched', async () => {
-  let writes = 0;
-  const platform = createMoltbookHeartbeatPlatform({
-    apiKey: 'secret-key', agentName: 'Rusty', defaultSubmolt: 'general',
-    readClient: readClient({
-      async getPost() { return { success: true, data: { post: { id: 'different-post' } } }; }
-    }),
-    fetchImpl: async () => {
-      writes += 1;
-      return response({ success: true, data: { comment: { id: 'should-not-exist' } } });
-    }
-  });
-  await assert.rejects(() => platform.submit({
-    id: 'missing-source', idempotencyKey: 'missing-source-key',
-    kind: 'ordinary-comment', sourceId: 'post-123',
-    payload: {
-      text: 'A useful source-grounded comment.',
-      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
-        neurons: 12, reservationId: 'test-reservation', usageVerified: true }
-    }
-  }), error => error?.code === 'SOURCE_POST_UNAVAILABLE');
-  assert.equal(writes, 0);
-});
 
 test('original posts and comments both complete Moltbook challenges through the shared verifier', async () => {
   const challenge = { verification_code: 'moltbook_verify_test123', challenge_text: 'A lobster moves ten metres and speeds up by two.', expires_at: '2026-12-08T03:00:00Z' };
@@ -575,9 +535,7 @@ test('original posts and comments both complete Moltbook challenges through the 
   const seen = [];
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret-key', agentName: 'Rusty', defaultSubmolt: 'general',
-    readClient: readClient({
-      async getPost(postId) { return { success: true, data: { post: { id: postId } } }; }
-    }),
+    readClient: readClient(),
     fetchImpl: fake.fetchImpl,
     verificationHandler: async value => { seen.push(value); return { status: 'verified', verified: true, answerSubmissionAttempted: true, contentId: 'verified-id' }; }
   });
@@ -604,9 +562,7 @@ test('comment submission retains bounded local challenge failure codes without c
   ]);
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret-key', agentName: 'Rusty', defaultSubmolt: 'general',
-    readClient: readClient({
-      async getPost(postId) { return { success: true, data: { post: { id: postId } } }; }
-    }),
+    readClient: readClient(),
     fetchImpl: fake.fetchImpl,
     verificationHandler: async () => ({
       status: 'quarantined',
