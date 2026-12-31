@@ -649,7 +649,7 @@ export function createRustyWorkerRuntime(env, {
 
   const accountedChallengeAi = env.AI ? createAccountedAiRunner({
     ai: env.AI, repository: runtime.repository, clock, purpose: 'verification',
-    model: AI_MODEL_ASSIGNMENTS.verificationSolver,
+    model: AI_MODEL_ASSIGNMENTS.verificationSolver, requireStableReservationIds: true,
     maxInputChars: 2_200, maxOutputTokens: 512
   }) : null;
   const challengeSolver = createWorkersAiChallengeSolver(accountedChallengeAi, {
