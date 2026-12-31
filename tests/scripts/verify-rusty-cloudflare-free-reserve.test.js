@@ -1790,6 +1790,62 @@ test('reconciles only the exact 07:45 Profile B readback-only permission-guard f
   }, expected, '2026-12-28T10:00:00.000Z'), /exact approved historical incident/u);
 });
 
+test('reconciles the three exact D1 initialization-classification failures with distinct outer and step causes', () => {
+  const expectedIds = [
+    'rusty-online-20261231054500000',
+    'rusty-online-20261231064500000',
+    'rusty-online-20261231081500000'
+  ];
+  for (const id of expectedIds) {
+    const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item => item.id === id);
+    assert.ok(expected, 'each exact initialization failure requires its own allowlist entry');
+    assert.equal(expected.versionId, 'da65d955-0d89-409b-89d5-fac30d2faa50');
+    assert.equal(expected.stepCount, 4);
+    assert.equal(expected.failedStepName, 'rusty-research:' + id + ':initialize-1');
+    assert.equal(expected.errorName, 'Error');
+    assert.equal(expected.failedStepErrorName, 'D1DailyGovernorError');
+    const instance = {
+      params: { heartbeatId: id, scheduledAt: expected.scheduledAt, workProfile: expected.workProfile },
+      trigger: { source: 'binding' },
+      versionId: expected.versionId,
+      start: expected.startedAt,
+      end: expected.endedAt,
+      status: 'errored',
+      success: false,
+      step_count: expected.stepCount,
+      error: { name: expected.errorName, message: expected.errorMessage },
+      steps: [{
+        name: expected.failedStepName,
+        success: false,
+        attempts: [{
+          success: false,
+          error: { name: expected.failedStepErrorName, message: expected.failedStepErrorMessage }
+        }]
+      }]
+    };
+    assert.equal(
+      verifyHistoricalWorkflowInstance(instance, expected, '2026-12-31T09:00:00.000Z'),
+      id
+    );
+    const mismatches = [
+      { ...instance, steps: [{ ...instance.steps[0], name: 'wrong-initialize-step' }] },
+      { ...instance, steps: [{ ...instance.steps[0], attempts: [{ success: false, error: {
+        name: 'Error', message: expected.failedStepErrorMessage
+      } }] }] },
+      { ...instance, steps: [{ ...instance.steps[0], attempts: [{ success: false, error: {
+        name: expected.failedStepErrorName, message: expected.failedStepErrorMessage + ' changed'
+      } }] }] },
+      { ...instance, error: { name: 'D1DailyGovernorError', message: expected.errorMessage } }
+    ];
+    for (const mismatch of mismatches) {
+      assert.throws(
+        () => verifyHistoricalWorkflowInstance(mismatch, expected, '2026-12-31T09:00:00.000Z'),
+        /exact approved historical incident/u
+      );
+    }
+  }
+});
+
 test('excludes only the exact verified 07:45 historical Workflow failure from CPU acceptance', () => {
   const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
     item.id === 'rusty-online-20261228074500000'
