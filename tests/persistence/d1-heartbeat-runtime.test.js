@@ -2968,17 +2968,10 @@ test('stale notification reply is acknowledged after GET-only recovery without a
       available: true,
       authoritative: true,
       visible: true,
-      verified: true,
-      verificationStatus: 'verified',
+      verified: false,
+      verificationStatus: 'pending',
       threadListed: true,
-      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
-      renderedVerificationStatus: 'verified',
-      renderedBadgeEvidence: {
-        source: 'public-post-page-html',
-        commentId: remoteId,
-        found: true,
-        verified: true
-      },
+      readbackSource: 'anonymous-public-thread-comments',
       remoteId
     };
   };
