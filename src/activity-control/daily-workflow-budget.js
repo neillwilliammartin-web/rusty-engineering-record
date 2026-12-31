@@ -1,9 +1,9 @@
 const HEARTBEATS_PER_DAY = 48;
-const SHARDS_PER_DAY = 2;
+const SHARDS_PER_DAY = 3;
 const HEARTBEATS_PER_SHARD = HEARTBEATS_PER_DAY / SHARDS_PER_DAY;
-const MAX_STEPS_PER_HEARTBEAT = 40;
-const WAIT_STEPS_PER_SHARD = 24;
-const SHARD_OVERHEAD_STEPS = 3;
+const MAX_STEPS_PER_HEARTBEAT = 44;
+const WAIT_STEPS_PER_SHARD = 16;
+const SHARD_OVERHEAD_STEPS = 4;
 const FREE_DAILY_STEPS = 3_000;
 const DAILY_WORKING_STEPS = 2_250;
 const FREE_INSTANCE_STEPS = 1_024;
@@ -50,7 +50,7 @@ export function calculateDailyWorkflowStepEnvelope({
       .reduce((total, count) => total + count, 0);
     const totalSteps = workSteps + waitStepsPerShard + overheadStepsPerShard;
     return {
-      shard: index === 0 ? 'am' : 'pm',
+      shard: ['am', 'midday', 'pm'][index],
       heartbeatCount: HEARTBEATS_PER_SHARD,
       workSteps,
       waitSteps: waitStepsPerShard,
