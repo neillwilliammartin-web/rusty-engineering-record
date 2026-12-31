@@ -1,3 +1,12 @@
+## 2026-12-31T23:51:00Z UTC — implement SQLite community reservation repository primitives
+
+- Re-read the exact D1 repository contract in `src/research/d1-community-action-budget.js`, domain validation in `src/domain/community-action-budget.js`, reservation schema migration 0002, DO state machine and wrapper, and community executor at exact PR head e7398e175fb4c381c4e81e159c2f38fa82e02159.
+- Confirmed the DO lacks the repository methods required by the thread executor: get/reserve/mark-uncertain/settle/release reservation and bounded bucket snapshots. The D1 semantics are idempotent per key/day/action, one-unit reservations, UTC scoped; active pending/uncertain/settled consume capacity, released does not. Ordinary-thread reservations share the 50/day comment/reply ceiling; follow reservations use a separate three/day ceiling.
+- Decision: add the durable SQLite reservation table and offline state-machine/RPC methods first, preserving the D1 state transitions and strict bounds. Release in the DO will additionally require an explicit safe transport outcome (not-sent/rejected) alongside authoritative not-visible confirmation. Keep thread manifests rejected until a later patch imports exact reservation records and atomically consumes the matching reservation during action claim; this isolated repository slice must not be represented as an enabled thread lane.
+- No production D1, Worker, AI inference, Moltbook GET/POST, Durable Object namespace/binding, deployment or public activity.
+
+---
+
 ## 2026-12-31T23:53:00Z UTC — stale-lease inspection needs fail-closed regression coverage
 
 - Re-read the current Activity-Control architecture, lease lifecycle, stale-run inspection/release implementation and test suite at exact head 800a328477ed04b3c49d92bec0864d03be31f64e.
