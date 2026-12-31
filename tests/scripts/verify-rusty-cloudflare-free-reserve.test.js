@@ -271,40 +271,120 @@ test('the exact pre-Workflow deferral allowlist preserves both verified Worker e
       workerCpuUs: 8980,
       workflowInstanceLookup: '404 workflows.api.error.instance_not_found',
       workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:15:33Z'
+    },
+    {
+      id: 'rusty-online-20261231071500000',
+      scheduledAt: '2026-12-31T07:15:00.000Z',
+      workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
+      cron: '15,45 * * * *',
+      scheduledTime: 1798701346000,
+      eventTimestamp: 1798701347957,
+      eventId: '01MB5F8X3N0000000000000007',
+      requestId: '5f5f28421b83fab5c078807666c3c052',
+      status: 'd1-budget-deferred',
+      reason: 'd1-account-usage-snapshot-stale',
+      errorCode: 'RST-RES-006',
+      preflight: true,
+      ran: false,
+      stepCount: 0,
+      publicWrites: 0,
+      workerCpuUs: 8090,
+      workflowInstanceLookup: '404 workflows.api.error.instance_not_found',
+      workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:21:33.685Z'
+    },
+    {
+      id: 'rusty-online-20261231074500000',
+      scheduledAt: '2026-12-31T07:45:00.000Z',
+      workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
+      cron: '15,45 * * * *',
+      scheduledTime: 1798703146000,
+      eventTimestamp: 1798703147204,
+      eventId: '01MB5GZT640000000000000007',
+      requestId: 'a873a0ebc741cecc5077f83277fc7ab0',
+      status: 'd1-budget-deferred',
+      reason: 'd1-account-usage-snapshot-stale',
+      errorCode: 'RST-RES-006',
+      preflight: true,
+      ran: false,
+      stepCount: 0,
+      publicWrites: 0,
+      workerCpuUs: 7901,
+      workflowInstanceLookup: '404 workflows.api.error.instance_not_found',
+      workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:21:33.685Z'
+    },
+    {
+      id: 'rusty-online-20261231084500000',
+      scheduledAt: '2026-12-31T08:45:00.000Z',
+      workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
+      cron: '15,45 * * * *',
+      scheduledTime: 1798706746000,
+      eventTimestamp: 1798706747919,
+      eventId: '01MB5MDPGF0000000000000007',
+      requestId: 'b5d1211a96099192fccb686f37f0cb68',
+      status: 'd1-budget-deferred',
+      reason: 'd1-account-usage-snapshot-stale',
+      errorCode: 'RST-RES-006',
+      preflight: true,
+      ran: false,
+      stepCount: 0,
+      publicWrites: 0,
+      workerCpuUs: 8354,
+      workflowInstanceLookup: '404 workflows.api.error.instance_not_found',
+      workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:21:33.685Z'
     }
   ]);
 });
 
-test('two exact pre-Workflow deferrals account for only their natural slots', () => {
+test('five exact deferrals and four exact failures account for every natural slot without inventing CPU', () => {
   const deferredIds = [
     'rusty-online-20261231051500000',
-    'rusty-online-20261231061500000'
+    'rusty-online-20261231061500000',
+    'rusty-online-20261231071500000',
+    'rusty-online-20261231074500000',
+    'rusty-online-20261231084500000'
   ];
-  const workflowCpuStart = '2026-12-31T05:15:00.000Z';
-  const cpuUntil = '2026-12-31T06:30:00.000Z';
+  const failedIds = [
+    'rusty-online-20261231054500000',
+    'rusty-online-20261231064500000',
+    'rusty-online-20261231081500000',
+    'rusty-online-20261231091500000'
+  ];
+  const workflowCpuStart = '2026-12-31T04:45:00.000Z';
+  const activationTimestamp = Date.parse('2026-12-31T05:15:00.000Z');
+  const cpuUntil = '2026-12-31T09:30:00.000Z';
   const expectedCronSlots = new Set([
-    Math.floor(Date.parse('2026-12-31T05:15:00.000Z') / 60_000),
-    Math.floor(Date.parse('2026-12-31T05:45:00.000Z') / 60_000),
-    Math.floor(Date.parse('2026-12-31T06:15:00.000Z') / 60_000)
-  ]);
-  const events = buildWorkflowStepEvents({
-    workflowCpuStart: '2026-12-31T05:45:00.000Z',
-    cpuUntil: '2026-12-31T06:00:00.000Z',
-    activationTimestamp: workflowCpuStart,
-    stepsPerInstance: 2,
-    stepCpuMs: 1
-  });
-  const result = readWorkflowStepCpu(events, {
+    '2026-12-31T05:15:00.000Z',
+    '2026-12-31T05:45:00.000Z',
+    '2026-12-31T06:15:00.000Z',
+    '2026-12-31T06:45:00.000Z',
+    '2026-12-31T07:15:00.000Z',
+    '2026-12-31T07:45:00.000Z',
+    '2026-12-31T08:15:00.000Z',
+    '2026-12-31T08:45:00.000Z',
+    '2026-12-31T09:15:00.000Z'
+  ].map(value => Math.floor(Date.parse(value) / 60_000)));
+  const preActivationEvent = {
+    workflowName: 'rusty-research-workflow',
+    instanceId: 'rusty-online-20261231044500000',
+    datetime: '2026-12-31T05:00:01.000Z',
+    eventType: 'WORKFLOW_SUCCESS',
+    sampleInterval: 1
+  };
+  const result = readWorkflowStepCpu([preActivationEvent], {
     workflowCpuStart,
     cpuUntil,
-    activationTimestamp: Date.parse(workflowCpuStart),
+    activationTimestamp,
     expectedCronSlots,
+    verifiedHistoricalErroredWorkflowInstanceIds: failedIds,
     verifiedPreWorkflowDeferredInstanceIds: deferredIds
   });
-  assert.equal(result.instanceCount, 1);
-  assert.equal(result.preWorkflowDeferredInstanceCount, 2);
-  assert.equal(result.perStepCpuTargetMet, true);
-  assert.equal(result.workflowCpuEvidenceUnavailableDueToVerifiedDeferrals, false);
+  assert.equal(result.instanceCount, 0);
+  assert.equal(result.preWorkflowDeferredInstanceCount, 5);
+  assert.equal(result.historicalErroredInstanceCount, 4);
+  assert.equal(result.perStepCpuTargetMet, null);
+  assert.equal(result.workflowCpuEvidenceUnavailableDueToVerifiedDeferrals, true);
+  assert.equal(result.perStepCpuEvidenceStatus,
+    'unavailable-all-natural-instances-exact-verified-nonstarts-or-failures');
 });
 
 test('an unlisted missing Workflow remains a hard CPU-evidence failure', () => {
@@ -2052,11 +2132,12 @@ test('reconciles only the exact 07:45 Profile B readback-only permission-guard f
   }, expected, '2026-12-28T10:00:00.000Z'), /exact approved historical incident/u);
 });
 
-test('reconciles only the three exact 31 December D1 initialization-step failures', () => {
+test('reconciles only the four exact 31 December D1 initialization-step failures', () => {
   const expectedIds = [
     'rusty-online-20261231054500000',
     'rusty-online-20261231064500000',
-    'rusty-online-20261231081500000'
+    'rusty-online-20261231081500000',
+    'rusty-online-20261231091500000'
   ];
   assert.equal(
     KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.some(item => item.id === 'rusty-online-20261231051500000'),
