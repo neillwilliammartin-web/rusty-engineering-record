@@ -979,6 +979,37 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
 
 ]);
 
+function sanitiseWorkflowDiagnosticText(value, maxLength = 240) {
+  if (typeof value !== 'string') return null;
+  return value
+    .replace(/[\\u0000-\\u001f\\u007f]+/gu, ' ')
+    .replace(/\\bBearer\\s+\\S+/giu, 'Bearer [redacted]')
+    .replace(/https?:\\/\\/\\S+/giu, '[url]')
+    .replace(/\\b[A-Za-z0-9_-]{40,}\\b/gu, '[redacted]')
+    .replace(/\\s+/gu, ' ')
+    .trim()
+    .slice(0, maxLength);
+}
+
+// Keep failure diagnostics useful without copying full Workflow payloads into
+// Actions logs. In particular, error messages are bounded and credential-like
+// values/URLs are removed before they are emitted.
+export function summariseErroredWorkflowInstance(instance, detail) {
+  const record = detail?.result ?? detail ?? {};
+  const params = record?.params ?? {};
+  const error = record?.error ?? {};
+  return {
+    instanceId: instance?.id ?? record?.id ?? null,
+    heartbeatId: params?.heartbeatId ?? instance?.id ?? record?.id ?? null,
+    status: instance?.status ?? record?.status ?? null,
+    versionId: record?.versionId ?? instance?.versionId ?? instance?.version_id ?? null,
+    scheduledAt: params?.scheduledAt ?? instance?.scheduledAt ?? instance?.scheduled_at ?? null,
+    workProfile: params?.workProfile ?? null,
+    errorName: sanitiseWorkflowDiagnosticText(error?.name, 80),
+    errorMessage: sanitiseWorkflowDiagnosticText(error?.message, 240)
+  };
+}
+
 export function verifyHistoricalWorkflowInstance(instance, expected, until) {
   const endedAt = Date.parse(instance?.end ?? '');
   const untilAt = Date.parse(until ?? '');
@@ -2513,15 +2544,49 @@ export async function runCloudflareFreeReserveCheck({
       KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.map(item => [item.id, item])
     );
     const actualErroredIds = erroredInstances.map(instance => instance?.id);
-    requireCondition(
-      actualErroredIds.every((id, index) =>
-        typeof id === 'string' &&
-        erroredInstances[index]?.status === 'errored' &&
-        knownHistoricalErrors.has(id)
-      ) &&
-      new Set(actualErroredIds).size === actualErroredIds.length,
-      'Cloudflare reports an unexplained errored Workflow instance; release reserve check fails closed.'
+    const duplicateErroredIds = new Set(actualErroredIds.filter((id, index) =>
+      actualErroredIds.indexOf(id) !== index
+    ));
+    const unexplainedErroredInstances = erroredInstances.filter(instance =>
+      typeof instance?.id !== 'string' ||
+      instance.status !== 'errored' ||
+      !knownHistoricalErrors.has(instance.id) ||
+      duplicateErroredIds.has(instance.id)
     );
+    if (unexplainedErroredInstances.length > 0) {
+      const diagnostics = [];
+      const inspectedIds = new Set();
+      for (const instance of unexplainedErroredInstances) {
+        const id = instance?.id;
+        if (typeof id === 'string' && inspectedIds.has(id)) continue;
+        if (typeof id === 'string') inspectedIds.add(id);
+        let detail = null;
+        let detailReadError = null;
+        if (typeof id === 'string') {
+          try {
+            detail = await requestCloudflareJson(fetchImpl,
+              CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
+                '/workflows/' + encodeURIComponent(EXPECTED_WORKFLOW_NAME) + '/instances/' +
+                encodeURIComponent(id),
+              { method: 'GET', headers },
+              'unexplained errored Rusty Workflow instance diagnostic');
+          } catch (error) {
+            detailReadError = sanitiseWorkflowDiagnosticText(
+              error instanceof Error ? error.message : String(error), 160
+            );
+          }
+        }
+        diagnostics.push({
+          ...summariseErroredWorkflowInstance(instance, detail),
+          detailReadError
+        });
+      }
+      throw new Error(
+        'Cloudflare reports an unexplained or malformed errored Workflow instance; ' +
+        JSON.stringify(diagnostics) +
+        '; release reserve check fails closed.'
+      );
+    }
     for (const id of actualErroredIds) {
       const expected = knownHistoricalErrors.get(id);
       const detail = await requestCloudflareJson(fetchImpl,

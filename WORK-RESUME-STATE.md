@@ -3338,3 +3338,13 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - The last observed scheduled snapshot (run 52893835141, retrieved 03:26:44Z) is stale and explicitly unverified/estimated. No newer natural poller run was present at 03:59:57Z. Next scheduled poll slot from the configured cron is 04:10Z. Do not manually dispatch.
 - Both production migrations 0012 and 0013 remain applied and verified. Do not rerun either.
 - PR #1611 remains draft/open/unmerged/undeployed. Fresh explicit approval is still required for Worker deployment. No production or public Moltbook action occurred.
+
+
+## 2026-12-31T04:28Z UTC — current continuation: diagnose release Workflow error
+
+- PR #1611 merged at 04:19:24Z to `rusty-production-release-20261211`, merge commit `48170e90ad8e813b96bd565d10c91461ec95a318`. Its exact candidate passed all six checks. Production Worker was not deployed.
+- Controlled release run 52900426640 failed at reserve-check step 14, before any upload/staging/Workflow mutation/Cron/binding/traffic promotion. Failure: Cloudflare reports an unexplained errored Workflow instance; reserve check correctly failed closed.
+- The generic error hid the exact instance identity and cause. New repository branch `fix/rusty-workflow-error-diagnostics-20261231` adds a bounded read-only detail lookup and sanitised diagnostic summary; it does not relax the allowlist or release gate.
+- Focused regression tests cover heartbeat identity, version/scheduled slot/profile, safe redaction/truncation, and unavailable detail. Exact-head Source CI and release checks are required before another controlled release attempt.
+- No direct Cloudflare query, D1 operation, migration, manual Workflow dispatch, synthetic heartbeat, public Moltbook action or production mutation was performed in this continuation. Migrations 0012/0013 remain applied and verified; do not rerun.
+- Production remains on the previously active Worker version at 100% traffic until a fully guarded repair-forward release succeeds. No automatic rollback.

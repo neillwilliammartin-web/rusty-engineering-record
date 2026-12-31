@@ -2228,3 +2228,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 **Validation:** Added exact boundary tests (35 minutes accepted; 35 minutes + 1 ms rejected) and a 40-minute estimate-horizon assertion. Do not treat this change as validated until exact-head CI completes successfully.
 
 **Production:** No live Cloudflare request, D1 query/migration, Worker deployment, Workflow dispatch, heartbeat or public Moltbook action was performed. Current usage snapshot remains stale; wait for the next natural poller run.
+
+
+## 2026-12-31T04:28Z UTC — diagnose unknown errored Workflow release blocker
+
+- Controlled release run 52900426640 passed owner authorization, exact merged-head verification, source CI/writing checks, artifact validation, isolated dry-runs and the no-D1-mutation checks. It stopped at non-D1 Cloudflare reserve verification before upload/staging/traffic changes.
+- Cloudflare's Workflow aggregate reported at least one errored instance, but the checker returned only a generic fail-closed message and did not identify the instance. No exemption or reserve relaxation is justified.
+- Added a bounded read-only detail lookup for each unknown errored instance and a sanitised diagnostic summary (heartbeat ID, status, version, scheduled time, profile, error class and a maximum 240-character redacted message). Unknown/malformed/duplicate failures still block release; detail-read failures still block release.
+- Added focused unit tests for diagnostic identity, sanitisation and missing detail. The pre-change and post-change audit records are in `docs/evidence/2026-12-31-workflow-reserve-diagnostic-prechange.md` and `docs/evidence/2026-12-31-workflow-reserve-diagnostic-postchange.md`.
+- Repository-only change. No live Worker, Workflow, D1 or public Moltbook state was changed. Rerun the controlled release only after exact-head validation and merge; do not bypass the error gate.
