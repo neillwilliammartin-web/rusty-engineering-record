@@ -1217,10 +1217,52 @@ export function createD1DailyGovernor(db, { queryCatalogue = null } = {}) {
     return Object.freeze({ status: 'unknown', reason: 'report-pool-claim-conflict' });
   }
 
+  async function poisonStatusReportPool({
+    heartbeatId, scheduledAt, reason = 'status-report-usage-unknown',
+    now = new Date().toISOString()
+  } = {}) {
+    const at = iso(scheduledAt, 'status report poison scheduled time');
+    const nowIso = iso(now, 'status report poison time');
+    const dayUtc = at.slice(0, 10);
+    const slotIndex = d1GovernorSlotIndex(at);
+    const expectedId = 'rusty-online-' + at.replace(/[-:.TZ]/gu, '');
+    if (heartbeatId !== expectedId || typeof reason !== 'string' ||
+        !/^[a-z][a-z0-9-]{0,95}$/u.test(reason)) {
+      throw new D1DailyGovernorError('d1-governor-report-pool-admission-invalid', 'The status report pool poison request is invalid.');
+    }
+    const nextDayUtc = nextUtcDay(dayUtc);
+    for (let attempt = 0; attempt < MAX_CAS_ATTEMPTS; attempt += 1) {
+      const rows = await readRecords(dayUtc, nextDayUtc);
+      if (!rows.currentRaw) {
+        return Object.freeze({ status: 'unknown', reason: 'report-pool-state-missing' });
+      }
+      const currentState = parseJson(rows.currentRaw, 'D1 status report pool poison state');
+      if (!isValidStatusReportPool(currentState.statusReportPool, dayUtc) ||
+          currentState.statusReportPool?.status === 'unfunded' ||
+          !currentState.statusReportPool) {
+        return Object.freeze({ status: 'unavailable', reason: 'report-pool-not-funded' });
+      }
+      const pool = currentState.statusReportPool;
+      if (pool.status === 'unknown') {
+        return Object.freeze({ status: 'poisoned', reason: pool.unknownReason ?? reason });
+      }
+      if (pool.status !== 'active') {
+        return Object.freeze({ status: 'unavailable', reason: 'report-pool-not-active' });
+      }
+      pool.status = 'unknown';
+      pool.unknownAt = nowIso;
+      pool.unknownReason = reason;
+      if (!await saveState(dayUtc, rows.currentRaw, currentState, nowIso)) continue;
+      return Object.freeze({ status: 'poisoned', reason });
+    }
+    return Object.freeze({ status: 'unknown', reason: 'report-pool-poison-conflict' });
+  }
+
   return Object.freeze({
     readLatestSnapshot,
     reserveHeartbeat,
     settleHeartbeat,
-    claimStatusReportSlot
+    claimStatusReportSlot,
+    poisonStatusReportPool
   });
 }
