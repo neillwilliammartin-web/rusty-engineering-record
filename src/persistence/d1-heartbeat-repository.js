@@ -413,10 +413,10 @@ const HEARTBEAT_PUBLIC_ACTION_STATES_FOR_JOBS_READ_SQL = `WITH requested_jobs AS
             SELECT requested_jobs.job_id,
               (SELECT candidate.record_id
                FROM rusty_runtime_records AS candidate
-                 INDEXED BY idx_rusty_runtime_action_parent_created
+                 INDEXED BY idx_rusty_runtime_parent
                WHERE candidate.record_type='action_intent'
                  AND candidate.parent_id=requested_jobs.job_id
-               ORDER BY candidate.created_at DESC,candidate.record_id DESC LIMIT 1
+               ORDER BY candidate.attempt_number DESC LIMIT 1
               ) AS intent_id
             FROM requested_jobs
           )
@@ -475,13 +475,13 @@ const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH owner_candidates(rec
            UNION
            SELECT record_id FROM (
              SELECT job.record_id FROM rusty_runtime_records AS job
-             JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_action_parent_created
+             JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_parent
                ON intent.record_type='action_intent' AND intent.parent_id=job.record_id
               AND intent.record_id = (
                 SELECT candidate.record_id FROM rusty_runtime_records AS candidate
-                INDEXED BY idx_rusty_runtime_action_parent_created
+                INDEXED BY idx_rusty_runtime_parent
                 WHERE candidate.record_type='action_intent' AND candidate.parent_id=job.record_id
-                ORDER BY candidate.created_at DESC,candidate.record_id DESC LIMIT 1
+                ORDER BY candidate.attempt_number DESC LIMIT 1
               )
              WHERE job.record_type='job' AND job.state IN ('queued','deferred')
                AND intent.created_at>=?
@@ -500,13 +500,13 @@ const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH owner_candidates(rec
              ORDER BY created_at DESC,record_id DESC
              LIMIT 2000
            ) AS job
-           JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_action_parent_created
+           JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_parent
              ON intent.record_type='action_intent' AND intent.parent_id=job.record_id
             AND intent.record_id = (
               SELECT candidate.record_id FROM rusty_runtime_records AS candidate
-              INDEXED BY idx_rusty_runtime_action_parent_created
+              INDEXED BY idx_rusty_runtime_parent
               WHERE candidate.record_type='action_intent' AND candidate.parent_id=job.record_id
-              ORDER BY candidate.created_at DESC,candidate.record_id DESC LIMIT 1
+              ORDER BY candidate.attempt_number DESC LIMIT 1
             )
            JOIN rusty_runtime_records AS outcome
              ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
@@ -523,13 +523,13 @@ const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH owner_candidates(rec
            SELECT intent.record_id,intent.parent_id,intent.payload_json,
                   owner.state AS owner_state,outcome.payload_json AS outcome_payload_json
            FROM action_owners
-           JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_action_parent_created
+           JOIN rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_parent
              ON intent.record_type='action_intent' AND intent.parent_id=action_owners.record_id
             AND intent.record_id = (
               SELECT candidate.record_id FROM rusty_runtime_records AS candidate
-              INDEXED BY idx_rusty_runtime_action_parent_created
+              INDEXED BY idx_rusty_runtime_parent
               WHERE candidate.record_type='action_intent' AND candidate.parent_id=action_owners.record_id
-              ORDER BY candidate.created_at DESC,candidate.record_id DESC LIMIT 1
+              ORDER BY candidate.attempt_number DESC LIMIT 1
             )
            LEFT JOIN rusty_runtime_records AS owner
              ON owner.record_type='job' AND owner.record_id=intent.parent_id
