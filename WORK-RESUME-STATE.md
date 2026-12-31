@@ -1,3 +1,12 @@
+## 2026-12-31T01:32:19.652Z UTC — rendered notification acknowledgement fixtures corrected
+
+- Exact-head validation for `53c05902a85182cf053209d8f24089cd5c4dcdd3`: writing regression PASS; offline verification regression PASS; independent Cron wake watchdog PASS; Source CI FAILED 2/2,811; offline CPU profile FAILED on the same two tests; fast PR feedback was still running at inspection.
+- Both failures were positive notification acknowledgement fixtures in `tests/platform/moltbook-notification-sync.test.js`. They supplied the rendered-page source suffix but omitted `renderedBadgeEvidence`, so the production guard correctly returned empty/held.
+- Corrected both fixtures with `source: public-post-page-html`, `found: true` and exact matching comment IDs. One fixture explicitly uses `verified: false`, proving that a green Verified badge is not required. Renamed the other test to describe exact rendered-page evidence. Commit: `d14b785b4f6bf313adba405f1a9b28c20920fa2f`.
+- Evidence record: `docs/evidence/2026-12-31-notification-rendered-visibility-gate.md`.
+- No production source changes or live actions. No Cloudflare/D1 calls, deployment, Workflow dispatch, synthetic heartbeat, challenge replay or public Moltbook write.
+- Next: fetch workflows for exact head after this documentation update, inspect any remaining failures, and do not mark validation complete until all required exact-head checks pass. PR #1611 remains draft/unmerged/undeployed.
+
 ## 2026-12-30T19:33:32.001Z UTC — PR #1611 latest D1 boundary and CPU checkpoint
 
 - Current PR head at checkpoint: `0fb21c15ef639807bb84b80d77bb0384c5d3cd07`; PR #1611 remains draft, open, unmerged and undeployed.
