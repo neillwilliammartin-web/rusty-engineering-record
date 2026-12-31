@@ -71,11 +71,20 @@ The summary reports actuals only as evidence. It does not change any static quer
 
 Review of the new phase-specific budget exposed a wiring gap: the governor classified `public-write` as `public-action-preparation`, but the Workflow meter's per-step budget map initially omitted that class. The step would therefore retain the smaller startup default (25,000 reads / 400 writes), despite the governor admitting a 150,000 / 7,400 path. Candidate fix extracts `d1StepCostBudgetForClass`, maps the public-action class to its dedicated 150,000 / 7,400 ceiling, and adds a direct regression test for every phase budget. This was caught by source review before merge/deployment. Exact-head CI remains required.
 
+
+## Exact code-head validation — 2026-12-31T10:31:42Z
+
+- The first full-source run on code head `0fb756347015a673cac524fe25aa982668af989d` exposed one test-only assertion error: the test expected `projectedHeartbeatRowsRead` on a successful budget decision, but the API returns `projectedRowsRead` / `projectedRowsWritten` on success and only includes the heartbeat-specific projection on a denial. The budget logic itself admitted the reviewed path correctly.
+- Corrected the test to assert the returned projections and explicitly verify the public-action + finalization/settlement arithmetic against the 200,000 / 18,440 heartbeat cap. No runtime budget was reduced or relaxed.
+- Exact code head `f731a9297a588e566b23f2ba58c2c89d990b2d06` passed Source CI run `52948350160`: 2,862/2,862 full offline tests, 199/199 targeted research/editorial regressions, 11/11 release-approval fixtures, exact-commit offline proof generation, reproducible production build/dry-run artifact, and isolated build/runtime checks.
+- Exact same code head passed offline CPU profile run `52948350193` and first-pass writing run `52948350051`. Fast PR feedback run `52948350056` remains pending at the time of this audit.
+- PR `#1675` remains draft and unmerged. These are repository/offline checks only; no production deployment, D1/KV write, migration, Workflow dispatch, synthetic heartbeat or public Moltbook action occurred.
+
 ## Guardrails
 
 - Keep the 128 fixed plus 12 generated cost bounds unchanged unless a reviewed query-plan proof requires a higher bound.
 - Do not lower any cost bound from observed actuals.
-- Keep the 25% Free-plan reserve, 75% working ceilings, per-query, per-step, per-heartbeat and daily reservations unchanged.
+- Preserve the 25% Free-plan reserve, 75% working ceilings, all 140 existing per-query cost bounds, and account-wide daily caps. The candidate's revised phase-specific step budgets and full-heartbeat reservation are documented in the action-envelope audit; do not reduce them from observed averages.
 - No production D1/KV writes, migrations, manual/synthetic heartbeats, Workflow dispatches, Worker restarts/pauses, public action replays or changes to Gemma 4 26B.
 - £0 budget; Cloudflare Free only; Barry Onions untouched.
 
