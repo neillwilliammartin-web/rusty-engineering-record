@@ -20,3 +20,10 @@ test('verification workflow is read-only and cannot apply migrations or deploy a
   assert.match(workflow, /verify-rusty-d1-terminal-index-readback\.mjs/u);
   assert.match(verifier, /verifyTerminalIndexReadback/u);
 });
+
+
+test('readback parser proves zero D1 writes and an indexed search without a table scan', () => {
+  assert.match(verifier, /meta\\?\.rows_written/u);
+  assert.match(verifier, /\\bSEARCH\\s+rusty_runtime_records\\s+USING\\s+/u);
+  assert.match(verifier, /\\bSCAN\\s+rusty_runtime_records\\b/u);
+});
