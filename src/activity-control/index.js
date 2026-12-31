@@ -51,6 +51,30 @@ export class RustyActivityControl {
   getDayStatus() {
     return this.machine.getDayStatus();
   }
+
+  seedAiAllowance(input) {
+    return this.machine.seedAiAllowance(input);
+  }
+
+  reserveUsage(bucket, estimatedNeurons, reservationId, at) {
+    return this.machine.reserveUsage(bucket, estimatedNeurons, reservationId, at);
+  }
+
+  settleUsage(reservationId, actualNeurons, options) {
+    return this.machine.settleUsage(reservationId, actualNeurons, options);
+  }
+
+  getAiQuotaLock(dayUtc) {
+    return this.machine.getAiQuotaLock(dayUtc);
+  }
+
+  saveAiQuotaLock(lock) {
+    return this.machine.saveAiQuotaLock(lock);
+  }
+
+  listRecentPublicComments(limit) {
+    return this.machine.listRecentPublicComments(limit);
+  }
 }
 
 export default {
