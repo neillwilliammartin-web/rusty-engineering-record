@@ -3,7 +3,7 @@
 **Recorded:** 2026-12-31T02:52:00Z UTC  
 **PR:** #1611  
 **Branch:** `fix/rusty-d1-governor-20261230`  
-**Source/test head before this evidence file:** `2306e658031510aac45087bc329a386e268a3b83`
+**Exact validated source/documentation head:** `0de8397717d7df623f23a3405750d1918e68cff4`
 
 ## Repair
 
@@ -23,6 +23,12 @@ The existing 30,006 read declaration remains above the reviewed 5,001 candidate 
 
 ## Validation and safety
 
-- The six workflows started on the prior head were cancelled when newer source commits superseded it; their two completed offline jobs passed, but they do not validate this patch.
-- All six required workflows must complete successfully on the new exact PR head before the change is accepted.
+- All six required workflows completed successfully on exact head `0de8397717d7df623f23a3405750d1918e68cff4`:
+  - Rusty source CI: run `52889587534` — success.
+  - Rusty fast PR feedback: run `52889587463` — success.
+  - First-pass writing regression: run `52889587461` — success.
+  - Offline verification regression: run `52889587520` — success.
+  - Offline candidate CPU profile: run `52889587440` — success (diagnostic only).
+  - Independent Cron wake watchdog: run `52889587447` — success.
+- The earlier superseded runs were cancelled by newer commits and are not counted as validation.
 - No live D1 query, production migration, Cloudflare API call, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action occurred.
