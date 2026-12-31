@@ -508,7 +508,7 @@ test('reply selection skips self-authored and malformed public comment records',
   assert.equal(JSON.stringify(selected).includes('A valid public comment'), false);
 });
 
-test('notification reply acknowledgement selection requires native rendered green Verified evidence', async () => {
+test('notification reply acknowledgement selection requires exact rendered page evidence, not a green badge', async () => {
   const repository = makeRepository();
   const checkedAt = '2026-12-22T00:25:00.000Z';
   const notificationId = 'moltbook-notification:native-rendered-proof';
@@ -550,7 +550,13 @@ test('notification reply acknowledgement selection requires native rendered gree
     threadListed: true,
     verificationStatus: 'verified',
     remoteId: 'reply-native-rendered-proof',
-    readbackAt: checkedAt
+    readbackAt: checkedAt,
+    renderedBadgeEvidence: {
+      source: 'public-post-page-html',
+      found: true,
+      commentId: 'reply-native-rendered-proof',
+      verified: true
+    }
   };
   await repository.setPublicOutcome(replyJobId, {
     resolution: { state: 'visible' },
@@ -627,7 +633,13 @@ test('notification reply acknowledgement requires exact public visibility, not a
     visible: true,
     threadListed: true,
     remoteId: 'reply-visible-ack',
-    readbackAt: checkedAt
+    readbackAt: checkedAt,
+    renderedBadgeEvidence: {
+      source: 'public-post-page-html',
+      found: true,
+      commentId: 'reply-visible-ack',
+      verified: false
+    }
   };
   await repository.setPublicOutcome(replyJobId, {
     resolution: { state: 'uncertain' },
