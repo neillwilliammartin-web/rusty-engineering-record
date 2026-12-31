@@ -1811,7 +1811,7 @@ test('SQLite due-job selector returns only fresh due work in D1 priority order',
   assert.throws(() => rpc.listDueJobs('not-a-timestamp', 10), /invalid/u);
 });
 
-test('SQLite completed thread participation is admitted only for exact uncertain readback recovery', () => {
+test('SQLite held thread participation is admitted only for exact uncertain readback recovery', () => {
   const at = '2026-12-31T14:30:00.000Z';
   const seedRecovery = (id, transportOutcome, options = {}) => {
     const { storage, control } = machine();
@@ -1819,7 +1819,7 @@ test('SQLite completed thread participation is admitted only for exact uncertain
     const rpc = new RustyActivityControl({ storage });
     const job = {
       id, idempotencyKey: id + '-key', kind: 'thread-participation',
-      state: 'completed', priority: 1,
+      state: 'held', reason: 'stale-action-public-outcome-could-not-be-confirmed', priority: 1,
       createdAt: '2026-12-30T00:00:00.000Z',
       scheduledAt: '2026-12-30T00:00:00.000Z'
     };
@@ -1861,9 +1861,9 @@ test('SQLite completed thread participation is admitted only for exact uncertain
   };
 
   for (const transport of ['accepted', 'timeout', 'unknown-before-recovery']) {
-    const rpc = seedRecovery('completed-thread-' + transport, transport);
+    const rpc = seedRecovery('held-thread-' + transport, transport);
     const selected = rpc.listDueJobs(at, 10);
-    assert.deepEqual(selected.map(job => job.id), ['completed-thread-' + transport]);
+    assert.deepEqual(selected.map(job => job.id), ['held-thread-' + transport]);
   }
   const rejected = [
     seedRecovery('missing-submission', 'accepted', { submission: false }),
