@@ -1,3 +1,12 @@
+## 2026-12-31T20:43:41Z UTC — correct full-workload source-target assertion
+
+- The existing public-action platform tests already prove comment readback uses the anonymous public thread endpoint, checks the exact target post and comment, and requires the rendered green Verified badge; visible-but-unverified comments remain unverified.
+- The 48-slot integration harness deliberately replaces `platform.readPublic` with a fake verified result, so it cannot count real thread-readback GETs. Its separate assertion for 35 pre-publication source-post GETs had no matching production contract or code path and was invalid for this harness.
+- Replaced that assertion with a stronger applicable invariant: all 35 ordinary-comment writes retain their exact durable source-post IDs, and any explicit payload postId must match that sourceId. Existing real platform readback tests remain unchanged. This does not weaken the production verification gate or claim that the fake replay proves rendered verification.
+- Source and fast PR CI are now required to rerun on the new candidate. No production/live activity or resources changed.
+
+---
+
 ## 2026-12-31T20:42:53Z UTC — investigate missing ordinary-comment source-post reads
 
 - Exact-head full Source CI and fast PR feedback both fail the 48-slot workload test at the assertion requiring 35 ordinary-comment source-post GETs. The same replay records 35 ordinary-comment submissions, 15 notification replies, five posts, 48 inbox reads, and all 55 public writes; the filtered source-post GET list is empty.
