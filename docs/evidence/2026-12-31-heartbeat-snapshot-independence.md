@@ -50,3 +50,18 @@
 - Tests cover UTC rollover, concurrency/CAS retries, partial report writes, unknown-cost outcomes, replay and preservation of the 25% provider reserve.
 
 **Release position:** PR #1675 remains draft and production remains unchanged. Existing green checks validate the current candidate but do not validate this newly identified lifecycle requirement. Re-run all required checks on the final exact head after implementation. No manual/synthetic heartbeat, Workflow dispatch, production D1 write/migration, Worker restart, public Moltbook action, paid service, model change, budget increase or Cron change is permitted.
+
+
+## 2026-12-31T12:45:29Z UTC — compact durable status-report cost finding
+
+The existing full report path is not suitable for an unreserved stale-snapshot heartbeat:
+
+- `saveHeartbeatProgress` writes a heartbeat event, reads up to 500 heartbeat events, builds the report and upserts the report.
+- The reviewed query-cost policy bounds `heartbeat-event-insert-returning` at 1 row read / 6 rows written, `heartbeat-events-by-parent-read` at up to 2,000 rows read, and `heartbeat-report-upsert-returning` at 1 row read / 5 rows written.
+- The full Workflow report also reads resource budget snapshots, AI usage, heartbeat state and community activity. Those are not needed to truthfully describe a heartbeat that did no business work because its D1 admission was held.
+
+**Promising bounded design to prove in tests:** build a compact `completed-with-holds` report from already-known scheduled-slot and preflight facts, include its status event inside the report object, and persist it with the existing `heartbeat-report-upsert-returning` operation only. Its current catalogue bound is 1 row read / 5 rows written. This avoids the event insert and the potentially 2,000-row event-history read. It must be implemented as a separate narrow status-report writer, not by calling `saveHeartbeatProgress` or the full runtime/report path.
+
+This 1-read / 5-write query bound is only the report-upsert cost. It is **not yet the complete protected allowance**: any governor reservation/claim, replay protection, report confirmation, retry, or settlement queries and writes must be added to the full worst-case envelope before selecting the daily pool amount. No amount is approved or allocated yet.
+
+The compact report must explicitly mark resource usage as unknown/not sampled, business work as not started, public writes as zero only when the system can prove none were attempted, and the next natural slot as the resume opportunity. It must not fabricate resource balances, completed research, notification processing or public verification.
