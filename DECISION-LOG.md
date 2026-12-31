@@ -3056,3 +3056,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Decision: pass the exact scheduled wake timestamp into the Workflow notification summary so the heartbeat engine can suppress its duplicate same-wake inbox read. Do not claim this alone fixes the 10/15 failure. Add a regression that each natural heartbeat performs at most one inbox GET, then rerun the 48-slot workload to see whether later notification records progress.
 - Preserve the 5/10 Workflow page bounds, durable per-item saves, page cursor holds until complete, reply queue limits, 50/day cap, 3-per-heartbeat cap, 21-second spacing, profile ownership and rendered verification.
 - No production Worker, D1, KV, Durable Object, Cron, AI service, public Moltbook action, binding, budget or secret was touched.
+
+## 2026-12-31T19:31:00Z UTC — same-wake inbox read deduplication added (post-fix)
+
+- Runtime commit `f2472883614bdb17206396265d8bfd03c7159501` adds the exact scheduled heartbeat timestamp to the Workflow-generated notification summary at all three public-action continuation call sites. This lets the heartbeat engine recognise that the Workflow has already read the inbox in this wake and suppress its redundant second GET.
+- Offline regression commit `fcb6e04096ac33ebe65a6e68e01572ebe2e25db7` asserts no natural heartbeat performs more than one notifications-endpoint GET. The test still retains the full 48-slot workload and all original 35 ordinary-comment / 15 notification-reply completion requirements.
+- This change does not advance a cursor, change page sizes, weaken queue checks, raise public limits, or bypass rendered verification. The 10/15 reply failure is not considered fixed until the exact-head full replay proves all 15.
+- No production Worker, D1, KV, Durable Object, Cron, AI service, public Moltbook action, binding, budget, or secret was touched.
