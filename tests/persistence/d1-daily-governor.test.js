@@ -947,6 +947,8 @@ test('D1 workflow phase envelopes cover bounded startup, public-action and final
     cost('heartbeat-jobs-by-ids-read').rowsRead +
     50 * cost('heartbeat-runtime-record-by-type-idempotency-read').rowsRead +
     cost('heartbeat-post-slots-by-day-read').rowsRead;
+  // Five daily slots, five associated jobs, and at most one recovered held post (job + slot).
+  const startupWrite = 12 * cost('heartbeat-runtime-record-insert').rowsWritten;
   const dueSelectionRead = cost('heartbeat-job-candidate-window-read').rowsRead +
     cost('heartbeat-due-jobs-fresh-read').rowsRead +
     cost('heartbeat-due-jobs-recovery-read').rowsRead +
@@ -977,6 +979,7 @@ test('D1 workflow phase envelopes cover bounded startup, public-action and final
   const finalizationCleanup = cost('research-finalization-source-cleanup');
 
   assert.ok(startupRead <= D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead);
+  assert.ok(startupWrite <= D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsWritten);
   assert.ok(dueSelectionRead <= D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsRead);
   assert.ok(staleRecoveryRead <= D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsRead);
   assert.ok(staleRecoveryWrite <= D1_DAILY_GOVERNOR_LIMITS.maxPublicActionPreparationRowsWritten);
