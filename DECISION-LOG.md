@@ -2589,3 +2589,9 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The Source CI attempt was cancelled after its local Wrangler D1 restart proof; it did not complete. The isolated CPU profile and first-pass writing regression completed successfully. The Source CI job was requested for rerun, but the immediate fast-feedback log independently identifies the same syntax defect.
 - Fix only the SQL literal quoting, then rerun the exact-head full Source CI, fast feedback, offline CPU profile and writing regression. Do not relax any state-machine checks.
 - No production deployment, Cloudflare resource, D1/KV data, public action, Cron, secret, model or budget changed.
+
+## 2026-12-31T14:32:11.068Z UTC — activity-control SQL quoting corrected
+
+- Replaced the malformed single-quoted JavaScript SQL literal in `recordActionResult` with a double-quoted JavaScript string. The SQL predicate remains exactly `status='started'` and still requires the matching claim token.
+- No state transition, proof requirement, cap, pacing, quarantine or budget gate changed. Exact-head Source CI, fast feedback, offline CPU and writing regression must all rerun before the prototype can be called validated.
+- No production Worker, Cloudflare resource, D1/KV data, deployment, public action, Cron, secret, model or budget changed.
