@@ -253,3 +253,19 @@ The offline CPU profile run `52971265367` failed in its full offline heartbeat/f
 **Validation status:** Changes are committed on the single existing candidate branch. Exact-head CI, fast feedback, writing regression and offline CPU profiling must be checked after the final documentation commit; no pass is claimed yet.
 
 **Production safety:** No Worker deployment, production D1 write/migration, synthetic/manual heartbeat, Workflow dispatch, restart/pause, public Moltbook action, paid service, model change, Cron change or budget change was performed.
+
+
+## 2026-12-31T13:24:13.430Z UTC — pre-fix audit: status-report metering always poisons successful reports
+
+Exact-head validation on the current candidate exposed three expected test changes from the new provider-verified gate, plus a separate defect in the report-pool execution path.
+
+**Report-pool defect:** `persistD1StatusReportFromPool` checks `measured.overBoundCount !== 0`, but `createD1UsageMeter().snapshot({ includeQueryCosts: true })` does not expose a top-level `overBoundCount`. The value is therefore `undefined`, and `undefined !== 0` is true. A successfully persisted report is consequently marked `saved-usage-unknown` and the pool is poisoned. The second governor read in the failing replay test is the poison attempt after the report upsert. The test's 2,879-test run had 2,875 passing and four failures, including this defect and the three old expectations that estimated snapshots may be admitted.
+
+**Query-cost gap:** The status-only report lane currently builds its heartbeat catalogue with cost bounds optional. The report upsert must have its exact 1-read / 5-write bound reserved before provider prepare, not only be measured after execution. The status-only lane needs a dedicated, strict catalogue containing only `heartbeat-report-upsert-returning`; governor reads/CAS remain in their separate strict governor catalogue. After execution, aggregate the per-query `overBoundCount` values and require `queryCostSummaryIncomplete === false` so missing cost evidence cannot pass.
+
+**Test corrections required:**
+- Assert estimate-only snapshots are refused by admission while retaining diagnostic estimate calculations; update two older tests that expected estimate-based admission or a budget-ceiling reason.
+- The fake governor DB returns `null` for a missing state row, so the no-pool assertion must expect null rather than undefined.
+- Keep the funded report replay test asserting one claim, one report upsert, one CAS update, complete measured usage of 5 reads / 6 writes, and no pool poison once the strict catalogue and meter evidence are corrected.
+
+**Production:** unchanged. No D1 writes, manual Workflow, public action, deployment, or paid service was used.
