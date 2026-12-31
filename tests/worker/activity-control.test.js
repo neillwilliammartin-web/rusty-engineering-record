@@ -104,7 +104,7 @@ test('shared comment/reply/thread cap is atomic across both profiles', () => {
   for (let i = 0; i < 50; i++) {
     control.claimAction({
       actionId: `comment-${i}`, profile: i % 2 ? 'a' : 'b',
-      heartbeatId: `heartbeat-${i}`, now: '2026-12-31T14:30:00.000Z'
+      heartbeatId: `heartbeat-${i}`, now: new Date(Date.parse('2026-12-31T14:30:00.000Z') + i * 21_000).toISOString()
     });
   }
   assert.throws(() => control.claimAction({
@@ -122,7 +122,7 @@ test('five-post cap is shared across profiles and a started post reserves its sl
   for (let i = 0; i < 5; i++) {
     control.claimAction({
       actionId: `post-${i}`, profile: i % 2 ? 'a' : 'b',
-      heartbeatId: `heartbeat-${i}`, now: '2026-12-31T14:30:00.000Z'
+      heartbeatId: `heartbeat-${i}`, now: new Date(Date.parse('2026-12-31T14:30:00.000Z') + i * 21_000).toISOString()
     });
   }
   assert.throws(() => control.claimAction({
@@ -137,7 +137,7 @@ test('three comment/reply starts per heartbeat are enforced across profiles', ()
   for (let i = 0; i < 3; i++) {
     control.claimAction({
       actionId: `c-${i}`, profile: i % 2 ? 'a' : 'b', heartbeatId: 'same-heartbeat',
-      now: '2026-12-31T14:30:00.000Z'
+      now: new Date(Date.parse('2026-12-31T14:30:00.000Z') + i * 21_000).toISOString()
     });
   }
   assert.throws(() => control.claimAction({
