@@ -60,7 +60,14 @@ Stale recovery returns before ordinary due-job selection; these are separate alt
 | Settlement | 100 | 5 |
 | **Maximum documented sequence** | **185,200** | **18,440** |
 
-The sequence remains within the 200,000-read / 18,440-write heartbeat cap. The public-write phase is now classified separately and receives the larger allowance. Initialization reserves the largest possible future work phase plus finalization/settlement.
+The 185,200 figure is the protected envelope for preflight + startup + one maximum public-action-preparation step + finalization + settlement. It is **not** a promise that every ordinary research/notification work unit can also run at its own maximum in the same heartbeat. Ordinary work units are admitted one at a time against the actual cumulative rows already used, their own 15,000/800 bound, and the remaining finalization/settlement reserve. If the next complete unit does not fit, it is deferred before execution and its durable cursor remains available for a later natural heartbeat; it is not started with an under-sized reservation. Initialization reserves the largest possible next work phase plus finalization/settlement. The 200,000-read / 18,440-write heartbeat cap remains the hard upper bound.
+
+
+## Multi-step completion guarantee — 2026-12-31T10:26:47Z
+
+The workflow may contain multiple research, notification and public-action units. Their per-unit ceilings are not all added together as if every unit must run at its maximum in one heartbeat: the number of units is controlled by the durable step ceiling, and actual D1 usage is accumulated after each step. Before each next step, the governor checks the newest valid account-wide snapshot, actual rows already used in this heartbeat, the next step's complete class-specific worst-case bound, and the protected finalization/settlement tail. If any part does not fit, that next step is held before its callback; already checkpointed work remains resumable on a later natural heartbeat. This is a safe deferral, not a claim that all queued jobs finish in one heartbeat.
+
+A single heartbeat cannot guarantee an unlimited number of maximum-cost work units under a fixed 200,000-row cap. The guarantee is instead: **no D1-dependent unit starts unless its own reviewed worst-case bound and the required completion tail fit inside the remaining reservation.** Per-query actuals help identify overly broad bounds for future reviewed changes, but they never lower those bounds automatically.
 
 ## Full reservation
 
