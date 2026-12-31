@@ -1983,6 +1983,7 @@ test('excludes only the exact verified 07:45 historical Workflow failure from CP
 });
 
 test('reconciles only the five exact 30–31 December v48986623 readback-recovery failures', () => {
+  const expectedErrorMessage = 'Workflow request-budget lane is exhausted: readback-recovery';
   const expectedIds = readbackRecoveryPostReleaseErroredFixtures.map(item => item.id);
   assert.equal(new Set(expectedIds).size, 5);
 
@@ -2012,10 +2013,10 @@ test('reconciles only the five exact 30–31 December v48986623 readback-recover
       { ...instance, end: '2026-12-31T00:00:00.000Z' },
       { ...instance, status: 'complete' },
       { ...instance, success: true },
-      { ...instance, error: { name: 'RangeError', message: errorMessage + ' changed' } },
+      { ...instance, error: { name: 'RangeError', message: expectedErrorMessage + ' changed' } },
       { ...instance, step_count: fixture.stepCount + 1 },
       { ...instance, steps: [{ name: 'unexpected-failed-step', success: false,
-        attempts: [{ success: false, error: { name: 'RangeError', message: errorMessage } }] }] }
+        attempts: [{ success: false, error: { name: 'RangeError', message: expectedErrorMessage } }] }] }
     ];
     for (const mismatch of mismatches) {
       assert.throws(() => verifyHistoricalWorkflowInstance(
