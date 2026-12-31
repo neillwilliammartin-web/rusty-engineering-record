@@ -1662,7 +1662,8 @@ test('public-submit step reloads the exact prepared intent and reservation, then
   });
   const runtime = {
     repository: {
-      async getHeartbeatState() { return heartbeatState(); },
+      async getHeartbeatLeaseState() { calls.push(['lease-read']); return heartbeatState(); },
+      async getHeartbeatState() { calls.push(['full-state-read']); return heartbeatState(); },
       async getJob(id) {
         calls.push(['get-job', id]);
         return job;
@@ -1737,6 +1738,10 @@ test('public-submit step reloads the exact prepared intent and reservation, then
   assert.ok(calls.some(call => call[0] === 'save-receipt' &&
     call[1] === actionId && call[2] === 'accepted'));
   assert.equal(calls.filter(call => call[0] === 'POST').length, 1);
+  assert.equal(calls.filter(call => call[0] === 'lease-read').length, 2,
+    'preflight and comment submission use the one-read lease accessor');
+  assert.equal(calls.filter(call => call[0] === 'full-state-read').length, 0,
+    'comment submission does not refresh the unrelated daily post-count ledger');
   assert.equal(step.calls[0].options.retries.limit, 0);
 
   const replay = await runPublicActionSubmissionStep({
@@ -1749,6 +1754,59 @@ test('public-submit step reloads the exact prepared intent and reservation, then
   assert.equal(calls.filter(call => call[0] === 'POST').length, 1);
 });
 
+
+test('public-submit keeps the full daily post-count read and defers at the five-post limit', async () => {
+  const step = durableStep();
+  const calls = [];
+  const day = now.slice(0, 10);
+  const postJob = { ...job, kind: 'post', payload: { text: 'A scheduled original post.' } };
+  const postIntent = { ...intent, kind: 'post', payload: postJob.payload, workProfile: 'a' };
+  const postMarker = {
+    ...marker, actionId, jobId: postJob.id, idempotencyKey: postIntent.idempotencyKey,
+    state: 'prepared', preparedAt: now, startedAt: null, usageReservationId: null
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatLeaseState() { calls.push('lease'); return heartbeatState(); },
+      async getHeartbeatState() {
+        calls.push('full');
+        return {
+          ...heartbeatState(),
+          postCountReadbackStatusByUtcDate: { [day]: 'available' },
+          postCountByUtcDate: { [day]: 5 }
+        };
+      },
+      async getJob(id) { assert.equal(id, actionId); return postJob; },
+      async getPublicActionIntent(id) { assert.equal(id, actionId); return postIntent; },
+      async getPublicActionSubmission(id) { assert.equal(id, actionId); return postMarker; },
+      async updateJob(updated) { calls.push(['update-job', updated.reason]); return true; }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async beginPublicActionSubmission() { throw new Error('post at daily limit must not start'); },
+        async savePublicActionSubmissionReceipt() { throw new Error('post at daily limit must not save a receipt'); }
+      },
+      platform: { async submit() { calls.push('POST'); throw new Error('post at daily limit must not submit'); } }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'a' })
+  };
+  const result = await runPublicActionSubmissionStep({
+    step,
+    envelope: envelope({
+      workProfile: 'a', phase: 'public-submit',
+      workUnit: { kind: 'public-submit', recordId: actionId, reservationId: null },
+      stepCount: 3
+    }),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+  assert.equal(result.status, 'deferred-before-submission');
+  assert.equal(calls.filter(call => call === 'lease').length, 2);
+  assert.equal(calls.filter(call => call === 'full').length, 1,
+    'original posts retain the authoritative daily attempt-count read');
+  assert.equal(calls.includes('POST'), false);
+});
 test('public-submit step fails closed when its prepared marker is missing', async () => {
   const calls = [];
   const runtime = {
