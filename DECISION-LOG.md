@@ -2871,3 +2871,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The first notification reply also expires in this replay because all 15 notifications are delivered at the first slot; the other 14 replies happen to be processed successfully. The test must stagger notification arrivals as well as ordinary discussion jobs, rather than preloading a day's work as if all sources arrived at midnight.
 - Decision: correct only the offline replay fixture. Seed ordinary comments at their assigned natural slot, and make the fake notifications endpoint return one newly received notification per slot for the first 15 slots. Preserve all 48 natural :15/:45 invocations, exact 50 comment/reply + five post target, shared 21-second public-write gap, three-per-heartbeat limit, all safety gates and current expiry logic. Do not weaken expiry, increase resource caps, change production runtime, or use live interactions.
 - Exact failing head: `75a68064558c50d31b3dc5a59f8c22a94a4e3e3c`; Source CI had 2,918 passing tests and one failing replay assertion. The failure was caused by stale pre-seeded test jobs. No production Worker/Workflow/D1/KV/DO, Cron, public action, model, budget or secret was touched.
+
+
+## 2026-12-31T15:43:00Z UTC — stagger replay fixtures (pre-change)
+
+- Re-read the exact current test `tests/worker/workflow-48-slot-full-workload.test.js` and the prior Source CI failure diagnosis.
+- The 35 ordinary comment jobs are seeded before the first 00:15 slot with the same creation timestamp. The fake notification endpoint returns all 15 notifications on every heartbeat. This causes jobs to expire before their assigned later publish slots and misrepresents when discussions and notifications arrive in a real day.
+- Decision: change only the offline fixture so it seeds one ordinary comment immediately before each of the first 35 natural heartbeat runs, and returns one new notification for each of the first 15 heartbeat runs. Keep the 48 natural slots, 35 ordinary comments + 15 replies + five posts, AI behaviour, real freshness checks, daily caps, 21-second gap, profile checks and per-slot/daily assertions unchanged. No runtime or resource limit change.
+- Current PR head before patch: `f2bf37080c8b26dfd341786224ec7638304ad484`. Exact-head CI currently running; no production or live service touched.
