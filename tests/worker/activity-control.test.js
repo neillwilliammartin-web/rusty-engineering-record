@@ -218,6 +218,13 @@ test('community reservation schema migration preserves legacy rows and adds star
     "VALUES(?,?,?,?,1,'pending',?,?,NULL,?)"
   ).run('legacy-thread-reservation', dayUtc, 'ordinary_comment', 'thread-participation',
     seededAt, seededAt, 'legacy-thread-job');
+  storage.db.exec(
+    "CREATE TABLE rusty_activity_actions (" +
+    "action_id TEXT PRIMARY KEY, day_utc TEXT NOT NULL, profile TEXT NOT NULL, kind TEXT NOT NULL, " +
+    "target_id TEXT, content_hash TEXT NOT NULL, expires_at TEXT NOT NULL, payload_json TEXT NOT NULL, " +
+    "status TEXT NOT NULL, claim_token TEXT, heartbeat_id TEXT, started_at TEXT, outcome_ref TEXT, " +
+    "verified_badge INTEGER NOT NULL DEFAULT 0, readback_json TEXT)"
+  );
 
   const control = new RustyActivityControlStateMachine(storage, { verifyBudgetGrant: () => true });
   assert.deepEqual(control.getCommunityActionReservation('legacy-thread-reservation'), {
@@ -233,6 +240,12 @@ test('community reservation schema migration preserves legacy rows and adds star
     "UPDATE rusty_activity_community_reservations SET status='started' WHERE idempotency_key=?"
   ).run('legacy-thread-reservation');
   assert.equal(control.getCommunityActionReservation('legacy-thread-reservation').status, 'started');
+
+  const actionColumns = storage.db.prepare(
+    'PRAGMA table_info(rusty_activity_actions)'
+  ).all().map(row => row.name);
+  assert.ok(actionColumns.includes('slot_released'),
+    'legacy action tables gain the additive released-slot marker');
 
   const indexes = storage.db.prepare(
     "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='rusty_activity_community_reservations'"
@@ -1162,6 +1175,108 @@ test('thread action claim preserves the 50/day cap at the final reserved slot', 
     control, ordinary.actionId, 'a', 'heartbeat-after-final-thread-slot',
     '2026-12-31T23:45:21.000Z'
   ), /daily-comment-reply-cap-reached/u);
+});
+
+test('thread reservation releases its daily slot only after authoritative not-visible proof and preserved unsent transport', () => {
+  const { control } = machine();
+  const ordinary = manifest('ordinary-after-proven-unsent');
+  seed(control, [ordinary], { dailyCounts: { commentReplyCommitted: 49 } });
+  const owner = saveCommunityReservationOwner(control, {
+    jobId: 'recoverable-unsent-thread', idempotencyKey: 'recoverable-unsent-thread-key'
+  });
+  const reserved = control.reserveCommunityAction({
+    idempotencyKey: owner.reservationKey, actionType: owner.actionType,
+    jobId: owner.jobId, now: owner.now
+  });
+  assert.equal(reserved.ok, true);
+  const action = prepareReservedThreadAction(control, owner);
+  const claimed = claim(control, action.actionId, 'a', 'heartbeat-unsent-thread', owner.now);
+  assert.equal(claimed.status, 'started');
+  assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 50);
+
+  const initialUnavailableProof = validProof(action, {
+    visible: false, authoritative: false, verifiedBadge: false,
+    transportOutcome: 'not-sent', readbackStatusCode: 503,
+    outcomeRef: 'initial-readback-unavailable'
+  });
+  assert.deepEqual(control.recordActionResult({
+    actionId: action.actionId, claimToken: claimed.claimToken,
+    proof: initialUnavailableProof, now: '2026-12-31T14:30:02.000Z'
+  }), { status: 'quarantined', actionId: action.actionId, idempotent: false });
+  assert.equal(control.getCommunityActionReservation(owner.reservationKey).status, 'uncertain');
+  assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 50);
+
+  const authoritativeRecoveryProof = validProof(action, {
+    visible: false, authoritative: true, verifiedBadge: false,
+    transportOutcome: 'not-sent',
+    readbackAt: '2026-12-31T14:30:22.000Z',
+    outcomeRef: 'authoritative-not-visible-readback'
+  });
+  assert.deepEqual(control.recordActionResult({
+    actionId: action.actionId, claimToken: claimed.claimToken,
+    proof: authoritativeRecoveryProof, now: '2026-12-31T14:30:23.000Z'
+  }), {
+    status: 'quarantined', actionId: action.actionId, idempotent: false, slotReleased: true
+  });
+  assert.equal(control.getCommunityActionReservation(owner.reservationKey).status, 'released');
+  assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 49);
+  assert.equal(control.getDayStatus().commentReplyRemaining, 1);
+  assert.deepEqual(control.recordActionResult({
+    actionId: action.actionId, claimToken: claimed.claimToken,
+    proof: authoritativeRecoveryProof, now: '2026-12-31T14:30:24.000Z'
+  }), {
+    status: 'quarantined', actionId: action.actionId, idempotent: true, slotReleased: true
+  });
+  assert.throws(() => claim(
+    control, action.actionId, 'a', 'heartbeat-unsent-thread-no-resend',
+    '2026-12-31T14:30:30.000Z'
+  ), /action-not-prepared/u);
+});
+
+test('thread reservation release cannot rewrite accepted transport or trust mismatched readback proof', () => {
+  const cases = [
+    { id: 'accepted', originalTransport: 'accepted', recovery: { transportOutcome: 'not-sent' } },
+    { id: 'wrong-profile', originalTransport: 'not-sent', recovery: { profile: 'b' } },
+    { id: 'non-authoritative', originalTransport: 'not-sent', recovery: { authoritative: false } },
+    { id: 'bad-http-status', originalTransport: 'not-sent', recovery: { readbackStatusCode: 503 } },
+    { id: 'wrong-content', originalTransport: 'not-sent', recovery: { contentHash: 'f'.repeat(64) } }
+  ];
+  for (const item of cases) {
+    const { control } = machine();
+    seed(control, []);
+    const owner = saveCommunityReservationOwner(control, {
+      jobId: 'held-thread-' + item.id, idempotencyKey: 'held-thread-key-' + item.id
+    });
+    const reserved = control.reserveCommunityAction({
+      idempotencyKey: owner.reservationKey, actionType: owner.actionType,
+      jobId: owner.jobId, now: owner.now
+    });
+    assert.equal(reserved.ok, true, item.id);
+    const action = prepareReservedThreadAction(control, owner);
+    const claimed = claim(control, action.actionId, 'a', 'heartbeat-held-' + item.id, owner.now);
+    const initial = validProof(action, {
+      visible: false, authoritative: false, verifiedBadge: false,
+      transportOutcome: item.originalTransport, readbackStatusCode: 503,
+      outcomeRef: 'initial-' + item.id
+    });
+    assert.equal(control.recordActionResult({
+      actionId: action.actionId, claimToken: claimed.claimToken,
+      proof: initial, now: '2026-12-31T14:30:02.000Z'
+    }).status, 'quarantined', item.id);
+    const recovery = validProof(action, {
+      visible: false, authoritative: true, verifiedBadge: false,
+      transportOutcome: 'not-sent',
+      readbackAt: '2026-12-31T14:30:22.000Z',
+      outcomeRef: 'recovery-' + item.id,
+      ...item.recovery
+    });
+    assert.deepEqual(control.recordActionResult({
+      actionId: action.actionId, claimToken: claimed.claimToken,
+      proof: recovery, now: '2026-12-31T14:30:23.000Z'
+    }), { status: 'quarantined', actionId: action.actionId, idempotent: true }, item.id);
+    assert.equal(control.getCommunityActionReservation(owner.reservationKey).status, 'uncertain', item.id);
+    assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 1, item.id);
+  }
 });
 
 test('unverified thread result quarantines the action and keeps its reservation charged', () => {
