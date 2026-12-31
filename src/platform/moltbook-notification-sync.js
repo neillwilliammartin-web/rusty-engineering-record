@@ -1719,6 +1719,24 @@ async function pendingNotificationsNeedingRecovery(records, repository, checkedA
         continue;
       }
     }
+    if (linkedJob &&
+        ['queued', 'held', 'deferred'].includes(linkedJob.state) &&
+        linkedJob.kind === 'notification-reply' &&
+        linkedJob.payload?.notificationId === notification.id &&
+        typeof linkedJob.payload?.text === 'string' &&
+        linkedJob.payload.text.trim() &&
+        isCompleteNotificationReply(linkedJob.payload.text) &&
+        isAiWritingProof(linkedJob.payload.aiWriting)) {
+      // Promote an already accepted notification draft so it outranks ordinary
+      // comments. This is a one-time D1 update; subsequent wakes see priority 1.
+      if (linkedJob.priority !== 1 && typeof repository.updateJob === 'function') {
+        const promoted = Object.freeze({ ...linkedJob, priority: 1 });
+        const saved = await repository.updateJob(promoted);
+        if (saved === false) throw new Error('saved notification reply priority promotion failed');
+        linkedJob = promoted;
+      }
+      continue;
+    }
     if (!['held', 'deferred'].includes(linkedJob?.state)) continue;
     if (recoverableReplacementReasons.has(linkedJob.reason)) {
       result.push(notification);
