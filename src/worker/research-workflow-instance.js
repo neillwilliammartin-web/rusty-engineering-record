@@ -526,7 +526,8 @@ async function runResearchWorkflowWork({
   runtimeFactory = createRustyWorkerRuntime,
   publicActionPreparationStep = runPublicActionPreparationStep,
   publicActionReadbackStep = runPublicActionReadbackStep,
-  nowProvider = Date.now
+  nowProvider = Date.now,
+  includeContinuationDiagnostics = false
 } = {}) {
   if (!step || typeof step.do !== 'function') {
     throw new TypeError('research Workflow instance requires durable step.do');
@@ -1534,7 +1535,23 @@ async function runResearchWorkflowWork({
     heartbeatId: payload.heartbeatId,
     workProfile: payload.workProfile,
     executedSteps: workflowEnvelope.stepCount - envelope.stepCount,
-    envelope: workflowEnvelope
+    envelope: workflowEnvelope,
+    ...(includeContinuationDiagnostics === true ? {
+      continuationDiagnostics: Object.freeze({
+        publicActionWorkflowAvailable,
+        initialPublicWrites: Number(initialPublicActionOutcome?.publicWrites ?? 0),
+        readbackOnlyRecovery: initialPublicActionOutcome?.readbackOnlyRecovery === true,
+        activeRunPresent: Boolean(continuationActiveRun),
+        activeRunIdMatches: continuationActiveRun?.runId === payload.heartbeatId,
+        leaseDeadlineStillValid,
+        leaseOwnedAtPublicActionCompletion,
+        completedPublicActionContinuationEligible,
+        readbackRecoveryContinuationEligible,
+        canContinueAfterPublicAction,
+        stepCountAfterResearch: workflowEnvelope.stepCount,
+        publicWritesAfterInitialAction: workflowEnvelope.publicWrites
+      })
+    } : {})
   });
 }
 
