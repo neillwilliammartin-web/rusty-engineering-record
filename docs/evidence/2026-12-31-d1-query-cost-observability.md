@@ -75,3 +75,12 @@ The summary reports actuals only as evidence. It does not change any static quer
 - £0 budget; Cloudflare Free only; Barry Onions untouched.
 
 This audit records existing implementation findings and candidate-only regression tests. Tests remain pending exact-head CI; no production release is claimed.
+
+
+## 2026-12-31T10:25:04Z — integrate action-path cost envelopes
+
+A follow-up source-path review found that the old generic work-unit allowance did not cover public-action preparation. The single candidate now includes a dedicated 150,000-read / 7,400-write envelope for the `public-write` phase, while ordinary research/notification units remain 15,000 / 800. Startup is 25,000 / 400. Finalization and settlement retain their previous protected budgets.
+
+The broad due-selection query-family sum is 136,521 reads; stale recovery is 42,095 reads / 6,062 writes. The documented maximum sequence is 185,200 reads / 18,440 writes. Full 200,000 / 18,440 reservation is required before D1-dependent work begins. The separate per-query instrumentation records actuals for future calibration but never lowers static bounds automatically.
+
+Candidate tests have been added but have not yet run. No production operation or deployment occurred.
