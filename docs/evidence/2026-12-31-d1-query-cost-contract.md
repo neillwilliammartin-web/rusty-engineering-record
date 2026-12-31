@@ -217,3 +217,8 @@ Both due-conversation selectors retain their 2,000-row source windows but now ex
 The stale terminal-job source is a materialized 2,001-row window using the partial index from supporting migration 0013. Its owner count preserves the overflow signal even if later intent/outcome filters reduce the qualifying owners. The 30,000-row read reservation remains in place with the bounded owner sources, materialized terminal window, latest-attempt lookups and 2,001 action-row sentinel included in its documented basis; exact-head full CI remains the acceptance gate.
 
 Production migration 0012 remains applied and verified by run 52890261035. Supporting migration 0013 remains in draft PR #1635 and unapplied. No production D1 query, migration, Workflow dispatch, Worker deployment, synthetic heartbeat or public Moltbook action occurred.
+
+
+## 2026-12-31T03:29:11Z UTC — stale-owner query capture alignment
+
+Both stale-owner query-plan test hooks now match the leading `terminal_job_candidates AS MATERIALIZED` CTE. The bulk public-action state binding assertion reads the sole argument at parameter zero. Production SQL is unchanged; fresh exact-head source CI is required.

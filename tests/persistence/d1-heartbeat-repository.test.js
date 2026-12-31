@@ -3751,7 +3751,7 @@ test('stale-run intent recovery probes the parent index from bounded owners inst
     const prepared = originalPrepare(sql);
     return {
       bind(...params) {
-        if (sql.includes('owner_candidates(record_id) AS')) {
+        if (sql.includes('terminal_job_candidates AS MATERIALIZED')) {
           capturedIntentLookup = { sql, params };
         }
         prepared.bind(...params);
@@ -3933,7 +3933,7 @@ test('stale recovery reads only the latest intent for an owner with a long retry
   assert.equal(inspection.unresolvedActions.length, 1);
   assert.equal(inspection.safeToReleaseLease, false,
     'the latest uncertain action must keep the stale lease protected');
-  const query = queries.find(item => item.sql.includes('owner_candidates(record_id) AS'));
+  const query = queries.find(item => item.sql.includes('terminal_job_candidates AS MATERIALIZED'));
   assert.ok(query, 'stale recovery must execute the bounded owner/intent query');
   assert.match(query.sql, /ORDER BY candidate\.attempt_number DESC LIMIT 1/u);
   assert.match(query.sql, /idx_rusty_runtime_parent/u);
