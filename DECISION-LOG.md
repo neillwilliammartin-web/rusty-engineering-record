@@ -3735,3 +3735,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The offline CPU-profile run at the preceding exact candidate exposed two unit fixtures that submit fresh `ordinary-comment` intents without implementing the new `platform.readSourcePost` precondition. They now return `not-sent` before the mocked transport, so the tests' transport/readback assertions fail.
 - Keep the production preflight fail-closed. Update only these fixtures with a stub returning `available: true`, the exact requested `postId`, and a positive `contentLength`. The readback test must still show submission and readback as separate bounded work units; the legacy test must still prove prepare → begin → transport → receipt ordering.
 - No production behaviour, public caps, or live resources/actions are changed.
+
+
+## 2026-12-31T20:49:24Z UTC — exact source-reader stubs added to the two affected unit tests
+
+- Updated the two failing `tests/unit/heartbeat-engine.test.js` fixtures to return an exact, non-empty source-post result from `platform.readSourcePost` before their mocked submit call.
+- The independent work-unit test still asserts that submission does not perform API readback and that the separate readback call happens once. The legacy submission test still asserts prepare → begin → transport → receipt ordering. Only the test platform contract changed; the production fail-closed source check remains intact.
+- The next exact-head CPU-profile and Source CI runs must confirm these fixtures pass. No production or live Rusty resources/actions were touched.
