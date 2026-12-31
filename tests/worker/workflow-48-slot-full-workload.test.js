@@ -436,7 +436,26 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
       perSlotSteps,
       notificationStates: notificationJobs.map(job => ({ id: job?.id, state: job?.state, reason: job?.reason })),
       postStates: postJobs.map(job => ({ id: job?.id, state: job?.state, reason: job?.reason })),
-      heartbeatStatuses: perSlotSteps.map(slot => ({ id: slot.heartbeatId, status: slot.status, postScheduling: slot.postScheduling }))
+      heartbeatStatuses: perSlotSteps.map(slot => ({
+        id: slot.heartbeatId,
+        status: slot.status,
+        postScheduling: slot.postScheduling,
+        notificationStatus: slot.notificationStatus,
+        notificationReplyStatus: slot.notificationReplyStatus,
+        notificationPageCursorStatus: slot.notificationPageCursorStatus,
+        notificationSyncSummary: slot.notificationSyncSummary ? {
+          postsAvailableInPage: slot.notificationSyncSummary.postsAvailableInPage,
+          postsSelected: slot.notificationSyncSummary.postsSelected,
+          postsRemainingInPage: slot.notificationSyncSummary.postsRemainingInPage,
+          postScanBlocked: slot.notificationSyncSummary.postScanBlocked,
+          postScanIncomplete: slot.notificationSyncSummary.postScanIncomplete,
+          postScanDeferredForBudget: slot.notificationSyncSummary.postScanDeferredForBudget,
+          notificationPageCursorPersisted: slot.notificationSyncSummary.notificationPageCursorPersisted,
+          notificationPageCursorAdvanced: slot.notificationSyncSummary.notificationPageCursorAdvanced,
+          notificationPageCursorHasMore: slot.notificationSyncSummary.notificationPageCursorHasMore,
+          pendingWork: slot.notificationSyncSummary.pendingWork
+        } : null
+      }))
     }));
   assert.ok(notificationJobs.every(job => job?.state === 'completed'),
     'all 15 notification replies must complete: ' + JSON.stringify({
