@@ -3418,3 +3418,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Decision: retain the existing one-check-per-natural-heartbeat contract. The heartbeat engine explicitly supports reusing a `profileCheckSummary` for same-heartbeat continuations, and both profiles are fixed by the :15/:45 slot mapping. A second action in the same heartbeat does not require a second profile lookup; repeating it would add unnecessary reads and contradict the continuation reuse path. Idle slots still receive one check.
 - Keep the exact 48-check assertion and per-slot diagnostic. The source fix preserves the summary across the initial submit and sends empty due-job lists through the heartbeat runner, so the expected count is one for every slot regardless of whether it contains zero, one or two public writes.
 - This is an offline test-contract decision only. No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T20:28:46Z UTC — idle profile check must not invoke the full public-action heartbeat runner
+
+- The first attempt to route an empty due-job list through `runHeartbeat` caused two focused Workflow tests to fail because their intentionally minimal no-action runtime does not expose the complete public-action port set. It would also unnecessarily acquire a public-action lease just to perform a profile GET.
+- Revised decision: keep the no-due early return, but perform the same bounded profile GET directly in that branch when no same-slot `profileCheckSummary` is already available. Return a compact summary carrying `available`, safe failure details, profile name, `wakeSlot`, and `checkedAt` so later same-heartbeat continuations reuse it. Record the same profile-check event when the runtime exposes the event writer. No job selection, lease acquisition, public POST, or research work is added to the idle path.
+- Preserve the initial action's profile summary across submission as already implemented. This should yield exactly one profile check per natural slot without extra checks per public action.
+- The full offline suite exposed the incomplete-port issue; validation of the revised idle path is pending. No production or live Rusty resources/actions were touched.
