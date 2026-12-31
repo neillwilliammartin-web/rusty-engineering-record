@@ -243,8 +243,9 @@ export function createD1UsageMeter({ maxRowsRead = null, maxRowsWritten = null }
         }
         queryCosts.set(key, current);
       }
-      if (value.queryCostSummaryIncomplete === true ||
-          (Number.isSafeInteger(value.queryCostCount) && value.queryCostCount > value.queryCosts.length) ||
+      if (value.queryCostSummaryIncomplete !== false ||
+          !Number.isSafeInteger(value.queryCostCount) || value.queryCostCount < value.queryCosts.length ||
+          value.queryCostCount > value.queryCosts.length ||
           (value.queryCount > 0 && value.queryCosts.length === 0)) queryCostSummaryIncomplete = true;
     } else if (value.queryCount > 0) {
       queryCostSummaryIncomplete = true;
