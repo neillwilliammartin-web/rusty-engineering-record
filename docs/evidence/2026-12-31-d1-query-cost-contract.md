@@ -254,3 +254,19 @@ Migration 0012 was applied and verified by owner-approved run 52890261035 at 02:
 PR #1639 merged to main at `cb8d021a37207ac9932770f5f981008bd37be7d3` (source CI run 52894906344 passed). The manual workflow's preflight now inspects the existing `sqlite_master.sql` definition and fails closed unless it exactly matches the reviewed partial index definition. Post-apply verification checks the migration ledger, exact stored SQL and EXPLAIN access path. Migration 0013 remains unapplied and undispatched; separate explicit approval and a successful live preflight are still required.
 
 Exact Worker candidate documentation head `99ac2f1d68fd46489de439727ca735659e6c4f56` passed all six required checks: source CI run 52895171403 (2,832/2,832), fast feedback 52895171343 (2,832/2,832), offline CPU profile 52895171290, Cron watchdog 52895171311, first-pass writing 52895171346 and offline verification 52895171288. No production operation occurred.
+
+
+## 2026-12-31T10:23:18Z UTC — phase-specific action-path envelope correction
+
+The generic 15,000-read / 800-write work-unit ceiling was not sufficient for the public-action preparation call graph. That phase can execute the bounded due-job selection path or stale-run recovery, including the 30,006-row due-job queries and the 6,000-write community reconciliation bound. The old test compared those large query bounds with the initialization ceiling, not the actual public-action preparation phase.
+
+The candidate now separates the phases:
+
+- Initialization: 25,000 reads / 400 writes, covering the 8,000-row recoverable-held-job window, two 2,000-row post-slot windows, 90-ID job lookup, up to 50 point intent reads and at most 12 runtime-record writes.
+- Ordinary research/notification work unit: unchanged at 15,000 / 800.
+- Public-action preparation: 150,000 / 7,400, covering a deliberately broad due-selection read sum of 136,521 and stale recovery at 42,095 reads / 6,062 writes.
+- Finalization: unchanged at 9,900 / 10,623; settlement remains 100 / 5.
+
+With preflight 200 / 12, the worst documented sequence is 185,200 rows read / 18,440 written, within the existing 200,000 / 18,440 heartbeat cap. The candidate requires the complete 200,000 / 18,440 burst reservation before starting D1 work; no partial reservation can start a job that may later be denied for insufficient reserved resources. Daily working ceilings and the 25% Free reserve are unchanged.
+
+These are source-derived upper bounds, not average measured action costs. Historical aggregate readings calibrate the account-wide stale tail; the retired broad-query sample remains stress evidence only. Candidate tests have been added but exact-head CI is pending. No production operation or deployment is claimed.
