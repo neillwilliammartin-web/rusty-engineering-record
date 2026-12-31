@@ -1,3 +1,11 @@
+## 2026-12-31T22:43:02.507Z UTC — live Source CI log retrieval unavailable while job is running
+
+- Attempted to retrieve logs for Source CI job `164270318425` while the full offline suite was still in progress. GitHub returned HTTP 404 `BlobNotFound`; no test failure was reported by this response.
+- **Decision:** do not retry the log endpoint repeatedly while the job is active. Continue monitoring the job summary and retrieve logs after completion if a failure needs diagnosis.
+- No repository source, production, D1, AI or public state was changed by the read attempt.
+
+---
+
 ## 2026-12-31T22:41:53.345Z UTC — fresh due selection now excludes jobs with saved action intents
 
 - The SQLite due-job candidate query now checks for any `action_intent` record whose `parent_id` matches the job. Such jobs are excluded from the fresh queued/deferred lane until a separate GET-only recovery selector proves the exact D1 intent/submission/outcome conditions.
