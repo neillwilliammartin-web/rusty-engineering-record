@@ -2207,3 +2207,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Production migration 0012 was applied and verified by separately approved run 52890261035 at 02:58:48Z. Supporting migration 0013 and its variable-length storage preflight hardening are merged to main via PRs #1635 and #1638 respectively, but migration 0013 is still unapplied and its manual workflow undispatched.
 - PR #1611 remains draft, open, unmerged and undeployed. Merging it triggers the controlled production Worker deployment workflow. Keep it draft until migration 0013 has separate approval, application and verification, and Worker deployment has fresh explicit approval.
 - No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action occurred.
+
+
+## 2026-12-31T03:39:05Z UTC — migration 0013 exact-definition verification merged
+
+- Supporting PR #1639 merged to `main` at `cb8d021a37207ac9932770f5f981008bd37be7d3` at 03:37:41Z; its source CI passed in run 52894906344. The manual migration 0013 workflow now inspects any existing `sqlite_master.sql` definition and refuses a same-name index unless the stored SQL matches the reviewed descending `(updated_at, record_id)` index and exact held/completed/failed job predicate. Post-apply checks verify migration ledger, exact stored SQL and EXPLAIN index path.
+- Migration 0013 remains unapplied and undispatched; fresh explicit approval and a successful live preflight remain mandatory.
+- Documentation checkpoint head `99ac2f1d68fd46489de439727ca735659e6c4f56` passed all six required workflows: source CI 52895171403 (2,832 passed, 0 failed), fast feedback 52895171343 (2,832 passed, 0 failed), offline CPU profile 52895171290, Cron watchdog 52895171311, first-pass writing 52895171346 and offline verification 52895171288.
+- PR #1611 remains draft/open/unmerged/undeployed. Its merge triggers controlled Worker deployment; migration 0013 and fresh Worker deployment approval remain separate gates. No production operation or public Moltbook action occurred.

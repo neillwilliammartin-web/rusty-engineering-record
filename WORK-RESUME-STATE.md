@@ -3319,3 +3319,11 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 4. After approved deployment, validate Cron and direct Workflow-step CPU strictly below 10 ms using natural production heartbeats only. No synthetic heartbeat or manual live Workflow test. No automatic rollback.
 
 No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed in this continuation.
+
+
+## 2026-12-31T03:39:05Z UTC — migration 0013 verification hardening completed
+
+- PR #1639 merged to `main` at `cb8d021a37207ac9932770f5f981008bd37be7d3`; source CI run 52894906344 passed. The manual 0013 workflow now checks the existing index's exact stored `sqlite_master.sql` definition before applying, then verifies migration ledger, exact definition and EXPLAIN access path afterward. This supersedes the prior note that PR #1639 was still draft/unmerged.
+- Migration 0013 is still **not applied** and its workflow has not been dispatched. The workflow is manual-only and needs fresh explicit owner approval plus a successful current account-wide preflight.
+- PR #1611 documentation checkpoint head `99ac2f1d68fd46489de439727ca735659e6c4f56` passed all six required workflows: source CI 52895171403 and fast feedback 52895171343 each passed 2,832/2,832 tests; offline CPU profile 52895171290, Cron watchdog 52895171311, first-pass writing 52895171346 and offline verification 52895171288 all passed.
+- PR #1611 remains draft/open/unmerged/undeployed. Its merge triggers controlled Worker deployment. Do not merge or deploy before migration 0013 is separately approved/applied/verified and fresh Worker deployment approval is given.
