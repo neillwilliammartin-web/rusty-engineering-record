@@ -97,15 +97,27 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     assert.equal(target.pathname.includes('/agents/dm'), false, 'DM routes are forbidden');
     fetchPaths.push(target.pathname);
     if (target.pathname === '/api/v1/notifications') {
-      // Model fresh notifications arriving at each natural heartbeat. Returning
-      // the entire day's inbox at 00:15 would make later replies correctly expire
-      // before publication and would not represent a live inbox.
-      const slotIndex = Math.floor(
-        (Date.parse(clock.now()) - Date.parse(`${DAY}T00:15:00.000Z`)) / (30 * 60_000)
-      );
-      const slotNotifications = slotIndex >= 0 && slotIndex < notifications.length
-        ? [{ ...notifications[slotIndex], created_at: clock.now() }] : [];
-      return new Response(JSON.stringify({ success: true, data: { notifications: slotNotifications } }), {
+      // Mirror the real inbox cursor: a missed read keeps the same page pending,
+      // and a later natural slot resumes it instead of skipping to wall-clock page N.
+      const cursor = target.searchParams.get('cursor');
+      const pageIndex = cursor === null ? 0 : Number(cursor.replace(/^page-/u, ''));
+      if (!Number.isSafeInteger(pageIndex) || pageIndex < 0 || pageIndex >= notifications.length) {
+        return new Response(JSON.stringify({ success: true, data: { notifications: [] } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' }
+        });
+      }
+      const item = notifications[pageIndex];
+      item.receivedAt ??= clock.now();
+      const nextCursor = pageIndex + 1 < notifications.length ? `page-${pageIndex + 1}` : null;
+      return new Response(JSON.stringify({
+        success: true,
+        data: {
+          notifications: [{ ...item, created_at: item.receivedAt }],
+          next_cursor: nextCursor,
+          has_more: nextCursor !== null
+        }
+      }), {
         status: 200,
         headers: { 'content-type': 'application/json' }
       });
