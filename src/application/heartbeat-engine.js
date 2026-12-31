@@ -1878,7 +1878,7 @@ export function selectRunnablePublicActionJob({
     // When a notification was served last, let the discussion lane join the
     // priority-1 band so the existing lane alternation can give it the next
     // opportunity before its 30-minute immediate-publish window expires.
-    if (lastServedLane === 'notification' && laneFor(candidate) === 'discussion') {
+    if (lastServedLane === 'notification' && laneFor(candidate) === 'discussion' && candidate.priority === 2) {
       return Math.min(candidate.priority, 1);
     }
     // A recovered scheduled post has already consumed at least one editorial
