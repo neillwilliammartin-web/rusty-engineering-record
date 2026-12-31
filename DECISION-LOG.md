@@ -1,3 +1,12 @@
+## 2026-12-31T22:39:19.977Z UTC — add a conservative D1-independent due-job selector
+
+- **Source contract reviewed:** D1 `listDueJobs(at, limit)` bounds the full job candidate history, selects due queued/deferred work plus specific public-action recovery states, applies notification/comment/follow expiry windows, and orders by priority then scheduled/created time and ID. Recovery eligibility depends on action intent, submission and outcome records.
+- **Decision:** first add a deliberately conservative SQLite `listDueJobs` implementation for fresh queued/deferred work only. It will enforce the same 5000-record candidate bound, due timestamps, the documented 72-hour notification, 24-hour comment/thread and 6-hour follow freshness windows, stable ordering and 500-item result cap. Running/held/completed readback recovery is excluded until its complete intent/submission/outcome proof is implemented; do not silently treat it as fresh work or authorise a POST.
+- **Validation plan:** wrapper tests for due ordering, future scheduling, retry times, expiry boundaries, terminal-state exclusion, malformed records and candidate overflow. Then exact-head CI.
+- **Safety:** offline-only; no production binding, D1, AI inference or Moltbook action.
+
+---
+
 ## 2026-12-31T22:38:55.820Z UTC — remove duplicate SQLite notification pacing method definitions
 
 - **Finding:** exact-head review found three definitions each of `getNotificationDraftPacing`, `setNotificationDraftPacing` and `releaseNotificationDraftPacing` in the same state-machine class. JavaScript silently uses only the last definition, so earlier variants were dead code and made the actual contract difficult to audit.
