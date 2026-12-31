@@ -319,6 +319,9 @@ test('public submission and API readback are independent bounded work units', as
   let submissions = 0;
   let readbacks = 0;
   const platform = {
+    async readSourcePost(postId) {
+      return { available: true, postId, contentLength: 18 };
+    },
     async submit(value) {
       submissions += 1;
       assert.equal(value.id, intent.id);
@@ -392,6 +395,9 @@ test('legacy public submission persists preparation before the atomic start mark
     }
   };
   const platform = {
+    async readSourcePost(postId) {
+      return { available: true, postId, contentLength: 18 };
+    },
     async submit() {
       events.push(['transport']);
       return { accepted: true, status: 201, remoteId: 'legacy-remote-comment' };
