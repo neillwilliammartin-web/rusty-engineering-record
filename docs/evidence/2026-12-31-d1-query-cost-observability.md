@@ -1,6 +1,7 @@
 # D1 query-cost observability audit
 
-**Recorded:** 2026-12-31T10:17:31Z UTC
+**Initial audit:** 2026-12-31T10:17:31Z UTC
+**Implementation checkpoint:** 2026-12-31T10:22:45Z UTC
 **Candidate branch:** `feat/d1-query-cost-observability-20261231`
 **Base:** production-release branch at `0321f9409484816a26a87e89d6c9eb95ece80007`
 **Production changes:** None. No D1 writes, migrations, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action.
@@ -66,6 +67,23 @@ Important interpretation: these readings are measured query costs and per-query 
 3. Carry the small bounded summary through durable step envelopes and aggregate it on replay without changing the existing aggregate counters.
 4. Include the bounded summary in the existing PostHog event, retaining one request per heartbeat and no extra D1 work.
 5. Add deterministic tests for reservation-before-prepare, actual-vs-bound accounting, batch sums, durable replay aggregation, truncation/legacy coverage and PostHog content filtering.
+
+
+## Candidate implementation checkpoint — 2026-12-31T10:22:45Z
+
+Candidate-only code and tests have now been added:
+
+- `src/persistence/d1-usage-meter.js`: tracks reserved bounds, actual rows, maximum actual rows, maximum declared bounds, calls, missing metadata and bound violations by query ID plus sanitized phase/work-unit kind.
+- Admitted batches retain each statement's individual bound as well as the atomic combined reservation.
+- Durable step usage envelopes carry a maximum of 32 highest-cost query groups. The aggregate meter merges these on first execution and replay. If legacy envelopes, unknown metadata, bound violations or truncation prevent a complete breakdown, the summary is explicitly marked incomplete.
+- `src/worker/d1-metered-workflow-step.js`: derives only phase and work-unit kind from the step name; heartbeat IDs and record identifiers are not retained.
+- `src/worker/research-workflow-instance.js` and `src/worker/scheduled-handler.js`: preserve the optional query-cost summary through validated preflight payloads and final Workflow usage evidence. Existing aggregate D1 counters and settlement inputs remain unchanged.
+- `src/worker/posthog-telemetry.js`: adds the bounded content-free query-cost summary to the existing heartbeat event. No additional PostHog request or D1 write is introduced.
+- Tests added for query reservation vs actuals, batch aggregation, over-bound reporting, 32-entry truncation, Workflow replay, preflight validation and PostHog privacy filtering.
+
+The summary reports actuals only as evidence. It does not change any static query bound, per-step budget, per-heartbeat ceiling or daily allowance. Historical actuals cannot automatically lower a reservation.
+
+**Validation status:** tests have been added but have not yet run. Exact-head CI is required. No production deployment or runtime action has occurred.
 
 ## Guardrails
 
