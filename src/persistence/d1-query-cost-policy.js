@@ -9,7 +9,7 @@ const readOverrides = Object.freeze({
   'heartbeat-notifications-by-ids-read': bound(90, 0, 'validated-90-id-array'),
   'heartbeat-notification-comment-page-states-by-ids-read': bound(90, 0, 'validated-90-id-array'),
   'heartbeat-public-action-states-for-jobs-read': bound(90, 0, 'validated-90-id-array-and-latest-per-parent'),
-  'heartbeat-events-by-ids-read': bound(90, 0, 'validated-90-id-array'),
+  'heartbeat-events-by-ids-read': bound(2000, 0, 'validated-2000-id-array'),
   'heartbeat-outstanding-jobs-read': bound(2000, 0, 'indexed-2000-row-window'),
   'heartbeat-held-jobs-read': bound(2000, 0, 'indexed-2000-row-window'),
   'heartbeat-runtime-records-by-type-list': bound(2000, 0, 'indexed-2000-row-window'),
@@ -82,6 +82,17 @@ const writeOverrides = Object.freeze({
   'heartbeat-usage-reservation-increment': bound(1, 1, 'daily-counter-primary-key'),
   'heartbeat-ai-invocation-initialise': bound(1001, 1, 'daily-ledger-window-and-single-row-insert'),
   'heartbeat-ai-invocation-increment': bound(1, 1, 'daily-counter-primary-key'),
+  'heartbeat-public-action-submission-start-write': bound(1, 1, 'single-submission-record-key'),
+  'heartbeat-lease-acquire-write': bound(1, 1, 'heartbeat-singleton-key'),
+  'heartbeat-lease-complete-write': bound(1, 1, 'heartbeat-singleton-key'),
+  'heartbeat-usage-reservation-settle-write': bound(1, 1, 'single-reservation-key'),
+  'heartbeat-usage-reservation-mark-unknown-write': bound(1, 1, 'single-reservation-key'),
+  'heartbeat-notification-draft-pacing-release-write': bound(1, 1, 'single-notification-key'),
+  'heartbeat-operation-mode-versioned-update-write': bound(1, 1, 'operation-mode-singleton-key'),
+  'heartbeat-notification-comment-page-state-delete-write': bound(1, 1, 'single-cursor-key'),
+  'heartbeat-retire-notification-write': bound(1, 1, 'single-notification-key'),
+  'heartbeat-acknowledge-notification-write': bound(1, 1, 'single-notification-key'),
+  'heartbeat-action-submission-state-update-write': bound(1, 1, 'single-submission-record-key'),
   'heartbeat-notification-page-checkpoint': bound(1, 1, 'single-cursor-key'),
   'heartbeat-notification-scan-checkpoint': bound(1, 1, 'single-cursor-key'),
   'heartbeat-notification-expiry-job': bound(2, 2, 'one-job-and-one-notification'),
@@ -130,7 +141,6 @@ export function getD1QueryCostBound(queryId) {
   if (queryId.startsWith('heartbeat-usage-reservation-insert-')) {
     return bound(5000, 1, 'bounded-daily-ledger-and-json-chain');
   }
-  if (queryId.endsWith('-read')) return bound(2000, 0, 'validated-catalogue-read-window');
-  if (queryId.endsWith('-write')) return bound(1, 1, 'single-key-write');
+  
   return null;
 }
