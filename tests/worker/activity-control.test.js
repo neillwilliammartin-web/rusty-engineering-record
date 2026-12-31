@@ -1117,6 +1117,45 @@ test('cutover seed imports joined-thread committed usage separately from shared 
   }), /daily-counts-out-of-range/u);
 });
 
+test('cutover seed imports settled community reservation tombstones for exact-once readback', () => {
+  const { control } = machine();
+  const ownerKey = 'seeded-thread-key:community:' + dayUtc + ':first-attempt';
+  const reservation = seededCommunityReservation({ idempotencyKey: ownerKey });
+  seed(control, [], {
+    dailyCounts: { joinedCommentCommitted: 1 },
+    communityReservations: [reservation]
+  });
+
+  assert.equal(control.getCommunityActionReservation(ownerKey).status, 'settled');
+  assert.equal(control.getCommunityActionReservation(ownerKey).seeded, true);
+  assert.equal(control.getSharedCommentReplyBudgetSnapshot(seededAt).committed, 1);
+  assert.equal(control.getCommunityActionBudgetSnapshot(seededAt)
+    .buckets.ordinary_comment.committed, 1);
+
+  const owner = saveCommunityReservationOwner(control, {
+    jobId: 'seeded-thread-job', idempotencyKey: 'seeded-thread-key'
+  });
+  const replay = control.reserveCommunityAction({
+    idempotencyKey: owner.reservationKey,
+    actionType: owner.actionType,
+    jobId: owner.jobId,
+    now: owner.now
+  });
+  assert.equal(replay.ok, true);
+  assert.equal(replay.reused, true);
+  assert.equal(replay.reservation.status, 'settled');
+  assert.equal(replay.reservation.seeded, true);
+  assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 1,
+    'the imported reservation key must not be counted twice or create a fresh send slot');
+
+  const pending = { ...reservation, status: 'pending', settledAt: null, updatedAt: reservation.createdAt };
+  const invalidControl = machine().control;
+  assert.throws(() => seed(invalidControl, [], {
+    dailyCounts: { joinedCommentCommitted: 1 },
+    communityReservations: [pending]
+  }), /invalid-community-reservation-seed-record/u);
+});
+
 test('five-post cap includes the D1 post attempt count', () => {
   const { control } = machine();
   seed(control, [manifest('post-overflow', { kind: 'post' })], { dailyCounts: { postsCommitted: 5 } });
