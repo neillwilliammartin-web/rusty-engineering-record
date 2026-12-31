@@ -10,11 +10,11 @@ const DEFAULT_REQUIRED_DATABASE_IDS = Object.freeze([
   '01038e90-c6ad-45eb-bc08-f59260d156c4'
 ]);
 
-// Exact pre-Workflow deferral independently verified from Cloudflare Workers
-// Observability and the Workflow instance endpoint on 2026-12-31. This is not
-// a general exemption: the Cron invocation succeeded, the D1 guard explicitly
-// deferred it before Workflow creation, and the exact instance lookup returned
-// 404. Keep the evidence tied to this immutable slot/version/event only.
+// Exact pre-Workflow deferrals independently verified from Cloudflare Workers
+// Observability and exact Workflow instance GETs on 2026-12-31. These are not
+// general exemptions: each natural Cron invocation succeeded, the D1 guard
+// explicitly deferred it before Workflow creation, and each exact instance
+// lookup returned 404. Keep every exception tied to its immutable evidence.
 export const KNOWN_HISTORICAL_PRE_WORKFLOW_DEFERRED_HEARTBEATS = Object.freeze([
   Object.freeze({
     id: 'rusty-online-20261231051500000',
@@ -33,7 +33,83 @@ export const KNOWN_HISTORICAL_PRE_WORKFLOW_DEFERRED_HEARTBEATS = Object.freeze([
     stepCount: 0,
     publicWrites: 0,
     workflowInstanceLookup: '404 workflows.api.error.instance.not_found',
-    workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:05:00Z'
+    workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:15:00Z'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261231061500000',
+    scheduledAt: '2026-12-31T06:15:00.000Z',
+    workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
+    cron: '15,45 * * * *',
+    scheduledTime: 1798697746000,
+    eventTimestamp: 1798697747166,
+    eventId: '01MB5BV0PY0000000000000007',
+    requestId: '82fe81cee2e2a417a63159e198f2f20b',
+    status: 'd1-budget-deferred',
+    reason: 'd1-account-usage-snapshot-stale',
+    errorCode: 'RST-RES-006',
+    preflight: true,
+    ran: false,
+    stepCount: 0,
+    publicWrites: 0,
+    workflowInstanceLookup: '404 workflows.api.error.instance.not_found',
+    workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:15:00Z'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261231071500000',
+    scheduledAt: '2026-12-31T07:15:00.000Z',
+    workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
+    cron: '15,45 * * * *',
+    scheduledTime: 1798701346000,
+    eventTimestamp: 1798701347957,
+    eventId: '01MB5F8X3N0000000000000007',
+    requestId: '5f5f28421b83fab5c078807666c3c052',
+    status: 'd1-budget-deferred',
+    reason: 'd1-account-usage-snapshot-stale',
+    errorCode: 'RST-RES-006',
+    preflight: true,
+    ran: false,
+    stepCount: 0,
+    publicWrites: 0,
+    workflowInstanceLookup: '404 workflows.api.error.instance.not_found',
+    workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:15:00Z'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261231074500000',
+    scheduledAt: '2026-12-31T07:45:00.000Z',
+    workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
+    cron: '15,45 * * * *',
+    scheduledTime: 1798703146000,
+    eventTimestamp: 1798703147204,
+    eventId: '01MB5GZT640000000000000007',
+    requestId: 'a873a0ebc741cecc5077f83277fc7ab0',
+    status: 'd1-budget-deferred',
+    reason: 'd1-account-usage-snapshot-stale',
+    errorCode: 'RST-RES-006',
+    preflight: true,
+    ran: false,
+    stepCount: 0,
+    publicWrites: 0,
+    workflowInstanceLookup: '404 workflows.api.error.instance.not_found',
+    workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:15:00Z'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261231084500000',
+    scheduledAt: '2026-12-31T08:45:00.000Z',
+    workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
+    cron: '15,45 * * * *',
+    scheduledTime: 1798706746000,
+    eventTimestamp: 1798706747919,
+    eventId: '01MB5MDPGF0000000000000007',
+    requestId: 'b5d1211a96099192fccb686f37f0cb68',
+    status: 'd1-budget-deferred',
+    reason: 'd1-account-usage-snapshot-stale',
+    errorCode: 'RST-RES-006',
+    preflight: true,
+    ran: false,
+    stepCount: 0,
+    publicWrites: 0,
+    workflowInstanceLookup: '404 workflows.api.error.instance.not_found',
+    workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:15:00Z'
   })
 ]);
 

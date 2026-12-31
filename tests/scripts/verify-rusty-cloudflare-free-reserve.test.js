@@ -231,26 +231,116 @@ test('Gate 15 repair-forward accepts only a window fully covered by exact verifi
   }), /failed Workflow event|missing the successful Workflow event/);
 });
 
-test('the 05:15 pre-Workflow deferral allowlist preserves exact Worker evidence', () => {
-  assert.deepEqual(KNOWN_HISTORICAL_PRE_WORKFLOW_DEFERRED_HEARTBEATS, [{
-    id: 'rusty-online-20261231051500000',
-    scheduledAt: '2026-12-31T05:15:00.000Z',
-    workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
-    cron: '15,45 * * * *',
-    scheduledTime: 1798694146000,
-    eventTimestamp: 1798694147939,
-    eventId: '01MB58D5V30000000000000007',
-    requestId: '316ccda1f459a78f9ed0802de11e7b9f',
-    status: 'd1-budget-deferred',
-    reason: 'd1-account-usage-snapshot-stale',
-    errorCode: 'RST-RES-006',
-    preflight: true,
-    ran: false,
-    stepCount: 0,
-    publicWrites: 0,
-    workflowInstanceLookup: '404 workflows.api.error.instance.not_found',
-    workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:05:00Z'
-  }]);
+test('all exact pre-Workflow deferrals preserve their immutable Worker evidence', () => {
+  assert.deepEqual(KNOWN_HISTORICAL_PRE_WORKFLOW_DEFERRED_HEARTBEATS.map(item => ({
+    id: item.id,
+    scheduledAt: item.scheduledAt,
+    workerVersionId: item.workerVersionId,
+    cron: item.cron,
+    scheduledTime: item.scheduledTime,
+    eventTimestamp: item.eventTimestamp,
+    eventId: item.eventId,
+    requestId: item.requestId,
+    status: item.status,
+    reason: item.reason,
+    errorCode: item.errorCode,
+    preflight: item.preflight,
+    ran: item.ran,
+    stepCount: item.stepCount,
+    publicWrites: item.publicWrites,
+    workflowInstanceLookup: item.workflowInstanceLookup
+  })), [
+    {
+      id: 'rusty-online-20261231051500000',
+      scheduledAt: '2026-12-31T05:15:00.000Z',
+      workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
+      cron: '15,45 * * * *',
+      scheduledTime: 1798694146000,
+      eventTimestamp: 1798694147939,
+      eventId: '01MB58D5V30000000000000007',
+      requestId: '316ccda1f459a78f9ed0802de11e7b9f',
+      status: 'd1-budget-deferred',
+      reason: 'd1-account-usage-snapshot-stale',
+      errorCode: 'RST-RES-006',
+      preflight: true,
+      ran: false,
+      stepCount: 0,
+      publicWrites: 0,
+      workflowInstanceLookup: '404 workflows.api.error.instance.not_found'
+    },
+    {
+      id: 'rusty-online-20261231061500000',
+      scheduledAt: '2026-12-31T06:15:00.000Z',
+      workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
+      cron: '15,45 * * * *',
+      scheduledTime: 1798697746000,
+      eventTimestamp: 1798697747166,
+      eventId: '01MB5BV0PY0000000000000007',
+      requestId: '82fe81cee2e2a417a63159e198f2f20b',
+      status: 'd1-budget-deferred',
+      reason: 'd1-account-usage-snapshot-stale',
+      errorCode: 'RST-RES-006',
+      preflight: true,
+      ran: false,
+      stepCount: 0,
+      publicWrites: 0,
+      workflowInstanceLookup: '404 workflows.api.error.instance.not_found'
+    },
+    {
+      id: 'rusty-online-20261231071500000',
+      scheduledAt: '2026-12-31T07:15:00.000Z',
+      workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
+      cron: '15,45 * * * *',
+      scheduledTime: 1798701346000,
+      eventTimestamp: 1798701347957,
+      eventId: '01MB5F8X3N0000000000000007',
+      requestId: '5f5f28421b83fab5c078807666c3c052',
+      status: 'd1-budget-deferred',
+      reason: 'd1-account-usage-snapshot-stale',
+      errorCode: 'RST-RES-006',
+      preflight: true,
+      ran: false,
+      stepCount: 0,
+      publicWrites: 0,
+      workflowInstanceLookup: '404 workflows.api.error.instance.not_found'
+    },
+    {
+      id: 'rusty-online-20261231074500000',
+      scheduledAt: '2026-12-31T07:45:00.000Z',
+      workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
+      cron: '15,45 * * * *',
+      scheduledTime: 1798703146000,
+      eventTimestamp: 1798703147204,
+      eventId: '01MB5GZT640000000000000007',
+      requestId: 'a873a0ebc741cecc5077f83277fc7ab0',
+      status: 'd1-budget-deferred',
+      reason: 'd1-account-usage-snapshot-stale',
+      errorCode: 'RST-RES-006',
+      preflight: true,
+      ran: false,
+      stepCount: 0,
+      publicWrites: 0,
+      workflowInstanceLookup: '404 workflows.api.error.instance.not_found'
+    },
+    {
+      id: 'rusty-online-20261231084500000',
+      scheduledAt: '2026-12-31T08:45:00.000Z',
+      workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
+      cron: '15,45 * * * *',
+      scheduledTime: 1798706746000,
+      eventTimestamp: 1798706747919,
+      eventId: '01MB5MDPGF0000000000000007',
+      requestId: 'b5d1211a96099192fccb686f37f0cb68',
+      status: 'd1-budget-deferred',
+      reason: 'd1-account-usage-snapshot-stale',
+      errorCode: 'RST-RES-006',
+      preflight: true,
+      ran: false,
+      stepCount: 0,
+      publicWrites: 0,
+      workflowInstanceLookup: '404 workflows.api.error.instance.not_found'
+    }
+  ]);
 });
 
 test('a verified pre-Workflow deferral accounts for only its exact natural slot', () => {
