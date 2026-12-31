@@ -2765,3 +2765,8 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
   - First-pass writing run `52986032226`: **157/157 passed**.
 - The executable budget model is now three 8-hour shards, 16 heartbeat slots per shard, 44 total durable steps per heartbeat, 16 wait steps and four overhead steps per shard: 724 per shard and 2,172/day. It is a numerical guard only; full activity and replay fit inside 44 steps is not yet proven. The existing live workflow envelope remains unchanged.
 - No production Workflow instance/event, Worker, Durable Object, D1/KV, deployment, public action, Cron, secret, model or budget changed.
+
+## 2026-12-31T15:00:54.078Z UTC — correct three-shard test label (pre-change)
+
+- Reviewed the passing three-shard test file and found one stale test title still said `40-step ceiling`; the actual calculator constant and assertion enforce 44 steps (45 is rejected). This is a naming-only correction; no runtime or expected values change.
+- Update the title to 44-step ceiling and rerun exact-head checks because the test file changes.
