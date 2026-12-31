@@ -728,6 +728,15 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   assert.equal(fetchPaths.includes('/api/v1/notifications'), true);
   const ordinaryCommentWrites = writeEvents.filter(event => event.kind === 'ordinary-comment');
   assert.equal(ordinaryCommentWrites.length, 35);
+  const ordinarySourcePostGets = fetchPaths.filter(path =>
+    /^\\/api\\/v1\\/posts\\/community-post-\\d+$/u.test(path)
+  );
+  assert.equal(ordinarySourcePostGets.length, 35,
+    'each new ordinary comment must perform one exact source-post GET in the protected discussion lane');
+  assert.deepEqual(
+    [...new Set(ordinarySourcePostGets)].sort(),
+    Array.from({ length: 35 }, (_, index) => `/api/v1/posts/community-post-${index + 1}`).sort(),
+    'the source-post GETs must match the exact 35 discovered discussion posts');
   assert.deepEqual(
     ordinaryCommentWrites.map(event => event.sourceId),
     Array.from({ length: 35 }, (_, index) => `community-post-${index + 1}`),
