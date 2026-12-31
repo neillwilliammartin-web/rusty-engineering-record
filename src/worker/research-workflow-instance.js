@@ -964,7 +964,11 @@ async function runResearchWorkflowWork({
     workflowEnvelope = publicActionOutcome.envelope;
 
     if (workflowEnvelope.phase === 'public-submit') {
-      publicActionOutcome = await runPublicActionSubmissionStep({
+      // Submission is a separate durable step, but it must not discard the
+      // profile check already completed by preparation. Later continuations
+      // reuse that check for this same natural heartbeat.
+      const initialProfileCheckSummary = publicActionOutcome.profileCheckSummary ?? null;
+      const submissionOutcome = await runPublicActionSubmissionStep({
         step,
         envelope: workflowEnvelope,
         env,
@@ -972,6 +976,10 @@ async function runResearchWorkflowWork({
         workflowHeartbeatState: publicActionOutcome.heartbeatState ?? null,
         runtimeFactory
       });
+      publicActionOutcome = {
+        ...submissionOutcome,
+        profileCheckSummary: initialProfileCheckSummary
+      };
       workflowEnvelope = publicActionOutcome.envelope;
     }
 
