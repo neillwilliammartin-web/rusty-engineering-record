@@ -161,6 +161,7 @@ export class RustyActivityControlStateMachine {
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_ai_day_bucket ON rusty_activity_ai_reservations(day_utc,bucket,status)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_notification_records (record_type TEXT NOT NULL, record_id TEXT NOT NULL, state TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, payload_json TEXT NOT NULL, PRIMARY KEY(record_type,record_id))");
     this.sql.exec("CREATE INDEX IF NOT EXISTS idx_rusty_activity_notification_pending ON rusty_activity_notification_records(record_type,state,created_at,record_id)");
+    this.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_rusty_activity_job_idempotency ON rusty_activity_notification_records(json_extract(payload_json,'$.idempotencyKey')) WHERE record_type='job'");
   }
 
   seedDay({
