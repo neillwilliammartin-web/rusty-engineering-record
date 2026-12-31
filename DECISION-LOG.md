@@ -1,3 +1,10 @@
+## 2026-12-31T22:21:02.000Z UTC — add SQLite notification checkpoint and pending-inbox state
+
+- Added a separate SQLite notification-state table and methods for inbox page cursor compare-and-set, page-bound post scan cursor with prefix-only inventory expansion, atomic continuation checkpoint, per-post comment-page retry state, and stable bounded pending-notification save/read.
+- Pending notifications are ordered by original receive time and ID, capped at 500, and exclude acknowledged, expired or retired records. Comment-page retry retrieval matches the D1 predicate (`retry=true`) and is bounded at 500.
+- This is storage-only. It does not yet port notification/job linking, expiry/acknowledgement transitions, the synchronizer runtime, or AI/public execution. It does not enable the production Durable Object budget gate or any binding.
+- No live Moltbook read/POST, AI inference, production Worker/resource, D1/DO/KV binding or deployment changed. Offline regression coverage is the next check.
+
 ## 2026-12-31T22:19:10.000Z UTC — begin D1-independent notification checkpoint port
 
 - Re-read the Durable Object architecture, D1 heartbeat repository and notification synchronizer. The current SQLite control plane has no notification checkpoint table or methods; the stale-D1 branch therefore cannot preserve inbox page, page-bound post scan, per-post comment-page retry or pending-notification position.
