@@ -272,6 +272,13 @@ export async function runNotificationPostQueueSelectionStep({
       if (nextScanCursor !== null && !validPostQueueCursor(nextScanCursor)) {
         throw new TypeError('notification post queue scan cursor is invalid');
       }
+      const orderedPostIds = Array.isArray(result.orderedPostIds) ? result.orderedPostIds : [];
+      const currentPagePostIdSet = new Set(currentPagePostIds);
+      const currentPagePendingPostIds = [...new Set(orderedPostIds
+        .filter(id => typeof id === 'string' && currentPagePostIdSet.has(id)))];
+      if (currentPagePendingPostIds.some(id => !/^[A-Za-z0-9_-]{1,160}$/u.test(id))) {
+        throw new TypeError('notification post queue contains an invalid current-page post ID');
+      }
       const hasMore = result.hasMore === true;
       const remainingCount = result.remainingCount ?? 0;
       if (!Number.isInteger(remainingCount) || remainingCount < 0) {
@@ -284,6 +291,7 @@ export async function runNotificationPostQueueSelectionStep({
         hasMore,
         remainingCount,
         nextScanCursor,
+        currentPagePendingPostIds,
         pendingNotificationRecordsLoaded: result.pendingNotificationRecordsLoaded ?? null,
         pendingNotificationsSelected: result.pendingNotificationsSelected ?? null,
         retryStatesLoaded: result.retryStatesLoaded ?? null,
@@ -324,6 +332,8 @@ export async function runNotificationPostQueueSelectionStep({
     hasMore: persisted.hasMore === true,
     remainingCount: persisted.remainingCount,
     nextScanCursor: persisted.nextScanCursor,
+    currentPagePendingPostIds: Object.freeze(Array.isArray(persisted.currentPagePendingPostIds)
+      ? persisted.currentPagePendingPostIds : []),
     pendingNotificationRecordsLoaded: persisted.pendingNotificationRecordsLoaded,
     pendingNotificationsSelected: persisted.pendingNotificationsSelected,
     retryStatesLoaded: persisted.retryStatesLoaded,
@@ -707,6 +717,7 @@ export async function runNotificationPostSelectionWorkflow({
     });
   }
   let postsProcessed = 0;
+  const currentPagePendingPostIds = new Set(selected.currentPagePendingPostIds ?? []);
   let commentWorkUnitsProcessed = 0;
   let replyWorkPendingCount = selected.posts.reduce((sum, post) => {
     const count = post.pendingNotificationCount ?? post.pendingNotifications?.length ?? 0;
@@ -951,7 +962,10 @@ export async function runNotificationPostSelectionWorkflow({
     cursorCheckpointed: true,
     hasMore: selected.hasMore,
     remainingCount: selected.remainingCount,
-    nextScanCursor: selected.nextScanCursor
+    nextScanCursor: selected.nextScanCursor,
+    currentPageRemainingCount: Math.max(0, currentPagePendingPostIds.size -
+      selected.posts.slice(0, postsProcessed)
+        .filter(post => currentPagePendingPostIds.has(post.postId)).length)
   });
 }
 
