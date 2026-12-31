@@ -1,3 +1,12 @@
+## 2026-12-31T20:40:32Z UTC — investigate missing ordinary-comment source-post reads in full-day replay
+
+- The offline CPU profile now passes, including the isolated Profile A profile-check-only test. The first-pass writing check also passes.
+- Fast PR feedback reaches the 48-slot full-workload test but fails the assertion that 35 ordinary comments each perform an exact source-post GET: observed count is zero, expected 35. The preceding assertions confirm 55 total public writes, five completed scheduled posts, 48 profile checks, and the classified AI-call envelope. The failure does not yet establish whether the 35 ordinary-comment writes are missing or only the test's GET instrumentation is bypassed.
+- Source review shows the replay supplies a platformOverride built by createFakePlatform(), while the fake exposes submit/readPublic/profile-check but no source-post read method. The real runtime's read client is separately built from fetchImpl; the next check must establish which adapter ordinary-comment preparation uses before changing the fixture or runtime.
+- Decision: add a compact failure diagnostic showing public-write kinds and all matching fetch paths, then trace the ordinary-comment source-read adapter. Preserve the requirement for an exact source-post GET; do not lower the expected count or waive the read. No live or production activity/resources changed.
+
+---
+
 ## 2026-12-31T20:39:24Z UTC — keep the exact-step-ceiling profile check GET-only
 
 - The exact-step-ceiling path at 48 Workflow steps performs a direct profile ownership GET because no durable Workflow step remains. The profile summary is returned with the step-ceiling result; it does not admit public work.
