@@ -134,6 +134,56 @@ test('PostHog D1 query-cost summary is bounded, content-free and marks truncated
   assert.ok(serialized.length < 16_384, 'query-cost details stay within the existing event-size guard');
 });
 
+test('PostHog drops malformed query-cost detail without hiding aggregate D1 usage', () => {
+  const valid = {
+    queryId: 'research-discussion-discovery-context-with-candidates-read',
+    phase: 'discussion-discovery',
+    workUnitKind: 'discussion-discovery',
+    calls: 1,
+    reservedRowsRead: 10_000,
+    reservedRowsWritten: 0,
+    actualRowsRead: 250,
+    actualRowsWritten: 0,
+    maxActualRowsRead: 250,
+    maxActualRowsWritten: 0,
+    maxBoundRowsRead: 10_000,
+    maxBoundRowsWritten: 0,
+    unknownMetadataCount: 0,
+    overBoundCount: 0
+  };
+  const malformed = {
+    ...valid,
+    queryId: 'DROP TABLE secrets',
+    calls: -1,
+    sql: 'PRIVATE SQL'
+  };
+  const event = buildPostHogHeartbeatEvent({
+    scheduledTime: Date.parse('2026-12-31T10:15:00.000Z'),
+    result: {
+      heartbeatStatus: 'completed',
+      d1Usage: {
+        version: 1,
+        status: 'complete',
+        rowsRead: 500,
+        rowsWritten: 10,
+        queryCount: 2,
+        unknownMetadataCount: 0,
+        queryCosts: [valid, malformed],
+        queryCostCount: 2,
+        queryCostSummaryIncomplete: true
+      }
+    }
+  });
+
+  assert.equal(event.properties.d1_rows_read, 500);
+  assert.equal(event.properties.d1_rows_written, 10);
+  assert.equal(event.properties.d1_query_cost_count, 2);
+  assert.equal(event.properties.d1_query_cost_summary_incomplete, true);
+  assert.equal(event.properties.d1_query_costs.length, 1);
+  const serialized = JSON.stringify(event);
+  assert.doesNotMatch(serialized, /DROP TABLE|PRIVATE SQL/u);
+});
+
 test('unknown operation mode stays unknown instead of being reported as online', () => {
   const event = buildPostHogHeartbeatEvent({
     result: { heartbeatStatus: 'failed', operationMode: 'indeterminate' }
