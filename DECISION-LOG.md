@@ -3705,3 +3705,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The full replay fixture already supplies `platform.readSourcePost(postId)`, and the production `moltbook-heartbeat-platform` already exposes the same method using its bounded core-read client. The helper in `heartbeat-engine.js` was instead calling `ports.discussionSourceReader.getFullPost`, so it bypassed the intended platform adapter and the fixture's source-read hook. This explains why the exact source GET count remained zero despite the method and route being present.
 - Decision: make `readOrdinaryCommentSourcePost` call `ports.platform.readSourcePost` and validate its compact result (`available`, exact `postId`, positive `contentLength`). Preserve deferred handling for read failures, the 30-minute natural retry window, and the no-POST behaviour when source evidence is missing. Keep saved-intent and uncertain readback recovery excluded from this fresh preflight.
 - The production method uses the existing bounded core-read lane; no new request pool or API route is added. Re-run the 48-slot replay to prove all 35 ordinary source GETs and 35 ordinary comments while preserving the other workload limits. No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T20:48:16Z UTC — ordinary-comment preflight now uses the platform's exact source reader
+
+- Updated `readOrdinaryCommentSourcePost` to prefer `ports.platform.readSourcePost`, which is implemented by the live heartbeat platform and by the replay's fake platform. The existing discussion-source reader remains a compatibility fallback only.
+- The compact platform result is validated by exact post ID and positive content length. The error classifier also preserves the protected subrequest-budget-exhausted reason when the platform wraps the lower-level error.
+- This is a fresh ordinary-comment preflight only; saved intents and uncertain actions still take their GET-only recovery path and do not re-enter a fresh submission. The full 48-slot replay must prove 35 exact source GETs before any completion claim. No production or live Rusty resources/actions were touched.
