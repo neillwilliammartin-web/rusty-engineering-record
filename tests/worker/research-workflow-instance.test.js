@@ -1035,7 +1035,7 @@ test('selects protected research before processing public notification posts', a
             return {
               status: 'available',
               posts: [{
-                postId: 'post-queue-1',
+                postId: 'unrelated-saved-post',
                 postNotifiedCommentIds: [],
                 homeReportedCount: 0,
                 homeLatestAt: null,
@@ -1076,7 +1076,7 @@ test('selects protected research before processing public notification posts', a
           },
           async commitPostQueueWorkUnit(input) {
             events.push('post-scan-cursor-commit');
-            assert.equal(input.nextScanCursor, 'post-queue-1');
+            assert.equal(input.nextScanCursor, 'unrelated-saved-post');
             return {
               status: 'committed',
               committed: true,
@@ -1138,7 +1138,7 @@ test('selects protected research before processing public notification posts', a
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
-test('commits the inbox cursor when remaining post work has its own durable checkpoint', async () => {
+test('commits a persisted inbox page before current-page comment scanning finishes', async () => {
   const step = durableStepStore();
   const events = [];
   const researchRepository = {
@@ -1196,7 +1196,9 @@ test('commits the inbox cursor when remaining post work has its own durable chec
               }],
               hasMore: true,
               remainingCount: 1,
-              nextScanCursor: 'post-queue-1'
+              currentPagePendingPostIds: ['post-queue-1'],
+              pagePostIds: ['post-queue-1'],
+              nextScanCursor: 'unrelated-saved-post'
             };
           },
           async processCommentWorkUnit() {
@@ -1274,6 +1276,8 @@ test('commits the inbox cursor when remaining post work has its own durable chec
   assert.equal(outcome.status, 'complete');
   assert.equal(outcome.postQueueStatus, 'more-pending');
   assert.equal(outcome.postQueuePostsProcessed, 1);
+  assert.equal(outcome.postQueueCurrentPageRemainingCount, 1,
+    'the current page still has post work after this bounded selection');
   assert.ok(events.indexOf('inbox-page-cursor-commit') < events.indexOf('post-queue-selection'));
   assert.ok(events.indexOf('post-queue-selection') < events.indexOf('comment-work-unit'));
   assert.ok(events.indexOf('comment-work-unit') < events.indexOf('comment-cursor-commit'));
