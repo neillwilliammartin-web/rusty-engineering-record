@@ -1,3 +1,12 @@
+## 2026-12-31T20:02:00Z UTC — correct legacy cursor and current-page accounting regressions
+
+- The first page-bound cursor regression run exposed four existing/new selector failures. The new metadata path was resetting legacy post-only cursors even when their post ID was still present, and page-hold accounting was incorrectly using the wider saved page inventory rather than the current GET page.
+- Corrected the selector: legacy post-only cursors retain their anchor when present in the ordered inventory; new page-bound cursors reset only when their saved API page token changes. Current-page pending IDs are again calculated strictly against the current GET page, while the wider saved inventory is used only to locate the durable cursor.
+- Preserved the fail-closed behavior for non-prefix inventory changes on the same API cursor. A held/failed inbox read now passes the page cursor retained in its Workflow envelope, rather than replacing it with null.
+- The prior test run therefore remains failed; these corrections are not yet validated. Exact-head Source CI and the full 48-slot replay must pass before this work is considered complete. No production action or resource was touched.
+
+---
+
 ## 2026-12-31T19:58:00Z UTC — keep omitted stable-page posts pending after a smaller inbox read
 
 - Re-read the exact-head page-bound cursor implementation, Workflow coordinator, and the 10-to-5 shrink regression.
