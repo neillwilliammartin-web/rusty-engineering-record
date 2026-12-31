@@ -1,3 +1,12 @@
+## 2026-12-31T22:50:10.353Z UTC — corrected Source CI rerun cancelled during dependency installation
+
+- Retried the current Source CI job for code commit `9465be5b3ed31dc15acfc770081e7bb6bf69ba8d`. The retry checked out the exact commit, passed targeted research/editorial regressions, and completed `npm ci` successfully (80 packages installed).
+- GitHub then terminated the job with `The operation was canceled` immediately after dependency installation, before workflow YAML validation, the full offline suite or build proofs. This is a cancelled run, not a test failure and not a pass.
+- The install output also reports 3 high-severity npm audit findings in the existing dependency tree. No dependency changes were made; assess separately before any upgrade because a forced fix could change the build.
+- **Decision:** retain the fast-feedback success (2,994-test run is not claimed here; that workflow's selector passed) and other successful independent checks, but keep full Source CI and release proof incomplete. No production deployment or public activity.
+
+---
+
 ## 2026-12-31T22:49:44.010Z UTC — in-progress Source CI log endpoint unavailable
 
 - Attempted to retrieve the Source CI job log while the re-run was still in progress. GitHub returned `NOT_FOUND / BlobNotFound`; the job remains active and its step summary is the available evidence. This is a log-availability limitation, not a test failure.
