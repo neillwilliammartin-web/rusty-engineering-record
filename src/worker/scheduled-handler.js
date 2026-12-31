@@ -256,7 +256,10 @@ function validateController(controller) {
   return controller.scheduledTime;
 }
 
-function createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Usage = null, preflightD1Reservation = null) {
+function createScheduledWorkflowPayload(
+  controller, scheduledTime, preflightD1Usage = null, preflightD1Reservation = null,
+  d1WorkAdmission = null
+) {
   if (controller?.cron !== OFFICIAL_CRON) throw new TypeError('Workflow launcher Cron does not match the approved natural schedule');
   const scheduledDate = new Date(scheduledTime);
   const minute = scheduledDate.getUTCMinutes();
@@ -268,6 +271,29 @@ function createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Us
   // jitter, in the Workflow ID and saved heartbeat timestamp.
   const scheduledAt = new Date(Math.floor(scheduledDate.getTime() / 60_000) * 60_000).toISOString();
   const heartbeatId = 'rusty-online-' + scheduledAt.replace(/[-:.TZ]/gu, '');
+  let validatedD1WorkAdmission = null;
+  if (preflightD1Reservation) {
+    if (d1WorkAdmission && d1WorkAdmission.status !== 'reserved') {
+      throw new TypeError('a D1 reservation cannot be paired with a held work-admission state');
+    }
+    validatedD1WorkAdmission = { status: 'reserved' };
+  } else if (d1WorkAdmission !== null) {
+    if (!d1WorkAdmission || typeof d1WorkAdmission !== 'object' ||
+        Array.isArray(d1WorkAdmission) || d1WorkAdmission.status !== 'held' ||
+        typeof d1WorkAdmission.reason !== 'string' ||
+        !/^[a-z][a-z0-9-]{0,95}$/u.test(d1WorkAdmission.reason) ||
+        typeof d1WorkAdmission.errorCode !== 'string' ||
+        !/^[A-Z0-9-]{1,32}$/u.test(d1WorkAdmission.errorCode) ||
+        d1WorkAdmission.resumeCondition !== 'fresh-account-wide-d1-snapshot') {
+      throw new TypeError('D1 held work-admission state is invalid');
+    }
+    validatedD1WorkAdmission = {
+      status: 'held',
+      reason: d1WorkAdmission.reason,
+      errorCode: d1WorkAdmission.errorCode,
+      resumeCondition: d1WorkAdmission.resumeCondition
+    };
+  }
   return Object.freeze({
     heartbeatId,
     scheduledAt,
@@ -275,7 +301,8 @@ function createScheduledWorkflowPayload(controller, scheduledTime, preflightD1Us
     ...(preflightD1Usage && typeof preflightD1Usage === 'object'
       ? { preflightD1Usage } : {}),
     ...(preflightD1Reservation && typeof preflightD1Reservation === 'object'
-      ? { preflightD1Reservation } : {})
+      ? { preflightD1Reservation } : {}),
+    ...(validatedD1WorkAdmission ? { d1WorkAdmission: validatedD1WorkAdmission } : {})
   });
 }
 
