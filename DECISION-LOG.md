@@ -1,3 +1,12 @@
+## 2026-12-31T20:36:34Z UTC — keep one lease-checked profile-only path for the reserved-step window
+
+- Re-read the latest research Workflow and public-action coordinator after the step-reserve fix. Both now contain a profile-only path for steps 39–48: the coordinator's profileCheckOnly mode performs the check after validating the current heartbeat/lease state, while a second direct check in the main Workflow runs before that validation and is followed by the coordinator path.
+- Decision: remove the duplicate direct check from the main Workflow and rely on the single durable public-action preparation step with profileCheckOnly=true for steps 39–48. This avoids two profile GETs in the same natural slot and retains stale-run/lease safety checks before the profile check. Steps above 48 remain fail-closed; no public action is admitted above the 38-step action reserve.
+- Keep the Profile A idle test asserting one profile check, zero public writes and profile-check-only status. The 48-slot replay must remain exactly one profile check per natural slot, with same-slot continuation reuse.
+- No live heartbeat, Moltbook action, production D1 query, Cloudflare resource, binding, secret or deployment was touched.
+
+---
+
 ## 2026-12-31T20:35:02Z UTC — separate scheduled-post drafts from critics and repairs in the workload test
 
 - The diagnostic replay shows ten non-notification AI calls, not ten scheduled-post drafts. The prompts classify as five initial post drafts, two bounded post repairs and three independent editorial-critic calls. Notification replies remain 15. The five scheduled post jobs all complete, and the public-action count remains 55.
