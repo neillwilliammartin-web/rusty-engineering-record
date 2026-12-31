@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { executeCommunityActionJob } from '../../src/application/community-action-executor.js';
+import { saveConfirmedConversationRecord } from '../../src/application/conversation-record.js';
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
 import { createJob as createDomainJob } from '../../src/domain/jobs.js';
 
@@ -882,3 +883,55 @@ test('discussion jobs without source creation evidence are held before public su
   assert.equal(researchRecordReads, 1);
   assert.equal(publicSubmissions, 0);
 });
+
+test('confirmed conversation recovery preserves its original join time and accumulated comment IDs', async () => {
+  const original = {
+    id: 'conversation:thread-preserve-history',
+    kind: 'joined-conversation',
+    subjectId: 'thread-preserve-history',
+    joinedAt: '2026-12-30T10:15:00.000Z',
+    createdAt: '2026-12-30T10:15:00.000Z',
+    lastCommentIds: ['comment-before-recovery'],
+    lastCommentCount: 4
+  };
+  let saved = null;
+  let reads = 0;
+  const job = {
+    id: 'thread-thread-preserve-history',
+    kind: 'thread-participation',
+    sourceId: 'thread-preserve-history',
+    createdAt: '2026-12-30T10:10:00.000Z',
+    payload: {
+      threadId: 'thread-preserve-history',
+      commentText: 'The original confirmed contribution.',
+      lastCommentIds: ['comment-from-job']
+    }
+  };
+  await saveConfirmedConversationRecord({
+    job,
+    now: '2026-12-31T00:30:00.000Z',
+    readback: { remoteId: 'comment-confirmed-after-restart' },
+    storage: {
+      async getResearchRecord(id) {
+        reads += 1;
+        assert.equal(id, original.id);
+        return original;
+      },
+      async saveResearchRecord(record) {
+        saved = record;
+        return true;
+      }
+    }
+  });
+
+  assert.equal(reads, 1);
+  assert.equal(saved.joinedAt, original.joinedAt);
+  assert.equal(saved.createdAt, original.createdAt);
+  assert.deepEqual(saved.lastCommentIds, [
+    'comment-before-recovery',
+    'comment-from-job',
+    'comment-confirmed-after-restart'
+  ]);
+  assert.equal(saved.ourCommentId, 'comment-confirmed-after-restart');
+});
+
