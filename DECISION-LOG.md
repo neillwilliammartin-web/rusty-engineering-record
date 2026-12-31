@@ -1,3 +1,13 @@
+## 2026-12-31T22:40:50.982Z UTC — SQLite heartbeat lease primitives and regression added
+
+- Added `getHeartbeatLeaseState`, `acquireHeartbeatLease` and `completeHeartbeat` to the offline SQLite state machine and exposed them through the DO wrapper.
+- Acquisition is atomic. An unexpired active run blocks a second owner; an expired active run returns `stale-run-requires-inspection` and is not stolen. Completion requires the exact active run ID and records the final status, finish time and next heartbeat/recovery alarm.
+- Added wrapper-level regression for initial state, acquisition, competing owner refusal, wrong-owner completion, successful owner completion, next-slot persistence and expired-lease refusal.
+- **Explicit limitation:** stale-run inspection/reconciliation and safe stale-lease release are not implemented. An expired lease remains held indefinitely until that inspection path exists. This is intentionally fail-closed and is not full D1 lease parity.
+- **Validation:** no exact-head CI result is available yet. No production, D1, AI or Moltbook activity.
+
+---
+
 ## 2026-12-31T22:40:24.242Z UTC — port fail-closed heartbeat lease primitives to SQLite
 
 - **Source contract reviewed:** D1 `getHeartbeatLeaseState` returns an empty state when absent; `acquireHeartbeatLease` creates an active lease only when none exists, returns already-running for an unexpired owner, and returns `stale-run-requires-inspection` for an expired owner without taking it over. `completeHeartbeat` releases only the matching active run ID and records completed/failed/partial status.
