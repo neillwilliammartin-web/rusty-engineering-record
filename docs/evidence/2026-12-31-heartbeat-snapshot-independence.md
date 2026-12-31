@@ -527,3 +527,17 @@ This ledger is for a future stale-gap lane that consumes only an exact already-p
 **Budget fit if later proven:** the 35,000 / 15,000 candidate activity envelope plus the separate 1,200 / 528 report pool would be charged against the 75% working ceiling, never the 25% provider reserve. It would be funded only from a fresh, provider-verified account-wide snapshot after preserving outside-DB usage, poller reserves and all pending heartbeat reservations. If the remaining headroom cannot cover the entire protected amount, allocate nothing and keep status-only holds. Do not replenish from stale or estimated snapshots.
 
 **Decision:** Keep the ledger as a planning hypothesis only. Do not add the pool to governor state, do not admit stale-gap public actions, and do not change production until the missing queue/lease, thread-participation, AI/subrequest and replay bounds are resolved and tested.
+
+
+## 2026-12-31T13:46:19.652Z UTC — correction: reconcile optimized path sums with prior source ledger
+
+The 13:44 provisional ledger above used a fresh hand-count of the coordinator methods and did not carry forward the earlier full query-catalogue trace. It understated the prior action-path totals before the lease-only change. The earlier source trace at 13:36:29 recorded the complete pre-optimization sums, including the 1,000-row daily post-attempt read and the optional writing-example retry. The lease-only changes must be applied as exact deltas to those totals.
+
+**Corrected prepared-action sums at source/test head `f63298859b5513cb782485aaa97356acdff614ee`:**
+- Ordinary comment / notification reply: prior submission 2,021 reads / 5 writes becomes 21 reads / 5 writes after replacing both full state reads with one-read lease reads. Prior readback 1,019 reads / 43 writes becomes 19 reads / 43 writes after replacing its full state read with the lease-only read. Combined: **40 reads / 48 writes**, plus up to four reads for ambiguous start/receipt CAS verification.
+- Original post: prior submission 2,019 reads / 5 writes becomes 1,019 reads / 5 writes because preflight is lease-only but the in-step full 1,000-row count refresh remains mandatory. Prior readback 1,019 reads / 50 writes becomes 19 reads / 50 writes because the matching workflow-carried state is merged with a one-read lease refresh. Combined: **1,038 reads / 55 writes**, plus up to four reads for ambiguous CAS verification.
+- These action sums exclude the public-only lease acquire/complete cycle, activity-pool claim/poison, queue retrieval, status-report/finalization, thread/community path and external HTTP/AI allowance. The separate 4 reads / 2 writes per-slot lease cycle in the illustrative aggregate remains separate.
+
+The conservative planning ceilings of 100 reads / 100 writes per supported comment/reply and 1,500 reads / 100 writes per post still exceed these corrected path sums. The illustrative 35,000-read / 15,000-write candidate envelope remains a planning hypothesis only; no activity pool has been allocated. The earlier 13:44 normal-path subtotals should not be used; this correction supersedes them.
+
+**Safety:** no source code or production resource changed during this correction. PR remains draft and unmerged.
