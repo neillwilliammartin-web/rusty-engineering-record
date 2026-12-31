@@ -1,3 +1,11 @@
+## 2026-12-31T23:50:00Z UTC — exact community reservation port contract documented
+
+- Added an implementation contract to `docs/architecture/2026-12-31-rusty-activity-control-do.md` from the D1 migration, repository and thread executor. It records the exact reservation schema, stable key, shared 50/day accounting, owner derivation, pending-to-started accounting handoff, atomic claim and safe settlement/release/uncertainty rules.
+- The note explicitly says the DO prototype still rejects thread actions and that ordinary/notification public-action resource reservations plus submission/receipt/readback remain separate blockers. No claim of stale-D1 activity or release readiness is made.
+- Documentation-only update; no production code or live service was touched. Exact-head checks to be refreshed after this documentation change.
+
+---
+
 ## 2026-12-31T23:48:00Z UTC — trace exact D1 community reservation contract before DO port
 
 - Re-read the D1 community budget repository, domain validator, migration 0002, thread executor, Activity-Control manifest/seed/claim/result methods and architecture note at exact head ba1ccc60922aad4500d4c23d2093970bc51c7332.
