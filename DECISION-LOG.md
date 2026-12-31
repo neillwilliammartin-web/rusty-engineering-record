@@ -1,3 +1,14 @@
+## 2026-12-31T21:16:36.780Z UTC — offline AI reservation state machine added; validation pending
+
+- Added local SQLite tables for AI daily allowance and durable reservations, plus state-machine methods for allowance seeding, pre-inference reservation, settlement, daily quota locks and bounded public-comment history.
+- Added six focused tests covering verified bounded seed/idempotence, duplicate reservation identity, bucket and working-Neuron ceilings, independent 189-call ceiling, settlement replay and measured overage lock, daily quota lock persistence, and green-badge rendered-comment history.
+- Follow-up correction ensures measured overage beyond a bucket's allowance also locks further AI inference.
+- The state machine is still offline-only. The RustyActivityControl host wrapper exposes none of these new methods, and its production budget verifier remains permanently rejecting. No AI provider call, D1 fallback, Workflow integration, public activity, production resource or deployment.
+- Exact-head Source CI, fast feedback and CPU profile are still running; offline verification and first-pass writing checks have passed. Do not call this validated until all five checks complete and any failures are resolved.
+- Next: inspect exact-head CI results; then add the narrow DO adapter and replay tests only after this state-machine layer is green.
+
+---
+
 ## 2026-12-31T21:10:40.294Z UTC — stale-D1 runtime boundary confirmed; no activity path yet
 
 - Re-read the exact candidate source at `e766de077091720119949ce5f83419bc4d93a84d`, the D1 governor, scheduled handler, durable Workflow entry and stale-snapshot regression tests.
