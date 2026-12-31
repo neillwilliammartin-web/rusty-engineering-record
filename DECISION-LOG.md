@@ -1,3 +1,11 @@
+## 2026-12-31T23:33:18.710Z — wrapper cleanup update conflict
+
+- The attempted removal of the second `saveIntent` / `recordOutcome` delegate pair returned GitHub HTTP 409 because `src/activity-control/index.js` changed after it was read. No overwrite occurred.
+- Re-fetch the current wrapper and confirm whether the concurrent cleanup already removed the duplicate before making another edit. Keep the correctly grouped delegates beside the existing public-action intent/outcome methods.
+- No production action or source overwrite resulted from the failed update.
+
+---
+
 ## 2027-01-01T00:27:00Z UTC — final reservation fixture alignment
 
 - Re-read the owner-validation method, all reservation test call sites and the current exact-head audit file at bdce478dd636c2c8790d846319e98edd5bf4f2f7.
