@@ -1811,6 +1811,29 @@ test('SQLite due-job selector returns only fresh due work in D1 priority order',
   assert.throws(() => rpc.listDueJobs('not-a-timestamp', 10), /invalid/u);
 });
 
+test('SQLite due-job candidate window ignores terminal non-thread history', () => {
+  const { storage, control } = machine();
+  seed(control, []);
+  const rpc = new RustyActivityControl({ storage });
+  const terminalAt = '2026-12-30T00:00:00.000Z';
+  for (let index = 0; index < 5001; index += 1) {
+    rpc.saveJob({
+      id: `old-completed-${index}`,
+      idempotencyKey: `old-completed-key-${index}`,
+      kind: 'ordinary-comment', state: 'completed', priority: 5,
+      createdAt: terminalAt, scheduledAt: terminalAt
+    });
+  }
+  rpc.saveJob({
+    id: 'new-due-job', idempotencyKey: 'new-due-job-key',
+    kind: 'ordinary-comment', state: 'queued', priority: 1,
+    createdAt: '2026-12-31T14:00:00.000Z',
+    scheduledAt: '2026-12-31T14:00:00.000Z'
+  });
+  assert.deepEqual(rpc.listDueJobs('2026-12-31T14:30:00.000Z', 10).map(job => job.id),
+    ['new-due-job']);
+});
+
 test('SQLite notification draft pacing is monotonic and stale release cannot clear a newer reservation', () => {
   const { storage, control } = machine();
   const rpc = new RustyActivityControl({ storage });
