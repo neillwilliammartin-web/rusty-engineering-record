@@ -3394,10 +3394,19 @@ test('notification API page and post cursors persist and can be reset safely', a
   const { repository } = fixture();
   await repository.setNotificationPageCursor('page-2-token');
   assert.equal(await repository.getNotificationPageCursor(), 'page-2-token');
-  await repository.setNotificationScanCursor('post-7');
-  assert.equal((await repository.getNotificationScanCursor()).postId, 'post-7');
+  await repository.setNotificationScanCursor('post-7', {
+    pageCursor: 'page-2-token',
+    pagePostIds: ['post-5', 'post-6', 'post-7', 'post-8']
+  });
+  const savedScan = await repository.getNotificationScanCursor();
+  assert.equal(savedScan.postId, 'post-7');
+  assert.equal(savedScan.pageCursor, 'page-2-token');
+  assert.deepEqual(savedScan.pagePostIds, ['post-5', 'post-6', 'post-7', 'post-8']);
   await repository.setNotificationScanCursor(null);
-  assert.equal((await repository.getNotificationScanCursor()).postId, null);
+  const clearedScan = await repository.getNotificationScanCursor();
+  assert.equal(clearedScan.postId, null);
+  assert.equal(clearedScan.pageCursor, null);
+  assert.deepEqual(clearedScan.pagePostIds, []);
   await repository.setNotificationPageCursor(null);
   assert.equal(await repository.getNotificationPageCursor(), null);
 });
@@ -4203,7 +4212,10 @@ test('notification page and post cursors commit as one durable checkpoint across
     clock: () => '2026-12-07T12:00:00.000Z'
   });
   assert.equal(await reopened.getNotificationPageCursor(), 'page-after');
-  assert.equal((await reopened.getNotificationScanCursor()).postId, null);
+  const clearedScan = await reopened.getNotificationScanCursor();
+  assert.equal(clearedScan.postId, null);
+  assert.equal(clearedScan.pageCursor, null);
+  assert.deepEqual(clearedScan.pagePostIds, []);
 });
 
 
