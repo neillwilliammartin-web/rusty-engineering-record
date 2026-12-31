@@ -1,3 +1,13 @@
+## 2027-01-01T00:27:00Z UTC — final reservation fixture alignment
+
+- Re-read the owner-validation method, all reservation test call sites and the current exact-head audit file at bdce478dd636c2c8790d846319e98edd5bf4f2f7.
+- Repaired the last pending-community/shared-cap fixture to persist the matching job and saved intent before reservation. The shared 50/day cap and safe release assertions are preserved.
+- All direct reservation tests now supply persisted owners; negative cases cover missing/nonexistent/mismatched owner and mismatched intent. This is test-only; thread manifests and atomic claim remain disabled.
+- Earlier fast-feedback/CPU results are from the preceding head; source CI was cancelled there. No exact-head pass is claimed. Previous audit writes conflicted because the branch advanced; no overwrite occurred.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2026-12-31T23:32:31.037Z — audit update conflict and duplicate delegate finding
 
 - The first attempt to record the wrapper cleanup returned GitHub HTTP 409 because DECISION-LOG.md changed after it was read. No overwrite occurred. This entry is written against the refreshed SHA.
