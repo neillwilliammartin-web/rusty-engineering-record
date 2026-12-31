@@ -151,32 +151,6 @@ function claim(control, actionId, profile, heartbeatId, now) {
   return control.claimAction({ actionId, profile, heartbeatId, now });
 }
 
-function prepareCommunityAction(control, {
-  id,
-  actionType = 'thread-participation',
-  sourceId = 'source-' + id,
-  now = seededAt,
-  nextAttemptAt = null,
-  intentIdempotencyKey = null
-}) {
-  const idempotencyKey = 'job:' + id;
-  const attempt = nextAttemptAt ?? 'first-attempt';
-  const reservationKey = `${idempotencyKey}:community:${now.slice(0, 10)}:${attempt}`;
-  const job = {
-    id, idempotencyKey, kind: actionType, sourceId, state: 'queued', createdAt: now,
-    ...(nextAttemptAt ? { nextAttemptAt } : {}),
-    payload: { communityReservationKey: reservationKey }
-  };
-  control.saveJob(job);
-  const intent = {
-    id, idempotencyKey: intentIdempotencyKey ?? idempotencyKey,
-    kind: actionType, sourceId, workProfile: 'a',
-    payload: { text: 'A source-grounded community action.' }
-  };
-  control.saveIntent(intent);
-  return { job, reservationKey, intent };
-}
-
 function validProof(action, overrides = {}) {
   return {
     verificationSource: action.kind === 'post' ? 'rendered-public-profile' : 'rendered-public-post-page',
@@ -750,6 +724,31 @@ test('SQLite community reservation ledger preserves owner binding, idempotency a
   assert.throws(() => control.reserveCommunityAction({
     idempotencyKey: badIntent.reservationKey, actionType: badIntent.actionType,
     jobId: badIntent.jobId, now: badIntent.now
+  }), /community-action-reservation-owner-intent-mismatch/u);
+
+  const crossLinkedControl = machine().control;
+  seed(crossLinkedControl, []);
+  const crossOwner = {
+    id: 'cross-owner-job', idempotencyKey: 'cross-owner-key',
+    kind: 'thread-participation', sourceId: 'cross-owner-source',
+    state: 'queued', createdAt: '2026-12-31T14:30:00.000Z',
+    payload: { communityReservationKey: 'cross-owner-key:community:2026-12-31:first-attempt' }
+  };
+  const wrongParent = {
+    id: 'wrong-parent-job', idempotencyKey: 'wrong-parent-key',
+    kind: 'thread-participation', sourceId: 'cross-owner-source',
+    state: 'queued', createdAt: '2026-12-31T14:30:00.000Z'
+  };
+  crossLinkedControl.saveJob(crossOwner);
+  crossLinkedControl.saveJob(wrongParent);
+  crossLinkedControl.savePublicActionIntent({
+    id: crossOwner.id, idempotencyKey: crossOwner.idempotencyKey,
+    kind: crossOwner.kind, sourceId: crossOwner.sourceId, payload: {}
+  }, wrongParent.id, 1);
+  assert.throws(() => crossLinkedControl.reserveCommunityAction({
+    idempotencyKey: crossOwner.payload.communityReservationKey,
+    actionType: crossOwner.kind, jobId: crossOwner.id,
+    now: '2026-12-31T14:30:00.000Z'
   }), /community-action-reservation-owner-intent-mismatch/u);
 
   const uncertain = control.markCommunityActionUncertain(owner.reservationKey, '2026-12-31T14:32:00.000Z');
