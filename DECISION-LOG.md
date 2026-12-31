@@ -1,3 +1,12 @@
+## 2026-12-31T22:57:34.019Z UTC — latest due-job candidate passes all five offline CI checks
+
+- Exact PR head `9bf406b621c8a5c0b9f230b1b679982775cbdcda` has all five required workflows green: Source CI, fast PR feedback, first-pass writing, offline verification and offline CPU profile.
+- Source CI completed all release-safe steps: targeted regressions, dependency install, workflow/approval validators, protected-workflow parity, full offline test suite (**2,996 passed, 0 failed**), exact-commit acceptance proof, reproducible production build, archive hash, prebuilt upload dry-run, and isolated Worker/D1/KV plus activity-control host dry-runs.
+- The due-job candidate window now excludes unrelated terminal job history while retaining open jobs and completed thread-participation candidates. Regression proves 5,001 old completed ordinary-comment jobs do not hide a newer due queued job. The selector still has intentionally incomplete recovery/lease integration; CI green is not stale-D1 activity proof.
+- PR #1675 remains open and draft. No production Worker deployment, D1 migration/binding, DO namespace creation, Workers AI inference, Moltbook public activity or other live resource change.
+
+---
+
 ## 2026-12-31T22:55:00Z UTC — verify bounded due-job candidate window
 
 - Added an offline regression that writes 5,001 terminal completed ordinary-comment jobs followed by a newer due queued job, then asserts the due selector returns the queued job instead of reporting historical overflow.
