@@ -181,3 +181,10 @@ No live Cloudflare/D1 query, production migration, Worker deployment, Workflow d
 - The no-candidate discovery query cost is 6,003 rows: three active source windows, each capped at 2,001 rows including its overflow sentinel.
 - The candidate-included variant now forces its discussion-candidate source window through `idx_rusty_research_kind_created_id`. The remaining no-candidate placeholder CTE was found to reference the research-history table despite an always-false predicate; its zero-row constant projection repair is recorded in `docs/evidence/2026-12-31-research-discovery-empty-window-plan-postchange.md`.
 - Production migration 0012 was applied and verified by the separately approved manual workflow run [52890261035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52890261035), completed successfully at 2026-12-31T02:58:48Z UTC. It verified the migration ledger row, both paging indexes, both paging tables and all four generation triggers. This does not deploy the Worker.
+
+
+## 2026-12-31T03:14:30Z UTC — terminal-owner lookup join order correction
+
+The terminal uncertain-owner branch now uses explicit `CROSS JOIN` order for intent and outcome lookups, forcing the bounded 2,000-job window to drive exact primary-key reads. The latest-attempt lookup remains a one-row parent-index seek. The current-run created-at range and final materialized latest-intent exact-key lookup remain separate, unchanged paths.
+
+The plan regression now rejects a type-only primary-index lookup for the intent alias, while retaining the exact-key count, created-at range and bounded latest-intent driver checks. Acceptance remains pending exact-head local SQLite plan and full-suite CI.

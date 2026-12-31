@@ -3786,6 +3786,9 @@ test('stale-run intent recovery probes the parent index from bounded owners inst
     detail.includes('SEARCH intent USING INDEX idx_rusty_runtime_type_created_id (record_type=? AND created_at>?)')
   ), `the current-run intent source must use its created-at range index:\n${details.join('\n')}`);
   assert.equal(details.some(detail =>
+    detail.includes('SEARCH intent USING INDEX sqlite_autoindex_rusty_runtime_records_1 (record_type=?)')
+  ), false, `owner-driven intent lookups must not scan the primary index by record type alone:\n${details.join('\n')}`);
+  assert.equal(details.some(detail =>
     /SCAN (?:intent|candidate)\\b/u.test(detail)
   ), false, `no full action_intent history scan is allowed:\n${details.join('\n')}`);
   assert.ok(details.some(detail => detail.includes('SCAN latest_action_intents')),

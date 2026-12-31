@@ -500,17 +500,17 @@ const HEARTBEAT_STALE_ACTION_INTENT_OWNERS_READ_SQL = `WITH owner_candidates(rec
              ORDER BY created_at DESC,record_id DESC
              LIMIT 2000
            ) AS job
-           JOIN rusty_runtime_records AS intent
-             ON intent.record_type='action_intent' AND intent.parent_id=job.record_id
-            AND intent.record_id = (
-              SELECT candidate.record_id FROM rusty_runtime_records AS candidate
-              INDEXED BY idx_rusty_runtime_parent
-              WHERE candidate.record_type='action_intent' AND candidate.parent_id=job.record_id
-              ORDER BY candidate.attempt_number DESC LIMIT 1
-            )
-           JOIN rusty_runtime_records AS outcome
-             ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
-           WHERE json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+           CROSS JOIN rusty_runtime_records AS intent INDEXED BY sqlite_autoindex_rusty_runtime_records_1
+           CROSS JOIN rusty_runtime_records AS outcome INDEXED BY sqlite_autoindex_rusty_runtime_records_1
+           WHERE intent.record_type='action_intent' AND intent.parent_id=job.record_id
+             AND intent.record_id = (
+               SELECT candidate.record_id FROM rusty_runtime_records AS candidate
+               INDEXED BY idx_rusty_runtime_parent
+               WHERE candidate.record_type='action_intent' AND candidate.parent_id=job.record_id
+               ORDER BY candidate.attempt_number DESC LIMIT 1
+             )
+             AND outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+             AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
              AND COALESCE(json_extract(outcome.payload_json,'$.publicReadbackEvidence.staleRecoveryReadback'),0) != 1
          ),
          owner_counts AS (
