@@ -335,6 +335,7 @@ export function createD1CommunityActionBudgetRepository(db) {
     async listCommunityActionReservations(dayUtc) {
       if (!validUtcDay(dayUtc)) throw new TypeError('dayUtc must be a valid UTC date');
       const keys = [];
+      const expectedBuckets = new Map();
       for (const bucket of Object.keys(COMMUNITY_ACTION_LIMITS)) {
         const dailyLimit = COMMUNITY_ACTION_LIMITS[bucket];
         const result = await prepareAdmitted(
@@ -347,9 +348,11 @@ export function createD1CommunityActionBudgetRepository(db) {
         }
         for (const candidate of candidates) {
           if (typeof candidate.idempotency_key !== 'string' ||
-              !candidate.idempotency_key || candidate.idempotency_key.length > 256) {
+              !candidate.idempotency_key || candidate.idempotency_key.length > 256 ||
+              expectedBuckets.has(candidate.idempotency_key)) {
             throw new Error('community-reservation-window-key-invalid');
           }
+          expectedBuckets.set(candidate.idempotency_key, bucket);
           keys.push(candidate.idempotency_key);
         }
       }
@@ -363,11 +366,16 @@ export function createD1CommunityActionBudgetRepository(db) {
       }
       const byKey = new Map();
       for (const row of result.results) {
+        const expectedBucket = expectedBuckets.get(row.idempotency_key);
+        const expectedAction = expectedBucket === 'follow' ? 'follow-agent' : 'thread-participation';
         if (typeof row.idempotency_key !== 'string' || byKey.has(row.idempotency_key) ||
-            row.day_utc !== dayUtc ||
-            !Object.prototype.hasOwnProperty.call(COMMUNITY_ACTION_LIMITS, row.bucket) ||
+            row.day_utc !== dayUtc || row.bucket !== expectedBucket ||
+            row.action_type !== expectedAction ||
             !['settled', 'pending', 'uncertain'].includes(row.status) ||
-            Number(row.amount) !== 1) {
+            Number(row.amount) !== 1 || !validTimestamp(row.created_at) ||
+            !validTimestamp(row.updated_at) ||
+            (row.settled_at != null && !validTimestamp(row.settled_at)) ||
+            (row.status === 'settled' && row.settled_at == null)) {
           throw new Error('community-reservation-window-record-invalid');
         }
         byKey.set(row.idempotency_key, row);
