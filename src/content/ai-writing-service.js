@@ -2798,7 +2798,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
 /** Account for any Workers AI call through the same durable daily Neuron pool. */
 export function createAccountedAiRunner({ ai, repository, clock, purpose = 'other',
   model = DEFAULT_VERIFICATION_MODEL, maxInputChars = 12_000, maxOutputTokens = 400,
-  aiTimeoutMs = DEFAULT_AI_RUN_TIMEOUT_MS } = {}) {
+  aiTimeoutMs = DEFAULT_AI_RUN_TIMEOUT_MS, requireStableReservationIds = false } = {}) {
   if (!ai || typeof ai.run !== 'function') throw new TypeError('Workers AI binding is required');
   if (!repository || typeof repository.reserveUsage !== 'function' || typeof repository.settleUsage !== 'function') {
     throw new TypeError('durable Neuron reservation and settlement are required');
@@ -2809,22 +2809,34 @@ export function createAccountedAiRunner({ ai, repository, clock, purpose = 'othe
 
   return Object.freeze({
     async run(requestedModel, input = {}) {
+      const reservationScopeId = input.reservationScopeId ?? null;
+      if (requireStableReservationIds && (typeof reservationScopeId !== 'string' ||
+          !/^[A-Za-z0-9:._-]{1,256}$/u.test(reservationScopeId))) {
+        throw new TypeError('stable AI reservation scope is required');
+      }
+      if (reservationScopeId !== null && (typeof reservationScopeId !== 'string' ||
+          !/^[A-Za-z0-9:._-]{1,256}$/u.test(reservationScopeId))) {
+        throw new TypeError('AI reservation scope is invalid');
+      }
       if (await hasDailyAiQuotaLock(repository, clock.now())) throw dailyAiQuotaBlockedError();
-      const messages = Array.isArray(input.messages) ? input.messages : [];
+      const { reservationScopeId: _internalScope, ...modelInput } = input;
+      const messages = Array.isArray(modelInput.messages) ? modelInput.messages : [];
       const inputChars = messages.reduce((total, message) => total +
         (typeof message?.content === 'string' ? message.content.length : 0), 0);
       if (inputChars < 1 || inputChars > maxInputChars) throw new Error('ai-input-outside-accounted-limit');
       const resolvedModel = requestedModel || model;
-      const requestedOutputTokens = Number.isInteger(input.max_completion_tokens)
-        ? input.max_completion_tokens : input.max_tokens;
+      const requestedOutputTokens = Number.isInteger(modelInput.max_completion_tokens)
+        ? modelInput.max_completion_tokens : modelInput.max_tokens;
       const outputTokens = Number.isInteger(requestedOutputTokens) && requestedOutputTokens > 0
         ? Math.min(requestedOutputTokens, maxOutputTokens) : maxOutputTokens;
       const estimate = estimateWritingReservation({ model: resolvedModel, maxInputChars: inputChars, maxOutputTokens: outputTokens });
       const providerInput = resolvedModel === DEFAULT_WRITING_MODEL
-        ? { ...input, max_completion_tokens: outputTokens }
-        : input;
+        ? { ...modelInput, max_completion_tokens: outputTokens }
+        : { ...modelInput };
       if (resolvedModel === DEFAULT_WRITING_MODEL) delete providerInput.max_tokens;
-      const reservationId = `ai-${purpose}:${crypto.randomUUID()}`;
+      const reservationId = reservationScopeId
+        ? `ai-${purpose}:${compactAiReservationScope(reservationScopeId)}`
+        : `ai-${purpose}:${crypto.randomUUID()}`;
       const neuronBucket = purpose === 'notification-reply' ? 'aiNotificationReplies' : 'aiVerificationChecks';
       const reservation = await repository.reserveUsage(neuronBucket, estimate, reservationId, clock.now());
       if (reservation?.ok !== true || reservation.reservation?.status !== 'pending') {
