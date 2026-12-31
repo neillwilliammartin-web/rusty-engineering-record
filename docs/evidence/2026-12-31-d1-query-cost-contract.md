@@ -254,3 +254,12 @@ Migration 0012 was applied and verified by owner-approved run 52890261035 at 02:
 PR #1639 merged to main at `cb8d021a37207ac9932770f5f981008bd37be7d3` (source CI run 52894906344 passed). The manual workflow's preflight now inspects the existing `sqlite_master.sql` definition and fails closed unless it exactly matches the reviewed partial index definition. Post-apply verification checks the migration ledger, exact stored SQL and EXPLAIN access path. Migration 0013 remains unapplied and undispatched; separate explicit approval and a successful live preflight are still required.
 
 Exact Worker candidate documentation head `99ac2f1d68fd46489de439727ca735659e6c4f56` passed all six required checks: source CI run 52895171403 (2,832/2,832), fast feedback 52895171343 (2,832/2,832), offline CPU profile 52895171290, Cron watchdog 52895171311, first-pass writing 52895171346 and offline verification 52895171288. No production operation occurred.
+
+
+## 2026-12-31T10:25:04Z UTC — public-action path budget correction
+
+The old generic work-unit ceiling did not cover the bounded public-action preparation call graph. The candidate now gives the `public-write` phase its own 150,000-read / 7,400-write envelope. A conservative due-selection query-family sum is 136,521 reads; stale-run recovery is separately bounded at 42,095 reads / 6,062 writes. These are source-derived maxima, not average action costs.
+
+Startup is 25,000 / 400 (bounded post-slot reconciliation); ordinary research/notification work remains 15,000 / 800; finalization remains 9,900 / 10,623; settlement 100 / 5. Including preflight 200 / 12, the maximum documented sequence is 185,200 reads / 18,440 writes, inside the existing 200,000 / 18,440 heartbeat cap.
+
+The candidate now requires the full 200,000 / 18,440 reservation before D1-dependent Workflow work starts. If the full burst does not fit, the heartbeat is status-only and performs no D1-dependent work or public action. The 75% working ceilings and 25% Free reserve are unchanged. Per-query actual-cost telemetry remains evidence only; it cannot automatically lower static query bounds or reservations. Exact-head CI is pending; no production deployment is claimed.
