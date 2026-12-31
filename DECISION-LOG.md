@@ -1,3 +1,12 @@
+## 2026-12-31T22:40:24.242Z UTC — port fail-closed heartbeat lease primitives to SQLite
+
+- **Source contract reviewed:** D1 `getHeartbeatLeaseState` returns an empty state when absent; `acquireHeartbeatLease` creates an active lease only when none exists, returns already-running for an unexpired owner, and returns `stale-run-requires-inspection` for an expired owner without taking it over. `completeHeartbeat` releases only the matching active run ID and records completed/failed/partial status.
+- **Decision:** implement equivalent SQLite read/acquire/complete primitives in one synchronous transaction. Preserve the existing active owner and recovery alarm; never steal an expired lease. Require matching run ID for completion. No stale lease release API until the full stale-run inspection and unresolved action/reservation reconciliation path is ported.
+- **Validation plan:** test initial acquisition, concurrent/second acquisition refusal, expired lease refusal, wrong-owner completion rejection, matching completion and next-slot persistence. Exact-head CI required.
+- **Safety:** offline-only; no production binding, D1, AI inference or public action.
+
+---
+
 ## 2026-12-31T22:39:54.423Z UTC — conservative SQLite due-job selector implemented
 
 - Added `listDueJobs(at, limit)` to the offline SQLite state machine and exposed it through the isolated DO wrapper.
