@@ -249,7 +249,7 @@ test('the exact pre-Workflow deferral allowlist preserves both verified Worker e
       ran: false,
       stepCount: 0,
       publicWrites: 0,
-      workflowInstanceLookup: '404 workflows.api.error.instance.not_found',
+      workflowInstanceLookup: '404 workflows.api.error.instance_not_found',
       workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:05:00Z'
     },
     {
@@ -269,7 +269,7 @@ test('the exact pre-Workflow deferral allowlist preserves both verified Worker e
       stepCount: 0,
       publicWrites: 0,
       workerCpuUs: 8980,
-      workflowInstanceLookup: '404 workflows.api.error.instance.not_found',
+      workflowInstanceLookup: '404 workflows.api.error.instance_not_found',
       workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:15:33Z'
     }
   ]);
@@ -289,7 +289,7 @@ test('two exact pre-Workflow deferrals account for only their natural slots', ()
   ]);
   const events = buildWorkflowStepEvents({
     workflowCpuStart: '2026-12-31T05:45:00.000Z',
-    cpuUntil,
+    cpuUntil: '2026-12-31T06:00:00.000Z',
     activationTimestamp: workflowCpuStart,
     stepsPerInstance: 2,
     stepCpuMs: 1
