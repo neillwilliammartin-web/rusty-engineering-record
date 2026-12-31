@@ -1,3 +1,14 @@
+## 2026-12-31T09:36:00Z UTC — branch hygiene checkpoint
+
+- Production release branch `rusty-production-release-20261211` is at `84e9c9de8041a45dc81d41e65ebcdeef0fb1793f` (PR #1672 merge).
+- Open pull requests: **0** at 09:36:00.036Z.
+- Merged branches #1668, #1670 and #1672 each have a new archive-only ref in `archive/recycle-bin/2026-12/`, pointing to the exact PR head. All three archive refs were read back and verified.
+- Original source refs were not deleted, moved, rewritten or force-updated.
+- No active candidate branch remains from this three-PR batch. Do not create a new runtime candidate solely for housekeeping.
+- Detailed source/archive SHA mapping is in the latest 09:35:45.677Z entry in `RECYCLE-BIN.md`.
+
+---
+
 ## 2026-12-31T09:06:04.750Z UTC — exact 05:15 pre-Workflow deferral proven; PR #1669 under validation
 
 - Current production release branch head: `98d7b6bac1dac1e2b925f815ca38f1560597c704` (PR #1668 merge).
