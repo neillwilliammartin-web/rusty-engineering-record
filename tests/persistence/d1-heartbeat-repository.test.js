@@ -1923,8 +1923,8 @@ test('daily AI invocation counter is monotonic, concurrency-safe and independent
   ));
   const allowed = attempts.filter(result => result.ok === true);
   const denied = attempts.filter(result => result.ok !== true);
-  assert.equal(allowed.length, 179);
-  assert.equal(denied.length, 21);
+  assert.equal(allowed.length, 189);
+  assert.equal(denied.length, 11);
   assert.equal(usageWindowPreflights, 1, 'concurrent AI reservations share one bounded daily-chain preflight');
   assert.ok(denied.every(result => result.reason === 'daily-ai-invocation-limit'));
   for (const result of allowed) {
@@ -1940,8 +1940,8 @@ test('daily AI invocation counter is monotonic, concurrency-safe and independent
   const rows = f.database.prepare(
     "SELECT COUNT(*) AS count FROM rusty_usage_reservations WHERE day_utc='2026-12-07' AND bucket >= 'ai' AND bucket < 'aj'"
   ).get().count;
-  assert.equal(Number(counter), 179);
-  assert.equal(Number(rows), 179);
+  assert.equal(Number(counter), 189);
+  assert.equal(Number(rows), 189);
 });
 
 test('daily usage reservation counter initialises above the cap and fails closed', async () => {
