@@ -1861,9 +1861,15 @@ test('SQLite held thread participation is admitted only for exact uncertain read
   };
 
   for (const transport of ['accepted', 'timeout', 'unknown-before-recovery']) {
-    const rpc = seedRecovery('held-thread-' + transport, transport);
-    const selected = rpc.listDueJobs(at, 10);
-    assert.deepEqual(selected.map(job => job.id), ['held-thread-' + transport]);
+    const held = seedRecovery('held-thread-' + transport, transport);
+    const heldSelected = held.listDueJobs(at, 10);
+    assert.deepEqual(heldSelected.map(job => job.id), ['held-thread-' + transport]);
+
+    const completed = seedRecovery('completed-thread-' + transport, transport, {
+      jobState: 'completed', jobReason: null
+    });
+    const completedSelected = completed.listDueJobs(at, 10);
+    assert.deepEqual(completedSelected.map(job => job.id), ['completed-thread-' + transport]);
   }
   const rejected = [
     seedRecovery('missing-submission', 'accepted', { submission: false }),
@@ -1873,7 +1879,12 @@ test('SQLite held thread participation is admitted only for exact uncertain read
     seedRecovery('verified-outcome', 'accepted', { resolution: 'verified' }),
     seedRecovery('not-visible-outcome', 'rejected', { resolution: 'not-visible' }),
     seedRecovery('wrong-intent-kind', 'accepted', { intentKind: 'ordinary-comment' }),
-    seedRecovery('completed-is-not-recoverable', 'accepted', { jobState: 'completed' }),
+    seedRecovery('completed-missing-submission', 'accepted', {
+      jobState: 'completed', jobReason: null, submission: false
+    }),
+    seedRecovery('completed-wrong-outcome-key', 'accepted', {
+      jobState: 'completed', jobReason: null, outcomeKey: 'other-key'
+    }),
     seedRecovery('wrong-held-reason', 'accepted', { jobReason: 'some-other-hold' })
   ];
   for (const rpc of rejected) assert.deepEqual(rpc.listDueJobs(at, 10), []);
