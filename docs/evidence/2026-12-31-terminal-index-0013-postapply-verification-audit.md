@@ -38,3 +38,12 @@ A fresh explicit owner approval is required before manually dispatching the read
 - Merge-triggered Source CI run 52896759375 was in progress at the time of this record. The production release workflow is restricted to pushes on `rusty-production-release-20261211`; this merge targeted `main` and did not dispatch a Worker deployment.
 - PR #1611 remains draft/open/unmerged. No Worker deployment or public Moltbook action was started.
 - The new read-only production verifier has **not** been dispatched. It requires fresh explicit owner approval; do not rerun the migration-apply workflow.
+
+## Merge-triggered validation close-out
+
+- timestamp_utc: 2026-12-31T03:50:57.357Z
+- Source CI run 52896759375 on merge commit `a854adbf4cf9d812443fbdca2ea95749ad7534c7` completed successfully.
+- The terminal migration/preflight tests, new post-apply readback tests, read-only workflow policy tests and workflow YAML checks all passed.
+- The full npm suite and build/artifact dry-runs were skipped because no package-lock.json exists on this baseline.
+- This was a repository workflow/test/documentation change on `main`; the controlled production release workflow is restricted to pushes on `rusty-production-release-20261211`. No Worker deployment occurred.
+- The new read-only workflow is available on the default branch but remains undispatched. A fresh explicit owner approval is still required before its two production D1 read-only queries.
