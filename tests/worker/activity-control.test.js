@@ -1051,6 +1051,39 @@ test('Durable Object AI adapter exposes the writer contract without a D1 fallbac
   await assert.rejects(() => adapter.listRecentPublicComments(11), /public comment history limit/u);
 });
 
+test('Durable Object wrapper exposes D1-shaped community intent and outcome RPCs', () => {
+  const { storage, control: machineControl } = machine();
+  seed(machineControl, []);
+  const rpc = new RustyActivityControl({ storage });
+  const job = {
+    id: 'community-rpc-job',
+    idempotencyKey: 'community-rpc-job-key',
+    kind: 'thread-participation',
+    sourceId: 'community-rpc-source',
+    state: 'queued',
+    createdAt: seededAt,
+    payload: {}
+  };
+  assert.deepEqual(rpc.saveJob(job), job);
+  const intent = {
+    id: job.id,
+    idempotencyKey: job.idempotencyKey,
+    kind: job.kind,
+    sourceId: job.sourceId,
+    workProfile: 'a',
+    payload: { text: 'A source-grounded comment.' },
+    createdAt: seededAt
+  };
+  assert.equal(rpc.saveIntent(intent), true);
+  assert.equal(rpc.recordOutcome({
+    actionId: job.id,
+    idempotencyKey: job.idempotencyKey,
+    transportOutcome: 'timeout',
+    resolution: { state: 'uncertain', retryable: false }
+  }), true);
+  assert.equal(rpc.getPublicOutcome(job.id).resolution.state, 'uncertain');
+});
+
 test('Durable Object AI adapter rejects incomplete RPC stubs instead of falling back', () => {
   assert.throws(() => createActivityControlAiRepository({
     reserveUsage() {}, settleUsage() {}
