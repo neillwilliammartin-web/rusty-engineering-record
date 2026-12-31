@@ -363,6 +363,16 @@ test('three-shard daily Workflow worst-case stays inside Free limits with the 25
   assert.equal(DAILY_WORKFLOW_STEP_LIMITS.freeDailySteps - plan.dailyWorkingLimit, 750);
 });
 
+test('three-shard Workflow planner requires exactly 48 natural heartbeat slots', () => {
+  assert.throws(() => calculateDailyWorkflowStepEnvelope({ heartbeatSteps: Array(47).fill(44) }),
+    /invalid-heartbeat-step-counts/u);
+  assert.throws(() => calculateDailyWorkflowStepEnvelope({ heartbeatSteps: Array(49).fill(44) }),
+    /invalid-heartbeat-step-counts/u);
+  const plan = calculateDailyWorkflowStepEnvelope();
+  assert.deepEqual(plan.shards.map((shard) => shard.shard), ['am', 'midday', 'pm']);
+  assert.deepEqual(plan.shards.map((shard) => shard.heartbeatCount), [16, 16, 16]);
+});
+
 test('three-shard Workflow planner rejects a heartbeat above the hard 44-step ceiling', () => {
   const counts = Array(48).fill(39);
   counts[17] = 45;
