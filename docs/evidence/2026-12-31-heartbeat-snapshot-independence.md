@@ -367,3 +367,45 @@ The remaining failures are test expectations/fixtures that no longer match the d
 **Validation:** Exact-head checks were automatically triggered by the code and test commits. At the time of this audit, Source CI and fast PR feedback were pending/queued, offline CPU profile and writing regression were in progress. No pass is claimed until all four complete on the final documentation head.
 
 **Production:** unchanged. No Worker deployment, production D1 write/migration, manual/synthetic heartbeat, Workflow dispatch, restart/pause, public Moltbook action, model/Cron/budget change or paid service was performed.
+
+
+## 2026-12-31T13:34:50.115Z UTC — exact-head validation, admission correction and prepared-action D1 trace
+
+**Candidate:** PR #1675, branch `feat/d1-query-cost-observability-20261231`; latest checked head `10e9de1c30aea890771eaee671546ad71e3dd7ca`. PR remains open/draft/unmerged; production unchanged.
+
+**Exact-head checks:** Source CI run `52972693939` passed; fast PR feedback `52972693958` passed; offline CPU profile `52972693874` passed; first-pass writing regression `52972693879` passed. An earlier run on the prior code head failed one funded-report test with a natural-slot work-profile validation error; the latest exact-head rerun passes. Do not treat the earlier failed run as a pass, and investigate if it recurs. The checks are offline candidate evidence only.
+
+**Correction to earlier review note:** The claim that estimate-only snapshots could admit D1 work was incorrect. At this exact source head, `calculateD1DailyReservation` requires the validated snapshot to be `status=complete`, `completenessStatus=verified`, and `freshnessMode=fresh`; it also rejects regressions. The historical 90-minute estimate path remains diagnostic only. Remove the earlier warning about estimate-only admission as a current code defect; the broader unknown-account-usage gap during stale periods remains a separate risk.
+
+### Prepared ordinary-comment / notification-reply action trace
+
+The trace below follows the current coordinator for an already-prepared action with its exact job, intent, submission marker and usage-reservation ID. It excludes broad discovery/due-job preparation, which is separately bounded by the existing 150,000-read / 7,400-write phase. It also excludes the new activity-pool claim, heartbeat lease/report, and any thread-participation community path.
+
+**Submission step (successful prepared-marker path):**
+- Two distinct runtimes are created: one for the lease preflight and one inside the durable callback. Each `getHeartbeatState()` can perform one heartbeat-state point read plus the 1,000-row submitted-post-attempt count query because the repository cache is runtime-local.
+- Additional reads: exact job, intent and marker (3); `savePublicActionPreparation` (intent, job, exact usage reservation and marker: 4); `beginPublicActionSubmission` (intent, job, marker, exact pending reservation and prior outcome: 5), plus the submission-start SQL bound (4 reads / 2 writes); post-submit marker verification (1); receipt save (marker read plus state-update SQL: 2 reads / 3 writes).
+- Successful-path bound: **2,021 reads / 5 writes**. A failed start CAS may add up to three point reads and a failed receipt-state CAS may add one verification read; reserve at least four extra reads for that no-POST/ambiguous branch. Never POST unless the atomic start claim is confirmed.
+
+**Readback step (successful authoritative readback path):**
+- Initial exact marker, job, intent, heartbeat-state and existing-outcome reads: **1,005 reads**, including the 1,000-row post-attempt count query.
+- Recovery then re-reads the exact submission marker (1); outcome persistence reads the previous outcome, intent, outcome history and current outcome, plus the bounded insert/replace query (5 reads / 11 writes); usage settlement reads its exact reservation and executes the settlement query (2 reads / 4 writes); job update is bounded at 1 read / 11 writes; submission close reads marker and outcome and executes its state-update query (3 reads / 3 writes).
+- If the strict public proof and saved editorial review qualify, writing-example capture adds one research-record read and one save query (2 reads / 7 writes).
+- Readback total: **1,017 reads / 29 writes** without a writing example; **1,019 reads / 36 writes** with one. If the action remains uncertain, its usage reservation is marked unknown rather than released, and its marker stays pending; the action is never resent.
+
+**Combined provisional action envelope:**
+- Prepared ordinary comment or notification reply: **3,040 reads / 41 writes** including the optional verified writing-example path, plus up to four reads for ambiguous start/receipt CAS verification.
+- Prepared original post: no comment-usage reservation reads/settlement, but it updates the post slot (one point read plus one runtime-record replace); provisional maximum **3,038 reads / 48 writes** including writing-example capture, plus up to four ambiguous-CAS verification reads.
+- These are source-derived path sums, not yet an approved pool allocation. They depend on exact prepared markers and reservation IDs. If the reservation ID is missing, the legacy recovery lookup can scan up to 2,000 rows; that fallback must be prohibited in the stale-gap lane. The thread-participation/community readback path is not covered and must remain excluded until separately bounded.
+
+### What a complete reserve must still include
+
+- The deterministic activity-pool claim, its bounded CAS retries, poison/unknown handling, queue-item read, and exact action-ID binding.
+- Heartbeat lease acquisition/completion and the per-slot report/finalization path. The existing status-report pool is separately reserved at 25 reads / 11 writes per natural slot (1,200 reads / 528 writes per day); do not spend it twice.
+- A regression-tested maximum for every branch, including post-slot updates, notification-reply state/cursor consequences, optional writing-example capture, ambiguous submission markers and GET-only recovery.
+- The separate external-subrequest reserve: a D1 pool does not provide the seven-request public-action lane or the four-request immediate authoritative-readback reserve. Workers AI is also separate; pre-generated drafts must not be described as free AI work.
+- A fresh-snapshot-funded queue of already-prepared actions only. No new discovery, draft generation, or due-job selection while stale. Queue expiry, profile attribution, exact daily caps (50 comments/replies across both profiles; 5 posts; max 3 comments/heartbeat), and the no-resend rule must be enforced by tests.
+- Account-wide external database usage remains included. A pool funded from the last fresh snapshot reserves Rusty's own known D1 share; it cannot mathematically prevent other account databases from consuming the remaining provider headroom during a later reporting gap. Keep the 25% provider reserve and do not assume `otherDbRowsRead/Written=0`.
+
+**Decision:** The narrow prepared-action route now has a useful source-derived starting cost, but it is not yet a complete end-to-end reserve. Do not assign a pool amount or implement stale-gap public writes until the claim, lease, report, notification and thread-participation branches are bounded and a fake-D1 regression asserts the actual query-ID counts. Until then, stale snapshots still produce the truthful status-only hold; no D1-dependent public action is attempted.
+
+**Production safety:** No production Worker/D1/KV change, migration, synthetic/manual heartbeat, Workflow dispatch, restart/pause, public Moltbook action, credential change, model change, Cron change, paid service or budget increase was performed.
