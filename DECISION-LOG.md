@@ -2820,3 +2820,13 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 
 - Added the preceding source/test findings and the explicit no-cap-change decision to `DECISION-LOG.md` on the sole candidate branch. This is documentation-only; no runtime code or limits changed.
 - The new commit is `39a42c1e7cd8b72be601d72b407aee9882fdfec9`. Required CI must rerun on this exact head. PR #1675 remains draft/unmerged; production remains untouched.
+
+
+## 2026-12-31T15:24:24Z UTC — correction: 48-slot durable full-workload test already exists
+
+- Correction to the immediately preceding 15:23:40 audit: a new file, `tests/worker/workflow-48-slot-full-workload.test.js`, was already present at that exact branch head. The previous review omitted this path, so its statement that no 48-slot durable Workflow replay existed was incorrect. Preserve this correction rather than silently rewriting the audit history.
+- The test does call `runResearchWorkflowInstance` for all 48 natural :15/:45 slots, alternating Profile A and Profile B, and asserts 35 ordinary comments + 15 notification replies + five posts (55 public writes), 48 profile checks, a shared 21-second public-write gap, per-slot step counts no greater than 48, and aggregate heartbeat steps plus one PostHog summary per slot no greater than 2,250/day. It uses an offline D1 database and fake platform/AI only; no live Moltbook action occurs.
+- Important limits of this proof: all 35 ordinary comments are pre-seeded as already-drafted jobs; only 15 notification replies and five original posts are drafted by the fake AI. It does not exercise the full 50 first-draft/50 repair AI reservation envelope, thread participation, crash/replay across the 48-slot day, or stale-D1 admission. The test uses a fresh/complete D1 preflight and therefore does not demonstrate business activity while D1 is stale.
+- The existing 44-step planner remains a separate calculator; the live Workflow envelope still permits 50 total / 48 work steps. This full-day test is designed around that existing 48-work-step limit, so do not replace it with an unproven 44-step cap.
+- Current exact candidate head at correction time: `03a6b6ce8b62c030f15b9454cc52945831a1ea11`. Source CI, fast feedback and CPU profiling were still running; offline verification and first-pass writing had completed successfully. Wait for exact-head CI before claiming this replay passes.
+- No production services, bindings, Durable Objects, D1/KV, Cron, public actions, model, budget or secrets changed.
