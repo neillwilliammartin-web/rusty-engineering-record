@@ -1,3 +1,13 @@
+## 2026-12-31T23:51:58Z UTC — pre-fix audit: three offline Activity-Control regression failures
+
+- Re-read the exact current test file, state-machine behavior and CI log at PR head d3b55f893bb562f3d145fd8a4235a6acd0373861 (test blob 524bb63cd5a226b336a7eed2a6ed0cdfa5d9cb8d, source blob ec8a16652220638834ba56dd5ae49919625adee0). Fast feedback run 53057823479 failed with 3 tests; 3,024/3,027 passed. Source CI run 53058018784 was cancelled by a concurrent branch update before its full suite.
+- Failure 1: `public action result quarantines pre-claim and future rendered readback timestamps` attempts to claim `future-after-result-proof` but omitted that manifest from its seed fixture. Add the missing manifest; do not weaken claim validation.
+- Failure 2: `SQLite seed imports exact settled community reservation tombstones and reuses their keys` creates owner jobs before seeding the Activity-Control day. Seed the exact deterministic tombstone keys/counts first, then create the matching job/intent owners, and verify the reused keys; do not weaken the day guard.
+- Failure 3: the new post-claim release test tries to claim the final 49th/50th comment opportunity at 14:30, but the existing paced-opportunity curve correctly holds until 23:45. Move that scenario's owner, claim, readback and recovery timestamps consistently to 23:45; retain the heartbeat-cap assertion.
+- No source behavior change planned for these three failures unless the corrected tests expose a real implementation defect. No live D1, Worker/Workflow, AI inference, Moltbook request, DO namespace/binding, production resource or deployment.
+
+---
+
 ## 2026-12-31T23:59:30Z UTC — bind post-claim release to saved transport outcome and append-only history
 
 - Re-read the current thread result path, public-action outcome history, stale-run inspection query, shared-budget projection and release regressions at exact head 0460ab048e9b36c45b8e5caa1dc11e630b80f3d5.
