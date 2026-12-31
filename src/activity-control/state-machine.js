@@ -454,7 +454,7 @@ export class RustyActivityControlStateMachine {
     claimToken = requiredString(claimToken, 'claim-token', 128);
     return this.storage.transactionSync(() => {
       const action = one(this.sql,
-        'SELECT status, claim_token, profile, kind, target_id, content_hash FROM rusty_activity_actions WHERE action_id=?',
+        'SELECT status, claim_token, profile, kind, target_id, content_hash, started_at FROM rusty_activity_actions WHERE action_id=?',
         actionId);
       if (!action || action.claim_token !== claimToken) throw new Error('action-claim-mismatch');
       if (action.status === 'verified') return { status: 'verified', actionId, idempotent: true };
@@ -463,6 +463,11 @@ export class RustyActivityControlStateMachine {
 
       let readbackAt = null;
       try { readbackAt = isoTime(proof?.readbackAt, 'readback-at'); } catch { readbackAt = null; }
+      const startedAtMs = Date.parse(action.started_at ?? '');
+      const readbackTimeValid = readbackAt !== null &&
+        Number.isFinite(startedAtMs) &&
+        readbackAt >= startedAtMs &&
+        readbackAt <= Date.now();
       const safeOutcomeRef = typeof proof?.outcomeRef === 'string' &&
         proof.outcomeRef.length > 0 && proof.outcomeRef.length <= 256 ? proof.outcomeRef : null;
       const confirmed = proof?.visible === true &&
@@ -473,7 +478,7 @@ export class RustyActivityControlStateMachine {
         (proof?.targetId ?? null) === (action.target_id ?? null) &&
         proof?.contentHash === action.content_hash &&
         proof?.readbackStatusCode === 200 &&
-        readbackAt !== null &&
+        readbackTimeValid &&
         safeOutcomeRef !== null;
       const status = confirmed ? 'verified' : 'quarantined';
       const proofSummary = {
