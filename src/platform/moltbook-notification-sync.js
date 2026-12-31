@@ -210,6 +210,9 @@ export function planNotificationPostQueueWorkUnit({
   retryStates = [],
   currentPagePostIds = [],
   lastPostId = null,
+  lastPostPageCursor = null,
+  lastPostPagePostIds = [],
+  pageCursor = null,
   now,
   limit = 9
 } = {}) {
@@ -224,6 +227,14 @@ export function planNotificationPostQueueWorkUnit({
   }
   if (lastPostId !== null && (typeof lastPostId !== 'string' || !lastPostId.trim())) {
     throw new TypeError('notification post queue cursor must be null or a non-empty post ID');
+  }
+  const validPageCursor = value => value === null ||
+    (typeof value === 'string' && value.length <= 512 && !/[\\u0000-\\u001f]/u.test(value));
+  if (!validPageCursor(pageCursor) || !validPageCursor(lastPostPageCursor) ||
+      !Array.isArray(lastPostPagePostIds) || lastPostPagePostIds.length > 100 ||
+      lastPostPagePostIds.some(id => typeof id !== 'string' || !id.trim() ||
+        id.length > 160 || /[\\u0000-\\u001f]/u.test(id))) {
+    throw new TypeError('notification post queue page-bound cursor is invalid');
   }
 
   const homeByPost = new Map();
@@ -271,15 +282,30 @@ export function planNotificationPostQueueWorkUnit({
     .filter(id => typeof id === 'string' && id.trim() && id.length <= 160 &&
       !/[\u0000-\u001f]/u.test(id))
     .map(id => id.trim());
-  // Keep current-page IDs in the ordered inventory even after their saved
-  // notification is acknowledged, so the durable scan cursor remains anchored
-  // while the same inbox page is being drained across natural wakes.
+  // Workflow inbox reads can shrink or expand the same API page to fit the
+  // remaining durable-step budget. Retain its stable ordered inventory with
+  // the scan cursor so a narrower later view does not restart at item one.
+  const sameInboxPage = lastPostPagePostIds.length > 0 &&
+    lastPostPageCursor === pageCursor;
+  const isPrefix = (prefix, values) =>
+    prefix.length <= values.length && prefix.every((id, index) => id === values[index]);
+  let stablePagePostIds = pageIds;
+  let effectiveLastPostId = null;
+  if (sameInboxPage &&
+      (isPrefix(lastPostPagePostIds, pageIds) || isPrefix(pageIds, lastPostPagePostIds))) {
+    stablePagePostIds = lastPostPagePostIds.length >= pageIds.length
+      ? [...lastPostPagePostIds] : [...pageIds];
+    effectiveLastPostId = lastPostId;
+  }
+  // Saved page IDs anchor cursor position only. They are not new runnable work
+  // unless they are present in this GET page or another live retry lane.
   const postIds = [...new Set([...pageIds, ...notificationIds, ...homeIds, ...retryIds])];
+  const postIdSet = new Set(postIds);
   const homePriority = new Set(homeIds);
-  const orderedPostIds = postIds.slice().sort((a, b) =>
+  const orderedPostIds = [...new Set([...stablePagePostIds, ...postIds])].sort((a, b) =>
     Number(homePriority.has(b)) - Number(homePriority.has(a))
   );
-  const cursorIndex = lastPostId === null ? -1 : orderedPostIds.indexOf(lastPostId);
+  const cursorIndex = effectiveLastPostId === null ? -1 : orderedPostIds.indexOf(effectiveLastPostId);
   const afterCursor = cursorIndex >= 0 ? orderedPostIds.slice(cursorIndex + 1) : orderedPostIds;
   // Home activity is a priority forward-scan lane, not a retry lane. Only
   // choose home posts still after the durable scan cursor; otherwise a
@@ -307,8 +333,8 @@ export function planNotificationPostQueueWorkUnit({
         retryByPost.has(id) || notificationsByPost.has(id))
     : [];
   const normalScanOrder = [
-    ...afterCursor.filter(id => !retryPriority.has(id)),
-    ...pendingBeforeCursor.filter(id => !retryPriority.has(id))
+    ...afterCursor.filter(id => postIdSet.has(id) && !retryPriority.has(id)),
+    ...pendingBeforeCursor.filter(id => postIdSet.has(id) && !retryPriority.has(id))
   ];
   // The inbox page remains open only for posts whose comment-page work has
   // not passed the durable scan cursor, plus explicit retry checkpoints that
@@ -365,6 +391,7 @@ export function planNotificationPostQueueWorkUnit({
     remainingCount: selected.remainingCount,
     orderedPostIds: Object.freeze(orderedPostIds),
     currentPagePendingPostIds: Object.freeze(currentPagePendingPostIds),
+    pagePostIds: Object.freeze(stablePagePostIds),
     scanOrder: Object.freeze(scanOrder),
     nextScanCursor: (() => {
       const normalPosts = posts.filter(post => post.isPrioritizedRetry !== true);
@@ -2671,10 +2698,16 @@ export function createMoltbookNotificationSynchronizer({
         }
       }
       let lastPostId = null;
+      let lastPostPageCursor = null;
+      let lastPostPagePostIds = [];
       if (typeof repository.getNotificationScanCursor === 'function') {
         try {
           const saved = await repository.getNotificationScanCursor();
           lastPostId = typeof saved === 'string' ? saved : saved?.postId ?? null;
+          lastPostPageCursor = typeof saved === 'object' && saved !== null
+            ? saved.pageCursor ?? null : null;
+          lastPostPagePostIds = typeof saved === 'object' && saved !== null &&
+              Array.isArray(saved.pagePostIds) ? saved.pagePostIds : [];
         } catch (error) {
           if (isD1DailyResourceLimitError(error)) throw error;
           return Object.freeze({
@@ -2696,6 +2729,9 @@ export function createMoltbookNotificationSynchronizer({
         pendingNotifications: activePending,
         retryStates: retainedRetryStates,
         lastPostId,
+        lastPostPageCursor,
+        lastPostPagePostIds,
+        pageCursor: input.pageCursor ?? null,
         now: checkedAt,
         limit
       });
@@ -2745,7 +2781,8 @@ export function createMoltbookNotificationSynchronizer({
         posts: Object.freeze(posts),
         pendingNotificationRecordsLoaded: pendingRecords.length,
         pendingNotificationsSelected: activePending.length,
-        retryStatesLoaded: retryStates.length
+        retryStatesLoaded: retryStates.length,
+        pagePostIds: queue.pagePostIds
       });
     },
     selectPostWorkUnit(input = {}) {
@@ -2766,11 +2803,25 @@ export function createMoltbookNotificationSynchronizer({
         limit: input.limit ?? maxCommentsPerPost
       });
     },
-    async commitPostQueueWorkUnit({ nextScanCursor = null } = {}) {
+    async commitPostQueueWorkUnit({
+      nextScanCursor = null,
+      pageCursor = null,
+      pagePostIds = []
+    } = {}) {
       if (nextScanCursor !== null &&
           (typeof nextScanCursor !== 'string' || !nextScanCursor.trim() ||
             nextScanCursor.length > 160 || /[\u0000-\u001f]/u.test(nextScanCursor))) {
         throw new TypeError('nextScanCursor must be null or a valid post ID');
+      }
+      if (pageCursor !== null &&
+          (typeof pageCursor !== 'string' || pageCursor.length > 512 ||
+            /[\u0000-\u001f]/u.test(pageCursor))) {
+        throw new TypeError('pageCursor must be null or a valid inbox cursor');
+      }
+      if (!Array.isArray(pagePostIds) || pagePostIds.length > 100 ||
+          pagePostIds.some(id => typeof id !== 'string' || !id.trim() ||
+            id.length > 160 || /[\u0000-\u001f]/u.test(id))) {
+        throw new TypeError('pagePostIds must be a bounded list of valid post IDs');
       }
       if (nextScanCursor === null) {
         return Object.freeze({ status: 'skipped', committed: false, scanCursor: null });
@@ -2778,7 +2829,10 @@ export function createMoltbookNotificationSynchronizer({
       if (typeof repository.setNotificationScanCursor !== 'function') {
         return Object.freeze({ status: 'not-supported', committed: false, scanCursor: null });
       }
-      const committed = await repository.setNotificationScanCursor(nextScanCursor.trim());
+      const committed = await repository.setNotificationScanCursor(nextScanCursor.trim(), {
+        pageCursor,
+        pagePostIds: [...new Set(pagePostIds.map(id => id.trim()))]
+      });
       if (committed === false) {
         return Object.freeze({
           status: 'failed',
