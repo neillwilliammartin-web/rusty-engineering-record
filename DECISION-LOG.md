@@ -1,3 +1,9 @@
+## 2026-12-31T22:01:00Z UTC — critic identity test fixture corrected after exact CI failure
+
+- Exact CI for the earlier test commit failed one test because the stable `reservationScopeId` had been added to a different scheduled-post test, not the independent-critic test. The critic test therefore correctly produced its legacy random ID, and the new assertion failed. The same single failure appeared in the offline CPU profile because it runs that test file; this was a test-fixture placement error, not a runtime failure.
+- Corrected the fixture by passing the stable scope directly to the independent-critic test's own `writer.draft` call. The purpose-qualified critic implementation is unchanged. Re-run first-pass writing, full Source CI, fast feedback and CPU profile on the new exact source head before accepting the fix.
+- The offline RPC wrapper/test and adapter are also present on the branch; full Source CI for the wrapper test was previously cancelled by a subsequent commit and is not yet validated. No live AI/public action or production resource touched.
+
 ## 2026-12-31T21:57:00Z UTC — await SHA-256 scope compaction in verification runner
 
 - Review of the new SHA-256 scope compaction found the writer correctly awaits the asynchronous Web Crypto digest, but the accounted verification runner interpolated the digest Promise directly into its reservation ID. That would produce a repeated `[object Promise]` suffix rather than the intended bounded deterministic hash.
