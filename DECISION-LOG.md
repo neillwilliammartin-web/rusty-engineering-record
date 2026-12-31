@@ -1,3 +1,11 @@
+## 2026-12-31T20:50:38Z UTC — restore the single source-post gate in the submission function
+
+- The latest CPU profile shows the new direct submission tests are reaching platform.submit() without calling readSourcePost(). Inspection of the current branch confirms the source gate was absent from submitPublicActionWorkUnit, so the full replay's sourcePostReads counter could not be satisfied.
+- Decision: restore the exact source-ID/positive-content check inside submitPublicActionWorkUnit immediately before the POST. On missing, failed, mismatched or empty source evidence, return a definitive not-sent result and do not call submit(). Preserve the safe reason code in the receipt. The production runtime wrapper already provides readSourcePost through the protected research-thread reader; the fake adapter tracks exact IDs.
+- Keep only this one gate; do not add a duplicate in runHeartbeat. No live or production activity/resources changed.
+
+---
+
 ## 2026-12-31T20:48:41Z UTC — consolidate source-post verification at the public submission boundary
 
 - A concurrent candidate change added an exact readSourcePost() gate inside submitPublicActionWorkUnit(), immediately before the public POST. The shared fake platform now tracks sourcePostReads and returns exact ID/content-length evidence. This covers both Workflow and legacy submission callers.
