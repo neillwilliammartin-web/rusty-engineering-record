@@ -3780,8 +3780,11 @@ test('stale-run intent recovery probes the parent index from bounded owners inst
   const exactIntentRows = details.filter(detail =>
     detail.includes('SEARCH intent USING INDEX sqlite_autoindex_rusty_runtime_records_1 (record_type=? AND record_id=?)')
   );
-  assert.ok(exactIntentRows.length >= 3,
-    `latest intent rows must be fetched by their exact primary key:\n${details.join('\n')}`);
+  assert.ok(exactIntentRows.length >= 2,
+    `terminal and bounded-owner latest intent rows must use their exact primary key:\n${details.join('\n')}`);
+  assert.ok(details.some(detail =>
+    detail.includes('SEARCH intent USING INDEX idx_rusty_runtime_type_created_id (record_type=? AND created_at>?)')
+  ), `the current-run intent source must use its created-at range index:\n${details.join('\n')}`);
   assert.equal(details.some(detail =>
     /SCAN (?:intent|candidate)\\b/u.test(detail)
   ), false, `no full action_intent history scan is allowed:\n${details.join('\n')}`);
