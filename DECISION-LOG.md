@@ -1,3 +1,11 @@
+## 2026-12-31T20:42:53Z UTC — investigate missing ordinary-comment source-post reads
+
+- Exact-head full Source CI and fast PR feedback both fail the 48-slot workload test at the assertion requiring 35 ordinary-comment source-post GETs. The same replay records 35 ordinary-comment submissions, 15 notification replies, five posts, 48 inbox reads, and all 55 public writes; the filtered source-post GET list is empty.
+- The offline fetch fixture records all GET paths, but the current test wraps `platform.readPublic` with a fake that returns verified readback without exercising the real public thread reader. The comment submit path posts directly to `/posts/{postId}/comments`; the test's 35 GET assertion therefore does not currently prove a source-post pre-read is implemented.
+- Decision: do not weaken or delete the 35-read safety assertion and do not add fake GETs in the test. Trace the real ordinary-comment preparation path and its existing public thread-read policy. Determine whether the requirement is an actual missing pre-submit safety check or an obsolete test expectation; then add a genuine offline regression at the correct layer before changing either source or assertion. No production/live activity or resources changed.
+
+---
+
 ## 2026-12-31T20:42:45Z UTC — confirm ordinary comments publish without the required fresh source-post read
 
 - The diagnostic replay now confirms all 35 ordinary-comment writes occurred, alongside 15 notification replies and five original posts. The missing evidence is specifically 35 exact source-post GETs; notification inbox reads and notification comment-page reads are separate.
