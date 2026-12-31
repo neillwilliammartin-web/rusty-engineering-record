@@ -105,3 +105,10 @@ PR #1634 is merged to `main` as `4f408f9d0248446e25ec386ffdc1b3215f2ee626`. Migr
 - No current cost-policy entry uses this evidence class, so this did not change current production query admission or any cost ceiling. It prevents a future valid bounded query from being rejected due to the guard's pattern.
 - Added `tests/persistence/d1-usage-meter.test.js` coverage for a `LIMIT ?` query being admitted and the same query without `LIMIT` being rejected.
 - Exact-head test workflows are the validation gate; no production action was performed.
+
+## 2026-12-31T02:04:45.053Z UTC — heartbeat reservation and step-budget correction
+
+- Review found that dividing remaining daily headroom by all remaining natural slots made the first-slot reservation smaller than the newly reviewed worst-case initialization and finalization tails (for example, 3,750,000 reads / 48 slots is 78,125, below the 160,000-read initialization-plus-tail bound). This could deny a safe heartbeat before work began despite sufficient daily headroom.
+- Changed reservation to a single bounded burst, capped by the remaining daily working allowance and the per-heartbeat ceiling. Only one heartbeat reservation may be in flight; settlement replaces it with measured usage before another natural slot is admitted. The 3.75m-read / 75k-write working ceilings and 25% provider reserve remain unchanged.
+- Initialization now reserves the work-unit plus finalization and settlement tails. Maximum full-heartbeat sequence is 175,000 reads and 4,258 writes: initialization 150,000/2,000; work unit 15,000/250; finalization 9,900/2,003; settlement 100/5. The whole-heartbeat caps are 200,000 reads / 4,258 writes.
+- Added regression coverage for first-slot burst reservation and full-step arithmetic. Exact-head CI must pass. No live Cloudflare/D1 action or production operation was performed.
