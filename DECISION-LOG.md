@@ -1,3 +1,9 @@
+## 2026-12-31T22:35:10.000Z UTC — add bounded outstanding-job and public-action reconciliation reads
+
+- Re-read the D1 query definitions and notification synchronizer. The synchronizer calls `listOutstandingJobs` and `listPublicActionStatesForJobs`; the SQLite adapter currently exposes neither. Pending notification retrieval alone cannot recover linked jobs or reconcile an accepted/uncertain reply against its durable action intent/outcome.
+- Decision: add read-only bounded SQLite equivalents. Outstanding jobs include exactly queued, deferred, running and held, ordered by priority then scheduled/created time and ID. Public-action state lookup is capped at 500 jobs and returns each job's latest intent plus latest outcome, using the same parent/attempt relationship as D1. Do not infer visibility or retryability in these read methods.
+- Offline state-store work only. Full D1 synchronizer compatibility, runtime connection and stale-D1 public execution remain unproven. No live/public/AI/production actions.
+
 ## 2026-12-31T22:36:10.000Z UTC — enforce unique reply-job idempotency keys in SQLite
 
 - Review of the new `saveJob` lookup found that idempotency was checked by a JSON expression query but not enforced by a database constraint. Two concurrent writes could race between lookup and insert.
