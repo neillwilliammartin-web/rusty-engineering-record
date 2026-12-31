@@ -173,7 +173,9 @@ export class RustyActivityControlStateMachine {
     this.sql = storage.sql;
     this.verifyBudgetGrant = verifyBudgetGrant;
     this.tokenFactory = tokenFactory;
-    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_day (singleton INTEGER PRIMARY KEY CHECK(singleton=1), day_utc TEXT NOT NULL, fingerprint TEXT NOT NULL, seeded_at TEXT NOT NULL, comment_reply_seeded INTEGER NOT NULL, posts_seeded INTEGER NOT NULL, follow_seeded INTEGER NOT NULL DEFAULT 0, seed_last_public_action_at TEXT, last_post_attempt_at TEXT, seed_last_post_attempt_at TEXT, budget_grant_id TEXT NOT NULL, budget_grant_expires_at TEXT NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_day (singleton INTEGER PRIMARY KEY CHECK(singleton=1), day_utc TEXT NOT NULL, fingerprint TEXT NOT NULL, seeded_at TEXT NOT NULL, comment_reply_seeded INTEGER NOT NULL, joined_comment_seeded INTEGER NOT NULL DEFAULT 0, posts_seeded INTEGER NOT NULL, follow_seeded INTEGER NOT NULL DEFAULT 0, seed_last_public_action_at TEXT, last_post_attempt_at TEXT, seed_last_post_attempt_at TEXT, budget_grant_id TEXT NOT NULL, budget_grant_expires_at TEXT NOT NULL)");
+    const dayColumns = new Set(rows(this.sql, 'PRAGMA table_info(rusty_activity_day)').map(column => column.name));
+    if (!dayColumns.has('joined_comment_seeded')) this.sql.exec('ALTER TABLE rusty_activity_day ADD COLUMN joined_comment_seeded INTEGER NOT NULL DEFAULT 0');
     const dayColumns = new Set(rows(this.sql, 'PRAGMA table_info(rusty_activity_day)').map(column => column.name));
     if (!dayColumns.has('follow_seeded')) this.sql.exec('ALTER TABLE rusty_activity_day ADD COLUMN follow_seeded INTEGER NOT NULL DEFAULT 0');
     this.sql.exec("CREATE TABLE IF NOT EXISTS rusty_activity_actions (action_id TEXT PRIMARY KEY, day_utc TEXT NOT NULL, profile TEXT NOT NULL CHECK(profile IN ('a','b')), kind TEXT NOT NULL CHECK(kind IN ('comment','reply','thread','post')), target_id TEXT, content_hash TEXT NOT NULL, expires_at TEXT NOT NULL, payload_json TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('prepared','started','verified','quarantined')), claim_token TEXT, heartbeat_id TEXT, started_at TEXT, outcome_ref TEXT, verified_badge INTEGER NOT NULL DEFAULT 0, readback_json TEXT)");
@@ -223,10 +225,13 @@ export class RustyActivityControlStateMachine {
     if (!dailyCounts || dailyCounts.verified !== true || dailyCounts.postCountReadbackVerified !== true) {
       throw new Error('daily-counts-unverified');
     }
-    const commentReplySeeded = Math.ceil(Number(dailyCounts.commentReplyCommitted));
+    const commentReplySeeded = Number(dailyCounts.commentReplyCommitted);
+    const joinedCommentSeeded = Number(dailyCounts.joinedCommentCommitted);
     const postsSeeded = Number(dailyCounts.postsCommitted);
     const followSeeded = Number(dailyCounts.followCommitted);
     if (!Number.isSafeInteger(commentReplySeeded) || commentReplySeeded < 0 || commentReplySeeded > 50 ||
+        !Number.isSafeInteger(joinedCommentSeeded) || joinedCommentSeeded < 0 || joinedCommentSeeded > 50 ||
+        commentReplySeeded + joinedCommentSeeded > 50 ||
         !Number.isSafeInteger(postsSeeded) || postsSeeded < 0 || postsSeeded > 5 ||
         !Number.isSafeInteger(followSeeded) || followSeeded < 0 || followSeeded > COMMUNITY_ACTION_LIMITS.follow) {
       throw new Error('daily-counts-out-of-range');
@@ -269,6 +274,7 @@ export class RustyActivityControlStateMachine {
           'SELECT action_id, day_utc, profile, kind, target_id, content_hash, expires_at, payload_json FROM rusty_activity_actions WHERE day_utc=? ORDER BY action_id',
           dayUtc);
         const seedMatches = current.comment_reply_seeded === commentReplySeeded &&
+          Number(current.joined_comment_seeded ?? 0) === joinedCommentSeeded &&
           current.posts_seeded === postsSeeded &&
           Number(current.follow_seeded ?? 0) === followSeeded &&
           current.seed_last_public_action_at === lastPublicActionAt &&
@@ -289,8 +295,8 @@ export class RustyActivityControlStateMachine {
       }
 
       this.sql.exec(
-        'INSERT INTO rusty_activity_day(singleton,day_utc,fingerprint,seeded_at,comment_reply_seeded,posts_seeded,follow_seeded,seed_last_public_action_at,last_post_attempt_at,seed_last_post_attempt_at,budget_grant_id,budget_grant_expires_at) VALUES(1,?,?,?,?,?,?,?,?,?,?,?)',
-        dayUtc, fingerprint, seededAt, commentReplySeeded, postsSeeded, followSeeded,
+        'INSERT INTO rusty_activity_day(singleton,day_utc,fingerprint,seeded_at,comment_reply_seeded,joined_comment_seeded,posts_seeded,follow_seeded,seed_last_public_action_at,last_post_attempt_at,seed_last_post_attempt_at,budget_grant_id,budget_grant_expires_at) VALUES(1,?,?,?,?,?,?,?,?,?,?,?,?)',
+        dayUtc, fingerprint, seededAt, commentReplySeeded, joinedCommentSeeded, postsSeeded, followSeeded,
         lastPublicActionAt, lastPostAttemptAt, lastPostAttemptAt, grantId, budgetGrant.expiresAt
       );
       if (lastPublicActionAt !== null) {
@@ -734,7 +740,8 @@ export class RustyActivityControlStateMachine {
     for (const bucket of Object.keys(COMMUNITY_ACTION_LIMITS)) {
       const byStatus = Object.fromEntries(records.filter(item => item.bucket === bucket)
         .map(item => [item.status, Number(item.count)]));
-      const seeded = bucket === 'follow' ? Number(day.follow_seeded ?? 0) : 0;
+      const seeded = bucket === 'follow' ? Number(day.follow_seeded ?? 0)
+        : bucket === 'ordinary_comment' ? Number(day.joined_comment_seeded ?? 0) : 0;
       const used = (byStatus.settled ?? 0) + seeded;
       const pending = byStatus.pending ?? 0;
       const uncertain = byStatus.uncertain ?? 0;
@@ -779,7 +786,8 @@ export class RustyActivityControlStateMachine {
       day.day_utc);
     const seeded = Number(day.comment_reply_seeded);
     const sharedCommitted = seeded + Number(actions?.shared_action_count ?? 0);
-    const joinedCommitted = Number(actions?.joined_action_count ?? 0) + Number(unclaimed?.joined_unclaimed ?? 0);
+    const joinedCommitted = Number(day.joined_comment_seeded ?? 0) +
+      Number(actions?.joined_action_count ?? 0) + Number(unclaimed?.joined_unclaimed ?? 0);
     const committed = sharedCommitted + joinedCommitted;
     const sharedPending = 0;
     const sharedUncertain = 0;
@@ -2206,6 +2214,7 @@ export class RustyActivityControlStateMachine {
       followReserved,
       followCommitted,
       commentReplySeeded: Number(day.comment_reply_seeded),
+      joinedCommentSeeded: Number(day.joined_comment_seeded ?? 0),
       commentReplyReserved,
       commentReplyCommitted,
       commentReplyBudgetAvailable,
