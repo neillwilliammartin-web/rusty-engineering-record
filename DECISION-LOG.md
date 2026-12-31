@@ -3333,3 +3333,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The fourth failure is the D1 row-write propagation test. The failure output shows the error is raised during the test's async assertion path; inspect and retain the D1 exception propagation contract while updating the expected compare-and-set arguments. Do not relax D1 exhaustion handling.
 - Decision: update only the three stale expected call objects to include `expectedPageCursor`, then rerun the focused test and exact-head CI. Preserve the terminal-page no-write behaviour and the paired atomic reset for genuinely advancing pages.
 - Offline tests only; no live Worker, D1, KV, Durable Object, public Moltbook activity, budget, binding or deployment changed.
+
+
+## 2026-12-31T20:21:47Z UTC — terminal cursor uses guarded page-only persistence, not a no-write shortcut
+
+- Re-read the source and the subsequent commits `6f354e44b0` and `8f9b3a7261` after the 20:18 no-write note. The implementation was strengthened to persist the terminal page cursor through `setNotificationPageCursor(targetCursor, { expectedCursor: pageCursorAtStart })`, without touching the post scan cursor. The D1 repository checks the expected current page cursor before updating; stale page state is rejected.
+- Correction to the earlier no-write note: terminal polling does perform a page-only D1 write/readback path so it can verify the page cursor has not changed. It does **not** reset the independent post scan cursor. This is intentionally safer against stale concurrent inbox work than a blind no-op, at the cost of one bounded page-cursor write.
+- A genuinely advancing page still uses the atomic paired page+scan checkpoint and now supplies `expectedPageCursor` to reject stale page transitions. Regression fixtures were updated to assert both expected-cursor values and terminal page-only persistence; the terminal D1 exhaustion test correctly continues to require propagation of a real write-limit error.
+- Exact-head CPU profile, fast feedback, offline verification and Source CI are running on the updated candidate. No production or live Rusty resources/actions were touched.
