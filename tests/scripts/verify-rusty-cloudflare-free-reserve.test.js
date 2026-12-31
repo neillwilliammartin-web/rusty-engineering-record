@@ -2770,7 +2770,7 @@ test('runCloudflareFreeReserveCheck verifies every retained historical error and
     accountId: 'test-account',
     fetchImpl: additionalErrorFetch,
     now
-  }), /unexplained errored Workflow instance/u);
+  }), /unexplained errored Workflow instance.*rusty-online-20261226081500000/u);
 });
 
 test('fails closed while the Rusty Workflow has active or errored instances in inventory', () => {

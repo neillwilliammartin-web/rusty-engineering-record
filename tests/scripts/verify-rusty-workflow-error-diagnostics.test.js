@@ -10,7 +10,7 @@ test('summarises the exact unknown Workflow heartbeat and bounded error detail',
       id: 'rusty-online-20261231041500000',
       versionId: 'worker-version-123',
       params: { heartbeatId: 'rusty-online-20261231041500000', scheduledAt: '2026-12-31T04:15:00.000Z', workProfile: 'b' },
-      error: { name: 'TypeError', message: 'first line\nBearer abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH https://example.test/private' }
+      error: { name: 'TypeError', message: 'first line\nBearer abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGH api_key=short-secret token=short-token https://example.test/private' }
     } }
   );
 

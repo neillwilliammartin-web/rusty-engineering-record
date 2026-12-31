@@ -984,6 +984,7 @@ function sanitiseWorkflowDiagnosticText(value, maxLength = 240) {
   return value
     .replace(/[\u0000-\u001f\u007f]+/gu, ' ')
     .replace(/\bBearer\s+\S+/giu, 'Bearer [redacted]')
+    .replace(/\\b(api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|authorization)\\s*[:=]\\s*["']?[^,\\s"']+/giu, '$1=[redacted]')
     .replace(/https?:\/\/\S+/giu, '[url]')
     .replace(/\b[A-Za-z0-9_-]{40,}\b/gu, '[redacted]')
     .replace(/\s+/gu, ' ')
@@ -2582,7 +2583,7 @@ export async function runCloudflareFreeReserveCheck({
         });
       }
       throw new Error(
-        'Cloudflare reports an unexplained or malformed errored Workflow instance; ' +
+        'Cloudflare reports an unexplained errored Workflow instance (including malformed or duplicate records); ' +
         JSON.stringify(diagnostics) +
         '; release reserve check fails closed.'
       );
