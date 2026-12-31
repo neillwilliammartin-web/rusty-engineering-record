@@ -205,3 +205,36 @@ The class's production budget verifier remains hard-locked to `false`; the offli
 ### Community/thread participation remains held
 
 The offline control-plane prototype deliberately rejects `kind=thread` manifests with `thread-community-reservation-port-required`. A thread action must carry a previously committed, exact community reservation and have that reservation claimed atomically in the same control plane; a generic comment/reply claim is not sufficient. Until that reservation state, its daily shared-usage accounting, and its replay/poison path are ported and tested, thread-participation work remains on the existing D1-controlled path and is not admitted by the stale-D1 activity lane. Its committed usage is still included in the D1 shared comment/reply seed count.
+
+## Alternative under investigation: one daily Workflow as the activity coordinator
+
+Cloudflare's published Workflows documentation suggests a possible alternative to a new SQLite Durable Object: a single deterministic Workflow instance per UTC day could receive all 48 natural :15/:45 heartbeat events using `sendEvent` and repeated `step.waitForEvent` calls. Cloudflare documents that events can be buffered after instance creation even before the matching `waitForEvent` is reached. The same instance could serialise public-action claims and keep its shared daily counters in its durable Workflow step results, avoiding a new SQLite namespace and its account-wide row-read/write quota.
+
+**This is a research candidate, not an approved replacement.** The documented Workers Free limits are:
+
+- 3,000 Workflow steps/day account-wide; retaining 25% means Rusty's planned maximum is 2,250 steps/day across existing and new Workflows.
+- 1,024 steps per Workflow instance.
+- 100 concurrent Workflow instances/account and 100,000 executions/day, with the 100,000 request allowance shared with Workers.
+- 10 ms CPU per invocation, 100 MB persisted state per instance, 1 GB-month storage and three-day default/maximum instance retention on Free.
+
+An initial lower-bound sketch of 48 event waits plus four durable steps for each of 50 comments/replies and five posts is about 268 steps, before retries, discovery, notification, AI, community reservation, monitoring and existing research Workflows. It is below the per-instance 1,024 limit in isolation, but it cannot be accepted until the whole-account 2,250-step working ceiling and request/CPU headroom are proven. Earlier 49-step Workflow failure reservations are not a measured daily usage forecast and must not be treated as one.
+
+Important design constraints:
+
+1. `sendEvent` is one-way; it does not return the coordinator's completed action result to the sending heartbeat. The daily coordinator would need to own the public activity itself, or a separately proven result channel would be required.
+2. A single daily instance is a single point of failure. A terminal failure or lost instance cannot be repaired from stale D1 without another authoritative persisted copy. The design needs a replay-safe recovery story that never resets caps or replays a possibly-sent public POST.
+3. Event buffering is documented only for an already-created instance. First-slot creation races, duplicate and out-of-order events, a late :45 event, UTC rollover and a missed event need explicit tests.
+4. Normal and stale-D1 public activity must both pass through the same daily coordinator. Leaving normal public writes in the existing D1 runtime would create two independent cap authorities and permit double publication.
+5. Every public POST and AI request still needs an individual durable reservation/receipt boundary. A single large step around multiple actions is not acceptable because a step retry could resend a previously accepted POST.
+6. The coordinator still needs the exact D1 seed: committed and pending shared comment/reply counts, post attempts, heartbeat counters, pacing timestamps and unresolved action reconciliation. Thread participation needs its own community reservation port.
+7. Workers AI's 10,000 Neurons/day allowance is account-wide and independent of Workflow steps. The coordinator needs an AI budget reserve and must not infer that the full allowance is available.
+
+**Next safe proof:** build a local/offline daily-Workflow simulator or isolated Workflow prototype only. Test one instance receiving all 48 natural slots; duplicate/out-of-order/buffered events; retry after failure between send and receipt; cap and pacing continuity; UTC rollover; one-shot AI and Moltbook reservations; and exact per-step count. Compare its worst-case account-wide step use with the 2,250-step working ceiling, including existing research Workflows. No production binding, Workflow instance, namespace, Cron change or public action is authorised by this research note.
+
+### Cloudflare references checked 2026-12-31 UTC
+
+- Events and parameters: https://developers.cloudflare.com/workflows/build/events-and-parameters/ — `sendEvent`, repeated `waitForEvent`, and buffering before the matching wait.
+- Workflow limits: https://developers.cloudflare.com/workflows/reference/limits/ — Free step, state, concurrency and execution limits.
+- Workflow pricing: https://developers.cloudflare.com/workflows/reference/pricing/ — Free daily step, shared request, CPU and storage allowances.
+- Workflow metrics: https://developers.cloudflare.com/workflows/observability/metrics-analytics/ — `workflowsAdaptiveGroups` exposes step count and invocation metrics; exact account-wide daily usage still needs a permitted query path and freshness assessment.
+
