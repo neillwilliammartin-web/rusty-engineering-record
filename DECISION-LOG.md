@@ -1,3 +1,9 @@
+## 2026-12-31T22:23:12.000Z UTC — preserve one timestamp across atomic notification continuation checkpoints
+
+- Review of the new checkpoint regression exposed a consistency issue: the two record writes in `setNotificationContinuationCheckpoint` each generated their own timestamp, while the method returned one shared timestamp. This could make the page and scan checkpoint appear to come from different commits.
+- Correct the shared notification-state writer to accept an explicit update timestamp and pass the same timestamp to both checkpoint records inside the synchronous SQLite transaction. Keep the expected-page compare-and-set and retained terminal cursor unchanged.
+- Offline storage consistency fix only; no live notification, public action, AI, production Worker/resource, binding or deployment changed.
+
 ## 2026-12-31T22:22:18.000Z UTC — expose and test notification state RPCs in the offline Durable Object
 
 - Exposed the notification cursor, per-post comment-page state and pending-notification methods through the isolated Durable Object class wrapper.
