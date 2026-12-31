@@ -8,7 +8,8 @@ import {
   formatCloudflareGraphqlTime,
   KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES,
   runCloudflareFreeReserveCheck,
-  verifyHistoricalWorkflowInstance
+  verifyHistoricalWorkflowInstance,
+  summarizeErroredWorkflowInstance
 } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
 
 const since = '2026-12-22T00:00:00.000Z';
@@ -20,6 +21,49 @@ const releaseReserveHelperSource = readFileSync(
 const releaseReserveCliSource = readFileSync(
   new URL('../../scripts/verify-rusty-cloudflare-free-reserve.mjs', import.meta.url), 'utf8'
 );
+
+test('errored Workflow diagnostics identify the exact failure while redacting and bounding messages', () => {
+  const summary = summarizeErroredWorkflowInstance({
+    params: {
+      heartbeatId: 'rusty-online-20261231041500000',
+      scheduledAt: '2026-12-31T04:15:00.000Z',
+      workProfile: 'a'
+    },
+    trigger: { source: 'binding' },
+    versionId: 'worker-version-123',
+    start: '2026-12-31T04:15:48.000Z',
+    end: '2026-12-31T04:16:12.000Z',
+    status: 'errored',
+    step_count: 12,
+    error: {
+      name: 'Error',
+      message: 'Bearer secret-value token=hidden-value ' + 'x'.repeat(500)
+    },
+    steps: [{
+      name: 'heartbeat:12:research',
+      success: false,
+      attempts: [{
+        success: false,
+        error: { name: 'TypeError', message: 'step failed' }
+      }]
+    }]
+  }, {
+    id: 'rusty-online-20261231041500000',
+    status: 'errored',
+    created_on: '2026-12-31T04:15:48.000Z'
+  });
+
+  assert.equal(summary.id, 'rusty-online-20261231041500000');
+  assert.equal(summary.listStatus, 'errored');
+  assert.equal(summary.scheduledAt, '2026-12-31T04:15:00.000Z');
+  assert.equal(summary.workProfile, 'a');
+  assert.equal(summary.versionId, 'worker-version-123');
+  assert.equal(summary.stepCount, 12);
+  assert.equal(summary.failedSteps[0].name, 'heartbeat:12:research');
+  assert.match(summary.error.message, /Bearer \[REDACTED\]/u);
+  assert.match(summary.error.message, /token=\[REDACTED\]/u);
+  assert.ok(summary.error.message.length <= 320);
+});
 
 test('CPU acceptance mode defaults to strict and permits explicit observe-only preflight', () => {
   assert.equal(getCpuAcceptanceMode({}), 'strict');
