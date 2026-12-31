@@ -3360,3 +3360,13 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - Added the additional individual-post readback fix: readPostById now propagates only WORKER_SUBREQUEST_BUDGET_EXHAUSTED with notSent=true during recovery, with a dedicated regression. This complements PR #1649's merged comment-readback fix.
 - Fresh exact-head Source CI, fast feedback, offline CPU profile and first-pass writing are required after this addition. Do not merge until all pass.
 - No production action. The normal controlled release must re-read the full live error inventory and pass all Free-reserve, CPU, artifact, staging and postactivation checks.
+
+
+## 2026-12-31T05:03Z UTC — production deployed; await natural operational evidence
+
+- PR #1655 merged as c567fc3ba20e8295711251dd277e2a222b19e356. Guarded release run 52904827085 succeeded and deployed Worker 7563dc37-0c37-4cb6-9867-46c25b1d4dda at 100%, Workflow version c7f24f86-202e-49f7-acfd-01deea68b358.
+- PR #1657 merged as d99593ebd07ab1d795d753768df62f68b95d1f8f. Guarded release run 52905306358 succeeded and deployed Worker d9035d8e-8cb4-4d2d-844d-a649979ecad5 at 100%, Workflow version da65d955-0d89-409b-89d5-fac30d2faa50.
+- Both releases verified exact bundle hash, production bindings and unchanged natural Cron 15,45 * * * *. The second release also passed exact-head Source CI, fast feedback, first-pass writing and offline CPU profile.
+- Five old readback-recovery failures are recorded only by exact IDs/metadata and explicit zero failed steps. They remain errored and retain the full 49-step charge; no wildcard allowance.
+- Remaining work: wait for natural 05:15/05:45 UTC heartbeats, then review exact production Worker Observability for Cron CPU and Workflow-step CPU (<10ms acceptance), runtime completion, public rendered visibility and any new errors. Do not manually trigger heartbeats, Workflow instances, pollers or public actions. No automatic rollback; repair-forward only.
+- No open PRs at the 05:03Z check. No D1 migrations were rerun.

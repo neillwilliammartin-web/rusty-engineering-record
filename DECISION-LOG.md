@@ -2251,3 +2251,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Added a narrow exact-code/notSent guard to readPostById, matching the already-merged comment recovery fix. This closes the same before-send accounting gap for post readbacks.
 - Added an individual-post recovery regression. Ordinary transport errors remain safely unavailable; no retry or public write.
 - The five exact error records and their explicit empty failed-step constraints remain unchanged. The 8-request lane and 49-step ceiling remain unchanged.
+
+
+## 2026-12-31T05:03Z UTC — two guarded releases completed
+
+- Release run 52904827085 deployed Worker 7563dc37-0c37-4cb6-9867-46c25b1d4dda at 100% and verified Workflow version c7f24f86-202e-49f7-acfd-01deea68b358.
+- Follow-up release run 52905306358 deployed Worker d9035d8e-8cb4-4d2d-844d-a649979ecad5 at 100% and verified Workflow version da65d955-0d89-409b-89d5-fac30d2faa50. Both verified exact bundle hash, production bindings and unchanged Cron 15,45 * * * *.
+- Second release Source CI, fast feedback, first-pass writing and offline CPU profile passed. The five pre-fix errors were reconciled only by exact incident identity; all remain errored and charged at 49 steps each.
+- Post-deployment operational validation remains pending natural :15/:45 heartbeats. Validate real Cron and direct Workflow-step CPU below 10ms and runtime outcomes from production Observability. No synthetic or manual trigger. No automatic rollback.
