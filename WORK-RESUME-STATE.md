@@ -1,3 +1,16 @@
+## 2026-12-31T09:36:00Z UTC — resume checkpoint after workspace cleanup
+
+Resume from [CURRENT-HANDOVER-2026-12-31-0936.md](CURRENT-HANDOVER-2026-12-31-0936.md).
+
+- Release branch head: `84e9c9de8041a45dc81d41e65ebcdeef0fb1793f`.
+- Production Worker version: `ed286880-b8d2-4d7a-8f2b-93a936b0f16a`, 100% traffic; deployment ID `1368d8ed-5b5f-4397-81c9-4e6cde0c67ff`.
+- Open PRs: zero at 09:36:00.036Z.
+- Recycle-bin batch 1 complete: exact-SHA snapshots for merged PRs #1668, #1670 and #1672. Original refs retained and independently verified.
+- Next work is natural-heartbeat acceptance only when due; do not use synthetic heartbeats, manual dispatch, challenge replay or public-write probes.
+- Keep operational acceptance distinct from release and documentation success.
+
+---
+
 ## 2026-12-31T09:06:04.750Z UTC — exact 05:15 pre-Workflow deferral proven; PR #1669 under validation
 
 - Current production release branch head: `98d7b6bac1dac1e2b925f815ca38f1560597c704` (PR #1668 merge).
