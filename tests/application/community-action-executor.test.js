@@ -20,6 +20,59 @@ const validCommentEditorialReview = Object.freeze({
   scores: Object.freeze({ originality: 1, specificity: 2, personality: 0, readerValue: 2, witAndEdge: 1 })
 });
 
+test('thread executor fails closed when Activity-Control claim is not atomically integrated', async () => {
+  const now = '2026-12-31T14:45:00.000Z';
+  const job = createJob({
+    id: 'activity-control-thread-claim-gate',
+    idempotencyKey: 'activity-control-thread-claim-gate-key',
+    priority: 2,
+    state: 'queued',
+    reason: 'offline atomic claim regression',
+    kind: 'thread-participation',
+    sourceId: 'activity-control-thread-source',
+    payload: {
+      threadId: 'activity-control-thread-source',
+      commentText: 'A useful contribution.',
+      commentDraftEditorialReview: validCommentEditorialReview,
+      threadTitle: 'Discussion',
+      submolt: 'technology',
+      threadAuthorId: 'author-1',
+      threadAuthorName: 'AnotherAgent'
+    },
+    scheduledAt: now,
+    createdAt: now
+  });
+  let reservations = 0;
+  let submissions = 0;
+  const storage = {
+    async saveIntent() { return true; },
+    async recordOutcome() { return true; },
+    async updateJob() { return true; },
+    async reserveCommunityAction() { reservations += 1; return { ok: true }; },
+    async markCommunityActionUncertain() { return true; },
+    async settleCommunityAction() { return true; },
+    async releaseCommunityAction() { return true; },
+    async getCommunityActionReservation() { return null; },
+    async getBudgetSnapshot() { return { status: 'ok', committed: 0 }; },
+    async getCommunityActionBudgetSnapshot() { return { status: 'ok', available: true, buckets: {} }; },
+    async claimAction() { throw new Error('must-not-claim-through-generic-action-path'); }
+  };
+  const communityActions = {
+    async submit() { submissions += 1; return { accepted: true }; },
+    async readback() { return { available: true, authoritative: true, visible: false }; }
+  };
+
+  const result = await executeCommunityActionJob({
+    job, now, storage, communityActions, jobs: [job], workProfile: 'b'
+  });
+
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.reason, 'atomic-community-action-claim-not-integrated');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(reservations, 0);
+  assert.equal(submissions, 0);
+});
+
 
 test('an already-following response completes the job without counting a new follow', async () => {
   const now = '2026-12-14T22:15:00.000Z';
