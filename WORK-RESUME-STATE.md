@@ -1,3 +1,12 @@
+## 2026-12-31T01:38:38.289Z UTC — D1 blockers rechecked; paging migration separated
+
+- Candidate PR #1611 exact source head `63fc78d18e56f828eaadb211a6da621a51ae1e12`: all six workflows completed successfully (source CI, fast feedback, offline verification, first-pass writing, independent Cron watchdog and offline CPU profile). Later candidate commit `94d38e3bcad28936914dd56dc3070a82e616b884` adds only documentation; its source CI and fast feedback were cancelled by the newer documentation push. Do not describe the later head as having six green checks.
+- D1 account-wide Insights still has no documented completeness watermark or maximum reporting delay. Snapshot status remains estimate-only; the 30-minute tail/2x estimator is a conservative planning estimate, not a mathematically guaranteed upper bound. Preserve the 25% reserve and close additional D1 work on stale, regressed, malformed, unknown or over-ceiling usage.
+- Per-query cost gate remains open: exact SQL/binding admission is present, and several query families have bounded windows/counters, but the catalogue has no uniform per-query read/write ceiling and the remaining history/aggregate paths still need proven finite bounds. Do not claim universal pre-execution cost enforcement.
+- Paging schema was moved out of PR #1611's production migration directory. Offline fixture remains at `tests/fixtures/d1/research-scan-cursors-and-generations.sql`. Separate PR #1634 contains production migration 0012 and a manual-only approval workflow; it is open, unmerged and not dispatched. Its source CI on `95e5e8170289894442aaa854b43f3935a28b2413` passed. SHA-256 in workflow matches the exact migration SQL: `af11934a2a81f06bc9b7e2cb617e20b612da1a27fe8b34968b2dfdab86d5acc8`.
+- Evidence document: `docs/evidence/2026-12-31-d1-release-blocker-reassessment.md`. PR #1611 description has a superseding D1 status section.
+- No live Cloudflare/D1 calls, production migration, Worker deployment, Workflow dispatch or public Moltbook action performed. Fresh explicit approval is still required for production activation.
+
 ## 2026-12-31T01:38:09.623Z UTC — migration 0012 adds ordered-history index proofs
 
 - Exact source review found two index-order gaps: research-by-lane and learning-history reads sorted by a stable ID tie-breaker not present in their prior indexes.
