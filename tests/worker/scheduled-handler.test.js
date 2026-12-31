@@ -25,7 +25,7 @@ test('workflow-required Cron wake creates one deterministic durable instance wit
   const expectedId = 'rusty-online-20261222041500000';
   assert.equal(runtimeCreated, false);
   assert.equal(created.length, 1);
-  assert.deepEqual(created[0], { id: expectedId, params: { heartbeatId: expectedId, scheduledAt: '2026-12-22T04:15:00.000Z', workProfile: 'a', preflightD1Usage: { version: 1, rowsRead: 0, rowsWritten: 0, queryCount: 0, unknownMetadataCount: 0, status: 'complete' } } });
+  assert.deepEqual(created[0], { id: expectedId, params: { heartbeatId: expectedId, scheduledAt: '2026-12-22T04:15:00.000Z', workProfile: 'a', preflightD1Usage: { version: 1, rowsRead: 0, rowsWritten: 0, queryCount: 0, unknownMetadataCount: 0, status: 'complete', queryCosts: [], queryCostCount: 0, queryCostSummaryIncomplete: false } } });
   assert.equal(result.action, 'workflow-started');
   assert.equal(result.heartbeatStatus, 'workflow-started');
   assert.equal(result.logicalHeartbeatId, expectedId);
@@ -1322,7 +1322,10 @@ test('workflow launch carries the measured D1 preflight usage into the durable p
     rowsWritten: 1,
     queryCount: 1,
     unknownMetadataCount: 0,
-    status: 'complete'
+    status: 'complete',
+    queryCosts: [],
+    queryCostCount: 0,
+    queryCostSummaryIncomplete: true
   });
 });
 
