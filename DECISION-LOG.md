@@ -1,3 +1,12 @@
+## 2027-01-01T00:58:00Z UTC — reject non-settled seed rows before timestamp decoding
+
+- Re-read `validateSeedCommunityReservations`, the seed accounting contract, and the failing fast-feedback assertion at source/test commit 2e75fe03cbd3dc5e55d25a16982ca6af7fb71833.
+- Finding: the seed adapter accepts only settled community reservation records, but parses `settledAt` before checking `status`. A pending row with the expected null settlement timestamp therefore throws the low-level `invalid-community-reservation-seed-settled-at` error rather than the intended fail-closed `invalid-community-reservation-seed-record` classification.
+- Decision: validate object shape and settled status before decoding settlement timestamps. Preserve strict timestamp validation for settled rows and keep pending/uncertain reservations excluded from this seed import. Retain the regression expectation; do not relax the seed contract.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2026-12-31T23:46:02.758Z — settled reservation seed regression coverage added
 
 - Extended the offline SQLite Activity-Control seed test to import both one settled ordinary-comment reservation and one settled follow reservation. It now verifies daily-count parity for both buckets, exact same-fingerprint reseed, exact-once replay of the settled thread key, and rejection when the same fingerprint is presented with changed tombstone timestamps.
