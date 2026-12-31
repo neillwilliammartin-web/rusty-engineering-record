@@ -351,6 +351,103 @@ test('a stale day or expired prepared item cannot be claimed', () => {
   assert.throws(() => claim(control, 'expired', 'a', 'hb', '2027-01-01T00:01:00.000Z'), /activity-day-not-seeded/u);
 });
 
+test('offline AI allowance requires a verified bounded seed and is idempotent', () => {
+  const { control } = machine();
+  seed(control, []);
+  const allowance = {
+    dayUtc, verified: true, dailyNeuronLimit: 10_000, workingNeuronLimit: 6_748,
+    invocationLimit: 189, bucketLimits: { aiCommunityWriting: 3_000, aiNotificationReplies: 1_500, aiVerificationChecks: 2_248 }
+  };
+  assert.throws(() => control.seedAiAllowance({ ...allowance, verified: false }), /ai-allowance-unverified-or-out-of-range/u);
+  assert.deepEqual(control.seedAiAllowance(allowance), { status: 'seeded', dayUtc });
+  assert.deepEqual(control.seedAiAllowance(allowance), { status: 'already-seeded', dayUtc });
+  assert.throws(() => control.seedAiAllowance({ ...allowance, workingNeuronLimit: 8_000 }), /conflicting-ai-allowance-seed/u);
+});
+
+test('AI reservations are durable, idempotent and enforce bucket plus Neuron ceilings', () => {
+  const { control } = machine();
+  seed(control, []);
+  control.seedAiAllowance({
+    dayUtc, verified: true, dailyNeuronLimit: 10_000, workingNeuronLimit: 6_748,
+    invocationLimit: 189, bucketLimits: { aiCommunityWriting: 6_748 }
+  });
+  const first = control.reserveUsage('aiCommunityWriting', 151, 'ai-community-comment:first', seededAt);
+  assert.deepEqual(first, { ok: true, reservation: { id: 'ai-community-comment:first', status: 'pending' } });
+  assert.deepEqual(control.reserveUsage('aiCommunityWriting', 151, 'ai-community-comment:first', seededAt), first);
+  assert.throws(() => control.reserveUsage('aiCommunityWriting', 152, 'ai-community-comment:first', seededAt), /conflicting-ai-reservation-id/u);
+  for (let n = 1; n < 44; n++) {
+    assert.equal(control.reserveUsage('aiCommunityWriting', 151, 'ai-community-comment:r' + n, seededAt).ok, true);
+  }
+  assert.deepEqual(control.reserveUsage('aiCommunityWriting', 151, 'ai-community-comment:overflow', seededAt),
+    { ok: false, reason: 'ai-neuron-limit' });
+  assert.equal(control.reserveUsage('unknownBucket', 1, 'ai-community-comment:unknown', seededAt).reason, 'unknown-ai-bucket');
+});
+
+test('AI invocation ceiling is independent from the Neuron allowance', () => {
+  const { control } = machine();
+  seed(control, []);
+  control.seedAiAllowance({
+    dayUtc, verified: true, dailyNeuronLimit: 10_000, workingNeuronLimit: 6_748,
+    invocationLimit: 189, bucketLimits: { aiCommunityWriting: 6_748 }
+  });
+  for (let n = 0; n < 189; n++) {
+    assert.equal(control.reserveUsage('aiCommunityWriting', 1, 'ai-community-comment:call-' + n, seededAt).ok, true);
+  }
+  assert.deepEqual(control.reserveUsage('aiCommunityWriting', 1, 'ai-community-comment:call-overflow', seededAt),
+    { ok: false, reason: 'ai-invocation-limit' });
+});
+
+test('AI settlement is idempotent and measured overage locks further inference', () => {
+  const { control } = machine();
+  seed(control, []);
+  control.seedAiAllowance({
+    dayUtc, verified: true, dailyNeuronLimit: 10_000, workingNeuronLimit: 1_000,
+    invocationLimit: 189, bucketLimits: { aiCommunityWriting: 1_000 }
+  });
+  const reservation = control.reserveUsage('aiCommunityWriting', 100, 'ai-community-comment:overage', seededAt);
+  assert.equal(reservation.ok, true);
+  assert.equal(control.settleUsage(reservation.reservation.id, 1_100, { usageSource: 'measured' }), true);
+  assert.equal(control.settleUsage(reservation.reservation.id, 1_100, { usageSource: 'measured' }), true);
+  assert.throws(() => control.settleUsage(reservation.reservation.id, 100, { usageSource: 'estimated' }), /conflicting-ai-settlement/u);
+  assert.equal(control.getAiQuotaLock(dayUtc).reason, 'measured-ai-usage-exceeded-working-reserve');
+  assert.deepEqual(control.reserveUsage('aiCommunityWriting', 1, 'ai-community-comment:after-lock', seededAt),
+    { ok: false, reason: 'ai-daily-quota-locked' });
+});
+
+test('AI daily quota lock persists across replay and is monotonic for the UTC day', () => {
+  const { control } = machine();
+  seed(control, []);
+  control.seedAiAllowance({
+    dayUtc, verified: true, dailyNeuronLimit: 10_000, workingNeuronLimit: 6_748,
+    invocationLimit: 189, bucketLimits: { aiCommunityWriting: 6_748 }
+  });
+  const lock = {
+    dayUtc, lockedAt: '2026-12-31T14:25:00.000Z', resetAt: '2027-01-01T00:00:00.000Z',
+    reason: 'cloudflare-daily-neuron-quota-exhausted', model: '@cf/google/gemma-4-26b-a4b-it'
+  };
+  assert.deepEqual(control.saveAiQuotaLock(lock), { saved: true, duplicate: false });
+  assert.deepEqual(control.saveAiQuotaLock({ ...lock, reason: 'different-later-reason' }), { saved: true, duplicate: true });
+  assert.deepEqual(control.getAiQuotaLock(dayUtc), lock);
+  assert.equal(control.reserveUsage('aiCommunityWriting', 1, 'ai-community-comment:locked', seededAt).reason, 'ai-daily-quota-locked');
+});
+
+test('AI writing history contains only verified rendered comments with bounded public text', () => {
+  const { control } = machine();
+  const action = manifest('history-comment');
+  seed(control, [action]);
+  const claimResult = claim(control, action.actionId, 'a', 'hb', '2026-12-31T14:30:00.000Z');
+  control.recordActionResult({
+    actionId: action.actionId, claimToken: claimResult.claimToken,
+    proof: validProof(action, { publicText: 'A verified public comment.', submolt: 'general', inspirationIds: ['idea-1'] })
+  });
+  assert.deepEqual(control.listRecentPublicComments(10), [{
+    actionId: 'history-comment', createdAt: '2026-12-31T14:30:00.000Z',
+    publicText: 'A verified public comment.', publicReadback: { visible: true },
+    kind: 'comment', submolt: 'general', inspirationIds: ['idea-1']
+  }]);
+  assert.throws(() => control.listRecentPublicComments(11), /invalid-public-comment-history-limit/u);
+});
+
 test('read-only day status exposes seeded and committed totals but never action payload text', () => {
   const { control } = machine();
   const action = manifest('private-payload', { payload: { text: 'do not expose this public draft body' } });
