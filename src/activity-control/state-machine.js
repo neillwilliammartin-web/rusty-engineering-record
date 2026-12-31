@@ -66,6 +66,7 @@ function validateManifest(manifest, dayUtc) {
   if (!['a', 'b'].includes(profile)) throw new Error('invalid-profile');
   const kind = requiredString(manifest.kind, 'action-kind', 16);
   if (!ACTION_KINDS.has(kind)) throw new Error('invalid-action-kind');
+  if (kind === 'post' && profile !== 'a') throw new Error('profile-post-ownership-mismatch');
   if (kind === 'thread') throw new Error('thread-community-reservation-port-required');
   const targetId = COMMENT_KINDS.has(kind)
     ? requiredString(manifest.targetId, 'target-id', 256)
@@ -346,6 +347,7 @@ export class RustyActivityControlStateMachine {
       const action = one(this.sql, 'SELECT * FROM rusty_activity_actions WHERE action_id=?', actionId);
       if (!action || action.status !== 'prepared') throw new Error('action-not-prepared');
       if (action.day_utc !== day.day_utc || action.profile !== profile) throw new Error('action-ownership-mismatch');
+      if (action.kind === 'post' && profile !== 'a') throw new Error('profile-post-ownership-mismatch');
       if (Date.parse(action.expires_at) <= nowMs) throw new Error('prepared-action-expired');
 
       const commentAction = COMMENT_KINDS.has(action.kind);
