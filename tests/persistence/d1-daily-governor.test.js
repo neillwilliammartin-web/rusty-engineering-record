@@ -246,7 +246,7 @@ test('D1 governor refuses estimate-only snapshots for heartbeat and report-pool 
       }),
       error => error.code === 'account-snapshot-not-provider-verified'
     );
-    assert.equal(db.get('d1_daily_governor', dayUtc), undefined,
+    assert.equal(db.get('d1_daily_governor', dayUtc), null,
       'an estimate-only snapshot must not create or fund the protected report pool');
   }
 });
@@ -367,7 +367,7 @@ test('D1 governor admits the complete worst-case initialization, work, finalizat
   }
 });
 
-test('D1 governor carries the estimated reporting tail into reservations without rewriting measured totals', () => {
+test('D1 governor keeps estimate projections diagnostic and refuses them for admission', () => {
   const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
   const legacy = snapshot({
     status: 'unverified',
@@ -381,11 +381,11 @@ test('D1 governor carries the estimated reporting tail into reservations without
   const decision = calculateD1DailyReservation(state, legacy, {
     slotIndex: 2, now: '2026-12-30T01:00:00.000Z'
   });
-  assert.equal(decision.allowed, true);
-  assert.equal(decision.reservation.snapshotAccountWideRowsRead, legacy.accountWideRowsRead);
-  assert.equal(decision.reservation.estimatedRowsRead, validated.estimatedAccountWideRowsRead);
-  assert.equal(decision.reservation.estimatedRowsWritten, validated.estimatedAccountWideRowsWritten);
-  assert.ok(decision.reservation.estimatedRowsRead > decision.reservation.snapshotAccountWideRowsRead);
+  assert.equal(validated.status, 'estimated');
+  assert.equal(validated.completenessStatus, 'estimated');
+  assert.ok(validated.estimatedAccountWideRowsRead > legacy.accountWideRowsRead);
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.reason, 'account-snapshot-not-provider-verified');
 });
 
 test('D1 stale account-wide snapshot cannot authorize a reservation, even with historical estimates', () => {
@@ -407,7 +407,7 @@ test('D1 stale account-wide snapshot cannot authorize a reservation, even with h
   }), error => error.code === 'd1-account-usage-snapshot-stale');
 });
 
-test('D1 governor blocks new work when the conservative estimate crosses the working ceiling', () => {
+test('D1 governor rejects estimate-only snapshots before working-ceiling arithmetic', () => {
   const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
   const legacy = snapshot({
     status: 'unverified',
@@ -418,12 +418,15 @@ test('D1 governor blocks new work when the conservative estimate crosses the wor
     primaryRowsRead: 3_199_000,
     otherDbRowsRead: 1_000
   });
+  const validated = validateD1AccountUsageSnapshot(legacy, {
+    dayUtc: '2026-12-30', now: '2026-12-30T01:00:00.000Z'
+  });
   const decision = calculateD1DailyReservation(state, legacy, {
     slotIndex: 2, now: '2026-12-30T01:00:00.000Z'
   });
   assert.equal(decision.allowed, false);
-  assert.equal(decision.reason, 'daily-working-budget-exhausted');
-  assert.ok(decision.estimatedRowsRead > D1_DAILY_GOVERNOR_LIMITS.workingRowsRead);
+  assert.equal(decision.reason, 'account-snapshot-not-provider-verified');
+  assert.ok(validated.estimatedAccountWideRowsRead > D1_DAILY_GOVERNOR_LIMITS.workingRowsRead);
 });
 
 test('D1 governor fails closed when daily account-wide working allowance is spent', () => {
