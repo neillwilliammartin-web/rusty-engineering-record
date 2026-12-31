@@ -1283,9 +1283,13 @@ export class RustyActivityControlStateMachine {
         throw new Error('due-job-action-recovery-payload-corrupt');
       }
       const latestIntent = latestIntentRecord?.intent;
-      // Both D1 thread recovery lanes are GET-only. Match the intent,
-      // submission and outcome to the exact job/idempotency key.
-      const exactThreadRecoveryEvidence = job.kind === 'thread-participation' &&
+      const uncertainTransport = latestOutcome?.resolution?.state === 'uncertain' &&
+        ['accepted', 'timeout', 'unknown-before-recovery'].includes(latestOutcome.transportOutcome);
+      // D1's held stale-outcome lane requires the full matching intent,
+      // submission and outcome chain before GET-only recovery.
+      const heldThreadRecovery = row.state === 'held' &&
+        job.reason === 'stale-action-public-outcome-could-not-be-confirmed' &&
+        job.kind === 'thread-participation' &&
         typeof row.latest_intent_id === 'string' &&
         row.latest_intent_id === job.id &&
         latestIntent?.id === row.latest_intent_id &&
@@ -1294,12 +1298,14 @@ export class RustyActivityControlStateMachine {
         latestSubmission?.idempotencyKey === job.idempotencyKey &&
         latestOutcome?.actionId === row.latest_intent_id &&
         latestOutcome?.idempotencyKey === job.idempotencyKey &&
-        latestOutcome?.resolution?.state === 'uncertain' &&
-        ['accepted', 'timeout', 'unknown-before-recovery'].includes(latestOutcome.transportOutcome);
-      const heldThreadRecovery = row.state === 'held' &&
-        job.reason === 'stale-action-public-outcome-could-not-be-confirmed' &&
-        exactThreadRecoveryEvidence;
-      const completedThreadRecovery = row.state === 'completed' && exactThreadRecoveryEvidence;
+        uncertainTransport;
+      // D1's completed-thread lane is a separate, narrower predicate:
+      // latest intent exists and its outcome is uncertain; no submission
+      // row is required by the source query. It remains readback-only.
+      const completedThreadRecovery = row.state === 'completed' &&
+        job.kind === 'thread-participation' &&
+        typeof row.latest_intent_id === 'string' &&
+        uncertainTransport;
       if (!freshState && !interruptedPreparation &&
           !heldThreadRecovery && !completedThreadRecovery) continue;
       const createdAt = job.createdAt ?? row.created_at;
