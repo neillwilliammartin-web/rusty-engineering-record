@@ -1,3 +1,10 @@
+## 2026-12-31T22:29:00.000Z UTC — extend notification storage to durable reply-job lifecycle
+
+- Re-read the D1 notification repository and notification synchronizer. The cursor/inbox storage port is not enough: the synchronizer also requires durable reply-job save/read/update, notification-to-job linking, verified-reply acknowledgement, no-reply retirement, expiry, and pending-notification-with-linked-job retrieval. Without these methods, saved notifications cannot safely progress through the existing queue lifecycle.
+- Decision: extend the same offline SQLite store with a bounded `job` record type and atomic notification lifecycle transitions matching D1 semantics. Keep the synchronizer's external rendered-public-reply proof as the only route to acknowledgement; the storage method itself must not infer visibility. Job linking must require a previously saved `notification-reply` job. Terminal notifications cannot be relinked or acknowledged.
+- This remains an offline adapter/storage port. Do not connect it to live Workflow, enable production grants, or run public actions. The existing full source CI was cancelled before completing; its rerun is pending, so current source acceptance is not green yet.
+- No live Moltbook read/POST, AI inference, production Worker/resource, D1/DO/KV binding or deployment changed.
+
 ## 2026-12-31T22:24:51.000Z UTC — normalise notification state control-character checks
 
 - Replaced all nine doubled Unicode escape sequences in the new notification-state validators with the intended single-escape control-character range. Reworked `setNotificationContinuationCheckpoint` to accept and validate a named input object, with compare-and-set checks against that object.
