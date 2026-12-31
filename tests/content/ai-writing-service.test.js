@@ -961,6 +961,51 @@ test('AI writer holds a post that remains incomplete after two bounded repairs',
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 3);
 });
 
+test('strict accounted verification runner holds replayed solver reservations before inference', async () => {
+  const calls = [];
+  const reserved = new Set();
+  const repo = {
+    calls,
+    async reserveUsage(...args) {
+      calls.push(['reserve', ...args]);
+      const id = args[2];
+      if (reserved.has(id)) return { ok: false, reason: 'ai-reservation-replay-held' };
+      reserved.add(id);
+      return { ok: true, reservation: { id, status: 'pending' } };
+    },
+    async settleUsage(...args) { calls.push(['settle', ...args]); return true; },
+    async getAiQuotaLock() { return null; },
+    async saveAiQuotaLock(lock) { return { saved: true, lock }; }
+  };
+  let inferenceCalls = 0;
+  const runner = createAccountedAiRunner({
+    ai: { async run(_model, input) {
+      inferenceCalls += 1;
+      assert.equal(Object.hasOwn(input, 'reservationScopeId'), false,
+        'the internal reservation identity must not be sent to the provider');
+      return { response: '{"operandA":2}', usage: { neurons: 7 } };
+    } },
+    repository: repo, clock, purpose: 'verification', maxInputChars: 4_000,
+    maxOutputTokens: 256, requireStableReservationIds: true
+  });
+  const request = { messages: [{ role: 'user', content: 'Solve 1 + 1.' }], max_completion_tokens: 256 };
+  await assert.rejects(() => runner.run('@cf/google/gemma-4-26b-a4b-it', request),
+    /stable AI reservation scope is required/u);
+  assert.equal(inferenceCalls, 0);
+  const scoped = { ...request, reservationScopeId: 'verification:action-1:pass-1:repair-0' };
+  await runner.run('@cf/google/gemma-4-26b-a4b-it', scoped);
+  await assert.rejects(() => runner.run('@cf/google/gemma-4-26b-a4b-it', scoped),
+    /ai-neuron-budget-reservation-denied/u);
+  assert.equal(inferenceCalls, 1, 'replaying the same verification pass must not call Workers AI twice');
+  await runner.run('@cf/google/gemma-4-26b-a4b-it', {
+    ...request, reservationScopeId: 'verification:action-1:pass-1:repair-1'
+  });
+  assert.equal(inferenceCalls, 2, 'the explicit correction pass has its own durable reservation');
+  const reservationIds = calls.filter(call => call[0] === 'reserve').map(call => call[3]);
+  assert.equal(reservationIds[0], reservationIds[1]);
+  assert.notEqual(reservationIds[0], reservationIds[2]);
+});
+
 test('shared accounted AI runner reserves by actual prompt size and settles measured usage', async () => {
   const repo = repository();
   let inferenceStarted = false;
