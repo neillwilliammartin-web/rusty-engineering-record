@@ -332,6 +332,52 @@ export function createD1CommunityActionBudgetRepository(db) {
 
   return Object.freeze({
     getCommunityActionReservation(idempotencyKey) { return getByKey(idempotencyKey); },
+    async listCommunityActionReservations(dayUtc) {
+      if (!validUtcDay(dayUtc)) throw new TypeError('dayUtc must be a valid UTC date');
+      const keys = [];
+      for (const bucket of Object.keys(COMMUNITY_ACTION_LIMITS)) {
+        const dailyLimit = COMMUNITY_ACTION_LIMITS[bucket];
+        const result = await prepareAdmitted(
+          'community-reservation-window-read', dayUtc, bucket, dailyLimit + 1
+        ).all();
+        if (!Array.isArray(result?.results)) throw new Error('d1-bounded-first-result-unavailable');
+        const candidates = result.results;
+        if (candidates.length > dailyLimit) {
+          throw new Error(`community-action-${bucket}-history-overflow`);
+        }
+        for (const candidate of candidates) {
+          if (typeof candidate.idempotency_key !== 'string' ||
+              !candidate.idempotency_key || candidate.idempotency_key.length > 256) {
+            throw new Error('community-reservation-window-key-invalid');
+          }
+          keys.push(candidate.idempotency_key);
+        }
+      }
+      if (keys.length > 55) throw new Error('community-reservation-window-overflow');
+      if (!keys.length) return [];
+      const result = await prepareAdmitted(
+        'community-reconciliation-read', JSON.stringify(keys)
+      ).all();
+      if (!Array.isArray(result?.results) || result.results.length !== keys.length) {
+        throw new Error('community-reservation-window-readback-incomplete');
+      }
+      const byKey = new Map();
+      for (const row of result.results) {
+        if (typeof row.idempotency_key !== 'string' || byKey.has(row.idempotency_key) ||
+            row.day_utc !== dayUtc ||
+            !Object.prototype.hasOwnProperty.call(COMMUNITY_ACTION_LIMITS, row.bucket) ||
+            !['settled', 'pending', 'uncertain'].includes(row.status) ||
+            Number(row.amount) !== 1) {
+          throw new Error('community-reservation-window-record-invalid');
+        }
+        byKey.set(row.idempotency_key, row);
+      }
+      return keys.map(key => {
+        const row = byKey.get(key);
+        if (!row) throw new Error('community-reservation-window-record-missing');
+        return decode(row);
+      });
+    },
     async reserveCommunityAction(input) {
       const request = validateCommunityActionReservation(input);
       const existing = await getByKey(request.idempotencyKey);
