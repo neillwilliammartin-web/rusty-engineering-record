@@ -4010,7 +4010,7 @@ test('Workflow governor metered wrapper rejects altered SQL before provider prep
       };
     }
   };
-  const db = createMeteredD1GovernorDatabase(provider, createD1UsageMeter());
+  const db = createMeteredD1GovernorDatabase(provider, createD1UsageMeter({ maxRowsRead: 30_000, maxRowsWritten: 500 }));
   const exactSql = 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 1';
   const alteredSql = 'SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=? LIMIT 2';
 
