@@ -2315,3 +2315,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - **Decision:** encode only the explicitly marked pre-execution budget/stale-snapshot hold as a versioned result envelope returned successfully by the durable step wrapper. After `step.do` returns that durable envelope, the wrapper raises a local hold signal outside the Workflow step boundary. On replay, the saved hold envelope raises the same local signal without executing the business callback.
 - Ordinary callback failures, unknown usage, malformed/regressed snapshots and settlement failures continue to throw and fail closed. The hold sentinel contains only reason/step metadata and the measured guard usage; it does not execute or retry the denied action.
 - Add regression tests for first execution and replay, prove the callback is never run for a held step, and rerun all exact-head checks. No production action or deployment.
+
+
+## 2026-12-31T12:49:26Z UTC — separate scheduled heartbeat lifecycle from D1 work admission
+
+- The owner-authored evidence note `docs/evidence/2026-12-31-heartbeat-snapshot-independence.md` clarifies that stale/missing/malformed/regressed/over-age D1 snapshots must not suppress the natural heartbeat Workflow.
+- **Decision:** preserve the existing natural :15/:45 trigger and deterministic Workflow instance ID. A valid online heartbeat with no confirmed D1 reservation will still create/recover exactly one Workflow instance, carrying a validated `d1WorkAdmission.status=held` state.
+- The Workflow will execute one durable status-only step and complete with `heartbeatStatus=completed-with-holds`. It must not create a D1 runtime/repository, execute D1 business work, invoke AI, read research, process notifications, or perform public actions. It reports preflight D1 reads as measured/unknown, and reports zero public writes because none can start.
+- The status-only result is recorded in Workflow history and structured Cloudflare Worker Observability. No D1 report write is added without a separately accounted pre-reserved reporting pool. Poller refreshes never dispatch or replay a heartbeat; only the next natural slot can resume work.
+- Existing operation-mode-off and invalid-Workflow-binding skips remain unchanged. No synthetic/manual heartbeat, Workflow dispatch, production D1/KV operation, public action or deployment.
