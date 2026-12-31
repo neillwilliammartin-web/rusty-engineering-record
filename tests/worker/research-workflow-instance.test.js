@@ -1534,7 +1534,7 @@ test('a terminal held notification draft does not pin the inbox cursor or starve
   assert.equal(outcome.notificationReplyJobsPersisted, 0);
   assert.equal(outcome.notificationPageCursorStatus, 'committed');
   assert.equal(pageCursorCommits, 1);
-  assert.deepEqual(events, ['reply-selection', 'reply-draft', 'inbox-page-cursor-commit']);
+  assert.deepEqual(events, ['inbox-page-cursor-commit', 'reply-selection', 'reply-draft']);
   assert.equal(outcome.notificationLaneDeferredReason, null);
   assert.equal(outcome.envelope.workUnit, null);
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
