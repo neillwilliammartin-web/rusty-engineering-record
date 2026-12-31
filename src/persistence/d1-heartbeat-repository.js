@@ -858,16 +858,32 @@ const RUNTIME_RECORD_SECONDARY_KEY_TYPES = new Set(['idea_use', 'post_draft']);
 const RUNTIME_RECORD_TERTIARY_KEY_TYPES = new Set(['idea_use']);
 
 function createHeartbeatDueJobQuerySqls() {
-  const jobCandidateCte = `WITH candidate_jobs AS (\n    SELECT * FROM rusty_runtime_records\n    INDEXED BY idx_rusty_runtime_jobs_priority_due\n    WHERE record_type='job'\n    LIMIT 5001\n  )`;
+  const jobCandidateCte = `WITH candidate_jobs AS MATERIALIZED (
+    SELECT * FROM rusty_runtime_records
+    INDEXED BY idx_rusty_runtime_jobs_priority_due
+    WHERE record_type='job'
+    LIMIT 5001
+  ),
+  latest_intents AS MATERIALIZED (
+    SELECT job.record_id AS job_id,
+      (
+        SELECT intent.record_id
+        FROM rusty_runtime_records AS intent INDEXED BY idx_rusty_runtime_parent
+        WHERE intent.record_type='action_intent'
+          AND intent.parent_id=job.record_id
+        ORDER BY intent.attempt_number DESC
+        LIMIT 1
+      ) AS intent_id
+    FROM candidate_jobs AS job
+  )`
       const readbackReasonPlaceholders = READBACK_RECOVERY_HELD_JOB_REASONS.map(() => '?').join(',');
       const eligibleSql = `${jobCandidateCte}
         SELECT job.payload_json,
-        EXISTS (
-          SELECT 1 FROM rusty_runtime_records AS action_intent
-          WHERE action_intent.record_type='action_intent'
-            AND action_intent.parent_id=job.record_id
-        ) AS has_action_intent
+          (latest.intent_id IS NOT NULL) AS has_action_intent
         FROM candidate_jobs AS job
+        LEFT JOIN latest_intents AS latest ON latest.job_id=job.record_id
+        LEFT JOIN rusty_runtime_records AS latest_outcome
+          ON latest_outcome.record_type='action_outcome' AND latest_outcome.record_id=latest.intent_id
         WHERE job.record_type='job'
         AND (job.state IN ('queued','deferred') OR
           (job.state='running' AND EXISTS (
@@ -881,11 +897,7 @@ function createHeartbeatDueJobQuerySqls() {
           -- heartbeat engine can perform GET-only reconciliation; it must not
           -- be stranded or treated as permission to POST again.
           (job.state='running' AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply')
-            AND EXISTS (
-              SELECT 1 FROM rusty_runtime_records AS action_intent
-              WHERE action_intent.record_type='action_intent'
-                AND action_intent.parent_id=job.record_id
-            )
+            AND latest.intent_id IS NOT NULL
             AND NOT EXISTS (
               SELECT 1 FROM rusty_runtime_records AS submission
               WHERE submission.record_type='action_submission'
@@ -921,38 +933,21 @@ function createHeartbeatDueJobQuerySqls() {
             OR (
               json_extract(job.payload_json,'$.reason')='public-action-intent-conflict'
               AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply')
-              AND EXISTS (
-                SELECT 1 FROM rusty_runtime_records AS intent
-                WHERE intent.record_type='action_intent'
-                  AND intent.parent_id=job.record_id
-                  AND (
-                    NOT EXISTS (
-                      SELECT 1 FROM rusty_runtime_records AS outcome
-                      WHERE outcome.record_type='action_outcome'
-                        AND outcome.record_id=intent.record_id
-                    )
-                    OR EXISTS (
-                      SELECT 1 FROM rusty_runtime_records AS outcome
-                      WHERE outcome.record_type='action_outcome'
-                        AND outcome.record_id=intent.record_id
-                        AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
-                        AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
-                    )
-                  )
+              AND latest.intent_id IS NOT NULL
+              AND (
+                latest_outcome.record_id IS NULL
+                OR (
+                  json_extract(latest_outcome.payload_json,'$.resolution.state')='uncertain'
+                  AND json_extract(latest_outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
+                )
               )
             )
           )) OR (
             job.state='completed'
             AND json_extract(job.payload_json,'$.kind')='thread-participation'
-            AND EXISTS (
-              SELECT 1 FROM rusty_runtime_records AS intent
-              JOIN rusty_runtime_records AS outcome
-                ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
-              WHERE intent.record_type='action_intent'
-                AND intent.parent_id=job.record_id
-                AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
-                AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
-            )
+            AND latest.intent_id IS NOT NULL
+            AND json_extract(latest_outcome.payload_json,'$.resolution.state')='uncertain'
+            AND json_extract(latest_outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
           ))
         AND (job.scheduled_at IS NULL OR job.scheduled_at<=?) AND (job.next_attempt_at IS NULL OR job.next_attempt_at<=?)
         -- Scheduled-post expiry and one-day carry-over use Europe/London dates in
@@ -976,11 +971,7 @@ function createHeartbeatDueJobQuerySqls() {
           datetime(COALESCE(json_extract(job.payload_json,'$.payload.followingStateObservedAt'),job.scheduled_at,job.created_at),'+6 hours')>=datetime(?))`;
       const recoveryReasonPlaceholders = RECOVERABLE_HELD_JOB_REASONS.map(() => '?').join(',');
       const recoveryPredicate = `(
-        EXISTS (
-          SELECT 1 FROM rusty_runtime_records AS recovery_intent
-          WHERE recovery_intent.record_type='action_intent'
-            AND recovery_intent.parent_id=job.record_id
-        )
+        latest.intent_id IS NOT NULL
         OR json_extract(job.payload_json,'$.reason')='retrying-readback-only-recovery'
         OR json_extract(job.payload_json,'$.reason') IN (${recoveryReasonPlaceholders})
       )`;
