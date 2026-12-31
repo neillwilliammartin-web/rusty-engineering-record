@@ -1,3 +1,12 @@
+## 2027-01-01T00:47:00Z UTC — Source CI retry rejected by GitHub
+
+- Attempted to re-run the cancelled Source CI job `164292486223` for the current PR head `a538aa00dc04a3f240532e8e35b371df01c3c0de` after confirming it had no failed test step and was marked cancelled.
+- GitHub returned HTTP 403: the workflow run containing the job is already running. No job was restarted and no source or workflow file was changed. Do not retry this same run while GitHub reports it active; wait for fresh status and, if necessary, use the normal PR workflow trigger on a settled exact head.
+- Other checks on the same head: first-pass writing regression passed; offline verification, fast feedback and offline CPU profile were still in progress at the last poll. This is not a full Source CI pass.
+- No live D1, Worker/Workflow dispatch, AI inference, Moltbook request, DO namespace/binding, production resource or deployment.
+
+---
+
 ## 2027-01-01T00:46:00Z UTC — correct quarantined-thread release coverage finding
 
 - Re-read the complete unverified-thread regression after the initial excerpt ended before the final assertions.
