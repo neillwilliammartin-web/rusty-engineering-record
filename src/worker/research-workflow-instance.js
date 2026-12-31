@@ -2389,18 +2389,126 @@ export async function runResearchWorkflowInstance(input = {}) {
   const heartbeatUsageMeter = createD1UsageMeter();
   if (payload.preflightD1Usage) heartbeatUsageMeter.addSnapshot(payload.preflightD1Usage);
   else heartbeatUsageMeter.recordUnknown();
+  const checkpoint = {
+    envelope: null,
+    latestStepResult: null,
+    publicActionEvidence: null,
+    publicActionEvidenceHistory: [],
+    publicActionRecoveryEvidence: [],
+    publicActionJobIds: [],
+    researchJobIds: [],
+    pendingHeartbeatCompletion: null,
+    heartbeatState: null,
+    publicActionStatus: null,
+    publicActionReadbackStatus: null,
+    notificationStatus: null,
+    postQueueStatus: null,
+    notificationReplyStatus: null,
+    notificationReplyAcknowledgementStatus: null,
+    notificationPageCursorStatus: null,
+    notificationDeferredWorkUnits: []
+  };
+  const rememberStepResult = (value, { stepName } = {}) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+    checkpoint.latestStepResult = value;
+    if (value.envelope && typeof value.envelope === 'object') checkpoint.envelope = value.envelope;
+    if (Object.hasOwn(value, 'pendingHeartbeatCompletion')) {
+      checkpoint.pendingHeartbeatCompletion = value.pendingHeartbeatCompletion;
+    }
+    if (value.heartbeatState && typeof value.heartbeatState === 'object') {
+      checkpoint.heartbeatState = value.heartbeatState;
+    }
+    if (value.publicActionEvidence && typeof value.publicActionEvidence === 'object') {
+      checkpoint.publicActionEvidence = value.publicActionEvidence;
+      checkpoint.publicActionEvidenceHistory = [
+        ...checkpoint.publicActionEvidenceHistory.filter(item =>
+          item.actionId !== value.publicActionEvidence.actionId),
+        value.publicActionEvidence
+      ].slice(-3);
+    }
+    if (Array.isArray(value.publicActionEvidenceHistory)) {
+      for (const item of value.publicActionEvidenceHistory) {
+        if (item && typeof item.actionId === 'string') {
+          checkpoint.publicActionEvidenceHistory = [
+            ...checkpoint.publicActionEvidenceHistory.filter(existing => existing.actionId !== item.actionId),
+            item
+          ].slice(-3);
+        }
+      }
+    }
+    if (Array.isArray(value.publicActionRecoveryEvidence)) {
+      checkpoint.publicActionRecoveryEvidence = [
+        ...checkpoint.publicActionRecoveryEvidence,
+        ...value.publicActionRecoveryEvidence
+      ].filter((item, index, items) =>
+        typeof item?.actionId === 'string' &&
+        items.findIndex(candidate => candidate?.actionId === item.actionId) === index
+      ).slice(-3);
+    }
+    if (typeof value.publicActionStatus === 'string') checkpoint.publicActionStatus = value.publicActionStatus;
+    if (typeof value.publicActionReadbackStatus === 'string') checkpoint.publicActionReadbackStatus = value.publicActionReadbackStatus;
+    if (typeof value.notificationStatus === 'string') checkpoint.notificationStatus = value.notificationStatus;
+    if (typeof value.postQueueStatus === 'string') checkpoint.postQueueStatus = value.postQueueStatus;
+    if (typeof value.notificationReplyStatus === 'string') checkpoint.notificationReplyStatus = value.notificationReplyStatus;
+    if (typeof value.notificationReplyAcknowledgementStatus === 'string') {
+      checkpoint.notificationReplyAcknowledgementStatus = value.notificationReplyAcknowledgementStatus;
+    }
+    if (typeof value.notificationPageCursorStatus === 'string') checkpoint.notificationPageCursorStatus = value.notificationPageCursorStatus;
+    if (Array.isArray(value.notificationDeferredWorkUnits)) {
+      checkpoint.notificationDeferredWorkUnits = value.notificationDeferredWorkUnits.slice(0, 12);
+    }
+    if (Array.isArray(value.publicActionJobIds)) {
+      checkpoint.publicActionJobIds = [...new Set([...checkpoint.publicActionJobIds, ...value.publicActionJobIds])]
+        .filter(id => typeof id === 'string').slice(0, 3);
+    }
+    if (typeof value.publicActionJobId === 'string') {
+      checkpoint.publicActionJobIds = [...new Set([...checkpoint.publicActionJobIds, value.publicActionJobId])].slice(0, 3);
+    }
+    if (Array.isArray(value.researchJobIds)) {
+      checkpoint.researchJobIds = [...new Set([...checkpoint.researchJobIds, ...value.researchJobIds])]
+        .filter(id => typeof id === 'string').slice(0, 12);
+    }
+    const phase = typeof stepName === 'string' ? stepName.split(':')[2] : null;
+    if (phase === 'public-submit' && typeof value.status === 'string') {
+      checkpoint.publicActionStatus = value.status;
+    }
+    if (phase === 'public-readback' && typeof value.status === 'string') {
+      checkpoint.publicActionReadbackStatus = value.status;
+      if (!checkpoint.publicActionStatus) checkpoint.publicActionStatus = value.status;
+    }
+  };
   const beforeStep = payload.preflightD1Reservation
     ? async ({ stepName, stepMeter, aggregateMeter }) => {
+        const stepClass = d1StepClassForName(stepName);
+        const stepCostBudget = d1StepCostBudgetForClass(stepClass);
+        if (stepCostBudget) stepMeter.setCostBudget(stepCostBudget);
         if (!input.env?.DB) {
           throw new D1DailyGovernorError(
             'd1-governor-usage-unknown',
             'Rusty cannot refresh account-wide D1 usage before this Workflow step.'
           );
         }
-        const latestSnapshot = await createD1DailyGovernor(createMeteredD1GovernorDatabase(input.env.DB, stepMeter)).readLatestSnapshot({ reservation: payload.preflightD1Reservation });
-        const stepClass = d1StepClassForName(stepName);
-        const stepCostBudget = d1StepCostBudgetForClass(stepClass);
-        if (stepCostBudget) stepMeter.setCostBudget(stepCostBudget);
+        // Finalization and settlement consume their already-reserved tail. They
+        // must remain possible when a later Insights refresh is stale; no new
+        // business work is admitted on that basis.
+        let latestSnapshot = null;
+        if (!['finalization', 'settlement'].includes(stepClass)) {
+          try {
+            latestSnapshot = await createD1DailyGovernor(
+              createMeteredD1GovernorDatabase(input.env.DB, stepMeter)
+            ).readLatestSnapshot({ reservation: payload.preflightD1Reservation });
+          } catch (error) {
+            if (error instanceof D1DailyGovernorError &&
+                error.code === 'd1-account-usage-snapshot-stale') {
+              Object.defineProperty(error, 'd1PreExecutionHold', {
+                value: { version: 1, reason: error.code, stepName, stepClass },
+                enumerable: false,
+                configurable: true
+              });
+            }
+            throw error;
+          }
+        }
         const aggregateUsage = aggregateMeter.snapshot();
         const guardUsage = stepMeter.snapshot();
         const usageSnapshot = {
@@ -2416,19 +2524,34 @@ export async function runResearchWorkflowInstance(input = {}) {
           usageSnapshot,
           preflightUsage: payload.preflightD1Usage,
           stepClass,
-          latestAccountWideRowsRead: latestSnapshot.estimatedAccountWideRowsRead,
-          latestAccountWideRowsWritten: latestSnapshot.estimatedAccountWideRowsWritten
+          latestAccountWideRowsRead: latestSnapshot?.estimatedAccountWideRowsRead,
+          latestAccountWideRowsWritten: latestSnapshot?.estimatedAccountWideRowsWritten
         });
         if (!decision.allowed) {
-          throw new D1DailyGovernorError(
+          const error = new D1DailyGovernorError(
             decision.reason,
             'Rusty deferred this Workflow step to protect the account-wide D1 Free allowance.'
           );
+          if ([
+            'd1-governor-heartbeat-read-budget-exhausted',
+            'd1-governor-heartbeat-write-budget-exhausted',
+            'd1-governor-step-read-budget-exhausted',
+            'd1-governor-step-write-budget-exhausted'
+          ].includes(decision.reason)) {
+            Object.defineProperty(error, 'd1PreExecutionHold', {
+              value: { version: 1, reason: decision.reason, stepName, stepClass },
+              enumerable: false
+            });
+          }
+          throw error;
         }
       }
     : null;
   const meteredStep = input.step && typeof input.step.do === 'function'
-    ? createD1MeteredWorkflowStep(input.step, stepUsageMeter, heartbeatUsageMeter, { beforeStep })
+    ? createD1MeteredWorkflowStep(input.step, stepUsageMeter, heartbeatUsageMeter, {
+        beforeStep,
+        onStepResult: rememberStepResult
+      })
     : input.step;
   const meteredRuntimeFactory = typeof runtimeFactory === 'function'
     ? (env, options = {}) => {
