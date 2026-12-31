@@ -2616,3 +2616,14 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - A concurrent safety correction had already added the canonical `thread-community-reservation-port-required` guard and matching regression. The earlier prototype patch had left a second guard immediately above it, producing the wrong error code despite both paths being fail-closed.
 - Removed only the redundant first guard. The canonical reservation-required error and dedicated test remain. No thread action is admitted; the community reservation port remains unimplemented.
 - Exact-head CI is required to confirm the cleanup. No production Worker, Cloudflare resource, D1/KV data, deployment, public action, Cron, secret, model or budget changed.
+
+## 2026-12-31T14:35:22.646Z UTC — exact-head activity-control validation passed
+
+- Source-bearing head `1bd0e674643456454c5fba008339a0f179797feb` completed all four checks:
+  - Rusty Source CI run `52982557778`: **2,907/2,907 tests passed**, zero failures; release approval fixtures 11/11; production and isolated build dry-runs passed, including the separate activity-control host dry-run. No deployment was performed.
+  - Fast PR feedback run `52982557713`: **2,907/2,907 passed**, zero failures.
+  - Offline CPU profile run `52982557709`: passed; 46 profiles summarised.
+  - First-pass writing run `52982557680`: **157/157 passed**.
+- The PR head after that source commit is `107840e51cb62f9a10d3765ca49db637f9218b73` and contains audit documentation only. It does not change source, tests or deployment configuration; the four checks therefore cover the current executable candidate.
+- This validates the offline state machine, D1 carry-over/cap checks, thread fail-closed guard and isolated Worker dry-run only. It does not validate an actual Durable Object namespace, account-wide Free-plan headroom, live RPC binding, D1-independent runtime, community reservation port or AI reservation. Production budget verifier remains hard-closed; PR remains draft.
+- No Cloudflare namespace/Worker, production binding, D1/KV data, deployment, public Moltbook action, Cron, secret, model or budget changed.
