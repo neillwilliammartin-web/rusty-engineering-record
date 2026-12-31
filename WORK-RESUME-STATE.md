@@ -3281,3 +3281,9 @@ This is the latest verified handover. The v121 checkpoint immediately below is n
 - Migration 0012 must be separately approved, applied and verified before deploying paging-dependent Worker code.
 - Production CPU acceptance remains a post-deployment gate using natural :15/:45 UTC heartbeats only: Cron and direct Workflow-step CPU strictly below 10 ms (p95 and max). No synthetic heartbeats or manual Workflow dispatch.
 - No live Cloudflare/D1 query, migration 0012, Worker deployment, Workflow dispatch, synthetic heartbeat or public Moltbook action was performed in this continuation.
+
+## 2026-12-31T02:27:51.921Z UTC — D1 snapshot freshness hold
+
+- Latest successful scheduled account-wide D1 poller run is `52880234641`, retrieved at `2026-12-31T01:39:26.995Z`: 141,074 reads, 1,546 writes, one database with usage, no regression, no provider watermark; snapshot remains `unverified`.
+- At `2026-12-31T02:27:26Z` it was 48 minutes old, beyond the 25-minute governor freshness limit. Do not use it to admit new D1 work or approve migration 0012.
+- Existing poller schedule is `10,40 * * * *`; next natural slot is 02:40 UTC. Do not manually dispatch or query Cloudflare. Recheck the next naturally scheduled run before any migration approval.
