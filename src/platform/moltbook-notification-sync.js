@@ -297,6 +297,15 @@ export function planNotificationPostQueueWorkUnit({
     ...afterCursor.filter(id => !retryPriority.has(id)),
     ...pendingBeforeCursor.filter(id => !retryPriority.has(id))
   ];
+  // The inbox page remains open only for posts whose comment-page work has
+  // not passed the durable scan cursor, plus explicit retry checkpoints that
+  // still need comment-page work. A notification awaiting reply acknowledgement
+  // must not keep its already-processed inbox page pinned.
+  const currentPagePendingPostIds = [...new Set([
+    ...afterCursor.filter(id => currentPagePostIdSet.has(id)),
+    ...pendingBeforeCursor.filter(id =>
+      currentPagePostIdSet.has(id) && retryByPost.has(id))
+  ])];
   const scanOrder = [];
   let retryIndex = 0;
   let normalPostsSinceRetry = 0;
@@ -342,6 +351,7 @@ export function planNotificationPostQueueWorkUnit({
     hasMore: selected.hasMore,
     remainingCount: selected.remainingCount,
     orderedPostIds: Object.freeze(orderedPostIds),
+    currentPagePendingPostIds: Object.freeze(currentPagePendingPostIds),
     scanOrder: Object.freeze(scanOrder),
     nextScanCursor: (() => {
       const normalPosts = posts.filter(post => post.isPrioritizedRetry !== true);
