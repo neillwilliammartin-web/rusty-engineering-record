@@ -1,3 +1,11 @@
+## 2026-12-31T23:28:20Z UTC — superseded Source CI run cancelled
+
+- Re-read the Source CI workflow concurrency policy and current PR run metadata. The Source CI run for the preceding candidate was cancelled while a newer source commit was pushed; the workflow explicitly cancels superseded pull-request runs.
+- This cancellation is not a test failure and provides no validation for the cancelled head. The newer head has its own Source CI run queued; only its exact-head result will count.
+- No code change or production operation resulted from the cancellation. No live D1, Worker, AI, Moltbook action or deployment.
+
+---
+
 ## 2027-01-01T00:12:00Z UTC — pending community reservation now blocks competing action claims
 
 - Updated `claimAction` to use the same combined D1-seed + started-action + unclaimed-community-reservation snapshot used by reservation admission. If the snapshot is unknown, a comment/reply/thread claim now fails closed. This prevents an ordinary comment from taking a slot already reserved by a pending thread action.
