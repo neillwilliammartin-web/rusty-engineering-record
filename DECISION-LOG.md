@@ -1,3 +1,10 @@
+## 2026-12-31T22:43:12.000Z UTC — port notification draft pacing checkpoints
+
+- Re-read the updated Durable Object architecture and the D1 `getNotificationDraftPacing`, `setNotificationDraftPacing`, and `releaseNotificationDraftPacing` contract. The notification state port still lacks this shared draft pacing record.
+- Decision: implement SQLite get/set/release with strict ISO timestamps, require `nextDraftAt` after `lastDraftAt`, reject stale/equal reservations, and compare-and-delete by exact `lastDraftAt` so an older failed attempt cannot remove a newer reservation. Expose through the isolated DO wrapper and test overlapping reservations.
+- Keep this separate from public-action spacing and notification queue claims. Offline only; no live workflow or production binding.
+- No live Moltbook read/POST, AI inference, production Worker/resource, D1/DO/KV binding or deployment changed.
+
 ## 2026-12-31T22:31:14.660Z UTC — notification storage, job lifecycle and action recovery adapter validated
 
 - The offline Durable Object now includes notification inbox/page cursors, page-bound post scan state, per-post comment-page retry state, bounded pending-notification records, reply-job save/read/update/link, pending-with-linked-job lookup, acknowledgement, retirement and single/batch expiry. It also exposes bounded outstanding-job and latest public-action state reads for reconciliation.
