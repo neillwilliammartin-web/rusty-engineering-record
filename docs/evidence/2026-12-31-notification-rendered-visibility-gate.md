@@ -31,3 +31,14 @@ No public submission or retry changes. No live Cloudflare/D1 access, migration, 
 **Validation:** the first exact-head run `b430131e06db3c59f5c233aa9305523a8a8e688a` failed 1 of 2,811 tests. The failing case was `tests/persistence/d1-heartbeat-runtime.test.js:2960`, because the fixture had no rendered-page evidence. New exact-head checks are required for the corrected commit.
 
 **Safety:** no production D1/Cloudflare access, deployment, Workflow dispatch, heartbeat replay, challenge replay or public Moltbook action.
+
+
+## Follow-up fixture correction
+
+**Recorded:** 2026-12-31T01:32:19.652Z UTC
+
+- Exact-head Source CI on `53c05902a85182cf053209d8f24089cd5c4dcdd3` failed 2 of 2,811 tests, both in `tests/platform/moltbook-notification-sync.test.js`. The CPU profile's isolated test run failed on the same two cases; it did not identify a separate CPU issue.
+- Both positive acknowledgement fixtures still lacked `renderedBadgeEvidence`, despite using the rendered-page source suffix. The production predicate correctly held them.
+- Commit `d14b785b4f6bf313adba405f1a9b28c20920fa2f` adds exact `public-post-page-html` evidence and matching comment IDs to the two positive fixtures. One fixture has `verified: false` to preserve the rule that the green badge is not required. The test title now describes rendered evidence rather than requiring a green badge.
+- No production source or public-action behaviour changed in this correction. No live Cloudflare/D1 calls, deployment, Workflow dispatch, heartbeat replay, challenge replay or Moltbook action occurred.
+- Fresh exact-head CI and offline CPU profile results are required; this correction is not yet validated.
