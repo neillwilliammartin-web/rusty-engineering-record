@@ -1,3 +1,13 @@
+## 2026-12-31T19:52:00Z UTC — bind the post scan cursor to its inbox page inventory
+
+- Re-read the exact-head Source CI failure, the 48-slot notification page trace, `planNotificationPostQueueWorkUnit`, the durable Workflow post selector/processor, inbox cursor commit helper, and D1 notification cursor repository.
+- Exact-head replay now persists and verifies 13 of 15 notification replies. The final two arrive after the API inbox cursor has completed a page and reset to the first page. The Workflow reduces each inbox GET limit to fit its remaining durable steps; the replay therefore alternates between five-item and ten-item views of the same API page.
+- Confirmed defect: the durable post scan cursor stores only a post ID. When the next wake has a narrower page inventory that does not contain the saved post ID, `planNotificationPostQueueWorkUnit` treats `indexOf(lastPostId) === -1` as a fresh scan and restarts at the first post. This reselects already-scanned posts, holds the inbox cursor, and starves the later page containing notifications 14 and 15.
+- Decision: store the scan cursor together with the API inbox cursor and the stable ordered post-ID inventory for that inbox page. On the same inbox cursor, merge only prefix-compatible page inventories so a smaller GET page can recognise that its posts are already behind the durable scan position. If the API page cursor changes, reset the post scan position for the new page. If same-page inventories conflict, fail closed rather than guessing. Keep saved retry work independent and do not add saved page IDs to the runnable queue unless they are in the current page or another live retry lane.
+- Add regressions for ten-to-five page shrink after scanning post eight, page expansion, and API cursor change. Preserve page limits, step budgets, comment limits, notification acknowledgement, public-action caps, profile ownership, AI allowance and rendered verification. This is an offline code/test change only; no live request, public action, production resource or deployment was touched.
+
+---
+
 ## 2026-12-31T19:44:00Z — keep current-page notification posts in the forward scan lane
 
 - The exact-head 48-slot replay showed only three of fifteen notification events became durable records. The inbox page repeatedly restarted at offset zero while its current-page post queue reported more work.
