@@ -486,6 +486,12 @@ export function d1StepClassForName(stepName) {
   }
   if (typeof stepName !== 'string') return null;
   const parts = stepName.split(':');
+  // The initial durable research step is exactly three parts; its ID is the
+  // natural UTC slot identity (rusty-online-YYYYMMDDHHMMSSmmm).
+  if (parts.length === 3 && parts[0] === 'rusty-research' &&
+      /^rusty-online-[0-9]{17}$/.test(parts[1]) && parts[2] === 'initialize') {
+    return 'initialization';
+  }
   if (parts.length < 4) return null;
   let phase;
   try {
