@@ -348,7 +348,7 @@ export class RustyActivityControlStateMachine {
     // Recovery is GET-only and must remain available after the send grant expires
     // or the UTC day boundary; it never creates a new public-action claim.
     return rows(this.sql,
-      "SELECT action_id, profile, kind, target_id, content_hash, expires_at, started_at, claim_token FROM rusty_activity_actions WHERE day_utc=? AND profile=? AND status='started' AND started_at<=? ORDER BY started_at, action_id LIMIT ?",
+      "SELECT action_id, profile, kind, target_id, content_hash, expires_at, payload_json, started_at, claim_token FROM rusty_activity_actions WHERE day_utc=? AND profile=? AND status='started' AND started_at<=? ORDER BY started_at, action_id LIMIT ?",
       dayUtc, profile, now, limit
     ).map(row => ({
       actionId: row.action_id,
@@ -357,8 +357,9 @@ export class RustyActivityControlStateMachine {
       targetId: row.target_id,
       contentHash: row.content_hash,
       expiresAt: row.expires_at,
+      payloadJson: row.payload_json,
       startedAt: row.started_at,
-      claimToken: row.claim_token
+      claimToken: requiredString(row.claim_token, 'claim-token', 128)
     }));
   }
 
