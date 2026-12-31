@@ -2237,3 +2237,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Added regression fixtures and mismatch tests for all five; an unverified/mismatched incident still blocks. All five remain charged at 49 steps each. No lane or per-Workflow request budget increased.
 - Exact-head CI has not yet run for this change. Do not merge or deploy until it passes and the next controlled release rechecks the current inventory.
 - No production operation occurred; the previous release stopped before upload, staging or traffic promotion.
+
+
+## 2026-12-31T04:52:30Z UTC — correct historical incident test's fail-closed assertion
+
+- Exact-head Source CI 52904198541 passed 2,836 tests and failed one new test only because the negative case expected a later error message than the verifier actually returns.
+- The missing-ID case is rejected earlier by `readWorkflowInventory` due to aggregate errored-count mismatch. This is correct fail-closed behavior. Exact matches, changed-message rejection and changed-version rejection all passed.
+- Planned change: update only the negative test regex to the earlier aggregate inventory rejection; no production code or allowlist logic changes.

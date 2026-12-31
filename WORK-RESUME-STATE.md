@@ -3346,3 +3346,10 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - Controlled release run 52903604236 rechecked the full errored inventory and found exactly the same five old-version readback-recovery failures, no additional errors. It stopped before any production mutation.
 - Current PR candidate branch `fix/rusty-exact-readback-error-history-20261231` adds only five exact historical incident records and matching offline regression fixtures. Each record is pinned to exact instance ID, Worker version, schedule, profile, start/end, error name/message and step count; linked to the merged repair commit. Existing verifier unchanged; all five continue to count as 49 Workflow steps each.
 - Require exact-head Source CI, fast feedback, first-pass writing and offline CPU profile. Then merge via owner-approved route and let the controlled release rerun. Any additional/mismatched errored Workflow instance remains a hard stop. No direct Cloudflare query, D1 operation, manual Workflow dispatch, synthetic heartbeat, public Moltbook action or Worker deployment outside guarded route.
+
+
+## 2026-12-31T04:52:30Z UTC — exact allowlist PR test correction checkpoint
+
+- PR #1652 head `e5890dd78a6f0c5a6548f7118628338eea1b666e` has one test assertion mismatch. Full source suite: 2,836 pass / 1 fail. Fast feedback failed on the same single assertion. First-pass writing and offline CPU profile passed.
+- All five exact historical entries matched; changed error message and changed version were rejected. The missing-ID negative case is correctly blocked earlier by aggregate inventory mismatch; only the expected regex was wrong.
+- Correct only that test expectation, preserve production gate unchanged, then rerun all exact-head checks. No production action occurred.
