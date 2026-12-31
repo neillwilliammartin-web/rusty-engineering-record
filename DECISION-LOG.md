@@ -1,3 +1,13 @@
+## 2027-01-01T00:43:00Z UTC — close thread reservation lifecycle gap in offline control plane
+
+- Re-read the exact thread lifecycle requirement in the Activity-Control architecture, current SQLite schema and budget snapshots, `prepareAction`, `claimAction`, `recordActionResult`, stale-run inspection, reservation transitions, executor fail-closed interlock and focused tests at PR head 8f6f79c111ba40052e2a38b6eb89d4256d7f50b5.
+- Finding: the offline increment currently validates a thread reservation only at claim, so an unreserved thread manifest can be prepared; the action becomes started but its reservation remains pending, despite the architecture requiring the exact reservation to transition pending→started in the same transaction. The result path still expects pending. Budget and stale-inspection queries do not include a started reservation state.
+- Decision: align the SQLite-only state machine with the documented lifecycle: require the exact owner/job/intent/profile/reservation chain before thread manifest preparation; atomically transition reservation pending→started with the action claim; settle only a fully rendered/green verified result; otherwise move started→uncertain and keep the slot charged. Add a safe SQLite table migration for the new started status, update budget/stale snapshots, and test both successful and quarantined outcomes. Keep post-claim release prohibited and retain the executor interlock.
+- This is offline control-plane work only. Do not add a live binding, seed production, wire the executor, send Moltbook requests, or enable production budget grants.
+- A prior audit write returned HTTP 409 because DECISION-LOG.md advanced after read; no overwrite occurred. This entry uses a refreshed file SHA.
+
+---
+
 ## 2027-01-01T00:38:00Z UTC — close reserved-thread pacing and post-claim release gaps
 
 - Re-read the latest atomic thread-claim/settlement source, shared-budget snapshot, profile pacing policy, community reservation lifecycle, and current Activity-Control architecture at exact PR head c9da7e60ed77d51b4784043a1351c346a85f6e46.
