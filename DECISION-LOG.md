@@ -2862,3 +2862,12 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 
 - The replay's deterministic ID now uses the production-required `rusty-online-` prefix, matching both `validateWorkflowPayload` and the scheduled-handler launcher. The correction is in source-bearing commit `56cca3e999dff5672387c28c1773ff27078019bf`.
 - This changes only an offline test fixture. It does not alter runtime identity, scheduling, public-action behaviour, or production configuration. Exact-head CI must complete before the full-day replay is called proven.
+
+
+## 2026-12-31T15:40:40Z UTC — diagnose 48-slot replay failure (pre-change)
+
+- Read the exact Source CI log for head `75a68064558c50d31b3dc5a59f8c22a94a4e3e3c` and the current replay fixture, job lifecycle and public-action expiry paths.
+- The diagnostic assertion shows the replay's 35 ordinary comment jobs are all created at the first slot (00:15 UTC) and then processed across the whole 48-slot day. The first job is recovered/confirmed; the remaining 34 become `failed: comment-expired-before-immediate-publish`. The test is therefore feeding a queue with stale jobs, not modelling fresh discussion work arriving across the day. It only produces 15 writes in that failed run. This is an offline fixture defect, not evidence that the production system should remove its freshness/expiry protection.
+- The first notification reply also expires in this replay because all 15 notifications are delivered at the first slot; the other 14 replies happen to be processed successfully. The test must stagger notification arrivals as well as ordinary discussion jobs, rather than preloading a day's work as if all sources arrived at midnight.
+- Decision: correct only the offline replay fixture. Seed ordinary comments at their assigned natural slot, and make the fake notifications endpoint return one newly received notification per slot for the first 15 slots. Preserve all 48 natural :15/:45 invocations, exact 50 comment/reply + five post target, shared 21-second public-write gap, three-per-heartbeat limit, all safety gates and current expiry logic. Do not weaken expiry, increase resource caps, change production runtime, or use live interactions.
+- Exact failing head: `75a68064558c50d31b3dc5a59f8c22a94a4e3e3c`; Source CI had 2,918 passing tests and one failing replay assertion. The failure was caused by stale pre-seeded test jobs. No production Worker/Workflow/D1/KV/DO, Cron, public action, model, budget or secret was touched.
