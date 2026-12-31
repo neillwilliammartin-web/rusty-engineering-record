@@ -1,3 +1,9 @@
+## 2026-12-31T22:17:04.000Z UTC — assert daily recovery passes the recovery-only readback flag
+
+- Strengthened the daily namespace-routing regression to capture the exact public readback call and assert it receives the started action ID and `{ recovery: true }`. It also asserts exactly one GET readback, zero submit calls, verified terminal result, zero quarantine and no remaining started action.
+- This proves the daily wrapper preserves the GET-only recovery mode through the namespace boundary; it does not enable production binding or public activity.
+- Offline test-only change. No live Moltbook read/POST, AI inference, production Worker/resource, D1/DO/KV binding or deployment.
+
 ## 2026-12-31T22:16:25.671Z UTC — use asynchronous rejection assertion for invalid daily recovery date
 
 - Review of the new daily Durable Object routing regression found its invalid-date branch calls an async method. A synchronous `assert.throws` would not observe the returned rejected Promise.
