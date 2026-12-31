@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { RustyActivityControl } from '../../src/activity-control/index.js';
+import worker, { RustyActivityControl } from '../../src/activity-control/index.js';
 import { RustyActivityControlStateMachine } from '../../src/activity-control/state-machine.js';
 
 function createStorage() {
@@ -66,9 +66,15 @@ function seed(control, manifests) {
   return control.seedDay({ dayUtc, fingerprint, seededAt, manifests, budgetGrant: grant });
 }
 
+test('isolated Durable Object host exposes no HTTP control surface', async () => {
+  const response = await worker.fetch(new Request('https://offline.invalid/control'));
+  assert.equal(response.status, 404);
+  assert.equal(await response.text(), 'Not found');
+});
+
 test('production Durable Object budget gate rejects all grants, even with a supplied test-shaped grant', () => {
   const storage = createStorage();
-  const control = new RustyActivityControl({ storage });
+  const control = new RustyActivityControl({ storage }, { RUSTY_ACTIVITY_CONTROL_OFFLINE_ONLY: 'false' });
   assert.throws(() => control.seedDay({
     dayUtc, fingerprint, seededAt, manifests: [manifest('blocked')], budgetGrant: grant
   }), /account-wide-durable-object-budget-unverified/u);
