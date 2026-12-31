@@ -606,7 +606,7 @@ test('fresh verified snapshot funds the full daily status-report pool before hea
 test('fresh snapshot can fund status reports even when the full heartbeat reservation is held', async () => {
   const db = createMockD1();
   const accountWideRowsRead = D1_DAILY_GOVERNOR_LIMITS.workingRowsRead - 100_000;
-  const accountWideRowsWritten = D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten - 1_000;
+  const accountWideRowsWritten = D1_DAILY_GOVERNOR_LIMITS.workingRowsWritten - 2_000;
   const fresh = snapshot({
     retrievedAt: '2026-12-30T01:15:00.000Z',
     queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T01:15:00.000Z' },
