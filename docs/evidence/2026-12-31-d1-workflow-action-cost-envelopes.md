@@ -114,3 +114,28 @@ The 90-minute stale-snapshot fallback currently extends the reporting tail using
 The preflight `statusOnly` result is returned and logged without starting a Workflow; it is not a durable heartbeat report. Separately, a next-step D1 budget denial still enters the generic Workflow failure path rather than a completed-with-holds path. These are release blockers, not passing behaviours.
 
 The source-derived per-query and phase envelopes remain candidate-only and passed exact-head offline CI. PR #1675 remains draft and unmerged. No production deployment or runtime operation occurred.
+
+
+## 2026-12-31T12:16:00Z UTC — stale-snapshot admission decision and resumable-hold investigation
+
+Re-opened the current PR #1675 source, cost contract, action-envelope evidence, and related tests before further changes.
+
+### Evidence-based decision
+
+The 90-minute stale fallback extends the unobserved account-wide reporting gap using the larger of a historical baseline and the current-day average, multiplied by two. That is a useful diagnostic estimate, but it is not a hard upper bound: Cloudflare publishes no maximum Insights reporting delay or maximum short-window D1 usage rate. The fallback age limit bounds elapsed time, not how many rows may have been consumed during that time.
+
+The 140-entry query catalogue and source-derived action envelopes do provide reviewed worst-case costs for Rusty's own known query paths. They do not bound D1 activity in every other database in the Cloudflare account during an unobserved interval. The account-wide `otherDbRowsRead` and `otherDbRowsWritten` values remain mandatory inputs; they are never assumed to be zero. Historical and retired query samples must not be treated as a complete per-action billing ledger.
+
+**Decision:** a stale snapshot must not authorize a new D1 reservation or a new D1-dependent Workflow step. Keep the extended estimate available for diagnostics and comparison only. When the snapshot is stale, reject D1 admission and use the existing truthful status-only path. This is deliberately stricter than the 2× heuristic and avoids presenting an estimate as a guarantee. A later natural heartbeat can resume when a fresh account-wide snapshot is available. No D1 work, public action or unreserved report write is permitted during the stale hold.
+
+### Resumable budget-hold path
+
+The existing report-status logic already recognises `completed-with-holds`, and the Workflow has explicit finalization and settlement reserves. However, a D1 step-budget denial currently escapes the business coordinator, enters the generic failure-report route, then rethrows. The next implementation must catch only the four explicit next-step budget-exhaustion codes, and only when the denial happened before the guarded step callback began. It must preserve the latest completed durable envelope and public-write evidence, report pending/uncertain public actions without claiming zero writes, use only the already-reserved finalization/settlement allowance, and leave any unverified public action held for ordinary recovery. Unknown-usage, malformed-snapshot, reservation, metadata and settlement errors remain fail-closed errors, not resumable budget holds.
+
+The report and settlement operations must themselves be proven to fit the protected tails. If the fresh account-wide check or usage metadata prevents that proof, do not force a report or release the reservation; retain the existing fail-closed recovery behaviour.
+
+### Status-only reporting
+
+The current preflight status-only path does not start a Workflow and does not persist a D1 heartbeat report. Do not add an unreserved D1 write to make it look durable. Any future durable status report must have its own explicit, pre-reserved cost within the existing working ceiling; otherwise the truthful result is a structured Worker Observability event and no D1 work.
+
+No source code was changed by this decision record. PR #1675 remains draft. Production Worker, D1 data, KV, migrations, schedules, public activity and secrets remain untouched.
