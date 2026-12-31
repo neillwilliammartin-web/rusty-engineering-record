@@ -81,4 +81,4 @@ This change is about D1 rows read/written. Workers AI reservations and protected
 
 ## Validation / release
 
-Tests have been added for startup and public-action path sums, phase classification, full-reservation refusal and finalization/settlement arithmetic. Exact-head CI is pending; no pass is claimed. No production operation or deployment occurred. £0 / Cloudflare Free / Gemma 4 26B / Cron / public caps / 25% reserve remain unchanged; Barry Onions untouched.
+Tests cover startup and public-action path sums, phase classification, full-reservation refusal, and finalization/settlement arithmetic. Code head `f731a9297a588e566b23f2ba58c2c89d990b2d06` passed Source CI run `52948350160` (2,862 full offline tests), offline CPU profile `52948350193`, and first-pass writing `52948350051`; fast PR feedback `52948350056` remains pending. PR #1675 is still draft, with no production deployment. No production operation or deployment occurred. £0 / Cloudflare Free / Gemma 4 26B / Cron / public caps / 25% reserve remain unchanged; Barry Onions untouched.
