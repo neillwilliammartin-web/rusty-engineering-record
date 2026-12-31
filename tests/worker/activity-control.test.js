@@ -1656,6 +1656,55 @@ test('SQLite research history is bounded, upsertable and filtered by kind', () =
   }), /invalid-research-record/u);
 });
 
+test('SQLite heartbeat lease is owner-bound and never steals an expired run', () => {
+  const { storage, control } = machine();
+  seed(control, []);
+  const rpc = new RustyActivityControl({ storage });
+  assert.deepEqual(rpc.getHeartbeatLeaseState(), {
+    activeRun: null, recoveryAlarm: null, nextHeartbeatAt: null, lastRun: null, holds: []
+  });
+  const acquired = rpc.acquireHeartbeatLease(
+    'lease-run-1', '2026-12-31T14:20:00.000Z', 30_000
+  );
+  assert.deepEqual(acquired, {
+    acquired: true, runId: 'lease-run-1',
+    leaseExpiresAt: '2026-12-31T14:20:30.000Z'
+  });
+  assert.deepEqual(rpc.acquireHeartbeatLease(
+    'lease-run-2', '2026-12-31T14:20:10.000Z', 30_000
+  ), {
+    acquired: false, reason: 'heartbeat-already-running',
+    retryAt: '2026-12-31T14:20:30.000Z'
+  });
+  assert.throws(() => rpc.completeHeartbeat(
+    'wrong-owner', '2026-12-31T14:20:20.000Z',
+    { status: 'completed' }, '2026-12-31T14:45:00.000Z'
+  ), /heartbeat-lease-owner-changed/u);
+  assert.deepEqual(rpc.completeHeartbeat(
+    'lease-run-1', '2026-12-31T14:20:20.000Z',
+    { status: 'partial', reason: 'offline-test' }, '2026-12-31T14:45:00.000Z'
+  ), {
+    runId: 'lease-run-1', status: 'partial',
+    finishedAt: '2026-12-31T14:20:20.000Z', reason: 'offline-test'
+  });
+  const completed = rpc.getHeartbeatLeaseState();
+  assert.equal(completed.activeRun, null);
+  assert.equal(completed.nextHeartbeatAt, '2026-12-31T14:45:00.000Z');
+  assert.equal(completed.recoveryAlarm, '2026-12-31T14:45:00.000Z');
+
+  const staleFixture = machine();
+  seed(staleFixture.control, []);
+  const staleRpc = new RustyActivityControl({ storage: staleFixture.storage });
+  staleRpc.acquireHeartbeatLease('expired-run', '2026-12-31T14:20:00.000Z', 30_000);
+  assert.deepEqual(staleRpc.acquireHeartbeatLease(
+    'replacement-run', '2026-12-31T14:20:30.000Z', 30_000
+  ), {
+    acquired: false, reason: 'stale-run-requires-inspection',
+    retryAt: '2026-12-31T14:20:30.000Z'
+  });
+  assert.equal(staleRpc.getHeartbeatLeaseState().activeRun.runId, 'expired-run');
+});
+
 test('SQLite due-job selector returns only fresh due work in D1 priority order', () => {
   const { storage, control } = machine();
   seed(control, []);
