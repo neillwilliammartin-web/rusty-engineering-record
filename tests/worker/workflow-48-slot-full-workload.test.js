@@ -38,6 +38,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   const platform = createFakePlatform();
   const aiCalls = [];
   const writeTimes = [];
+  const writeEvents = [];
   const fetchPaths = [];
   let postDraft = 0;
   let notificationDraft = 0;
@@ -80,6 +81,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
   const baseSubmit = platform.submit.bind(platform);
   platform.submit = async action => {
     writeTimes.push(clock.now());
+    writeEvents.push({ at: clock.now(), kind: action.kind ?? null, id: action.id ?? null });
     const result = await baseSubmit(action);
     if (typeof action.id === 'string') platform.readbacks.push(action.id);
     return result;
@@ -234,6 +236,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
     const heartbeatId = 'rusty-online-' + scheduledAt.replace(/[-:.TZ]/gu, '');
     const workProfile = scheduledAt.slice(14, 16) === '15' ? 'a' : 'b';
     const step = durableStepStore(clock);
+    const writesBeforeSlot = writeEvents.length;
     const outcome = await runResearchWorkflowInstance({
       event: {
         payload: {
@@ -262,6 +265,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
       envelopeSteps: outcome.envelope.stepCount,
       durableCalls: step.calls.length,
       status: outcome.heartbeatReportStatus ?? outcome.status,
+      writes: writeEvents.slice(writesBeforeSlot),
       postScheduling: outcome.postScheduling ?? null
     });
     assert.equal(outcome.heartbeatId, heartbeatId);
@@ -299,6 +303,9 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
         nextAttemptAt: job?.nextAttemptAt
       })),
       writes: platform.writes.length,
+      writeEvents,
+      writeTimes,
+      perSlotSteps,
       notificationStates: notificationJobs.map(job => ({ id: job?.id, state: job?.state, reason: job?.reason })),
       postStates: postJobs.map(job => ({ id: job?.id, state: job?.state, reason: job?.reason })),
       heartbeatStatuses: perSlotSteps.map(slot => ({ id: slot.heartbeatId, status: slot.status, postScheduling: slot.postScheduling }))
