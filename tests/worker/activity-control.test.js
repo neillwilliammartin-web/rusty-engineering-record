@@ -717,6 +717,10 @@ test('SQLite community reservation ledger preserves idempotency and guarded stat
   }).status, 'settled');
 
   const releasable = prepareCommunityAction(control, { id: 'thread-job-2', now: '2026-12-31T14:38:00.000Z' });
+  control.reserveCommunityAction({
+    jobId: releasable.job.id, idempotencyKey: releasable.reservationKey,
+    actionType: 'thread-participation', now: '2026-12-31T14:38:00.000Z'
+  });
   const released = control.releaseCommunityAction(releasable.reservationKey, {
     now: '2026-12-31T14:39:00.000Z', verifiedNotVisible: true, transportOutcome: 'not-sent'
   });
