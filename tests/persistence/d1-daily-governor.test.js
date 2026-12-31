@@ -470,6 +470,16 @@ test('D1 reservation rejects a stale snapshot before creating any reservation', 
   }), error => error.code === 'd1-account-usage-snapshot-stale');
   assert.equal(db.get('d1_daily_governor', '2026-12-30'), null,
     'a stale snapshot must not create a pending D1 reservation');
+  await assert.rejects(governor.readLatestSnapshot({
+    reservation: {
+      dayUtc: '2026-12-30',
+      snapshotAccountWideRowsRead: stale.accountWideRowsRead,
+      snapshotAccountWideRowsWritten: stale.accountWideRowsWritten,
+      snapshotWindowTo: stale.queryWindow.to
+    },
+    now: '2026-12-30T01:52:00.000Z'
+  }), error => error.code === 'd1-account-usage-snapshot-stale',
+  'a stale snapshot must not authorize another metered Workflow step either');
 });
 
 function lateDaySnapshot() {
