@@ -3316,3 +3316,11 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The D1 exhaustion test's terminal-page branch is now a deliberate no-write no-op: the same cursor is already durable, so no D1 write should be attempted and the independent post scan cursor must remain unchanged. Keep the advancing-page exhaustion assertion; replace the terminal-page rejection expectation with a committed/no-reset assertion and a write stub that would throw if called.
 - These are test expectation corrections only. Do not weaken public-action, retry, cursor, editorial, verification or budget gates. Re-run focused notification tests and the full 48-slot workload replay at the exact current head before claiming success.
 - No production Worker, D1 data, KV, Durable Object, Cron, AI service, live Moltbook action, binding, budget, secret or deployment was touched.
+
+
+## 2026-12-31T20:20:38Z UTC — notification regression tests aligned with retained cursor and no-write semantics
+
+- Test updates now match the reviewed implementation: the final processed post remains the durable forward-scan anchor (`post-two`); a repeated sync is checked for zero additional reply jobs and one durable job; and a terminal inbox poll confirms without issuing a D1 write or resetting the post scan cursor.
+- The advancing-page D1 exhaustion assertion remains intact, so real page transitions still prove that row-write exhaustion propagates rather than being hidden.
+- These are test-only expectation corrections. The terminal no-write guard and public-action safeguards are unchanged. Exact-head focused tests, 48-slot workload replay, Source CI, fast feedback and CPU profile are now running; no result is treated as passed until reported by GitHub.
+- No production Worker, D1 data, KV, Durable Object, Cron, AI service, live Moltbook action, binding, budget, secret or deployment was touched.
