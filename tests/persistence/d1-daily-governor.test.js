@@ -63,14 +63,22 @@ test('protected report-pool daily amount covers claim, upsert and poison worst-c
 
   assert.equal(perSlotRowsRead, 25);
   assert.equal(perSlotRowsWritten, 11);
+  const preflightRowsRead = D1_DAILY_GOVERNOR_LIMITS.preflightRowsReadReserve;
+  const preflightRowsWritten = D1_DAILY_GOVERNOR_LIMITS.preflightRowsWrittenReserve;
+  const totalPerSlotRowsRead = perSlotRowsRead + preflightRowsRead;
+  const totalPerSlotRowsWritten = perSlotRowsWritten + preflightRowsWritten;
   assert.equal(D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsRead, perSlotRowsRead);
   assert.equal(D1_DAILY_GOVERNOR_LIMITS.statusReportSlotRowsWritten, perSlotRowsWritten);
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.statusReportPreflightRowsRead, preflightRowsRead);
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.statusReportPreflightRowsWritten, preflightRowsWritten);
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.statusReportSlotTotalRowsRead, totalPerSlotRowsRead);
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.statusReportSlotTotalRowsWritten, totalPerSlotRowsWritten);
   assert.equal(D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsRead,
-    perSlotRowsRead * D1_DAILY_GOVERNOR_LIMITS.statusReportSlotsPerDay);
+    totalPerSlotRowsRead * D1_DAILY_GOVERNOR_LIMITS.statusReportSlotsPerDay);
   assert.equal(D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsWritten,
-    perSlotRowsWritten * D1_DAILY_GOVERNOR_LIMITS.statusReportSlotsPerDay);
-  assert.equal(D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsRead, 1_200);
-  assert.equal(D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsWritten, 528);
+    totalPerSlotRowsWritten * D1_DAILY_GOVERNOR_LIMITS.statusReportSlotsPerDay);
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsRead, 10_800);
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.statusReportPoolRowsWritten, 1_104);
 });
 
 test('D1 daily governor rejects an unadmitted query before provider prepare is called', async () => {
@@ -636,8 +644,8 @@ test('stale snapshot can use only a previously funded status-report pool admissi
     version: 1,
     dayUtc: '2026-12-30',
     status: 'active',
-    reservedRowsRead: 1_200,
-    reservedRowsWritten: 528,
+    reservedRowsRead: 10_800,
+    reservedRowsWritten: 1_104,
     claims: [],
     createdAt: '2026-12-30T00:00:00.000Z',
     expiresAt: '2026-12-31T00:00:00.000Z'
@@ -668,8 +676,8 @@ test('status-report slot claims are idempotent and poison the pool after uncerta
     version: 1,
     dayUtc: '2026-12-30',
     status: 'active',
-    reservedRowsRead: 1_200,
-    reservedRowsWritten: 528,
+    reservedRowsRead: 10_800,
+    reservedRowsWritten: 1_104,
     claims: [],
     createdAt: '2026-12-30T00:00:00.000Z',
     expiresAt: '2026-12-31T00:00:00.000Z'
