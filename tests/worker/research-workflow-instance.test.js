@@ -1180,6 +1180,7 @@ test('commits the inbox cursor when remaining post work has its own durable chec
             assert.equal(input.limit, 1);
             return {
               status: 'available',
+              orderedPostIds: ['post-queue-1', 'unrelated-saved-post'],
               posts: [{
                 postId: 'post-queue-1',
                 postNotifiedCommentIds: [],
