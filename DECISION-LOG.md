@@ -1,3 +1,13 @@
+## 2027-01-01T00:56:00Z UTC — remove duplicate report formatting pass
+
+- Re-read the saved-report contract, exact `buildHeartbeatReport` and `saveHeartbeatProgress` implementations, and the focused unit test at PR head 13192bf7381bdcda902335178d5e4cfde6c00010 after the change.
+- `buildHeartbeatReport` always assigns the fully formatted string to `report.plainEnglish`. `saveHeartbeatProgress` now returns that exact saved string after repository confirmation instead of calling `formatHeartbeatReport(report)` a second time. Read-latest and read-by-ID paths remain unchanged.
+- Added a regression assertion that the save result's text is byte-for-byte equal to the persisted report's `plainEnglish` field.
+- Code commit `e6d89d776f5fc5ac37b7bc9dd79809ee81bfe960`; test commit `f0e29779b8163a37794943b918893a25f1ea1dea`. Exact-head CI has not yet started for this final source/test pair; no pass is claimed.
+- This removes one redundant report-formatting pass only. It does not establish a Cloudflare CPU reduction; the prior profile is Node offline sampling. No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or synthetic heartbeat.
+
+---
+
 ## 2026-12-31T23:48:36Z UTC — correction to after-fix audit timestamp
 
 - The after-fix record for source commit `cc8b2932a9f74c95e78f38a2aa79e769514385b5` and test commit `c1f89b1bc1f7ae698dc08c15c0e9b206105c4dab` was mistakenly timestamped `23:47:41Z`, the time of its pre-fix audit. Its correct completion/audit time is `2026-12-31T23:48:36Z`.
