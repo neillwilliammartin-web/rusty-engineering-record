@@ -24,8 +24,8 @@ export class RustyActivityControl {
 
   // Narrow Durable Object RPC delegates for the AI writer adapter. These
   // methods do not open the production seed/budget gate or expose HTTP routes.
-  seedAiAllowance(input) {
-    return this.machine.seedAiAllowance(input);
+  seedAiAllowance(_input) {
+    throw new Error('account-wide-durable-object-budget-unverified');
   }
 
   reserveUsage(bucket, estimatedNeurons, reservationId, at) {
