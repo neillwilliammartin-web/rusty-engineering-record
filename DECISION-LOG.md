@@ -1,3 +1,14 @@
+## 2027-01-01T00:17:00Z UTC — reservation owner test fixtures require repair
+
+- Re-read the exact-head SQLite reservation method, D1-shaped reservation validator, job persistence contract, saved public-action intent contract, shared executor call site and focused SQLite tests at PR head 752839bb2738b1c59ef7c08aeaf4d32fb600577f.
+- The current reservation method requires a saved owner job and validates its action kind, stable reservation key/day/attempt and saved intent identity before creating or reusing a reservation. The shared executor now passes `job.id`.
+- The existing focused tests still call the reservation method without creating the owner job or saved intent. Those fixtures no longer represent the ownership contract and will fail before exercising the lifecycle. Negative coverage for missing/mismatched owner and intent is also absent.
+- Decision: update offline fixtures to persist a matching job and intent before reserve, then add fail-closed owner/key/intent cases. Keep thread manifests and atomic claim gate closed; this does not enable thread actions.
+- The prior audit write returned HTTP 409 because the file advanced after read; no overwrite occurred. This entry is based on a fresh fetch.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2027-01-01T00:12:00Z UTC — community reservation ownership guard and regression complete
 
 - Re-read the current owner validation in `src/activity-control/state-machine.js`, the shared executor's `jobId: job.id` handoff, and the focused offline reservation tests at exact head e28defa9f1634f54d8467e83fde2461d5f03644a.
