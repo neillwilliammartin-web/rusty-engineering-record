@@ -1,3 +1,12 @@
+## 2026-12-31T23:31:00Z UTC — exact-head offline validation completed
+
+- Re-fetched PR #1675 and validated exact head 33501ea485adf7cf69e23abbada077c2426110c8. The source CI workflow completed successfully: full offline test suite, exact-commit acceptance proof generation, production build dry-run, byte-for-byte reproducibility, deployable-asset/archive hashing, exact prebuilt upload dry-run, proof/artifact attachment, isolated build, isolated D1/KV runtime build, and isolated RustyActivityControl Durable Object host build all passed.
+- Exact-head focused checks also passed: first-pass writing regression, offline verification regression, fast PR feedback/actionlint, and offline CPU profile. Workflow IDs: Offline verification regression checks 53052991766 (completed/success); First-pass writing regression 53052991763 (completed/success); Rusty candidate offline CPU profile 53052991753 (completed/success); Rusty fast PR feedback 53052991815 (completed/success); Rusty source CI 53052991775 (completed/success).
+- The regression now covers both D1-authorised thread recovery paths: held stale-outcome with exact intent/submission/outcome matching, and completed thread participation with uncertain outcome states (including the D1-permitted no-submission case). Both remain GET-readback recovery only; negative mismatches are rejected.
+- No production deployment, Worker call, D1 access, namespace creation/binding, AI inference or public Moltbook action occurred. PR remains draft/open/unmerged. Passing offline checks do not prove stale-D1 public activity is implemented or production-safe; full D1-independent action runtime and account-wide Cloudflare Free headroom remain release blockers.
+
+---
+
 ## 2026-12-31T23:26:00Z UTC — match both distinct D1 thread-recovery predicates
 
 - Re-read the exact D1 due-job SQL at 2aa3069708978b873e1cbabec3e2a8977b8cf228. It has two separate thread-participation recovery branches:
