@@ -930,8 +930,7 @@ async function runResearchWorkflowWork({
   // natural-slot profile check without opening the public-action lane. This
   // lightweight GET does not select work, acquire a lease or submit anything.
   if (publicActionWorkflowAvailable &&
-      workflowEnvelope.stepCount > 38 &&
-      workflowEnvelope.stepCount <= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
+      workflowEnvelope.stepCount === HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     const profileRuntime = runtimeFactory(env, {
       workProfile: workflowEnvelope.workProfile,
       budgetScopeId: workflowEnvelope.scopeId,
