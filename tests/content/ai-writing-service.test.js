@@ -841,6 +841,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   const premise = 'The kettle has more authority than the work calendar because it knows when everyone needs a proper break.';
   const result = await writer.draft({
     kind: 'post', purpose: 'scheduled-post', compactPrompt: 'scheduled-post',
+    reservationScopeId: 'r:heartbeat-15:post:scheduled-job-1:draft-0',
     maxInputChars: 4_000,
     writingBrief: { kind: 'post', instruction: premise, rules: ['Preserve the approved central premise.'] },
     subject: premise,
@@ -2884,6 +2885,9 @@ test('independent critic reviews a high-value first draft and records its separa
   assert.doesNotMatch(criticBrief.instruction, /8\/10/u);
   assert.ok(calls[1].input.messages[1].content.length + 180 <= 1_800, 'critic prompt plus reservation allowance fits the protected lane');
   assert.equal(repo.calls.filter(call => call[0] === 'reserve' && call[1] === 'aiWritingCritiques').length, 1);
+  const criticReservationId = repo.calls.find(call => call[0] === 'reserve' && call[1] === 'aiWritingCritiques')?.[3];
+  assert.match(criticReservationId, /^ai-writing-critic:scheduled-post:scope-[0-9a-f]{32}:attempt-0$/u,
+    'critic reservation identity must be purpose-qualified and stable for this scheduled post');
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
 
