@@ -1,3 +1,9 @@
+## 2026-12-31T22:33:05.000Z UTC — add atomic batch expiry for notification and linked reply job
+
+- Re-read the D1 expiry implementation. The offline port currently has single-notification expiry only; the synchronizer uses a batch path when linked reply-job records are available. Without an equivalent atomic operation, a notification could expire while its linked reply job remains runnable.
+- Decision: implement a bounded batch of at most 500 expiry entries in one SQLite transaction, validating each optional expected/job update pair and only failing the linked reply job when its current state and reason still match the supplied snapshot. Return per-entry notification/job change flags; do not retry or overwrite terminal/acknowledged notification state.
+- This is offline storage only. No public action, AI inference, production Worker/resource, D1/DO/KV binding or deployment changed.
+
 ## 2026-12-31T22:31:40.000Z UTC — add notification reply-job and terminal lifecycle storage
 
 - Added offline SQLite job save/read/update and bounded ID lookup with ID/idempotency conflict checks. Added pending-notification retrieval with linked reply-job readback, atomic reply-job linking, idempotent acknowledgement, no-reply retirement, and expiry.
