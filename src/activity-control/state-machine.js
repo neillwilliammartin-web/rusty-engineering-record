@@ -1216,7 +1216,9 @@ export class RustyActivityControlStateMachine {
       "WHERE intent.record_type='action_intent' AND intent.parent_id=job.record_id) AS has_action_intent," +
       "EXISTS(SELECT 1 FROM rusty_activity_notification_records AS submission " +
       "WHERE submission.record_type='action_submission' AND submission.parent_id=job.record_id) AS has_submission " +
-      "FROM rusty_activity_notification_records AS job WHERE job.record_type='job' " +
+      "FROM rusty_activity_notification_records AS job WHERE job.record_type='job' AND (" +
+      "job.state IN ('queued','deferred','running','held') OR " +
+      "(job.state='completed' AND json_extract(job.payload_json,'$.kind')='thread-participation')) " +
       "ORDER BY job.created_at ASC,job.record_id ASC LIMIT 5001");
     if (candidates.length > 5000) throw new Error('job-candidate-history-overflow');
     const recoveryReasons = new Set([
