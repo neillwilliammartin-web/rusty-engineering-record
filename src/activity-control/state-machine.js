@@ -1211,36 +1211,49 @@ export class RustyActivityControlStateMachine {
       throw new Error('invalid-due-job-limit');
     }
     const candidates = rows(this.sql,
-      "SELECT job.payload_json,job.state,job.created_at,EXISTS(SELECT 1 FROM rusty_activity_notification_records AS intent WHERE intent.record_type='action_intent' AND intent.parent_id=job.record_id) AS has_action_intent FROM rusty_activity_notification_records AS job WHERE job.record_type='job' ORDER BY job.created_at ASC,job.record_id ASC LIMIT 5001");
+      "SELECT job.payload_json,job.state,job.created_at," +
+      "EXISTS(SELECT 1 FROM rusty_activity_notification_records AS intent " +
+      "WHERE intent.record_type='action_intent' AND intent.parent_id=job.record_id) AS has_action_intent," +
+      "EXISTS(SELECT 1 FROM rusty_activity_notification_records AS submission " +
+      "WHERE submission.record_type='action_submission' AND submission.parent_id=job.record_id) AS has_submission " +
+      "FROM rusty_activity_notification_records AS job WHERE job.record_type='job' " +
+      "ORDER BY job.created_at ASC,job.record_id ASC LIMIT 5001");
     if (candidates.length > 5000) throw new Error('job-candidate-history-overflow');
+    const recoveryReasons = new Set([
+      'retrying-readback-only-recovery',
+      'reused-reservation-readback-unavailable-or-not-authoritative',
+      'reused-reservation-not-visible-after-accepted-or-unknown-transport',
+      'community-action-budget-transition-not-confirmed',
+      'community-action-outcome-save-not-confirmed',
+      'conversation-record-save-not-confirmed',
+      'community-action-recovery-could-not-be-confirmed',
+      'public-action-outcome-uncertain',
+      'public-action-intent-conflict',
+      'public-readback-unavailable',
+      'public-readback-not-confirmed',
+      'comment-visible-verification-pending',
+      'public-readback-confirmed-verification-pending',
+      'stale-action-public-outcome-could-not-be-confirmed',
+      'ai-post-ai-provider-error',
+      'ai-post-ai-response-output-limited',
+      'ai-post-writing-quality-rejected',
+      'scheduled-post-slot-expired'
+    ]);
     const due = [];
     for (const row of candidates) {
       let job;
       try { job = JSON.parse(row.payload_json); }
       catch { throw new Error('due-job-payload-corrupt'); }
-      const recoveryReasons = new Set([
-        'retrying-readback-only-recovery',
-        'reused-reservation-readback-unavailable-or-not-authoritative',
-        'reused-reservation-not-visible-after-accepted-or-unknown-transport',
-        'community-action-budget-transition-not-confirmed',
-        'community-action-outcome-save-not-confirmed',
-        'conversation-record-save-not-confirmed',
-        'community-action-recovery-could-not-be-confirmed',
-        'public-action-outcome-uncertain',
-        'public-action-intent-conflict',
-        'public-readback-unavailable',
-        'public-readback-not-confirmed',
-        'comment-visible-verification-pending',
-        'public-readback-confirmed-verification-pending',
-        'stale-action-public-outcome-could-not-be-confirmed',
-        'ai-post-ai-provider-error',
-        'ai-post-ai-response-output-limited',
-        'ai-post-writing-quality-rejected',
-        'scheduled-post-slot-expired'
-      ]);
-      if (!job || typeof job !== 'object' || Array.isArray(job) ||
-          !['queued', 'deferred'].includes(row.state) ||
-          Number(row.has_action_intent) === 1 || recoveryReasons.has(job.reason)) continue;
+      if (!job || typeof job !== 'object' || Array.isArray(job)) continue;
+      const hasActionIntent = Number(row.has_action_intent) === 1;
+      const hasSubmission = Number(row.has_submission) === 1;
+      const freshState = ['queued', 'deferred'].includes(row.state);
+      // An interrupted public job with a saved intent but no submission marker
+      // must re-enter only so the caller can perform GET-only reconciliation.
+      // A saved intent is never permission to issue another public POST.
+      const interruptedPreparation = row.state === 'running' && hasActionIntent &&
+        !hasSubmission && ['post', 'ordinary-comment', 'notification-reply'].includes(job.kind);
+      if (!freshState && !interruptedPreparation) continue;
       const createdAt = job.createdAt ?? row.created_at;
       const createdMs = isoTime(createdAt, 'due-job-created-at');
       const scheduledMs = job.scheduledAt == null
@@ -1272,10 +1285,14 @@ export class RustyActivityControlStateMachine {
           typeof job.idempotencyKey !== 'string' || !job.idempotencyKey) {
         throw new Error('due-job-identity-invalid');
       }
-      due.push({ job, scheduledMs });
+      due.push({
+        job, scheduledMs,
+        recovery: interruptedPreparation || hasActionIntent || recoveryReasons.has(job.reason)
+      });
     }
     due.sort((left, right) =>
       left.job.priority - right.job.priority ||
+      Number(left.recovery) - Number(right.recovery) ||
       left.scheduledMs - right.scheduledMs ||
       left.job.id.localeCompare(right.job.id));
     return due.slice(0, limit).map(({ job }) => structuredClone(job));
