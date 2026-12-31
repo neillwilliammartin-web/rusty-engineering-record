@@ -1,3 +1,12 @@
+## 2026-12-31T21:19:06.953Z UTC — shared AI pool and replay-safe reservation refinements
+
+- Added the shared `aiCommunityWriting` parent cap across ordinary comments, community repairs, conversation follow-ups and initial discussion comments. A reservation now checks both its child bucket and the aggregate parent; measured settlement overage locks the affected AI day.
+- Changed the AI budget/lock table to one row per UTC day so each day has its own allowance and lock while old reservation records remain available for audit.
+- Changed an exact duplicate reservation replay to return a held result rather than a pending reservation. This prevents the writer from treating an old pending reservation as permission to invoke Workers AI again after an ambiguous Workflow replay.
+- Validation is pending on the latest exact candidate. No AI calls, production resources, public activity or deployment.
+
+---
+
 ## 2026-12-31T21:18:01.081Z UTC — correct shared AI pool and UTC-day ledger isolation
 
 - Review against the actual `AI_DAILY_WORKLOAD` found four ordinary-writing child buckets share the parent `aiCommunityWriting` allowance. The first ledger version enforced only each child separately, so combined comment/repair/follow-up/discussion use could exceed the shared parent. Added parent-pool accounting and overage locking, with a regression covering cross-lane consumption.
