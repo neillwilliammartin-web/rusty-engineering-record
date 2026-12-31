@@ -1,0 +1,85 @@
+const RPC_METHODS = Object.freeze([
+  'seedAiAllowance',
+  'reserveUsage',
+  'settleUsage',
+  'getAiQuotaLock',
+  'saveAiQuotaLock',
+  'listRecentPublicComments'
+]);
+
+/**
+ * Adapt only the isolated Durable Object RPC stub to the AI writer repository
+ * contract. This adapter deliberately accepts no D1 repository and has no
+ * fallback path: a missing or malformed RPC fails before inference.
+ */
+export function createActivityControlAiRepository(stub) {
+  if (!stub || typeof stub !== 'object') {
+    throw new TypeError('activity-control Durable Object stub is required');
+  }
+  for (const method of RPC_METHODS) {
+    if (typeof stub[method] !== 'function') {
+      throw new TypeError('activity-control AI RPC method is missing: ' + method);
+    }
+  }
+
+  return Object.freeze({
+    async seedAiAllowance(input) {
+      const result = await stub.seedAiAllowance(input);
+      if (!result || !['seeded', 'already-seeded'].includes(result.status) ||
+          result.dayUtc !== input?.dayUtc) {
+        throw new Error('activity-control AI allowance seed was not confirmed');
+      }
+      return result;
+    },
+
+    async reserveUsage(bucket, estimatedNeurons, reservationId, at) {
+      const result = await stub.reserveUsage(bucket, estimatedNeurons, reservationId, at);
+      if (!result || typeof result !== 'object' || typeof result.ok !== 'boolean') {
+        throw new Error('activity-control AI reservation response is invalid');
+      }
+      if (result.ok === true && (result.reservation?.id !== reservationId ||
+          result.reservation?.status !== 'pending')) {
+        throw new Error('activity-control AI reservation was not durably confirmed');
+      }
+      if (result.ok === false && (typeof result.reason !== 'string' || !result.reason)) {
+        throw new Error('activity-control AI reservation denial is unclassified');
+      }
+      return result;
+    },
+
+    async settleUsage(reservationId, actualNeurons, options) {
+      const result = await stub.settleUsage(reservationId, actualNeurons, options);
+      if (result !== true) throw new Error('activity-control AI settlement was not confirmed');
+      return true;
+    },
+
+    async getAiQuotaLock(dayUtc) {
+      const result = await stub.getAiQuotaLock(dayUtc);
+      if (result !== null && (!result || typeof result !== 'object' || result.dayUtc !== dayUtc)) {
+        throw new Error('activity-control AI quota-lock response is invalid');
+      }
+      return result;
+    },
+
+    async saveAiQuotaLock(lock) {
+      const result = await stub.saveAiQuotaLock(lock);
+      if (result?.saved !== true) throw new Error('activity-control AI quota lock was not confirmed');
+      return result;
+    },
+
+    async listRecentPublicComments(limit = 10) {
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 10) {
+        throw new TypeError('public comment history limit must be between 1 and 10');
+      }
+      const result = await stub.listRecentPublicComments(limit);
+      if (!Array.isArray(result) || result.length > limit || result.some(record =>
+        !record || typeof record !== 'object' || typeof record.publicText !== 'string' ||
+        record.publicReadback?.visible !== true)) {
+        throw new Error('activity-control verified public comment history is invalid');
+      }
+      return result;
+    }
+  });
+}
+
+export { RPC_METHODS as ACTIVITY_CONTROL_AI_RPC_METHODS };
