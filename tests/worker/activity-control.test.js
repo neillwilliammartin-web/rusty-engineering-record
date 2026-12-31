@@ -630,6 +630,86 @@ test('seed refuses missing counts, unavailable post readback, and unresolved pub
   assert.throws(() => seed(control, [], { uncertainCommunityReservations: 1 }), /unresolved-public-actions-at-seed/u);
 });
 
+test('SQLite community reservation ledger preserves idempotency and guarded state transitions', () => {
+  const { control } = machine();
+  seed(control, []);
+  const key = 'thread-job:community:2026-12-31:first-attempt';
+  const reserved = control.reserveCommunityAction({
+    idempotencyKey: key, actionType: 'thread-participation', now: '2026-12-31T14:30:00.000Z'
+  });
+  assert.equal(reserved.ok, true);
+  assert.equal(reserved.reused, false);
+  assert.equal(reserved.reservation.status, 'pending');
+  assert.deepEqual(control.reserveCommunityAction({
+    idempotencyKey: key, actionType: 'thread-participation', now: '2026-12-31T14:31:00.000Z'
+  }), { ok: true, reservation: reserved.reservation, reused: true });
+  assert.throws(() => control.reserveCommunityAction({
+    idempotencyKey: key, actionType: 'follow-agent', now: '2026-12-31T14:31:00.000Z'
+  }), /community-action-reservation-idempotency-conflict/u);
+
+  const uncertain = control.markCommunityActionUncertain(key, '2026-12-31T14:32:00.000Z');
+  assert.equal(uncertain.status, 'uncertain');
+  assert.equal(control.markCommunityActionUncertain(key, '2026-12-31T14:33:00.000Z').status, 'uncertain');
+  const snapshot = control.getCommunityActionBudgetSnapshot('2026-12-31T14:34:00.000Z');
+  assert.equal(snapshot.buckets.ordinary_comment.uncertain, 1);
+  assert.equal(snapshot.buckets.ordinary_comment.committed, 1);
+
+  assert.throws(() => control.releaseCommunityAction(key, {
+    now: '2026-12-31T14:35:00.000Z', verifiedNotVisible: true, transportOutcome: 'timeout'
+  }), /release-requires-confirmed-unsent-or-rejected-transport/u);
+  const settled = control.settleCommunityAction(key, {
+    now: '2026-12-31T14:36:00.000Z', verifiedVisible: true
+  });
+  assert.equal(settled.status, 'settled');
+  assert.equal(control.settleCommunityAction(key, {
+    now: '2026-12-31T14:37:00.000Z', verifiedVisible: true
+  }).status, 'settled');
+
+  const releasableKey = 'thread-job-2:community:2026-12-31:first-attempt';
+  control.reserveCommunityAction({
+    idempotencyKey: releasableKey, actionType: 'thread-participation', now: '2026-12-31T14:38:00.000Z'
+  });
+  const released = control.releaseCommunityAction(releasableKey, {
+    now: '2026-12-31T14:39:00.000Z', verifiedNotVisible: true, transportOutcome: 'not-sent'
+  });
+  assert.equal(released.status, 'released');
+  assert.equal(control.getCommunityActionBudgetSnapshot('2026-12-31T14:40:00.000Z')
+    .buckets.ordinary_comment.committed, 1);
+  assert.throws(() => control.reserveCommunityAction({
+    idempotencyKey: releasableKey, actionType: 'thread-participation', now: '2026-12-31T14:41:00.000Z'
+  }), /released-reservation-requires-new-attempt-key/u);
+});
+
+test('SQLite community reservations share the 50-action cap and retain a separate three-follow cap', () => {
+  const { control } = machine();
+  seed(control, [], { dailyCounts: { commentReplyCommitted: 49 } });
+  const first = control.reserveCommunityAction({
+    idempotencyKey: 'last-thread-slot', actionType: 'thread-participation', now: '2026-12-31T14:30:00.000Z'
+  });
+  assert.equal(first.ok, true);
+  const overflow = control.reserveCommunityAction({
+    idempotencyKey: 'thread-overflow', actionType: 'thread-participation', now: '2026-12-31T14:31:00.000Z'
+  });
+  assert.equal(overflow.ok, false);
+  assert.equal(overflow.reason, 'shared-daily-limit-reached');
+  assert.equal(overflow.committed, 50);
+
+  const followControl = machine().control;
+  seed(followControl, []);
+  for (let index = 0; index < 3; index += 1) {
+    const result = followControl.reserveCommunityAction({
+      idempotencyKey: 'follow-' + index, actionType: 'follow-agent', now: '2026-12-31T14:30:00.000Z'
+    });
+    assert.equal(result.ok, true);
+  }
+  const followOverflow = followControl.reserveCommunityAction({
+    idempotencyKey: 'follow-overflow', actionType: 'follow-agent', now: '2026-12-31T14:31:00.000Z'
+  });
+  assert.equal(followOverflow.ok, false);
+  assert.equal(followOverflow.reason, 'daily-limit-reached');
+  assert.equal(followOverflow.committed, 3);
+});
+
 test('manifest seed rejects sensitive keys and permits original posts without a target id', () => {
   const { control } = machine();
   assert.throws(() => seed(control, [manifest('secret', { payload: { apiKey: 'never-store' } })]), /sensitive-field-in-manifest/u);
