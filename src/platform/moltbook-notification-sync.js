@@ -2455,6 +2455,20 @@ export async function commitNotificationInboxPageWorkUnit({
     });
   }
   const targetCursor = hasMore ? nextPageCursor : pageCursorAtStart;
+  // A terminal page is polled again with the same cursor. Do not rewrite the
+  // paired checkpoint in that case: it would reset the independent post scan
+  // cursor on every heartbeat and repeatedly select the same posts.
+  if (targetCursor === pageCursorAtStart) {
+    return Object.freeze({
+      status: 'committed',
+      reason: null,
+      pageCursorPersisted: true,
+      pageCursorAdvanced: false,
+      pageCursorHasMore: targetCursor !== null,
+      scanCursorReset: false,
+      atomic: false
+    });
+  }
   if (typeof repository.setNotificationContinuationCheckpoint === 'function') {
     try {
       const saved = await repository.setNotificationContinuationCheckpoint({
