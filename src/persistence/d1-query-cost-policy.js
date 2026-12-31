@@ -1,3 +1,6 @@
+// Worst-case D1 row costs reserved before provider prepare, not observed averages.
+// Keep each entry tied to its validated input ceiling, bounded source window and supporting index.
+// Do not add a generic fallback: every new production query must receive an explicit reviewed bound.
 const bound = (rowsRead, rowsWritten, basis) => Object.freeze({ rowsRead, rowsWritten, basis });
 
 const readOverrides = Object.freeze({
