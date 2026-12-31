@@ -1715,6 +1715,16 @@ test('main research Workflow keeps Profile B read-only when no community recover
       async updateJob() { return true; }
     };
     instance.ports.storage ??= {};
+    instance.ports.platform = {
+      async checkPublicProfile() {
+        return { available: true, profile: { name: 'Rusty' }, publicFeed: {} };
+      },
+      async submit() { throw new Error('no public action is expected in this test'); },
+      async readPublic() { throw new Error('no public readback is expected in this test'); }
+    };
+    instance.ports.storage.saveIntent = async () => true;
+    instance.ports.storage.updateJob = async () => true;
+    instance.ports.storage.reserveUsage = async () => ({ status: 'reserved' });
     instance.ports.storage.beginPublicActionSubmission = async () => ({ status: 'started' });
     instance.ports.storage.savePublicActionSubmissionReceipt = async () => true;
     instance.ports.storage.getPublicOutcome = async () => null;
