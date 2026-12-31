@@ -470,12 +470,6 @@ export function calculateD1DailyReservation(state, snapshot, { slotIndex, now = 
     Math.max(0, remainingWrite),
     D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat
   );
-  const minimumRowsRead = D1_DAILY_GOVERNOR_LIMITS.preflightRowsReadReserve +
-    D1_DAILY_GOVERNOR_LIMITS.settlementRowsReadReserve +
-    D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsRead;
-  const minimumRowsWritten = D1_DAILY_GOVERNOR_LIMITS.preflightRowsWrittenReserve +
-    D1_DAILY_GOVERNOR_LIMITS.settlementRowsWrittenReserve +
-    D1_DAILY_GOVERNOR_LIMITS.minimumWorkRowsWritten;
   // Admit a heartbeat only when its entire documented worst-case envelope is reserved.
   // A smaller partial reservation can start work that is then denied before an intended job completes.
   if (reservedRowsRead < D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat ||
