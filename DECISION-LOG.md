@@ -2857,3 +2857,8 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Exact Source CI on `ed7022fb8b4ad00edb1890e4ec6cc69d63781b43` now passes 2,918/2,919 tests; the only remaining failure is the new 48-slot replay.
 - Re-read `validateWorkflowPayload`, the production scheduled-handler payload builder and the replay. The test constructed IDs with prefix `rusty-cron-`, while the current payload validator and production launcher both require `rusty-online-` plus the canonical UTC slot timestamp. This is a test-fixture identity mismatch, not a production defect.
 - Decision: change only the offline replay's deterministic heartbeat ID prefix to `rusty-online-`; preserve the exact 48 :15/:45 slot schedule and all assertions. No runtime change. No live service or production state was touched.
+
+## 2026-12-31T15:29:18Z UTC — natural-slot replay ID corrected
+
+- The replay's deterministic ID now uses the production-required `rusty-online-` prefix, matching both `validateWorkflowPayload` and the scheduled-handler launcher. The correction is in source-bearing commit `56cca3e999dff5672387c28c1773ff27078019bf`.
+- This changes only an offline test fixture. It does not alter runtime identity, scheduling, public-action behaviour, or production configuration. Exact-head CI must complete before the full-day replay is called proven.
