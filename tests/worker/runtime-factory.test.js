@@ -20,6 +20,7 @@ function createTestRuntime(env, options = {}) {
   return createRustyWorkerRuntime(env, {
     enforceEditorialScore: false,
     firstPassOnly: false,
+    requireStableAiReservationIds: false,
     ...options,
     d1UsageMeter: options.d1UsageMeter ?? createD1UsageMeter({
       maxRowsRead: 10_000_000,
