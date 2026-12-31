@@ -82,6 +82,8 @@ test('current inbox page excludes posts already passed by the scan cursor but re
   const result = planNotificationPostQueueWorkUnit({
     now: '2026-12-21T23:15:00.000Z',
     lastPostId: 'post-completed',
+    lastPostPageCursor: null,
+    lastPostPagePostIds: ['post-completed', 'post-pending', 'post-retry'],
     limit: 3,
     pendingNotifications: [
       { postId: 'post-pending', commentId: 'comment-next', receivedAt: '2026-12-21T22:41:00.000Z' }
@@ -116,7 +118,10 @@ test('home activity priority rotates across natural wakes using the durable scan
   const second = planNotificationPostQueueWorkUnit({
     now: '2026-12-21T23:15:00.000Z',
     homeActivityRows,
+    currentPagePostIds: homeActivityRows.map(row => row.postId),
     lastPostId: first.nextScanCursor,
+    lastPostPageCursor: null,
+    lastPostPagePostIds: homeActivityRows.map(row => row.postId),
     limit: 1
   });
   assert.deepEqual(second.posts.map(item => item.postId), ['home-post-2']);
@@ -125,7 +130,10 @@ test('home activity priority rotates across natural wakes using the durable scan
   const third = planNotificationPostQueueWorkUnit({
     now: '2026-12-21T23:45:00.000Z',
     homeActivityRows,
+    currentPagePostIds: homeActivityRows.map(row => row.postId),
     lastPostId: second.nextScanCursor,
+    lastPostPageCursor: null,
+    lastPostPagePostIds: homeActivityRows.map(row => row.postId),
     limit: 1
   });
   assert.deepEqual(third.posts.map(item => item.postId), ['home-post-3']);
@@ -155,6 +163,8 @@ test('current-page saved notifications advance the forward cursor instead of ret
     pendingNotifications,
     currentPagePostIds,
     lastPostId: first.nextScanCursor,
+    lastPostPageCursor: null,
+    lastPostPagePostIds: first.pagePostIds,
     limit: 1
   });
   assert.deepEqual(second.posts.map(item => item.postId), ['page-post-2'],
@@ -167,6 +177,8 @@ test('current-page saved notifications advance the forward cursor instead of ret
     pendingNotifications,
     currentPagePostIds,
     lastPostId: second.nextScanCursor,
+    lastPostPageCursor: null,
+    lastPostPagePostIds: first.pagePostIds,
     limit: 1
   });
   assert.deepEqual(third.posts.map(item => item.postId), ['page-post-3']);
