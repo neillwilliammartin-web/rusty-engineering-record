@@ -513,6 +513,27 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
         notificationReplyAcknowledgementStatus: slot.notificationReplyAcknowledgementStatus,
         notificationPageCursorStatus: slot.notificationPageCursorStatus
       })),
+      publicActionStates: notificationPublicActionStates.map(state => ({
+        jobId: state?.jobId ?? null,
+        intentId: state?.intent?.id ?? null,
+        intentKind: state?.intent?.kind ?? null,
+        intentNotificationId: state?.intent?.payload?.notificationId ?? null,
+        resolutionState: state?.outcome?.resolution?.state ?? null,
+        publicReadback: state?.outcome?.publicReadback ?? null,
+        submissionRemoteId: state?.outcome?.submissionEvidence?.remoteId ?? null,
+        evidence: {
+          remoteId: state?.outcome?.publicReadbackEvidence?.remoteId ?? null,
+          available: state?.outcome?.publicReadbackEvidence?.available ?? null,
+          authoritative: state?.outcome?.publicReadbackEvidence?.authoritative ?? null,
+          visible: state?.outcome?.publicReadbackEvidence?.visible ?? null,
+          threadListed: state?.outcome?.publicReadbackEvidence?.threadListed ?? null,
+          readbackSource: state?.outcome?.publicReadbackEvidence?.readbackSource ?? null,
+          readbackAt: state?.outcome?.publicReadbackEvidence?.readbackAt ?? null,
+          badgeSource: state?.outcome?.publicReadbackEvidence?.renderedBadgeEvidence?.source ?? null,
+          badgeFound: state?.outcome?.publicReadbackEvidence?.renderedBadgeEvidence?.found ?? null,
+          badgeCommentId: state?.outcome?.publicReadbackEvidence?.renderedBadgeEvidence?.commentId ?? null
+        }
+      })),
       notificationPageTrace
     })}`);
   assert.ok(postJobs.every(job => job?.state === 'completed'),
