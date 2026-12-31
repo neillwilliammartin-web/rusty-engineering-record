@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { getCloudflareAccountAnalyticsToken, getCpuAcceptanceMode, withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
-import { readWorkflowStepCpu } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
+import {
+  readWorkflowStepCpu,
+  KNOWN_HISTORICAL_PRE_WORKFLOW_DEFERRED_HEARTBEATS
+} from '../../scripts/verify-rusty-d1-free-reserve.mjs';
 import {
   evaluateCloudflareFreeReserve,
   formatCloudflareGraphqlTime,
@@ -218,7 +221,7 @@ test('Gate 15 repair-forward accepts only a window fully covered by exact verifi
   assert.equal(result.workflowCpuTotalMs, null);
   assert.equal(result.perStepCpuTargetMet, null);
   assert.equal(result.workflowCpuEvidenceUnavailableDueToVerifiedFailures, true);
-  assert.equal(result.perStepCpuEvidenceStatus, 'unavailable-all-natural-instances-exact-verified-failures');
+  assert.equal(result.perStepCpuEvidenceStatus, 'unavailable-all-natural-instances-exact-verified-nonstarts-or-failures');
   assert.throws(() => readWorkflowStepCpu(events, {
     workflowCpuStart,
     cpuUntil,
@@ -226,6 +229,141 @@ test('Gate 15 repair-forward accepts only a window fully covered by exact verifi
     expectedCronSlots,
     verifiedHistoricalErroredWorkflowInstanceIds: verifiedIds.slice(1)
   }), /failed Workflow event|missing the successful Workflow event/);
+});
+
+test('the 05:15 pre-Workflow deferral allowlist preserves exact Worker evidence', () => {
+  assert.deepEqual(KNOWN_HISTORICAL_PRE_WORKFLOW_DEFERRED_HEARTBEATS, [{
+    id: 'rusty-online-20261231051500000',
+    scheduledAt: '2026-12-31T05:15:00.000Z',
+    workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
+    cron: '15,45 * * * *',
+    scheduledTime: 1798694146000,
+    eventTimestamp: 1798694147939,
+    eventId: '01MB58D5V30000000000000007',
+    requestId: '316ccda1f459a78f9ed0802de11e7b9f',
+    status: 'd1-budget-deferred',
+    reason: 'd1-account-usage-snapshot-stale',
+    errorCode: 'RST-RES-006',
+    preflight: true,
+    ran: false,
+    stepCount: 0,
+    publicWrites: 0,
+    workflowInstanceLookup: '404 workflows.api.error.instance.not_found',
+    workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:05:00Z'
+  }]);
+});
+
+test('a verified pre-Workflow deferral accounts for only its exact natural slot', () => {
+  const deferredId = 'rusty-online-20261231051500000';
+  const workflowCpuStart = '2026-12-31T05:15:00.000Z';
+  const cpuUntil = '2026-12-31T06:00:00.000Z';
+  const expectedCronSlots = new Set([
+    Math.floor(Date.parse('2026-12-31T05:15:00.000Z') / 60_000),
+    Math.floor(Date.parse('2026-12-31T05:45:00.000Z') / 60_000)
+  ]);
+  const events = buildWorkflowStepEvents({
+    workflowCpuStart: '2026-12-31T05:45:00.000Z',
+    cpuUntil,
+    activationTimestamp: workflowCpuStart,
+    stepsPerInstance: 2,
+    stepCpuMs: 1
+  });
+  const result = readWorkflowStepCpu(events, {
+    workflowCpuStart,
+    cpuUntil,
+    activationTimestamp: Date.parse(workflowCpuStart),
+    expectedCronSlots,
+    verifiedPreWorkflowDeferredInstanceIds: [deferredId]
+  });
+  assert.equal(result.instanceCount, 1);
+  assert.equal(result.preWorkflowDeferredInstanceCount, 1);
+  assert.equal(result.perStepCpuTargetMet, true);
+  assert.equal(result.workflowCpuEvidenceUnavailableDueToVerifiedDeferrals, false);
+});
+
+test('an unlisted missing Workflow remains a hard CPU-evidence failure', () => {
+  const workflowCpuStart = '2026-12-31T05:15:00.000Z';
+  const cpuUntil = '2026-12-31T06:00:00.000Z';
+  const expectedCronSlots = new Set([
+    Math.floor(Date.parse('2026-12-31T05:15:00.000Z') / 60_000),
+    Math.floor(Date.parse('2026-12-31T05:45:00.000Z') / 60_000)
+  ]);
+  const events = buildWorkflowStepEvents({
+    workflowCpuStart: '2026-12-31T05:45:00.000Z',
+    cpuUntil,
+    activationTimestamp: workflowCpuStart,
+    stepsPerInstance: 2
+  });
+  assert.throws(() => readWorkflowStepCpu(events, {
+    workflowCpuStart,
+    cpuUntil,
+    activationTimestamp: Date.parse(workflowCpuStart),
+    expectedCronSlots
+  }), /missing the successful Workflow event for natural instance rusty-online-20261231051500000/u);
+});
+
+test('a verified deferral cannot overlap a Workflow event or an unobserved Cron slot', () => {
+  const workflowCpuStart = '2026-12-31T05:00:00.000Z';
+  const activationTimestamp = Date.parse('2026-12-31T05:15:00.000Z');
+  const cpuUntil = '2026-12-31T06:00:00.000Z';
+  const expectedCronSlots = new Set([
+    Math.floor(Date.parse('2026-12-31T05:15:00.000Z') / 60_000),
+    Math.floor(Date.parse('2026-12-31T05:45:00.000Z') / 60_000)
+  ]);
+  const deferredId = 'rusty-online-20261231051500000';
+  const preActivationEvent = {
+    workflowName: 'rusty-research-workflow',
+    instanceId: 'rusty-online-20261231044500000',
+    datetime: '2026-12-31T05:05:01.000Z',
+    eventType: 'WORKFLOW_SUCCESS',
+    sampleInterval: 1
+  };
+  const deferredWorkflowEvent = {
+    ...preActivationEvent,
+    instanceId: deferredId,
+    datetime: '2026-12-31T05:15:01.000Z'
+  };
+  assert.throws(() => readWorkflowStepCpu([preActivationEvent, deferredWorkflowEvent], {
+    workflowCpuStart,
+    cpuUntil,
+    activationTimestamp,
+    expectedCronSlots,
+    verifiedPreWorkflowDeferredInstanceIds: [deferredId]
+  }), /unexpectedly contains pre-Workflow-deferred instance/u);
+  assert.throws(() => readWorkflowStepCpu([preActivationEvent], {
+    workflowCpuStart,
+    cpuUntil,
+    activationTimestamp,
+    expectedCronSlots,
+    verifiedPreWorkflowDeferredInstanceIds: ['rusty-online-20261231061500000']
+  }), /does not match an expected natural Cron slot/u);
+});
+
+test('when every post-activation slot is an exact deferral, CPU stays unavailable rather than passing', () => {
+  const deferredId = 'rusty-online-20261231051500000';
+  const workflowCpuStart = '2026-12-31T05:00:00.000Z';
+  const activationTimestamp = Date.parse('2026-12-31T05:15:00.000Z');
+  const cpuUntil = '2026-12-31T05:30:00.000Z';
+  const preActivationEvent = {
+    workflowName: 'rusty-research-workflow',
+    instanceId: 'rusty-online-20261231044500000',
+    datetime: '2026-12-31T05:05:01.000Z',
+    eventType: 'WORKFLOW_SUCCESS',
+    sampleInterval: 1
+  };
+  const result = readWorkflowStepCpu([preActivationEvent], {
+    workflowCpuStart,
+    cpuUntil,
+    activationTimestamp,
+    expectedCronSlots: new Set([Math.floor(activationTimestamp / 60_000)]),
+    verifiedPreWorkflowDeferredInstanceIds: [deferredId]
+  });
+  assert.equal(result.instanceCount, 0);
+  assert.equal(result.preWorkflowDeferredInstanceCount, 1);
+  assert.equal(result.perStepCpuTargetMet, null);
+  assert.equal(result.workflowCpuEvidenceUnavailableDueToVerifiedDeferrals, true);
+  assert.equal(result.perStepCpuEvidenceStatus,
+    'unavailable-all-natural-instances-exact-verified-nonstarts-or-failures');
 });
 
 test('accepts complete Workflow per-step CPU evidence below the 10 ms ceiling', () => {

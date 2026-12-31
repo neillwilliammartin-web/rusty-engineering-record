@@ -10,6 +10,33 @@ const DEFAULT_REQUIRED_DATABASE_IDS = Object.freeze([
   '01038e90-c6ad-45eb-bc08-f59260d156c4'
 ]);
 
+// Exact pre-Workflow deferral independently verified from Cloudflare Workers
+// Observability and the Workflow instance endpoint on 2026-12-31. This is not
+// a general exemption: the Cron invocation succeeded, the D1 guard explicitly
+// deferred it before Workflow creation, and the exact instance lookup returned
+// 404. Keep the evidence tied to this immutable slot/version/event only.
+export const KNOWN_HISTORICAL_PRE_WORKFLOW_DEFERRED_HEARTBEATS = Object.freeze([
+  Object.freeze({
+    id: 'rusty-online-20261231051500000',
+    scheduledAt: '2026-12-31T05:15:00.000Z',
+    workerVersionId: 'd9035d8e-8cb4-4d2d-844d-a649979ecad5',
+    cron: '15,45 * * * *',
+    scheduledTime: 1798694146000,
+    eventTimestamp: 1798694147939,
+    eventId: '01MB58D5V30000000000000007',
+    requestId: '316ccda1f459a78f9ed0802de11e7b9f',
+    status: 'd1-budget-deferred',
+    reason: 'd1-account-usage-snapshot-stale',
+    errorCode: 'RST-RES-006',
+    preflight: true,
+    ran: false,
+    stepCount: 0,
+    publicWrites: 0,
+    workflowInstanceLookup: '404 workflows.api.error.instance.not_found',
+    workflowInstanceAbsenceVerifiedAt: '2026-12-31T09:05:00Z'
+  })
+]);
+
 function requireCondition(condition, message) {
   if (!condition) throw new Error(message);
 }
@@ -1755,7 +1782,9 @@ export function expectedNaturalCronSlots(from, until) {
 
 export function readWorkflowStepCpu(groups, {
   workflowCpuStart, cpuUntil, activationTimestamp, expectedCronSlots,
-  verifiedHistoricalErroredWorkflowInstanceIds = [], enforceCpuAcceptance = true
+  verifiedHistoricalErroredWorkflowInstanceIds = [],
+  verifiedPreWorkflowDeferredInstanceIds = [],
+  enforceCpuAcceptance = true
 }) {
   requireCondition(Array.isArray(groups) && groups.length > 0 && groups.length < 1000,
     'Cloudflare Workflows analytics does not include Workflow execution events; Workflow acceptance cannot be verified.');
@@ -1771,22 +1800,35 @@ export function readWorkflowStepCpu(groups, {
   // Exclude only those exact historical failures from successful-instance CPU
   // statistics; they remain visible in the reserve report and daily step count.
   const verifiedHistoricalIds = new Set(verifiedHistoricalErroredWorkflowInstanceIds);
+  const verifiedPreWorkflowDeferredIds = new Set(verifiedPreWorkflowDeferredInstanceIds);
+  requireCondition(verifiedPreWorkflowDeferredIds.size === verifiedPreWorkflowDeferredInstanceIds.length,
+    'The exact pre-Workflow deferral allowlist contains duplicate instance IDs.');
+  requireCondition([...verifiedPreWorkflowDeferredIds].every(id =>
+    typeof id === 'string' && expectedInstanceIds.has(id)),
+  'A verified pre-Workflow deferral does not match an expected natural Cron slot.');
+  requireCondition([...verifiedPreWorkflowDeferredIds].every(id => !verifiedHistoricalIds.has(id)),
+    'A natural Cron slot cannot be both a pre-Workflow deferral and an errored Workflow instance.');
   const historicalExpectedInstanceIds = new Set([...expectedInstanceIds]
     .filter(id => verifiedHistoricalIds.has(id)));
+  const preWorkflowDeferredExpectedInstanceIds = new Set([...expectedInstanceIds]
+    .filter(id => verifiedPreWorkflowDeferredIds.has(id)));
+  const accountedForInstanceIds = new Set([
+    ...historicalExpectedInstanceIds,
+    ...preWorkflowDeferredExpectedInstanceIds
+  ]);
   const measuredInstanceIds = new Set([...expectedInstanceIds]
-    .filter(id => !verifiedHistoricalIds.has(id)));
-  // Repair-forward exception: if every expected post-activation natural
-  // heartbeat is independently verified against the exact historical-error
-  // allowlist, there is no successful Workflow CPU sample to measure. Keep
-  // this evidence explicitly unavailable (never a CPU pass), while allowing
-  // the candidate that repairs the verified failures to reach guarded staging.
-  // Any unverified/missing instance still fails closed below.
-  const allExpectedInstancesAreVerifiedFailures =
+    .filter(id => !accountedForInstanceIds.has(id)));
+  // A natural Cron invocation may be absent from Workflow analytics only when
+  // the exact pre-Workflow deferral is independently evidenced and allowlisted.
+  // This never turns missing CPU into a pass; it records CPU as unavailable.
+  // Every other missing/failed instance remains a hard release blocker.
+  const allExpectedInstancesAreVerifiedNonStartsOrFailures =
     expectedInstanceIds.size > 0 &&
     measuredInstanceIds.size === 0 &&
-    historicalExpectedInstanceIds.size === expectedInstanceIds.size;
-  requireCondition(noNaturalSlotsSinceActivation || measuredInstanceIds.size > 0 || allExpectedInstancesAreVerifiedFailures,
-    'No successful natural Workflow instances remain and the missing samples are not fully explained by exact verified historical failures; CPU acceptance fails closed.');
+    accountedForInstanceIds.size === expectedInstanceIds.size;
+  requireCondition(noNaturalSlotsSinceActivation || measuredInstanceIds.size > 0 ||
+    allExpectedInstancesAreVerifiedNonStartsOrFailures,
+    'No successful natural Workflow instances remain and the missing samples are not fully explained by exact verified historical failures or pre-Workflow deferrals; CPU acceptance fails closed.');
   const instances = new Map();
   const failedEventTypes = new Set([
     'WORKFLOW_FAILURE', 'WORKFLOW_TERMINATED', 'ROLLBACK_START', 'ROLLBACK_FAILED',
@@ -1814,6 +1856,8 @@ export function readWorkflowStepCpu(groups, {
     // A verified historical failure is not a successful CPU sample. Ignore
     // every analytics row for that exact ID, but keep all other failures fatal.
     if (verifiedHistoricalIds.has(event.instanceId)) continue;
+    requireCondition(!verifiedPreWorkflowDeferredIds.has(event.instanceId),
+      `Cloudflare Workflow analytics unexpectedly contains pre-Workflow-deferred instance ${event.instanceId}.`);
 
     const instance = instances.get(event.instanceId) ?? {
       workflowSucceeded: false,
@@ -1988,6 +2032,7 @@ export function readWorkflowStepCpu(groups, {
     sampleCount: aggregateCpuSampleCount,
     instanceCount: measuredInstanceIds.size,
     historicalErroredInstanceCount: historicalExpectedInstanceIds.size,
+    preWorkflowDeferredInstanceCount: preWorkflowDeferredExpectedInstanceIds.size,
     workflowCpuTotalMs: aggregateCpuExact ? totalCpuMs : null,
     workflowStepCountTotal: noNaturalSlotsSinceActivation ? null : totalStepCountExact ? totalStepCount : null,
     workflowCpuAverageMsPerStep: aggregateCpuExact && totalStepCountExact && totalStepCount > 0
@@ -2000,11 +2045,15 @@ export function readWorkflowStepCpu(groups, {
     perStepCpuTargetMet,
     perStepCpuEvidenceStatus: noNaturalSlotsSinceActivation
       ? 'pending-no-natural-slots-since-active-deployment'
-      : allExpectedInstancesAreVerifiedFailures
-        ? 'unavailable-all-natural-instances-exact-verified-failures'
+      : allExpectedInstancesAreVerifiedNonStartsOrFailures
+        ? 'unavailable-all-natural-instances-exact-verified-nonstarts-or-failures'
         : perStepCpuEvidenceStatus,
     workflowCpuEvidenceUnavailableDueToVerifiedFailures:
-      !noNaturalSlotsSinceActivation && allExpectedInstancesAreVerifiedFailures
+      !noNaturalSlotsSinceActivation && allExpectedInstancesAreVerifiedNonStartsOrFailures &&
+      preWorkflowDeferredExpectedInstanceIds.size === 0,
+    workflowCpuEvidenceUnavailableDueToVerifiedDeferrals:
+      !noNaturalSlotsSinceActivation && allExpectedInstancesAreVerifiedNonStartsOrFailures &&
+      preWorkflowDeferredExpectedInstanceIds.size > 0
   };
 }
 
@@ -2051,12 +2100,16 @@ function readAccountAnalytics(response, {
   const expectedWorkflowCpuCronSlots = workflowCpuMeasurementStartMs < Date.parse(cpuUntil)
     ? expectedNaturalCronSlots(new Date(workflowCpuMeasurementStartMs).toISOString(), cpuUntil)
     : new Set();
+  const verifiedPreWorkflowDeferredInstanceIds = KNOWN_HISTORICAL_PRE_WORKFLOW_DEFERRED_HEARTBEATS
+    .filter(item => expectedWorkflowCpuCronSlots.has(Math.floor(Date.parse(item.scheduledAt) / 60_000)))
+    .map(item => item.id);
   const workflowStepCpu = allowLegacyCpuOverTarget ? null : readWorkflowStepCpu(workflowStepGroups, {
     workflowCpuStart,
     cpuUntil,
     activationTimestamp,
     expectedCronSlots: expectedWorkflowCpuCronSlots,
     verifiedHistoricalErroredWorkflowInstanceIds,
+    verifiedPreWorkflowDeferredInstanceIds,
     enforceCpuAcceptance
   });
   // Cloudflare may expose only Workflow-level analytics for this account.
@@ -2210,6 +2263,8 @@ function readAccountAnalytics(response, {
     workflowCpuAggregateSampleCount: workflowStepCpu?.sampleCount ?? 0,
     workflowCpuInstanceCount: workflowStepCpu?.instanceCount ?? 0,
     workflowStepHistoricalErroredInstanceCount: workflowStepCpu?.historicalErroredInstanceCount ?? 0,
+    workflowStepPreWorkflowDeferredInstanceCount: workflowStepCpu?.preWorkflowDeferredInstanceCount ?? 0,
+    workflowCpuEvidenceUnavailableDueToVerifiedDeferrals: workflowStepCpu?.workflowCpuEvidenceUnavailableDueToVerifiedDeferrals ?? false,
     workflowCpuAggregateTotalMs: workflowStepCpu?.workflowCpuTotalMs ?? null,
     workflowStepCountTotal: workflowStepCpu?.workflowStepCountTotal ?? null,
     workflowCpuAverageMsPerStep: workflowStepCpu?.workflowCpuAverageMsPerStep ?? null,
@@ -2463,6 +2518,7 @@ export function evaluateCloudflareFreeReserve({
     workerInvocationCpuEventTypes,
     workerInvocationCpuBaselineOnly, workflowCpuAggregateSampleCount,
     workflowCpuInstanceCount, workflowStepHistoricalErroredInstanceCount,
+    workflowStepPreWorkflowDeferredInstanceCount, workflowCpuEvidenceUnavailableDueToVerifiedDeferrals,
     workflowCpuAggregateTotalMs, workflowStepCountTotal,
     workflowCpuAverageMsPerStep, workflowCpuAggregateExact, workflowCpuSampleIntervalMax,
     workflowStepCpuSampleCount, workflowStepCpuP95Ms, workflowStepCpuMaxMs,
@@ -2533,6 +2589,8 @@ export function evaluateCloudflareFreeReserve({
     workflowCpuAggregateSampleCount,
     workflowCpuInstanceCount,
     workflowStepHistoricalErroredInstanceCount,
+    workflowStepPreWorkflowDeferredInstanceCount,
+    workflowCpuEvidenceUnavailableDueToVerifiedDeferrals,
     workflowCpuAggregateTotalMs,
     workflowStepCountTotal,
     workflowCpuAverageMsPerStep,
