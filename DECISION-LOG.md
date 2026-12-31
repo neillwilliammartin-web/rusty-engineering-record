@@ -1,3 +1,11 @@
+## 2026-12-31T20:26:21Z UTC — restore one profile check on every natural heartbeat
+
+- Re-read the exact 48-slot trace and the new source change in runPublicActionPreparationStep. The trace had three idle slots with zero profile checks; the owner requirement and original test intention are that each natural :15/:45 heartbeat checks its assigned public profile even when no action is due.
+- Decision: keep the idle-slot profile check. Every heartbeat must perform at least one profile check; additional public actions in the same heartbeat each require their own check. The expected per-slot count is max(1, public writes started in that slot), not simply the number of writes.
+- Update the 48-slot test to assert that exact per-slot rule and total. This preserves profile ownership checks for idle slots and immediately before every public action. No caching or weakening. Re-run the exact 48-slot replay and full CI; no live/production changes.
+
+---
+
 ## 2026-12-31T20:25:22Z UTC — assert profile ownership for every public action, not every heartbeat
 
 - The exact-head 48-slot replay now reaches all 55 expected public writes and completes all five scheduled original posts. Its only failure is the assertion that profile checks total 48.
