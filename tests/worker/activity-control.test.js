@@ -926,6 +926,32 @@ test('pending community reservations consume the shared cap before another comme
 });
 
 
+test('cutover seed imports joined-thread committed usage separately from shared comment/reply usage', () => {
+  const { control } = machine();
+  seed(control, [manifest('last-shared-slot'), manifest('over-shared-slot')], {
+    dailyCounts: { commentReplyCommitted: 48, joinedCommentCommitted: 1 }
+  });
+
+  const initial = control.getSharedCommentReplyBudgetSnapshot('2026-12-31T23:44:00.000Z');
+  assert.equal(initial.sharedCommitted, 48);
+  assert.equal(initial.joinedCommitted, 1);
+  assert.equal(initial.committed, 49);
+  assert.equal(control.getCommunityActionBudgetSnapshot('2026-12-31T23:44:00.000Z')
+    .buckets.ordinary_comment.committed, 1);
+  assert.equal(control.getDayStatus().joinedCommentSeeded, 1);
+
+  assert.equal(claim(control, 'last-shared-slot', 'a', 'last-shared-heartbeat',
+    '2026-12-31T23:45:00.000Z').status, 'started');
+  assert.throws(() => claim(control, 'over-shared-slot', 'a', 'over-shared-heartbeat',
+    '2026-12-31T23:45:21.000Z'), /daily-comment-reply-cap-reached/u);
+  assert.equal(control.getSharedCommentReplyBudgetSnapshot('2026-12-31T23:45:21.000Z').committed, 50);
+
+  const invalid = machine().control;
+  assert.throws(() => seed(invalid, [], {
+    dailyCounts: { commentReplyCommitted: 50, joinedCommentCommitted: 1 }
+  }), /daily-counts-out-of-range/u);
+});
+
 test('five-post cap includes the D1 post attempt count', () => {
   const { control } = machine();
   seed(control, [manifest('post-overflow', { kind: 'post' })], { dailyCounts: { postsCommitted: 5 } });
