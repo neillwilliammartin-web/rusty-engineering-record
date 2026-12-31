@@ -22,6 +22,10 @@ export class RustyActivityControl {
     return this.machine.listPreparedActions(input);
   }
 
+  listStartedActions(input) {
+    return this.machine.listStartedActions(input);
+  }
+
   claimAction(input) {
     return this.machine.claimAction(input);
   }
