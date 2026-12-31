@@ -22,6 +22,32 @@ export class RustyActivityControl {
     return this.machine.recordActionResult(input);
   }
 
+  // Narrow Durable Object RPC delegates for the AI writer adapter. These
+  // methods do not open the production seed/budget gate or expose HTTP routes.
+  seedAiAllowance(input) {
+    return this.machine.seedAiAllowance(input);
+  }
+
+  reserveUsage(bucket, estimatedNeurons, reservationId, at) {
+    return this.machine.reserveUsage(bucket, estimatedNeurons, reservationId, at);
+  }
+
+  settleUsage(reservationId, actualNeurons, options) {
+    return this.machine.settleUsage(reservationId, actualNeurons, options);
+  }
+
+  getAiQuotaLock(dayUtc) {
+    return this.machine.getAiQuotaLock(dayUtc);
+  }
+
+  saveAiQuotaLock(lock) {
+    return this.machine.saveAiQuotaLock(lock);
+  }
+
+  listRecentPublicComments(limit) {
+    return this.machine.listRecentPublicComments(limit);
+  }
+
   getDayStatus() {
     return this.machine.getDayStatus();
   }
