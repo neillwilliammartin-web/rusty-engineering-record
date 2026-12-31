@@ -1,3 +1,12 @@
+## 2026-12-31T23:34:00Z UTC — confirm existing no-resubmission regression covers completed threads
+
+- Re-read tests/unit/heartbeat-engine.test.js at exact head b17bc05fc1deaab4a84952576b2e2482f3f92f4c. Existing regression "completed uncertain joined-discussion jobs are reconciled by public readback only" sets a completed thread-participation job with an uncertain accepted outcome and a pending community reservation.
+- The test asserts one readback, zero submissions, one settlement, zero public writes, and one recorded recovery. The submit fake throws if called, so a second POST would fail the test.
+- Decision: no extra duplicate test needed in this PR; the existing exact execution-path regression already covers the no-second-submit guarantee. The new Activity-Control selector regression covers the D1/SQLite candidate eligibility and its distinct held/completed predicates.
+- No source change made. No production D1, AI inference, public Moltbook action, live Worker, resource creation, or deployment.
+
+---
+
 ## 2026-12-31T23:36:00Z UTC — refresh activity-control coverage inventory against current source
 
 - Re-read the activity-control architecture document, Durable Object wrapper and SQLite state machine at PR head 8bee8d4304e36c6b2f975479656be485ab8f82e0. The document's method inventory has fallen behind code added during this branch: current source now includes heartbeat lease acquire/complete, notification draft pacing, research-record get/save/list, public-action intent/outcome persistence, and bounded notification/job lifecycle operations.
