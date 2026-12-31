@@ -692,7 +692,13 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
         publicWrites: slot.writes.length,
         continuation: slot.continuation
       }))));
-  assert.equal(postDraft, 5);
+  assert.equal(postDraft, 5,
+    'expected five scheduled-post draft calls; all AI calls were: ' +
+      JSON.stringify(aiCalls.map(call => ({
+        at: call.at,
+        model: call.model,
+        inputPreview: JSON.stringify(call.input).slice(0, 260)
+      }))));
   assert.equal(notificationDraft, 15);
   assert.equal(aiCalls.length, 20);
   assert.equal(fetchPaths.includes('/api/v1/notifications'), true);
