@@ -1,4 +1,11 @@
-## 2026-12-31T20:06:00Z UTC — close two page-bound cursor test gaps
+## 2026-12-31T19:53:58Z UTC — correct audit entry timestamps
+
+- Cross-checked the notification cursor audit entries against the exact GitHub commit creation timestamps. Several headings had been entered with future UTC times. Corrected the headings to the commit times for the corresponding audit commits: 19:42:30, 19:45:22, 19:47:30, 19:48:13, 19:49:14, 19:49:37 and 19:50:28 UTC.
+- This is an audit-record correction only. No source code, tests, production state, public activity, or resources were changed.
+
+---
+
+## 2026-12-31T19:50:28Z UTC — close two page-bound cursor test gaps
 
 - The latest notification unit run reduced the selector failures to two. First, the pure planner exposed the inventory-conflict flag but still returned candidate posts; only the repository wrapper held them. That leaves an unsafe direct planner contract. Second, a test expected posts outside the current smaller GET page to count as current-page pending, which contradicts the page-cursor rule: those posts are revisited when the API cursor advances to the next page.
 - Decision: make the pure planner itself return an empty, held inventory on a same-cursor page-inventory conflict. Keep current-page pending accounting strictly scoped to the actual current GET page; saved wider page IDs locate the scan cursor but do not hold the smaller page open.
@@ -6,7 +13,7 @@
 
 ---
 
-## 2026-12-31T20:02:00Z UTC — align existing cursor regressions with page-bound checkpoint semantics
+## 2026-12-31T19:49:37Z UTC — align existing cursor regressions with page-bound checkpoint semantics
 
 - Re-read the exact-head CPU-profile failure log and the affected planner tests.
 - The first page-bound implementation intentionally makes a saved post cursor meaningful only with its matching inbox cursor and ordered page inventory. Three older selector tests still supplied only a bare post ID, so they exercised the legacy unbound shape and incorrectly expected it to resume. Updated those fixtures to provide the saved same-page identity and inventory. This preserves their original coverage of completed-page exclusion, home-feed rotation and forward progression through saved notifications.
@@ -16,7 +23,7 @@
 
 ---
 
-## 2026-12-31T20:02:00Z UTC — correct legacy cursor and current-page accounting regressions
+## 2026-12-31T19:49:14Z UTC — correct legacy cursor and current-page accounting regressions
 
 - The first page-bound cursor regression run exposed four existing/new selector failures. The new metadata path was resetting legacy post-only cursors even when their post ID was still present, and page-hold accounting was incorrectly using the wider saved page inventory rather than the current GET page.
 - Corrected the selector: legacy post-only cursors retain their anchor when present in the ordered inventory; new page-bound cursors reset only when their saved API page token changes. Current-page pending IDs are again calculated strictly against the current GET page, while the wider saved inventory is used only to locate the durable cursor.
@@ -25,7 +32,7 @@
 
 ---
 
-## 2026-12-31T19:58:00Z UTC — keep omitted stable-page posts pending after a smaller inbox read
+## 2026-12-31T19:48:13Z UTC — keep omitted stable-page posts pending after a smaller inbox read
 
 - Re-read the exact-head page-bound cursor implementation, Workflow coordinator, and the 10-to-5 shrink regression.
 - Found a safety gap in the new pending-page calculation: it used only the IDs in the latest GET, even though the durable scan cursor was bound to a larger stable inventory for the same inbox cursor. If the cursor had reached post eight and a later GET exposed only posts one to five, the planner avoided restarting but reported no pending work. That could allow the smaller read's next cursor to advance past posts nine and ten without scanning them.
@@ -36,7 +43,7 @@
  
 ---
 
-## 2026-12-31T19:56:00Z UTC — implement page-bound notification scan checkpoint
+## 2026-12-31T19:47:30Z UTC — implement page-bound notification scan checkpoint
 
 - Implemented the 19:52 decision on the current PR candidate. The durable post scan checkpoint now carries the post ID, API inbox cursor and ordered post IDs from that page. The D1 repository stores and reads the additional fields in the existing notification scan record; completing an inbox page still resets the paired page/scan checkpoint atomically.
 - The selector merges only prefix-compatible page inventories when the API cursor is unchanged. A narrower view can therefore recognise that its posts are already behind the saved scan position; a wider view can continue from the same position. A changed API cursor starts a fresh scan. A conflicting same-cursor inventory returns an unavailable/held result instead of guessing.
@@ -46,7 +53,7 @@
 
 ---
 
-## 2026-12-31T19:52:00Z UTC — bind the post scan cursor to its inbox page inventory
+## 2026-12-31T19:45:22Z UTC — bind the post scan cursor to its inbox page inventory
 
 - Re-read the exact-head Source CI failure, the 48-slot notification page trace, `planNotificationPostQueueWorkUnit`, the durable Workflow post selector/processor, inbox cursor commit helper, and D1 notification cursor repository.
 - Exact-head replay now persists and verifies 13 of 15 notification replies. The final two arrive after the API inbox cursor has completed a page and reset to the first page. The Workflow reduces each inbox GET limit to fit its remaining durable steps; the replay therefore alternates between five-item and ten-item views of the same API page.
@@ -56,7 +63,7 @@
 
 ---
 
-## 2026-12-31T19:44:00Z — keep current-page notification posts in the forward scan lane
+## 2026-12-31T19:42:30Z — keep current-page notification posts in the forward scan lane
 
 - The exact-head 48-slot replay showed only three of fifteen notification events became durable records. The inbox page repeatedly restarted at offset zero while its current-page post queue reported more work.
 - Root cause: `planNotificationPostQueueWorkUnit` added every saved notification post ID to `retryPostIds` and `retryPrioritySet`. When one of those IDs also belonged to the current inbox page, the retry lane inserted it before the remaining forward-scan posts. The selector therefore kept choosing the first page post after the durable scan cursor had already reached it, preventing later page posts from being processed.
