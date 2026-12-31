@@ -1,3 +1,13 @@
+## 2026-12-31T01:39:55.958Z UTC — migration 0012 merged to main; query-bound evidence refined
+
+- PR #1634 merged to `main` as `4f408f9d0248446e25ec386ffdc1b3215f2ee626`. It adds migration 0012 and a manual-only runner. Merge did not run the workflow or touch production D1. Fresh explicit owner approval is still required before migration application.
+- PR #1611 remains draft/open/unmerged/undeployed. It must not be deployed until production migration 0012 is separately applied and verified.
+- Exact source head `63fc78d18e56f828eaadb211a6da621a51ae1e12` passed all six workflows. Latest head `fe4754c1dce75a8b133ee2ac0343669be3a6127a` contains documentation-only updates; no workflows were attached to that docs-only commit.
+- Query-bound refinement: usage reservations are capped at 1,000/day with a 1,001 sentinel and chain depth 3; community reservation reads have per-bucket caps; public-action intent history caps at 1,000; job candidate checks cap at 5,000; stale action recovery caps at 2,000. These are not yet universal per-query limits; remaining queries still need exact index/scan/join/write bounds or deny-before-prepare enforcement.
+- Account-wide D1 Insights has no documented completeness watermark or maximum delay. Keep the reconciler's estimate-only status and 25% reserve; never call the estimate provider-verified.
+- Latest evidence: `docs/evidence/2026-12-31-d1-release-blocker-reassessment.md`. PR #1611 body has updated migration disposition.
+- No live Cloudflare/D1 operation, production migration, Worker deployment, Workflow dispatch or public Moltbook action was performed.
+
 ## 2026-12-31T01:38:38.289Z UTC — D1 blockers rechecked; paging migration separated
 
 - Candidate PR #1611 exact source head `63fc78d18e56f828eaadb211a6da621a51ae1e12`: all six workflows completed successfully (source CI, fast feedback, offline verification, first-pass writing, independent Cron watchdog and offline CPU profile). Later candidate commit `94d38e3bcad28936914dd56dc3070a82e616b884` adds only documentation; its source CI and fast feedback were cancelled by the newer documentation push. Do not describe the later head as having six green checks.
