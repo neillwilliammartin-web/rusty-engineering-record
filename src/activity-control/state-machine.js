@@ -1009,6 +1009,15 @@ export class RustyActivityControlStateMachine {
       const existing = this.getCommunityActionReservation(idempotencyKey);
       if (!existing) throw new Error('community action reservation not found');
       if (existing.status === 'released') return existing;
+      if (existing.actionType === 'thread-participation') {
+        if (!existing.jobId) throw new Error('community-reservation-owner-unavailable');
+        const linkedAction = one(this.sql,
+          "SELECT status FROM rusty_activity_actions WHERE action_id=? AND day_utc=? AND kind='thread'",
+          existing.jobId, existing.dayUtc);
+        if (linkedAction && ['started', 'verified', 'quarantined'].includes(linkedAction.status)) {
+          throw new Error('claimed-community-reservation-cannot-be-released');
+        }
+      }
       if (!['pending', 'uncertain'].includes(existing.status)) throw new Error('community action reservation is not open');
       this.sql.exec(
         "UPDATE rusty_activity_community_reservations SET status='released',updated_at=? WHERE idempotency_key=? AND status IN ('pending','uncertain')",
