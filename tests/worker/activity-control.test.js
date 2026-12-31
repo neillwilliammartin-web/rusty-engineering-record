@@ -1735,6 +1735,40 @@ test('isolated DO action intent and outcome writers are replay-safe and reconcil
   }]);
 });
 
+
+test('SQLite notification draft pacing is monotonic and old rollback cannot delete a newer reservation', () => {
+  const { control } = machine();
+  seed(control, []);
+  const first = control.setNotificationDraftPacing({
+    lastDraftAt: '2026-12-31T14:00:00.000Z',
+    nextDraftAt: '2026-12-31T14:00:21.000Z'
+  });
+  assert.equal(first.reserved, true);
+  assert.equal(control.getNotificationDraftPacing().lastDraftAt, first.lastDraftAt);
+
+  const duplicate = control.setNotificationDraftPacing({
+    lastDraftAt: '2026-12-31T14:00:00.000Z',
+    nextDraftAt: '2026-12-31T14:00:21.000Z'
+  });
+  assert.equal(duplicate.reserved, false);
+  assert.equal(duplicate.lastDraftAt, first.lastDraftAt);
+
+  const newer = control.setNotificationDraftPacing({
+    lastDraftAt: '2026-12-31T14:00:30.000Z',
+    nextDraftAt: '2026-12-31T14:00:51.000Z'
+  });
+  assert.equal(newer.reserved, true);
+  assert.equal(control.releaseNotificationDraftPacing(first.lastDraftAt), false,
+    'an older failed attempt must not remove a newer pacing reservation');
+  assert.equal(control.getNotificationDraftPacing().lastDraftAt, newer.lastDraftAt);
+  assert.equal(control.releaseNotificationDraftPacing(newer.lastDraftAt), true);
+  assert.equal(control.getNotificationDraftPacing(), null);
+  assert.throws(() => control.setNotificationDraftPacing({
+    lastDraftAt: '2026-12-31T14:01:00.000Z',
+    nextDraftAt: '2026-12-31T14:01:00.000Z'
+  }), /notification-next-draft-must-follow-last-draft/u);
+});
+
 test('daily GET-only recovery resolves the exact UTC Durable Object and never submits a POST', async () => {
   const { control } = machine();
   const action = {
