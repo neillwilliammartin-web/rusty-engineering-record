@@ -190,9 +190,9 @@ test('D1 governor admits the complete worst-case initialization, work, finalizat
   };
   const steps = [
     { stepClass: 'initialization', rowsRead: 200, rowsWritten: 5 },
-    { stepClass: 'work-unit', rowsRead: 150_200, rowsWritten: 2_005 },
-    { stepClass: 'finalization', rowsRead: 165_200, rowsWritten: 2_255 },
-    { stepClass: 'settlement', rowsRead: 175_100, rowsWritten: 4_258 }
+    { stepClass: 'work-unit', rowsRead: 150_200, rowsWritten: 7_005 },
+    { stepClass: 'finalization', rowsRead: 165_200, rowsWritten: 7_805 },
+    { stepClass: 'settlement', rowsRead: 175_100, rowsWritten: 18_428 }
   ];
   for (const step of steps) {
     const checked = evaluateD1StepBudget({
@@ -538,7 +538,7 @@ test('D1 governor allows a bounded initialization step while preserving the acco
       estimatedRowsRead: 1_750_000,
       estimatedRowsWritten: 10_000,
       reservedRowsRead: 200_000,
-      reservedRowsWritten: 4_263
+      reservedRowsWritten: 18_433
     },
     preflightUsage: {
       status: 'complete',
@@ -566,7 +566,7 @@ test('D1 governor blocks a work unit before it can cross the protected account c
       estimatedRowsRead: 4_300_000,
       estimatedRowsWritten: 80_000,
       reservedRowsRead: 80_000,
-      reservedRowsWritten: 4_263
+      reservedRowsWritten: 18_433
     },
     preflightUsage: {
       status: 'complete',
@@ -593,7 +593,7 @@ test('D1 governor fails closed for unknown step classes or incomplete usage meta
       estimatedRowsRead: 1000,
       estimatedRowsWritten: 100,
       reservedRowsRead: 80_000,
-      reservedRowsWritten: 4_263
+      reservedRowsWritten: 18_433
     },
     preflightUsage: {
       status: 'complete',
@@ -634,7 +634,7 @@ test('D1 governor enforces a total per-heartbeat execution ceiling across repeat
       estimatedRowsRead: 100_000,
       estimatedRowsWritten: 100,
       reservedRowsRead: 200_000,
-      reservedRowsWritten: 4_263
+      reservedRowsWritten: 18_433
     },
     preflightUsage: {
       status: 'complete',
@@ -710,7 +710,7 @@ test('D1 step guard uses the latest account-wide total and preserves the daily w
       estimatedRowsRead: 1_000_000,
       estimatedRowsWritten: 10_000,
       reservedRowsRead: 80_000,
-      reservedRowsWritten: 4_263
+      reservedRowsWritten: 18_433
     },
     preflightUsage: {
       status: 'complete',
