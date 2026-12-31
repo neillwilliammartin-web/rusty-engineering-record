@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
-import { createD1HeartbeatRepository, createD1HeartbeatReservationQueryCatalogue, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_KINDS, RECOVERABLE_HELD_JOB_REASONS, READBACK_RECOVERY_HELD_JOB_REASONS } from '../../src/persistence/d1-heartbeat-repository.js';
+import { createD1HeartbeatRepository, createD1HeartbeatReservationQueryCatalogue, saveD1HeartbeatStatusReport, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_KINDS, RECOVERABLE_HELD_JOB_REASONS, READBACK_RECOVERY_HELD_JOB_REASONS } from '../../src/persistence/d1-heartbeat-repository.js';
 import { createD1UsageMeter, createMeteredD1Database } from '../../src/persistence/d1-usage-meter.js';
 
 // Repository integration fixtures run long offline histories; dedicated meter
@@ -17,6 +17,50 @@ import { createJob } from '../../src/domain/jobs.js';
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
 import { createPublicActionSubmissionReceipt } from '../../src/domain/public-action-submission.js';
 import { commitNotificationPostCommentPageWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
+
+test('narrow status-only report writer performs one admitted upsert and requires RETURNING confirmation', async () => {
+  const heartbeatId = 'rusty-online-20261231091500000';
+  const report = {
+    heartbeatId,
+    startedAt: '2026-12-31T09:15:00.000Z',
+    updatedAt: '2026-12-31T09:16:00.000Z',
+    status: 'completed-with-holds',
+    heartbeatStatus: 'completed-with-holds',
+    reportType: 'status-only'
+  };
+  const calls = [];
+  const db = {
+    prepareAdmitted(id, ...values) {
+      calls.push({ id, values });
+      return {
+        async all() {
+          return {
+            results: [{ payload_json: values[4] }],
+            meta: { rows_read: 1, rows_written: 5, changes: 1 }
+          };
+        }
+      };
+    }
+  };
+
+  const saved = await saveD1HeartbeatStatusReport(db, report);
+  assert.deepEqual(saved, { status: 'saved', heartbeatId });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].id, 'heartbeat-report-upsert-returning');
+  assert.equal(calls[0].values[0], heartbeatId);
+  assert.equal(calls[0].values[1], heartbeatId);
+  assert.equal(calls[0].values[4], JSON.stringify(report));
+
+  const unconfirmedDb = {
+    prepareAdmitted() {
+      return { async all() { return { results: [], meta: { rows_read: 1, rows_written: 5 } }; } };
+    }
+  };
+  await assert.rejects(
+    saveD1HeartbeatStatusReport(unconfirmedDb, report),
+    /heartbeat-status-report-not-confirmed/u
+  );
+});
 
 function sqliteD1() {
   const database = new DatabaseSync(':memory:');
