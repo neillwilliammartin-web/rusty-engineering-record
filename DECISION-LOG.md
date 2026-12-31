@@ -1,3 +1,13 @@
+## 2026-12-31T21:17:10.422Z UTC — offline AI reservation ledger and tests
+
+- Added SQLite AI allowance and reservation tables plus the local state-machine methods required by the writer contract: verified allowance seed, durable reservation, settlement, quota-lock read/write, and bounded verified-comment history.
+- Reservations enforce the configured per-bucket ceilings, a 6,748-Neuron working envelope (never above the 10,000 provider daily limit), and an independent 189-invocation ceiling. Duplicate reservation/settlement requests are idempotent; conflicting replays fail closed; measured bucket/total overage locks further inference for the UTC day.
+- Persisted public comment text only as part of successful rendered-profile proof, with history limited to green-badge verified comments.
+- Added six focused AI-accounting regression tests. Offline verification regression workflow passed; CPU profile passed. Full source CI is running on the latest candidate; a prior run was cancelled during superseding branch updates, so no full-suite pass is claimed yet.
+- This remains an offline state-machine prototype. The Durable Object wrapper does not expose these methods, the production budget-grant verifier still rejects every grant, and no Workflow/AI integration, production resource, live AI request, public activity or deployment was changed.
+
+---
+
 ## 2026-12-31T21:16:36.780Z UTC — offline AI reservation state machine added; validation pending
 
 - Added local SQLite tables for AI daily allowance and durable reservations, plus state-machine methods for allowance seeding, pre-inference reservation, settlement, daily quota locks and bounded public-comment history.
