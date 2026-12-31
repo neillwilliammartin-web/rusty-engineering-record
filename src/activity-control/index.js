@@ -26,6 +26,58 @@ export class RustyActivityControl {
     return this.machine.listStartedActions(input);
   }
 
+  getNotificationPageCursor() {
+    return this.machine.getNotificationPageCursor();
+  }
+
+  setNotificationPageCursor(cursor, options) {
+    return this.machine.setNotificationPageCursor(cursor, options);
+  }
+
+  getNotificationScanCursor() {
+    return this.machine.getNotificationScanCursor();
+  }
+
+  setNotificationScanCursor(postId, options) {
+    return this.machine.setNotificationScanCursor(postId, options);
+  }
+
+  setNotificationContinuationCheckpoint(input) {
+    return this.machine.setNotificationContinuationCheckpoint(input);
+  }
+
+  getNotificationCommentPageState(postId) {
+    return this.machine.getNotificationCommentPageState(postId);
+  }
+
+  getNotificationCommentPageStates(postIds) {
+    return this.machine.getNotificationCommentPageStates(postIds);
+  }
+
+  listPendingNotificationCommentPageStates(limit) {
+    return this.machine.listPendingNotificationCommentPageStates(limit);
+  }
+
+  setNotificationCommentPageState(postId, state) {
+    return this.machine.setNotificationCommentPageState(postId, state);
+  }
+
+  saveNotification(notification) {
+    return this.machine.saveNotification(notification);
+  }
+
+  getNotification(notificationId) {
+    return this.machine.getNotification(notificationId);
+  }
+
+  getNotificationsByIds(ids) {
+    return this.machine.getNotificationsByIds(ids);
+  }
+
+  listPendingNotifications(limit) {
+    return this.machine.listPendingNotifications(limit);
+  }
+
   claimAction(input) {
     return this.machine.claimAction(input);
   }
