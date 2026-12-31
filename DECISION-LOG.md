@@ -2582,3 +2582,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Found the offline budget-grant fixture expired before late-day cap tests, and one daily-cap test retried the same action ID rather than claiming a second prepared action. These are test/implementation defects, not reasons to loosen any public-action guard.
 - The community/thread lane is not yet safely ported: a thread manifest currently has no bound committed community-reservation ID. **Decision:** reject thread manifests from this prototype until that reservation is represented and atomically claimed; ordinary comments, notification replies and original posts remain the only supported action kinds. Keep thread reservations in D1 and include their committed usage in the shared seed count.
 - Fix the SQL quoting, compare only immutable seed fields on replay, correct test grant lifetime and cap fixtures, and keep the production budget verifier closed. No live Worker binding, Cloudflare namespace/resource, D1/KV data, deployment, public action, Cron, secret, model or budget changed.
+
+## 2026-12-31T14:31:52.640Z UTC — exact-head Source/fast-feedback syntax failure (pre-fix)
+
+- Exact-head Source CI and fast feedback exposed a JavaScript syntax error in `recordActionResult`: the SQL string at state-machine line 389 contains a double-escaped quote around `started`, so the module cannot load. Fast feedback recorded 2,885 passing tests and one failing test-file load; this is a syntax failure, not a failed policy assertion.
+- The Source CI attempt was cancelled after its local Wrangler D1 restart proof; it did not complete. The isolated CPU profile and first-pass writing regression completed successfully. The Source CI job was requested for rerun, but the immediate fast-feedback log independently identifies the same syntax defect.
+- Fix only the SQL literal quoting, then rerun the exact-head full Source CI, fast feedback, offline CPU profile and writing regression. Do not relax any state-machine checks.
+- No production deployment, Cloudflare resource, D1/KV data, public action, Cron, secret, model or budget changed.
