@@ -1,3 +1,12 @@
+## 2026-12-31T21:01:00Z UTC — hold candidate after exact-head source-proof failures
+
+- Exact-head Source CI on `72db86dcf0d82cf5faf26661f7708bef11d5f03f` completed with 2,935 passed and 3 failed. Fast PR feedback also failed its focused selection stage. Offline CPU profile and offline verification regression checks passed; first-pass writing regression passed.
+- All three failures stop at `public-action-workflow-coordinator.js` because a prepared ordinary comment did not preserve the exact job, source-post proof and reservation. Two are coordinator unit fixtures; the third is the 48-slot full-workload replay. The full replay therefore has not proven 50 comments/replies and five posts across 48 natural slots.
+- Decision: keep the source-proof requirement strict. Inspect the heartbeat preparation producer and durable hand-off to determine why the replay's prepared ordinary comment lacks its proof; update fixtures only where they are demonstrably incomplete. Do not weaken validation or infer that the 48-slot workload passed.
+- No production deployment, live Moltbook action, D1/KV/DO change, Worker binding, budget change or secret access occurred.
+
+---
+
 ## 2026-12-31T20:58:00Z UTC — update the mocked continuation result with exact source proof
 
 - The coordinator regression at the same-wake continuation test uses a mocked heartbeatRunner to prepare an ordinary comment. The strict preparation gate correctly rejected it because the fixture omitted sourcePostReadback.
