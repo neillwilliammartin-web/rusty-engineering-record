@@ -672,6 +672,30 @@ export class RustyActivityControlStateMachine {
     });
   }
 
+  _getThreadTransportEvidence(action) {
+    const actionId = requiredString(action?.action_id, 'thread-outcome-action-id', 200);
+    const intentRecord = this._getNotificationState('action_intent', actionId);
+    const intent = intentRecord?.intent;
+    if (!intentRecord || intentRecord.jobId !== actionId ||
+        intent?.id !== actionId || intent.kind !== 'thread-participation') {
+      throw new Error('thread-action-outcome-intent-missing-or-mismatched');
+    }
+    const idempotencyKey = requiredString(intent.idempotencyKey, 'thread-outcome-idempotency-key', 256);
+    const history = this.getPublicOutcomeHistory(actionId);
+    const allowedTransport = ['not-sent', 'rejected', 'accepted', 'timeout', 'unknown-before-recovery', 'disabled'];
+    const original = history[0];
+    const transportOutcome = original?.transportOutcome;
+    if (!history.length || original?.communityReservationReleased === true ||
+        !allowedTransport.includes(transportOutcome) ||
+        history.some(entry => !entry || entry.actionId !== actionId ||
+          entry.idempotencyKey !== idempotencyKey ||
+          (entry.kind !== undefined && entry.kind !== 'thread-participation') ||
+          entry.transportOutcome !== transportOutcome)) {
+      throw new Error('thread-action-outcome-history-identity-or-transport-mismatch');
+    }
+    return { intent, history, transportOutcome };
+  }
+
   recordActionResult({ actionId, claimToken, proof = null, now = new Date().toISOString() }) {
     actionId = requiredString(actionId, 'action-id', 128);
     claimToken = requiredString(claimToken, 'claim-token', 128);
@@ -683,16 +707,17 @@ export class RustyActivityControlStateMachine {
       if (!action || action.claim_token !== claimToken) throw new Error('action-claim-mismatch');
       if (action.status === 'verified') return { status: 'verified', actionId, idempotent: true };
       if (action.status === 'quarantined' && action.slot_released === 1) {
-        const intent = this.getPublicActionIntent(actionId);
-        const releaseMarker = this.getPublicOutcome(actionId);
-        if (action.kind !== 'thread' || !intent ||
+        const saved = this._getThreadTransportEvidence(action);
+        const releaseMarker = saved.history[saved.history.length - 1];
+        if (saved.history.length < 2 ||
             releaseMarker?.actionId !== actionId ||
-            releaseMarker?.idempotencyKey !== intent.idempotencyKey ||
+            releaseMarker?.idempotencyKey !== saved.intent.idempotencyKey ||
             releaseMarker?.kind !== 'thread-participation' ||
             releaseMarker?.communityReservationReleased !== true ||
+            releaseMarker?.transportOutcome !== saved.transportOutcome ||
             releaseMarker?.resolution?.state !== 'not-visible' ||
             releaseMarker?.resolution?.retryable !== false ||
-            !['not-sent', 'rejected'].includes(releaseMarker?.transportOutcome)) {
+            !['not-sent', 'rejected'].includes(saved.transportOutcome)) {
           throw new Error('community-reservation-release-marker-missing-or-mismatched');
         }
         return { status: 'quarantined', actionId, idempotent: true, slotReleased: true };
@@ -709,6 +734,7 @@ export class RustyActivityControlStateMachine {
       const threadReservation = action.kind === 'thread'
         ? this._getThreadReservationForAction(action, expectedReservationStatus)
         : null;
+      const threadTransport = threadReservation ? this._getThreadTransportEvidence(action) : null;
       const accountingAt = threadReservation ? `${action.day_utc}T23:59:59.999Z` : null;
       const threadBudgetBefore = threadReservation
         ? this.getSharedCommentReplyBudgetSnapshot(accountingAt)
@@ -736,25 +762,19 @@ export class RustyActivityControlStateMachine {
         proof?.readbackStatusCode === 200 &&
         readbackTimeValid &&
         safeOutcomeRef !== null;
+      const proofTransportOutcome = ['not-sent', 'rejected', 'accepted', 'timeout', 'unknown-before-recovery', 'disabled']
+        .includes(proof?.transportOutcome) ? proof.transportOutcome : null;
+      const transportOutcome = threadTransport?.transportOutcome ?? proofTransportOutcome;
+      const transportMatchesSaved = threadTransport === null ||
+        proofTransportOutcome === threadTransport.transportOutcome;
+      const originalTransportOutcome = threadTransport?.transportOutcome ?? transportOutcome;
       const confirmed = action.status === 'started' &&
+        transportMatchesSaved &&
         proof?.visible === true &&
         proof?.verifiedBadge === true &&
         exactIdentity;
-      const transportOutcome = ['not-sent', 'rejected', 'accepted', 'timeout', 'unknown-before-recovery', 'disabled']
-        .includes(proof?.transportOutcome) ? proof.transportOutcome : null;
-      const threadIntent = threadReservation ? this.getPublicActionIntent(actionId) : null;
-      const outcomeHistory = threadReservation ? this.getPublicOutcomeHistory(actionId) : [];
-      const matchingTransportOutcomes = outcomeHistory.filter(entry =>
-        entry?.actionId === actionId &&
-        entry?.idempotencyKey === threadIntent?.idempotencyKey &&
-        entry?.kind === 'thread-participation' &&
-        typeof entry?.transportOutcome === 'string');
-      const originalTransportOutcome = matchingTransportOutcomes[0]?.transportOutcome ?? null;
-      const transportHistoryConsistent = matchingTransportOutcomes.length > 0 &&
-        matchingTransportOutcomes.every(entry => entry.transportOutcome === originalTransportOutcome);
       const notVisibleConfirmed = threadReservation !== null &&
-        transportHistoryConsistent &&
-        originalTransportOutcome === transportOutcome &&
+        transportMatchesSaved &&
         proof?.visible === false &&
         proof?.authoritative === true &&
         ['not-sent', 'rejected'].includes(originalTransportOutcome) &&
@@ -762,8 +782,8 @@ export class RustyActivityControlStateMachine {
       // A later GET-only reconciliation may release a quarantined reservation,
       // but it must preserve the first durable transport result. It cannot
       // rewrite accepted/timeout/unknown into a pre-POST rejection.
-      const originalTransportAllowsRelease = transportHistoryConsistent &&
-        originalTransportOutcome === transportOutcome &&
+      const originalTransportAllowsRelease = threadTransport !== null &&
+        transportMatchesSaved &&
         ['not-sent', 'rejected'].includes(originalTransportOutcome) &&
         (action.status === 'started' ||
           (previousProof?.visible !== true &&
@@ -779,6 +799,7 @@ export class RustyActivityControlStateMachine {
         visible: proof?.visible === true,
         authoritative: proof?.authoritative === true,
         transportOutcome: threadReservation ? originalTransportOutcome : transportOutcome,
+        transportMatchesSaved,
         verifiedBadge: proof?.verifiedBadge === true,
         profile: ['a', 'b'].includes(proof?.profile) ? proof.profile : null,
         kind: ACTION_KINDS.has(proof?.kind) ? proof.kind : null,
@@ -796,7 +817,7 @@ export class RustyActivityControlStateMachine {
       if (slotReleased) {
         this._appendPublicOutcomeInTransaction(actionId, {
           actionId,
-          idempotencyKey: threadIntent.idempotencyKey,
+          idempotencyKey: threadTransport.intent.idempotencyKey,
           kind: 'thread-participation',
           transportOutcome: originalTransportOutcome,
           resolution: { state: 'not-visible', retryable: false },
