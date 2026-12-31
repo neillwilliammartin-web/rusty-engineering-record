@@ -14,8 +14,8 @@ test('D1 query cost policy explicitly covers all reservation insert variants and
         const id = 'heartbeat-usage-reservation-insert-' + chainDepth + '-' + legacy + '-' + shared;
         assert.deepEqual(getD1QueryCostBound(id), {
           rowsRead: 5000,
-          rowsWritten: 1,
-          basis: 'bounded-daily-ledger-and-json-chain'
+          rowsWritten: 5,
+          basis: 'bounded-daily-ledger-row-plus-primary-and-three-secondary-indexes'
         });
       }
     }
