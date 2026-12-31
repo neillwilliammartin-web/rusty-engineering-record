@@ -979,6 +979,47 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
 
 ]);
 
+function safeWorkflowDiagnosticText(value, maxLength = 320) {
+  if (typeof value !== 'string') return null;
+  return value
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/giu, 'Bearer [REDACTED]')
+    .replace(/\b((?:api[_-]?key|token|secret|password))\s*[:=]\s*["']?[^,\s"' }]+/giu, '$1=[REDACTED]')
+    .slice(0, maxLength);
+}
+
+export function summarizeErroredWorkflowInstance(instance, listEntry = null) {
+  const failedSteps = Array.isArray(instance?.steps)
+    ? instance.steps.filter(step => step?.success === false).slice(0, 5).map(step => ({
+      name: safeWorkflowDiagnosticText(step?.name, 180),
+      errors: Array.isArray(step?.attempts)
+        ? step.attempts.filter(attempt => attempt?.success === false).slice(0, 3).map(attempt => ({
+          name: safeWorkflowDiagnosticText(attempt?.error?.name, 100),
+          message: safeWorkflowDiagnosticText(attempt?.error?.message, 320)
+        }))
+        : []
+    }))
+    : [];
+  return {
+    id: safeWorkflowDiagnosticText(instance?.params?.heartbeatId, 100) ??
+      safeWorkflowDiagnosticText(listEntry?.id, 100),
+    listStatus: safeWorkflowDiagnosticText(listEntry?.status, 40),
+    createdOn: safeWorkflowDiagnosticText(listEntry?.created_on, 50),
+    detailStatus: safeWorkflowDiagnosticText(instance?.status, 40),
+    versionId: safeWorkflowDiagnosticText(instance?.versionId, 80),
+    scheduledAt: safeWorkflowDiagnosticText(instance?.params?.scheduledAt, 50),
+    workProfile: safeWorkflowDiagnosticText(instance?.params?.workProfile, 20),
+    triggerSource: safeWorkflowDiagnosticText(instance?.trigger?.source, 40),
+    startedAt: safeWorkflowDiagnosticText(instance?.start, 50),
+    endedAt: safeWorkflowDiagnosticText(instance?.end, 50),
+    error: {
+      name: safeWorkflowDiagnosticText(instance?.error?.name, 100),
+      message: safeWorkflowDiagnosticText(instance?.error?.message, 320)
+    },
+    stepCount: Number.isSafeInteger(instance?.step_count) ? instance.step_count : null,
+    failedSteps
+  };
+}
+
 export function verifyHistoricalWorkflowInstance(instance, expected, until) {
   const endedAt = Date.parse(instance?.end ?? '');
   const untilAt = Date.parse(until ?? '');
@@ -2512,26 +2553,60 @@ export async function runCloudflareFreeReserveCheck({
     const knownHistoricalErrors = new Map(
       KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.map(item => [item.id, item])
     );
-    const actualErroredIds = erroredInstances.map(instance => instance?.id);
-    requireCondition(
-      actualErroredIds.every((id, index) =>
-        typeof id === 'string' &&
-        erroredInstances[index]?.status === 'errored' &&
-        knownHistoricalErrors.has(id)
-      ) &&
-      new Set(actualErroredIds).size === actualErroredIds.length,
-      'Cloudflare reports an unexplained errored Workflow instance; release reserve check fails closed.'
-    );
-    for (const id of actualErroredIds) {
-      const expected = knownHistoricalErrors.get(id);
-      const detail = await requestCloudflareJson(fetchImpl,
-        CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
-          '/workflows/' + encodeURIComponent(EXPECTED_WORKFLOW_NAME) + '/instances/' +
-          encodeURIComponent(id),
-        { method: 'GET', headers },
-        'known historical errored Rusty Workflow instance');
-      verifyHistoricalWorkflowInstance(detail?.result, expected, until);
+    const seenErroredIds = new Set();
+    const unverifiedErroredDiagnostics = [];
+    for (let index = 0; index < erroredInstances.length; index += 1) {
+      const listEntry = erroredInstances[index];
+      const id = listEntry?.id;
+      const duplicateId = typeof id === 'string' && seenErroredIds.has(id);
+      if (typeof id === 'string') seenErroredIds.add(id);
+      const expected = typeof id === 'string' ? knownHistoricalErrors.get(id) : null;
+      let detail = null;
+      let detailFetchError = null;
+      if (typeof id === 'string' && /^rusty-online-[0-9]{17}$/u.test(id)) {
+        try {
+          detail = await requestCloudflareJson(fetchImpl,
+            CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
+              '/workflows/' + encodeURIComponent(EXPECTED_WORKFLOW_NAME) + '/instances/' +
+              encodeURIComponent(id),
+            { method: 'GET', headers },
+            expected ? 'known historical errored Rusty Workflow instance' : 'unrecognised errored Rusty Workflow instance');
+        } catch (error) {
+          detailFetchError = safeWorkflowDiagnosticText(error instanceof Error ? error.message : String(error), 320);
+        }
+      }
+      const summary = summarizeErroredWorkflowInstance(detail?.result, listEntry);
+      let verificationError = null;
+      if (expected && listEntry?.status === 'errored' && !duplicateId && detail?.result) {
+        try {
+          verifyHistoricalWorkflowInstance(detail.result, expected, until);
+        } catch (error) {
+          verificationError = safeWorkflowDiagnosticText(error instanceof Error ? error.message : String(error), 320);
+        }
+      }
+      if (!expected || listEntry?.status !== 'errored' || duplicateId || !detail?.result || verificationError) {
+        unverifiedErroredDiagnostics.push({
+          ...summary,
+          allowlistMatch: Boolean(expected),
+          duplicateId,
+          detailFetchError,
+          verificationError
+        });
+        continue;
+      }
       verifiedHistoricalErroredWorkflowInstanceIds.push(id);
+    }
+    if (unverifiedErroredDiagnostics.length > 0) {
+      console.error('[rusty-release] Unverified errored Workflow instance diagnostics: ' +
+        JSON.stringify(unverifiedErroredDiagnostics));
+      const diagnosticIds = unverifiedErroredDiagnostics
+        .map(item => item.id || '[invalid-id]')
+        .join(', ');
+      throw new Error(
+        'Cloudflare reports ' + unverifiedErroredDiagnostics.length +
+        ' unexplained errored Workflow instance(s) [' + diagnosticIds +
+        ']; release reserve check fails closed.'
+      );
     }
   }
   const evaluateSnapshot = (snapshotWorkflowResponse, snapshotInstancesResponse, workflowActiveCountReconciliation = null) => {
