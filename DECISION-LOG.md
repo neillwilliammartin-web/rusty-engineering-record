@@ -1,3 +1,12 @@
+## 2026-12-31T23:18:00Z UTC — correct malformed-outcome regression fixture
+
+- Re-read the exact-head completed-thread selector test and the SQLite `recordPublicOutcome` writer.
+- The writer correctly rejects an outcome whose embedded actionId differs from the action-intent record ID. The new negative test currently tries to create that impossible state through the validated writer, so the test would throw during setup rather than exercise selector rejection.
+- Decision: preserve the negative case but seed that deliberately corrupt persisted outcome directly through the offline SQLite fixture, bypassing the writer only for this corruption test. Keep normal writer use for all valid and other negative cases. No production validation is weakened.
+- Test-only correction. No D1, AI inference, public Moltbook action, live Worker, production resource, or deployment.
+
+---
+
 ## 2026-12-31T23:15:00Z UTC — retain one exact-evidence recovery regression
 
 - Removed the superseded weaker completed-thread fixture after the stronger exact-evidence test was already present. Re-read the updated test file: one completed-thread recovery test remains, and it requires matching job/intent ID, idempotency key and kind, a matching active submission record, and a matching uncertain outcome for each of the three accepted transport states.
