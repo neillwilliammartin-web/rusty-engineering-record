@@ -174,6 +174,41 @@ A. Add the isolated host Worker and pure SQLite state-machine tests with no prod
 The source trace confirms this is a multi-port runtime refactor, not a small binding patch. The current PR's four green checks do not exercise any of these new paths.
 
 
+## Exact Workers AI accounting adapter contract
+
+The existing `createAccountedAiWritingService` and `createAccountedAiRunner` need more than generic reserve/settle calls. The writer's exact repository surface is:
+
+- `reserveUsage(bucket, estimatedNeurons, reservationId, at)`
+- `settleUsage(reservationId, actualNeurons, { usageSource })`
+- `getAiQuotaLock(dayUtc)`
+- `saveAiQuotaLock({ dayUtc, lockedAt, resetAt, reason, model })`
+- `listRecentPublicComments(limit)` (bounded writing-history input needed to preserve current variation behaviour)
+
+The public-lane adapter must implement this interface without accepting or capturing a D1 repository. Missing or unavailable Durable Object methods must fail closed before any AI request; no silent D1 fallback.
+
+### Reservation and settlement rules
+
+1. Map every existing Neuron bucket and purpose to a pre-approved daily allowance. Preserve the existing model-specific conservative estimate; the adapter must not lower it.
+2. `reserveUsage` is an atomic DO operation. Reject unknown buckets, invalid/fractional/negative estimates, exhausted bucket or daily totals, stale seeds, expired grants, and duplicate IDs with conflicting content. An identical duplicate is idempotent.
+3. Persist reservation ID, bucket, estimate, purpose/job reference and creation time before Workers AI is called. Return the existing writer-compatible pending reservation shape only after durable confirmation.
+4. `settleUsage` is idempotent. Record measured usage when valid; otherwise charge the pre-call estimate. Timeout, lost response or ambiguous provider outcome consumes the estimate and cannot release capacity. Actual usage above estimate consumes additional allowance or locks further AI work; never round it down.
+5. Provider daily-quota responses write a monotonic account-day lock in the same authority. It clears only at UTC rollover after a new verified seed. Failure to persist the lock after a provider response fails closed.
+6. `listRecentPublicComments` reads only a bounded set of verified, rendered comment receipts from the DO ledger and returns only the writer's minimal expected fields. Held, quarantined and unverified drafts never enter history.
+7. Normal and stale-D1 AI calls use the same adapter and ledger. No separate stale allowance or unreserved provider call.
+
+### Required adapter tests
+
+- Existing writer and verification runner work with the adapter and no D1 repository.
+- Parallel reservations cannot exceed per-bucket or 10,000-Neuron daily allowance; the independent 189-call ceiling remains enforced.
+- Ambiguous outcomes consume estimates; duplicate settlement does not double-charge; measured overage is not discarded.
+- Quota locks survive replay and clear only with verified UTC-day rollover.
+- History is bounded and includes verified public comments only.
+- Missing RPC, malformed response, expired seed or stale grant prevents `ai.run`.
+
+Implement and test the SQLite reservation transitions before connecting the adapter to any Workflow. Do not pass the existing D1 repository into the public lane.
+
+---
+
 ## Account-wide SQLite usage: source found, freshness still unproven
 
 A read-only GraphQL schema and settings inspection on 2026-12-31 found that the account-level `durableObjectsPeriodicGroups` dataset exposes `sum_rowsRead` and `sum_rowsWritten`, alongside CPU and duration. The published Durable Objects metrics example does not list those fields, but the live schema does. The account settings report the dataset as enabled, with a 10,000-row page limit, a 32-day maximum query window and 90-day query retention. These retention/query limits are not a freshness guarantee.
