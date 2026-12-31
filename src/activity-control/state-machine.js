@@ -1110,6 +1110,100 @@ export class RustyActivityControlStateMachine {
       });
   }
 
+  getHeartbeatLeaseState() {
+    this._assertNotificationStateDay();
+    return this._getNotificationState('heartbeat_state', 'singleton') ?? {
+      activeRun: null, recoveryAlarm: null, nextHeartbeatAt: null, lastRun: null, holds: []
+    };
+  }
+
+  acquireHeartbeatLease(runId, at, leaseMs) {
+    this._assertNotificationStateDay();
+    const id = requiredString(runId, 'heartbeat-run-id', 200);
+    const timestamp = isoTime(at, 'heartbeat-lease-at');
+    if (!Number.isFinite(leaseMs) || leaseMs <= 0) {
+      throw new Error('heartbeat-lease-duration-invalid');
+    }
+    const expiryMs = timestamp + leaseMs;
+    if (!Number.isFinite(expiryMs)) throw new Error('heartbeat-lease-expiry-invalid');
+    const expiry = new Date(expiryMs).toISOString();
+    return this.storage.transactionSync(() => {
+      let state = this._getNotificationState('heartbeat_state', 'singleton');
+      if (state?.activeRun) {
+        const activeExpiry = isoTime(state.activeRun.leaseExpiresAt, 'heartbeat-active-lease-expiry');
+        if (activeExpiry > timestamp) {
+          return {
+            acquired: false, reason: 'heartbeat-already-running',
+            retryAt: state.activeRun.leaseExpiresAt
+          };
+        }
+        return {
+          acquired: false, reason: 'stale-run-requires-inspection',
+          retryAt: timestamp
+        };
+      }
+      state ??= { activeRun: null, recoveryAlarm: null, nextHeartbeatAt: null, lastRun: null, holds: [] };
+      const updated = {
+        ...structuredClone(state),
+        activeRun: { runId: id, startedAt: at, leaseExpiresAt: expiry },
+        recoveryAlarm: expiry
+      };
+      this._putNotificationState('heartbeat_state', 'singleton', updated, {
+        state: 'active',
+        createdAt: state.createdAt ?? timestamp,
+        updatedAt: at
+      });
+      const saved = this._getNotificationState('heartbeat_state', 'singleton');
+      if (saved?.activeRun?.runId !== id || saved.activeRun.leaseExpiresAt !== expiry) {
+        throw new Error('heartbeat-lease-acquire-readback-mismatch');
+      }
+      return { acquired: true, runId: id, leaseExpiresAt: expiry };
+    });
+  }
+
+  completeHeartbeat(runId, at, outcome, nextHeartbeatAt, statePatch = {}) {
+    this._assertNotificationStateDay();
+    const id = requiredString(runId, 'heartbeat-run-id', 200);
+    const timestamp = isoTime(at, 'heartbeat-completion-at');
+    if (!outcome || typeof outcome !== 'object' || Array.isArray(outcome) ||
+        !['completed', 'failed', 'partial'].includes(outcome.status)) {
+      throw new Error('heartbeat-outcome-invalid');
+    }
+    if (!statePatch || typeof statePatch !== 'object' || Array.isArray(statePatch)) {
+      throw new Error('heartbeat-state-patch-invalid');
+    }
+    const next = nextHeartbeatAt ? new Date(isoTime(nextHeartbeatAt, 'next-heartbeat-at')).toISOString() : null;
+    return this.storage.transactionSync(() => {
+      const state = this._getNotificationState('heartbeat_state', 'singleton');
+      if (!state?.activeRun || state.activeRun.runId !== id) {
+        throw new Error('heartbeat-lease-owner-changed');
+      }
+      const updated = {
+        ...structuredClone(state),
+        ...structuredClone(statePatch),
+        lastRun: {
+          runId: id, status: outcome.status, finishedAt: at, reason: outcome.reason ?? null
+        },
+        activeRun: null,
+        nextHeartbeatAt: next ?? state.nextHeartbeatAt ?? null,
+        recoveryAlarm: next ?? state.nextHeartbeatAt ?? null
+      };
+      if (Object.hasOwn(statePatch, 'notificationReplyDailyLimitHold') &&
+          statePatch.notificationReplyDailyLimitHold === null) {
+        delete updated.notificationReplyDailyLimitHold;
+      }
+      this._putNotificationState('heartbeat_state', 'singleton', updated, {
+        state: 'completed', createdAt: state.createdAt ?? at, updatedAt: at
+      });
+      const saved = this._getNotificationState('heartbeat_state', 'singleton');
+      if (saved?.activeRun !== null || saved?.lastRun?.runId !== id ||
+          saved?.lastRun?.finishedAt !== at) {
+        throw new Error('heartbeat-lease-completion-readback-mismatch');
+      }
+      return structuredClone(saved.lastRun);
+    });
+  }
+
   listDueJobs(at, limit = 100) {
     this._assertNotificationStateDay();
     const nowMs = isoTime(at, 'due-job-read-at');
