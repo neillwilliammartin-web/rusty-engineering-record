@@ -3435,3 +3435,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Revised decision: keep the no-due early return, but perform the same bounded profile GET directly in that branch when no same-slot `profileCheckSummary` is already available. Return a compact summary carrying `available`, safe failure details, profile name, `wakeSlot`, and `checkedAt` so later same-heartbeat continuations reuse it. Record the same profile-check event when the runtime exposes the event writer. No job selection, lease acquisition, public POST, or research work is added to the idle path.
 - Preserve the initial action's profile summary across submission as already implemented. This should yield exactly one profile check per natural slot without extra checks per public action.
 - The full offline suite exposed the incomplete-port issue; validation of the revised idle path is pending. No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T20:32:20Z UTC — no-due public-action tests reflect no pending completion
+
+- Re-read `runPublicActionPreparationStep`, the final heartbeat-completion step, and the two failing main Workflow tests. When the due-job selector returns no eligible job, the coordinator intentionally returns `status: 'no-due-public-action'` and `pendingHeartbeatCompletion: null`. The final completion step therefore correctly reports `not-pending`; it must not fabricate a second completion for a heartbeat that has no pending completion receipt.
+- The two tests still correctly assert no public writes, one assigned-profile check, the due-job selector calls, and a completed Workflow envelope. Only their stale assertion that the absent completion receipt should be `completed` will be changed to `not-pending`.
+- This does not change profile permissions or completion logic. The full 48-slot replay remains the gate for whether the 55-versus-48 profile-check problem is resolved. No production or live Rusty resources/actions were touched.
