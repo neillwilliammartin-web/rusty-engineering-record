@@ -891,11 +891,13 @@ async function runResearchWorkflowWork({
       (Number.isInteger(postQueueOutcome.remainingCount) && postQueueOutcome.remainingCount > 0);
     const postWorkBlocksInboxCursor =
       ['deferred', 'held', 'step-ceiling', 'failed', 'unavailable'].includes(postQueueOutcome.status) ||
-      (postWorkRemains && postQueueOutcome.cursorCheckpointed !== true);
-    // The post queue has its own durable scan cursor. Once the selected post
-    // batch has been checkpointed, later queued posts can resume independently;
-    // only uncheckpointed comment-page work may keep this inbox page open.
-    // Saved notification replies are also independently selected on later wakes.
+      // The post scan cursor checkpoints only the last selected post; it does
+      // not persist the remaining IDs from this inbox page as a separate queue.
+      // Keep the inbox page open until every post ID has been selected and
+      // scanned, so the next natural wake can reread this page and resume after
+      // the durable post cursor without stranding its unselected remainder.
+      postWorkRemains;
+    // Saved notification replies are independently selected on later wakes.
     pageCursorOutcome = notificationOutcome.pageCommit &&
         !postWorkBlocksInboxCursor
       ? await runNotificationInboxPageCursorCommitStep({
