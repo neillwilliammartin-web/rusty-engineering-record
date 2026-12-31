@@ -1,3 +1,14 @@
+## 2027-01-01T01:27:00Z UTC — tighten transport history from partial filter to exact chain
+
+- Re-read the latest thread result path, current outcome-history matcher, marker replay guard, D1 executor outcome shape and release tests at exact PR head 151e1a162bb3eb223fbb5ec35057c555c504398b.
+- The current partial implementation filters the history down to matching rows, then checks consistency only among that filtered subset. A malformed/mismatched row can therefore be ignored. It also does not require saved transport history for the successful visible/verified branch, and the released-action replay guard validates only the latest marker rather than the complete chain.
+- Decision: require a non-empty complete history. Every entry must match the exact action ID and saved intent idempotency key, have the same valid first transport outcome, and either omit kind (D1's existing shape) or identify thread participation. Require every thread proof, including visible verification, to match that original transport. Missing or structurally inconsistent history throws before action/reservation mutation. A released replay must verify the full chain and terminal marker.
+- Preserve the existing append-only marker and atomic reservation/slot transaction. Add negative tests for missing history and a mismatched history entry; retain accepted/unknown transport and prior-visible no-release cases.
+- The prior audit write returned HTTP 409 because the file advanced after read; no overwrite occurred. This entry uses a refreshed SHA.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2027-01-01T01:00:00Z UTC — fast-feedback confirms quarantined release short-circuit
 
 - Retrieved the completed fast-feedback job log for run `53058479245` and re-read the exact test assertion and release lifecycle decision.
