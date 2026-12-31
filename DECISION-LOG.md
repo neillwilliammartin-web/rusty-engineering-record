@@ -1,3 +1,10 @@
+## 2026-12-31T20:45:34Z UTC — correct the source-ID mismatch test fixture
+
+- The first CPU profile after adding source preflight found a test-fixture error in the mismatch case: the test referenced a removed local response variable, so its fake GET threw and correctly exercised the transient-unavailable/deferred path rather than the mismatch/held path.
+- Decision: return an explicit wrong-ID post from the mismatch fake and keep the separate empty-content case. Production source code is unchanged by this correction. Re-run unit tests, full 48-slot replay and exact-head CI. No live/production activity or resources changed.
+
+---
+
 ## 2026-12-31T20:44:29Z UTC — wire and test the protected ordinary-comment source-post preflight
 
 - Added a dedicated source-post reader to the runtime ports, backed by the existing protected research-thread GET lane (three requests per heartbeat). It does not borrow the optional research pool.
