@@ -3338,3 +3338,13 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - The last observed scheduled snapshot (run 52893835141, retrieved 03:26:44Z) is stale and explicitly unverified/estimated. No newer natural poller run was present at 03:59:57Z. Next scheduled poll slot from the configured cron is 04:10Z. Do not manually dispatch.
 - Both production migrations 0012 and 0013 remain applied and verified. Do not rerun either.
 - PR #1611 remains draft/open/unmerged/undeployed. Fresh explicit approval is still required for Worker deployment. No production or public Moltbook action occurred.
+
+
+## 2026-12-31T04:43Z UTC — current checkpoint: fix swallowed recovery budget errors
+
+- Release run 52902416794 stopped before upload/staging/production changes and exposed five exact natural Workflow failures in the `readback-recovery` lane.
+- Root cause: `moltbook-community-action-client.js` and `moltbook-heartbeat-platform.js` swallow hard budget errors in their outer catch after inner fallback code rethrows them. This prevents the heartbeat engine from seeing `notSent:true` and marking the readback not performed; the coordinator then attempts an extra charge at 8/8.
+- Candidate branch `fix/rusty-readback-budget-propagation-20261231` will rethrow hard budget exhaustion only in recovery mode, preserving ordinary unavailable handling otherwise. Keep limit 8; no retry or public-write increase.
+- Marker-only PR #1643 already triggered the controlled release. Close PR #1648 (the additional path-filter change) unmerged; keep only the readback fix as the active candidate.
+- All five exact Workflow errors remain unapproved and release-blocking until the corrected runtime is deployed and their old instances are exactly verified as historical/cleared under the unchanged gate. Do not add wildcard allowlist entries.
+- No production API/D1 call, migration, Workflow dispatch, heartbeat, Worker deployment or public Moltbook action performed.

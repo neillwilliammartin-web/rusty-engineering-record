@@ -2228,3 +2228,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 **Validation:** Added exact boundary tests (35 minutes accepted; 35 minutes + 1 ms rejected) and a 40-minute estimate-horizon assertion. Do not treat this change as validated until exact-head CI completes successfully.
 
 **Production:** No live Cloudflare request, D1 query/migration, Worker deployment, Workflow dispatch, heartbeat or public Moltbook action was performed. Current usage snapshot remains stale; wait for the next natural poller run.
+
+
+## 2026-12-31T04:43Z UTC — exact readback-recovery budget root cause identified
+
+- Controlled release run 52902416794 reached the improved diagnostics and identified five retained natural Workflow failures with `RangeError: Workflow request-budget lane is exhausted: readback-recovery` (one Profile A, four Profile B).
+- Source review found both public readback adapters rethrow hard Worker budget exhaustion from inner fallback logic but swallow it again in their outer catch, returning an ordinary unavailable result. The heartbeat engine therefore retains `readbackPerformed=true` even when the budget wrapper explicitly reports `notSent:true`; coordinator then attempts an extra logical charge against the already full 8/8 lane.
+- Fix only the recovery-mode outer catch propagation in the community-action and heartbeat-platform adapters. Preserve non-recovery behavior, ordinary transport handling, held-state safety, no-POST behavior and exact lane limit 8. Add focused regressions.
+- Marker-only PR #1643 has already triggered the normal guarded release; close the additional path-filter PR #1648 as unnecessary. User approval remains respected; no production gates are waived.
+- No production API call, D1 query/migration, Worker deployment, Workflow dispatch, heartbeat or public Moltbook action performed during diagnosis.
