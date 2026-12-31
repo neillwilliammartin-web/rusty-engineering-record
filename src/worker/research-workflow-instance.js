@@ -2321,7 +2321,10 @@ export async function runResearchWorkflowInstance(input = {}) {
   if (input.env?.RUSTY_D1_DAILY_GOVERNOR_REQUIRED === 'true' && !payload.preflightD1Reservation) {
     throw new D1DailyGovernorError('d1-governor-reservation-missing', 'A confirmed daily D1 reservation is required before this Workflow can run.');
   }
-  const stepUsageMeter = createD1UsageMeter();
+  const stepUsageMeter = createD1UsageMeter({
+    maxRowsRead: D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsRead,
+    maxRowsWritten: D1_DAILY_GOVERNOR_LIMITS.maxSingleStepRowsWritten
+  });
   const heartbeatUsageMeter = createD1UsageMeter();
   if (payload.preflightD1Usage) heartbeatUsageMeter.addSnapshot(payload.preflightD1Usage);
   else heartbeatUsageMeter.recordUnknown();
