@@ -80,6 +80,10 @@ export class RustyActivityControl {
     return this.machine.expireNotification(notificationId, at, reason);
   }
 
+  expireNotifications(entries) {
+    return this.machine.expireNotifications(entries);
+  }
+
   saveNotification(notification) {
     return this.machine.saveNotification(notification);
   }
