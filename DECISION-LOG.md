@@ -1,3 +1,10 @@
+## 2026-12-31T21:32:00Z UTC — AI ledger offline suite passes; integration remains blocked
+
+- Exact candidate `c4408326170449763c3ea2845bdc2a5a6034c313` completed full Rusty Source CI successfully: **2,953 tests passed, 0 failed**. Fast PR feedback, offline CPU profile, first-pass writing regression and offline verification regression also completed successfully.
+- This validates the offline SQLite ledger implementation and its current test suite only. It does not establish that the ledger is connected to the real writing path, that reservation IDs survive whole-Workflow replay, that the DO host has measured local/account-wide headroom, or that stale-D1 normal public activity is implemented.
+- The current writer still constructs `ai-writing:<purpose>:<random UUID>` inside `createAccountedAiWritingService.draft()`. The public draft interface has no caller-supplied durable reservation identity, and repair recursion creates further fresh random IDs. Do not claim replay-safe AI accounting until a deterministic identity is propagated from durable Workflow/action/step identity through the runtime factory and writer, with distinct stable IDs per bounded repair/critic call and replay tests.
+- Decision: retain PR #1675 as draft and production-blocked. Next work is a narrowly scoped identity contract and caller tracing before changing the writer. Then integrate the SQLite ledger adapter into a genuinely D1-independent activity runtime, prove stale-D1 comments/replies/posts through the same public-action authority, and measure account-wide Free DO headroom. No deployment, live AI inference, public Moltbook action, D1/DO/KV change, binding or production resource was touched.
+
 ## 2026-12-31T21:30:00Z UTC — AI allowance conflict fixture corrected
 
 - Changed the conflict regression's alternate working allowance from invalid 8,000 to valid 7,000 Neurons. The unchanged bucket limits total 6,748, so this reaches the intended existing-seed mismatch branch without weakening the 7,500 maximum or any production guard.
