@@ -23,7 +23,9 @@ import {
 } from '../persistence/d1-daily-governor.js';
 export const createMeteredD1GovernorDatabase = (db, meter) =>
   createMeteredD1Database(db, meter, {
-    queryCatalogue: createD1QueryCatalogue(createD1DailyGovernorQueryCatalogueEntries())
+    queryCatalogue: createD1QueryCatalogue(
+      createD1DailyGovernorQueryCatalogueEntries(), { requireCostBounds: true }
+    )
   });
 
 import { createD1MeteredWorkflowStep } from './d1-metered-workflow-step.js';
