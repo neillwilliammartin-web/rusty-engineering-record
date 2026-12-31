@@ -1822,11 +1822,11 @@ test('main research Workflow invokes the durable public-action lane for Profile 
   });
 
   assert.equal(outcome.status, 'complete');
-  assert.equal(outcome.publicActionStatus, 'no-due-public-action');
+  assert.equal(outcome.publicActionStatus, 'profile-check-only');
   assert.equal(outcome.publicActionWrites, 0);
   assert.equal(profileChecks, 1, 'the natural heartbeat must check its assigned public profile even when no action is due');
   assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
-  assert.deepEqual(events, [['pending-submissions', 50], ['due-public-jobs']]);
+  assert.deepEqual(events, [], 'the step-reserve path must check the profile without selecting public jobs');
   assert.ok(step.calls.some(call => call.name.includes(':public-write:')));
   assert.equal(outcome.envelope.phase, 'complete');
 });
