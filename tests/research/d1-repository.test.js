@@ -774,3 +774,44 @@ test('discussion discovery query windows use the indexed kind/created history pa
       : [2001, 2001, 2001]);
   }
 });
+
+test('joined-conversation selectors use the kind/created index for both bounded source windows', async () => {
+  const db = createD1();
+  const originalPrepare = db.prepare.bind(db);
+  const captured = [];
+  db.prepare = sql => {
+    const prepared = originalPrepare(sql);
+    if (!sql.includes('WITH recent_joined AS')) return prepared;
+    return {
+      bind(...values) {
+        captured.push({ sql, values });
+        prepared.bind(...values);
+        return this;
+      },
+      async all() { return prepared.all(); },
+      async first() { return prepared.first(); },
+      async run() { return prepared.run(); }
+    };
+  };
+  const repo = createD1ResearchRepository(db);
+  const now = '2026-12-31T03:17:00.000Z';
+  await repo.listDueJoinedConversations({ now, limit: 20, maxFollowUps: 3 });
+  await repo.getNextJoinedConversationWorkUnit({ now, maxFollowUps: 3 });
+  assert.equal(captured.length, 2, 'both joined-conversation selectors must be captured');
+
+  for (const query of captured) {
+    assert.ok(query.sql.includes("WHERE kind = 'joined-conversation'"));
+    assert.match(query.sql, /ORDER BY created_at DESC, id DESC/u);
+    const plan = await originalPrepare('EXPLAIN QUERY PLAN ' + query.sql).bind(...query.values).all();
+    const details = plan.results.map(row => row.detail);
+    const planText = details.join(' | ');
+    assert.match(planText,
+      /SEARCH rusty_research_records USING (?:COVERING )?INDEX idx_rusty_research_kind_created_id/u,
+      'the bounded joined-conversation source must seek the deployed kind/created index: ' + planText);
+    assert.doesNotMatch(planText, /SCAN rusty_research_records/u,
+      'the source window must not scan unrelated research-history kinds: ' + planText);
+    assert.doesNotMatch(planText, /USING INDEX idx_rusty_research_created_id/u,
+      'the general created-at index is not a substitute for the kind/created seek: ' + planText);
+  }
+});
+
