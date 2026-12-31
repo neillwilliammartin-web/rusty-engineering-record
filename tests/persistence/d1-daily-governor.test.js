@@ -961,7 +961,11 @@ test('D1 workflow phase envelopes cover bounded startup, public-action and final
     cost('heartbeat-public-action-states-for-jobs-read').rowsRead +
     cost('heartbeat-jobs-by-ids-read').rowsRead +
     cost('heartbeat-public-action-history-read').rowsRead +
-    cost('heartbeat-recent-public-comments-read').rowsRead;
+    cost('heartbeat-recent-public-comments-read').rowsRead +
+    cost('heartbeat-open-jobs-read').rowsRead +
+    cost('heartbeat-budget-snapshots-read').rowsRead +
+    cost('heartbeat-ai-usage-report-read').rowsRead +
+    cost('community-shared-usage-aggregate-read').rowsRead;
   const staleRecoveryRead = cost('heartbeat-stale-running-jobs-read').rowsRead +
     cost('heartbeat-stale-usage-reservation-candidates-read').rowsRead +
     cost('heartbeat-stale-community-reservation-candidates-read').rowsRead +
