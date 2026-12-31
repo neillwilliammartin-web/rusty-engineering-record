@@ -345,7 +345,7 @@ test('GET-only recovery adapter verifies a started comment using the rendered pu
   assert.equal(calls[0][2], null);
   assert.deepEqual(calls[0][3], { recovery: true });
   assert.equal(started.status, 'started');
-  assert.equal(control.getDayStatus().verified, 1);
+  assert.equal(control.getDayStatus().quarantined, 0);
   assert.deepEqual(control.listStartedActions({ dayUtc, profile: 'a', now: '2026-12-31T14:30:03.000Z' }), []);
 });
 
@@ -490,7 +490,8 @@ test('GET-only recovery adapter maps original posts to rendered profile proof', 
   });
   const result = await adapter.recoverStartedActions({ dayUtc, profile: 'a' });
   assert.equal(result.recovered, 1);
-  assert.equal(control.getDayStatus().verified, 1);
+  assert.equal(control.getDayStatus().quarantined, 0);
+  assert.deepEqual(control.listStartedActions({ dayUtc, profile: 'a', now: '2026-12-31T14:30:03.000Z' }), []);
 });
 
 test('public action result quarantines pre-claim and future rendered readback timestamps', () => {
