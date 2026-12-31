@@ -1,3 +1,9 @@
+## 2026-12-31T22:16:25.671Z UTC — use asynchronous rejection assertion for invalid daily recovery date
+
+- Review of the new daily Durable Object routing regression found its invalid-date branch calls an async method. A synchronous `assert.throws` would not observe the returned rejected Promise.
+- Correct the test to use `await assert.rejects`; keep the invalid UTC-day rejection check and all routing/no-POST assertions unchanged.
+- Offline test-only correction. No live Moltbook read/POST, AI inference, production Worker/resource, D1/DO/KV binding or deployment.
+
 ## 2026-12-31T22:15:57.118Z UTC — add deterministic daily Durable Object routing for GET-only recovery
 
 - The GET-only recovery adapter currently accepts a control RPC object, but no Worker-side helper resolves the per-UTC-day Durable Object name documented by the architecture. This leaves the adapter disconnected from the actual daily control object.
