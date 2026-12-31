@@ -39,7 +39,7 @@ function safeStatus(value) {
   if (status === 'complete' || status === 'completed') return 'completed';
   if (['step-ceiling', 'step-limit', 'incomplete', 'safe-work-pending', 'partial'].includes(status)) return 'completed-with-holds';
   if (status === 'workflow-started' || status === 'workflow-already-exists') return 'in-progress';
-  return /^(completed-with-holds|failed|allowance-exhausted|paused|paused-after-error|waiting|preflight-unavailable|in-progress|unknown|available|unavailable|deferred|checked|not-supported)$/u.test(status)
+  return /^(completed-with-holds|failed|allowance-exhausted|paused|paused-after-error|waiting|preflight-unavailable|d1-budget-deferred|in-progress|unknown|available|unavailable|deferred|checked|not-supported)$/u.test(status)
     ? status
     : 'unknown';
 }

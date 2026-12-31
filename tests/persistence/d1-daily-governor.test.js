@@ -111,6 +111,41 @@ test('D1 snapshot freshness covers the 30-minute poller cadence and fails closed
   }), error => error.code === 'd1-account-usage-snapshot-stale');
 });
 
+test('D1 stale fallback is bounded and extends the estimate across the complete reporting gap', () => {
+  assert.equal(D1_DAILY_GOVERNOR_LIMITS.snapshotFallbackMaxAgeMs, 90 * 60_000);
+  const stale = snapshot({
+    status: 'unverified',
+    completenessStatus: 'unverified',
+    completenessWatermark: null,
+    completenessReason: 'provider-completeness-watermark-missing-or-insufficient',
+    retrievedAt: '2026-12-30T01:00:00.000Z',
+    queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T00:55:00.000Z' }
+  });
+  const fresh = validateD1AccountUsageSnapshot(stale, {
+    dayUtc: '2026-12-30', now: '2026-12-30T01:00:00.000Z'
+  });
+  assert.throws(() => validateD1AccountUsageSnapshot(stale, {
+    dayUtc: '2026-12-30', now: '2026-12-30T01:51:00.000Z'
+  }), error => error.code === 'd1-account-usage-snapshot-stale');
+  const fallback = validateD1AccountUsageSnapshot(stale, {
+    dayUtc: '2026-12-30', now: '2026-12-30T01:51:00.000Z', allowStaleFallback: true
+  });
+  assert.equal(fallback.freshnessMode, 'stale-fallback');
+  assert.equal(fallback.snapshotAgeMs, 51 * 60_000);
+  assert.equal(fallback.snapshotWindowAgeMs, 56 * 60_000);
+  assert.equal(fallback.estimate.tailHorizonMs, 61 * 60_000);
+  assert.ok(fallback.estimatedAccountWideRowsRead > fresh.estimatedAccountWideRowsRead);
+  assert.doesNotThrow(() => validateD1AccountUsageSnapshot(stale, {
+    dayUtc: '2026-12-30', now: '2026-12-30T02:30:00.000Z', allowStaleFallback: true
+  }));
+  assert.throws(() => validateD1AccountUsageSnapshot(stale, {
+    dayUtc: '2026-12-30', now: '2026-12-30T02:30:00.001Z', allowStaleFallback: true
+  }), error => error.code === 'd1-account-usage-snapshot-stale');
+  assert.throws(() => validateD1AccountUsageSnapshot({ ...stale, snapshotRegression: true }, {
+    dayUtc: '2026-12-30', now: '2026-12-30T01:51:00.000Z', allowStaleFallback: true
+  }), error => error.code === 'd1-account-usage-snapshot-unavailable');
+});
+
 test('D1 governor estimates a fresh unverified snapshot without inventing a provider watermark', () => {
   const options = { dayUtc: '2026-12-30', now: '2026-12-30T01:00:00.000Z' };
   const legacy = snapshot({
@@ -267,6 +302,29 @@ test('D1 governor carries the estimated reporting tail into reservations without
   assert.ok(decision.reservation.estimatedRowsRead > decision.reservation.snapshotAccountWideRowsRead);
 });
 
+test('D1 stale fallback keeps other-database usage inside the account-wide working ceiling', () => {
+  const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
+  const stale = snapshot({
+    status: 'unverified',
+    completenessStatus: 'unverified',
+    completenessWatermark: null,
+    completenessReason: 'provider-completeness-watermark-missing-or-insufficient',
+    retrievedAt: '2026-12-30T01:00:00.000Z',
+    queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T00:55:00.000Z' },
+    accountWideRowsRead: 2_900_000,
+    primaryRowsRead: 100_000,
+    otherDbRowsRead: 2_800_000
+  });
+  const decision = calculateD1DailyReservation(state, stale, {
+    slotIndex: 3,
+    now: '2026-12-30T01:51:00.000Z',
+    allowStaleFallback: true
+  });
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.reason, 'daily-working-budget-exhausted');
+  assert.ok(decision.estimatedRowsRead > D1_DAILY_GOVERNOR_LIMITS.workingRowsRead);
+});
+
 test('D1 governor blocks new work when the conservative estimate crosses the working ceiling', () => {
   const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
   const legacy = snapshot({
@@ -378,6 +436,35 @@ function createMockD1() {
     }
   };
 }
+
+test('D1 reservation and Workflow refresh retain a bounded stale-fallback snapshot', async () => {
+  const db = createMockD1();
+  const stale = snapshot({
+    status: 'unverified',
+    completenessStatus: 'unverified',
+    completenessWatermark: null,
+    completenessReason: 'provider-completeness-watermark-missing-or-insufficient',
+    retrievedAt: '2026-12-30T01:00:00.000Z',
+    queryWindow: { from: '2026-12-30T00:00:00.000Z', to: '2026-12-30T00:55:00.000Z' }
+  });
+  db.seed('d1_account_usage_snapshot', 'latest', stale);
+  const governor = createD1DailyGovernor(db);
+  const reservation = (await governor.reserveHeartbeat({
+    heartbeatId: 'rusty-online-20261230011500000',
+    scheduledAt: '2026-12-30T01:15:00.000Z',
+    now: '2026-12-30T01:51:00.000Z'
+  })).reservation;
+  assert.equal(reservation.snapshotFreshness, 'stale-fallback');
+  assert.equal(reservation.snapshotAgeMs, 51 * 60_000);
+  assert.equal(reservation.snapshotTailHorizonMs, 61 * 60_000);
+  const refreshed = await governor.readLatestSnapshot({
+    reservation,
+    now: '2026-12-30T01:52:00.000Z'
+  });
+  assert.equal(refreshed.freshnessMode, 'stale-fallback');
+  assert.equal(refreshed.snapshotAgeMs, 52 * 60_000);
+  assert.ok(refreshed.estimatedAccountWideRowsRead >= reservation.estimatedRowsRead);
+});
 
 function lateDaySnapshot() {
   return snapshot({

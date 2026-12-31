@@ -236,6 +236,13 @@ function failedWakeResult(details, reason) {
   };
 }
 
+function naturalHeartbeatIdForScheduledTime(scheduledTime) {
+  const date = new Date(scheduledTime);
+  if (!Number.isFinite(date.getTime()) || ![15, 45].includes(date.getUTCMinutes())) return null;
+  const scheduledAt = new Date(Math.floor(date.getTime() / 60_000) * 60_000).toISOString();
+  return 'rusty-online-' + scheduledAt.replace(/[-:.TZ]/gu, '');
+}
+
 function validateController(controller) {
   if (!controller || typeof controller !== 'object') {
     throw new TypeError('scheduled controller is required');
@@ -821,6 +828,12 @@ export function createScheduledHandler({
         const last = early.result && typeof early.result === 'object'
           ? early.result
           : { ran: false, action: 'wait-for-normal-slot', operationMode: 'online', heartbeatStatus: 'waiting', publicWrites: 0 };
+        const statusOnlyResult = {
+          ...last,
+          heartbeatId: naturalHeartbeatIdForScheduledTime(scheduledTime),
+          statusOnly: true,
+          workflowStarted: false
+        };
         const batch = {
           stepCount: 0,
           publicWrites: 0,
@@ -844,10 +857,12 @@ export function createScheduledHandler({
             heartbeatId: null,
             errorCode: last.errorCode ?? null,
             errorDescription: last.errorDescription ?? null,
+            statusOnly: true,
+            workflowStarted: false,
             preflight: true
           });
         }
-        return { ...last, preflight: true, d1Usage: preflightD1UsageMeter.snapshot(), stepBatch: batch, steps: [] };
+        return { ...statusOnlyResult, preflight: true, d1Usage: preflightD1UsageMeter.snapshot(), stepBatch: batch, steps: [] };
       }
     }
 

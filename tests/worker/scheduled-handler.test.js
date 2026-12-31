@@ -126,12 +126,13 @@ test('workflow-required Cron wake rejects non-natural scheduled minutes without 
   assert.equal(result.reason, 'workflow-schedule-invalid');
 });
 
-test('workflow-required Cron preflight holds do not create a Workflow instance', async () => {
+test('workflow-required Cron preflight holds emit a truthful status-only heartbeat without creating a Workflow', async () => {
   let createCalls = 0;
+  const logs = [];
   const handler = createScheduledHandler({
     createRuntime: async () => { throw new Error('legacy runtime must not run'); },
     preflight: async () => ({ skip: true, result: { ran: false, action: 'stay-off', operationMode: 'off', heartbeatStatus: 'stay-off', publicWrites: 0 } }),
-    logger: null
+    logger: { info(entry) { logs.push(entry); } }
   });
   const result = await handler(tick(Date.parse('2026-12-22T04:15:00.000Z')), {
     RUSTY_WORKFLOW_REQUIRED: 'true',
@@ -140,6 +141,12 @@ test('workflow-required Cron preflight holds do not create a Workflow instance',
   assert.equal(createCalls, 0);
   assert.equal(result.action, 'stay-off');
   assert.equal(result.preflight, true);
+  assert.equal(result.statusOnly, true);
+  assert.equal(result.workflowStarted, false);
+  assert.equal(result.heartbeatId, 'rusty-online-20261222041500000');
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].statusOnly, true);
+  assert.equal(logs[0].workflowStarted, false);
 });
 
 test('non-duplicate Workflow creation errors stop the wake without falling back to legacy work', async () => {
