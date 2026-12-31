@@ -371,6 +371,18 @@ export function planNotificationPostQueueWorkUnit({
   }
   while (retryIndex < retryPostIds.length) scanOrder.push(retryPostIds[retryIndex++]);
 
+  if (pageInventoryConflict) {
+    return Object.freeze({
+      posts: Object.freeze([]),
+      hasMore: true,
+      remainingCount: 1,
+      nextScanCursor: null,
+      currentPagePendingPostIds: Object.freeze([]),
+      pagePostIds: Object.freeze([]),
+      pageInventoryConflict: true,
+      scanOrder: Object.freeze([])
+    });
+  }
   const selected = selectNotificationPostWorkUnit(scanOrder, new Set(), limit);
   const posts = selected.items.map(postIdValue => {
     const home = homeByPost.get(postIdValue);
