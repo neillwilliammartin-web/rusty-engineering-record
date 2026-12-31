@@ -892,7 +892,7 @@ test('D1 per-query history marks missing metadata and bound violations incomplet
   };
   meter.reserveCost(cost);
   assert.throws(() => meter.recordResult(providerResult(6, 2), cost), error =>
-    error.code === 'd1-query-cost-bound-exceeded'
+    error.code === 'd1-query-cost-bound-violated'
   );
   const summary = meter.snapshot({ includeQueryCosts: true });
   assert.equal(summary.queryCostSummaryIncomplete, true);
