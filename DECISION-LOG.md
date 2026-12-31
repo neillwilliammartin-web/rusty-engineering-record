@@ -1,3 +1,12 @@
+## 2026-12-31T22:06:51.052Z UTC — recovery read and temporal proof hardening validated
+
+- Added bounded `listStartedActions` recovery reads to the DO state machine and host, with persisted claim-token recovery. Recovery is profile-scoped, returns only started actions, survives send-grant and manifest expiry, and does not re-open a public send.
+- Hardened `recordActionResult`: a rendered public-profile proof can verify only when its timestamp is at or after the persisted action claim start and no later than the time the DO records the result. Pre-claim and future timestamps now quarantine. Green Verified badge, exact profile/kind/target/content hash, authoritative rendered-profile source and HTTP 200 remain mandatory.
+- Added regressions for recovery filtering/token persistence, expired-grant/manifest recovery, terminal-state exclusion, and pre-claim/future readback quarantine. Updated the architecture contract to reflect both recovery and timestamp rules.
+- Exact code candidate `611665d07be772dd0a551226a762f83294368e84` passed all five required checks: Rusty Source CI **2,971 passed, 0 failed**; fast PR feedback passed; offline verification passed; offline CPU profile passed; first-pass writing passed. Reproducible production build and isolated host/runtime dry-runs passed. No deployment.
+- The recovery read is not yet connected to a Moltbook GET/readback adapter. D1-independent notification/discovery/job scheduling, leases, community/thread reservation, reconciliation and the common healthy/stale-D1 authority remain unimplemented. Production budget grant and AI allowance seed remain closed.
+- No live Worker, D1/DO/KV resource, binding, AI inference, Moltbook action or deployment changed.
+
 ## 2026-12-31T22:05:00Z UTC — started-action recovery read validated offline
 
 - The isolated Durable Object host now exposes a bounded `listStartedActions` RPC. It returns only actions already marked started for the seeded day/profile, including the persisted claim token and safe action metadata required for a later GET-only recovery pass. It remains available after the send grant expires because it cannot create a new claim or send a POST.
