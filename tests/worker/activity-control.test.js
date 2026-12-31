@@ -1834,6 +1834,69 @@ test('SQLite due-job candidate window ignores terminal non-thread history', () =
     ['new-due-job']);
 });
 
+test('SQLite completed thread participation admits only uncertain GET-readback recovery', () => {
+  const { storage, control } = machine();
+  seed(control, []);
+  const rpc = new RustyActivityControl({ storage });
+  const now = '2026-12-31T14:30:00.000Z';
+  const makeThreadJob = (id, scheduledAt = '2026-12-29T00:00:00.000Z') => ({
+    id, idempotencyKey: 'thread-key-' + id, kind: 'thread-participation',
+    state: 'completed', priority: 1,
+    createdAt: scheduledAt, scheduledAt,
+    payload: { threadId: 'thread-' + id }
+  });
+  const eligible = [
+    ['accepted', 'accepted'],
+    ['timeout', 'timeout'],
+    ['unknown-before-recovery', 'unknown-before-recovery']
+  ];
+  for (const [id, transportOutcome] of eligible) {
+    const job = makeThreadJob('eligible-' + id);
+    rpc.saveJob(job);
+    rpc.savePublicActionIntent({
+      id: 'intent-' + id, idempotencyKey: job.idempotencyKey,
+      kind: 'thread-participation', workProfile: 'a'
+    }, job.id, 1);
+    rpc.recordPublicOutcome('intent-' + id, {
+      actionId: 'intent-' + id, transportOutcome,
+      resolution: { state: 'uncertain' }
+    });
+  }
+
+  const rejectedCases = [
+    { id: 'missing-intent' },
+    { id: 'verified', outcome: { transportOutcome: 'accepted', resolution: { state: 'visible' } } },
+    { id: 'not-visible', outcome: { transportOutcome: 'timeout', resolution: { state: 'not-visible', retryable: true } } },
+    { id: 'wrong-transport', outcome: { transportOutcome: 'rejected', resolution: { state: 'uncertain' } } },
+    { id: 'wrong-kind', kind: 'ordinary-comment', outcome: { transportOutcome: 'accepted', resolution: { state: 'uncertain' } } }
+  ];
+  for (const item of rejectedCases) {
+    const job = makeThreadJob('excluded-' + item.id);
+    if (item.kind) job.kind = item.kind;
+    rpc.saveJob(job);
+    if (item.id !== 'missing-intent') {
+      const actionId = 'intent-excluded-' + item.id;
+      rpc.savePublicActionIntent({
+        id: actionId, idempotencyKey: job.idempotencyKey,
+        kind: job.kind, workProfile: 'a'
+      }, job.id, 1);
+      rpc.recordPublicOutcome(actionId, {
+        actionId, ...item.outcome
+      });
+    }
+  }
+
+  const selected = rpc.listDueJobs(now, 20);
+  assert.deepEqual(selected.map(job => job.id), [
+    'eligible-accepted',
+    'eligible-timeout',
+    'eligible-unknown-before-recovery'
+  ]);
+  assert.ok(selected.every(job => job.state === 'completed' && job.kind === 'thread-participation'));
+  assert.ok(selected.every(job => job.idempotencyKey.startsWith('thread-key-')),
+    'eligible rows retain their original identity for readback; no fresh action is created');
+});
+
 test('SQLite notification draft pacing is monotonic and stale release cannot clear a newer reservation', () => {
   const { storage, control } = machine();
   const rpc = new RustyActivityControl({ storage });
