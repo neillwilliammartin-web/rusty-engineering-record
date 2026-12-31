@@ -1,3 +1,10 @@
+## 2026-12-31T22:35:00Z UTC — full 48-slot workload measured at 28 steps maximum
+
+- Exact candidate `7ad5476125fecbd4ce82144b58035aca10526e53` completed full Source CI successfully: **2,962 tests passed, 0 failed**. The run includes reproducible production build, exact-prebuilt upload dry-run, isolated runtime build and isolated Durable Object host build; no deployment. First-pass writing, offline verification, fast PR feedback and offline CPU profile also passed.
+- The full 48-slot offline workload regression now emits its measured durable-step envelope. On the complete fixture of **50 comments/replies plus five original posts**, the maximum heartbeat used **28 steps**, and the daily total including one extra per-slot overhead was **1,068 steps**. This is well below the proposed 44-step heartbeat and 2,250-step daily working ceilings for this fixture.
+- This result supports the feasibility of the three-shard plan for the tested workload, but is not a worst-case proof. The fixture does not yet prove every bounded research/discovery lane, thread/community reservation, all retry/failure/recovery combinations, shard handoff, duplicate/out-of-order event delivery or rollover. No production Workflow coordinator is implemented; existing production per-heartbeat Workflow remains unchanged.
+- Decision: retain 44/2,250 as planning caps, not deployment approval. Next offline proof must add the missing lanes and three-shard event/handoff simulator before any source path is connected. Stale-D1 public activity and account-wide Free resource headroom remain unproven. No live Rusty activity or production resource was changed.
+
 ## 2026-12-31T22:35:00Z UTC — D1-free verification runner adapter test added
 
 - Extended the isolated SQLite writer/adapter integration test with a separate bounded `aiVerificationChecks` allowance and the real `createAccountedAiRunner`. The runner receives the same D1-free Durable Object adapter, reserves against a stable action/pass/repair scope, settles measured Neurons, and rejects exact replay before a second provider call.
