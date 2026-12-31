@@ -103,14 +103,15 @@ export function evaluateTerminalIndexMigrationPreflight({
   requireCondition(projectedRowsWritten < WORKING_WRITE_LIMIT,
     'The projected D1 migration write cost would breach the protected 25% Free-plan reserve.');
 
-  const estimatedIndexBytes = terminalJobs * 64;
+  const estimatedIndexBytes = terminalJobs * 128;
   requireCondition(targetDatabaseBytes + estimatedIndexBytes < WORKING_DATABASE_LIMIT_BYTES,
     'The estimated terminal-job index would breach the protected per-database storage reserve.');
   requireCondition(reserve.accountStorageBytes + estimatedIndexBytes < WORKING_ACCOUNT_LIMIT_BYTES,
     'The estimated terminal-job index would breach the protected account-wide storage reserve.');
 
   const watermark = Date.parse(dailyUsage.result_info?.completeness_watermark ?? '');
-  const completenessStatus = Number.isFinite(watermark) && watermark >= Date.parse(until)
+  const completenessStatus = Number.isFinite(watermark) && watermark >= Date.parse(until) &&
+    watermark <= Date.parse(until) + 6 * 60_000
     ? 'verified' : 'unverified-estimate';
 
   return Object.freeze({
