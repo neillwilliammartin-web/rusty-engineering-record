@@ -554,7 +554,7 @@ export class RustyActivityControlStateMachine {
               ? 'measured-ai-usage-exceeded-bucket-reserve' : 'measured-ai-usage-exceeded-working-reserve',
           model: null
         };
-        this.sql.exec('UPDATE rusty_activity_ai_budget SET quota_lock_json=? WHERE singleton=1', JSON.stringify(lock));
+        this.sql.exec('UPDATE rusty_activity_ai_budget SET quota_lock_json=? WHERE day_utc=?', JSON.stringify(lock), reservation.day_utc);
       }
       return true;
     });
