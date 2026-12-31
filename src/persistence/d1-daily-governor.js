@@ -489,7 +489,10 @@ export function d1StepClassForName(stepName) {
   // The initial durable research step is exactly three parts; its ID is the
   // natural UTC slot identity (rusty-online-YYYYMMDDHHMMSSmmm).
   if (parts.length === 3 && parts[0] === 'rusty-research' &&
-      /^rusty-online-[0-9]{17}$/.test(parts[1]) && parts[2] === 'initialize') {
+      /^rusty-online-[0-9]{17}$/.test(parts[1]) &&
+      (parts[2] === 'initialize' || parts[2] === 'initialize-1')) {
+    // Cloudflare persists the first durable Workflow step attempt with a -1
+    // suffix, even though the application supplied the unsuffixed step name.
     return 'initialization';
   }
   if (parts.length < 4) return null;
