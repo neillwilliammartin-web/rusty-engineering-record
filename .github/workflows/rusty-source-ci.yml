@@ -716,3 +716,7 @@ jobs:
       - name: Dry-run isolated runtime build with isolated D1 and KV bindings
         if: hashFiles('package-lock.json') != ''
         run: npx wrangler deploy --config wrangler.isolated-runtime.jsonc --dry-run
+
+      - name: Dry-run isolated Rusty activity-control Durable Object host (no deployment)
+        if: hashFiles('package-lock.json') != ''
+        run: npx wrangler deploy --config wrangler.activity-control-offline.jsonc --dry-run
