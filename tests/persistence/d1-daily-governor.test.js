@@ -913,6 +913,55 @@ test('D1 governor CAS reservations serialize two worst-case natural slots withou
   assert.equal(db.get('d1_daily_governor', '2026-12-30').reservations.length, 1);
 });
 
+
+test('D1 governor settles known actual usage after a per-query cost-bound violation', async () => {
+  const db = createMockD1();
+  db.seed('d1_account_usage_snapshot', 'latest', snapshot({
+    dayUtc: '2026-12-31',
+    retrievedAt: '2026-12-31T10:00:00.000Z',
+    completenessWatermark: '2026-12-31T10:00:00.000Z',
+    queryWindow: {
+      from: '2026-12-31T00:00:00.000Z',
+      to: '2026-12-31T10:00:00.000Z'
+    },
+    accountWideRowsRead: 500_000,
+    accountWideRowsWritten: 16_000,
+    primaryRowsRead: 400_000,
+    primaryRowsWritten: 12_000,
+    otherDbRowsRead: 100_000,
+    otherDbRowsWritten: 4_000,
+    pollerCallsToday: 10
+  }));
+  const governor = createD1DailyGovernor(db);
+  const reservation = (await governor.reserveHeartbeat({
+    heartbeatId: 'rusty-online-20261231101500000',
+    scheduledAt: '2026-12-31T10:15:00.000Z',
+    now: '2026-12-31T10:15:50.000Z'
+  })).reservation;
+
+  const settled = await governor.settleHeartbeat({
+    reservation,
+    usageSnapshot: {
+      status: 'complete',
+      rowsRead: 3_609,
+      rowsWritten: 81,
+      queryCount: 126,
+      unknownMetadataCount: 0,
+      overBoundCount: 1
+    },
+    settledAt: '2026-12-31T10:16:10.000Z'
+  });
+
+  assert.equal(settled.status, 'settled');
+  assert.equal(settled.actualRowsRead, 3_709);
+  assert.equal(settled.actualRowsWritten, 86);
+  const state = db.get('d1_daily_governor', '2026-12-31');
+  const current = state.reservations.find(item => item.heartbeatId === reservation.heartbeatId);
+  assert.equal(current.status, 'settled');
+  assert.equal(current.actualRowsRead, 3_709);
+  assert.equal(current.actualRowsWritten, 86);
+});
+
 test('D1 governor keeps an unknown settlement fail-closed for later natural slots', async () => {
   const db = createMockD1();
   db.seed('d1_account_usage_snapshot', 'latest', snapshot({
