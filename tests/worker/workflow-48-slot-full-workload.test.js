@@ -336,6 +336,7 @@ test('current durable Workflow completes the full 50 comment/reply cap and five 
       envelopeSteps: outcome.envelope.stepCount,
       durableCalls: step.calls.length,
       status: outcome.heartbeatReportStatus ?? outcome.status,
+      clockAfterSlot: clock.now(),
       writes: writeEvents.slice(writesBeforeSlot),
       continuation: outcome.continuationDiagnostics ?? null,
       postScheduling: outcome.postScheduling ?? null
