@@ -89,15 +89,6 @@ export class RustyActivityControl {
   getNotificationDraftPacing() {
     return this.machine.getNotificationDraftPacing();
   }
-  setNotificationDraftPacing(value) {
-    return this.machine.setNotificationDraftPacing(value);
-  }
-  releaseNotificationDraftPacing(value) {
-    return this.machine.releaseNotificationDraftPacing(value);
-  }
-  getNotificationDraftPacing() {
-    return this.machine.getNotificationDraftPacing();
-  }
 
   setNotificationDraftPacing(value) {
     return this.machine.setNotificationDraftPacing(value);
