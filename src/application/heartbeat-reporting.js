@@ -2182,7 +2182,7 @@ export async function saveHeartbeatProgress(repository, {
   });
   const reportSave = await repository.saveHeartbeatReport(report);
   if (reportSave?.saved !== true) throw new Error('heartbeat report was not confirmed as saved');
-  return { report, text: formatHeartbeatReport(report) };
+  return { report, text: report.plainEnglish };
 }
 
 export async function readLatestHeartbeatReport(repository) {
