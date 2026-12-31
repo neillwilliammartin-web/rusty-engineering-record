@@ -3338,3 +3338,13 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - The last observed scheduled snapshot (run 52893835141, retrieved 03:26:44Z) is stale and explicitly unverified/estimated. No newer natural poller run was present at 03:59:57Z. Next scheduled poll slot from the configured cron is 04:10Z. Do not manually dispatch.
 - Both production migrations 0012 and 0013 remain applied and verified. Do not rerun either.
 - PR #1611 remains draft/open/unmerged/undeployed. Fresh explicit approval is still required for Worker deployment. No production or public Moltbook action occurred.
+
+
+## 2026-12-31T04:35Z UTC — current release continuation: marker trigger prepared
+
+- PR #1611 merged Worker candidate at `48170e90ad8e813b96bd565d10c91461ec95a318`. First guarded release run 52900426640 stopped at non-D1 reserve check because Cloudflare's retained errored Workflow inventory included an unknown ID; no upload/staging/traffic change occurred.
+- PR #1641 merged exact Workflow diagnostics at `c1ef339be63fea521d6997b3f1ef6d6de61f2144`. Tested code head 9e68072 had Source CI 2,834/2,834, fast feedback, first-pass writing and offline CPU profile all green. Merge-head Source CI 52901849407 and first-pass writing 52901849415 passed.
+- A marker-only owner PR is being prepared to trigger the existing release workflow. The release workflow intentionally excludes verifier-only script changes from direct push triggers. On merge it must rerun all gates, including exact unknown errored Workflow detail diagnostics; any unknown failure still blocks.
+- The 03:26:44Z D1 Insights snapshot remains stale/unverified, but this is not a deployment prerequisite. Candidate governor still fails closed for new D1 work until fresh adequate evidence. Do not relax it. Migrations 0012 and 0013 are applied and verified; do not rerun.
+- Last observed production Worker version at 04:21Z failed-release preflight: 8f5275e9-20aa-4721-89b1-2a339e3a837c at 100%; not a fresh readback. Release workflow must re-read exact current version, Cron, Workflow and final traffic.
+- No manual poller/Workflow dispatch, direct Cloudflare query, synthetic heartbeat, challenge replay, public Moltbook action or direct upload. No automatic rollback.

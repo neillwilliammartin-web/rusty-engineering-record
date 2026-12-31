@@ -2228,3 +2228,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 **Validation:** Added exact boundary tests (35 minutes accepted; 35 minutes + 1 ms rejected) and a 40-minute estimate-horizon assertion. Do not treat this change as validated until exact-head CI completes successfully.
 
 **Production:** No live Cloudflare request, D1 query/migration, Worker deployment, Workflow dispatch, heartbeat or public Moltbook action was performed. Current usage snapshot remains stale; wait for the next natural poller run.
+
+
+## 2026-12-31T04:35Z UTC — owner-approved marker-only guarded release trigger prepared
+
+- PR #1641 merged exact Workflow-error diagnostics into the release branch as `c1ef339be63fea521d6997b3f1ef6d6de61f2144`. It keeps the exact historical errored-instance allowlist and fail-closed behavior, but now emits bounded exact instance/error/failed-step diagnostics.
+- Previous controlled release run 52900426640 failed before upload/staging at Workflow error inventory. No production state changed.
+- Prepared marker-only owner PR to trigger the existing guarded release workflow because verifier-only paths are intentionally excluded from direct release triggers. All gates must rerun against the exact merged marker commit; no bypass or threshold relaxation.
+- D1 snapshot freshness is not a deployment prerequisite; stale/insufficient snapshots remain a runtime admission hold for new D1 work. Migrations 0012/0013 are already applied and verified; do not rerun.
+- Pre-change audit: `docs/evidence/2026-12-31-guarded-release-marker-prechange.md`; post-change audit: `docs/evidence/2026-12-31-guarded-release-marker-postchange.md`.
