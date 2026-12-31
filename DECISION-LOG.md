@@ -1,3 +1,12 @@
+## 2027-01-01T00:50:00Z UTC — positive settled-reservation seed coverage still missing
+
+- Refreshed after the earlier DECISION-LOG HTTP 409. At exact PR head 19c64cb72cdd2ab6f906f8e481efd3e4de59eb41, the test helper now forwards `options.communityReservations`; that part of the previously identified gap has already been corrected by a concurrent branch commit.
+- Re-read the test file: it still contains no positive state-machine case for importing a valid settled community reservation, exact idempotent reseed, or same-fingerprint tombstone-content conflict.
+- Decision: add focused offline tests for one settled ordinary-comment tombstone and one settled follow tombstone, verify baseline count parity and exact reseed, and reject changed tombstone contents / mismatched count or bucket. Do not change production behavior.
+- The earlier failed audit write changed no files. No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2027-01-01T00:52:00Z UTC — add legacy reservation schema migration regression
 
 - Re-read the constructor's SQLite community-reservation table migration, index recreation, existing in-memory SQLite test harness and Activity-Control architecture migration requirement at exact PR head 6f419bd32081d305dc76a9f091493a18f7ba2d5b.
