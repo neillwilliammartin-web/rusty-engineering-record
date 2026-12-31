@@ -1483,11 +1483,12 @@ export class RustyActivityControlStateMachine {
     if (!state?.activeRun) return { status: 'no-active-run', inspectedAt: timestamp };
     const runStartedAt = state.activeRun.startedAt;
     const runStartedMs = isoTime(runStartedAt, 'active-run-started-at');
-    const leaseExpiresAt = isoTime(state.activeRun.leaseExpiresAt, 'active-run-lease-expires-at');
-    if (leaseExpiresAt > timestampMs) {
+    const leaseExpiresAt = state.activeRun.leaseExpiresAt;
+    const leaseExpiresAtMs = isoTime(leaseExpiresAt, 'active-run-lease-expires-at');
+    if (leaseExpiresAtMs > timestampMs) {
       return {
         status: 'running', runId: state.activeRun.runId,
-        leaseExpiresAt: state.activeRun.leaseExpiresAt, inspectedAt: timestamp
+        leaseExpiresAt, inspectedAt: timestamp
       };
     }
 
