@@ -2559,10 +2559,23 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async getNotificationScanCursor() {
       return clone(await get('notification_scan_cursor', 'singleton'));
     },
-    async setNotificationScanCursor(postId) {
+    async setNotificationScanCursor(postId, {
+      pageCursor = null,
+      pagePostIds = []
+    } = {}) {
       if (postId !== null && (typeof postId !== 'string' || !postId.trim())) throw new TypeError('postId must be null or a non-empty string');
+      if (pageCursor !== null && (typeof pageCursor !== 'string' || pageCursor.length > 512 ||
+          /[\u0000-\u001f]/u.test(pageCursor))) throw new TypeError('pageCursor must be null or a valid inbox cursor');
+      if (!Array.isArray(pagePostIds) || pagePostIds.length > 100 ||
+          pagePostIds.some(id => typeof id !== 'string' || !id.trim() || id.length > 160 ||
+            /[\u0000-\u001f]/u.test(id))) throw new TypeError('pagePostIds must be a bounded list of valid post IDs');
       const timestamp = now();
-      const value = { postId: postId === null ? null : postId.trim(), updatedAt: timestamp };
+      const value = {
+        postId: postId === null ? null : postId.trim(),
+        pageCursor,
+        pagePostIds: [...new Set(pagePostIds.map(id => id.trim()))],
+        updatedAt: timestamp
+      };
       const existing = await get('notification_scan_cursor', 'singleton');
       if (existing) {
         await replace('notification_scan_cursor', 'singleton', value, { state: 'active', updatedAt: timestamp });
@@ -2581,7 +2594,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (typeof db.batchAdmitted !== 'function') throw new Error('atomic notification checkpoint storage is unavailable');
       const timestamp = now();
       const pageValue = { cursor: pageCursor === null ? null : pageCursor.trim(), updatedAt: timestamp };
-      const scanValue = { postId: scanCursor === null ? null : scanCursor.trim(), updatedAt: timestamp };
+      const scanValue = { postId: scanCursor === null ? null : scanCursor.trim(), pageCursor: null, pagePostIds: [], updatedAt: timestamp };
       const results = await db.batchAdmitted([
         { queryId: 'heartbeat-notification-page-checkpoint',
           values: ['notification_page_cursor', timestamp, timestamp, JSON.stringify(pageValue)] },
