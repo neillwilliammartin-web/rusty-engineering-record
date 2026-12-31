@@ -1847,6 +1847,47 @@ function nextMidnight(now) {
   return next.toISOString();
 }
 
+function nextNaturalHeartbeatAt(now) {
+  const next = new Date(now);
+  const minute = next.getUTCMinutes();
+  if (minute < 15) next.setUTCMinutes(15, 0, 0);
+  else if (minute < 45) next.setUTCMinutes(45, 0, 0);
+  else next.setUTCHours(next.getUTCHours() + 1, 15, 0, 0);
+  return next.toISOString();
+}
+
+async function readOrdinaryCommentSourcePost(ports, job, now) {
+  const postId = job?.payload?.postId ?? job?.sourceId;
+  if (typeof postId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/u.test(postId)) {
+    return { status: 'held', reason: 'ordinary-comment-source-post-id-invalid' };
+  }
+  const reader = ports.discussionSourceReader;
+  if (!reader || typeof reader.getFullPost !== 'function') {
+    return { status: 'held', reason: 'ordinary-comment-source-reader-unavailable' };
+  }
+  let response;
+  try {
+    response = await reader.getFullPost(postId);
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    return {
+      status: 'deferred',
+      reason: error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error?.notSent === true
+        ? 'ordinary-comment-source-read-budget-exhausted'
+        : 'ordinary-comment-source-read-unavailable',
+      nextAttemptAt: nextNaturalHeartbeatAt(now)
+    };
+  }
+  const post = response?.post ?? response?.data?.post ?? response?.data ?? response;
+  const returnedId = post?.id ?? post?.post_id ?? post?.postId ?? null;
+  const content = post?.content ?? post?.text ?? null;
+  if (returnedId === null || String(returnedId) !== postId ||
+      typeof content !== 'string' || !content.trim()) {
+    return { status: 'held', reason: 'ordinary-comment-source-post-invalid' };
+  }
+  return { status: 'available', postId, checkedAt: now };
+}
+
 /**
  * Select one eligible public action using the same priority and recovery order
  * as the heartbeat runner. Eligibility remains caller-owned so the scheduled
@@ -3535,6 +3576,28 @@ export async function runHeartbeat(input, ports) {
     input, ports, job, intent, previousOutcome, now, nowMs
   );
   if (recoveredAction) return finish(input, ports, now, recoveredAction.status, recoveredAction);
+
+  // A new ordinary comment must re-read its exact source post immediately
+  // before preparation. This uses the protected three-read discussion lane;
+  // an unavailable or mismatched source never reaches a public POST.
+  if (!savedIntent && !previousOutcome && job.kind === 'ordinary-comment') {
+    const sourceRead = await readOrdinaryCommentSourcePost(ports, job, now);
+    if (sourceRead.status !== 'available') {
+      const base = job.state === 'deferred' ? transitionJob(job, 'queued') : job;
+      const updated = transitionJob(base, sourceRead.status, {
+        reason: sourceRead.reason,
+        nextAttemptAt: sourceRead.nextAttemptAt ?? null
+      });
+      await replaceAndSave(input, ports, job, updated);
+      return finish(input, ports, now, sourceRead.status, {
+        job: updated,
+        reason: sourceRead.reason,
+        nextAttemptAt: sourceRead.nextAttemptAt ?? null,
+        publicWrites: 0,
+        ordinaryCommentsAttempted: 0
+      });
+    }
+  }
 
   // Apply the same final-content payment guard to ordinary comments and
   // notification replies before their public intent is persisted. Existing
