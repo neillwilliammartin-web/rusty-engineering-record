@@ -1,3 +1,12 @@
+## 2026-12-31T20:25:22Z UTC — assert profile ownership for every public action, not every heartbeat
+
+- The exact-head 48-slot replay now reaches all 55 expected public writes and completes all five scheduled original posts. Its only failure is the assertion that profile checks total 48.
+- The added per-slot trace shows profileChecks equals initialPublicWrites plus continuationAttemptPublicWrites for every slot. Slots with a second public action correctly perform a second ownership check; slots with no public write perform none. The total is 55 checks for 55 writes.
+- Decision: preserve the stronger behavior: verify profile ownership immediately before every public write. Replace the stale 48-per-heartbeat assertion with two checks: total profile checks equal total public writes, and each slot's profileChecks equals its initial plus continuation public-write count. Do not cache or weaken ownership verification to satisfy the old count.
+- This is a test expectation correction only. Re-run the exact-head full suite to confirm the remaining notification-draft and AI assertions, plus the 48-slot replay, all pass. No production or live activity/resources changed.
+
+---
+
 ## 2026-12-31T20:25:19Z UTC — correct the 48-slot profile-check invariant
 
 - The exact-head full offline suite reached the 48-slot/55-action workload and failed only at the old assertion that total profile checks must equal 48. The diagnostic trace records 55 profile checks for 55 published-action attempts: some heartbeats have no action and correctly perform zero checks; heartbeats that perform two actions correctly perform two checks.
