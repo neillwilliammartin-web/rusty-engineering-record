@@ -2889,7 +2889,7 @@ test('independent critic reviews a high-value first draft and records its separa
   assert.ok(calls[1].input.messages[1].content.length + 180 <= 1_800, 'critic prompt plus reservation allowance fits the protected lane');
   assert.equal(repo.calls.filter(call => call[0] === 'reserve' && call[1] === 'aiWritingCritiques').length, 1);
   const criticReservationId = repo.calls.find(call => call[0] === 'reserve' && call[1] === 'aiWritingCritiques')?.[3];
-  assert.match(criticReservationId, /^ai-writing-critic:scheduled-post:scope-[0-9a-f]{32}:attempt-0$/u,
+  assert.match(criticReservationId, /^ai-writing-critic:scheduled-post:scope-[0-9a-f]{64}:attempt-0$/u,
     'critic reservation identity must be purpose-qualified and stable for this scheduled post');
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
