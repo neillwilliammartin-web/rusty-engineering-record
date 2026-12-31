@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import worker, { RustyActivityControl } from '../../src/activity-control/index.js';
 import { RustyActivityControlStateMachine } from '../../src/activity-control/state-machine.js';
+import { createActivityControlAiRepository } from '../../src/activity-control/ai-accounting-adapter.js';
 import { calculateDailyWorkflowStepEnvelope, canStartPublicAction, DAILY_WORKFLOW_STEP_LIMITS } from '../../src/activity-control/daily-workflow-budget.js';
 import {
   acceptWorkflowShardHandoff,
@@ -380,6 +381,34 @@ test('a stale day or expired prepared item cannot be claimed', () => {
   seed(control, [manifest('expired', { expiresAt: '2026-12-31T14:00:00.000Z' })]);
   assert.throws(() => claim(control, 'expired', 'a', 'hb', '2026-12-31T14:30:00.000Z'), /prepared-action-expired/u);
   assert.throws(() => claim(control, 'expired', 'a', 'hb', '2027-01-01T00:01:00.000Z'), /activity-day-not-seeded/u);
+});
+
+test('Durable Object AI adapter exposes the writer contract without a D1 fallback', async () => {
+  const storage = createStorage();
+  const control = new RustyActivityControl({ storage });
+  const adapter = createActivityControlAiRepository(control);
+  const allowance = {
+    dayUtc, verified: true, dailyNeuronLimit: 10_000, workingNeuronLimit: 6_748,
+    invocationLimit: 189, bucketLimits: { aiCommunityWriting: 6_748 }
+  };
+  assert.deepEqual(await adapter.seedAiAllowance(allowance), { status: 'seeded', dayUtc });
+  const reservation = await adapter.reserveUsage(
+    'aiCommunityWriting', 151, 'ai-community-comment:adapter', seededAt
+  );
+  assert.deepEqual(reservation, {
+    ok: true,
+    reservation: { id: 'ai-community-comment:adapter', status: 'pending' }
+  });
+  assert.equal(await adapter.settleUsage(reservation.reservation.id, 18, { usageSource: 'measured' }), true);
+  assert.equal(await adapter.getAiQuotaLock(dayUtc), null);
+  assert.deepEqual(await adapter.listRecentPublicComments(10), []);
+  assert.throws(() => adapter.listRecentPublicComments(11), /public comment history limit/u);
+});
+
+test('Durable Object AI adapter rejects incomplete RPC stubs instead of falling back', () => {
+  assert.throws(() => createActivityControlAiRepository({
+    reserveUsage() {}, settleUsage() {}
+  }), /activity-control AI RPC method is missing/u);
 });
 
 test('offline AI allowance requires a verified bounded seed and is idempotent', () => {
