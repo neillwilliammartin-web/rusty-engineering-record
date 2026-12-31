@@ -248,7 +248,9 @@ function normaliseReservationKeys(values, field) {
 
 export function createD1CommunityActionBudgetRepository(db) {
   assertDatabase(db);
-  const localQueryCatalogue = createD1QueryCatalogue(createD1CommunityActionBudgetQueryCatalogueEntries());
+  const localQueryCatalogue = createD1QueryCatalogue(
+    createD1CommunityActionBudgetQueryCatalogueEntries(), { requireCostBounds: true }
+  );
   const prepareAdmitted = (queryId, ...values) => {
     if (typeof db.prepareAdmitted === 'function') return db.prepareAdmitted(queryId, ...values);
     const sql = localQueryCatalogue.admit(queryId, values);
