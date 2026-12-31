@@ -5,6 +5,16 @@ const COMMENT_KINDS = new Set(['comment', 'reply', 'thread']);
 const ACTION_KINDS = new Set([...COMMENT_KINDS, 'post']);
 const MAX_MANIFESTS = 100;
 
+const AI_BUCKET_PARENTS = Object.freeze({
+  aiCommunityComments: 'aiCommunityWriting',
+  aiCommunityCommentRepairs: 'aiCommunityWriting',
+  aiConversationReturns: 'aiCommunityWriting',
+  aiInitialDiscussionComments: 'aiCommunityWriting'
+});
+const AI_BUCKET_CHILDREN = Object.freeze({
+  aiCommunityWriting: Object.freeze(Object.keys(AI_BUCKET_PARENTS))
+});
+
 function validDay(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(value)) return false;
   const timestamp = Date.parse(value + 'T00:00:00.000Z');
@@ -419,8 +429,16 @@ export class RustyActivityControlStateMachine {
       !Number.isSafeInteger(limit) || limit < 1 || limit > workingNeuronLimit)) {
       throw new Error('invalid-ai-bucket-limits');
     }
-    const total = entries.reduce((sum, [, limit]) => sum + limit, 0);
+    const parentBuckets = new Set(Object.values(AI_BUCKET_PARENTS));
+    const total = entries.reduce((sum, [bucket, limit]) => sum + (parentBuckets.has(bucket) ? 0 : limit), 0);
     if (total > workingNeuronLimit) throw new Error('ai-bucket-limits-exceed-working-limit');
+    for (const [parent, children] of Object.entries(AI_BUCKET_CHILDREN)) {
+      const childTotal = children.reduce((sum, child) => sum + (bucketLimits[child] ?? 0), 0);
+      if (childTotal > 0 && (!Number.isSafeInteger(bucketLimits[parent]) || childTotal < 1 ||
+          bucketLimits[parent] < 1 || bucketLimits[parent] > workingNeuronLimit)) {
+        throw new Error('invalid-ai-parent-bucket-limit');
+      }
+    }
     const bucketJson = JSON.stringify(Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b))));
     return this.storage.transactionSync(() => {
       const existing = one(this.sql, 'SELECT * FROM rusty_activity_ai_budget WHERE singleton=1');
@@ -468,6 +486,19 @@ export class RustyActivityControlStateMachine {
         return { ok: false, reason: 'ai-neuron-limit' };
       }
       if (Number(totals.bucket_neurons) + estimatedNeurons > bucketLimit) return { ok: false, reason: 'ai-bucket-limit' };
+      const parentBucket = AI_BUCKET_PARENTS[bucket];
+      if (parentBucket) {
+        const children = AI_BUCKET_CHILDREN[parentBucket];
+        const parentLimit = bucketLimits[parentBucket];
+        if (!Number.isSafeInteger(parentLimit)) return { ok: false, reason: 'ai-parent-bucket-unconfigured' };
+        const placeholders = children.map(() => '?').join(',');
+        const parentTotals = one(this.sql,
+          "SELECT COALESCE(SUM(CASE WHEN status='settled' THEN actual_neurons ELSE estimated_neurons END),0) AS parent_neurons FROM rusty_activity_ai_reservations WHERE day_utc=? AND bucket IN (" + placeholders + ")",
+          budget.day_utc, ...children);
+        if (Number(parentTotals.parent_neurons) + estimatedNeurons > parentLimit) {
+          return { ok: false, reason: 'ai-parent-bucket-limit' };
+        }
+      }
       this.sql.exec(
         "INSERT INTO rusty_activity_ai_reservations(reservation_id,day_utc,bucket,estimated_neurons,actual_neurons,purpose,reserved_at,settled_at,usage_source,status) VALUES(?,?,?,?,NULL,?,?,NULL,NULL,'pending')",
         reservationId, budget.day_utc, bucket, estimatedNeurons, purpose, at
@@ -497,17 +528,31 @@ export class RustyActivityControlStateMachine {
       const projected = Number(totals.neurons) - reservation.estimated_neurons + actualNeurons;
       const projectedBucket = Number(totals.bucket_neurons) - reservation.estimated_neurons + actualNeurons;
       const bucketLimits = JSON.parse(budget?.bucket_limits_json ?? '{}');
+      const parentBucket = AI_BUCKET_PARENTS[reservation.bucket];
+      let projectedParent = null;
+      if (parentBucket) {
+        const children = AI_BUCKET_CHILDREN[parentBucket];
+        const placeholders = children.map(() => '?').join(',');
+        const parentTotals = one(this.sql,
+          "SELECT COALESCE(SUM(CASE WHEN status='settled' THEN actual_neurons ELSE estimated_neurons END),0) AS parent_neurons FROM rusty_activity_ai_reservations WHERE day_utc=? AND bucket IN (" + placeholders + ")",
+          reservation.day_utc, ...children);
+        projectedParent = Number(parentTotals.parent_neurons) - reservation.estimated_neurons + actualNeurons;
+      }
       this.sql.exec(
         "UPDATE rusty_activity_ai_reservations SET actual_neurons=?,settled_at=?,usage_source=?,status='settled' WHERE reservation_id=? AND status='pending'",
         actualNeurons, settledAt, usageSource, reservationId
       );
       if (budget && (projected > Math.min(budget.working_neuron_limit, budget.daily_neuron_limit) ||
-          projectedBucket > (bucketLimits[reservation.bucket] ?? 0))) {
+          projectedBucket > (bucketLimits[reservation.bucket] ?? 0) ||
+          (parentBucket && projectedParent > (bucketLimits[parentBucket] ?? 0)))) {
         const lock = {
           dayUtc: reservation.day_utc, lockedAt: settledAt,
           resetAt: new Date(Date.parse(reservation.day_utc + 'T00:00:00.000Z') + 86_400_000).toISOString(),
-          reason: projectedBucket > (bucketLimits[reservation.bucket] ?? 0)
-            ? 'measured-ai-usage-exceeded-bucket-reserve' : 'measured-ai-usage-exceeded-working-reserve', model: null
+          reason: parentBucket && projectedParent > (bucketLimits[parentBucket] ?? 0)
+            ? 'measured-ai-usage-exceeded-parent-bucket-reserve'
+            : projectedBucket > (bucketLimits[reservation.bucket] ?? 0)
+              ? 'measured-ai-usage-exceeded-bucket-reserve' : 'measured-ai-usage-exceeded-working-reserve',
+          model: null
         };
         this.sql.exec('UPDATE rusty_activity_ai_budget SET quota_lock_json=? WHERE singleton=1', JSON.stringify(lock));
       }
