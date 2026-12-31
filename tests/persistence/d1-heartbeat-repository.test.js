@@ -4616,10 +4616,14 @@ test('notification ID and heartbeat-event reads reject invalid bindings before p
     'notification_comment_page_cursor', JSON.stringify(['post-1'])
   ).all();
   await metered.prepareAdmitted('heartbeat-events-by-parent-read', 'heartbeat-1', 500).all();
-  assert.equal(providerPrepareCalls, 3,
+  await metered.prepareAdmitted('heartbeat-jobs-by-ids-read', JSON.stringify(['job-1'])).all();
+  await metered.prepareAdmitted('heartbeat-events-by-ids-read', JSON.stringify(['event-1'])).all();
+  assert.equal(providerPrepareCalls, 5,
     'each valid fixed read shape should prepare exactly once');
   assert.ok(preparedSql[0].endsWith('LIMIT 90'), 'notification ID reads must state their 90-ID cap');
   assert.ok(preparedSql[1].endsWith('LIMIT 90'), 'notification cursor reads must state their 90-ID cap');
+  assert.ok(preparedSql[3].endsWith('LIMIT 90'), 'job ID reads must state their 90-ID cap');
+  assert.ok(preparedSql[4].endsWith('LIMIT 2000'), 'heartbeat event ID reads must state their 2000-ID cap');
 });
 
 
