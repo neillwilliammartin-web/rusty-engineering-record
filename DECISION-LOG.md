@@ -1,3 +1,9 @@
+## 2026-12-31T22:03:00Z UTC — verification runner async identity hash bug isolated
+
+- Exact first-pass CI exposed a second failure in the strict accounted verification-runner replay test. The shared scope compactor was upgraded to asynchronous SHA-256, and the writer correctly awaits it, but the verification runner interpolated the returned Promise without awaiting it. Different solver pass scopes therefore collapsed to the same string representation and the legitimate correction pass was incorrectly held as a duplicate.
+- The critic identity assertion also expected the previous 32-hex custom hash, while the current collision-resistant SHA-256 scope is 64 hex characters. Update the runner to await the hash before constructing its reservation ID and update the assertion to 64 hex. Preserve the same stable scope semantics and never send the internal identity to Workers AI.
+- The previous first-pass CI had 157 tests with two failures; the offline CPU profile showed the same critic assertion failure. Full Source CI was cancelled by a later commit. Re-run all affected checks after this correction. No live AI/public activity or production resource touched.
+
 ## 2026-12-31T21:59:00Z UTC — host AI allowance seed kept closed; offline adapter tests separated
 
 - Changed the isolated Durable Object host's `seedAiAllowance` RPC to reject with `account-wide-durable-object-budget-unverified`. The host constructor continues to hard-close the public-action budget grant. This prevents a caller from turning a caller-supplied `verified:true` flag into spendable AI allowance before account-wide usage and 25% reserve evidence exist.
