@@ -215,7 +215,7 @@ export function createWorkflowNotificationSyncSummary({
   return Object.freeze({ available, durableBacklogAvailable });
 }
 
-function validatePreflightD1Usage(value) {
+export function validatePreflightD1Usage(value) {
   if (value === undefined || value === null) return null;
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
       value.version !== 1 ||
