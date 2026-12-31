@@ -3279,3 +3279,12 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - Commits `01443462f56e1071ec1dd82af5d29ccfa053e8d1`, `cbafeb968859b35c528ae79824225b218ee3ce2a`, and `af9dc12f59f25d8fd15d0dccf86e9e941ffeb988` add a compact diagnostic for each selected post: retry classification, home-reported count, saved notification count, saved comment-page cursor and truncation flag. The 48-slot failure payload includes those details for each natural slot.
 - This is diagnostic-only. It does not alter the retry selector, cursor advancement, page completion, daily caps, public write pacing, editorial gates, rendered verification or retry/no-resend behaviour.
 - Validation is pending on the exact new candidate head. No production or live Rusty resources/actions were touched.
+
+
+## 2026-12-31T20:18:16Z UTC — terminal inbox poll was resetting the independent post scan cursor (fix decision)
+
+- Re-read the exact-head CPU-profile failure for candidate `13dc4ae0529c0609ebf2c788a82d06c3105ae1e1`, both failing terminal-page tests, `commitNotificationInboxPageWorkUnit`, and the D1 repository's paired continuation-checkpoint implementation.
+- The two focused failures are not merely stale expectations. The terminal-page branch retains the inbox cursor but still calls the paired checkpoint with `scanCursor: null`, which clears the independent post scan cursor. The helper's own contract and the new regression tests require terminal re-polls to preserve that scan cursor.
+- Decision: when a fully processed page is terminal (`hasMore === false`), persist the same inbox cursor through the page-only repository operation and do not call the paired checkpoint or scan-cursor reset. Keep the paired page+scan reset for a genuinely advancing page (`hasMore === true`), where moving to a new inbox page correctly starts a new post scan. If page-only persistence is unavailable, fail closed rather than clearing the scan cursor.
+- Add/adjust focused tests to assert the terminal cursor is retained and no scan reset is attempted for both a non-null tail cursor and a null first-page cursor. Re-run notification sync tests, full 48-slot workload replay and exact-head CI before considering the fix validated.
+- This changes only offline-tested cursor handling. No production Worker, D1 data, KV, Durable Object, Cron, AI service, live Moltbook action, binding, budget, secret or deployment was touched.
