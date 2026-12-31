@@ -105,3 +105,12 @@ Candidate code/test head `3a4bbcc6b616da9a6f9e9b4bbb2c2a1df24756d0` passed:
 - First-pass writing regression `52949597844`.
 
 PR #1675 remains draft and unmerged. No production deployment or runtime operation occurred.
+
+
+## Release-blocking review — 2026-12-31T11:04:51Z
+
+The 90-minute stale-snapshot fallback currently extends the reporting tail using an empirical 2× rate estimate. This is deliberately conservative against the selected recent baseline, but it is not a mathematical upper bound for unknown account-wide D1 activity during the gap. The maximum snapshot age is not a maximum possible usage rate. All measured other-database usage remains included; it must never be assumed zero. Do not release the fallback as a guarantee against underestimation until a defensible account-wide gap bound is established.
+
+The preflight `statusOnly` result is returned and logged without starting a Workflow; it is not a durable heartbeat report. Separately, a next-step D1 budget denial still enters the generic Workflow failure path rather than a completed-with-holds path. These are release blockers, not passing behaviours.
+
+The source-derived per-query and phase envelopes remain candidate-only and passed exact-head offline CI. PR #1675 remains draft and unmerged. No production deployment or runtime operation occurred.
