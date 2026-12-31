@@ -178,6 +178,39 @@ test('D1 governor reserves a bounded single-heartbeat burst so worst-case steps 
   assert.equal(initialization.allowed, true, JSON.stringify(initialization));
 });
 
+test('D1 governor admits the complete worst-case initialization, work, finalization and settlement sequence', () => {
+  const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
+  const decision = calculateD1DailyReservation(state, snapshot(), {
+    slotIndex: 0,
+    now: '2026-12-30T01:00:00.000Z'
+  });
+  assert.equal(decision.allowed, true);
+  const preflightUsage = {
+    status: 'complete', rowsRead: 0, rowsWritten: 0, queryCount: 0, unknownMetadataCount: 0
+  };
+  const steps = [
+    { stepClass: 'initialization', rowsRead: 0, rowsWritten: 0 },
+    { stepClass: 'work-unit', rowsRead: 150_000, rowsWritten: 2_000 },
+    { stepClass: 'finalization', rowsRead: 165_000, rowsWritten: 2_250 },
+    { stepClass: 'settlement', rowsRead: 174_900, rowsWritten: 4_253 }
+  ];
+  for (const step of steps) {
+    const checked = evaluateD1StepBudget({
+      reservation: decision.reservation,
+      preflightUsage,
+      usageSnapshot: {
+        status: 'complete',
+        rowsRead: step.rowsRead,
+        rowsWritten: step.rowsWritten,
+        queryCount: 1,
+        unknownMetadataCount: 0
+      },
+      stepClass: step.stepClass
+    });
+    assert.equal(checked.allowed, true, step.stepClass + ': ' + JSON.stringify(checked));
+  }
+});
+
 test('D1 governor carries the estimated reporting tail into reservations without rewriting measured totals', () => {
   const state = createInitialD1DailyGovernorState('2026-12-30', '2026-12-30T01:00:00.000Z');
   const legacy = snapshot({
