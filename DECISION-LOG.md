@@ -1,3 +1,12 @@
+## 2026-12-31T20:25:19Z UTC — correct the 48-slot profile-check invariant
+
+- The exact-head full offline suite reached the 48-slot/55-action workload and failed only at the old assertion that total profile checks must equal 48. The diagnostic trace records 55 profile checks for 55 published-action attempts: some heartbeats have no action and correctly perform zero checks; heartbeats that perform two actions correctly perform two checks.
+- Re-read the fake platform: profileChecks increments on each checkPublicProfile call, and the same test records each public submit in writeEvents. The actual safety invariant is one profile check per public action, not exactly one check per heartbeat.
+- Decision: assert total profile checks equals total public writes, and assert each slot's profileChecks equals that slot's write-event count. This preserves the requirement that every public action receives a profile check while allowing no-action slots and multiple-action continuations. Do not weaken the 48 natural heartbeat, 50 comment/reply, five-post, or 55-total-action assertions.
+- Rerun the exact 48-slot replay and complete CI. No production or live activity/resources changed.
+
+---
+
 ## 2026-12-31T20:22:28Z UTC — make unchanged terminal inbox polls a no-write operation
 
 - Re-read the terminal-page decision, D1 cursor repository methods, commitNotificationInboxPageWorkUnit, runNotificationInboxPageCursorCommitStep and the exact terminal-poll regressions.
