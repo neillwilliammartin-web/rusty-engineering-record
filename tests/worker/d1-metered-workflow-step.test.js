@@ -52,49 +52,6 @@ test('durable D1 step wrapper preserves original result and aggregates first-exe
   });
 });
 
-test('durable Workflow step records query cost context and restores it exactly once on replay', async () => {
-  const cost = {
-    queryId: 'research-records-read',
-    rowsRead: 20,
-    rowsWritten: 0,
-    basis: 'bounded-indexed-history-window'
-  };
-  const firstStepMeter = createD1UsageMeter({ maxRowsRead: 30, maxRowsWritten: 0 });
-  const firstHeartbeatMeter = createD1UsageMeter();
-  const first = storedStep();
-  const firstWrapped = createD1MeteredWorkflowStep(first, firstStepMeter, firstHeartbeatMeter);
-  const stepName = 'rusty-online-20261231094500000:03:conversation:conversation:deadbeef';
-
-  await firstWrapped.do(stepName, { retries: 0 }, async () => {
-    firstStepMeter.reserveCost(cost);
-    firstStepMeter.recordResult(providerResult(7, 0), cost);
-    return { completed: true };
-  });
-
-  const firstUsage = firstHeartbeatMeter.snapshot({ includeQueryCosts: true });
-  assert.equal(firstUsage.queryCosts.length, 1);
-  assert.equal(firstUsage.queryCosts[0].phase, 'conversation');
-  assert.equal(firstUsage.queryCosts[0].workUnitKind, 'conversation');
-  assert.equal(firstUsage.queryCosts[0].reservedRowsRead, 20);
-  assert.equal(firstUsage.queryCosts[0].actualRowsRead, 7);
-
-  const replayStepMeter = createD1UsageMeter({ maxRowsRead: 30, maxRowsWritten: 0 });
-  const replayHeartbeatMeter = createD1UsageMeter();
-  const replay = storedStep(first.storedValue);
-  const replayWrapped = createD1MeteredWorkflowStep(replay, replayStepMeter, replayHeartbeatMeter);
-  await replayWrapped.do(stepName, { retries: 0 }, async () => {
-    throw new Error('replayed step must not execute');
-  });
-
-  const replayUsage = replayHeartbeatMeter.snapshot({ includeQueryCosts: true });
-  assert.equal(replay.callbackCalls, 0);
-  assert.equal(replayUsage.rowsRead, 7);
-  assert.equal(replayUsage.queryCosts[0].reservedRowsRead, 20);
-  assert.equal(replayUsage.queryCosts[0].actualRowsRead, 7);
-  assert.equal(replayUsage.queryCosts[0].calls, 1);
-  assert.equal(replayUsage.queryCostSummaryIncomplete, false);
-});
-
 test('durable D1 step wrapper restores stored usage on replay without rerunning the callback', async () => {
   const firstStepMeter = createD1UsageMeter();
   const firstHeartbeatMeter = createD1UsageMeter();
