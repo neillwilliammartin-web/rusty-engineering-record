@@ -670,6 +670,18 @@ test('public action result quarantines pre-claim and future rendered readback ti
     claimToken: futureClaim.claimToken,
     proof: validProof(futureClaim, { readbackAt: '2999-12-31T23:59:59.000Z' })
   }), { status: 'quarantined', actionId: futureClaim.actionId, idempotent: false });
+
+  const afterResultClaim = claim(
+    control, 'future-after-result-proof', 'a', 'heartbeat-after-result-proof',
+    '2026-12-31T14:30:42.000Z'
+  );
+  assert.deepEqual(control.recordActionResult({
+    actionId: afterResultClaim.actionId,
+    claimToken: afterResultClaim.claimToken,
+    proof: validProof(afterResultClaim, { readbackAt: '2026-12-31T14:30:43.000Z' }),
+    now: '2026-12-31T14:30:42.500Z'
+  }), { status: 'quarantined', actionId: afterResultClaim.actionId, idempotent: false },
+  'a readback timestamp after the recorded result time is not accepted even if before wall clock');
 });
 
 test('started-action recovery returns persisted claim tokens by profile without creating a new claim', () => {
@@ -1002,6 +1014,10 @@ test('thread action claim atomically consumes its exact pending community reserv
   assert.equal(claimed.status, 'started');
   assert.equal(claimed.kind, 'thread');
   assert.equal(control.getCommunityActionReservation(owner.reservationKey).status, 'started');
+  const startedBucket = control.getCommunityActionBudgetSnapshot(owner.now).buckets.ordinary_comment;
+  assert.equal(startedBucket.started, 1);
+  assert.equal(startedBucket.committed, 1,
+    'the started reservation remains charged in its community bucket');
   assert.equal(control.getSharedCommentReplyBudgetSnapshot(owner.now).committed, 1,
     'the started action replaces its pending reservation without changing the shared total');
   assert.throws(() => control.releaseCommunityAction(owner.reservationKey, {
