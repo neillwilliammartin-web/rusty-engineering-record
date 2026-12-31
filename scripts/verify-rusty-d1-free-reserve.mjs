@@ -2433,6 +2433,8 @@ export function evaluateCloudflareFreeReserve({
   };
 }
 
+// This verifier is part of production release acceptance. Changes to its safety decision
+// must retrigger the controlled release so the same approved candidate is rechecked.
 export async function runCloudflareFreeReserveCheck({
   token,
   analyticsToken = token,
