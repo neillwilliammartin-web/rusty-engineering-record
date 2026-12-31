@@ -2627,3 +2627,10 @@ PR #1675 remains draft, open and unmerged. These green checks validate only the 
 - The PR head after that source commit is `107840e51cb62f9a10d3765ca49db637f9218b73` and contains audit documentation only. It does not change source, tests or deployment configuration; the four checks therefore cover the current executable candidate.
 - This validates the offline state machine, D1 carry-over/cap checks, thread fail-closed guard and isolated Worker dry-run only. It does not validate an actual Durable Object namespace, account-wide Free-plan headroom, live RPC binding, D1-independent runtime, community reservation port or AI reservation. Production budget verifier remains hard-closed; PR remains draft.
 - No Cloudflare namespace/Worker, production binding, D1/KV data, deployment, public Moltbook action, Cron, secret, model or budget changed.
+
+## 2026-12-31T14:37:25.476Z UTC — daily Workflow coordinator alternative assessed
+
+- Investigated Cloudflare Workflows as a possible replacement for a new SQLite Durable Object because the current GraphQL metrics catalogue does not expose account-wide DO SQLite row usage.
+- Documented an event-driven, one-instance-per-UTC-day design using `sendEvent` and repeated `waitForEvent`. Cloudflare confirms buffered events for an already-created instance, but the design has a one-way event API, single-instance failure risk, and must keep all normal/stale public writes behind one shared ledger.
+- Workers Free Workflows limits are 3,000 steps/day account-wide, 1,024 steps per instance, 100 concurrent instances, 100,000 daily executions shared with Workers, 10 ms CPU per invocation, 100 MB state/instance, 1 GB-month storage and three-day retention. The 25%-reserve working ceiling is 2,250 steps/day. A lower-bound 268-step sketch is not a complete envelope; existing Workflows, retries and other account use remain unmeasured.
+- Decision: do not switch architecture yet. Build only an offline event/step simulator and measure exact step budgets before considering any live binding. No production resources or state changed.
