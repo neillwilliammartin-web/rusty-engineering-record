@@ -25,7 +25,7 @@ export const D1_DAILY_GOVERNOR_LIMITS = Object.freeze({
   preflightRowsWrittenReserve: 12,
   minimumWorkRowsRead: 100,
   minimumWorkRowsWritten: 5,
-  snapshotMaxAgeMs: 25 * 60_000,
+  snapshotMaxAgeMs: 35 * 60_000, // 30-minute poller cadence plus the five-minute Insights window offset.
   pollerRowsReadReserve: 100,
   pollerRowsWrittenReserve: 5,
   settlementRowsReadReserve: 100,
