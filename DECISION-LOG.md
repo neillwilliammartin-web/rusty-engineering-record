@@ -1,3 +1,11 @@
+## 2027-01-01T00:13:00Z UTC — add stale community-reservation ownership regressions
+
+- Added offline tests proving the stale inspector derives a reservation owner from the prefix before `:community:` and the persisted job idempotency key, not the optional SQLite `job_id` field. The test deliberately creates the owner intent before the stale run; the reservation owner still pulls that intent into the bounded action scan.
+- Added negative/terminal cases: ownerless pending reservation is orphaned and blocks; terminal uncertain reservation with a terminal held owner remains charged but does not pin the lease. Added 2,001 community-candidate overflow coverage.
+- The source query and partial index were already committed in 013676b3; this test commit is 5581bafeca5ebacd8c17f9b8fcffe464e136db15. No live changes. Exact-head CI required.
+
+---
+
 ## 2027-01-01T00:13:00Z UTC — require the action-intent record to belong to the reservation owner
 
 - Re-read the architecture's exact owner-chain requirement and the current `savePublicActionIntent`, `getPublicActionIntent`, and `reserveCommunityAction` implementations at exact PR head 5581bafeca5ebacd8c17f9b8fcffe464e136db15.
