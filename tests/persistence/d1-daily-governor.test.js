@@ -577,8 +577,8 @@ test('fresh verified snapshot funds the full daily status-report pool before hea
   const state = db.get('d1_daily_governor', '2026-12-30');
 
   assert.equal(state.statusReportPool.status, 'active');
-  assert.equal(state.statusReportPool.reservedRowsRead, 1_200);
-  assert.equal(state.statusReportPool.reservedRowsWritten, 528);
+  assert.equal(state.statusReportPool.reservedRowsRead, 10_800);
+  assert.equal(state.statusReportPool.reservedRowsWritten, 1_104);
   assert.equal(state.statusReportPool.claims.length, 0);
   assert.equal(reserved.reservation.reservedRowsRead, D1_DAILY_GOVERNOR_LIMITS.maxRowsReadPerHeartbeat);
   assert.equal(reserved.reservation.reservedRowsWritten, D1_DAILY_GOVERNOR_LIMITS.maxRowsWrittenPerHeartbeat);
@@ -599,8 +599,8 @@ test('fresh verified snapshot funds the full daily status-report pool before hea
   }, fresh, {
     slotIndex: 3, now: '2026-12-30T01:16:00.000Z'
   });
-  assert.equal(withoutPool.remainingRowsRead - withPool.remainingRowsRead, 1_200);
-  assert.equal(withoutPool.remainingRowsWritten - withPool.remainingRowsWritten, 528);
+  assert.equal(withoutPool.remainingRowsRead - withPool.remainingRowsRead, 10_800);
+  assert.equal(withoutPool.remainingRowsWritten - withPool.remainingRowsWritten, 1_104);
 });
 
 test('fresh snapshot can fund status reports even when the full heartbeat reservation is held', async () => {
@@ -627,13 +627,13 @@ test('fresh snapshot can fund status reports even when the full heartbeat reserv
       now: '2026-12-30T01:16:00.000Z'
     }),
     error => error.d1ReportPoolAdmission?.status === 'available' &&
-      error.d1ReportPoolAdmission.reservedRowsRead === 25 &&
-      error.d1ReportPoolAdmission.reservedRowsWritten === 11
+      error.d1ReportPoolAdmission.reservedRowsRead === 225 &&
+      error.d1ReportPoolAdmission.reservedRowsWritten === 23
   );
   const state = db.get('d1_daily_governor', '2026-12-30');
   assert.equal(state.statusReportPool.status, 'active');
-  assert.equal(state.statusReportPool.reservedRowsRead, 1_200);
-  assert.equal(state.statusReportPool.reservedRowsWritten, 528);
+  assert.equal(state.statusReportPool.reservedRowsRead, 10_800);
+  assert.equal(state.statusReportPool.reservedRowsWritten, 1_104);
   assert.equal(state.reservations.length, 0);
 });
 
@@ -692,8 +692,8 @@ test('status-report slot claims are idempotent and poison the pool after uncerta
     now: '2026-12-30T01:16:00.000Z'
   });
   assert.equal(claim.status, 'claimed');
-  assert.equal(claim.reservedRowsRead, 25);
-  assert.equal(claim.reservedRowsWritten, 11);
+  assert.equal(claim.reservedRowsRead, 225);
+  assert.equal(claim.reservedRowsWritten, 23);
   assert.equal(db.get('d1_daily_governor', '2026-12-30').statusReportPool.claims.length, 1);
 
   const duplicate = await governor.claimStatusReportSlot({
