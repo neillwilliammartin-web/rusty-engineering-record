@@ -956,6 +956,10 @@ export function createMoltbookCommunityActionClient({
         ...(publicPostPageReadbackError ? { publicPostPageReadbackError: readbackErrorDetails(publicPostPageReadbackError) } : {})
       };
     } catch (error) {
+      // A recovery-lane rejection before send must reach the heartbeat engine,
+      // which records readbackPerformed=false and preserves the exact 8/8 lane.
+      // Ordinary transport failures still become bounded unavailable evidence.
+      if (recovery && isHardReadbackBudgetExhaustion(error)) throw error;
       return {
         available: false, authoritative: false, visible: false,
         evidence: 'public-readback-failed',

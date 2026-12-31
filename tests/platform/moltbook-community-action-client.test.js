@@ -1478,7 +1478,7 @@ test('reused-reservation recovery confirms an exact visible comment through the 
     'the bounded recovery lane does not spend a third request to fetch rendered evidence');
 });
 
-test('hard Worker readback budget exhaustion stops the fallback chain immediately', async () => {
+test('hard Worker readback budget exhaustion propagates during GET-only recovery', async () => {
   const action = intent('thread-participation', {
     threadId: 'post-readback-budget',
     commentText: 'A short public reply.',
@@ -1487,7 +1487,8 @@ test('hard Worker readback budget exhaustion stops the fallback chain immediatel
   const calls = [];
   const exhausted = Object.assign(new Error('Worker request lane exhausted'), {
     code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
-    failureCategory: 'worker_resource_limit'
+    failureCategory: 'worker_resource_limit',
+    notSent: true
   });
   const client = createMoltbookCommunityActionClient({
     apiKey: 'key',
@@ -1503,16 +1504,17 @@ test('hard Worker readback budget exhaustion stops the fallback chain immediatel
     fetchImpl: async () => response({ success: true })
   });
 
-  const result = await client.readback(action, {
-    submittedAt: '2026-12-16T23:00:00.000Z',
-    verificationRequired: true,
-    verificationStatus: 'uncertain',
-    verified: false
-  });
-
-  assert.equal(result.available, false);
-  assert.equal(result.errorCode, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
-  assert.deepEqual(calls, ['public-thread']);
+  await assert.rejects(
+    client.readback(action, {
+      submittedAt: '2026-12-16T23:00:00.000Z',
+      verificationRequired: true,
+      verificationStatus: 'uncertain',
+      verified: false
+    }, { recovery: true }),
+    error => error === exhausted && error.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error.notSent === true
+  );
+  assert.deepEqual(calls, ['public-thread'],
+    'a blocked recovery read must not fall through to another endpoint or public write');
 });
 
 test('fresh comment readback uses only one final public fallback when the visitor-facing page route exists', async () => {

@@ -1385,6 +1385,10 @@ export function createMoltbookHeartbeatPlatform({
       }
       return { available: false, visible: false, evidence: 'unsupported-public-readback-kind' };
     } catch (error) {
+      // Preserve the exact not-sent budget signal during GET-only recovery so
+      // reconcileUncertainPublicAction does not charge a request that never left.
+      if (recovery && (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ||
+          error?.failureCategory === 'worker_resource_limit')) throw error;
       return {
         available: false,
         visible: false,

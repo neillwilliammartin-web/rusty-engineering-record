@@ -2190,3 +2190,35 @@ test('profile verification probes agent status and records independent endpoint 
   assert.equal(result.agentStatusError.errorEndpoint, '/api/v1/agents/status');
   assert.equal(result.accountState, 'unknown');
 });
+
+
+test('readPublic propagates a not-sent recovery budget rejection to the heartbeat engine', async () => {
+  const action = intent('ordinary-comment', 'post-recovery-budget', {
+    postId: 'post-recovery-budget',
+    text: 'A public comment awaiting readback.',
+    parentCommentId: null
+  });
+  const exhausted = Object.assign(new Error('Worker request lane exhausted'), {
+    code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
+    failureCategory: 'worker_resource_limit',
+    notSent: true
+  });
+  const recoveryClient = readClient({
+    async getPublicPostComments() { throw exhausted; }
+  });
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret',
+    agentName: 'rustybollocks',
+    agentId: 'rusty-1',
+    defaultSubmolt: 'general',
+    readClient: readClient(),
+    readbackClient: readClient(),
+    readbackRecoveryClient: recoveryClient,
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+
+  await assert.rejects(
+    platform.readPublic(action.id, action, { remoteId: 'remote-recovery-comment' }, { recovery: true }),
+    error => error === exhausted && error.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' && error.notSent === true
+  );
+});

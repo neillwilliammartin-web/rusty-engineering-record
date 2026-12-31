@@ -3348,3 +3348,12 @@ No live Cloudflare API/D1 query, migration 0013, Worker deployment, Workflow dis
 - Marker-only PR #1643 already triggered the controlled release. Close PR #1648 (the additional path-filter change) unmerged; keep only the readback fix as the active candidate.
 - All five exact Workflow errors remain unapproved and release-blocking until the corrected runtime is deployed and their old instances are exactly verified as historical/cleared under the unchanged gate. Do not add wildcard allowlist entries.
 - No production API/D1 call, migration, Workflow dispatch, heartbeat, Worker deployment or public Moltbook action performed.
+
+
+## 2026-12-31T04:44Z UTC — recovery budget propagation fix in validation
+
+- New candidate branch: fix/rusty-readback-budget-propagation-20261231.
+- Both readback adapters now preserve hard budget-exhaustion exceptions during recovery only, allowing the heartbeat engine to classify an exact before-send rejection as not performed.
+- Added focused tests in the community-action and heartbeat-platform suites. Next: run exact-head CI; fix any fixture mismatch without changing the lane limit (8) or public-action safeguards.
+- Five natural production Workflow errors remain unapproved and release-blocking until the corrected runtime is deployed and the unchanged release verifier can reconcile them. Do not add wildcard historical errors.
+- No production API/D1 action, migration, Workflow dispatch, heartbeat, Worker deployment or public Moltbook action performed.

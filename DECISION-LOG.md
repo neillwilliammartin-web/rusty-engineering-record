@@ -2237,3 +2237,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Fix only the recovery-mode outer catch propagation in the community-action and heartbeat-platform adapters. Preserve non-recovery behavior, ordinary transport handling, held-state safety, no-POST behavior and exact lane limit 8. Add focused regressions.
 - Marker-only PR #1643 has already triggered the normal guarded release; close the additional path-filter PR #1648 as unnecessary. User approval remains respected; no production gates are waived.
 - No production API call, D1 query/migration, Worker deployment, Workflow dispatch, heartbeat or public Moltbook action performed during diagnosis.
+
+
+## 2026-12-31T04:44Z UTC — propagate not-sent recovery budget errors through readback adapters
+
+- Fixed both community-action and heartbeat-platform outer readback catches to rethrow hard Worker subrequest-budget errors only during GET-only recovery.
+- This preserves the exact notSent:true signal for reconcileUncertainPublicAction, so the engine marks the readback not performed and the coordinator does not charge an extra request at an already full 8/8 lane.
+- Ordinary transport failures remain bounded unavailable results. Non-recovery behaviour is unchanged.
+- Added adapter regressions. Lane limit 8, retries, public-write caps and historical allowlist unchanged.
+- No production action performed.
