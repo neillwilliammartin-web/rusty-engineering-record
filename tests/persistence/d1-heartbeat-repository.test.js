@@ -2323,7 +2323,7 @@ test('generic runtime-record insert and replace writes validate all bindings bef
       providerPrepareCalls += 1;
       return {
         bind() { return this; },
-        async run() { return { meta: { changes: 1 } }; }
+        async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; }
       };
     }
   };
@@ -2523,7 +2523,7 @@ test('recoverable held-job catalogue prepares only its exact approved query and 
       preparedSql = sql;
       const statement = {
         bind() { return statement; },
-        async all() { return { results: [] }; }
+        async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; }
       };
       return statement;
     }
@@ -2598,7 +2598,7 @@ test('daily usage-reservation window admission accepts one canonical UTC day', (
   const provider = {
     prepare() {
       providerPrepareCalls += 1;
-      const statement = { bind() { return statement; }, async all() { return { results: [] }; } };
+      const statement = { bind() { return statement; }, async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; } };
       return statement;
     }
   };
@@ -2614,7 +2614,7 @@ test('heartbeat job-list catalogue accepts bounded valid bindings', () => {
   const provider = {
     prepare() {
       providerPrepareCalls += 1;
-      const statement = { bind() { return statement; }, async all() { return { results: [] }; } };
+      const statement = { bind() { return statement; }, async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; } };
       return statement;
     }
   };
@@ -2663,7 +2663,7 @@ test('public-action recovery catalogue accepts bounded valid bindings', () => {
   const provider = {
     prepare() {
       providerPrepareCalls += 1;
-      const statement = { bind() { return statement; }, async all() { return { results: [] }; } };
+      const statement = { bind() { return statement; }, async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; } };
       return statement;
     }
   };
@@ -2716,7 +2716,7 @@ test('submitted-post daily count catalogue accepts exact UTC day boundaries', ()
   const provider = {
     prepare() {
       providerPrepareCalls += 1;
-      const statement = { bind() { return statement; }, async all() { return { results: [] }; } };
+      const statement = { bind() { return statement; }, async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; } };
       return statement;
     }
   };
@@ -4643,7 +4643,7 @@ test('pending notification comment-page state read rejects invalid bindings befo
   const provider = {
     prepare() {
       providerPrepareCalls += 1;
-      return { bind() { return this; }, async all() { return { results: [] }; } };
+      return { bind() { return this; }, async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; } };
     }
   };
   const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
@@ -5019,7 +5019,7 @@ test('operation-mode versioned updates validate payload, timestamp and version b
   const provider = {
     prepare() {
       providerPrepareCalls += 1;
-      return { bind() { return this; }, async run() { return { meta: { changes: 1 } }; } };
+      return { bind() { return this; }, async run() { return { meta: { changes: 1, rows_read: 0, rows_written: 1 } }; } };
     }
   };
   const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
@@ -5057,7 +5057,7 @@ test('open-job candidate query validates fixed recovery reasons and result limit
   const provider = {
     prepare() {
       providerPrepareCalls += 1;
-      return { bind() { return this; }, async all() { return { results: [] }; } };
+      return { bind() { return this; }, async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; } };
     }
   };
   const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
@@ -5196,7 +5196,7 @@ test('shared comment-reply budget snapshot validates all UTC-day bindings before
   const provider = {
     prepare() {
       providerPrepareCalls += 1;
-      return { bind() { return this; }, async all() { return { results: [] }; } };
+      return { bind() { return this; }, async all() { return { results: [], meta: { rows_read: 0, rows_written: 0 } }; } };
     }
   };
   const metered = createMeteredD1Database(provider, createTestD1UsageMeter(), {
