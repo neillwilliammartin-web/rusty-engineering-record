@@ -94,7 +94,37 @@ test('PostHog D1 query-cost summary is bounded, content-free and marks truncated
   const event = buildPostHogHeartbeatEvent({
     scheduledTime: Date.parse('2026-12-31T10:15:00.000Z'),
     result: {
-      heartbeatStatus: 'completed',
+      heartbeatStatus: 'completed-with-holds',
+      statusOnly: true,
+      d1WorkAdmissionStatus: 'held',
+      heartbeatReportStatus: 'persisted',
+      heartbeatReportPersisted: true,
+      reportDurability: 'd1-status-report',
+      statusReportPoolStatus: 'saved',
+      statusReportPoolUsage: {
+        status: 'complete',
+        rowsRead: 5,
+        rowsWritten: 6,
+        queryCount: 3,
+        unknownMetadataCount: 0,
+        overBoundCount: 0,
+        queryCosts: [{
+          queryId: 'heartbeat-report-upsert-returning',
+          phase: 'status-only',
+          workUnitKind: 'status-report',
+          calls: 1,
+          reservedRowsRead: 1,
+          reservedRowsWritten: 5,
+          actualRowsRead: 1,
+          actualRowsWritten: 5,
+          maxActualRowsRead: 1,
+          maxActualRowsWritten: 5,
+          maxBoundRowsRead: 1,
+          maxBoundRowsWritten: 5,
+          unknownMetadataCount: 0,
+          overBoundCount: 0
+        }]
+      },
       d1Usage: {
         version: 1,
         status: 'complete',
@@ -113,6 +143,15 @@ test('PostHog D1 query-cost summary is bounded, content-free and marks truncated
   assert.equal(event.properties.d1_query_cost_count, 33);
   assert.equal(event.properties.d1_query_cost_summary_incomplete, true);
   assert.equal(event.properties.d1_query_costs.length, 32);
+  assert.equal(event.properties.status_only, true);
+  assert.equal(event.properties.d1_work_admission_status, 'held');
+  assert.equal(event.properties.heartbeat_report_status, 'persisted');
+  assert.equal(event.properties.heartbeat_report_persisted, true);
+  assert.equal(event.properties.report_durability, 'd1-status-report');
+  assert.equal(event.properties.status_report_pool_status, 'saved');
+  assert.equal(event.properties.status_report_pool_rows_read, 5);
+  assert.equal(event.properties.status_report_pool_rows_written, 6);
+  assert.equal(event.properties.status_report_pool_query_costs.length, 1);
   assert.deepEqual(event.properties.d1_query_costs[0], {
     query: 'research-discussion-discovery-context-with-candidates-read',
     phase: 'discussion-discovery',
