@@ -17,6 +17,8 @@ import { createD1UsageMeter, createMeteredD1Database } from './d1-usage-meter.js
 import { D1_DAILY_GOVERNOR_LIMITS } from './d1-daily-governor.js';
 
 const MAX_STALE_ACTIONS_PER_RECOVERY_PASS = 2;
+const MAX_STALE_PREPUBLICATION_POSTS_PER_RECOVERY_PASS = 2;
+const MAX_STALE_USAGE_RESERVATIONS_PER_RECOVERY_PASS = 100;
 
 export async function readHeartbeatResourceSnapshot(repository, limits, at) {
   const result = {};
@@ -401,6 +403,14 @@ export function createD1HeartbeatRuntime({
       const reconciledActions = [];
       const heldActions = [];
       const terminalJobStates = new Set(['held','completed','failed']);
+      let settledUsageReservationCount = 0;
+      const settleStaleUsageReservation = async (reservation, errorCode) => {
+        if (settledUsageReservationCount >= MAX_STALE_USAGE_RESERVATIONS_PER_RECOVERY_PASS) return false;
+        if (!Number.isFinite(reservation.estimate)) throw new Error(errorCode);
+        await repository.settleUsage(reservation.id, reservation.estimate, { usageSource: 'estimated' });
+        settledUsageReservationCount += 1;
+        return true;
+      };
       const pendingUsageJobIds = new Set(
         (inspection.staleRun.pendingReservations ?? [])
           .map(reservation => reservation?.job_id)
@@ -541,8 +551,7 @@ export function createD1HeartbeatRuntime({
             });
           }
           for (const reservation of usageReservationsByJobId.get(job.id) ?? []) {
-            if (!Number.isFinite(reservation.estimate)) throw new Error('stale-action-usage-estimate-unavailable');
-            await repository.settleUsage(reservation.id,reservation.estimate,{usageSource:'estimated'});
+            if (!await settleStaleUsageReservation(reservation, 'stale-action-usage-estimate-unavailable')) break;
           }
           uncertainCommunityReservationKeys.push(
             ...(communityReservationsByActionKey.get(action.intent.idempotencyKey) ?? [])
@@ -615,8 +624,7 @@ export function createD1HeartbeatRuntime({
         }
 
         for (const reservation of usageReservationsByJobId.get(job.id) ?? []) {
-          if (!Number.isFinite(reservation.estimate)) throw new Error('stale-action-usage-estimate-unavailable');
-          await repository.settleUsage(reservation.id,reservation.estimate,{usageSource:'estimated'});
+          if (!await settleStaleUsageReservation(reservation, 'stale-action-usage-estimate-unavailable')) break;
         }
         settledCommunityReservationKeys.push(
           ...(communityReservationsByActionKey.get(action.intent.idempotencyKey) ?? [])
@@ -690,7 +698,11 @@ export function createD1HeartbeatRuntime({
       // Abandon only an exact running post with no intent and no outcome;
       // unknown lookups or any non-AI reservation remain hard blockers.
       const abandonedPrePublicationPosts = [];
-      for (const job of inspection.staleRun.runningJobs ?? []) {
+      const prePublicationPostCandidates = (inspection.staleRun.runningJobs ?? [])
+        .filter(job => job?.kind === 'post' && job.state === 'running' &&
+          typeof job.id === 'string' && job.id.trim() && !actionIntentJobIdSet.has(job.id))
+        .slice(0, MAX_STALE_PREPUBLICATION_POSTS_PER_RECOVERY_PASS);
+      for (const job of prePublicationPostCandidates) {
         if (job?.kind !== 'post' || job.state !== 'running' ||
             typeof job.id !== 'string' || !job.id.trim() ||
             actionIntentJobIdSet.has(job.id)) continue;
@@ -709,12 +721,14 @@ export function createD1HeartbeatRuntime({
         const ownedReservations = (inspection.staleRun.pendingReservations ?? [])
           .filter(reservation => reservation?.job_id === job.id);
         if (ownedReservations.some(reservation => reservation.bucket !== 'aiNeurons')) continue;
+        let allOwnedReservationsSettled = true;
         for (const reservation of ownedReservations) {
-          if (!Number.isFinite(reservation.estimate)) {
-            throw new Error('stale-post-ai-usage-estimate-unavailable');
+          if (!await settleStaleUsageReservation(reservation, 'stale-post-ai-usage-estimate-unavailable')) {
+            allOwnedReservationsSettled = false;
+            break;
           }
-          await repository.settleUsage(reservation.id, reservation.estimate, { usageSource: 'estimated' });
         }
+        if (!allOwnedReservationsSettled) break;
         const held = transitionJob(job, 'held', {
           reason: 'stale-post-draft-abandoned-before-public-action',
           nextAttemptAt: null
@@ -730,10 +744,7 @@ export function createD1HeartbeatRuntime({
         // Only accounted AI calls can be orphaned without a public action
         // intent. Other resource reservations remain a hard release blocker.
         if (actionIntentJobIdSet.has(ownerId) || !ownerId.startsWith('ai-')) continue;
-        if (!Number.isFinite(reservation.estimate)) {
-          throw new Error('stale-run-usage-estimate-unavailable');
-        }
-        await repository.settleUsage(reservation.id, reservation.estimate, { usageSource: 'estimated' });
+        if (!await settleStaleUsageReservation(reservation, 'stale-run-usage-estimate-unavailable')) break;
       }
 
       inspection = await this.inspectRecovery(at);
