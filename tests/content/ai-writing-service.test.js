@@ -1005,6 +1005,8 @@ test('strict accounted verification runner holds replayed solver reservations be
   const reservationIds = calls.filter(call => call[0] === 'reserve').map(call => call[3]);
   assert.equal(reservationIds[0], reservationIds[1]);
   assert.notEqual(reservationIds[0], reservationIds[2]);
+  assert.match(reservationIds[0], /^ai-verification:scope-[0-9a-f]{64}$/u,
+    'the runner stores a bounded SHA-256 identity, not a Promise or raw action ID');
 });
 
 test('shared accounted AI runner reserves by actual prompt size and settles measured usage', async () => {
