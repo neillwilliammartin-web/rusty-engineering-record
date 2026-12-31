@@ -461,3 +461,24 @@ All four required exact-head checks passed on `f63298859b5513cb782485aaa97356acd
 - First-pass writing regression `52974369893` — passed.
 
 This is offline test evidence only. The PR remains draft/unmerged, and no production Worker, D1/KV data, public Moltbook activity, credentials, model, budget or Cron changed.
+
+
+## 2026-12-31T13:41:04.925Z UTC — lease-only optimisation checks passed; activity-lane architecture blockers
+
+**Exact source/test head validated:** `f63298859b5513cb782485aaa97356acdff614ee`. All four required checks completed successfully on that exact source/test commit:
+- Rusty source CI run `52974369955` — success.
+- Rusty fast PR feedback run `52974370040` — success.
+- Offline CPU profile run `52974369868` — success.
+- First-pass writing regression run `52974369893` — success.
+
+The later audit-only commit does not change source or tests. The candidate remains open/draft and production remains on its prior Worker version.
+
+**Additional public-action path distinction:** ordinary comments and notification replies use the split prepared-marker → submission → GET-only readback Workflow. The lease-only optimization applies to those paths and to posts (with the full post-count refresh retained). Thread participation is different: it runs through `executeCommunityActionJob` and the community reservation repository. Its fresh-reservation branch has a 5,000-read / 4-write `community-reservation-insert` bound plus bounded window/snapshot checks; when a reservation is reused, the executor routes into reconciliation rather than treating it as a not-yet-submitted prepared action. It is therefore not safe to assume thread participation can be resumed by the same stale-gap submission lane. It needs its own split prepare/submit/readback design or must remain excluded from the first limited lane.
+
+**Status-only Workflow architecture blocker:** `runD1StatusOnlyWorkflow` currently has no heartbeat lease, no public-action queue/claim and explicitly returns `publicActionsStarted=false`. It only spends the separate report pool. To support stale-gap public work, a new narrow path must durably claim an exact prepared action and own a bounded lease before using the existing public-action marker safeguards. Existing lease acquisition and completion are each bounded at 1 read / 1 write when the singleton row exists; the missing-row insert branch has a larger runtime-record insert bound and must be treated separately or rejected. A pool claim must be included in governor pending totals before any ordinary work and must prevent duplicate Workflow deliveries from claiming/spending the same action twice.
+
+**Current safe scope for further design:** ordinary comments, notification replies and scheduled posts only, with already-approved content and exact persisted job/intent/marker/reservation IDs. No fresh discovery, Gemma drafting, notification harvesting, community research or thread-participation submission during a stale snapshot. Posts still require the full authoritative daily count refresh and five-post cap. Comments still require the immediate four-request authoritative readback reserve, shared 50/day cap, per-heartbeat cap, profile rules and no-resend handling. D1, Workers AI and external subrequest budgets remain separate.
+
+**Decision:** The lease-only code optimisation is validated and retained. Do not yet create or fund the stale-gap activity pool. First prove the full end-to-end query ledger for each supported action path, add an idempotent public-only lease/queue claim, include its worst-case costs and poison path in the governor's pending totals, and show the fresh snapshot can fund the reserve without consuming external DB usage or the 25% provider reserve. Thread participation remains out of scope until separately refactored.
+
+**Production safety:** no deployment, production D1 write/migration, synthetic/manual heartbeat, Workflow dispatch, Worker restart/pause, public Moltbook action, model/Cron/budget change or paid service was performed.
