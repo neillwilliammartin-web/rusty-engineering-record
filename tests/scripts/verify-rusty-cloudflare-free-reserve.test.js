@@ -1860,6 +1860,7 @@ test('reconciles only the five exact 30–31 December pre-fix readback-recovery 
     assert.equal(expected.startedAt, fixture.startedAt);
     assert.equal(expected.endedAt, fixture.endedAt);
     assert.equal(expected.stepCount, fixture.stepCount);
+    assert.deepEqual(expected.failedStepNames, [], 'Cloudflare reported no failed durable steps');
     assert.equal(expected.errorName, 'RangeError');
     assert.equal(expected.errorMessage, 'Workflow request-budget lane is exhausted: readback-recovery');
     assert.equal(expected.resolvedByCommit, 'b84acca5e54403cfa4328eaba6f87824f24fee52');
@@ -1875,7 +1876,15 @@ test('reconciles only the five exact 30–31 December pre-fix readback-recovery 
       { versionId: 'different-version-id' },
       { params: { heartbeatId: fixture.id, scheduledAt: fixture.scheduledAt, workProfile: fixture.workProfile === 'a' ? 'b' : 'a' } },
       { step_count: fixture.stepCount + 1 },
-      { start: '2026-12-31T00:00:00.000Z' }
+      { start: '2026-12-31T00:00:00.000Z' },
+      { steps: [{
+        name: 'unexpected-extra-failed-step',
+        success: false,
+        attempts: [{
+          success: false,
+          error: { name: 'RangeError', message: 'Workflow request-budget lane is exhausted: readback-recovery' }
+        }]
+      }] }
     ]) {
       assert.throws(() => verifyHistoricalWorkflowInstance(
         readbackRecoveryErroredWorkflowDetails(fixture, overrides).result,
