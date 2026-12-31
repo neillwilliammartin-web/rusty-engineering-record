@@ -2959,41 +2959,34 @@ test('stale interrupted conversation reply saves its joined-conversation record 
 
 test('stale notification reply is acknowledged after GET-only recovery without a second public submission', async () => {
   const clock = createFakeClock('2026-12-31T01:00:00.000Z');
-  let submissions = 0;
   let readbacks = 0;
   const remoteId = 'stale-notification-reply';
-  const communityActions = {
-    async submit() {
-      submissions += 1;
-      throw new Error('stale notification recovery must never submit again');
-    },
-    async readback() {
-      readbacks += 1;
-      return {
-        available: true,
-        authoritative: true,
-        visible: true,
-        verified: true,
-        verificationStatus: 'verified',
-        threadListed: true,
-        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
-        renderedVerificationStatus: 'verified',
-        renderedBadgeEvidence: {
-          source: 'public-post-page-html',
-          commentId: remoteId,
-          found: true,
-          verified: true
-        },
-        remoteId
-      };
-    }
+  const platform = createFakePlatform();
+  platform.readPublic = async () => {
+    readbacks += 1;
+    return {
+      available: true,
+      authoritative: true,
+      visible: true,
+      verified: true,
+      verificationStatus: 'verified',
+      threadListed: true,
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html',
+        commentId: remoteId,
+        found: true,
+        verified: true
+      },
+      remoteId
+    };
   };
   const runtime = createD1HeartbeatRuntime({
     db: createD1(),
     limits: limits(),
     clock,
-    platform: createFakePlatform(),
-    communityActions
+    platform
   });
   const notification = await runtime.repository.saveNotification({
     id: 'moltbook-notification:stale-reply',
@@ -3055,7 +3048,7 @@ test('stale notification reply is acknowledged after GET-only recovery without a
   assert.equal(recovered.released, true, JSON.stringify({ inspection, recovered }));
   assert.deepEqual(recovered.reconciledActions, [job.id], JSON.stringify({ inspection, recovered }));
   assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
-  assert.equal(submissions, 0);
+  assert.equal(platform.writes.length, 0);
   assert.equal(readbacks, 1);
 
   const notifications = createMoltbookNotificationSynchronizer({
@@ -3077,7 +3070,7 @@ test('stale notification reply is acknowledged after GET-only recovery without a
   const saved = await runtime.repository.getNotification(notification.id);
   assert.equal(saved.acknowledgedAt, clock.now());
   assert.equal(saved.replyJobId, job.id);
-  assert.equal(submissions, 0, 'recovery and acknowledgement must not repeat the public comment');
+  assert.equal(platform.writes.length, 0, 'recovery and acknowledgement must not repeat the public comment');
   assert.equal(readbacks, 1, 'acknowledgement must use saved rendered evidence, not another public read');
 });
 
