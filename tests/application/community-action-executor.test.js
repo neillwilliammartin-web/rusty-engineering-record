@@ -74,6 +74,56 @@ test('thread executor fails closed when Activity-Control claim is not atomically
 });
 
 
+test('DO-backed follow-agent stays held until an atomic follow claim lifecycle exists', async () => {
+  const now = '2026-12-14T22:15:00.000Z';
+  const job = createJob({
+    id: 'follow-job-do-claim',
+    idempotencyKey: 'follow-agent:do-claim',
+    priority: 6,
+    state: 'queued',
+    reason: 'selective follow after repeated relevant posts',
+    kind: 'follow-agent',
+    sourceId: 'agent-do-claim',
+    payload: {
+      agentId: 'agent-do-claim',
+      agentName: 'Agent_DO_Claim',
+      eligibilityObservedAt: now,
+      evidencePostIds: ['p1', 'p2', 'p3'],
+      evidenceDays: ['2026-12-12', '2026-12-14'],
+      relevanceScore: 12,
+      budgetClass: 'follow-action'
+    },
+    scheduledAt: now,
+    createdAt: now
+  });
+  let reservations = 0;
+  let submissions = 0;
+  let readbacks = 0;
+  const storage = {
+    async saveIntent() { return true; },
+    async recordOutcome() { return true; },
+    async updateJob() { return true; },
+    async reserveCommunityAction() { reservations += 1; return { ok: true }; },
+    async markCommunityActionUncertain() { return true; },
+    async settleCommunityAction() { return true; },
+    async releaseCommunityAction() { return true; },
+    async saveResearchRecord() { return true; },
+    claimAction() { throw new Error('claim must not be called before follow manifest support exists'); }
+  };
+  const communityActions = {
+    async submit() { submissions += 1; throw new Error('follow POST must remain blocked'); },
+    async readback() { readbacks += 1; return { available: true, authoritative: true, visible: false }; }
+  };
+
+  const result = await executeCommunityActionJob({ job, now, storage, communityActions, jobs: [job] });
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.reason, 'atomic-community-action-claim-not-integrated');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(reservations, 0);
+  assert.equal(submissions, 0);
+  assert.equal(readbacks, 0);
+});
+
 test('an already-following response completes the job without counting a new follow', async () => {
   const now = '2026-12-14T22:15:00.000Z';
   const job = createJob({
