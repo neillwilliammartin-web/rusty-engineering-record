@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import worker, { RustyActivityControl } from '../../src/activity-control/index.js';
 import { RustyActivityControlStateMachine } from '../../src/activity-control/state-machine.js';
 import { createActivityControlAiRepository } from '../../src/activity-control/ai-accounting-adapter.js';
-import { createAccountedAiWritingService } from '../../src/content/ai-writing-service.js';
+import { createAccountedAiRunner, createAccountedAiWritingService } from '../../src/content/ai-writing-service.js';
 import { calculateDailyWorkflowStepEnvelope, canStartPublicAction, DAILY_WORKFLOW_STEP_LIMITS } from '../../src/activity-control/daily-workflow-budget.js';
 import {
   acceptWorkflowShardHandoff,
@@ -485,7 +485,7 @@ test('accounted writer runs through the Durable Object AI adapter with no D1 rep
   await adapter.seedAiAllowance({
     dayUtc, verified: true, dailyNeuronLimit: 10_000, workingNeuronLimit: 6_748,
     invocationLimit: 189,
-    bucketLimits: { aiCommunityWriting: 6_748, aiCommunityComments: 6_748 }
+    bucketLimits: { aiCommunityWriting: 5_748, aiCommunityComments: 5_748, aiVerificationChecks: 1_000 }
   });
   let inferenceCalls = 0;
   const writer = createAccountedAiWritingService({
@@ -516,6 +516,31 @@ test('accounted writer runs through the Durable Object AI adapter with no D1 rep
   assert.equal(replay.accepted, false);
   assert.equal(replay.reason, 'ai-reservation-replay-held');
   assert.equal(inferenceCalls, 1, 'exact replay must be held before a second Workers AI call');
+
+  let verificationCalls = 0;
+  const runner = createAccountedAiRunner({
+    ai: { async run() {
+      verificationCalls += 1;
+      return { response: '{"answer":"verified"}', usage: { neurons: 9 } };
+    } },
+    repository: adapter,
+    clock: { now: () => seededAt },
+    purpose: 'verification',
+    model: '@cf/google/gemma-4-26b-a4b-it',
+    maxInputChars: 1_000,
+    maxOutputTokens: 128,
+    requireStableReservationIds: true
+  });
+  const verificationRequest = {
+    messages: [{ role: 'user', content: 'Read the challenge and return its structured answer.' }],
+    max_completion_tokens: 128,
+    reservationScopeId: 'verification:action-1:pass-1:repair-0'
+  };
+  const verificationResult = await runner.run('@cf/google/gemma-4-26b-a4b-it', verificationRequest);
+  assert.equal(verificationResult.usage.neurons, 9);
+  await assert.rejects(() => runner.run('@cf/google/gemma-4-26b-a4b-it', verificationRequest),
+    /ai-neuron-budget-reservation-denied/u);
+  assert.equal(verificationCalls, 1, 'exact verification replay must be held before a second inference');
 });
 
 test('offline AI allowance requires a verified bounded seed and is idempotent', () => {
