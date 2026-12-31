@@ -620,6 +620,7 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
       : typeof readback?.verificationStatus === 'string' ? readback.verificationStatus : 'unknown';
   const publicReadbackEvidence = {
     available: readback?.available === true,
+    ...(typeof readback?.authoritative === 'boolean' ? { authoritative: readback.authoritative } : {}),
     visible: readback?.visible === true,
     remoteId,
     verificationStatus: publicVerificationStatus,
@@ -1652,6 +1653,7 @@ export async function readPublicActionWorkUnit({
           : null;
     publicReadbackEvidence = {
       available: result?.available === true,
+      ...(typeof result?.authoritative === 'boolean' ? { authoritative: result.authoritative } : {}),
       visible: result?.visible === true,
       remoteId,
       threadPostId: safeThreadPostId,
