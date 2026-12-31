@@ -1762,8 +1762,8 @@ export function createD1ResearchRepository(db, {
         let generation = await readGeneration();
         if (!stateValid || cursor.status === 'deferred' || generation !== state.generation ||
             (state.nextEligibilityAt && Date.parse(state.nextEligibilityAt) <= nowMs)) {
-          const restartCount = generation !== state?.generation
-            ? (state?.restartCount ?? 0) + 1 : 0;
+          const restartCount = cursor.status === 'deferred' ? 0 :
+            generation !== state?.generation ? (state?.restartCount ?? 0) + 1 : 0;
           if (restartCount > RESEARCH_CANDIDATE_SCAN_MAX_RESTARTS) {
             const deferred = {
               ...(state ?? createState(generation, null, nowIso)),
