@@ -41,7 +41,7 @@ function createReadbackIntent(action, payload) {
 function createReadbackProof(action, payload, readback, readbackAt) {
   const commentAction = action.kind !== 'post';
   const remoteId = typeof readback?.remoteId === 'string' &&
-    readback.remoteId.length > 0 && readback.remoteId.length <= 256
+    /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId)
     ? readback.remoteId : null;
   const badge = readback?.renderedBadgeEvidence;
   const expectedRenderedSource = action.kind === 'post'
