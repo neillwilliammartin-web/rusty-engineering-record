@@ -103,6 +103,14 @@ export class RustyActivityControl {
     return this.machine.completeHeartbeat(runId, at, outcome, nextHeartbeatAt, statePatch);
   }
 
+  inspectStaleRun(at) {
+    return this.machine.inspectStaleRun(at);
+  }
+
+  releaseStaleLeaseAfterInspection(runId, at) {
+    return this.machine.releaseStaleLeaseAfterInspection(runId, at);
+  }
+
   listDueJobs(at, limit) {
     return this.machine.listDueJobs(at, limit);
   }
