@@ -1,3 +1,13 @@
+## 2027-01-01T00:49:00Z UTC — reconcile started reservation test and result-time fence
+
+- A prior DECISION-LOG update returned HTTP 409 because the PR branch advanced from the fetched file SHA. The rejected write did not overwrite the newer record. Refreshed the PR head and DECISION-LOG SHA before recording this follow-up.
+- Re-read the current claim/result methods, reservation snapshot and focused thread tests at exact head 77d4dcb5b723069d30f69eaada931ade5106b3ae. The source now moves the reservation pending→started with the claim and recordActionResult expects started, but the positive thread test still asserts pending after claim. Update that assertion to started and assert the started bucket remains charged; the shared total must remain unchanged.
+- The follow status summary still excludes started reservations, even though the general community snapshot and stale-run inspector include them. Include started in followReserved as an in-flight committed unit.
+- Tighten proof ordering: validate the result timestamp once and require `startedAt <= readbackAt <= resultAt`, not merely `readbackAt <= Date.now()`.
+- No production or public action; this is an offline-only correction and focused regression update.
+
+---
+
 ## 2027-01-01T00:47:00Z UTC — Source CI retry rejected by GitHub
 
 - Attempted to re-run the cancelled Source CI job `164292486223` for the current PR head `a538aa00dc04a3f240532e8e35b371df01c3c0de` after confirming it had no failed test step and was marked cancelled.
