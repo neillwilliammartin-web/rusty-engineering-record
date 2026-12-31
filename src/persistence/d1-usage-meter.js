@@ -1,3 +1,5 @@
+import { getD1QueryCostBound } from './d1-query-cost-policy.js';
+
 // Phase 1 records D1 usage made through this Worker binding only.
 // It is not an account-wide governor: delayed D1 Insights and activity outside this binding
 // must be reconciled separately before account-wide reserve enforcement can be claimed.
