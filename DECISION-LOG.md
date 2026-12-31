@@ -1,3 +1,13 @@
+## 2027-01-01T00:52:00Z UTC — add settled community reservation seed regression coverage
+
+- Re-read the seed validator, tombstone table, same-fingerprint comparison, seeded-key lookup, shared cap snapshot and test helper at exact base head 15d0bb1a36a85a2cd80f87817612d01075e2509e.
+- Added positive offline coverage for one settled joined-thread reservation and one settled follow reservation. The test checks seeded-key lookup, joined/follow budget baseline counts, shared 50/day count, exact idempotent reseed, and reuse of a seeded reservation key without adding another unit.
+- Added negative offline coverage for joined-count mismatch, action/bucket mismatch and an unsettled tombstone. A same-fingerprint change to the exact settlement timestamp is also rejected.
+- Test commit: `15d0bb1a36a85a2cd80f87817612d01075e2509e`. No source/runtime behavior changed.
+- No live D1, Worker/Workflow, AI inference, Moltbook request, namespace/binding, deployment or production resource.
+
+---
+
 ## 2026-12-31T23:45:03Z UTC — refreshed pre-change audit: post-claim release
 
 - Re-read the exact current state-machine source, test suite, architecture lifecycle and decision log at PR head 70889da50129853a30f7182e6ffa6aaac97c8915; source blob 3f794bfe5ee93114a8c6ba96953d0c2fd0285cd7, test blob 25b068466b11c2f083085830b751f4ea1277cc95.
