@@ -215,14 +215,6 @@ export class RustyActivityControl {
     return this.machine.listRecentPublicComments(limit);
   }
 
-  saveIntent(intent) {
-    return this.machine.saveIntent(intent);
-  }
-
-  recordOutcome(outcome) {
-    return this.machine.recordOutcome(outcome);
-  }
-
   getCommunityActionReservation(idempotencyKey) {
     return this.machine.getCommunityActionReservation(idempotencyKey);
   }
